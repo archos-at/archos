@@ -46,8 +46,8 @@ vi.mock('@/hooks/use-is-mobile', async (importOriginal) => ({
 const media = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => media.phone }))
 
-vi.mock('@/features/bim/components/ifc-file-preview', () => ({
-  IfcFilePreview: () => <div data-testid="ifc-file-preview" />,
+vi.mock('@/features/bim/components/model-view', () => ({
+  ModelView: () => <div data-testid="model-view" />,
 }))
 
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
@@ -106,7 +106,7 @@ describe('ProjectFileWorkspace — mobile preview overlay', () => {
               filename: 'notes.txt',
               fileSize: 128,
               contentType: 'text/plain',
-              status: 'ready',
+              status: 'completed',
               folderId: null,
               createdAt: '2026-01-01T00:00:00Z',
               errorMessage: null,
@@ -118,7 +118,7 @@ describe('ProjectFileWorkspace — mobile preview overlay', () => {
     )
   })
 
-  it('renders the preview as a labelled modal dialog and closes on Escape', async () => {
+  it('renders the preview as a labelled modal dialog and closes on ×, leaving Escape to what is inside it', async () => {
     renderWorkspace(
       <ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />
     )
@@ -130,6 +130,9 @@ describe('ProjectFileWorkspace — mobile preview overlay', () => {
     expect(dialog).toBeInTheDocument()
 
     fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.getByRole('dialog', { name: /File preview: notes\.txt/i })).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByTestId('document-view-close'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })
@@ -146,7 +149,7 @@ describe('ProjectFileWorkspace — on a phone', () => {
     displayName: null,
     fileSize: 4_000_000,
     contentType: 'image/jpeg',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-06-14T09:00:00.000Z',
     errorMessage: null,

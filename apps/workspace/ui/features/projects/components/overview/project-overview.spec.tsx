@@ -44,7 +44,7 @@ const DATA: ProjectOverviewData = {
       filename: 'Einreichplan.pdf',
       fileSize: 100,
       contentType: 'application/pdf',
-      status: 'ready',
+      status: 'completed',
       createdAt: new Date('2026-10-01T10:00:00Z'),
     },
   ],
@@ -128,7 +128,7 @@ describe('ProjectOverview', () => {
         activity={ACTIVITY}
         usage={null}
         access={ADMIN}
-        setupProgress={{ status: 'ready', counts: { documentsRead: 23, suggested: 41, contradictions: 1, decisiveOpen: 3 } }}
+        setupProgress={{ status: 'completed', counts: { documentsRead: 23, suggested: 41, contradictions: 1, decisiveOpen: 3 } }}
       />
     )
 

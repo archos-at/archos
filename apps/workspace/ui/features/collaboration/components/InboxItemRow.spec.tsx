@@ -938,7 +938,7 @@ describe('InboxItemRow — a row about a mark acts on the mark', () => {
       />,
     )
     const open = screen.getByTestId('inbox-open-mark')
-    expect(open).toHaveTextContent('Answer in the review')
+    expect(open).toHaveTextContent('Answer in the document')
     expect(open).toHaveAttribute('href', '/app/projects/p1/files?doc=doc-eg&review=1&mark=mark-4')
     expect(screen.queryByTestId('inbox-mark-reply')).not.toBeInTheDocument()
   })
@@ -950,7 +950,7 @@ describe('InboxItemRow — a row about a mark acts on the mark', () => {
     fireEvent.change(screen.getByLabelText('Your reply to annotation 4'), { target: { value: 'Ist bestellt.' } })
     fireEvent.click(screen.getByTestId('inbox-mark-reply-box-send'))
     await waitFor(() =>
-      expect(screen.getByTestId('inbox-mark-outcome')).toHaveTextContent(`${PRODUCT_NAME} reads it only once you ask it with @${PRODUCT_NAME} in the review.`),
+      expect(screen.getByTestId('inbox-mark-outcome')).toHaveTextContent(`${PRODUCT_NAME} reads it only once you ask it with @${PRODUCT_NAME} in the document.`),
     )
   })
 

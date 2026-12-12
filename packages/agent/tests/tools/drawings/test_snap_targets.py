@@ -3,6 +3,8 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import stand_in_file_service
 from knowledge_layer_testing.drawing_sheets import FloorSheet
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
@@ -23,26 +25,9 @@ CALIBRATION = {
 }
 
 
-class _Store:
-    reads = 0
-
-    def head_object(self, Bucket: str, Key: str) -> dict[str, Any]:  # noqa: N803 - boto3's own names
-        return {"ContentLength": len(PDF)}
-
-    def get_object(self, Bucket: str, Key: str) -> dict[str, Any]:  # noqa: N803 - boto3's own names
-        _Store.reads += 1
-
-        class _Body:
-            def read(self, amount: int = -1) -> bytes:
-                return PDF if amount < 0 else PDF[:amount]
-
-        return {"Body": _Body()}
-
-
 @pytest.fixture
 def stored(monkeypatch: pytest.MonkeyPatch) -> list[list[dict[str, Any]]]:
     sheet_source.clear_cache()
-    _Store.reads = 0
     calibrations: list[list[dict[str, Any]]] = [[]]
     asked: list[dict[str, Any]] = []
     monkeypatch.setattr(snap_targets, "asked_of_the_bff", asked, raising=False)
@@ -53,7 +38,7 @@ def stored(monkeypatch: pytest.MonkeyPatch) -> list[list[dict[str, Any]]]:
     def get_json(path: str, **kwargs: Any) -> dict[str, Any]:
         asked.append(kwargs["query"])
         return {
-            "storageKey": "org/v1/floor.pdf",
+            "fileId": FILE_ID,
             "documentId": "doc-1",
             "versionId": "ver-1",
             "calibrations": calibrations[0],
@@ -62,8 +47,9 @@ def stored(monkeypatch: pytest.MonkeyPatch) -> list[list[dict[str, Any]]]:
     monkeypatch.setattr(sheet_source, "licence_of", no_licence)
     monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
     monkeypatch.setattr(sheet_source.bff_http, "get_json", get_json)
-    monkeypatch.setattr(sheet_source.seaweed_s3, "s3_client", lambda: _Store())
-    monkeypatch.setattr(sheet_source.seaweed_s3, "default_bucket", lambda: "bucket")
+    service = stand_in_file_service(monkeypatch)
+    service.hold(data=PDF)
+    monkeypatch.setattr(snap_targets, "file_service_stand_in", service, raising=False)
     yield calibrations
     sheet_source.clear_cache()
 
@@ -90,7 +76,7 @@ async def test_the_page_is_read_once_and_a_new_calibration_shows_on_the_next_cal
 
     targets = (await _targets())["targets"]
 
-    assert _Store.reads == 1
+    assert snap_targets.file_service_stand_in.reads == 1
     assert [scale["state"] for scale in targets["scales"]] == ["verified", "estimated"]
     assert targets["scales"][0]["region"] == pytest.approx([0.1, 0.1, 0.4, 0.4])
 
@@ -99,7 +85,7 @@ async def test_a_call_the_bff_stated_no_pdf_for_reads_nothing(stored) -> None:
     request = SnapTargetsRequest(file_name=FILE, collection=COLLECTION)
 
     assert await snap_targets.run_snap_targets(request) == {"refused": "not_enabled"}
-    assert _Store.reads == 0
+    assert snap_targets.file_service_stand_in.reads == 0
 
 
 async def test_a_file_that_is_no_pdf_is_unavailable_with_its_sentence(stored) -> None:

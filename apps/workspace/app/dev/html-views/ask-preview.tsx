@@ -6,6 +6,7 @@ import { useChatStore } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
 import { ViewAskProvider } from '@/features/chat/view-ask'
 import { InputArea } from '@/features/layout/components'
+import { CHAT_COLUMN } from '@/components/ui/thread-column'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 
@@ -23,7 +24,7 @@ export function AskPreview({ conversationId, frame }: { conversationId: string; 
   }, [hasHydrated, conversationId])
   return (
     <AppConfigProvider config={CONFIG}>
-      <div className="flex flex-col gap-4" data-testid="html-views-ask">
+      <div className={`flex flex-col gap-4 ${CHAT_COLUMN}`} data-testid="html-views-ask">
         <ViewAskProvider conversationId={conversationId}>
           <ViewDraftCard
             title="Geschoss wählen"

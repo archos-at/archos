@@ -5,7 +5,7 @@ import { DEV_STRUCTURED_RAW, DRAWING_FIXTURE } from './drawing-fixtures'
 import { SEARCH_HIT_FIXTURE } from './fixtures'
 import { FIRE_SAFETY_PAGES, ROOM_PROGRAMME_PAGES, searchHitPages } from './pdf-page-fixtures'
 import { REVIEW_VERSIONS } from './review-fixtures'
-import { SITE_PHOTO_SVG, sitePhotoCheckAnswer } from './photo-fixtures'
+import { SITE_PHOTO_SVG, photoAnnotationsAnswer, sitePhotoCheckAnswer, sitePhotoJpeg } from './photo-fixtures'
 import { SETTLING_FIXTURE, settlingReads, settlingStatus } from './settling-preview'
 import { CSV_BODY, MARKDOWN_BODY, TEXT_BODY } from './text-fixtures'
 import { MAIL_ATTACHMENT_FILE, MAIL_ATTACHMENT_VERSIONS, MAIL_PROJECT_ID, MAIL_THREAD_FILE, MAIL_THREAD_MARKDOWN, MAIL_THREAD_VERSIONS, MAIL_THREAD_VIEW } from './mail-fixtures'
@@ -40,6 +40,8 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (mail) return mail
       const photoCheck = sitePhotoCheckAnswer(url, init?.method ?? 'GET')
       if (photoCheck) return photoCheck
+      const photoMarks = photoAnnotationsAnswer(url)
+      if (photoMarks) return photoMarks
       if (/\/api\/documents\/dev-photo[a-z-]*\/preview$/.test(url)) {
         return Response.json({ url: SITE_PHOTO_SVG })
       }
@@ -65,6 +67,9 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       }
       if (fileMatch?.[1] === SEARCH_HIT_FIXTURE.id) {
         return new Response(buildPdf(searchHitPages()), { headers: { 'Content-Type': 'application/pdf' } })
+      }
+      if (fileMatch?.[1].startsWith('dev-photo')) {
+        return new Response(await sitePhotoJpeg(), { headers: { 'Content-Type': 'image/jpeg' } })
       }
       if (fileMatch?.[1] === 'dev-doc-pdf-unreadable') {
         return new Response('upstream unavailable', { status: 500 })

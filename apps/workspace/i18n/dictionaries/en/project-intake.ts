@@ -124,7 +124,7 @@ export const projectIntake = {
     classConfirmed: 'GK {value}, confirmed',
     classSuggested: 'GK {value}, suggested',
     classOf: '{bauwerk}: {value}',
-    highRise: 'Hochhaus',
+    highRise: 'High-rise',
     classOpen: 'still open',
     rulesLabel: 'Rule sets',
     rules: {
@@ -136,7 +136,7 @@ export const projectIntake = {
     unconfirmedWhere: 'stay suggestions in the project briefing',
     open: 'Open',
     contradictionsWhere: 'decided at the top of the profile',
-    questionsWhere: 'answered in the Rückfragen step',
+    questionsWhere: 'answered in the Questions step',
     later: 'Anything unconfirmed or open stays visible in the project briefing, where you can complete it at any time.',
     resolve: 'Resolve the open items now',
   },

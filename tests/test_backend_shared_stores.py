@@ -11,7 +11,7 @@ COMPOSE_DIR = REPO / "deploy" / "compose"
 COMPOSE_FILES = ["docker-compose.yaml"]
 PULUMI_CONFIG = REPO / "deploy" / "pulumi" / "src" / "app" / "config.ts"
 
-ROLES = ("chat", "api", "worker", "ingest-worker")
+ROLES = ("chat", "api", "worker", "folder-cards-worker")
 
 SHARED_STORE_VARS = (
     "QDRANT_URL",

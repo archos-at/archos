@@ -23,13 +23,11 @@ function makeTx({
   projectRow,
   conversationRows,
   holdRows = [],
-  documentBucketRows = [],
   /**
    * `documents` rows for files attached privately to this project's chats
-   * (ADR-0047 Phase 2): `{ conversation_id, collection_name, storage_bucket }`.
-   * They answer a DIFFERENT query from `documentBucketRows` — a session
-   * document's `project_id` is NULL, so the project-scoped bucket read cannot
-   * see it, which is exactly how its object and its chunks were being stranded.
+   * (ADR-0047 Phase 2): `{ conversation_id, collection_name }`. A session
+   * document's `project_id` is NULL, so no project-scoped read sees it, and its
+   * files are kept in the chat's own home, not the project's.
    */
   sessionDocumentRows = [],
   /**
@@ -73,9 +71,6 @@ function makeTx({
     if (text.startsWith('SELECT DISTINCT collection_name FROM documents')) {
       return Promise.resolve(documentCollectionRows)
     }
-    if (text.startsWith('SELECT DISTINCT storage_bucket')) {
-      return Promise.resolve(documentBucketRows)
-    }
     return Promise.resolve([])
   }
   return { tx, executed, expansions }
@@ -85,11 +80,9 @@ function makeDeps(overrides = {}) {
   return {
     backendUrl: 'http://backend:8000',
     internalToken: 'tok',
-    bucket: 'documents',
     fetchImpl: vi.fn().mockResolvedValue({ ok: true }),
-    deleteStoragePrefix: vi.fn().mockResolvedValue(3),
+    forgetHome: vi.fn().mockResolvedValue(undefined),
     eraseConversationTraces: vi.fn().mockResolvedValue({ configured: true, traces: 0, batches: 0 }),
-    abortMultipartUploads: vi.fn().mockResolvedValue(0),
     workos: {
       authorization: {
         deleteResourceByExternalId: vi.fn().mockResolvedValue(undefined),
@@ -107,7 +100,7 @@ const entry = {
 }
 
 describe('purgeProject', () => {
-  it('runs steps in order: backend, storage, workos, rows — project row last', async () => {
+  it('runs steps in order: backend, file service, workos, rows — project row last', async () => {
     const { tx, executed } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc', name: 'Alpha' },
       conversationRows: [{ id: 'c1' }, { id: 'c2' }],
@@ -122,9 +115,10 @@ describe('purgeProject', () => {
       collection_name: 'proj_abc',
       conversation_ids: ['c1', 'c2'],
     })
-    expect(deps.deleteStoragePrefix).toHaveBeenCalledWith(
-      'documents',
-      'org/org1/project/p1/',
+    expect(deps.forgetHome.mock.calls).toEqual([['org1', 'project.p1']])
+    expect(deps.fetchImpl.mock.invocationCallOrder[0]).toBeLessThan(deps.forgetHome.mock.invocationCallOrder[0])
+    expect(deps.forgetHome.mock.invocationCallOrder[0]).toBeLessThan(
+      deps.workos.authorization.deleteResourceByExternalId.mock.invocationCallOrder[0],
     )
     expect(deps.workos.authorization.deleteResourceByExternalId).toHaveBeenCalledWith({
       organizationId: 'org1',
@@ -146,10 +140,7 @@ describe('purgeProject', () => {
     await purgeProject(tx, entry, deps)
 
     expect(deps.fetchImpl).toHaveBeenCalled()
-    expect(deps.deleteStoragePrefix).toHaveBeenCalledWith('documents', 'org/org1/project/p1/')
-    const bucketRead = executed.find((step) => step.text.startsWith('SELECT DISTINCT storage_bucket'))
-    expect(bucketRead.text).toContain('FROM mail_imports')
-    expect(deps.abortMultipartUploads).toHaveBeenCalledWith('documents', 'org/org1/project/p1/')
+    expect(deps.forgetHome).toHaveBeenCalledWith('org1', 'project.p1')
     expect(executed.filter((q) => q.text.startsWith('DELETE')).at(-1).text).toContain('FROM projects')
   })
 
@@ -189,104 +180,46 @@ describe('purgeProject', () => {
     })
 
     expect(deps.fetchImpl).not.toHaveBeenCalled()
-    expect(deps.deleteStoragePrefix).not.toHaveBeenCalled()
+    expect(deps.forgetHome).not.toHaveBeenCalled()
     expect(deps.workos.authorization.deleteResourceByExternalId).not.toHaveBeenCalled()
     expect(executed.some((q) => q.text.startsWith('DELETE'))).toBe(false)
   })
 
-  it('sweeps every bucket the project documents actually recorded', async () => {
-    const { tx } = makeTx({
-      projectRow: { id: 'p1', collection_name: 'proj_abc' },
-      conversationRows: [],
-      documentBucketRows: [{ storage_bucket: 'org-org1-abcdef123456' }],
-    })
-
-    const deps = makeDeps()
-    await purgeProject(tx, entry, deps)
-
-    expect(deps.deleteStoragePrefix.mock.calls).toEqual([
-      ['documents', 'org/org1/project/p1/'],
-      ['org-org1-abcdef123456', 'org/org1/project/p1/'],
-    ])
-  })
-
-  it('sweeps the buckets a project\'s mail and kept originals recorded', async () => {
+  it('lists no bucket and no prefix: the file service knows what a project keeps', async () => {
     const { tx, executed } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [],
-      documentBucketRows: [{ storage_bucket: 'org-org1-mailonly000' }],
     })
 
-    const deps = makeDeps()
-    await purgeProject(tx, entry, deps)
+    await purgeProject(tx, entry, makeDeps())
 
-    const bucketRead = executed.find((step) => step.text.startsWith('SELECT DISTINCT storage_bucket'))
-    expect(bucketRead.text).toContain('SELECT staging_bucket AS storage_bucket FROM inbound_mails WHERE project_id =')
-    expect(bucketRead.text).toContain('SELECT original_bucket AS storage_bucket FROM mail_thread_entries WHERE project_id =')
-    expect(deps.deleteStoragePrefix.mock.calls).toEqual([
-      [deps.bucket, 'org/org1/project/p1/'],
-      ['org-org1-mailonly000', 'org/org1/project/p1/'],
-    ])
+    expect(executed.filter((step) => /bucket/.test(step.text))).toEqual([])
   })
 
-  it('always sweeps the shared bucket, even when no row records one', async () => {
+  it('stops before the file service when a hold appears after the backend purge', async () => {
     const { tx } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [],
-      documentBucketRows: [],
-    })
-
-    const deps = makeDeps()
-    await purgeProject(tx, entry, deps)
-
-    expect(deps.deleteStoragePrefix.mock.calls).toEqual([
-      ['documents', 'org/org1/project/p1/'],
-    ])
-  })
-
-  it('visits each bucket once', async () => {
-    const { tx } = makeTx({
-      projectRow: { id: 'p1', collection_name: 'proj_abc' },
-      conversationRows: [],
-      documentBucketRows: [
-        { storage_bucket: 'documents' },
-        { storage_bucket: 'org-org1-abcdef123456' },
-      ],
-    })
-
-    const deps = makeDeps()
-    await purgeProject(tx, entry, deps)
-
-    expect(deps.deleteStoragePrefix.mock.calls).toHaveLength(2)
-  })
-
-  it('stops between buckets when a hold appears mid-sweep', async () => {
-    const { tx } = makeTx({
-      projectRow: { id: 'p1', collection_name: 'proj_abc' },
-      conversationRows: [],
-      documentBucketRows: [{ storage_bucket: 'org-org1-abcdef123456' }],
-      holdOnCheck: { 4: [{ held: true }] },
+      holdOnCheck: { 2: [{ held: true }] },
     })
 
     const deps = makeDeps()
     await expect(purgeProject(tx, entry, deps)).rejects.toMatchObject({ code: 'LEGAL_HOLD_ACTIVE' })
-    expect(deps.deleteStoragePrefix.mock.calls).toHaveLength(1)
+    expect(deps.fetchImpl).toHaveBeenCalledTimes(1)
+    expect(deps.forgetHome).not.toHaveBeenCalled()
     expect(deps.workos.authorization.deleteResourceByExternalId).not.toHaveBeenCalled()
   })
 
-  it('fails the purge when a later bucket cannot be cleared', async () => {
+  it('fails the purge, rows intact, when the file service does not confirm', async () => {
     const { tx, executed } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [],
-      documentBucketRows: [{ storage_bucket: 'org-org1-abcdef123456' }],
     })
-    const deleteStoragePrefix = vi
-      .fn()
-      .mockResolvedValueOnce(3)
-      .mockRejectedValueOnce(new Error('SeaweedFS delete reported 2 error(s)'))
-    const deps = makeDeps({ deleteStoragePrefix })
+    const deps = makeDeps({
+      forgetHome: vi.fn().mockRejectedValue(new Error('the file service answered 503 when asked to forget project.p1')),
+    })
 
-    await expect(purgeProject(tx, entry, deps)).rejects.toThrow(/SeaweedFS delete reported/)
+    await expect(purgeProject(tx, entry, deps)).rejects.toThrow(/answered 503/)
     expect(deps.workos.authorization.deleteResourceByExternalId).not.toHaveBeenCalled()
     expect(executed.some((q) => q.text.startsWith('DELETE'))).toBe(false)
   })
@@ -362,18 +295,17 @@ describe('purgeProject', () => {
 
 /**
  * Files a user dropped privately into one of the project's chats (ADR-0047
- * Phase 2). Their external state is invisible to every other step in this file:
+ * Phase 2). The project's own steps do not reach them:
  *
- *   - the row has a NULL `project_id`, so the bucket read in step 2 misses it;
- *   - its object is at `org/<org>/session/<conversation>/…`, which the project
- *     prefix sweep does not cover;
+ *   - the row has a NULL `project_id`;
+ *   - its files are kept in the chat's home (`chat.<conversation>`), which
+ *     forgetting the project's home does not cover;
  *   - its chunks are in the chat's own `s_<conversation>` collection, which the
  *     backend purge — handed only the PROJECT's collection name — never touches.
  *
  * And `DELETE FROM conversations` cascades the rows away, so after a purge the
- * bytes and the chunks are still there with nothing naming them: no listing, no
- * ledger entry, no id to retry from. These tests pin that each of the three is
- * now erased, and that a failure stops the row deletes rather than proceeding.
+ * bytes and the chunks would still be there with nothing naming them. These
+ * tests pin that each is erased, and that a failure stops the row deletes.
  */
 describe('session attachments', () => {
   const sessionEntry = {
@@ -386,8 +318,8 @@ describe('session attachments', () => {
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [{ id: 's_c1' }, { id: 's_c2' }],
       sessionDocumentRows: [
-        { conversation_id: 's_c1', collection_name: 's_c1', storage_bucket: null },
-        { conversation_id: 's_c2', collection_name: 's_c2', storage_bucket: null },
+        { conversation_id: 's_c1', collection_name: 's_c1' },
+        { conversation_id: 's_c2', collection_name: 's_c2' },
       ],
     })
     const deps = makeDeps()
@@ -401,26 +333,28 @@ describe('session attachments', () => {
     expect(executed.filter((q) => q.text.startsWith('DELETE'))).not.toHaveLength(0)
   })
 
-  it('sweeps each chat’s storage prefix, in the buckets its own rows record', async () => {
+  it('forgets the home of each chat that holds an attachment, once, after the project’s', async () => {
     const { tx } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
-      conversationRows: [{ id: 's_c1' }],
+      conversationRows: [{ id: 's_c1' }, { id: 's_c2' }, { id: 's_c3' }],
       sessionDocumentRows: [
-        { conversation_id: 's_c1', collection_name: 's_c1', storage_bucket: 'org-org1-abcdef123456' },
+        { conversation_id: 's_c1', collection_name: 's_c1' },
+        { conversation_id: 's_c1', collection_name: 's_c1_r0123456789ab' },
+        { conversation_id: 's_c2', collection_name: 's_c2' },
       ],
     })
     const deps = makeDeps()
 
     await purgeProject(tx, sessionEntry, deps)
 
-    expect(deps.deleteStoragePrefix.mock.calls).toEqual([
-      ['documents', 'org/org1/project/p1/'],
-      ['documents', 'org/org1/session/s_c1/'],
-      ['org-org1-abcdef123456', 'org/org1/session/s_c1/'],
+    expect(deps.forgetHome.mock.calls).toEqual([
+      ['org1', 'project.p1'],
+      ['org1', 'chat.s_c1'],
+      ['org1', 'chat.s_c2'],
     ])
   })
 
-  it('leaves the chat prefixes alone when no chat holds an attachment', async () => {
+  it('leaves the chat homes alone when no chat holds an attachment', async () => {
     const { tx } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [{ id: 's_c1' }, { id: 's_c2' }],
@@ -430,8 +364,27 @@ describe('session attachments', () => {
 
     await purgeProject(tx, sessionEntry, deps)
 
-    expect(deps.deleteStoragePrefix.mock.calls).toEqual([['documents', 'org/org1/project/p1/']])
+    expect(deps.forgetHome.mock.calls).toEqual([['org1', 'project.p1']])
     expect(deps.fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops between chat homes when a hold appears', async () => {
+    const { tx } = makeTx({
+      projectRow: { id: 'p1', collection_name: 'proj_abc' },
+      conversationRows: [],
+      sessionDocumentRows: [
+        { conversation_id: 's_c1', collection_name: 's_c1' },
+        { conversation_id: 's_c2', collection_name: 's_c2' },
+      ],
+      holdOnCheck: { 6: [{ held: true }] },
+    })
+    const deps = makeDeps()
+
+    await expect(purgeProject(tx, sessionEntry, deps)).rejects.toMatchObject({ code: LEGAL_HOLD_CODE })
+    expect(deps.forgetHome.mock.calls).toEqual([
+      ['org1', 'project.p1'],
+      ['org1', 'chat.s_c1'],
+    ])
   })
 
   it('aborts the purge, rows intact, when a chat collection cannot be erased', async () => {
@@ -439,7 +392,7 @@ describe('session attachments', () => {
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [{ id: 's_c1' }],
       sessionDocumentRows: [
-        { conversation_id: 's_c1', collection_name: 's_c1', storage_bucket: null },
+        { conversation_id: 's_c1', collection_name: 's_c1' },
       ],
     })
     const deps = makeDeps({
@@ -451,27 +404,27 @@ describe('session attachments', () => {
 
     await expect(purgeProject(tx, sessionEntry, deps)).rejects.toThrow(/reported failure for collection s_c1/)
 
-    expect(deps.deleteStoragePrefix).not.toHaveBeenCalled()
+    expect(deps.forgetHome).not.toHaveBeenCalled()
     expect(deps.workos.authorization.deleteResourceByExternalId).not.toHaveBeenCalled()
     expect(executed.some((q) => q.text.startsWith('DELETE'))).toBe(false)
   })
 
-  it('aborts the purge, rows intact, when a chat prefix cannot be swept', async () => {
+  it('aborts the purge, rows intact, when a chat home cannot be forgotten', async () => {
     const { tx, executed } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [{ id: 's_c1' }],
       sessionDocumentRows: [
-        { conversation_id: 's_c1', collection_name: 's_c1', storage_bucket: null },
+        { conversation_id: 's_c1', collection_name: 's_c1' },
       ],
     })
     const deps = makeDeps({
-      deleteStoragePrefix: vi
+      forgetHome: vi
         .fn()
-        .mockResolvedValueOnce(3)
-        .mockRejectedValueOnce(new Error('SeaweedFS delete reported 2 error(s)')),
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('the file service answered 503 when asked to forget chat.s_c1')),
     })
 
-    await expect(purgeProject(tx, sessionEntry, deps)).rejects.toThrow(/SeaweedFS delete reported/)
+    await expect(purgeProject(tx, sessionEntry, deps)).rejects.toThrow(/forget chat\.s_c1/)
     expect(executed.some((q) => q.text.startsWith('DELETE'))).toBe(false)
   })
 
@@ -499,7 +452,7 @@ describe('session attachments', () => {
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [{ id: 's_c1' }],
       sessionDocumentRows: [
-        { conversation_id: 's_c1', collection_name: 's_c1', storage_bucket: null },
+        { conversation_id: 's_c1', collection_name: 's_c1' },
       ],
       holdOnCheck: { 2: [{ held: true }] },
     })
@@ -568,7 +521,7 @@ describe('restricted folder collections', () => {
     await expect(purgeProject(tx, entry, deps)).rejects.toThrow(
       new RegExp(`reported failure for collection ${RESTRICTED_A}`),
     )
-    expect(deps.deleteStoragePrefix).not.toHaveBeenCalled()
+    expect(deps.forgetHome).not.toHaveBeenCalled()
     expect(deps.workos.authorization.deleteResourceByExternalId).not.toHaveBeenCalled()
     expect(executed.some((q) => q.text.startsWith('DELETE'))).toBe(false)
   })
@@ -583,7 +536,7 @@ describe('restricted folder collections', () => {
 
   it('does not erase a chat’s collection twice', async () => {
     const { tx } = restrictedTx({
-      sessionDocumentRows: [{ conversation_id: 's_c1', collection_name: 's_c1', storage_bucket: null }],
+      sessionDocumentRows: [{ conversation_id: 's_c1', collection_name: 's_c1' }],
       documentCollectionRows: [{ collection_name: 's_c1' }, { collection_name: RESTRICTED_A }],
     })
     const deps = makeDeps()

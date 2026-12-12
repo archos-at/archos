@@ -21,7 +21,7 @@ In a project chat that already has a file attached, **Dateien verwalten** also o
 
 Every way of uploading takes several files at once.
 
-In the Ablage, folders are the drill-down inside the listing, on the **„Dateien“** place: each level shows its folders first, as tiles (or rows, in the list view), then its files, each under its heading when both are there. The title stays „Ablage“ at every depth, under the project's name and who sees it („Projekt · Projektteam“). Inside a folder a line under the places names the way there („← Ablage › Abgabepläne › … › Index C“, the open folder in ink with what it holds beside it, „240 Elemente“): each step is a click back up and a drop target, ← goes up one level, and past two levels the middle folds into „…“. „Dateien“ takes you back to the top level from any folder. On a phone the folder's name is the title and the line above it names the parent folder (the levels above it behind „…“); the arrow before the title goes up one level. The level's tools stand in one row over the places: the search, then „Auswählen“, the bin, „Hochladen“ and `⋯` with the view, „Filtern und sortieren“ and „Ordner anlegen“ (on a phone all of them are in the `⋯`). Long file names keep their end: a name that does not fit two lines loses its middle („Brandschutzkonzept_Wohnha…Index-D.pdf“), never its extension. Opening a file opens its preview in a dialog; on a phone the dialog fills the screen. Several files are selected as in Finder or Explorer, without pressing „Auswählen“ first: Shift-click selects every file between the last one clicked (or the open one) and this one, Ctrl- or Cmd-click adds or removes one file, and dragging over empty space draws a dashed box that selects every file it touches (with Shift, Ctrl or Cmd held, the box adds to what is selected). The selection bar then offers „Verschieben“. On a touch screen „Auswählen“ is the way in. The gestures work where „Auswählen“ is offered: not in a folder you may only read, not among the results of a search by content, and not while a slice of the brief is open.
+In the Ablage, folders are the drill-down inside the listing, on the **„Dateien“** place: each level shows its folders first, as tiles (or rows, in the list view), then its files, each under its heading when both are there. The title stays „Ablage“ at every depth, under the project's name and who sees it („Projekt · Projektteam“). Inside a folder a line under the places names the way there („← Ablage › Abgabepläne › … › Index C“, the open folder in ink with what it holds beside it, „240 Elemente“): each step is a click back up and a drop target, ← goes up one level, and past two levels the middle folds into „…“. „Dateien“ takes you back to the top level from any folder. On a phone the folder's name is the title and the line above it names the parent folder (the levels above it behind „…“); the arrow before the title goes up one level. The level's tools stand in one row over the places: the search, then „Auswählen“, the bin, „Hochladen“ and `⋯` with the view, „Filtern und sortieren“ and „Ordner anlegen“ (on a phone all of them are in the `⋯`). Long file names keep their end: a name that does not fit two lines loses its middle („Brandschutzkonzept_Wohnha…Index-D.pdf“), never its extension. Opening a file opens it as a page over the Ablage, with the rail still beside it; on a phone it fills the screen. „← Ablage“ at the start of its head takes you back (see [The open document](#the-open-document)). Several files are selected as in Finder or Explorer, without pressing „Auswählen“ first: Shift-click selects every file between the last one clicked (or the open one) and this one, Ctrl- or Cmd-click adds or removes one file, and dragging over empty space draws a dashed box that selects every file it touches (with Shift, Ctrl or Cmd held, the box adds to what is selected). The selection bar then offers „Verschieben“. On a touch screen „Auswählen“ is the way in. The gestures work where „Auswählen“ is offered: not in a folder you may only read, not among the results of a search by content, and not while a slice of the brief is open.
 
 ### Folders
 
@@ -121,8 +121,8 @@ Files render as cards in a responsive grid. Each card shows:
 - a **content-aware skeleton thumbnail** — the sketch is picked from the document's ingestion tags (or, absent tags, filename heuristics / content type): floor plan (Grundriss), section/elevation (Schnitt/Ansicht), site plan (Lageplan), official notice (Bescheid), photo, or a generic document
 - the file name and, when ingestion generated one, a one-line **AI description**
 - a tinted **extension chip** (PDF, DOCX, …), the file size and a relative upload time
-- an **ingestion status badge** only while the document is not yet citable (Processing / Failed / held back) — failed cards show the failure reason inline. A citable document carries no badge on its card; the list view's status column names every state, „Zitierbar“ included
-- what is **still open on its pages**, when anything is: a small chip under the size and date that says how many Anmerkungen are open (from every Fassung), how many of those are yours, and how many of ARCHOS's proposals nobody has decided on yet, „2 offen · 1 für Sie · 12 Vorschläge“. A proposal is not counted as open until someone takes it over, as in Offene Punkte and the Protokoll. Pointing at it shows the whole sentence, „2 offene Anmerkungen, 1 für Sie und 12 Vorschläge von ARCHOS“. Pressing it opens the document in the Prüfansicht. The list view shows the same beside the name
+- an **ingestion status badge** only while the document is not yet citable (Wartet / Wird gelesen / Durchsuchbar / Fehlgeschlagen / held back) — failed cards show the failure reason inline. A citable document carries no badge on its card; the list view's status column names every state, „Zitierbar“ included
+- what is **still open on its pages**, when anything is: a small chip under the size and date that says how many Anmerkungen are open (from every Fassung), how many of those are yours, and how many of ARCHOS's proposals nobody has decided on yet, „2 offen · 1 für Sie · 12 Vorschläge“. A proposal is not counted as open until someone takes it over, as in Offene Punkte and the Protokoll. Pointing at it shows the whole sentence, „2 offene Anmerkungen, 1 für Sie und 12 Vorschläge von ARCHOS“. Pressing it opens the document. The list view shows the same beside the name
 
 The last tile of the grid is a dashed **upload card** listing the actually accepted file types and the size limit; drag-and-drop anywhere on the workspace also works. A file dropped on another project page, such as Settings or Members, opens Files and is uploaded there; the chat, the research page and the intake keep their own drop targets.
 
@@ -143,17 +143,17 @@ Semantic results arrive in whichever view you are in. In the detail view the ran
 A Jour fixe goes through the project, not one sheet at a time. **Offene
 Punkte** in the Ablage header (on a phone, in the header's ⋯) opens one page
 with every open Anmerkung on the project's documents, grouped by document. Each
-row reads like a row of the Prüfansicht's list: the number, what the mark says,
-its kind and page, who set it, who is responsible, how many answers it has and
-its Frist. Pressing a row opens that document in the Prüfansicht at the mark;
-**Prüfansicht öffnen** beside a document's name opens its whole review. Closing
-the review brings you back to Offene Punkte with your filters, and the list
-shows what you closed there as closed. A mark opened from the Postfach returns
+row says the number, what the mark says, its kind and page, who set it, who is
+responsible, how many answers it has and its Frist. Pressing a row opens that
+document with the mark's thread open beside it on its page; pressing a
+document's name opens the document. Closing the document brings you back to
+Offene Punkte with your filters, and the list shows what you closed there as
+closed. A mark opened from the Postfach returns
 to the Postfach the same way.
 
 Two filters answer the meeting's questions:
 
-- **Zuständig: Für Sie** keeps the marks you are responsible for, as **Für Sie** does in the Prüfansicht.
+- **Zuständig: Für Sie** keeps the marks you are responsible for.
 - **Frist: Überfällig** keeps the marks whose Frist has passed; **Bald** those
   due today or in the next seven days.
 
@@ -163,7 +163,7 @@ holds every word you typed („berger brandschutz“). It searches the marks loa
 so far (a project with many opens on its first 50; **Weitere laden** under the
 list brings more, and they are searched too), together with the filters. The
 search stays in the page's address (`?q=`) as the filters do, so a reload or
-the way back from the Prüfansicht keeps it. When nothing matches the page says
+the way back from a document keeps it. When nothing matches the page says
 so („Kein offener Punkt passt zu „statik““) with **Suche leeren**; Escape in
 the field clears it too. The Protokoll follows the filters, not the search. On
 a phone there is no search on this page.
@@ -187,7 +187,7 @@ are in the Ablage.
 
 ### When an upload is refused
 
-Files are validated before anything leaves the browser: type, individual size, the batch's total size, and duplicates (both within one selection and against what is already there). A rejection names the reason in the language the interface is in — the validator itself is a pure module and keeps an English fallback for callers with no dictionary, but nothing user-facing renders it any more.
+Files are validated before anything leaves the browser: type, individual size, the batch's total size, and the same name twice in one selection. A name already there is no refusal: it becomes the next Fassung (below). A rejection names the reason in the language the interface is in — the validator itself is a pure module and keeps an English fallback for callers with no dictionary, but nothing user-facing renders it any more.
 
 A partially rejected batch still uploads: the valid files go, and the panel says how many were skipped and why.
 
@@ -221,14 +221,15 @@ The total stored per organization is bounded separately by the storage quota.
 Additional limits:
 - **Chat-session attachments** also have a total: all files on one chat together may not exceed the deployment default (100 MB), or the organization's per-file limit when that is higher, so one admissible file always fits.
 - **Chat-session attachments**: `FILE_UPLOAD_MAX_FILE_COUNT` (default: **10 files**) caps how many files one chat session can hold. A project's Ablage and the Bürobibliothek are **not** under this cap — they are bounded by the organization's storage quota.
-- **Duplicate filenames** within a session are rejected
-- Files already tracked in the current session are skipped on re-upload
+- **The same name twice in one selection** is refused; a name the chat already holds replaces that file and counts once toward these limits
 - **A question asked while an attachment is still being read waits for it.**
-  Indexing a file takes a few seconds after the upload finishes. If you send a
-  question in that window, the turn holds for up to twenty seconds (the status
-  line says so) and answers once the file is searchable. A file that takes
-  longer is named in the answer as still being processed, so the answer never
-  silently omits it.
+  The text of a file is searchable within a second or two of the upload. If
+  you send a question before that, the turn holds for up to twenty seconds (the
+  status line says so) and answers once the text is searchable. Drawings in it
+  may still be being read then: ARCHOS knows that, and says so when the answer
+  depends on what a drawing shows. A file that takes longer than the hold is
+  named in the answer as still being processed, so the answer never silently
+  omits it.
 
 ## Moving a file into a folder
 
@@ -386,10 +387,16 @@ document of its own, and a link can be undone later („Verknüpfung lösen“).
   not read, or never read: uploading the same bytes again retries it.
 
 The tick travels with the upload: ARCHOS files the link as soon as the new file
-has been read, and says in words what changed. If the older document was deleted
-in the meantime, or the link would loop, the file is simply uploaded and ARCHOS
-suggests the link after reading, as before. You need write access to the older
-document (a folder you can only read is not offered as a target).
+has been read, compares the two and tells the people who follow the document, as
+a link set by hand does. If the link cannot be filed yet, ARCHOS waits and tries
+again; if it still does not go through, or nothing is filed an hour after the
+upload, the plan asks on its top line, „Als neue Fassung von „…“ abgelegt, aber
+noch nicht verknüpft. Verknüpfen?“, and „Ja“ links it. If the older document can
+no longer be linked (it was deleted, archived or moved to another collection in
+the meantime, or the document service refuses the pair because the link would
+loop, say), the file is simply uploaded, and after reading ARCHOS
+may suggest another link, as for any upload. You need write access to the older document (a
+folder you can only read is not offered as a target).
 
 ## Uploading a ZIP
 
@@ -452,9 +459,9 @@ last. The database enforces one live document per name and folder, so two upload
 racing each other cannot create the duplicate either. The same name in another
 folder is another document, and uploading it there changes nothing here.
 
-The browser-side duplicate warning above is a convenience and is per-browser: it
-is remembered locally, so it does not appear in a different browser or a private
-window. The replacement rule is enforced on the server and does not depend on it.
+The replacement rule is enforced on the server; the browser refuses only the same
+name twice in one selection, which could otherwise not say which of the two is
+the newer Fassung.
 
 ---
 
@@ -462,14 +469,16 @@ window. The replacement rule is enforced on the server and does not depend on it
 
 When you select files, the UI shows each file's status in real time:
 
-1. **uploading** — File is being uploaded to the server (POST to `/api/documents/upload`)
-2. **ingesting** — File has been received and sent to the ingestion pipeline
-3. **completed** — Ingestion finished successfully; the document is searchable
-4. **failed** — Ingestion encountered an error (hover the row for details)
+1. **Wird gesendet** (sending) — the bytes go to the server (POST to `/api/documents/upload`)
+2. **Wartet** (waiting) — the file service has the file in its queue; or it waits for a service it needs, and the line under the row says which and when it tries again („Lesedienst ausgelastet · Neuer Versuch um 09:15“)
+3. **Wird gelesen** (reading) — the file service reads it
+4. **Durchsuchbar** (searchable) — its text is in the index and search finds it, while the drawings are still being read; the line under the row says so and **Öffnen** opens it. The row keeps following it until the reading settles
+5. **Zitierbar** (citable) — reading finished; ARCHOS can quote it
+6. **Fehlgeschlagen** (failed) — the reading failed; the row says why in a sentence („Diese Datei ist mit einem Passwort geschützt …“), and offers to read it again only when that can help
 
-After upload, the `UploadOrchestrator` reads the ingestion job via `/api/v1/documents/{jobId}/status` until the job reaches a terminal state: at once when the shelf's live channel says a read settled, and once a minute otherwise. A chat's attachments have no such channel; their listing is re-read every 5 seconds for at most 420 attempts (~35 minutes), then once a minute. Running out of that budget, or a job the backend no longer knows, is not a failure: the rows keep reading „Wird gelesen“, a notice says reading continues in the background, and the workspace listing settles them when the documents finish. A file that is open in the preview asks `/api/documents/{id}/status` on its own and shows the summary, page count and tags as soon as indexing finishes.
+The upload answers the document's real state at once: a file ARCHOS had read before is citable straight away, and one the service refused or the screening held shows that instead of a reading that never comes. After that the `UploadOrchestrator` follows each row by its document id (`/api/documents/{id}/status`) until it settles: at once when the shelf's live channel says a read settled, and once a minute otherwise.
 
-On **page refresh**, the orchestrator resumes polling from persisted job state in localStorage, so in-progress uploads are not lost.
+On **page refresh**, the tray of a chat session resumes from the session's documents; on a shelf, the listing shows each document's state.
 
 A batch in which **everything succeeded** retires its panel a few seconds after it settles — success gets confirmed and then out of the way. A batch containing anything failed or canceled never retires on its own, because those rows carry an action. The countdown **holds** while the pointer is over the panel or keyboard focus is inside it, and starts again when you leave: an unattended panel gets out of the way, one being read does not.
 
@@ -482,17 +491,17 @@ User uploads file
        │
        ▼
    ┌──────────┐
-   │ uploaded  │  File saved to SeaweedFS, DB row inserted
+   │ uploaded  │  File stored in the file service, DB row inserted
    └─────┬────┘
-         │ BFF calls POST /v1/ingest with presigned URL
+         │ The web app declares the document to the file service
          ▼
    ┌──────────┐
-   │ pending   │  Ingestion job created (status: 'pending')
+   │ pending   │  The service has it queued
    └─────┬────┘
-         │ Background thread processes file
+         │ The service reads the file
          ▼
    ┌──────────┐
-   │ ingesting │  Text extracted, chunked, embedded, stored in Qdrant
+   │processing │  Text read, screened, embedded, written to the search index
    └─────┬────┘
          │
     ┌────┴────┐
@@ -505,18 +514,19 @@ User uploads file
 ### Step-by-step
 
 1. **Upload** — `FileUploadZone` captures the file, the `useFileUpload` hook validates it against configured limits, then POSTs it as `multipart/form-data` to `/api/documents/upload` with `projectId` and `file`.
-2. **BFF upload route** — The Next.js API route generates a UUID `documentId`, stores the file in SeaweedFS at `org/{orgId}/project/{projId}/doc/{docId}/{filename}`, inserts a `documents` row in Drizzle (status: `uploaded`), generates a presigned GET URL, and calls the Python backend's `POST /v1/ingest` with that URL.
-3. **Python ingest route** — Downloads the file from the presigned URL via `httpx`, saves it to a tempfile, and submits it to the active ingestor via `submit_job()`.
-4. **Background ingestion** — the LlamaIndex backend extracts text (pdfplumber for PDFs and for the PDF rendition of a Word or presentation file; dedicated office extractors for spreadsheets, one chunk per sheet), optionally extracts tables (`pdfplumber`) and images (`pypdfium2`) with VLM captioning, chunks the content, generates embeddings via NVIDIA models, and stores the vectors in Qdrant.
-5. **Status polling** — The `UploadOrchestrator` polls the backend job through `/api/v1/documents/{jobId}/status`. Document lists and the open preview read `/api/documents/{id}/status`, which reconciles the `documents` row with the backend and returns its status together with the summary, page count, chunk count, content types and tags. Details: [Document ingestion, step 5](../technical-reference/document-ingestion.md#step-5-status-polling).
+2. **BFF upload route** — The Next.js API route stores the file in the file service (`apps/files`), inserts a `documents` row (status: `uploaded`) with the file's id, and declares the document to the service.
+3. **Reading** — The file service reads the file by its kind, screens the text against the office's policy, embeds the passages and writes them to the search index.
+4. **State** — The service tells the web app each change of state (`POST /api/internal/files/changed`), and the row's status follows: `pending`, `processing`, then `completed`, `failed` or `quarantined`.
+5. **Status in the browser** — The `UploadOrchestrator`, document lists and the open preview read `/api/documents/{id}/status`, which returns the status together with the summary, page count, passage count, content types and tags. Details: [Document ingestion, step 5](../technical-reference/document-ingestion.md#step-5-the-state-comes-back).
 6. **Searchable** — Once `status = 'completed'`, the document's chunks are queryable via the knowledge search function.
 
 ---
 
 ## The "Read by ARCHOS" Panel
 
-The preview pane leads with a **Read by ARCHOS** panel showing what ingestion
-extracted from the document (the compact peek of a cited source leaves it out):
+The document's **Details** (the word „Details“ in its head) lead with a **Read by
+ARCHOS** panel showing what ingestion extracted from the document (the compact
+peek of a cited source leaves it out):
 
 - the one-sentence **AI summary** that grounds the agent's answers
 - key-value rows from real metadata only: detected **document type** (first
@@ -562,8 +572,9 @@ rows, the raw preview, and download — unchanged behavior.
 A document goes through states: a drawing gets an index, a report is revised, a
 file is re-exported. ARCHOS shows all of it in **one section** of the file's
 preview, „Fassungen und Freigabe“, directly under what ARCHOS made of the
-document. It answers three questions: which Fassung is this, is it the one
-answers come from, and what happened before.
+document. Every document's Details have it, a single upload too („Fassung 1“).
+It answers three questions: which Fassung is this, is it the one answers come
+from, and what happened before.
 
 ### The header: where the document stands
 
@@ -610,8 +621,8 @@ Fassung. Once you close it, it stays closed.
 
 When Anmerkungen are still open on the document, **Freigeben** says so before
 you sign, and ARCHOS's proposals nobody took over apart from them: „2 offene
-Anmerkungen und 12 Vorschläge von ARCHOS – trotzdem freigeben?“, with **In der
-Prüfansicht öffnen** beside it. If the Anmerkungen are still loading, or
+Anmerkungen und 12 Vorschläge von ARCHOS – trotzdem freigeben?“, with **Auf der
+Seite zeigen** beside it, which opens the first of them on its page. If the Anmerkungen are still loading, or
 could not be read, it says that instead, so silence always means nothing is
 open. It does not stop you: whether an open point stands in the way of a
 release is yours to decide.
@@ -660,28 +671,25 @@ newer Fassung of another, it asks „Ist das eine neuere Fassung von …?“ and
 why: the drawing number and index in the title block (Plankopf), the index and
 date in the names, or what it read in both documents. This works when the names
 differ. „Ja, neuere Fassung“ links them, „Nein“ is remembered. Anyone who may
-edit the folder can answer.
+edit the folder can answer. The section does not open itself for the
+suggestion where the plan asks the same question over the drawing.
 
 People assigned to the older document, and whoever uploaded it, get a note in the
 inbox when a newer Fassung is linked or uploaded over it, if they
 may open the newer one (see „The inbox“ in the chat guide).
 
-### ARCHOS notices a new Fassung
+### ARCHOS adds nothing unasked
 
-When a document becomes the newer Fassung of another, ARCHOS can compare the
-pages that changed on its own and leave **proposed marks** where something
-moved, in the name of the person whose upload or link made the Fassung. Each
-mark waits for a person to take it over or dismiss it. That person gets one
-message in the document's chat and one inbox row, which opens the Prüfansicht at
-the first mark. Your organization's operator switches this on; with it off, nothing is compared
-until someone opens
-**Vergleichen**
-([ADR-0130](../adr/0130-piloti-notices-a-new-fassung.md)).
+ARCHOS writes nothing on a document unless someone asked. A new Fassung or a
+new upload is not checked by the agent on its own; what changed between two
+Fassungen is shown as the change list, which is measured from the drawings, and
+**Vergleichen** compares two Fassungen when you ask. Proposed marks ARCHOS left
+on documents earlier stay where they are, to take over or dismiss.
 
 ### Anmerkungen from an earlier Fassung, and the Protokoll
 
-In the Prüfansicht of the current Fassung, the list keeps what is still open
-from before: „Offen aus früheren Fassungen“ for marks set on an earlier upload
+Under the Anmerkungen in **Details** of the current Fassung stands what is
+still open from before: „Offen aus früheren Fassungen“ for marks set on an earlier upload
 under the same name, and „Aus Fassung „…““ for marks of the document this one
 replaces. Each can be carried on to the current Fassung, one by one or all at
 once.
@@ -695,8 +703,8 @@ where ARCHOS's answer is shown too. ARCHOS checks only when you ask, never on it
 own when a new Fassung arrives. The question and ARCHOS's summary stay in your
 conversation about the document (**Gespräch** in the header).
 
-**Anmerkungen exportieren** in the ⋯ menu downloads the Anmerkungen as PDF, Word
-or Markdown. **Im Projekt ablegen** in the same menu, there when you may add
+**Anmerkungen exportieren** under the Anmerkungen in **Details** downloads them
+as PDF, Word or Markdown. **Im Projekt ablegen** in the same menu, there when you may add
 files to the document's folder, files it as a document of the project instead, with the choices you made (open only, or resolved ones
 too), named „Anmerkungen – Grundriss EG – 2026-10-18.pdf“ and put in the folder of
 the document it is about, so it is as restricted as that document. The notice
@@ -719,8 +727,10 @@ that lands as the next revision of this drawing, whatever its name.
 
 **An older revision opens read-only.** A bar at the top says so („You are
 viewing Revision 2, issued 6 Nov. Current is Revision 4.“) with **Go to
-Revision 4**. Annotate is off („Annotate only on the current revision“);
-measuring still works. The list shows the review of that time and nothing to act
+Revision 4**. Annotate is off („Annotate only on the current revision“), and so
+is asking: **Fragen** at a frame and in the bar says „Asking works on the current
+revision“, because ARCHOS reads the current one; with **Fragen** in hand, the
+plan goes back to selecting. Measuring still works. The list shows the review of that time and nothing to act
 on: the items raised on that revision, and those still open from before, as
 they stood once the next revision had dealt with them. A closed one shows a
 check and says in which revision it closed („No. 1 · closed in Revision 3“).
@@ -758,14 +768,262 @@ How it works underneath, from upload to answer:
 
 ## Viewing and Downloading Documents
 
-The **Document List** component (`document-list.tsx`) renders all tracked files for the current session, showing:
+### The open document
+
+Every document opens in one view, whether it fills the page or stands beside a
+conversation; only its width differs. The head holds the way back („← Ablage“,
+or „← Chat“ when you came from one), the name, **ARCHOS fragen**, **Details**,
+the `⋯` menu (Herunterladen, In neuem Tab öffnen, Link kopieren, Umbenennen,
+Löschen, and „Anmerkungen exportieren“ once it has Anmerkungen) and ×. Beside a
+conversation ⋯ carries the same, „In neuem Tab öffnen“ above all. When the view
+is narrow the name gives way first and ends in „…“; the controls stay inside,
+Details becomes its icon, the people in the document fold to one face and +n,
+and a closed project keeps its icon.
+Under it is the document itself. A line above the document
+speaks only when ARCHOS cannot quote it yet: while it is read, when reading
+failed and when the content check held it back, the last two with „Details“ to
+see why.
+
+**Details** are closed when a document opens, at every width, and closed again
+for the next one. On a wide view they stand beside the document; on a narrow one
+they rise from the bottom over it. Escape or × closes them: at once while they
+cover the document or hold the focus, and beside the document once the tool
+has stepped back.
+
+**Anmerkungen and measuring happen on the document itself.** There is no second
+screen for them. The pins of a document's Anmerkungen stand on its pages; press
+one and its thread opens beside it (on a narrow view, from the bottom of the
+document, never over the conversation, and Details close for it; Details
+opened over it hide it, with what you were writing, until they close or you
+press its pin again). Opened from
+the keyboard, the thread takes the focus; closed, the focus goes back to the
+pin. The bar under the document carries two
+words. **Anmerkung** takes a pin in hand: press where it goes and write. The
+draft is one field: the first @ names who has it next, the line under it says
+so („Sie → Anna Berger · einarbeiten“; with no @, you keep it: „Sie · einarbeiten“), and **Setzen** sets
+it. Where your office measures, **Messen** stands beside it on a computer and a
+tablet, for everyone who may open the document, since it keeps nothing; on a
+DXF drawing it stays and says „Messen geht auf PDF-Plänen“, and a photo or an
+office file carries Anmerkung alone. On a drawing, and on a file named as one
+(Grundriss, Schnitt, Lageplan) whose pages have not been read, rooms are measured from
+the „Räume“ section of **Details**: „Raum messen“ takes Messen in its room mode, and a click inside a
+room gives its outline, area and perimeter. Escape puts back one thing at a
+time: the step of a scale you are setting and then its panel, Details while
+they cover the document or hold the focus, what you were writing, the points
+you measured, the tool, the open thread, an open change and then the change list,
+and last Details beside the document. **Details** list every open Anmerkung;
+pressing one shows it on its page.
+A link to an Anmerkung, from Offene Punkte, the Postfach or a colleague, opens
+the document at that Anmerkung.
+
+**Messen works the moment a drawing opens.** Two clicks make a length; Enter or
+a double click ends it (on a tablet, „Fertig“ at the value). The pointer only
+draws a guide from the last point and never counts as one; until the second
+click the live length follows the pointer along it. Three or more points
+make an area, and so does a click back on the first point. The line and its
+value stand until the next measurement starts, the value beside the line: „Als Anmerkung“ beside it
+writes the value into an ordinary Anmerkung at that place, and ✕ drops it.
+Nothing else keeps a measurement. A „≈“ before the value, and the one line
+„Maßstab prüfen“ above the plan, say the scale is in doubt; the line shows the
+page's scale and sets it from a length you know.
+
+**The rooms of a drawing are read when its page opens.** Nothing needs pressing.
+A PDF whose reading found no drawing is not read for rooms. Until a reading has
+named what a PDF holds, its name or tag decides, so a PDF named as a plan is
+read for rooms even if it holds only text. Rest the pointer on a room and its name and area stand in it. A click (on a
+tablet or phone, a tap) opens the room's card and shows its corners; on a narrow
+view the card rises from the bottom of the document, inside it. Whoever may edit
+the document drags a corner to where the wall really is, or moves it with the
+arrow keys and Enter: the area follows while the corner moves (under a finger,
+above the loupe that shows the corner), everyone sees the
+corrected room, and the card says who corrected it, with „Rückgängig“. When the
+room's printed stamp disagrees with the area, the card says so in plain ink:
+„Stempel 24,10 m² · weicht ab“. The card leads with the area, the room's name
+under it. „Wie gemessen“ shows the range, the scale and where the outline came
+from; while the scale is in doubt it offers „Maßstab prüfen“, which opens
+the plan's own scale with Messen in hand. „Alle Räume“ on the card, and „Räume“ in Details,
+open the table of every room read; from a card the table opens at that room's
+row, in view and in focus. The count and the Summe cover every page read,
+not only those listed (balconies and terraces apart, as Außenflächen, not in the
+sum), and follow a correction at once. When the Summe leaves rooms out, because they
+have no area or their page's scale changed since it was read, it says how many
+it adds („Summe aus 12 Räumen“); a balcony does not count as one left out. When no room has an area there is no Summe, in the view or in the
+Excel list, only „15 Räume ohne Fläche“. A page whose scale changed since it was
+read keeps its rooms in the count but leaves their areas out of the Summe until
+it is read again, which happens when it next comes into view. Rooms are read
+from the page the plan shows once it has drawn its pages, so a link to a page
+reads that page first. A page whose reading failed is read again a few minutes later
+on its own while you look at it, and „Räume“ in Details names it with „Erneut
+lesen“, which reads it at once. „Als Excel“ gives the room list, with the
+same Summe and the same „ohne Fläche“. Details hold one „Räume“ section:
+before any room is read, only „Raum messen“; then the count and Summe, „Alle Räume“
+and „Raum messen“, which appears only where Messen is offered. A row shows its
+room on the plan, a room without an outline at its label. Rooms answer only while no tool is in hand: with Messen or
+Anmerkung taken, the pointer is the tool's. A „≈“ before a room's area says the
+scale it was measured at is in doubt, which an area at a confirmed scale never is; „Maßstab prüfen“ above the plan then also says what the room
+stamps fit, such as „Plankopf 1:100 · Raumstempel passen zu 1:101,3“; while it
+names that scale, a card leaves out „weicht ab“ where that scale explains the
+stamp, and keeps it where the stamp is off for another reason. „Maßstab festlegen“ there takes
+Messen in hand, since setting the scale still takes a length you know. Opening a
+room's card lays down a frame on offer. Escape lays the frame down first, then
+the tool, then closes the room's card and gives the focus back to the row that
+opened it.
+
+**Ask about a place by framing it.** Drag a rectangle across the paper with
+the mouse: „Fragen · Anmerkung“ appears at its edge, and Enter means Fragen.
+**Anmerkung** drafts an Anmerkung at the frame. **Fragen** asks in a chat: beside
+a conversation, in that conversation, where a chip above the field says
+„Ausschnitt · Seite 1“ and the next question you type carries the place; on the
+page, in your own conversation about this document, which opens beside the view
+and is listed in the chat history under the document's name. **ARCHOS fragen**
+in the head opens that conversation without a frame, so the question is about
+the whole document. A question carries its frame once: the next one is about
+the document again, and × on the chip asks without it. Once sent, the frame
+stays on the plan, dashed, with that answer's letters and on the Fassung you
+drew it on, until Escape, a new frame on any plan or a new question. Escape lays a frame down. Each
+Escape lays down one thing you can see, and never closes the document. Beside a
+conversation it works from the chat field too: with the field empty, Escape
+steps the plan back, but leaves an annotation you have started writing; with
+text in it, Escape stays with the field. On a touch screen a finger drag moves the plan, so the bar also carries
+**Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger. With a
+frame already standing, **Fragen** asks about that frame at once.
+
+**The bar under the plan** carries only those words. The page turning joins them
+on a document of more than one page, and once you zoom, the zoom („125 %“)
+stands beside them: press it to fit the page again. **Im Dokument suchen** is in
+⋯ (and on Ctrl+F or ⌘F while the plan has the focus). From 280 px up the bar fits
+the view; on the narrowest view the words drop their icons.
+
+**A source of an answer opens here too.** The chip of a project document, a
+look's crop or a page place in a work list opens this view at the cited page,
+with the passage or region marked: beside the conversation when one is open,
+else in a window. A law text of the base knowledge still opens in its reader.
+
+**The answer shows on the plan.** Beside the chat, the places an answer names
+stand on the plan as letters A, B, C, in the plan's own ink, never a person's
+colour. The answer's text and its look card draw each as the same circled letter. A letter in the answer and its letter on the plan point to each other:
+click one and the other lights up, and the plan moves to the place; a letter
+on another plan opens that plan, and a letter ARCHOS read on another Fassung
+than the one on screen opens that Fassung in a window, at its place. An older
+answer that does not say which Fassung it read shows its places only on the
+Fassung that was current when it answered. On a plan beside the chat that shows
+another Fassung, its letter tells you so in a short note and the plan keeps what
+it showed; a closed plan opens on its current Fassung and shows the place only if
+that is the one. A follow-up question keeps lettering the pages
+looked at earlier in the conversation, and one asked after you took the
+document's chip off the field still letters the plan open beside the chat; a
+letter that stands on no page reads as plain text in the answer. A new answer brings the plan to the places it
+names, zoomed to fit them, unless you opened the plan at a place of your own.
+Only what the answer read on the Fassung on screen is drawn. When the answer
+counts something („14 Türen“), each place it found is ringed, dashed where it
+is to check. Beside the answer, **Als Anmerkung** opens a draft on the plan at
+the first place the answer names, or else at the frame you asked about, its
+text the answer's point and sources: edit it, then **Setzen**. When the answer
+names no place, click the spot on the plan. If an older Fassung is open, the
+draft opens on the current one. It stays with the office, and guests do not see
+it, so it names no guest; an answer is set once per plan, after which the word names
+its Anmerkung and opens it on the current Fassung. In a Jour fixe with guests
+that Anmerkung stays hidden, since it is for the office only, and you are told
+so. If you are writing another Anmerkung on that plan, or have changed the text
+of another answer's draft, it stays: set or discard it first.
+
+**What a new Fassung changed shows on the plan.** A chip at the plan's top left
+names the sheet, its scale and its Index: „EG · M 1:100 · Index B“. On the
+newest Fassung of a compared plan it adds how many changes it brought,
+„3 Änderungen“ (the changes the list names and those it only counts), or
+„wird verglichen …“ while the comparison runs. When no page could be laid on
+the earlier one, or the comparison has not come after a few minutes, it says
+„nicht verglichen“; the list then says why, page by page, and says „Keine
+Änderung“ only when every page was compared. Pressing the chip opens the change
+list, and pressing it again closes it and leaves the keyboard focus on the chip. On an older Fassung it says the newer one
+exists, „Index A · Index B ist neuer“, and opens that one; when the newer one is
+another document whose Index was not read, „Index A · neuere Fassung
+vorhanden“. The Index is never shortened: on a narrow view the sheet and scale
+make room for it. A plan opened again, after a reload or from an answer's
+letter, shows the same chip as when it was first opened.
+
+Each change stands on the plan as a soft patch over its place, with a small dark
+label: the change in words („△ Tür 80 → 90 cm“) when the sheet is drawn large
+enough, „△“ at sheet zoom, where pointing at one shows its words. A label never
+covers another label, a pin or the middle of another change's patch, and
+pressing a label opens the change it names. Where changes lie too close to label
+apart (on a tablet, closer than a finger), one „△“ stands for them all; pressing
+it lists each in words, and pressing one opens it. A change with no free place
+beside it and no „△“ close by keeps only its patch, whose words show when you
+point at it, and it stays in the list. A label keeps its place across a zoom
+while that place stays free, and zooming in brings its words back. The patches are ink, and red only for a change to a
+fire rating (Brandschutz). Pressing one opens it and draws, dashed and faint,
+what stood there before. The marks show on the newest Fassung only, until the
+next one arrives, and they take no click while a tool is in hand; a drag that
+starts on one draws a frame as anywhere on the paper. A page where
+more than 15 % of the sheet changed shows none: it says how much changed and that
+it is too much to tell a change from a new drawing.
+
+**The change list** („Index B · 3 Änderungen · verglichen mit Index A“) takes
+the place of Details, from the chip or from the one row in Details that says the
+same as the chip („△ Index B · 3 Änderungen“). It lists every change page by
+page, each a „△“ and its words, named by the room nearest it („Bad: 2,30, war
+1,20“). When ARCHOS named a change by rule, without its look at the two crops,
+the list's foot says so once: „ohne ARCHOS-Auswertung“. Pressing one shows it on the plan and opens
+its card under it: the place before and after, side by side („Vorher · Index A“,
+„Nachher · Index B“), and the next step. When an open Anmerkung asked about that
+place, the card names it („Bei Nr. 7 „Tür prüfen““) and offers „Nr. 7
+erledigt“; ARCHOS never marks one done itself. „Fragen“, for whoever may chat in
+the project, asks ARCHOS about the change: beside a chat it hands that chat the
+change's place, as a frame would. „Anmerkung“, for whoever may annotate the
+plan, starts one over the change; while another Anmerkung is being written it
+stays greyed out and says „Erst die offene Anmerkung setzen oder verwerfen“. On a narrow view the list takes the one sheet
+at the bottom: an open card lays down, a draft waits under the list, and Escape
+closes the list first. A link to one of the change items earlier Fassungen
+listed opens that change. A page that could
+not be compared says why, and where two points on both Fassungen would help,
+offers to set them. At the foot, the open Anmerkungen the new Fassung brought
+along: „3 offene Anmerkungen aus Index A übernommen“, with „Rückgängig“ to take
+them back to the Fassung they came from; the list then says how many it took
+back. One whose place could not be checked on
+the new sheet says so: „Nr. 4 · Ort nicht nachgeprüft“, or „Blatt entfallen ·
+Ort nicht nachgeprüft“ when its sheet is gone.
+
+**A plan that looks like a new Fassung of another asks once**, over the plan:
+„Neue Fassung von „Grundriss EG Index A.pdf“?“ with „Ja“ and „Nein“. „Ja“
+links them, and the chip says „wird verglichen …“ until the comparison is there;
+„Nein“ is kept, and the pair is not asked again. An answer still being saved,
+or one that could not be saved, stays with its own plan: the next plan you open
+asks its own question. On a narrow view the question stands in the chip's place
+until it is answered.
+
+**A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
+current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:
+both open the round with its people, its due date and its guest links. Where
+your office meets over its drawings, a running round's ⋯ also offers „Jour fixe
+starten“ and „Protokoll erstellen“. While the Jour fixe runs, its bar takes the
+place of the tools over the plan (J and K step to the next and the previous
+item), each Anmerkung's card records what was decided, and the header says who
+is there.
+
+**Beside a conversation** the document starts at 320 px; a drawing starts at
+480 px, so there is room to measure, unless that would leave the conversation
+narrower than 360 px. Drag the edge between 280 px and 960 px; the
+width is kept for next time. ⤢ opens the document as a page, and closing that
+page brings it back beside the conversation. On a phone there is no measuring:
+everything else of a drawing stays.
+
+The list view (`file-list-view.tsx`) shows each document with:
 
 - **Filename** (truncated if long)
 - **File size** (formatted as B/KB/MB)
-- **Content type**
-- **Status badge** (color-coded: yellow for pending/uploaded, green for success/ingested, red for failed)
-- **Error message** (if ingestion failed)
-- **Download button** — fetches a presigned S3 URL from `/api/documents/{id}/download` and triggers a browser download
+- **Status badge** (`DocumentStatusBadge`: the document's state in words — Zitierbar, Wartet, Wird gelesen, Durchsuchbar, Fehlgeschlagen, Zurückgehalten, Abgelegt — with a glyph that tells them apart)
+- **Error message** (if reading failed), as a sentence
+- **Download** — asks `/api/documents/{id}/download` for a link the file service signs, and the browser downloads it
+
+### Photos and pictures
+
+A JPG, PNG or WebP opens like a one-page PDF: zoom in and move around in it
+(the + and − in the bar under it, a pinch, or a double tap), and set
+Anmerkungen on it with **Anmerkung**, exactly as on a plan. Its Anmerkungen show up wherever a PDF's do: the open count on its card,
+Offene Punkte, the Protokoll, and ARCHOS can answer and set them. A phone photo
+taken in portrait stands upright, for you and for ARCHOS alike. Other pictures
+(GIF, BMP, SVG, TIFF) show as the picture itself.
 
 ### Word, Excel and PowerPoint files
 
@@ -918,7 +1176,7 @@ rows. What is specific to the office:
   the toast says until when it can be restored, and it is gone from every listing,
   search and answer at once. The bin glyph in the head opens the bin as a window
   (`?bin=1`), listing what was deleted, by whom and until when it stays; for 14 days
-  it can be restored to where it was, and read again, then it is deleted for good.
+  it can be restored to where it was, and found by search again, then it is deleted for good.
   Every member sees the bin; restoring and „Endgültig löschen“ need
   `org:office_shelf:manage`. A folder or document under a legal hold cannot be
   deleted. In every Papierkorb (a project's, the Bürobibliothek's and Meine

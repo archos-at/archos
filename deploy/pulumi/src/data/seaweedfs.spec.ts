@@ -617,8 +617,8 @@ describe("compose stacks match the identity catalogue", () => {
   }
 
   it.each(COMPOSE_FILES)("%s declares the same identities and grants", async (file) => {
-    const { s3IdentityCatalog } = await import("./seaweedfs-identities");
-    const expected = s3IdentityCatalog({
+    const { s3IdentityCatalog, RETIRED_AGENT_READ_IDENTITY } = await import("./seaweedfs-identities");
+    const catalog = s3IdentityCatalog({
       documentsBucket: "grid-documents",
       platformBuckets: ["grid-documents"],
       tenantBucketPrefix: "grid-org-",
@@ -626,6 +626,7 @@ describe("compose stacks match the identity catalogue", () => {
       langfuseBucket: "langfuse",
     });
 
+    const expected = catalog.filter((identity) => identity.name !== RETIRED_AGENT_READ_IDENTITY);
     const actual = await composeIdentities(file);
 
     expect(actual.map((i) => i.name)).toEqual(expected.map((i) => i.name));
@@ -649,15 +650,12 @@ describe("compose stacks match the identity catalogue", () => {
     expect(new Set(vars).size).toBe(expectedVars);
   });
 
-  it.each(COMPOSE_FILES)("%s points the agent tier at the read-only identity", async (file) => {
+  it.each(COMPOSE_FILES)("%s gives the agent tier the file service and no object-store key", async (file) => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const source = readFileSync(join(process.cwd(), file), "utf8");
-    const agentBlock = source.slice(
-      source.indexOf("  chat:"),
-      source.indexOf("SEAWEED_BUCKET", source.indexOf("  chat:")),
-    );
-    expect(agentBlock).toContain("SEAWEED_READONLY_ACCESS_KEY");
-    expect(agentBlock).not.toMatch(/SEAWEED_ACCESS_KEY=\$\{SEAWEED_ACCESS_KEY/);
+    const agentBlock = source.slice(source.indexOf("  chat:"), source.indexOf("QDRANT_URL", source.indexOf("  chat:")));
+    expect(agentBlock).toContain("FILES_URL");
+    expect(agentBlock).not.toMatch(/SEAWEED_(ACCESS_KEY|SECRET_KEY|BUCKET)/);
   });
 });

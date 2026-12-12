@@ -5,7 +5,7 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
-const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
+const { mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
   const state = {
     trackedFiles: [] as unknown[],
     isUploading: false,
@@ -41,29 +41,16 @@ const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(
   })
 
   return {
-    mockClient: {
-      getCollection: vi.fn(),
-      createCollection: vi.fn(),
-      deleteFiles: vi.fn(),
-      listFiles: vi.fn(),
-    },
     mockDocumentsStoreState: state,
     mockOrchestratorFns: {
-      setAuthToken: vi.fn(),
       subscribe: vi.fn(() => vi.fn()),
       handleSessionChange: vi.fn(),
       loadFilesForSession: vi.fn(),
-      enqueueJobs: vi.fn(),
       watchDocuments: vi.fn(),
       pollSessionDocuments: vi.fn(),
-      stopPolling: vi.fn(),
     },
   }
 })
-
-vi.mock('@/adapters/api', () => ({
-  createDocumentsClient: () => mockClient,
-}))
 
 vi.mock('@/adapters/auth', () => ({
   useAuth: () => ({ idToken: 'test-token' }),
@@ -154,7 +141,6 @@ describe('useFileUpload — durable document uploads', () => {
     vi.clearAllMocks()
     uuidState.count = 0
     mockDocumentsStoreState.trackedFiles = []
-    mockClient.getCollection.mockResolvedValue({ name: 'proj-collection' })
     xhr = installFakeXhr()
   })
 
@@ -238,7 +224,7 @@ describe('useFileUpload — durable document uploads', () => {
     await act(async () => {
       xhr.last().respond(
         200,
-        JSON.stringify({ documentId: 'doc-1', jobId: null, status: 'uploaded', unchanged: true })
+        JSON.stringify({ documentId: 'doc-1', status: 'completed', unchanged: true })
       )
       await pending
     })
@@ -273,7 +259,7 @@ describe('useFileUpload — durable document uploads', () => {
         errorMessage: expect.stringContaining('is larger than your office may upload'),
       })
     )
-    expect(mockOrchestratorFns.enqueueJobs).toHaveBeenCalled()
+    expect(mockOrchestratorFns.watchDocuments).toHaveBeenCalled()
   })
 
   test('a project closed while the tab was open is named in the reader’s language (ADR-0090)', async () => {

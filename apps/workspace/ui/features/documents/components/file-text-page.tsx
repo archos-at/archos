@@ -16,14 +16,12 @@ export function FileTextPage({
   truncated,
   contentType,
   truncatedLabel,
-  peeking,
   className,
 }: {
   text: string
   truncated: boolean
   contentType: string | null | undefined
   truncatedLabel: string
-  peeking?: boolean
   className?: string
 }) {
   const kind = contentType === 'text/csv' ? 'csv' : contentType === 'text/plain' ? 'plain' : 'markdown'
@@ -31,12 +29,11 @@ export function FileTextPage({
   return (
     <div
       className={cn(
-        'bg-sheet shadow-sm h-fit w-full max-w-[720px] overflow-hidden rounded-surface',
-        peeking ? 'shadow-sm' : 'shadow-md' /* elevation 2 on the stage, as the image's page: elevation 3 is a dialog's */,
+        'bg-sheet h-fit w-full max-w-[720px] overflow-hidden rounded-surface shadow-md',
         className
       )}
     >
-      <div className={cn('overflow-x-auto', peeking ? 'p-4' : 'p-6')}>
+      <div className="overflow-x-auto p-4 @2xl:p-6">
         {kind === 'csv' ? (
           <DelimitedTable text={text} />
         ) : kind === 'plain' ? (

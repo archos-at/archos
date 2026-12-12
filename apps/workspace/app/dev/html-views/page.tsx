@@ -14,7 +14,7 @@ import { AgentAuthoredMarkdown } from '@/shared/components/MarkdownRenderer/agen
 import { MarkdownSlotProvider } from '@/shared/components/MarkdownRenderer/slot-context'
 import { remarkCardMarkers, unplacedCardIndices } from '@/features/cards/card-markers'
 import { AskPreview } from './ask-preview'
-import { CHAT_ANSWER, PLACED_VIEWS_ANSWER, ROOM_SCHEDULE_VIEW } from './fixtures'
+import { CHAT_ANSWER, PLACED_VIEWS_ANSWER, ROOM_PROGRAMME_VIEW } from './fixtures'
 
 const FRAME = '/dev/html-views/frame'
 
@@ -95,7 +95,7 @@ function Column({ appearance, withComposer }: { appearance: HtmlViewAppearance; 
         <FileDraftCard
           title="Raumprogramm Top 4"
           path="/drafts/raumprogramm-top-4.html"
-          bytes={ROOM_SCHEDULE_VIEW.length}
+          bytes={ROOM_PROGRAMME_VIEW.length}
           version={1}
           cardKey={`document_draft-html-${appearance}`}
           urls={{ view: `${FRAME}?fixture=rooms`, download: `${FRAME}?fixture=rooms&download=1`, rendition: FRAME }}

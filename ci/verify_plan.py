@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shlex
 import subprocess
 import sys
@@ -29,12 +30,14 @@ TIER_TASKS: dict[str, tuple[str, ...]] = {
     "site": ("verify:website:fast",),
     "cms": ("verify:cms",),
     "infra": ("infra:types", "infra:test"),
+    "files": ("files:verify:if-rust",),
 }
 
 ALSO_RUN: dict[str, str] = {
     "migrations": "task db:test:rls",
     "packages": "task pkg:test",
     "cms": "task cms:test:db",
+    "files": "task files:test:proof",
 }
 
 
@@ -141,6 +144,17 @@ def command(task_exe: str, decided: Plan) -> list[str]:
     return argv
 
 
+PREPARE = "release:artifacts:present"
+PYTHON_RUNNERS = frozenset({"be:verify:fast", "be:verify:affected", "be:test:harness"})
+UI_RUNNERS = frozenset({"workspace:test", "workspace:test:related"})
+
+
+def worker_env(tasks: tuple[str, ...], cpus: int, environ: dict[str, str]) -> dict[str, str]:
+    if "PYTEST_XDIST_AUTO_NUM_WORKERS" in environ or not (PYTHON_RUNNERS & set(tasks) and UI_RUNNERS & set(tasks)):
+        return dict(environ)
+    return {**environ, "PYTEST_XDIST_AUTO_NUM_WORKERS": str(max(1, cpus // 2))}
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Run the part of the local gate a change can break: `task verify:fast`."
@@ -166,7 +180,11 @@ def main(argv: list[str]) -> int:
     print("verify:fast: " + shlex.join(run[: 4 + len(decided.tasks)]), flush=True)
     if args.dry_run:
         return 0
-    return subprocess.run(run, cwd=ROOT, check=False).returncode
+    prepared = subprocess.run([args.task, PREPARE], cwd=ROOT, check=False)
+    if prepared.returncode != 0:
+        return prepared.returncode
+    env = worker_env(decided.tasks, os.cpu_count() or 1, dict(os.environ))
+    return subprocess.run(run, cwd=ROOT, check=False, env=env).returncode
 
 
 if __name__ == "__main__":

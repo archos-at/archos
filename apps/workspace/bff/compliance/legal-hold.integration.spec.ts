@@ -70,10 +70,10 @@ describe.skipIf(!url)('legal holds against live Postgres (migration 0093)', () =
         values (${CHAT}, ${ORG}, ${USER}, ${PROJECT})
       `)
       await db.execute(sql`
-        insert into documents (id, organization_id, project_id, scope, conversation_id, filename, storage_key, collection_name, created_by) values
-          (${PROJECT_DOC}, ${ORG}, ${PROJECT}, 'project', null, 'plan.pdf', 'k/plan.pdf', ${'proj_' + PROJECT}, ${USER}),
-          (${OTHER_DOC}, ${ORG}, ${OTHER_PROJECT}, 'project', null, 'frei.pdf', 'k/frei.pdf', ${'proj_' + OTHER_PROJECT}, ${COLLEAGUE}),
-          (${SESSION_DOC}, ${ORG}, null, 'session', ${CHAT}, 'anhang.pdf', 'k/anhang.pdf', ${CHAT}, ${COLLEAGUE})
+        insert into documents (id, organization_id, project_id, scope, conversation_id, filename, file_id, collection_name, created_by) values
+          (${PROJECT_DOC}, ${ORG}, ${PROJECT}, 'project', null, 'plan.pdf', gen_random_uuid(), ${'proj_' + PROJECT}, ${USER}),
+          (${OTHER_DOC}, ${ORG}, ${OTHER_PROJECT}, 'project', null, 'frei.pdf', gen_random_uuid(), ${'proj_' + OTHER_PROJECT}, ${COLLEAGUE}),
+          (${SESSION_DOC}, ${ORG}, null, 'session', ${CHAT}, 'anhang.pdf', gen_random_uuid(), ${CHAT}, ${COLLEAGUE})
       `)
     })
   })

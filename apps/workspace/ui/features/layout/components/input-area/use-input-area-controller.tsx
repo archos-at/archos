@@ -19,6 +19,7 @@ import {
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
 import { useChatStore } from '@/features/chat/store'
 import { excerptFor } from '@/features/chat/answer-excerpt'
+import { useAskFrame } from '@/features/chat/ask-frame'
 import { useRestrictingOtherProjects } from '@/features/chat/hooks/use-restricting-other-projects'
 import { useChatScreening } from '@/features/chat/hooks/use-chat-screening'
 import { composerCapabilities } from '@/features/collaboration/lib/composer-capabilities'
@@ -49,7 +50,6 @@ import { useAppConfig } from '@/shared/context'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
-import { filesCopy } from '@/i18n/namespaces/files'
 import { researchCopy } from '@/i18n/namespaces/research'
 import {
   createDictationChannel,
@@ -83,7 +83,6 @@ export function useInputAreaController({
   const t = useTranslations(researchCopy)
   const tChat = useTranslations(chatCopy)
   const tCollab = useTranslations(collaborationCopy)
-  const tFiles = useTranslations(filesCopy)
   const { locale } = useLocale()
   const [message, setMessage] = useState('')
   const dictationCaretRef = useRef<ComposerCaret | null>(null)
@@ -135,6 +134,10 @@ export function useInputAreaController({
   useEffect(() => {
     if (composerExcerpt) textareaRef.current?.focus()
   }, [composerExcerpt])
+  const askFrameKey = useAskFrame((state) => state.frame?.key ?? null)
+  useEffect(() => {
+    if (askFrameKey !== null) textareaRef.current?.focus()
+  }, [askFrameKey])
   const previewFileId = useFilePreviewStore((state) => state.file?.id ?? null)
   const previewExpanded = useFilePreviewStore((state) => state.mode === 'expanded' && !state.hidden)
   const peekBesideChat = useFilePeekBesideChat()
@@ -300,11 +303,7 @@ export function useInputAreaController({
     if (steering) return t('inputArea.steer')
     if (typingAhead) return t('inputArea.typeAhead')
     if (isBusy) return t('inputArea.pleaseWait')
-    if (composerSubject) {
-      return tFiles('assignment.askingAbout', {
-        name: composerSubject.title?.trim() || tFiles('assignment.thisFile'),
-      })
-    }
+    if (composerSubject) return tChat('composer.placeholderSubject')
     return placeholder ?? tChat(chatHasProject ? 'composer.placeholder' : 'composer.placeholderPersonal')
   }
 
@@ -554,6 +553,7 @@ export function useInputAreaController({
   return {
     canCollaborate,
     canMention,
+    chatHasProject,
     t,
     tChat,
     locale,

@@ -3,8 +3,6 @@ import { useDocumentsStore } from './store'
 import {
   mapToDisplayStatus,
   mapUploadResponseStatus,
-  normalizeFileName,
-  trackedStatusOfJobFile,
 } from './utils'
 
 describe('utils', () => {
@@ -23,60 +21,29 @@ describe('utils', () => {
     })
   })
 
-  describe('trackedStatusOfJobFile', () => {
-    test('a failure carrying the content check verdict is held', () => {
-      expect(trackedStatusOfJobFile({ status: 'failed', error_message: 'quarantined:{"reasons":[]}' })).toBe('held')
-    })
-
-    test('a failure carrying the typed verdict is held, with no message at all (ADR-0113)', () => {
-      expect(
-        trackedStatusOfJobFile({ status: 'failed', error_message: null, quarantine: { reasons: [], checked: 'full' } })
-      ).toBe('held')
-    })
-
-    test('any other failure stays failed', () => {
-      expect(trackedStatusOfJobFile({ status: 'failed', error_message: 'interrupted: restart' })).toBe('failed')
-      expect(trackedStatusOfJobFile({ status: 'failed', error_message: null })).toBe('failed')
-    })
-
-    test('the prefix means nothing on a file that did not fail', () => {
-      expect(trackedStatusOfJobFile({ status: 'success', error_message: 'quarantined:{}' })).toBe('success')
-      expect(trackedStatusOfJobFile({ status: 'ingesting' })).toBe('ingesting')
-    })
-  })
-
   describe('mapUploadResponseStatus', () => {
-    test('a stored, never-read document is stored, not success', () => {
-      expect(mapUploadResponseStatus('uploaded')).toBe('stored')
+    test('a stored document not yet declared is still on its way to being read, and the tray keeps following it', () => {
+      expect(mapUploadResponseStatus('uploaded')).toBe('ingesting')
     })
 
-    test('an unchanged upload is the live document, still success', () => {
-      expect(mapUploadResponseStatus('uploaded', true)).toBe('success')
+    test('a document the service keeps unread is stored', () => {
+      expect(mapUploadResponseStatus('stored')).toBe('stored')
+    })
+
+    test('an unchanged upload is the live document, as the row says it is', () => {
+      expect(mapUploadResponseStatus('completed', true)).toBe('success')
+      expect(mapUploadResponseStatus('failed', true)).toBe('failed')
     })
 
     test('a quarantined row is held', () => {
       expect(mapUploadResponseStatus('quarantined')).toBe('held')
     })
 
-    test('a dispatched document is being read, a failed one failed', () => {
+    test('a dispatched document is being read, a failed one failed, a read one success', () => {
       expect(mapUploadResponseStatus('pending')).toBe('ingesting')
       expect(mapUploadResponseStatus('processing')).toBe('ingesting')
       expect(mapUploadResponseStatus('failed')).toBe('failed')
-    })
-  })
-
-  describe('normalizeFileName', () => {
-    test('extracts original filename from tmp prefix pattern', () => {
-      expect(normalizeFileName('tmp_m04en5b_original-file.pdf')).toBe('original-file.pdf')
-    })
-
-    test('preserves underscores in original filename', () => {
-      expect(normalizeFileName('tmp_abc123_my_file_name.pdf')).toBe('my_file_name.pdf')
-    })
-
-    test('returns original if not matching tmp pattern', () => {
-      expect(normalizeFileName('regular-file.pdf')).toBe('regular-file.pdf')
-      expect(normalizeFileName('document.txt')).toBe('document.txt')
+      expect(mapUploadResponseStatus('completed')).toBe('success')
     })
   })
 })

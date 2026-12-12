@@ -16,6 +16,8 @@ vi.mock('../lib/event-hub', () => ({
 
 import { useMentionCandidates, useSharing } from './use-sharing'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { useChatStore } from '@/features/chat/store'
+import type { Conversation } from '@/features/chat/types'
 
 const RESOURCE_ID = 's_conv_new'
 const URL = `/api/sharing/conversation/${RESOURCE_ID}`
@@ -166,6 +168,43 @@ describe('useSharing — the ordinary path', () => {
 
     await runLadder()
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useSharing — the chat in the rail', () => {
+  const listed = (): Conversation => ({
+    id: RESOURCE_ID,
+    userId: 'user-1',
+    title: 'Stellplätze',
+    messages: [],
+    createdAt: new Date('2026-12-11T08:00:00Z'),
+    updatedAt: new Date('2026-12-11T08:00:00Z'),
+  })
+  const sharedNow = (): Response =>
+    ({ ok: true, status: 200, json: async () => ({ ...sharingState(), visibility: 'project', shared: true }) }) as unknown as Response
+
+  test('is marked shared the moment the share is saved, with no reload of the chat list', async () => {
+    useChatStore.setState({ conversations: [listed()], currentConversation: listed() })
+    fetchMock.mockResolvedValueOnce(ok()).mockResolvedValue(sharedNow())
+    const { result } = renderHook(() => useSharing('conversation', RESOURCE_ID, true))
+    await tick(0)
+    expect(useChatStore.getState().conversations[0]?.shared).not.toBe(true)
+
+    await act(async () => {
+      expect(await result.current.setVisibility('project')).toBe(true)
+    })
+
+    expect(useChatStore.getState().conversations[0]?.shared).toBe(true)
+    expect(useChatStore.getState().currentConversation?.shared).toBe(true)
+  })
+
+  test('is marked private again once the share is taken back', async () => {
+    useChatStore.setState({ conversations: [{ ...listed(), shared: true }], currentConversation: null })
+    fetchMock.mockResolvedValue(ok())
+    renderHook(() => useSharing('conversation', RESOURCE_ID, true))
+    await tick(0)
+
+    expect(useChatStore.getState().conversations[0]?.shared).toBe(false)
   })
 })
 

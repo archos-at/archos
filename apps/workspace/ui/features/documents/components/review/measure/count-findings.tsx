@@ -17,7 +17,7 @@ import { FINDING_STATES, type FindingState } from '@/lib/annotations/finding'
 import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
 import type { AnnotationBatchResponse } from '@/lib/annotations/client'
 import type { NotRaisedView } from '@/lib/annotations/set-aside-wire'
-import { NotRaisedEarlier } from '@/features/plan-checks'
+import { NotRaisedEarlier } from './not-raised-earlier'
 import type { PersonKind } from '@/lib/annotations/types'
 import { undoAction } from '../../../lib/last-undo'
 

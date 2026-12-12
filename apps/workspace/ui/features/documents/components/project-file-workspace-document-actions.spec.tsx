@@ -44,8 +44,8 @@ vi.mock('@/hooks/use-is-mobile', async (importOriginal) => ({
 const media = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => media.phone }))
 
-vi.mock('@/features/bim/components/ifc-file-preview', () => ({
-  IfcFilePreview: () => <div data-testid="ifc-file-preview" />,
+vi.mock('@/features/bim/components/model-view', () => ({
+  ModelView: () => <div data-testid="model-view" />,
 }))
 
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
@@ -105,7 +105,7 @@ describe('ProjectFileWorkspace — saved tags survive reselect', () => {
               filename: 'alpha.txt',
               fileSize: 128,
               contentType: 'text/plain',
-              status: 'ready',
+              status: 'completed',
               folderId: null,
               createdAt: '2026-01-01T00:00:00Z',
               errorMessage: null,
@@ -116,7 +116,7 @@ describe('ProjectFileWorkspace — saved tags survive reselect', () => {
               filename: 'beta.txt',
               fileSize: 256,
               contentType: 'text/plain',
-              status: 'ready',
+              status: 'completed',
               folderId: null,
               createdAt: '2026-01-02T00:00:00Z',
               errorMessage: null,
@@ -135,6 +135,7 @@ describe('ProjectFileWorkspace — saved tags survive reselect', () => {
     renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
 
     fireEvent.click(await findFileButton(/alpha\.txt/i))
+    await user.click(await screen.findByTestId('document-view-details-toggle'))
     await user.click(await screen.findByRole('button', { name: 'Correct' }))
     await user.type(await screen.findByRole('textbox', { name: /add tag/i }), 'Brandschutz{Enter}')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Remove tag Fire safety' })).toBeDefined())
@@ -149,22 +150,24 @@ describe('ProjectFileWorkspace — saved tags survive reselect', () => {
     renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
 
     fireEvent.click(await findFileButton(/alpha\.txt/i))
+    await user.click(await screen.findByTestId('document-view-details-toggle'))
     await user.click(await screen.findByRole('button', { name: 'Correct' }))
     await user.type(await screen.findByRole('textbox', { name: /add tag/i }), 'Brandschutz{Enter}')
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Remove tag Fire safety' })).toBeDefined()
     )
 
-    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(within(screen.getByRole('dialog')).getByTestId('document-view-close'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     fireEvent.click(await findFileButton(/beta\.txt/i))
     await screen.findByRole('dialog')
 
-    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(within(screen.getByRole('dialog')).getByTestId('document-view-close'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     fireEvent.click(await findFileButton(/alpha\.txt/i))
     await screen.findByRole('dialog')
 
+    await user.click(await screen.findByTestId('document-view-details-toggle'))
     await user.click(await screen.findByRole('button', { name: 'Correct' }))
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Remove tag Fire safety' })).toBeDefined()
@@ -179,7 +182,7 @@ describe('ProjectFileWorkspace — renaming and deleting a document', () => {
     filename: 'alpha.pdf',
     fileSize: 128,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-01T00:00:00Z',
     errorMessage: null,

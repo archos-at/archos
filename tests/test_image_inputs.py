@@ -75,6 +75,30 @@ def test_the_browser_renderer_image_is_published_where_the_stack_pulls_it(mod):
     assert {"apps/browser-renderer/src", "apps/browser-renderer/package.json"} <= set(mod.inputs(renderer))
 
 
+def test_the_file_service_image_is_named_by_the_lockfile_the_sources_and_the_migrations(mod):
+    files = next(image for image in mod.IMAGES if image.name == "files")
+    assert files.repository == "files"
+    assert set(mod.inputs(files)) == {
+        "apps/files/.dockerignore",
+        "apps/files/Dockerfile",
+        "apps/files/Cargo.toml",
+        "apps/files/Cargo.lock",
+        "apps/files/rust-toolchain.toml",
+        "apps/files/memory/Cargo.toml",
+        "apps/files/memory/src",
+        "apps/files/passages/Cargo.toml",
+        "apps/files/passages/src",
+        "apps/files/reader/Cargo.toml",
+        "apps/files/reader/src",
+        "apps/files/screening/Cargo.toml",
+        "apps/files/screening/src",
+        "apps/files/service/Cargo.toml",
+        "apps/files/service/src",
+        "apps/files/service/migrations",
+        "apps/files/testing/Cargo.toml",
+    }
+
+
 def test_a_copy_that_leaves_the_context_is_refused(mod):
     with pytest.raises(ValueError, match="leaves the build context"):
         mod._normalise("apps/workspace", "../../etc/passwd")
@@ -119,6 +143,8 @@ def repo(mod, tmp_path, monkeypatch):
             "apps/code-runner/src/worker.js": "export {}\n",
             "apps/browser-renderer/Dockerfile": "FROM node\nCOPY src ./src\n",
             "apps/browser-renderer/src/server.mjs": "export {}\n",
+            "apps/files/Dockerfile": "FROM rust\nCOPY service/src service/src\n",
+            "apps/files/service/src/main.rs": "fn main() {}\n",
             "docs/readme.md": "hi\n",
             "deploy/pulumi/Pulumi.prod.yaml": "config:\n  proj:baseDomain: live.example.org\n  proj:replicas: 2\n",
         },
@@ -135,7 +161,7 @@ def test_only_an_input_change_renames_the_image(mod, repo):
     write(repo, {"src/app.py": "print(2)\n"})
     after = mod.hashes("HEAD", week=WEEK)
     assert after["backend"] != before["backend"]
-    unchanged = ("frontend", "web", "cms", "code-runner", "browser-renderer")
+    unchanged = ("frontend", "web", "cms", "code-runner", "browser-renderer", "files")
     assert {k: after[k] for k in unchanged} == {k: before[k] for k in unchanged}
 
 
@@ -188,6 +214,7 @@ def test_a_pull_request_builds_the_images_it_changes(mod, repo):
         "cms",
         "code-runner",
         "browser-renderer",
+        "files",
     ]
     assert build[0]["repository"] == "grid-oib-frontend" and build[0]["context"] == "apps/workspace"
     assert next(entry for entry in images if entry["name"] == "cms")["repository"] == "cms"
@@ -234,6 +261,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "cms": True,
                 "code-runner": True,
                 "browser-renderer": True,
+                "files": True,
             },
             [],
         ),
@@ -245,6 +273,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "cms": True,
                 "code-runner": True,
                 "browser-renderer": True,
+                "files": True,
             },
             ["frontend"],
         ),
@@ -256,6 +285,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "cms": True,
                 "code-runner": True,
                 "browser-renderer": True,
+                "files": True,
             },
             ["backend"],
         ),
@@ -267,6 +297,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "cms": False,
                 "code-runner": True,
                 "browser-renderer": True,
+                "files": True,
             },
             ["cms"],
         ),
@@ -278,6 +309,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "cms": True,
                 "code-runner": None,
                 "browser-renderer": True,
+                "files": True,
             },
             ["code-runner"],
         ),
@@ -296,5 +328,5 @@ def test_a_push_builds_what_the_registry_does_not_have(mod, repo, answers, expec
     hashes = mod.hashes("HEAD", week=WEEK)
     assert asked == [
         (name, f"inputs-{hashes[name]}")
-        for name in ("backend", "frontend", "web", "cms", "code-runner", "browser-renderer")
+        for name in ("backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files")
     ]

@@ -2,7 +2,6 @@ import { z } from 'zod'
 import { MAX_MENTIONS_PER_MESSAGE } from '@/lib/limits/catalog'
 import { AGENT_KINDS, isAgentKind } from '@/lib/agent-kind'
 import {
-  boxOfPoints,
   isMeasureShape,
   keptReadingSchema,
   MEASURE_SHAPES,
@@ -20,6 +19,7 @@ import { annotationPhotoViewSchema, photoIdsSchema } from '@/lib/annotation-phot
 import { AGENT_WAKE_TRIGGERS, WAKE_OUTCOMES } from './wake-states'
 import { ANNOTATION_ANCHORS, checkViewpointAnchor, viewpointInputSchema, viewpointSummarySchema } from './viewpoint-wire'
 import { importedTopicSchema } from './bcf-import-wire'
+import { carryViewFields } from './carry-wire'
 
 export * from './item-facts'
 export * from './wake-states'
@@ -40,9 +40,7 @@ export const MAX_ANNOTATIONS_PER_DOCUMENT = 500
 export const MAX_REPLIES_PER_ANNOTATION = 200
 export const MAX_PROPOSALS_PER_CALL = 20
 
-const calendarDay = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
+const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'not a calendar day')
 
 export const unit = z.number().finite().min(0).max(1)
@@ -104,7 +102,7 @@ export const MAX_ANNOTATION_TITLE = 120
 const sharedWithSchema = z.array(z.string().trim().min(1).max(128)).max(50)
 
 export const content = {
-  kind: z.enum(PERSON_KINDS),
+  kind: z.enum(PERSON_KINDS).default('defect'),
   title: text(MAX_ANNOTATION_TITLE).nullable().optional(),
   sharedWith: sharedWithSchema.optional(),
   body: text(MAX_ANNOTATION_BODY),
@@ -121,6 +119,7 @@ export const createAnnotationRequestSchema = z
     mentions: markMentionsSchema.optional(),
     photoIds: photoIdsSchema.optional(),
     viewpoint: viewpointInputSchema.optional(),
+    versionId: z.guid().optional(),
   })
   .strict()
   .superRefine(checkPlace)
@@ -129,7 +128,7 @@ export type CreateAnnotationRequest = z.input<typeof createAnnotationRequestSche
 
 export const updateAnnotationRequestSchema = z
   .object({
-    kind: content.kind.optional(),
+    kind: z.enum(PERSON_KINDS).optional(),
     title: content.title,
     sharedWith: content.sharedWith,
     body: content.body.optional(),
@@ -149,13 +148,14 @@ export const updateAnnotationRequestSchema = z
     expectedStatus: z.enum(ANNOTATION_STATUSES).optional(),
     delegateToPiloti: z.boolean().optional(),
     carryToCurrent: z.literal(true).optional(),
+    undoCarry: z.literal(true).optional(),
   })
   .strict()
   .refine(({ expectedStatus: _, ...changes }) => Object.keys(changes).length > 0, 'nothing to change')
   .refine(({ mentions, body }) => mentions === undefined || body !== undefined, 'mentions go with a body')
   .refine(
-    ({ carryToCurrent, expectedStatus: _, ...changes }) => !carryToCurrent || Object.keys(changes).length === 0,
-    'carrying a mark to the current Fassung changes nothing else'
+    ({ expectedStatus: _, ...changes }) => !(changes.carryToCurrent || changes.undoCarry) || Object.keys(changes).length === 1,
+    'carrying a mark, or taking its carry back, changes nothing else'
   )
 export type UpdateAnnotationRequest = z.input<typeof updateAnnotationRequestSchema>
 
@@ -241,6 +241,7 @@ export const annotationViewSchema = z.object({
   mentions: z.array(markMentionSchema).optional(),
   basis: z.string().nullable(),
   ...itemFactsViewFields,
+  ...carryViewFields,
   finding: z.enum(FINDING_STATES).nullable().optional(),
   findingGroupId: z.string().nullable().optional(),
   subject: z.string().nullable().optional(),
@@ -287,9 +288,11 @@ export const annotationListResponseSchema = z.object({
   annotations: z.array(annotationViewSchema),
   canAnnotate: z.boolean(),
   canMeasure: z.boolean().optional(),
+  measureNeedsPdf: z.boolean().optional(),
   pilotiWakes: z.boolean().default(false),
   canInvite: z.boolean().optional(),
   canMeet: z.boolean().optional(),
+  canMention: z.boolean().optional(),
 })
 export type AnnotationListResponse = z.infer<typeof annotationListResponseSchema>
 
@@ -334,11 +337,17 @@ export const isLive = (annotation: Pick<AnnotationView, 'status'>): boolean =>
 
 export const isMeasurement = (annotation: { shape: string }): boolean => isMeasureShape(annotation.shape)
 
-export const isOpenItem = (annotation: Pick<AnnotationView, 'status' | 'shape'>): boolean =>
-  annotation.status === 'open' && !isMeasurement(annotation)
+export const isChangeItem = (annotation: Pick<AnnotationView, 'kind'>): boolean => annotation.kind === 'change'
 
-export const isProposedItem = (annotation: Pick<AnnotationView, 'status' | 'shape'>): boolean =>
-  annotation.status === 'proposed' && !isMeasurement(annotation)
+/** Neither a measurement nor a change a comparison wrote: the only rows an Anmerkungen list shows or counts. */
+export const isAnmerkung = (annotation: Pick<AnnotationView, 'shape' | 'kind'>): boolean =>
+  !isChangeItem(annotation) && !isMeasurement(annotation)
+
+export const isOpenItem = (annotation: Pick<AnnotationView, 'status' | 'shape' | 'kind'>): boolean =>
+  annotation.status === 'open' && isAnmerkung(annotation)
+
+export const isProposedItem = (annotation: Pick<AnnotationView, 'status' | 'shape' | 'kind'>): boolean =>
+  annotation.status === 'proposed' && isAnmerkung(annotation)
 
 export function isForReader(
   annotation: Pick<AnnotationView, 'status' | 'assigneeUserId' | 'shape'>,
@@ -373,35 +382,6 @@ export function compareAnnotations(a: AnnotationView, b: AnnotationView): number
 
 export function isOverdue(annotation: Pick<AnnotationView, 'status' | 'dueOn'>, today: string): boolean {
   return annotation.status === 'open' && annotation.dueOn !== null && annotation.dueOn < today
-}
-
-const POINT_BOX = 0.08
-
-export function regionAround(place: { page: number; x: number; y: number; w?: number | null; h?: number | null }): {
-  page: number
-  x: number
-  y: number
-  w: number
-  h: number
-} {
-  if (place.w && place.h) return { page: place.page, x: place.x, y: place.y, w: place.w, h: place.h }
-  const round = (value: number) => Math.round(value * 10_000) / 10_000
-  const start = (value: number) => round(Math.min(1 - POINT_BOX, Math.max(0, value - POINT_BOX / 2)))
-  return { page: place.page, x: start(place.x), y: start(place.y), w: POINT_BOX, h: POINT_BOX }
-}
-
-export function annotationBox(
-  annotation: Pick<AnnotationView, 'x' | 'y' | 'w' | 'h' | 'points'>
-): [number, number, number, number] {
-  if (annotation.points?.length) return boxOfPoints(annotation.points)
-  return [annotation.x, annotation.y, annotation.x + (annotation.w ?? 0), annotation.y + (annotation.h ?? 0)]
-}
-
-export function markRegion(mark: Pick<AnnotationView, 'page' | 'x' | 'y' | 'w' | 'h' | 'points'>): [number, number, number, number] {
-  const [x0, y0, x1, y1] = annotationBox(mark)
-  if (x1 > x0 && y1 > y0) return [x0, y0, x1 - x0, y1 - y0]
-  const around = regionAround(mark)
-  return [around.x, around.y, around.w, around.h]
 }
 
 const proposalFields = {
@@ -461,7 +441,7 @@ export const internalAnnotationRequestSchema = z.discriminatedUnion('op', [
       status: z.enum(['open', 'resolved', 'dismissed']).optional(),
       assignee: z.string().trim().min(1).max(MAX_ASSIGNEE_QUERY).nullable().optional(),
       dueOn: content.dueOn,
-      kind: content.kind.optional(),
+      kind: z.enum(PERSON_KINDS).optional(),
       body: content.body.optional(),
       expectedStatus: z.enum(ANNOTATION_STATUSES).optional(),
       note: content.body,

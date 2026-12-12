@@ -28,6 +28,22 @@ def in_flight_paragraph(in_flight: Sequence[str] | None) -> str | None:
     )
 
 
+def still_reading_paragraph(still_reading: Sequence[str] | None) -> str | None:
+    reading = [name for name in (still_reading or []) if name]
+    if not reading:
+        return None
+    shown = reading[:_IN_FLIGHT_MAX_NAMED]
+    rest = len(reading) - len(shown)
+    tail = f", and {rest} more" if rest > 0 else ""
+    return (
+        "**Searchable, still being read.** A search already finds the text of these files, but their "
+        f"drawings and pictures are still being read and they are not yet in the inventory above: "
+        f"{', '.join(f'`{name}`' for name in shown)}{tail}. If the question depends on what a drawing in one "
+        "of them shows and the search returns nothing from it, say that its drawings are still being read; "
+        "do not conclude that the drawing does not show it."
+    )
+
+
 def focus_paragraph(focus_shelf: Shelf | str | None) -> str | None:
     focused = parse_shelf(focus_shelf)
     if focused is None:
@@ -36,4 +52,24 @@ def focus_paragraph(focus_shelf: Shelf | str | None) -> str | None:
     return (
         f"This question asked only about **{SHELF_QUALIFIERS[focused]}**. "
         f"Other shelves ({', '.join(other)}) exist on this request but are not listed."
+    )
+
+
+def personal_shelf_drawable() -> bool:
+    from agent.common.turn_decision import current_turn_decision
+    from agent.knowledge.restricted_collections import is_personal_shelf_collection
+
+    decision = current_turn_decision()
+    return decision is not None and any(map(is_personal_shelf_collection, decision.restricted_collections))
+
+
+def personal_shelf_paragraph() -> str | None:
+    if not personal_shelf_drawable():
+        return None
+    return (
+        "**Meine Ablage** (personal). "
+        "The user's own files. This chat may draw on them because it is theirs alone and outside any project. "
+        '`list_files(shelf="personal")` lists them and '
+        '`knowledge_search(shelf="personal")` reads them. When the user asks about their own files or '
+        "„meine Ablage“, look there before saying a file does not exist."
     )

@@ -139,6 +139,17 @@ class TestAVerdictNeverRestsOnADocumentAgentWrote:
         assert self._gate(None) is None
         assert [step.detail["reason"] for step in emitted.steps] == ["unreferenced_with_agent_source"]
 
+    def test_a_verdict_is_dropped_when_every_lookup_found_nothing(self, emitted):
+        payload = gate_answer_meta(
+            AnswerMeta.model_validate(
+                {"kind": "ruling", "verdict": {**_VERDICT, "reference": {"document": "OIB-RL 2"}}}
+            ),
+            prose_chars=1_000,
+            lookup_found_nothing=True,
+        )
+        assert payload == {"v": ENVELOPE_VERSION, "kind": "ruling"}
+        assert [step.detail["reason"] for step in emitted.steps] == ["lookup_found_nothing"]
+
     def test_a_norm_reference_still_survives_a_turn_with_an_agent_document(self):
         payload = self._gate({"document": "OIB-Richtlinie 2", "section": "Tabelle 1b"})
         assert payload is not None

@@ -1,27 +1,10 @@
-import type {
-  DocumentFileStatus,
-  CollectionInfo,
-  FileInfo,
-  IngestionJobStatus,
-} from '@/adapters/api/documents-schemas'
+import type { DocumentFileStatus, FileInfo } from '@/adapters/api/documents-schemas'
 import type { FileItem } from './components/project-file-workspace'
+import type { InFlight } from '@/lib/documents/in-flight'
 import type { QuarantineVerdict } from '@/lib/upload-screening/quarantine'
 import type { SentConflictChoice } from './lib/name-conflict'
 
-export type {
-  DocumentFileStatus,
-  JobState,
-  CollectionInfo,
-  FileInfo,
-  FileProgress,
-  IngestionJobStatus,
-} from '@/adapters/api/documents-schemas'
-
-export interface CreateCollectionRequest {
-  name: string
-  description?: string
-  metadata?: Record<string, unknown>
-}
+export type { DocumentFileStatus, FileInfo } from '@/adapters/api/documents-schemas'
 
 export interface UploadIntent {
   folderId: string | null
@@ -48,7 +31,7 @@ export interface TrackedFile {
   retryable?: false
   replacesHeld?: { documentId: string | null; ownUpload: boolean }
   serverFileId?: string
-  jobId?: string
+  inFlight?: InFlight | null
   unchanged?: boolean
   collectionName?: string
   uploadedAt?: string | null
@@ -58,16 +41,15 @@ export function mayRetryUpload(file: Pick<TrackedFile, 'status' | 'retryable'>):
   return file.status !== 'held' && file.retryable !== false
 }
 
-export interface JobBannerState {
-  uploaded: boolean
-  ingested: boolean
-}
-
-export type BannerType = keyof JobBannerState
-
-export const DEFAULT_JOB_BANNER_STATE: JobBannerState = {
-  uploaded: false,
-  ingested: false,
+const SHOWN_STATUS: Record<TrackedFileStatus, string> = {
+  uploading: 'uploading',
+  ingesting: 'ingesting',
+  success: 'completed',
+  failed: 'failed',
+  deleting: 'deleting',
+  canceled: 'cancelled',
+  held: 'quarantined',
+  stored: 'stored',
 }
 
 export function trackedFileToFileItem(file: TrackedFile): FileItem {
@@ -77,7 +59,7 @@ export function trackedFileToFileItem(file: TrackedFile): FileItem {
     displayName: null,
     fileSize: file.fileSize ?? null,
     contentType: null,
-    status: file.status === 'held' ? 'quarantined' : file.status,
+    status: SHOWN_STATUS[file.status],
     folderId: null,
     createdAt: file.uploadedAt ?? new Date().toISOString(),
     errorMessage: file.errorMessage ?? null,
@@ -94,10 +76,7 @@ export function trackedFileToFileItem(file: TrackedFile): FileItem {
 
 export interface DocumentsState {
   currentCollectionName: string | null
-  collectionInfo: CollectionInfo | null
   trackedFiles: TrackedFile[]
-  activeJobId: string | null
-  isCreatingCollection: boolean
   isUploading: boolean
   isPolling: boolean
   isLoadingFiles: boolean
@@ -105,12 +84,10 @@ export interface DocumentsState {
   recentlyDeletedIds: Set<string>
   error: string | null
   nameStopped: { count: number; uploadAnyway: () => void } | null
-  shownBannersForJobs: Record<string, JobBannerState>
 }
 
 export interface DocumentsActions {
   setCurrentCollection: (name: string | null) => void
-  setCollectionInfo: (info: CollectionInfo | null) => void
 
   addTrackedFile: (file: TrackedFile) => void
   updateTrackedFile: (id: string, updates: Partial<TrackedFile>) => void
@@ -122,9 +99,6 @@ export interface DocumentsActions {
   clearTrackedFiles: () => void
   clearFilesForCollection: (collectionName: string) => void
 
-  setActiveJobId: (jobId: string | null) => void
-
-  setCreatingCollection: (loading: boolean) => void
   setUploading: (loading: boolean) => void
   setPolling: (polling: boolean) => void
   setLoadingFiles: (loading: boolean) => void
@@ -133,10 +107,7 @@ export interface DocumentsActions {
   clearError: () => void
   setNameStopped: (stopped: DocumentsState['nameStopped']) => void
 
-  updateFilesFromJobStatus: (jobStatus: IngestionJobStatus) => void
   setFilesFromServer: (collectionName: string, files: FileInfo[]) => void
-
-  markBannerShown: (jobId: string, type: BannerType) => void
 }
 
 export type DocumentsStore = DocumentsState & DocumentsActions

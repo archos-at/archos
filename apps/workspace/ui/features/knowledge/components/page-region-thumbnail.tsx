@@ -11,7 +11,7 @@ import { drawPlace, type DrawnPlace, type ImageClip } from '../lib/place-drawing
 import type { PagePlace } from '../lib/page-place'
 import { PageSheet } from './pdf-viewer-atoms'
 import { RegionMarks } from './region-marks'
-import type { PageRegion } from '../lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 
 const FALLBACK_WIDTH = 288
 const WAITING_ASPECT = 3 / 2

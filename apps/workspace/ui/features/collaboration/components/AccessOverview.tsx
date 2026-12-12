@@ -81,7 +81,7 @@ export function AccessOverview({
   }
 
   return (
-    <section className={cn('space-y-4', className)} data-testid="access-overview">
+    <section className={cn('space-y-6', className)} data-testid="access-overview">
       {/* ---- The RULE, and who it currently reaches ----
           One list mixing both kinds of access could not be read. "Alle im Projekt
           können mitlesen" sat as a caption above rows that were partly project
@@ -119,7 +119,7 @@ export function AccessOverview({
       {derived.length > 0 && (
         <div
           data-testid="access-derived"
-          className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-lg border bg-muted px-3 py-2.5"
+          className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-lg border px-3 py-2.5"
         >
           <AvatarStack people={derived.map((entry) => entry.person)} size="sm" max={6} />
           {/* The NAMES, as text — not only as faces. "Who can see this?" is the

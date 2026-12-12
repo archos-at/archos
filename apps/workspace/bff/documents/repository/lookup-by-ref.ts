@@ -79,8 +79,7 @@ export interface LiveDocumentNameHolder {
   id: string
   filename: string
   displayName: string | null
-  storageKey: string
-  storageBucket: string | null
+  fileId: string | null
   fileSize: number | null
   contentHash: string | null
   folderId: string | null
@@ -105,8 +104,7 @@ export async function findLiveDocumentByFilename(
         id: documents.id,
         filename: documents.filename,
         displayName: documents.displayName,
-        storageKey: documents.storageKey,
-        storageBucket: documents.storageBucket,
+        fileId: documents.fileId,
         fileSize: documents.fileSize,
         contentHash: documents.contentHash,
         folderId: documents.folderId,

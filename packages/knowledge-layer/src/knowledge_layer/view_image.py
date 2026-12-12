@@ -1,12 +1,15 @@
 import asyncio
 import base64
+import io
 import logging
 import os
 from dataclasses import dataclass
 from dataclasses import replace
+from functools import partial
 
 from agent.common import bff_http
-from agent.common import seaweed_s3
+from agent.common import file_service
+from agent.common.files_contract import PageWords
 from agent.common.image_view_budget import MAX_IMAGE_VIEWS_PER_TURN
 from agent.common.image_view_budget import MAX_OVERVIEW_VIEWS_PER_TURN
 from agent.common.image_view_budget import get_image_view_budget
@@ -14,22 +17,20 @@ from agent.common.image_view_budget import note_region_viewed
 from agent.common.image_view_budget import remaining_views_text
 from agent.common.image_view_budget import try_consume_image_view
 from agent.common.source_kinds import office_shelf_organization_id
-from agent.common.stored_file import DOCUMENT_FILE_PATH
 from agent.common.stored_file import AmbiguousDocumentName
+from agent.common.stored_file import StoredFile
+from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
-from agent.common.stored_file import document_file_query
-from agent.common.stored_file import names_several_documents
+from agent.common.stored_file import locate_stored_file
+from agent.common.stored_file import read_stored_file
 from agent.knowledge.restricted_use import note_collections_read
 
 from .sheet.crop_text import CropText
-from .sheet.crop_text import look_text
+from .sheet.crop_text import printed_text
 from .view_regions import Region
 from .view_regions import parse_region
 from .view_rendering import _crop_image_region
 from .view_rendering import _normalize_image_to_jpeg
-from .view_rendering import _render_page
-from .view_rendering import _render_page_from_bytes
-from .view_rendering import _render_pdf_region
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,8 @@ _DEFAULT_MAX_DIM = 2048
 _VIEW_IMAGES_ENABLED_ENV = "VIEW_IMAGES_ENABLED"
 
 _IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff"}
+
+MAX_STORED_BYTES = 150 * 1024 * 1024
 
 
 def default_max_dim() -> int:
@@ -54,85 +57,43 @@ def _is_enabled() -> bool:
     return flag not in {"0", "false", "no", "off"}
 
 
-def _find_pdf(file_name: str) -> str | None:
+def _corpus_file(file_name: str) -> StoredFile | None:
     try:
         from agent import corpus_store
         from agent.common.knowledge_context import corpus_countries
 
         if not corpus_store.released_to(file_name, corpus_countries() or ()):
             return None
-        cached = corpus_store.ensure_local(file_name)
+        row = corpus_store.get_file(file_name)
     except Exception:  # noqa: BLE001 - fail-open contract
         logger.warning("look: base-corpus lookup failed for %s", file_name, exc_info=True)
         return None
-    return str(cached) if cached is not None else None
+    return row.stored if row is not None else None
 
 
-class StorageLocation(tuple):
-    version_id: str | None
-    document_id: str | None
-
-    def __new__(  # noqa: ANN204
-        cls,
-        storage_key: str,
-        storage_bucket: str | None,
-        version_id: str | None = None,
-        document_id: str | None = None,
-    ):
-        location = super().__new__(cls, (storage_key, storage_bucket))
-        location.version_id = version_id
-        location.document_id = document_id
-        return location
-
-
-def location_version(location: object) -> str | None:
-    return getattr(location, "version_id", None)
-
-
-async def _resolve_storage_location(
+async def locate(
     collection: str,
     file_name: str,
     organization_id: str | None = None,
-    image_index: int | None = None,
     *,
     document_id: str | None = None,
-) -> StorageLocation | None:
+) -> StoredFile | None:
     if not bff_http.internal_token():
         return None
+    organization_id = organization_id or office_shelf_organization_id(collection)
     try:
-        if organization_id is None:
-            organization_id = office_shelf_organization_id(collection)
-        params = document_file_query(collection, file_name, document_id)
-        if organization_id:
-            params["organizationId"] = organization_id
-        if image_index is not None:
-            params["imageIndex"] = str(image_index)
-        data = await asyncio.to_thread(
-            bff_http.get_json, DOCUMENT_FILE_PATH, timeout=10.0, query=params, headers=_envelope_headers()
+        return await asyncio.to_thread(
+            locate_stored_file,
+            collection,
+            file_name,
+            _envelope_headers(),
+            document_id=document_id,
+            organization_id=organization_id,
         )
-        if not isinstance(data, dict):
-            return None
-        storage_key = data.get("storageKey")
-        if not isinstance(storage_key, str) or not storage_key:
-            return None
-        storage_bucket = data.get("storageBucket")
-        if not isinstance(storage_bucket, str) or not storage_bucket:
-            storage_bucket = None
-        version_id = data.get("versionId")
-        document_id = data.get("documentId")
-        return StorageLocation(
-            storage_key,
-            storage_bucket,
-            version_id if isinstance(version_id, str) and version_id else None,
-            document_id if isinstance(document_id, str) and document_id else None,
-        )
-    except bff_http.BffRefusedError as refusal:
-        if names_several_documents(refusal):
+    except StoredFileUnavailable as unavailable:
+        if unavailable.reason == "ambiguous":
             raise AmbiguousDocumentName(file_name) from None
-        logger.warning("look: storage-key lookup refused for %s/%s", collection, file_name, exc_info=True)
-        return None
-    except Exception:  # noqa: BLE001 - fail-open contract
-        logger.warning("look: storage-key lookup failed for %s/%s", collection, file_name, exc_info=True)
+        logger.warning("look: no stored file for %s/%s (%s)", collection, file_name, unavailable.reason)
         return None
 
 
@@ -174,17 +135,11 @@ def _out_of_scope(file_name: str) -> str:
     )
 
 
-def _fetch_seaweed_bytes(storage_key: str, storage_bucket: str | None = None) -> bytes | None:
-    bucket = storage_bucket or seaweed_s3.default_bucket()
-    try:
-        client = seaweed_s3.s3_client()
-        if client is None:
-            return None
-        response = client.get_object(Bucket=bucket, Key=storage_key)
-        return response["Body"].read()
-    except Exception:  # noqa: BLE001 - fail-open contract
-        logger.warning("look: SeaweedFS fetch failed for %s/%s", bucket, storage_key, exc_info=True)
-        return None
+def page_size(jpeg: bytes) -> tuple[int, int]:
+    from PIL import Image
+
+    with Image.open(io.BytesIO(jpeg)) as image:
+        return image.size
 
 
 def _is_standalone_image(file_name: str) -> bool:
@@ -251,11 +206,11 @@ async def _off_loop(timeout: float, fn, *args):  # noqa: ANN001, ANN202 - a thin
     return await asyncio.wait_for(asyncio.to_thread(fn, *args), timeout=timeout)
 
 
-async def _fetch(location: tuple[str, str | None], timeout: float, what: str) -> bytes | None:
+async def _read(stored: StoredFile, timeout: float, what: str) -> bytes | None:
     try:
-        return await _off_loop(timeout, _fetch_seaweed_bytes, *location)
+        return await _off_loop(timeout, partial(read_stored_file, stored, MAX_STORED_BYTES, timeout=timeout))
     except Exception as e:  # noqa: BLE001 - fail-open contract
-        logger.warning("look: fetch failed for %s: %s", what, e)
+        logger.warning("look: the file service gave no bytes of %s: %s", what, e)
         return None
 
 
@@ -280,80 +235,47 @@ async def _raster_view(
     return View(_region_text(what, region, width, height, widened), jpeg_bytes, width, height, region)
 
 
-async def _pdf_view(
-    source: str | bytes,
-    page_number: int,
-    region: Region | None,
-    limits: ViewLimits,
-    file_name: str,
-    origin: str,
-    tool: str,
-) -> View | str:
-    whole = _render_page if isinstance(source, str) else _render_page_from_bytes
+def _page_text(file_name: str, page_number: int, origin: str, width: int, height: int) -> str:
+    return (
+        f"Rendered page {page_number} of '{file_name}'{origin} ({width}x{height}px). "
+        "This is the actual page the retrieved chunk describes — inspect it "
+        "for plans, drawings, scale, dimensions and relationships."
+    )
+
+
+async def _page_picture(
+    stored: StoredFile, page_number: int, limits: ViewLimits, region: Region | None = None
+) -> tuple[bytes, int, int]:
+    picture = partial(
+        file_service.page_picture,
+        stored.organization_id,
+        stored.file_id,
+        page_number,
+        long_side=limits.max_dim,
+        timeout=limits.timeout,
+        region=region,
+    )
+    jpeg = await _off_loop(limits.timeout, picture)
+    width, height = page_size(jpeg)
+    return jpeg, width, height
+
+
+async def _page_words(
+    stored: StoredFile, page_number: int, limits: ViewLimits, region: Region | None
+) -> PageWords | None:
+    words = partial(
+        file_service.page_words,
+        stored.organization_id,
+        stored.file_id,
+        page_number,
+        timeout=limits.timeout,
+        region=region,
+    )
     try:
-        if region is None:
-            jpeg_bytes, width, height = await _off_loop(limits.timeout, whole, source, page_number, limits.max_dim)
-        else:
-            jpeg_bytes, width, height, widened = await _off_loop(
-                limits.timeout, _render_pdf_region, source, page_number, region, limits.max_dim
-            )
-    except Exception as e:  # noqa: BLE001 - fail-open contract
-        logger.warning("look: render failed for %s page %d: %s", file_name, page_number, e)
-        return f"[{tool}] Could not render page {page_number} of '{file_name}': {e}"
-    if region is not None:
-        note_region_viewed()
-        text = _region_text(f"page {page_number} of '{file_name}'{origin}", region, width, height, widened)
-    else:
-        text = (
-            f"Rendered page {page_number} of '{file_name}'{origin} ({width}x{height}px). "
-            "This is the actual page the retrieved chunk describes — inspect it "
-            "for plans, drawings, scale, dimensions and relationships."
-        )
-    printed = await look_text(source, page_number, region, limits.timeout)
-    return View(text, jpeg_bytes, width, height, region, printed=printed)
-
-
-async def _stored_raster(
-    file_name: str,
-    page_number: int,
-    collection: str,
-    image_index: int,
-    region: Region | None,
-    limits: ViewLimits,
-    tool: str,
-    document_id: str | None = None,
-) -> View | str:
-    if image_index < 0:
-        return f"[{tool}] Invalid image_index {image_index}: indices are 0-based."
-    if not collection:
-        return (
-            f"[{tool}] image_index addresses a raster stored beside a project or Bürobibliothek "
-            f"document, and '{file_name}' was found in none of this turn's collections."
-        )
-    location = await _resolve_storage_location(collection, file_name, image_index=image_index, document_id=document_id)
-    if location is None:
-        return (
-            f"[{tool}] No stored image {image_index} for '{file_name}' (the hit "
-            "carries no such Image line, or the document service is unreachable). Call again "
-            f"without image_index to render page {page_number} instead."
-        )
-    image_bytes = await _fetch(location, limits.timeout, f"image {image_index} of {file_name}")
-    if image_bytes is None:
-        return (
-            f"[{tool}] Could not fetch stored image {image_index} of '{file_name}' "
-            "from object storage (credentials/endpoint unavailable, or the object is gone). "
-            f"Call again without image_index to render page {page_number} instead."
-        )
-    note_collections_read([collection])
-    describe = (
-        f"Stored image {image_index} of '{file_name}' (page {page_number}) from collection "
-        f"'{collection}' ({{size}}). This is the embedded image the retrieved "
-        "chunk describes, at its own resolution — inspect it for what it shows; the "
-        "surrounding page text is not included."
-    )
-    return await _raster_view(
-        image_bytes, region, limits, describe, f"stored image {image_index} of '{file_name}'", tool
-    )
+        return await _off_loop(limits.timeout, words)
+    except Exception as e:  # noqa: BLE001 - a look still shows its image when the text layer cannot be read
+        logger.warning("look: no printed text of page %d: %s", page_number, e)
+        return None
 
 
 async def _uploaded_image(
@@ -364,18 +286,15 @@ async def _uploaded_image(
             f"[{tool}] '{file_name}' is an uploaded image, and it was found in none of this "
             "turn's collections. Name it exactly as the inventory or a hit lists it."
         )
-    location = await _resolve_storage_location(collection, file_name, document_id=document_id)
-    if location is None:
+    stored = await locate(collection, file_name, document_id=document_id)
+    if stored is None:
         return (
             f"[{tool}] Could not locate the stored file for '{file_name}' "
             "(not in the document index, or the document service is unreachable)."
         )
-    image_bytes = await _fetch(location, limits.timeout, file_name)
+    image_bytes = await _read(stored, limits.timeout, file_name)
     if image_bytes is None:
-        return (
-            f"[{tool}] Could not fetch the stored bytes for '{file_name}' "
-            "from object storage (credentials/endpoint unavailable, or the object is gone)."
-        )
+        return f"[{tool}] Could not fetch the stored bytes for '{file_name}' from the file service."
     note_collections_read([collection])
     describe = (
         f"Uploaded image '{file_name}' from collection '{collection}' "
@@ -383,10 +302,44 @@ async def _uploaded_image(
         "describes — inspect it for plans, drawings, scale and relationships."
     )
     result = await _raster_view(image_bytes, region, limits, describe, f"the image '{file_name}'", tool)
-    return replace(result, version_id=location_version(location)) if isinstance(result, View) else result
+    return replace(result, version_id=stored.version_id) if isinstance(result, View) else result
 
 
-async def _stored_pdf(
+async def _page(
+    stored: StoredFile,
+    page_number: int,
+    region: Region | None,
+    limits: ViewLimits,
+    file_name: str,
+    origin: str,
+    tool: str,
+    text_region: Region | None = None,
+) -> View | str:
+    pictured, read = await asyncio.gather(
+        _page_picture(stored, page_number, limits, region),
+        _page_words(stored, page_number, limits, text_region or region),
+        return_exceptions=True,
+    )
+    if isinstance(pictured, BaseException):
+        logger.warning("look: no picture of %s page %d: %s", file_name, page_number, pictured)
+        if isinstance(pictured, file_service.FileServiceRefusedError) and pictured.no_such_file:
+            return f"[{tool}] '{file_name}' has no page {page_number} to show."
+        return (
+            f"[{tool}] Could not fetch the picture of page {page_number} of '{file_name}' from the file "
+            "service; try again shortly."
+        )
+    jpeg, width, height = pictured
+    words = read if isinstance(read, PageWords) else None
+    printed = printed_text(words, boxed=region is not None) if words is not None else None
+    if region is None:
+        return View(_page_text(file_name, page_number, origin, width, height), jpeg, width, height, printed=printed)
+    note_region_viewed()
+    widened = words is not None and words.widened
+    text = _region_text(f"page {page_number} of '{file_name}'{origin}", region, width, height, widened)
+    return View(text, jpeg, width, height, region, printed=printed)
+
+
+async def _stored_page(
     file_name: str,
     page_number: int,
     collection: str,
@@ -394,6 +347,7 @@ async def _stored_pdf(
     limits: ViewLimits,
     tool: str,
     document_id: str | None,
+    text_region: Region | None = None,
 ) -> View | str:
     if not collection:
         return (
@@ -401,24 +355,17 @@ async def _stored_pdf(
             "base-corpus document nor in one of this turn's collections. Name it exactly as "
             "the inventory or a hit lists it."
         )
-    location = await _resolve_storage_location(collection, file_name, document_id=document_id)
-    if location is None:
+    stored = await locate(collection, file_name, document_id=document_id)
+    if stored is None:
         return (
             f"[{tool}] Could not locate the stored file for '{file_name}' "
             "(not in the document index, or the document service is unreachable)."
         )
-    pdf_bytes = await _fetch(location, limits.timeout, file_name)
-    if pdf_bytes is None:
-        return (
-            f"[{tool}] Could not fetch the stored bytes for '{file_name}' "
-            "from object storage (credentials/endpoint unavailable, or the object is gone)."
-        )
-    result = await _pdf_view(
-        pdf_bytes, page_number, region, limits, file_name, f" from collection '{collection}'", tool
-    )
+    origin = f" from collection '{collection}'"
+    result = await _page(stored, page_number, region, limits, file_name, origin, tool, text_region)
     if isinstance(result, View):
         note_collections_read([collection])
-        return replace(result, version_id=location_version(location))
+        return replace(result, version_id=stored.version_id)
     return result
 
 
@@ -436,7 +383,7 @@ def _spent(tool: str) -> str:
 
 
 async def _gate(
-    collection: str, file_name: str, region: object, tool: str, *, overview: bool
+    collection: str, file_name: str, region: object, tool: str, *, overview: bool, counted: bool = True
 ) -> tuple[Region | None, str | None]:
     if not _is_enabled():
         return None, f"[{tool}] Image viewing is disabled ({_VIEW_IMAGES_ENABLED_ENV} is off)."
@@ -446,12 +393,12 @@ async def _gate(
         return None, f"[{tool}] Invalid region {region!r}: {exc}."
     if collection and not _may_read(collection):
         return None, _out_of_scope(file_name)
-    if not try_consume_image_view("overview" if overview else "region"):
+    if counted and not try_consume_image_view("overview" if overview else "region"):
         return None, _spent(tool)
     try:
-        from knowledge_layer.ingest import _get_vlm_api_key
+        from knowledge_layer.vision_credentials import vlm_configured
 
-        if not _get_vlm_api_key():
+        if not vlm_configured():
             return None, (
                 f"[{tool}] Image viewing is unavailable: no vision-model "
                 "API key is configured, so no model in this deployment can consume images."
@@ -465,23 +412,23 @@ async def render_view(
     file_name: str,
     page_number: int = 1,
     collection: str = "",
-    image_index: int | None = None,
     region: object = None,
     *,
     limits: ViewLimits | None = None,
     tool: str = "look",
     document_id: str | None = None,
+    text_region: Region | None = None,
+    counted: bool = True,
 ) -> View | str:
     limits = limits or ViewLimits()
     collection = (collection or "").strip()
-    overview = region is None and image_index is None
-    parsed, refusal = await _gate(collection, file_name, region, tool, overview=overview)
+    parsed, refusal = await _gate(collection, file_name, region, tool, overview=region is None, counted=counted)
     if refusal is not None:
         return refusal
     if page_number < 1:
         return f"[{tool}] Invalid page number {page_number}: pages are 1-based."
     try:
-        viewed = await _view(file_name, page_number, collection, image_index, parsed, limits, tool, document_id)
+        viewed = await _view(file_name, page_number, collection, parsed, limits, tool, document_id, text_region)
     except AmbiguousDocumentName:
         return f"[{tool}] {ambiguous_name_message(file_name)}"
     return _with_remaining(viewed)
@@ -491,7 +438,6 @@ async def view_image(
     file_name: str,
     page_number: int = 1,
     collection: str = "",
-    image_index: int | None = None,
     region: object = None,
     *,
     limits: ViewLimits | None = None,
@@ -499,7 +445,7 @@ async def view_image(
 ) -> list[dict] | str:
     if await turn_sees() is False:
         return _blind_sentence(tool)
-    result = await render_view(file_name, page_number, collection, image_index, region, limits=limits, tool=tool)
+    result = await render_view(file_name, page_number, collection, region, limits=limits, tool=tool)
     return result.blocks() if isinstance(result, View) else result
 
 
@@ -514,17 +460,15 @@ async def _view(
     file_name: str,
     page_number: int,
     collection: str,
-    image_index: int | None,
     parsed: Region | None,
     limits: ViewLimits,
     tool: str,
     document_id: str | None,
+    text_region: Region | None = None,
 ) -> View | str:
-    if image_index is not None:
-        return await _stored_raster(file_name, page_number, collection, image_index, parsed, limits, tool, document_id)
     if _is_standalone_image(file_name):
         return await _uploaded_image(file_name, collection, parsed, limits, tool, document_id)
-    pdf_path = None if document_id else await asyncio.to_thread(_find_pdf, file_name)
-    if pdf_path is not None:
-        return await _pdf_view(pdf_path, page_number, parsed, limits, file_name, "", tool)
-    return await _stored_pdf(file_name, page_number, collection, parsed, limits, tool, document_id)
+    corpus_file = None if document_id else await asyncio.to_thread(_corpus_file, file_name)
+    if corpus_file is not None:
+        return await _page(corpus_file, page_number, parsed, limits, file_name, "", tool, text_region)
+    return await _stored_page(file_name, page_number, collection, parsed, limits, tool, document_id, text_region)

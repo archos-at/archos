@@ -22,6 +22,7 @@ import { ReasoningFlow } from './ReasoningFlow'
 import { planFan } from './flow/flow-layout'
 import { buildGraph } from './flow/build-graph'
 import { RoundCalls, placeOfAction } from './WorkList'
+import { citedPlaceOf } from '@/features/knowledge/lib/page-place'
 
 const state = vi.hoisted((): FakePdfState => ({
   fail: false,
@@ -329,6 +330,12 @@ describe('placeOfAction', () => {
     })
     expect(placeOfAction({ verb: 'list', status: 'ok', target: 'A', documentId: 'd1' })).toBeNull()
     expect(placeOfAction({ verb: 'read', status: 'ok', target: 'A.pdf' })).toBeNull()
+  })
+
+  test('keeps a file of this conversation on its session shelf, so it opens in its reader, not the view', () => {
+    const place = placeOfAction({ verb: 'read', status: 'ok', target: 'Skizze.pdf', documentId: 'd9', shelf: 'session', pages: '2' })
+    expect(place).toMatchObject({ document: { id: 'd9', shelf: 'session' }, page: 2 })
+    expect(citedPlaceOf(place!)).toBeNull()
   })
 })
 

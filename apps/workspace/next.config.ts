@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next'
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants'
 import { AVATAR_IMAGE_PATTERNS } from './bff/images/avatar-hosts'
 import { LOCAL_IMAGE_PATTERNS } from './bff/images/optimizable'
 import { APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from './bff/html-views/routes'
@@ -44,7 +45,7 @@ export const nextConfig: NextConfig = {
     minimumCacheTTL: 300,
   },
 
-  serverExternalPackages: ['exceljs', 'ws', '@hatchet-dev/typescript-sdk', 'pdfjs-dist', '@ifc-lite/geometry', '@ifc-lite/wasm'],
+  serverExternalPackages: ['exceljs', 'ws', 'undici', '@hatchet-dev/typescript-sdk', 'pdfjs-dist', '@ifc-lite/geometry', '@ifc-lite/wasm'],
 
   experimental: {
     instantInsights: { validationLevel: 'manual-warning' },
@@ -132,6 +133,13 @@ export const nextConfig: NextConfig = {
         ],
       },
       {
+        source: '/api/documents/zip/download',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        ],
+      },
+      {
         source: VIEW_LIBRARIES_ROUTE,
         headers: [
           { key: 'Access-Control-Allow-Origin', value: '*' },
@@ -162,6 +170,22 @@ export const withSourceMaps = (
       }
     : config
 
-export default function config(): NextConfig {
+const NEXT_DEV_AUTHKIT_PLACEHOLDERS = {
+  WORKOS_CLIENT_ID: 'client_next_dev',
+  WORKOS_API_KEY: 'sk_test_next_dev',
+  WORKOS_COOKIE_PASSWORD: 'next-dev-placeholder-cookie-password-0123456789',
+} as const
+
+export function withNextDevAuthKit(env: Record<string, string | undefined>): void {
+  if (env.WORKOS_CLIENT_ID?.trim() || env.REQUIRE_AUTH?.toLowerCase() === 'true') return
+  const callback = `http://localhost:${env.PORT?.trim() || '3000'}/api/auth/callback`
+  Object.assign(env, NEXT_DEV_AUTHKIT_PLACEHOLDERS, {
+    NEXT_PUBLIC_WORKOS_REDIRECT_URI: env.NEXT_PUBLIC_WORKOS_REDIRECT_URI?.trim() || callback,
+    WORKOS_REDIRECT_URI: env.WORKOS_REDIRECT_URI?.trim() || callback,
+  })
+}
+
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_DEVELOPMENT_SERVER) withNextDevAuthKit(process.env)
   return withSourceMaps(nextConfig)
 }

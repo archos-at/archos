@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-import agent.knowledge.ingest_status_store as ingest_status_mod
+import agent.knowledge.learned_revisions as learned_revisions_mod
 from agent.knowledge import factory as knowledge_factory
 from agent.knowledge.schema import FileStatus
 from agent_host.routes.maintenance import reconcile_orphaned_summaries
@@ -55,7 +55,7 @@ def world(monkeypatch):
 
     monkeypatch.setattr(knowledge_factory, "unregister_summary", _unregister)
     monkeypatch.setattr(
-        ingest_status_mod,
+        learned_revisions_mod,
         "in_flight_files",
         lambda collections: {c: list(in_flight.get(c, [])) for c in collections},
     )

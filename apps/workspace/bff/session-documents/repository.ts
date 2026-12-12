@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import type { DbExecutor } from '@/lib/db/executor'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { DOCUMENT_LIST_LIMIT, type DocumentListRow } from '@/lib/documents/repository'
@@ -108,9 +109,9 @@ export async function deleteSessionDocument(
   documentId: string,
   organizationId: string,
   conversationId: string,
-): Promise<void> {
-  const db = getDb()
-  await withTenant({ organizationId }, () =>
+  db: DbExecutor = getDb(),
+): Promise<number> {
+  const deleted = await withTenant({ organizationId }, () =>
     db
       .delete(documents)
       .where(
@@ -120,8 +121,10 @@ export async function deleteSessionDocument(
           eq(documents.scope, 'session'),
           eq(documents.conversationId, conversationId),
         ),
-      ),
+      )
+      .returning({ id: documents.id }),
   )
+  return deleted.length
 }
 
 export async function deleteSessionDocumentsByIds(

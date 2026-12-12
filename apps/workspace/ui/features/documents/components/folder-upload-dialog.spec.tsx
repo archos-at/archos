@@ -30,7 +30,7 @@ function doc(filename: string, overrides: Partial<FileItem> = {}): FileItem {
     displayName: null,
     fileSize: 100,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     originPath: null,
     contentHash: null,
@@ -746,6 +746,26 @@ describe('FolderUploadDialog — files the upload will skip', () => {
     expect(reasons[1]).toMatch(/^1 file is larger than /)
     expect(refused).toHaveTextContent('W/CAD/a.dwg')
     expect(refused).toHaveTextContent('W/Big.pdf')
+    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
+  })
+
+  it('names an empty file with its path and asks for it again, and uploads the rest', () => {
+    const emptyOrNot = (file: File) => (file.size === 0 ? { code: 'FILE_EMPTY' as const } : null)
+    renderDialog(
+      buildFolderUploadPlan({
+        files: [pathed('W/New.pdf'), pathed('W/Einreichung/Leer.pdf', 0)],
+        documents: [],
+        folders: [],
+        currentFolderId: null,
+        refusalOf: emptyOrNot,
+      })
+    )
+    const refused = screen.getByTestId('folder-upload-refused')
+    expect(refused).toHaveTextContent('1 file will be skipped')
+    const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
+    expect(reasons).toEqual(['1 file is empty (0 bytes): upload the file again'])
+    expect(refused).toHaveTextContent('W/Einreichung/Leer.pdf')
+    expect(refused).toHaveTextContent('Empty (0 bytes), upload it again')
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
   })
 

@@ -173,7 +173,7 @@ export async function markResourceItemsRead(
   recipientUserId: string,
   resourceType: ShareableResourceType,
   resourceId: string,
-  only?: { groupAnchor: string; types: InboxTypeScope },
+  only?: { groupAnchor?: string; types: InboxTypeScope },
 ): Promise<number> {
   const db = getDb()
   const rows = await db
@@ -187,7 +187,7 @@ export async function markResourceItemsRead(
         eq(inboxItems.resourceId, resourceId),
         eq(inboxItems.actionable, false),
         isNull(inboxItems.readAt),
-        only ? sql`${inboxItems.groupKey} LIKE ${groupAnchorPattern(only.groupAnchor)}` : undefined,
+        only?.groupAnchor ? sql`${inboxItems.groupKey} LIKE ${groupAnchorPattern(only.groupAnchor)}` : undefined,
         only ? typeFilter(only.types) : undefined,
       ),
     )

@@ -7,7 +7,6 @@ from pydantic import ValidationError
 from agent_host.models.document_search import GroupedDocumentSearchRequest
 from agent_host.models.requests import ProjectFacts
 from agent_host.models.similar import SimilarPassagesRequest
-from agent_host.routes.maintenance import REFRESH_FACTS_MAX_COLLECTIONS
 
 UI_LIB = Path(__file__).resolve().parents[3] / "apps" / "workspace" / "bff"
 
@@ -56,8 +55,3 @@ def test_the_project_facts_the_bff_sends_fit_the_model():
         ProjectFacts(**{key: [value] * limits[key]})
         with pytest.raises(ValidationError):
             ProjectFacts(**{key: [value] * (limits[key] + 1)})
-
-
-def test_the_document_facts_batch_fits_the_repair_route():
-    batch = _ts_number(UI_LIB / "platform" / "vector-reconcile.ts", "DOCUMENT_FACTS_BATCH")
-    assert 1 <= batch <= REFRESH_FACTS_MAX_COLLECTIONS

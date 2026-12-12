@@ -1,4 +1,4 @@
-import type { PageRegion } from '@/features/knowledge/lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import type { CardInteractions } from '@/features/cards/card-decision'
 import type { ProjectStatus } from '@/lib/projects/project-status'
@@ -111,8 +111,6 @@ export interface ChatMessage {
   enabledDataSources?: string[]
   messageFiles?: Array<{ id: string; fileName: string }>
   answerExcerpt?: AnswerExcerpt
-  /** The person's start of a plan check: the chat words it in the reader's language. */
-  planCheckRun?: { checkId: string; title: string }
   cards?: (AnswerCard | undefined)[]
   cardInteractions?: CardInteractions
   authorUserId?: string | null

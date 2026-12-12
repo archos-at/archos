@@ -518,7 +518,7 @@ describe('the mail itself', () => {
   it('waits when its text could not be read', async () => {
     given({}, { riskFlags: ['unreadable'] })
     expect(await followMail('org_1', payload)).toEqual({ kind: 'waits', reason: 'unreadable' })
-    given({ readStorageKey: null })
+    given({ readFileId: null })
     expect(await followMail('org_1', payload)).toEqual({ kind: 'waits', reason: 'unreadable' })
     expectWaitsUntouched()
   })

@@ -4,6 +4,7 @@ import { nameConflictResolutionSchema } from './name-conflict'
 import { documentSummaryFilterSchema } from './list-query'
 import { shelfSelectorFields } from './shelf-scope'
 import { MAX_TAGS, MAX_TOPICS, MAX_TOPIC_LENGTH } from './tag-vocabulary'
+import type { RevisionBasis, RevisionLinks } from './revision-links'
 
 export const renameDocumentSchema = z.object({
   displayName: z.string().max(MAX_DOCUMENT_NAME_LENGTH).nullable(),
@@ -23,6 +24,34 @@ export const revisionLinkSchema = z.object({
   older: z.guid(),
   linked: z.boolean(),
 })
+
+export const REVISION_QUESTION_ANSWERS = ['yes', 'no'] as const
+
+export const revisionQuestionAnswerSchema = z.object({
+  older: z.guid().describe('The earlier revision the question named (older.id from document-revision-question-get); a question that names another one now answers 409.'),
+  answer: z.enum(REVISION_QUESTION_ANSWERS).describe('yes links every sheet of the question; no refuses them, and they are not asked again.'),
+})
+export type RevisionQuestionAnswerInput = z.infer<typeof revisionQuestionAnswerSchema>
+
+export interface RevisionQuestionPair {
+  newerId: string
+  olderId: string
+}
+
+export interface RevisionQuestion {
+  older: { id: string; filename: string }
+  /** `upload`: the person chose `older` at the upload, and that link did not go through. */
+  basis: RevisionBasis | 'upload'
+  reason: string
+  sheets: RevisionQuestionPair[]
+}
+
+export interface RevisionQuestionAnswer {
+  answer: RevisionQuestionAnswerInput['answer']
+  answered: RevisionQuestionPair[]
+  skipped: Array<RevisionQuestionPair & { reason: string }>
+  revisions: Array<{ id: string; revision: RevisionLinks | null }>
+}
 
 export const documentFileQuerySchema = z.object({
   versionId: z

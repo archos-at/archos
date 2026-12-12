@@ -17,6 +17,7 @@ SEARCH_SHELVES = {
     "office_shelf": "office_shelf",
     "session": "session",
     "base": "base",
+    "personal": "personal",
 }
 
 
@@ -87,7 +88,9 @@ def entries_on_shelf(entries: Sequence[Any], shelf: str | None) -> tuple[list[An
         return entries, ""
     wanted = SEARCH_SHELVES.get(canonical_shelf_value(asked))
     if wanted is None:
-        return [], f"`shelf` must be one of project, office, base (or omitted for every shelf), got {shelf!r}."
+        return [], (
+            f"`shelf` must be one of project, office, personal, base (or omitted for every shelf), got {shelf!r}."
+        )
     kept = [entry for entry in entries if _entry_shelf(entry) == wanted]
     if not kept:
         return [], (

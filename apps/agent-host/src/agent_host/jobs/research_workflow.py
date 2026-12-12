@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from agent.common import orchestrator_client
 from agent.common import task_failures
-from agent.knowledge.ingest_failures import DETERMINISTIC
+from agent.common.failure_categories import DETERMINISTIC
 
 from . import orchestrator_runs
 from . import payload_crypto

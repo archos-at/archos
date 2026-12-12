@@ -4,24 +4,16 @@ import { getDb } from '@/lib/db'
 import { isUniqueViolation } from '@/lib/db/errors'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { getProjectFolderAccess, requireFolderWrite } from '@/lib/authz/folder-access'
-import { getBackendUrl } from '@/lib/backend-proxy'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import {
-  collectionFileRef,
-  collectionFileUrl,
-  purgeIngestedChunks,
-  type CollectionFileRef,
-} from '@/lib/documents/collection-file-ref'
-import { IN_FLIGHT_DOCUMENT_STATUSES } from '@/lib/documents/document-status'
-import { PURGE_TIMEOUT_MS, placeProjectDocuments } from '@/lib/projects/collection-placement'
+import { placeProjectDocuments } from '@/lib/projects/collection-placement'
 import { assertIfcMayBeFiledIn } from '@/lib/projects/ifc-folder-guard'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { findDocumentForSession } from './access'
+import { declareOrLeaveToReconcile } from './declare-changed'
 import { documentDisplayName } from './display-name'
 import { nameConflictWith, ReplaceUnavailableError } from './name-conflict'
 import { WITHOUT_REPLACE, type NameConflict, type NameConflictResolution } from './name-conflict-wire'
 import { refuseUnseenHolder } from './name-holder'
-import { reingestDocument } from './reingest'
 import {
   findFreeDocumentName,
   findLiveDocumentByFilename,
@@ -34,8 +26,6 @@ import { documentShelf, type DocumentShelf } from './shelf'
 import { requireShelfWrite } from './shelf-authz'
 import { findShelfFolder } from './shelf-folders'
 import { publishShelfChanged } from './shelf-live'
-
-const BACKEND_MIRROR_TIMEOUT_MS = 10_000
 
 const FOLDER_NOT_FOUND: Record<DocumentShelf['kind'], string> = {
   project: 'Folder not found in this project.',
@@ -80,9 +70,6 @@ export interface MoveDocumentOptions {
 
 export const MOVED_SINCE_MESSAGE = 'The document was moved since; it was left where it is.'
 
-const IN_FLIGHT_MESSAGE =
-  'This document is still being processed. Move it across a restriction once processing has finished.'
-const PURGE_FAILED_MESSAGE = 'The document could not be removed from its current collection, so it was not moved. Try again.'
 const NAME_CONFLICT_MESSAGE = 'A document of this name is already in the destination folder.'
 
 function namePlaceIn(folderId: string | null, collectionName: string): DocumentNamePlace {
@@ -129,11 +116,8 @@ export async function moveDocumentToFolder(
     assertIfcMayBeFiledIn(document.filename, targetCollection, project.collectionName)
   }
 
-  let destinationPath: string | null = null
-  if (input.folderId) {
-    const folder = await findShelfFolder(shelf, session.organizationId, input.folderId)
-    if (!folder) return { ok: false, error: FOLDER_NOT_FOUND[shelf.kind] }
-    destinationPath = folder.path
+  if (input.folderId && !(await findShelfFolder(shelf, session.organizationId, input.folderId))) {
+    return { ok: false, error: FOLDER_NOT_FOUND[shelf.kind] }
   }
 
   if (document.folderId === input.folderId) {
@@ -170,19 +154,11 @@ export async function moveDocumentToFolder(
   }
 
   const crossing = shelf.kind === 'project' && targetCollection !== document.collectionName
-  if (crossing) {
-    if (IN_FLIGHT_DOCUMENT_STATUSES.has(document.status.toLowerCase())) return { ok: false, error: IN_FLIGHT_MESSAGE }
-    const ref = collectionFileRef(document)
-    if (ref && !(await purgeIngestedChunks(getBackendUrl(), ref, PURGE_TIMEOUT_MS, { permanent: true }))) {
-      return { ok: false, error: PURGE_FAILED_MESSAGE }
-    }
-  }
 
   let updated: MoveDocumentResult
   try {
     updated = await refileRow(document.id, input.folderId, renameTo)
   } catch (error) {
-    if (crossing) await restoreAfterFailedMove(session, document.id)
     const winner = isUniqueViolation(error, LIVE_NAME_INDEX) ? await holderOfName(session.organizationId, place, document) : null
     if (!winner) throw error
     return conflictWith(winner)
@@ -198,18 +174,7 @@ export async function moveDocumentToFolder(
     return { ok: true, document: moved, pending: !placed, placementDue: null, changed: true }
   }
 
-  const backendRef = collectionFileRef({
-    id: document.id,
-    collectionName: document.collectionName,
-    filename: document.filename,
-    authoredBy: document.authoredBy,
-    authoredByProducer: document.authoredByProducer,
-    publishedVersionId: document.publishedVersionId,
-  })
-  if (backendRef) {
-    await mirrorDocumentFolderPath(backendRef, destinationPath)
-    if (renameTo !== null) await mirrorDocumentFileName(backendRef, renameTo, Boolean(document.displayName))
-  }
+  await declareOrLeaveToReconcile(session.organizationId, [document.id], 'move')
 
   return { ok: true, document: moved, pending: false, placementDue: null, changed: true }
 }
@@ -341,38 +306,5 @@ async function moveOne(
         pending: false,
       },
     }
-  }
-}
-
-async function restoreAfterFailedMove(session: AuthorizedSession, documentId: string): Promise<void> {
-  try {
-    await reingestDocument(session, documentId)
-  } catch (error) {
-    console.error(`[documents] ${documentId} lost its chunks to a move that failed, and could not be re-read`, error)
-  }
-}
-
-async function mirrorDocumentFileName(ref: CollectionFileRef, fileName: string, clearsDisplayTitle: boolean): Promise<void> {
-  const patch = (suffix: string, body: Record<string, unknown>) =>
-    fetch(collectionFileUrl(getBackendUrl(), ref, suffix), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(BACKEND_MIRROR_TIMEOUT_MS),
-    }).catch(() => undefined)
-  await patch('/file-name', { file_name: fileName })
-  if (clearsDisplayTitle) await patch('/display-title', { display_title: null })
-}
-
-async function mirrorDocumentFolderPath(ref: CollectionFileRef, folderPath: string | null): Promise<void> {
-  try {
-    await fetch(collectionFileUrl(getBackendUrl(), ref, '/folder-path'), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ folder_path: folderPath }),
-      signal: AbortSignal.timeout(BACKEND_MIRROR_TIMEOUT_MS),
-    })
-  } catch {
-    // ignore — see the note above; `documents.folder_id` is the durable truth.
   }
 }

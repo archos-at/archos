@@ -94,7 +94,10 @@ export function AnswerFooter({
         <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1.5">
           {sources}
           {controller.memoryChip}
-          <div className="-mr-[5px] ml-auto flex items-center justify-end gap-0.5 pointer-coarse:mr-0">
+          <div
+            className="-mr-[5px] ml-auto flex max-w-full flex-wrap items-center justify-end gap-0.5 pointer-coarse:mr-0"
+            data-testid="answer-footer-actions"
+          >
             {actions}
             {controller.hasDetailsContent && (
               <AnswerDetailsTrigger
@@ -104,10 +107,14 @@ export function AnswerFooter({
                 controls={drawerId}
               />
             )}
-            {(actions || controller.hasDetailsContent) && vote$ && (
-              <span className="bg-border mx-1 h-3.5 w-px" aria-hidden="true" />
+            {vote$ && (
+              <div className="flex flex-wrap items-center justify-end gap-0.5" data-testid="answer-footer-vote">
+                {(actions || controller.hasDetailsContent) && (
+                  <span className="bg-border mx-1 h-3.5 w-px" aria-hidden="true" />
+                )}
+                {vote$}
+              </div>
             )}
-            {vote$}
           </div>
         </div>
         <FooterDrawer id={drawerId} panel={panel}>

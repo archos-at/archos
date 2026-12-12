@@ -27,16 +27,16 @@ export {
   findReleasedErasures,
   type MailToSettle,
   RESTORE_WINDOW_MS,
-  returnEndedPartKey,
+  returnEndedPartFile,
   returnReleasedErasure,
-  returnStaleReceptionKey,
+  returnStaleReceptionFile,
   returnStalledMoveRaw,
   SETTLED_KEEP_MS,
   settleEndedMail,
   type StalledRaw,
   takeEndedPartBytes,
   takeReleasedErasure,
-  takeStaleReceptionKey,
+  takeStaleReceptionFile,
   takeStalledMoveRaw,
 } from './sweep-erasure-repository'
 export {
@@ -58,14 +58,13 @@ export {
 export interface StaleReception {
   id: string
   organizationId: string
-  stagingBucket: string
-  rawStorageKey: string | null
+  rawFileId: string | null
 }
 
 export async function findStaleReceptions(before: Date, limit: number): Promise<StaleReception[]> {
   return select<StaleReception>(sql`
-    SELECT m.id, m.organization_id AS "organizationId", m.staging_bucket AS "stagingBucket",
-           m.raw_storage_key AS "rawStorageKey"
+    SELECT m.id, m.organization_id AS "organizationId",
+           m.raw_file_id AS "rawFileId"
       FROM inbound_mails m
      WHERE m.status = 'receiving' AND m.updated_at < ${before.toISOString()}::timestamptz
        AND ${mailProjectFree}
@@ -211,8 +210,7 @@ export interface FailedScan {
   organizationId: string
   projectId: string
   senderClass: InboundMailSenderClass | null
-  stagingBucket: string
-  storageKey: string
+  fileId: string
 }
 
 export async function findFailedScans(now: Date, limit: number): Promise<FailedScan[]> {
@@ -220,19 +218,19 @@ export async function findFailedScans(now: Date, limit: number): Promise<FailedS
   return select<FailedScan>(sql`
     (SELECT p.id, 'part' AS kind, p.mail_id AS "mailId", p.organization_id AS "organizationId",
             m.project_id AS "projectId", m.sender_class AS "senderClass",
-            m.staging_bucket AS "stagingBucket", p.storage_key AS "storageKey"
+            p.file_id AS "fileId"
        FROM inbound_mail_parts p
        JOIN inbound_mails m ON m.id = p.mail_id
-      WHERE p.scan_status = 'failed' AND p.state = 'waiting' AND p.storage_key IS NOT NULL
+      WHERE p.scan_status = 'failed' AND p.state = 'waiting' AND p.file_id IS NOT NULL
         AND p.scan_attempts < ${RESCAN_ATTEMPTS} AND p.scanned_at < ${due}::timestamptz
       ORDER BY p.scanned_at
       LIMIT ${limit})
     UNION ALL
     (SELECT m.id, 'raw' AS kind, m.id AS "mailId", m.organization_id AS "organizationId",
             m.project_id AS "projectId", m.sender_class AS "senderClass",
-            m.staging_bucket AS "stagingBucket", m.raw_storage_key AS "storageKey"
+            m.raw_file_id AS "fileId"
        FROM inbound_mails m
-      WHERE m.raw_scan_status = 'failed' AND m.status = 'waiting' AND m.raw_storage_key IS NOT NULL
+      WHERE m.raw_scan_status = 'failed' AND m.status = 'waiting' AND m.raw_file_id IS NOT NULL
         AND m.raw_scan_attempts < ${RESCAN_ATTEMPTS} AND m.raw_scanned_at < ${due}::timestamptz
       ORDER BY m.raw_scanned_at
       LIMIT ${limit})`)
@@ -277,8 +275,8 @@ export interface UnreadText {
   organizationId: string
   projectId: string
   addressId: string
-  stagingBucket: string
-  rawStorageKey: string
+  rawFileId: string
+  readFileId: string | null
   readerFaultAt: Date
   senderClass: InboundMailSenderClass | null
 }
@@ -287,11 +285,11 @@ export async function findUnreadTexts(now: Date, limit: number): Promise<UnreadT
   const due = new Date(now.getTime() - REREAD_AFTER_MS).toISOString()
   const rows = await select<UnreadText>(sql`
     SELECT m.id, m.organization_id AS "organizationId", m.project_id AS "projectId", m.address_id AS "addressId",
-           m.staging_bucket AS "stagingBucket", m.raw_storage_key AS "rawStorageKey",
+           m.raw_file_id AS "rawFileId", m.read_file_id AS "readFileId",
            m.reader_fault_at AS "readerFaultAt", m.sender_class AS "senderClass"
       FROM inbound_mails m
      WHERE m.status = 'waiting' AND m.reader_fault_at IS NOT NULL AND m.reader_fault_at < ${due}::timestamptz
-       AND m.expires_at > ${now.toISOString()}::timestamptz AND m.raw_storage_key IS NOT NULL
+       AND m.expires_at > ${now.toISOString()}::timestamptz AND m.raw_file_id IS NOT NULL
        AND EXISTS (SELECT 1 FROM inbound_mail_parts p WHERE p.mail_id = m.id AND p.kind = 'message' AND p.state = 'waiting')
      ORDER BY m.reader_fault_at
      LIMIT ${limit}`)
@@ -299,7 +297,7 @@ export async function findUnreadTexts(now: Date, limit: number): Promise<UnreadT
 }
 
 export interface RereadText {
-  readStorageKey: string
+  readFileId: string
   sha256: string
   sizeBytes: number
   riskFlags: PartRiskFlag[]
@@ -311,7 +309,7 @@ export async function recordReread(mail: UnreadText, text: RereadText): Promise<
     const now = new Date()
     const read = await tx
       .update(inboundMails)
-      .set({ readStorageKey: text.readStorageKey, readerFaultAt: null, updatedAt: now })
+      .set({ readFileId: text.readFileId, readerFaultAt: null, updatedAt: now })
       .where(and(eq(inboundMails.id, mail.id), eq(inboundMails.status, 'waiting'), faultSeen(mail)))
       .returning({ id: inboundMails.id })
     if (read.length === 0) return false
@@ -384,7 +382,7 @@ export async function findAddressCapStates(
     WITH staged AS (
       SELECT organization_id, address_id, sum(raw_size_bytes) AS bytes
         FROM inbound_mails
-       WHERE status IN ('receiving', 'received', 'waiting') AND raw_storage_key IS NOT NULL
+       WHERE status IN ('receiving', 'received', 'waiting') AND raw_file_id IS NOT NULL
        GROUP BY organization_id, address_id),
     per_org AS (SELECT organization_id, sum(bytes) AS bytes FROM staged GROUP BY organization_id)
     SELECT a.id, a.organization_id AS "organizationId", a.project_id AS "projectId",

@@ -52,6 +52,7 @@ from .routes.consistency_check import add_consistency_check_routes
 from .routes.dictation import add_dictation_routes
 from .routes.document_search import add_document_search_routes
 from .routes.documents import add_document_routes
+from .routes.documents_learned import add_documents_learned_routes
 from .routes.drafts import add_draft_routes
 from .routes.drawing_renditions import add_drawing_rendition_routes
 from .routes.drawing_snap_targets import add_drawing_snap_targets_routes
@@ -61,7 +62,6 @@ from .routes.filing_fit import add_filing_fit_routes
 from .routes.folder_proposals import add_folder_proposals_routes
 from .routes.generate_conversation_title import add_generate_conversation_title_routes
 from .routes.generate_summary import add_generate_summary_routes
-from .routes.ingest import add_ingest_routes
 from .routes.internal_tools import add_internal_tool_routes
 from .routes.jobs import register_job_routes
 from .routes.knowledge_mark import add_knowledge_mark_routes
@@ -74,13 +74,11 @@ from .routes.norms import add_norm_routes
 from .routes.note_embeddings import add_note_embedding_routes
 from .routes.oib import add_oib_routes
 from .routes.project_experience import add_project_experience_routes
-from .routes.project_facts import add_project_facts_routes
 from .routes.public_source_capture import add_public_source_capture_routes
+from .routes.revision_changes import add_revision_changes_routes
 from .routes.revision_compare import add_revision_compare_routes
-from .routes.revision_items import add_revision_items_routes
 from .routes.revision_recheck import add_revision_recheck_routes
 from .routes.ris import add_ris_routes
-from .routes.room_schedule_compare import add_room_schedule_compare_routes
 from .routes.similar_passages import add_similar_passages_routes
 from .routes.site_photo_check import add_site_photo_check_routes
 from .routes.skill_review import add_skill_review_routes
@@ -215,8 +213,7 @@ _INTERNAL_SERVICE_ROUTERS: tuple[Callable[[APIRouter], None], ...] = (
     add_mail_routes,
     add_drawing_rendition_routes,
     add_public_source_capture_routes,
-    # A new revision's unasked differences as review items, from the two PDFs the BFF sends (ADR-0215).
-    add_revision_items_routes,
+    add_revision_changes_routes,
 )
 
 
@@ -224,12 +221,11 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
     return (
         add_collection_routes,
         add_document_routes,
+        add_documents_learned_routes,
         add_revision_compare_routes,
         add_revision_recheck_routes,
         add_site_photo_check_routes,
-        add_room_schedule_compare_routes,
         add_document_search_routes,
-        add_project_facts_routes,
         add_similar_passages_routes,
         add_generate_summary_routes,
         add_cleanup_proposal_routes,
@@ -242,7 +238,6 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
         add_lesson_distill_routes,
         add_note_embedding_routes,
         add_project_experience_routes,
-        add_ingest_routes,
         *_INTERNAL_SERVICE_ROUTERS,
         add_oib_routes,
         add_norm_routes,

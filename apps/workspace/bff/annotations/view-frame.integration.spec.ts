@@ -50,7 +50,7 @@ describe.skipIf(!url)('framing views on the server, against live Postgres', () =
   let NORTH_WALL = ''
 
   const session = () => ({ organizationId: ORG, userId: USER }) as import('@/lib/auth/types').AuthorizedSession
-  const doc = () => ({ id: documentId, organizationId: ORG, storageKey: 'seed/sample-building-geometry.ifc', storageBucket: null, publishedVersionId: null }) as import('@/lib/db/schema/documents').Document
+  const doc = () => ({ id: documentId, organizationId: ORG, fileId: randomUUID(), publishedVersionId: null }) as import('@/lib/db/schema/documents').Document
   const viewOf = (selection: string[]) => ({ camera: null, clippingPlanes: [], components: { selection, defaultVisibility: true, exceptions: [], coloring: [] }, pin: null })
 
   async function markOnView(views: (import('./view-place').PlacedViewpoint | import('./viewpoint-wire').ParsedViewpoint)[]) {
@@ -90,7 +90,7 @@ describe.skipIf(!url)('framing views on the server, against live Postgres', () =
     NORTH_WALL = elements.find((element) => element.tag === 'W-01')!.globalId
     documentId = await fixtures.seedDocument(ORG, 'sample-building-geometry.ifc')
     const run = await startBimModel({ organizationId: ORG, projectId: null, documentId })
-    await completeBimModel({ run, organizationId: ORG, summary, elements, indexStorageKey: null, indexStorageBucket: null })
+    await completeBimModel({ run, organizationId: ORG, summary, elements, files: { indexFileId: null, sourceFileId: null, digestFileId: null } })
   }, 60_000)
 
   afterAll(async () => {

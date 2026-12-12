@@ -114,14 +114,6 @@ def test_a_pdf_over_the_page_cap_is_refused():
     assert refused.value.code == "pdf_too_many_pages"
 
 
-def test_the_text_is_ingestions_text_pass():
-    from knowledge_layer.ingest import pdf_page_texts
-
-    indexed = [entry["text"] for entry in pdf_page_texts(statute_pdf())]
-
-    assert list(read_pdf(statute_pdf()).pages) == indexed
-
-
 @pytest.mark.parametrize(("body", "code"), [(password_pdf(), "pdf_encrypted"), (broken_pdf(), "pdf_malformed")])
 def test_a_pdf_that_needs_a_password_or_is_broken_is_refused_with_its_code(body, code):
     with pytest.raises(PdfError) as refused:

@@ -11,7 +11,7 @@ export const MAX_COVER_FILE_BYTES = 25 * 1024 * 1024
 const COVER_TTL_MS = 30 * 24 * 60 * 60 * 1000
 const NO_COVER_TTL_MS = 24 * 60 * 60 * 1000
 
-export type CoverFile = Pick<Document, 'id' | 'filename' | 'storageBucket' | 'storageKey' | 'contentType' | 'contentHash' | 'fileSize'>
+export type CoverFile = Pick<Document, 'id' | 'filename' | 'fileId' | 'contentType' | 'contentHash' | 'fileSize'>
 
 class ReadsSpent extends Error {}
 
@@ -39,7 +39,7 @@ export async function withCovers(
         async () => {
           if (reads <= 0) throw new ReadsSpent()
           reads -= 1
-          const text = await readCoverText(await storedFileOf(file, file.filename))
+          const text = await readCoverText(await storedFileOf({ organizationId, fileId: file.fileId, contentType: file.contentType }, file.filename))
           return text ? readCover(text) : null
         },
         { negativeTtlMs: NO_COVER_TTL_MS }

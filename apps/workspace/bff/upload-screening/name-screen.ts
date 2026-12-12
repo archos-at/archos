@@ -104,13 +104,43 @@ function segmentsOf(name: ScreenedName): Array<{ segment: string; kind: NameSegm
   return out
 }
 
+interface FoldedPolicy {
+  terms: readonly { raw: string; folded: string }[]
+  exceptions: readonly string[]
+  verdicts: Map<string, string | null>
+}
+
+const REMEMBERED_SEGMENTS = 10_000
+
+const foldedPolicies = new WeakMap<UploadScreeningPolicy, FoldedPolicy>()
+
+function foldedPolicy(policy: UploadScreeningPolicy): FoldedPolicy {
+  const known = foldedPolicies.get(policy)
+  if (known) return known
+  const folded = {
+    terms: policy.nameTerms.map((raw) => ({ raw, folded: foldName(raw) })),
+    exceptions: policy.nameExceptions.map(foldName),
+    verdicts: new Map<string, string | null>(),
+  }
+  foldedPolicies.set(policy, folded)
+  return folded
+}
+
+function segmentVerdict(segment: string, policy: FoldedPolicy): string | null {
+  const known = policy.verdicts.get(segment)
+  if (known !== undefined) return known
+  const term = matchSegment(segment, policy.terms, policy.exceptions)
+  if (policy.verdicts.size >= REMEMBERED_SEGMENTS) policy.verdicts.clear()
+  policy.verdicts.set(segment, term)
+  return term
+}
+
 export function screenUploadName(policy: UploadScreeningPolicy, name: ScreenedName): NameVerdict {
   if (!policy.enabled || policy.nameTerms.length === 0) return { blocked: false, matches: [] }
-  const terms = policy.nameTerms.map((raw) => ({ raw, folded: foldName(raw) }))
-  const exceptions = policy.nameExceptions.map(foldName)
+  const folded = foldedPolicy(policy)
   const matches: NameMatch[] = []
   for (const { segment, kind } of segmentsOf(name)) {
-    const term = matchSegment(segment, terms, exceptions)
+    const term = segmentVerdict(segment, folded)
     if (term) matches.push({ term, segment, kind })
   }
   return { blocked: matches.length > 0, matches }

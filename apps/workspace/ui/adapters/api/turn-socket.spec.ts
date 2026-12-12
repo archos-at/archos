@@ -10,7 +10,7 @@ import {
   type TurnSocketOptions,
   type TurnSocketStatus,
 } from './turn-socket'
-import type { WireEvent } from './wire-v2'
+import type { ClientMessage, WireEvent } from './wire-v2'
 import type { PageLifecycle, PageLifecycleListener } from './page-lifecycle'
 
 class FakeSocket {
@@ -367,37 +367,46 @@ describe('optional fields, by what the hello accepts', () => {
     })
   })
 
-  describe('a box on the review canvas, and the ask to answer in its thread', () => {
+  describe('a place on the document, and the ask to answer in its thread', () => {
+    const corners = [
+      [0.5, 0.5],
+      [0.6, 0.5],
+      [0.6, 0.75],
+      [0.5, 0.75],
+    ]
     const question = {
       type: 'user_message',
       conversation_id: 'conv_1',
       message_id: 'm2',
       text: 'Passt die Türbreite hier?',
-      focus_region: { page: 2, x: 0.5, y: 0.5, w: 0.1, h: 0.1, annotation_id: 'a-1' },
+      focus_region: { page: 2, points: corners, annotation_id: 'a-1' },
       reply_in_thread: true,
-    } as const
+    } satisfies ClientMessage
     const { focus_region: _region, reply_in_thread: _reply, ...bareQuestion } = question
+    const asBox = { page: 2, x: 0.5, y: 0.5, w: expect.closeTo(0.1, 9), h: 0.25, annotation_id: 'a-1' }
 
-    it('goes to a server whose hello names both', async () => {
+    it('goes to a server whose hello names all three', async () => {
       const { socket } = setup()
       await socket.connect()
       latest().open()
       latest().receive({
         ...HELLO,
-        value: { build: 'new', accepts: ['user_message.focus_region', 'user_message.reply_in_thread'] },
+        value: {
+          build: 'new',
+          accepts: ['user_message.focus_region', 'user_message.focus_region.points', 'user_message.reply_in_thread'],
+        },
       })
       socket.send(question)
       expect(latest().sent).toEqual([question])
     })
 
-    it('loses only the field a server does not name', async () => {
+    it('goes as its bounding box to a server that reads a region but not its points', async () => {
       const { socket } = setup()
       await socket.connect()
       latest().open()
       latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.focus_region'] } })
       socket.send(question)
-      const { reply_in_thread: _dropped, ...withRegion } = question
-      expect(latest().sent).toEqual([withRegion])
+      expect(latest().sent).toEqual([{ ...bareQuestion, focus_region: asBox }])
     })
 
     it('is left out for an older server, and the question still goes', async () => {
@@ -429,6 +438,26 @@ describe('optional fields, by what the hello accepts', () => {
       expect(socket.accepts('steer')).toBe(false)
       expect(socket.send(note)).toBe(false)
       expect(latest().sent).toEqual([])
+    })
+
+    it('carries its place as a bounding box to a server that does not read points', async () => {
+      const { socket } = setup()
+      await socket.connect()
+      latest().open()
+      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['steer'] } })
+      const placed = {
+        ...note,
+        focus_region: {
+          page: 1,
+          points: [
+            [0.25, 0.5],
+            [0.75, 0.5],
+            [0.5, 0.75],
+          ],
+        },
+      }
+      expect(socket.send(placed)).toBe(true)
+      expect(latest().sent).toEqual([{ ...note, focus_region: { page: 1, x: 0.25, y: 0.5, w: 0.5, h: 0.25 } }])
     })
   })
 
@@ -516,6 +545,35 @@ describe('optional fields, by what the hello accepts', () => {
       expect(latest().sent).toEqual([
         { ...bareQuestion, text: '> höchstens 40 m\n> je Geschoß\n\nWoher kommt das?' },
       ])
+    })
+  })
+
+  describe('the plan beside the chat (beside_document_id)', () => {
+    const question = {
+      type: 'user_message' as const,
+      conversation_id: 'conv_1',
+      message_id: 'q1',
+      text: 'Und die Türen hier?',
+      beside_document_id: 'doc-og',
+      beside_file_name: 'Grundriss_OG.pdf',
+    }
+    const { beside_document_id: _id, beside_file_name: _name, ...bareQuestion } = question
+
+    it('goes with its file name to a server whose hello names it', async () => {
+      const { socket } = setup()
+      await socket.connect()
+      latest().open()
+      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.beside_document_id'] } })
+      socket.send(question)
+      expect(latest().sent).toEqual([question])
+    })
+
+    it('is left out, file name and all, for an older server, and the question still goes', async () => {
+      const { socket } = setup()
+      await socket.connect()
+      latest().greet()
+      socket.send(question)
+      expect(latest().sent).toEqual([bareQuestion])
     })
   })
 

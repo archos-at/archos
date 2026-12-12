@@ -53,6 +53,7 @@ env:
   - SKILL_REVIEW_LLM_BASE_URL
 sdks:
   - 'py:langchain-openai'
+  - 'py:openai'
 evidence:
   - packages/agent/src/agent/common/openrouter.py
   - configs/config_oib_openrouter.yml

@@ -14,6 +14,7 @@ import {
 import { useElapsedSeconds, useTransferRate } from '../hooks/use-transfer-rate'
 import { useOnline } from '../hooks/use-online'
 import { phaseLabel, trayDetail, trayHeadline } from '../lib/upload-tray-wording'
+import { findableDetail, waitingDetail, waitsItsTurn } from '../lib/in-flight-wording'
 import { FileExtChip } from './file-ext-chip'
 import { IngestionStatusWord, ingestionMarkOfPhase } from './ingestion-atoms'
 import { IngestFailureNotice } from './ingest-failure-notice'
@@ -185,13 +186,14 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
         {hasHeaderActions && (
           <div className={cn('flex items-center justify-end gap-3', summary.isSettled ? 'order-3 basis-full sm:order-2 sm:basis-auto' : 'order-2')}>
           {isTransferring && onCancelAll && (
-            <Button type="button" variant="ghost" size="sm" className="-mx-2 shrink-0" onClick={onCancelAll}>
+            <Button type="button" data-attr="uploads-cancel-all" variant="ghost" size="sm" className="-mx-2 shrink-0" onClick={onCancelAll}>
               {t('uploads.actions.cancelAll')}
             </Button>
           )}
           {summary.isSettled && retryAll && (
             <Button
               type="button"
+              data-attr="uploads-retry-all"
               variant="secondary"
               size="sm"
               className="shrink-0 gap-1.5"
@@ -202,7 +204,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
             </Button>
           )}
           {summary.isSettled && dismissAll && (
-            <Button type="button" variant="secondary" size="sm" className="shrink-0" onClick={dismissAll}>
+            <Button type="button" data-attr="uploads-dismiss-all" variant="secondary" size="sm" className="shrink-0" onClick={dismissAll}>
               {t('uploads.actions.dismissAll')}
             </Button>
           )}
@@ -286,7 +288,11 @@ function UploadRow({
 
   const phase = uploadPhase(file)
   const percent = uploadPercent(file)
-  const mark = ingestionMarkOfPhase(phase)
+  const stage = phase === 'processing' ? file.inFlight : null
+  const waits = waitsItsTurn(stage)
+  const waitsFor = waitingDetail(stage, t, locale)
+  const findable = findableDetail(stage, t)
+  const mark = waits ? 'queued' : ingestionMarkOfPhase(phase)
   const canCancel = (phase === 'uploading' || phase === 'queued') && onCancel !== undefined
   const canStopReading = file.status === 'ingesting' && !!file.serverFileId && onCancel !== undefined
   const isFailed = phase === 'failed'
@@ -356,7 +362,13 @@ function UploadRow({
           data-testid={unchanged ? 'upload-row-unchanged' : undefined}
         >
           <IngestionStatusWord mark={mark} quiet={unchanged}>
-            {unchanged ? t('uploads.row.unchanged') : phaseLabel(phase, percent, t)}
+            {unchanged
+              ? t('uploads.row.unchanged')
+              : waits
+                ? t('uploads.row.queued')
+                : findable
+                  ? t('uploads.row.findable')
+                  : phaseLabel(phase, percent, t)}
           </IngestionStatusWord>
           {/* The size column is off on a phone, so a file that is still moving
               carries its size here: „42 % · 4,8 MB" says how much is left. */}
@@ -373,6 +385,7 @@ function UploadRow({
         <span className="flex w-[52px] shrink-0 items-center justify-end gap-1 pointer-coarse:w-11">
           {canRetry && (
             <RowAction
+              attr="uploads-row-retry"
               label={tc('actions.retry')}
               onClick={() => onRetry(file.id)}
               icon={RotateCcw}
@@ -381,6 +394,7 @@ function UploadRow({
           )}
           {(canCancel || canStopReading) && (
             <RowAction
+              attr={`uploads-row-${canStopReading ? 'stop' : 'cancel'}`}
               label={
                 canStopReading
                   ? t('uploads.actions.stop', { name: file.fileName })
@@ -392,6 +406,7 @@ function UploadRow({
           )}
           {canDismiss && (
             <RowAction
+              attr="uploads-row-dismiss"
               label={t('uploads.actions.dismiss', { name: file.fileName })}
               onClick={() => onDismiss?.([file.id])}
               icon={X}
@@ -407,6 +422,33 @@ function UploadRow({
           so with its word and the header's sweep. */}
       {isDeterminate(phase) && (
         <TrackBar percent={percent} sweeping={false} className="absolute inset-x-4 bottom-0 h-0.5 w-auto rounded-full" />
+      )}
+
+      {waitsFor && (
+        <p className="-mt-1 pb-2 pl-[50px] pr-4 text-xs leading-snug text-muted-foreground" data-testid="upload-row-waiting">
+          {waitsFor}
+        </p>
+      )}
+
+      {findable && (
+        <p
+          className="-mt-1 flex items-center gap-2 pb-2 pl-[50px] pr-4 text-xs leading-snug text-muted-foreground"
+          data-testid="upload-row-findable"
+        >
+          <span className="min-w-0">{findable}</span>
+          {onOpenDocument && file.serverFileId && (
+            <Button
+              type="button"
+              data-attr="uploads-row-open"
+              variant="secondary"
+              size="sm"
+              className="h-6 shrink-0 px-1.5 text-xs"
+              onClick={() => file.serverFileId && onOpenDocument(file.serverFileId)}
+            >
+              {t('uploads.actions.open')}
+            </Button>
+          )}
+        </p>
       )}
 
       <AnimatePresence initial={false}>

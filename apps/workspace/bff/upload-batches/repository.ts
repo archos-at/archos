@@ -172,7 +172,7 @@ export async function batchIdsOfDocuments(organizationId: string, documentIds: r
   return rows.map((row) => row.batchId).filter((id): id is string => id !== null)
 }
 
-export type BatchSettleEffects = Pick<UploadBatchEffects, 'revisionNotice' | 'runsDocumentCheck'>
+export type BatchSettleEffects = Pick<UploadBatchEffects, 'revisionNotice'>
 
 export async function findBatchSettleEffects(
   organizationId: string,
@@ -185,7 +185,6 @@ export async function findBatchSettleEffects(
       .select({
         id: uploadBatches.id,
         revisionNotice: uploadBatches.revisionNotice,
-        runsDocumentCheck: uploadBatches.runsDocumentCheck,
       })
       .from(uploadBatches)
       .where(and(eq(uploadBatches.organizationId, organizationId), inArray(uploadBatches.id, [...batchIds])))

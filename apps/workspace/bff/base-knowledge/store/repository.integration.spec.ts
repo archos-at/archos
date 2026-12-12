@@ -57,8 +57,8 @@ describe.skipIf(!url)('base knowledge records against Postgres', () => {
   async function newDocument(organizationId: string): Promise<string> {
     const [row] = await as(organizationId, () =>
       db.execute<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope)
-        VALUES (${organizationId}, 'user_bk', ${`norm-${randomUUID()}.pdf`}, ${`k/${randomUUID()}`},
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope)
+        VALUES (${organizationId}, 'user_bk', ${`norm-${randomUUID()}.pdf`}, gen_random_uuid(),
                 ${`archiv_${organizationId}`}, 'completed', 'office_shelf')
         RETURNING id`)
     )

@@ -1,5 +1,7 @@
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
 import type { PhotoCapture } from '@/lib/documents/photo-capture'
+import type { RevisionFacts } from '@/lib/documents/revision-facts'
+import type { RevisionLinks } from '@/lib/documents/revision-links'
 
 export function documentAskQuestion(name: string, kind: 'open' | 'keyPoints' | 'oib' = 'open'): string {
   switch (kind) {
@@ -51,6 +53,8 @@ export function fileItemFromStatus(body: {
   capture?: PhotoCapture | null
   authoredBy?: DocumentAuthor | null
   versionCount?: number | null
+  revisionFacts?: RevisionFacts | null
+  revision?: RevisionLinks | null
 }): {
   id: string
   filename: string
@@ -70,6 +74,8 @@ export function fileItemFromStatus(body: {
   capture: PhotoCapture | null
   authoredBy?: DocumentAuthor
   versionCount: number | null
+  revisionFacts: RevisionFacts | null
+  revision: RevisionLinks | null
 } {
   return {
     id: body.id,
@@ -92,6 +98,8 @@ export function fileItemFromStatus(body: {
     topics: body.topics ?? null,
     capture: body.capture ?? null,
     versionCount: body.versionCount ?? null,
+    revisionFacts: body.revisionFacts ?? null,
+    revision: body.revision ?? null,
     ...(body.authoredBy ? { authoredBy: body.authoredBy } : {}),
   }
 }

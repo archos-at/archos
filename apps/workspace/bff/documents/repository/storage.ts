@@ -10,16 +10,14 @@ import { documentVisibleTo, internalRead, SCREENED_ONLY } from '../visibility'
 
 export interface StoredDocumentFile {
   id: string
-  storageKey: string
-  storageBucket: string | null
+  fileId: string | null
   contentType: string | null
   versionId: string | null
 }
 
 const storedFileColumns = {
   id: documents.id,
-  storageKey: documents.storageKey,
-  storageBucket: documents.storageBucket,
+  fileId: documents.fileId,
   contentType: documents.contentType,
   versionId: documents.publishedVersionId,
 }
@@ -34,7 +32,7 @@ function readableUserFileIn(collectionName: string, organizationId: string | und
 
 const NAME_AMBIGUITY_PROBE = 2
 
-export async function findStorageKeysByCollectionAndFilename(
+export async function findStoredFilesByCollectionAndFilename(
   collectionName: string,
   filename: string,
   organizationId?: string,
@@ -62,7 +60,7 @@ export async function findStorageKeysByCollectionAndFilename(
   )
 }
 
-export async function findReadableStorageKeyById(
+export async function findReadableStoredFileById(
   documentId: string,
   collectionName: string,
   organizationId?: string,
@@ -98,8 +96,7 @@ export async function findPublishedVersionFile(
       db
         .select({
           id: documentVersions.documentId,
-          storageKey: documentVersions.storageKey,
-          storageBucket: documentVersions.storageBucket,
+          fileId: documentVersions.fileId,
           contentType: documentVersions.contentType,
           versionId: documentVersions.id,
         })
@@ -109,77 +106,6 @@ export async function findPublishedVersionFile(
             eq(documentVersions.id, versionId),
             eq(documentVersions.documentId, documentId),
             isNotNull(documentVersions.publishedAt),
-          ),
-        )
-        .limit(1),
-  )
-  return row ?? null
-}
-
-export async function findPageTextTarget(
-  documentId: string,
-  collectionName: string,
-  organizationId?: string,
-): Promise<{ storageKey: string; storageBucket: string | null; contentHash: string | null; version: number | null } | null> {
-  const db = getDb()
-  const [row] = await withOptionalTenant(
-    organizationId,
-    'internal page-text presign: the service-token caller identifies the row by its ' +
-      'unguessable document id and collection name and carries no organization',
-    () =>
-      db
-        .select({
-          storageKey: documents.storageKey,
-          storageBucket: documents.storageBucket,
-          contentHash: documents.contentHash,
-          version: documentVersions.versionNumber,
-        })
-        .from(documents)
-        .leftJoin(
-          documentVersions,
-          and(eq(documentVersions.id, documents.publishedVersionId), eq(documentVersions.documentId, documents.id)),
-        )
-        .where(
-          and(
-            eq(documents.id, documentId),
-            eq(documents.collectionName, collectionName),
-            eq(documents.authoredBy, 'user'),
-            ...(organizationId ? [eq(documents.organizationId, organizationId)] : []),
-            documentVisibleTo(internalRead('ingest')),
-          ),
-        )
-        .limit(1),
-  )
-  if (!row?.storageKey) return null
-  return {
-    storageKey: row.storageKey,
-    storageBucket: row.storageBucket ?? null,
-    contentHash: row.contentHash ?? null,
-    version: row.version === null || row.version === undefined ? null : Number(row.version),
-  }
-}
-
-export async function findStorageKeyByIdAndCollection(
-  documentId: string,
-  collectionName: string,
-  organizationId?: string,
-): Promise<{ storageKey: string; storageBucket: string | null } | null> {
-  const db = getDb()
-  const [row] = await withOptionalTenant(
-    organizationId,
-    'internal document-image presign: the service-token caller identifies the row by its ' +
-      'unguessable document id and collection name and carries no organization',
-    () =>
-      db
-        .select({ storageKey: documents.storageKey, storageBucket: documents.storageBucket })
-        .from(documents)
-        .where(
-          and(
-            eq(documents.id, documentId),
-            eq(documents.collectionName, collectionName),
-            eq(documents.authoredBy, 'user'),
-            ...(organizationId ? [eq(documents.organizationId, organizationId)] : []),
-            documentVisibleTo(internalRead('ingest')),
           ),
         )
         .limit(1),

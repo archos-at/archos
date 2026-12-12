@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { Video } from 'lucide-react'
 import {
   DropdownMenu,
@@ -25,6 +25,7 @@ export function StageViewMenu({
   disabled,
   trigger = 'icon',
   side = 'top',
+  extra,
 }: {
   view: BimCameraView
   orthographic: boolean
@@ -33,6 +34,7 @@ export function StageViewMenu({
   disabled: boolean
   trigger?: 'icon' | 'tool'
   side?: 'top' | 'right'
+  extra?: ReactNode
 }): JSX.Element {
   const t = useTranslations(bimCopy)
 
@@ -111,6 +113,12 @@ export function StageViewMenu({
         >
           {t('viewer.projection.parallel')}
         </DropdownMenuCheckboxItem>
+        {extra && (
+          <>
+            <DropdownMenuSeparator />
+            {extra}
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

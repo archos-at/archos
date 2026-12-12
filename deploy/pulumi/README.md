@@ -42,9 +42,9 @@ wins over ESC on a conflict, so never run `pulumi config set --secret` on these
 two stacks: it writes ciphertext into the committed file and shadows the ESC
 value. Set each secret with `pulumi env set`, or edit them together with
 `pulumi env edit grid-oib/<stack>` (under `values.pulumiConfig`, as `fn::secret`).
-One exception today: `Pulumi.dev.yaml` still holds `pgRuntimePassword` and
-`seaweedfsBackendReadSecretKey` as `secure:` values, and those win over ESC
-until they are moved ("Moving a stack's secrets into ESC" below).
+One exception today: `Pulumi.dev.yaml` still holds `pgRuntimePassword` as a
+`secure:` value, and it wins over ESC until it is moved ("Moving a stack's
+secrets into ESC" below).
 
 ```bash
 task infra:install   # the program and its policy pack, each from its own lockfile
@@ -61,7 +61,6 @@ pulumi env set $ESC pulumiConfig.grid-oib:kubeconfig             "$(cat ~/.kube/
 pulumi env set $ESC pulumiConfig.grid-oib:pgAppPassword          "$(openssl rand -base64 24)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:pgRuntimePassword      "$(openssl rand -base64 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:seaweedfsSecretKey     "$(openssl rand -base64 24)" --secret
-pulumi env set $ESC pulumiConfig.grid-oib:seaweedfsBackendReadSecretKey "$(openssl rand -base64 24)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:gridInternalApiToken   "$(openssl rand -hex 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:gridAdminToken         "$(openssl rand -hex 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:openrouterApiKey       "sk-or-..." --secret
@@ -90,6 +89,37 @@ What each secret is for, and which are required:
   (`allowUnauthenticatedRedis=true` opts out). The two must differ: every app
   pod holds the cache password in its `REDIS_URL`, and sharing it would let the
   app tier flush the edge rate-limit counters.
+- `filesSigningKey` is the Ed25519 key the BFF tiers sign the file service's
+  caller tokens with, as PKCS#8 DER in base64
+  (`openssl genpkey -algorithm ed25519 -outform DER | base64 -w0`). The file
+  service gets only its public half. Unset, the stack derives one from
+  `pgAppPassword` ([ADR-0217](../../docs/adr/0217-callers-of-the-file-service-prove-their-office-by-a-token-the-bff-signs.md)).
+  The tiers roll independently, so a rotation from the old key K1 to a new
+  key K2 takes three deploys, and every files pod accepts a key before any
+  tier signs with it:
+  1. Keep `filesSigningKey` at K1 (when it was derived, set it to the value
+     `FILES_SIGNING_KEY` holds in the app secret), set `filesAcceptedSigningKey`
+     to K2, and deploy. Every files pod then accepts both keys; the BFF tiers
+     still sign with K1.
+  2. Set `filesSigningKey` to K2 and `filesAcceptedSigningKey` to K1, and
+     deploy. The BFF tiers sign with K2; K1's tokens are still accepted.
+  3. Once no pod signs with K1 any more, wait three hours, the longest an
+     agent run's grant lasts. Then remove `filesAcceptedSigningKey` and deploy.
+- `filesAcceptedSigningKey` is a second signing key, in the same form, whose
+  tokens the file service accepts beside those of `filesSigningKey`. Only the
+  public half reaches the file service, and nothing signs with it. Set only
+  during a rotation.
+- `filesGrantToken` is the token the agent tiers and the backfills show to ask
+  the BFF for a file service grant (`GET /api/internal/files/grant`). The file
+  service pod never gets it. Unset, the stack derives one from `pgAppPassword`.
+- `filesCallbackToken` is the token the file service shows when it calls the
+  BFF and the agent host; only the routes it calls accept it (four on
+  `frontend`, two on `api`), and the files pod holds no `INTERNAL_API_TOKEN`.
+  Unset, the stack derives one from `pgAppPassword`. The files Deployment
+  waits for the `frontend` and `api` rollouts (`index.ts`,
+  `index-rollout-order.spec.ts`). Changing the value, the old files pods are
+  refused from when `frontend` and `api` hold the new one until files has
+  rolled.
 - `seaweedfsFilerDbPassword` is the login of the `seaweedfs_filer` role that
   owns the filer namespace, required with `seaweedfsTopology=split` and
   `seaweedfsFilerStore=postgres`, both defaults on a new stack.
@@ -114,7 +144,7 @@ is in ESC, and `pulumi preview` must then show no change.
 
   ```bash
   ESC=matthiasbigl/grid-oib/dev
-  for key in pgRuntimePassword seaweedfsBackendReadSecretKey; do
+  for key in pgRuntimePassword; do
     pulumi env set $ESC "pulumiConfig.grid-oib:$key" "$(pulumi config get "grid-oib:$key" --stack dev)" --secret
   done
   ```
@@ -146,7 +176,6 @@ pulumi config set --secret grid-oib:kubeconfig             "$(cat ~/.kube/grid-c
 pulumi config set --secret grid-oib:pgAppPassword          "$(openssl rand -base64 24)"
 pulumi config set --secret grid-oib:pgRuntimePassword      "$(openssl rand -base64 32)"
 pulumi config set --secret grid-oib:seaweedfsSecretKey     "$(openssl rand -base64 24)"
-pulumi config set --secret grid-oib:seaweedfsBackendReadSecretKey "$(openssl rand -base64 24)"
 pulumi config set --secret grid-oib:gridInternalApiToken   "$(openssl rand -hex 32)"
 pulumi config set --secret grid-oib:gridAdminToken         "$(openssl rand -hex 32)"
 pulumi config set --secret grid-oib:openrouterApiKey       "sk-or-..."
@@ -255,7 +284,7 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `rateLimitStoreMaxmemory` | `256mb` | Counter-store dataset cap (floor 256mb — Dragonfly's per-thread boot minimum) |
 | `rateLimitStoreMemoryLimit` | `384Mi` | Counter-store pod memory limit; must exceed maxmemory |
 | `protectDataResources` | `true` | Pulumi `protect` on the CNPG Cluster + SeaweedFS/Qdrant StatefulSets: refuses any delete/replace, so a stray rename or `pulumi destroy` fails loudly instead of destroying data. `false` on scratch stacks; lift one resource with `pulumi state unprotect <urn>` |
-| `nodeGroupApp` / `nodeGroupData` / `nodeGroupBatch` | unset (prod: `Node` / `data` / `batch`) | IPAX worker group, as the value of the node label `k8s.at/node-group` (case-sensitive), that the app tier (everything not below) / the stores / ingestion are pinned to by nodeSelector. Unset renders no nodeSelector. A data group also makes the Postgres anti-affinity and the PgBouncer spread required. The groups themselves are managed in the IPAX Control Center ([kubernetes.md §2b](../../docs/deployment/kubernetes.md#worker-groups-ipax)) |
+| `nodeGroupApp` / `nodeGroupData` / `nodeGroupBatch` | unset (prod: `Node` / `data` / `batch`) | IPAX worker group, as the value of the node label `k8s.at/node-group` (case-sensitive), that the app tier (everything not below) / the stores / the document converter and the malware scanner are pinned to by nodeSelector. Unset renders no nodeSelector. A data group also makes the Postgres anti-affinity and the PgBouncer spread required. The groups themselves are managed in the IPAX Control Center ([kubernetes.md §2b](../../docs/deployment/kubernetes.md#worker-groups-ipax)) |
 | **Postgres (CNPG)** | | |
 | `pgInstances` | `1` (prod template: 3) | 1 = single primary; 3 = HA with auto-failover |
 | `pgStorageSize` | `20Gi` | Per-instance volume (expandable via config — CNPG manages PVCs) |
@@ -272,7 +301,9 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `pgBackupRetention` | `30d` | Barman retention window |
 | `pgBackupSchedule` | `0 0 2 * * *` | 6-field CNPG cron (sec min hour …) |
 | `pgBackupEncryption` | unset | Server-side encryption on the PITR archive: `AES256` or `aws:kms`, written to `barmanObjectStore.{wal,data}.encryption`. **Refused against the in-cluster SeaweedFS**, which has no SSE and would answer 200 while storing plaintext — use it only with an external S3 that documents SSE. Unset (the default) means the archive is unencrypted and `pulumi up` warns. See `docs/deployment/kubernetes.md` §7e |
-| 🔒 `pgScalerPassword` | derived from `pgAppPassword` | Password of `keda_scaler` on the app cluster, still kept by the rename Jobs. Nothing reads through it any more: the worker tiers scale on Hatchet's backlog (below), and the grants it held on the claim-queue tables are gone with them |
+| 🔒 `pgScalerPassword` | derived from `pgAppPassword` | Password of `keda_scaler` on the app cluster, kept by the rename Jobs. KEDA reads the file service's bulk backlog through it while `filesBulkMaxReplicas` is above 0, as SELECT on the columns of `files.document` the count reads (`files-scaler-grants-<digest>`); the worker tiers scale on Hatchet's backlog (below) |
+| 🔒 `pgFilesPassword` | derived from `pgAppPassword` | Password of `files`, the owner of the database `files`: only the Job `files-migrate-*` logs in as it |
+| 🔒 `pgFilesRuntimePassword` | derived from `pgAppPassword` | Password of `files_rw`, the role the file service's pods log in as: the rows of its schema, no table |
 | **Background work: Hatchet (ADR-0150)** | | Always deployed, in the `background-work` namespace: the `hatchet-ha` chart (API, gRPC engine, controllers, scheduler, two replicas each with PDBs; the dashboard behind a ClusterIP Caddy, no route), the `background-work-pg` CloudNativePG cluster (database and role `hatchet`), a three-node `RabbitmqCluster` from the RabbitMQ Cluster Operator as Hatchet's message queue, the `hatchet-token-sync` Job that copies the worker token into `hatchet-client-token` in the app namespace, the namespace's NetworkPolicies and the `background-work-alert-rules` ConfigMap. Runbook: [`hatchet.md`](../../docs/deployment/hatchet.md) |
 | `hatchetChartVersion` | `0.21.0` | The `hatchet-ha` chart from `https://hatchet-dev.github.io/hatchet-charts`. Move it with `hatchetImageTag`, on dev first |
 | `hatchetImageTag` | `v0.114.2` | Hatchet's image tag for every component (the chart's `sharedConfig.image.tag`); also the Compose `hatchet-lite` pin |
@@ -301,15 +332,15 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | 🔒 `qdrantApiKey` / 🔒 `qdrantReadOnlyApiKey` | — | REQUIRED, and must differ. In the `qdrant-credentials` Secret (rolls the peers on rotation); the read-write key also reaches the backend tiers as `QDRANT_API_KEY` through `grid-secrets` |
 | `qdrantS3AccessKey` / 🔒 `qdrantS3SecretKey` | `grid-qdrant` / — | The snapshot identity: object CRUD on `qdrant-snapshots` and nothing else. The secret is REQUIRED and must differ from every other SeaweedFS secret |
 | `qdrantSnapshotSchedule` | `30 1 * * *` | 5-field cron for `qdrant-snapshot`: first `GET /aliases` recorded as `aliases/aliases-<timestamp>.json` (aliases are in no snapshot), then every collection snapshotted on every peer (a collection snapshot holds that peer's shards only) and uploaded to `qdrant-snapshots`. Restoring from them: the runbook |
-| `qdrantSnapshotRetentionDays` | `7` | The same CronJob deletes snapshots and alias records older than this, by the timestamp in their names |
+| `qdrantSnapshotRetentionDays` | `7` | The same CronJob deletes snapshots and alias records older than this, by the timestamp in their names: through Qdrant for each collection, then, after a run in which every snapshot succeeded, every `*.snapshot` key in the bucket, so a dropped collection's snapshots go too. Prod sets `2`: Velero keeps 30 nightly copies of the qdrant volumes |
 | `qdrantQuotaMemoryPercent` / `qdrantQuotaDiskPercent` | `90` / `85` | Qdrant's quotas: above either share of the memory limit or of the data volume, a peer refuses writes with HTTP 507 and reports `quota_exceeded{resource}` (the alert `QdrantQuotaExceeded`), instead of an OOM kill or a full disk. Whole percentages 1-99. They seed the quota manager on a cluster's first start only; on a running cluster change them with `PUT /quotas` too (the runbook's "Quotas") |
 | 🔒 `qdrantAltApiKey` | — | Unset outside a key rotation. While set, every peer also accepts it as a read-write key, on the API and on p2p, so `qdrantApiKey` can be rotated in three deploys without a refused write (the runbook's "Rotate the API key"). Its arrival and its removal each roll the peers. Must differ from `qdrantReadOnlyApiKey` |
 | `qdrantLowMemoryMode` | — | `no_resident` or `no_populate`: Qdrant's `storage.low_memory_mode` on every peer, to get one that OOMs while loading its segments back up (the runbook's "OOM crash loop"). Recovery only: remove it once the peer is up. Anything else is refused, because Qdrant refuses it at start |
 | `qdrantDashboardEnabled` | `true` | Qdrant's built-in web dashboard on a public host: an `https-qdrant` listener (certificate `grid-qdrant-tls`), its DNS record under `dnsEnabled`, the `grid-qdrant-dashboard` HTTPRoute to `qdrant:6333`, the `grid-qdrant-dashboard-auth` SecurityPolicy (the platform Connect application of `otelOidc*`, operator permission only, no analysts), the `qdrant-dashboard-oidc` Secret and the `allow-edge-to-qdrant-dashboard` NetworkPolicy (edge to 6333 only). Off, none of these exist. On by default only where the three `otelOidc*` keys are set: without them the route is skipped with a warning, and an explicit `true` fails the plan instead. `false` keeps it off. The route strips `Authorization` and `Cookie`, so no WorkOS token reaches Qdrant, and injects no Qdrant key: the operator pastes one into the dashboard. The WorkOS redirect URI it needs first, which key to paste, and the port-forward when it is off: the runbook's "Dashboard" |
 | `qdrantDashboardDomain` | `qdrant.<baseDomain>` | Its public host. Register `https://<host>/oauth2/callback` as a redirect URI on the **same** WorkOS Connect application as Langfuse before turning the flag on |
 | **Gotenberg (office → PDF, ADR-0070)** | | |
-| `gotenbergEnabled` | `true` | Office → PDF converter. Required for indexing Word, presentation, `.xls` and `.ods` files, which the backend reads only from the PDF (ADR-0071). `false` drops the workload and the frontend's `GOTENBERG_URL`: those files are then marked failed with a retryable reason, and `.xlsx`/`.xlsm` index without preview or thumbnail. With `networkPolicies` on it admits the frontend alone and has no egress (`gotenberg-frontend-only`); its flags refuse LibreOffice's outbound fetches either way. Drains a conversion in flight for up to 120s on a rollout |
-| `gotenbergReplicas` | `ceil(bffJobsMaxReplicas × bffJobsRenditionConcurrency / 2)` (2 by default) | Converter replicas. A replica is sized for 2 conversions (one running, one ready behind it, `GOTENBERG_SLOTS_PER_REPLICA`), so its capacity is twice this, and the `bff-jobs` pool's ceiling (`bffJobsMaxReplicas × bffJobsRenditionConcurrency`) may not exceed it (`gotenberg.spec.ts` holds the defaults to it). Unset, it follows the pool; set it higher to leave headroom for readers opening a preview, whose conversions the frontend pods run themselves |
+| `gotenbergEnabled` | `true` | Office → PDF converter. Required for indexing Word, presentation, `.xls` and `.ods` files, which the backend reads only from the PDF (ADR-0071). `false` drops the workload and the file service's `GOTENBERG_URL`: those files are then marked failed with a retryable reason, and `.xlsx`/`.xlsm` index without preview or thumbnail. With `networkPolicies` on it admits the file service alone and has no egress (`gotenberg-files-only`); its flags refuse LibreOffice's outbound fetches either way. Drains a conversion in flight for up to 120s on a rollout |
+| `gotenbergReplicas` | `ceil((filesReplicas × FILES_CONVERTING_AT_ONCE + filesBulkMaxReplicas × 1) / 2)` (2 by default) | Converter replicas. A replica is sized for 2 conversions (one running, one ready behind it, `GOTENBERG_SLOTS_PER_REPLICA`), so its capacity is twice this, and the file service's ceiling (`filesReplicas × FILES_CONVERTING_AT_ONCE` plus the bulk pool's one per pod at its ceiling, `renditionCeiling`) may not exceed it (`gotenberg.spec.ts` holds both stacks to it). Unset, it follows the file service; raise `filesReplicas` or `filesBulkMaxReplicas` past it and the converter must follow, or conversions queue inside it and run out their API timeout |
 | `gotenbergImage` | `gotenberg/gotenberg:8.37.0-libreoffice` | Pinned, LibreOffice-only variant: no Chromium, so no HTML/URL → PDF routes. The container args are 8.x flag names, and an unknown flag (any `--chromium-*` on this variant) stops it at boot. Keep equal to the Compose pin (`gotenberg.spec.ts` checks) |
 | **Geocoder (address search, ADR-0151, ADR-0159)** | | |
 | `geocoderUrl` | _(empty: off)_ | The [Photon](https://github.com/komoot/photon) instance behind the project dialog's address search, passed to the frontend alone as `GEOCODER_URL` (the `bff-jobs` pool does not get it). komoot's public instance needs no account; the adapter asks it for the Austrian bounding box and drops every hit outside AT. Nothing runs in the cluster for it: the frontend reaches it over its open HTTPS egress. Empty (the default since ADR-0159: every keystroke goes to the geocoder, and komoot is in no processor register) leaves address search off, and the dialog's address stays a plain text field, stored as unconfirmed; set `https://photon.komoot.io` to opt a stack in; a value that is no http(s) URL fails the plan |
@@ -344,7 +375,6 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `backendRequestsCpu/Memory`, `backendLimitsCpu/Memory` | 1 / 2Gi / 4 / 8Gi | Vertical scaling (prod: 1400m CPU) |
 | `backendMaxActiveJobsPerOrg` | 3 | Research jobs one organization runs at once (0 = off). It is the workers' claim cap: a job over it waits in the queue (ADR-0079), it is not refused |
 | `backendMaxQueuedJobsPerOrg` | `50` | `db` execution: research jobs one organisation may have waiting (`MAX_QUEUED_JOBS_PER_ORG`), the only 429 left. 0 = off |
-| `backendIngestMaxWorkers` | `2` | Concurrent ingestion bound |
 | `backendConfigFile` | `config_oib_openrouter.yml` | Baked backend config path |
 | `backendReplicas` | `2` | Chat replicas. The floor once the chat tier autoscales |
 | `chatAffinity` | `true` | `CHAT_AFFINITY` (ADR-0080): the gateway pins a conversation to a replica by hash (the replica count is then static). `false` sends sockets to the `aiq-agent` Service and lets the conversation bus decide per turn; needs `conversationBus`. Prod keeps `true` until the cross-replica path is validated on dev |
@@ -364,21 +394,17 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `apiMinReplicas` / `apiMaxReplicas` | 2 / 4 (prod 1 / 3, dev 1 / 2) | Bounds of its CPU HPA. A ceiling below the floor fails the plan |
 | `apiHpaCpuTargetPercent` | `40` | HPA target average CPU, as a percentage of requests (`apiRequestsCpu`): 40% of 875m scales out at 350m a pod. Change it with the request, so that number holds (`index-cpu-requests.spec.ts`) |
 | `apiRequestsCpu/Memory`, `apiLimitsCpu/Memory` | 875m / 1536Mi / 2 / 6Gi | Sizing |
-| **Ingestion tier, BFF pool and KEDA** (ADR-0076, ADR-0079) | | |
-| `ingestWorkerMinReplicas` / `ingestWorkerMaxReplicas` | 1 / 5 (prod 1 / 8) | KEDA bounds for the ingest tier, which scales on the `ingest-document` backlog in Hatchet. The ceiling is held to the provider budget below: the deploy fails when it is more than 2x `vlmFleetConcurrency`. Prod's 8 x 2 x 4 = 64 sits exactly at it |
-| `ingestWorkerRequestsCpu/Memory`, `ingestWorkerLimitsCpu/Memory` | 500m / 4Gi / 2 / 6Gi (prod: 1200m / 6Gi / 2 / 6Gi, on the batch group) | Sizing. The memory request is what a worker holds while it parses, so the scheduler cannot pack several onto one node; prod sets request = limit, so it cannot overcommit at all |
-| `ingestWorkerConcurrency` / `ingestWorkerDrainSeconds` | 3 (prod 2) / 600 | Jobs per worker (also KEDA's jobs-per-replica target) / SIGTERM budget; the grace period is the drain plus 30 s |
-| `ingestMaxPerOrg` | `0` | Most ingest jobs one organisation may run fleet-wide at once; 0 = no cap (the claim is fair regardless) |
+| **Folder-cards worker, BFF pool and KEDA** (ADR-0079, ADR-0150) | | |
+| `folderCardsWorkerMinReplicas` / `folderCardsWorkerMaxReplicas` | 1 / 2 | KEDA bounds for the `folder-cards-worker` tier, which scales on the `folder-cards-build` backlog in Hatchet. The floor must be at least 1, or the plan fails: it is the only worker of the `folder-cards-sweep` and `folder-cards-reconcile` crons, and a cron adds nothing to that backlog |
+| `folderCardsWorkerRequestsCpu/Memory`, `folderCardsWorkerLimitsCpu/Memory` | 250m / 1Gi / 1 / 2Gi | Sizing |
+| `folderCardsWorkerConcurrency` / `folderCardsWorkerDrainSeconds` | 2 / 180 | `FOLDER_CARDS_WORKER_SLOTS`: collections one worker builds cards for at once (also KEDA's runs-per-replica target) / SIGTERM budget; the grace period is the drain plus 30 s |
 | `bffJobsEnabled` | `true` | Must stay `true`: `false` fails the plan. The `bff-jobs` pool runs project reindex, failed-ingestion rescan, IFC extraction, Office → PDF rendition, and the scheduling crons (every scheduled automation's fire and every maintenance sweep), which no other worker runs |
 | `bffJobsRequestsCpu/Memory`, `bffJobsLimitsCpu/Memory` | 250m / 512Mi / 1 / 2Gi | Sizing. The limit is double a frontend pod's because an IFC model is parsed in the pod, several times its own size in memory, `bffJobsConcurrency` of them at once |
 | `bffJobsMinReplicas` / `bffJobsMaxReplicas` | 1 / 4 | KEDA bounds for the `bff-jobs` pool, which scales on the `bff-job` backlog in Hatchet. The floor must be at least 1, or the plan fails: a cron adds nothing to that backlog, so at zero no automation fires and no sweep runs |
 | `bffJobsConcurrency` / `bffJobsDrainSeconds` | 2 / 60 | Jobs per pod (also KEDA's target) / SIGTERM budget; the grace period is the drain plus 30 s |
 | `bffJobsMaxPerOrg` | `0` | Most jobs one organisation may run fleet-wide at once; 0 = no cap (the claim is fair regardless) |
-| `bffJobsRenditionConcurrency` | `1` | `GOTENBERG_MAX_CONCURRENCY` in a `bff-jobs` pod: Office conversions one pod runs at Gotenberg at once. The fleet's conversion ceiling is this times `bffJobsMaxReplicas` (`renditionCeiling`), and it is held to `gotenbergReplicas` (below): raise either side of the product and Gotenberg's replicas must follow, or conversions queue inside the converter and run out their API timeout |
 | `installKeda` | `true` | Install KEDA (chart pinned in `src/platform/keda.ts`, the release the plan's CRDs are validated against). `false` when the cluster already runs one, which must then be the same release |
 | **Provider budget** (ADR-0076, ADR-0081) | | |
-| `vlmFleetConcurrency` | `32` | `VLM_FLEET_CONCURRENCY`: vision calls in flight across every ingest process at once (0 = off). Held to `providerModelLimitCeiling` and `providerLimitCeiling`: a vision call holds a slot in both pools, so a larger pool never fills |
-| `ingestPageReadParallelism` | `16` | `INGEST_PAGE_READ_PARALLELISM`: threads one file's page reads (OCR and vision together) share. It bounds a file's threads and memory; `vlmFleetConcurrency` caps the calls, and the plan fails when this is larger than it |
 | `providerLimitCeiling` / `providerModelLimitCeiling` | 128 / 32 | `PROVIDER_LIMIT_CEILING` / `PROVIDER_MODEL_LIMIT_CEILING`: model calls in flight fleet-wide, all models together and any one model; where the adaptive limiter starts and what it recovers to |
 | **Frontend** | | |
 | `frontendRequestsCpu/Memory`, `frontendLimitsCpu/Memory` | 925m / 512Mi / 1 / 1536Mi | Sizing |
@@ -390,7 +416,7 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `webHpaCpuTargetPercent` | `70` | HPA target |
 | **LLM / models** | | |
 | 🔒 **`openrouterApiKey`** / 🔒 **`tavilyApiKey`** | — | Provider keys |
-| 🔒 `openrouterChatKey` / 🔒 `openrouterResearchKey` / 🔒 `openrouterIngestKey` | `openrouterApiKey` | One OpenRouter key per workload, each with its own credit limit in OpenRouter: chat, api and the frontend; the agent-worker; the ingest-worker. Each pod gets only its own, as `OPENROUTER_API_KEY` (and `EMBED_API_KEY`, `VLM_API_KEY`). Runbook: `docs/deployment/kubernetes.md` §6.3e |
+| 🔒 `openrouterChatKey` / 🔒 `openrouterResearchKey` / 🔒 `openrouterIngestKey` | `openrouterApiKey` | One OpenRouter key per workload, each with its own credit limit in OpenRouter: chat, api and the frontend; the agent-worker; the file service and the folder-cards worker. Each pod gets only its own, as `OPENROUTER_API_KEY` (and `EMBED_API_KEY`, `VLM_API_KEY`). Runbook: `docs/deployment/kubernetes.md` §6.3e |
 | `pgBackupEndpoint` / `pgBackupBucket` / `pgBackupAccessKey` / 🔒 `pgBackupSecretKey` | in-cluster SeaweedFS, `grid-pg-backups` | The app cluster's PITR archive. An external endpoint needs its own key pair; on `prod`, once any off-cluster backup endpoint is set, the in-cluster SeaweedFS is refused. Runbook: `docs/deployment/kubernetes.md`, "Moving the app archive off-cluster" |
 | `embedModel` / `embedBaseUrl` | text-embedding-3-large / OpenRouter | Embeddings |
 | `vlmModel` / `vlmBaseUrl` | gpt-6-luna / OpenRouter | Vision model |
@@ -411,14 +437,14 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `storageAlertThresholdPercent` | `80` | Share of quota at which an organization is warned. Reaches the frontend as `STORAGE_ALERT_THRESHOLD_PERCENT`. Escalation at 90% and 100% is automatic. **Rejected at load time** if outside `(0, 100]` — the BFF would clamp it back to 80, which is right at runtime and wrong at deploy time, where somebody is present to read the error |
 | `storageAlertSchedule` | `0 * * * *` | 5-field cron for the sweep. Hourly because the condition changes on the timescale of an ingest and a live alert suppresses re-emission, so a shorter period costs queries without telling anyone anything new |
 | **Vector maintenance** | | |
-| `vectorReconcileEnabled` | `true` | Creates the `vector-reconcile` CronJob, which calls `POST /api/internal/maintenance/reconcile-vectors`: the same sweep a platform owner can start from Platform → Vector maintenance — delete indexed chunks whose document row is gone, forget inventory (summary) rows whose chunks are gone. Default-**on**: the orphans it recovers are invisible in the product, so nobody knows to start the manual run |
-| `vectorReconcileSchedule` | `0 3 * * 0` | 5-field cron for the sweep. Weekly, Sunday 03:00 UTC: every collection is scanned each tick and the store is only written to when a past delete left something behind, so a tighter period costs scans without recovering anything sooner |
+| `vectorReconcileEnabled` | `true` | Creates the `vector-reconcile` CronJob, which calls `POST /api/internal/maintenance/reconcile-vectors`: the same pass a platform owner can start from Platform → Search index maintenance: every document of every organization is declared to the file service again from its rows, so a declaration a request failed to make (a rename, a move, the bin, a restore, a licence hold) is made. Default-**on**: what it repairs is invisible in the product, so nobody knows to start the manual run |
+| `vectorReconcileSchedule` | `0 3 * * *` | 5-field cron for the pass. Nightly, 03:00 UTC. A declaration that already agrees changes nothing in the file service, and a missed one stays wrong until the next run, so a document is out of step with its row for a day at most, at the cost of one declaring call per 500 documents |
 | **Observability** (ADR-0029) | | |
 | `observabilityEnabled` | `true` | Feature flag for the OTel Collector. Deployed when the flag is on **AND** something consumes it: Langfuse, `posthogLogsEnabled`, `posthogMetricsEnabled` or `posthogTracesEnabled`. With no consumer `preview` warns and nothing is provisioned, including the producers' OTLP env. The Aspire dashboard and err2issue it used to feed are retired; their keys (`otelPrimaryApiKey`, `otelDomain`, `dashboardImage`, `dashboardMaxLogCount`, `dashboardMaxTraceCount`, and every `err2issue*` and `feedbackIssues*` key) are ignored and can be deleted from the stack file |
 | **`otelOidcIssuer`** | — | Issuer of the platform WorkOS **Connect** application (the environment's AuthKit domain, `https://<tenant>.authkit.app`). Read by Langfuse alone now, which is deployed only when all three `otelOidc*` keys are set |
 | **`otelOidcClientId`** | — | Client id of that Connect application (confidential client) |
 | 🔒 `otelOidcClientSecret` | — | Its client secret. The Gateway SecurityPolicy exchanges the code with `client_secret_basic`, so a public/PKCE-only client cannot be used |
-| `collectorImage` | digest-pinned `otel/opentelemetry-collector-contrib@sha256:…` (0.165.0) | OTel Collector image (single OTLP ingestion point); override only for a deliberate upgrade |
+| `collectorImage` | digest-pinned `otel/opentelemetry-collector-contrib@sha256:…` (0.166.0) | OTel Collector image (single OTLP ingestion point); override only for a deliberate upgrade |
 | **Langfuse** (ADR-0044) — durable LLM observability, self-hosted **free/OSS** build. No licence key is set anywhere; the visible cost is that data-retention policies are an Enterprise feature, so trace data never expires and `clickhouseStorageSize` is a number to watch (the server's own system logs self-clean after 14 days). Full operator guide: [`docs/deployment/kubernetes.md` §9b](../../docs/deployment/kubernetes.md) | | |
 | `langfuseEnabled` | `true` | Feature flag. Deployed only when the flag is on **AND** every 🔒 key below is set **AND** `observabilityEnabled` is not `false` **AND** the `otelOidc*` Connect application is set (its UI signs in against it) — Langfuse has no receiver of its own, the collector feeds it, and Langfuse is what brings the collector up on a stack with no dashboard. Otherwise `preview` warns naming what is missing and nothing is provisioned (no workloads, no `https-langfuse` listener, no collector exporter, no identity attributes). Default-**on**, so setting the 🔒 keys is all a stack needs; set the flag to `false` to opt out of four workloads and a PVC that grows |
 | `langfuseDomain` | `langfuse.<baseDomain>` | Public host. Register `https://<host>/oauth2/callback` as a redirect URI on the **same** WorkOS Connect application as `otelOidc*` — not a second one |
@@ -461,6 +487,10 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `browserRendererMinReplicas` / `browserRendererMaxReplicas` | `1` / `3` | The ScaledObject's bounds |
 | `browserRendererSessionsPerPod` | `2` | Browsers one pod runs at once; the next run is answered `busy` |
 | `browserRendererCpuTargetPercent` / `browserRendererMemoryTargetPercent` | `70` / `80` | Utilisation the ScaledObject scales on |
+| `filesImage` | `<imageRegistry>/files:<imageTag>` | A full image reference instead of the commit's own build; the staging deploy sets it to the ref it resolved |
+| `filesReplicas` | `2` | Pods of the file service (`apps/files`), which every stack runs: its Deployment, Service, PDB and the `files-callers-only` NetworkPolicy (ingress from `frontend`, `bff-jobs`, `purger`, `chat`, `api`, `agent-worker`, `folder-cards-worker` on 8700) and the `files-egress` NetworkPolicy, which lets its pods reach DNS, its database, SeaweedFS, Qdrant, Dragonfly, the frontend, `api`, Gotenberg and Langfuse in the cluster and public addresses on 443 for the model providers, and nothing else. Its destinations are the table in `src/app/files-egress.ts`; `files.spec.ts` holds each to a row of the data-flow register (`configs/subprocessors/`) and every address `filesEnv` gives the pod to a destination, so a new host needs a register row first. Not by FQDN: an office's own key may name any public HTTPS host, which the service itself checks (`BYOK_ALLOW_PRIVATE_BASE_URLS`). Those tiers get its address as `FILES_URL` (`src/app/files-address.ts`). It connects to the app database directly as its owner and migrates its schema `files` at start; each replica and one surge replica count its pool of 5 (`FILES_DB_CONNECTIONS`) in the Postgres budget (`src/config/pg-connection-budget.ts`) |
+| `filesAtOnce` | `8` | Files one pod works on at once (`FILES_AT_ONCE`), and the bulk backlog per `files-bulk` pod KEDA scales to |
+| `filesBulkMaxReplicas` | `0` (prod `6`, dev `2`) | Ceiling of the file service's bulk pool, `files-bulk` (§6.3d of `docs/deployment/kubernetes.md`). Above 0 it deploys the pool on `nodeGroupBatch` with `FILES_CLAIMS=bulk`, a KEDA ScaledObject from 0 on the bulk backlog in `files.document`, the grants Job that lets `keda_scaler` read it, and the `allow-keda-to-postgres` NetworkPolicy; `files` then claims `interactive` alone. Each pod and one surge pod count a pool of 4 in the Postgres budget and one conversion in Gotenberg's ceiling, which is what bounds it: prod stands at 187 of 200 connections with 6. 0 turns the pool off and `files` claims every read |
 | **CI runners** (ADR-0184): actions-runner-controller and one runner scale set for CI jobs, in `arc-systems` and `arc-runners`. Dev stack only; while the repository is public, only with approval required for every outside contributor's workflow run. Off by default | | |
 | `ciRunnersEnabled` | `false` | Install the controller, the scale set, its NetworkPolicy and the `ci-runner` PriorityClass. On, it needs `networkPolicies`, the three GitHub App keys and a digest-pinned `ciRunnersImage`, or the plan fails naming the missing one |
 | `ciRunnersImage` | — | `ghcr.io/archos-at/ci-runner@sha256:…`, built from `deploy/ci-runner` by the `CI runner image` workflow; a tag is refused |

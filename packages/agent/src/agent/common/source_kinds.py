@@ -126,6 +126,9 @@ OFFICE_SHELF_COLLECTION_PREFIXES: tuple[str, ...] = (
 )
 
 
+PERSONAL_SHELF_COLLECTION_PREFIX = "personal_"
+
+
 def is_office_shelf_collection(collection: str | None) -> bool:
     return (collection or "").strip().lower().startswith(OFFICE_SHELF_COLLECTION_PREFIXES)
 
@@ -219,6 +222,6 @@ def legacy_shelf_for_collection_name(collection: str | None) -> Shelf | None:
         return Shelf.PROJECT
     if key.startswith("s_"):
         return Shelf.SESSION
-    if key.startswith("personal_"):
+    if key.startswith(PERSONAL_SHELF_COLLECTION_PREFIX):
         return Shelf.PERSONAL
     return None

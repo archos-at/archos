@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { revisionQuestionAnswerSchema } from '@/lib/documents/document-wire'
 import { OLDER_REVISION_CHOICES, sheetRevisionsQuerySchema } from '@/lib/documents/sheet-revisions-wire'
 import type { AgentOperation } from '../operation'
 import { uploadBodySchemaWith } from '../upload-wire'
@@ -52,5 +53,35 @@ export const sheetRevisionOperations = [
     }),
     bodyEncoding: 'multipart',
     load: () => import('@/app/api/documents/[id]/revisions/route'),
+  },
+  {
+    name: 'document-revision-question-get',
+    domain: 'review',
+    links: 'document',
+    summary: 'Read whether a document looks like the next revision of another',
+    description:
+      'The question to put to the person once, or null: the earlier document it likely replaces (`older`), why (`basis`, `reason`; ' +
+      '`upload` when the person chose it at the upload and that link did not go through) and ' +
+      'the `sheets` one answer covers, this one first, when the upload was a set. Null once linked or refused, and for anyone who cannot link both.',
+    method: 'GET',
+    path: '/api/documents/[id]/revision-question',
+    params: documentParams,
+    readOnly: true,
+    load: () => import('@/app/api/documents/[id]/revision-question/route'),
+  },
+  {
+    name: 'document-revision-question-answer',
+    domain: 'review',
+    links: 'document',
+    summary: 'Answer whether a document is the next revision of another',
+    description:
+      'Ask the person first. `yes` links every sheet of document-revision-question-get, which compares them and carries open annotations; ' +
+      '`no` refuses them and they are not asked again. `answered` names the pairs it settled, `skipped` the sheets another reason kept, ' +
+      '`revisions` the revision facts of both documents of each settled pair; nothing to ask answers empty lists.',
+    method: 'POST',
+    path: '/api/documents/[id]/revision-question',
+    params: documentParams,
+    body: revisionQuestionAnswerSchema,
+    load: () => import('@/app/api/documents/[id]/revision-question/route'),
   },
 ] as const satisfies readonly AgentOperation[]

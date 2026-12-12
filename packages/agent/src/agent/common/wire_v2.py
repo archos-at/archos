@@ -13,6 +13,8 @@ from pydantic import TypeAdapter
 from pydantic import WithJsonSchema
 from pydantic import model_validator
 
+from agent.common.focus_region import POINTS_FIELD
+from agent.common.focus_region import FocusRegion
 from agent.common.source_kinds import LEGACY_SHELF_VALUES
 from agent.common.wire_action import ActionCounts
 from agent.common.wire_action import ActionVerb
@@ -570,11 +572,13 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     "cancel_turn.shown",
     "user_message.posthog_session_id",
     "user_message.focus_region",
+    POINTS_FIELD,
     "user_message.reply_in_thread",
     "user_message.trigger",
     "user_message.if_idle",
     "user_message.client_tools",
     "user_message.answer_excerpt",
+    "user_message.beside_document_id",
     "steer",
 )
 
@@ -795,36 +799,16 @@ def _legacy_focus_shelf(value: object) -> object:
     return LEGACY_SHELF_VALUES.get(value, value) if isinstance(value, str) else value
 
 
+_EDGE_EPSILON = 1e-6
+
+
 class _ClientBase(_Model):
     v: Literal[2] = WIRE_VERSION
     conversation_id: str = Field(min_length=1)
 
 
-_EDGE_EPSILON = 1e-6
-
-
-class FocusRegion(_Model):
-    page: int = Field(ge=1, description="The page, from 1.")
-    x: float = Field(ge=0, le=1, description="Left edge, as a share of the page's width.")
-    y: float = Field(ge=0, le=1, description="Top edge, as a share of the page's height.")
-    w: float = Field(gt=0, le=1, description="Width, as a share of the page's width; x + w is at most 1.")
-    h: float = Field(gt=0, le=1, description="Height, as a share of the page's height; y + h is at most 1.")
-    annotation_id: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=128,
-        description="The Anmerkung this box is the region of, when the question was asked in its thread.",
-    )
-
-    @model_validator(mode="after")
-    def _on_the_page(self) -> FocusRegion:
-        if self.x + self.w > 1 + _EDGE_EPSILON or self.y + self.h > 1 + _EDGE_EPSILON:
-            raise ValueError("the region reaches past the page: x + w and y + h are at most 1")
-        return self
-
-
 class TurnTrigger(_Model):
-    kind: Literal["thread_mention", "thread_reply", "assigned", "agent_consult", "new_document", "plan_check"]
+    kind: Literal["thread_mention", "thread_reply", "assigned", "agent_consult"]
     event_id: str = Field(min_length=1, max_length=128)
     annotation_id: str | None = Field(default=None, min_length=1, max_length=128)
 
@@ -871,8 +855,8 @@ class UserMessage(_ClientBase):
     focus_region: FocusRegion | None = Field(
         default=None,
         description=(
-            "A box drawn on a page of the conversation's document: the turn looks at that crop before it "
-            "answers. Sent only to a server whose hello accepts 'user_message.focus_region'."
+            "A place on a page of the conversation's document, drawn as an outline: the turn answers about what "
+            "lies within it. Sent only to a server whose hello accepts 'user_message.focus_region'."
         ),
     )
     reply_in_thread: bool | None = Field(
@@ -919,6 +903,15 @@ class UserMessage(_ClientBase):
             "whose hello accepts 'user_message.answer_excerpt'."
         ),
     )
+    beside_document_id: str | None = Field(
+        default=None,
+        description=(
+            "The document open beside the chat when the question was sent, given only when the question names no "
+            "focus document. It never narrows the search: places the answer names without a document are drawn on "
+            "it. Sent only to a server whose hello accepts 'user_message.beside_document_id'."
+        ),
+    )
+    beside_file_name: str | None = Field(default=None, description="The file name of beside_document_id, sent with it.")
 
 
 class InteractionResponse(_ClientBase):
@@ -962,7 +955,7 @@ class Steer(_ClientBase):
     steer_id: str = Field(min_length=1, max_length=128, description="Idempotency key and ack correlation.")
     text: str = Field(min_length=1, max_length=MAX_STEER_CHARS)
     focus_region: FocusRegion | None = Field(
-        default=None, description="A box drawn on the canvas while the agent works: what the note is about."
+        default=None, description="A place drawn on the document while the agent works: what the note is about."
     )
 
 

@@ -14,15 +14,12 @@ import {
 } from '@/lib/documents/repository'
 import { internalRead, isHeldAtRest } from '@/lib/documents/document-reader'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { storedFilingChoice } from '@/lib/documents/filing-choice'
-import { dispatchDocument, type DispatchDocumentResult } from '@/lib/documents/document-dispatch'
-import { resolveDocumentFolderPath } from '@/lib/documents/folder-path'
-import { resolveReleasedRevisionOf } from '@/lib/documents/revision-upload'
 import { documentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { emitInboxItems, resolveInboxItemsAnchoredOn } from '@/lib/inbox/service'
 import { quarantineReviewersOf } from '@/lib/upload-batches/settle'
+import { declareDocuments } from '../files/declaration'
 import { quarantineNoticePayload, quarantineVerdictOf, type QuarantineVerdict } from './quarantine'
 import { mayReviewQuarantine } from './quarantine-reviewers'
 
@@ -32,8 +29,7 @@ export const NO_DIGEST_DETAILS = Object.freeze({ reason: 'no_digest' })
 
 export interface ReleaseResult {
   id: string
-  status: DispatchDocumentResult['status']
-  jobId: string | null
+  status: Document['status']
 }
 
 export async function releaseQuarantinedDocument(
@@ -46,7 +42,7 @@ export async function releaseQuarantinedDocument(
   if (!isHeldAtRest(doc)) {
     throw new ConflictError('Only a held document can be released', { status: doc.status })
   }
-  if (!doc.contentHash || !doc.storageKey) {
+  if (!doc.contentHash) {
     throw new ConflictError(
       'This document has no recorded digest, so its release cannot name its bytes',
       NO_DIGEST_DETAILS
@@ -83,24 +79,9 @@ export async function releaseQuarantinedDocument(
     request,
   })
 
-  const choice = storedFilingChoice(doc)
-  const revisionOf = choice?.revisionOfId
-    ? await resolveReleasedRevisionOf(session.organizationId, choice.revisionOfId, doc)
-    : null
-
-  const { jobId, status } = await dispatchDocument({
-    organizationId: session.organizationId,
-    projectId: doc.projectId,
-    documentId: doc.id,
-    filename: doc.filename,
-    storageKey: doc.storageKey,
-    storageBucket: doc.storageBucket,
-    collectionName: doc.collectionName,
-    folderPath: await resolveDocumentFolderPath(doc, session.organizationId),
-    ...(choice?.documentType ? { documentType: choice.documentType } : {}),
-    ...(revisionOf ? { revisionOf, revisionOfId: choice?.revisionOfId } : {}),
-  })
-  return { id: doc.id, status, jobId }
+  await declareDocuments(session.organizationId, [doc.id], { readAgain: true })
+  const after = await findDocumentInOrg(doc.id, session.organizationId, internalRead('quarantine-review'))
+  return { id: doc.id, status: after?.status ?? 'uploaded' }
 }
 
 export async function settleReleaseRequests(organizationId: string, documentId: string): Promise<void> {

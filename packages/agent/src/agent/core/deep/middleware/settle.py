@@ -36,6 +36,7 @@ from agent.common.answer_markdown import unread_parts
 from agent.common.answer_markdown import with_card_fences
 from agent.common.answer_markdown_stream import read_answer
 from agent.common.envelope_gates import gate_answer_meta
+from agent.common.focus_file import get_focused_document_id
 from agent.common.quote_stamps import stamp_quote_lines
 from agent.core.answer_check import Answered
 from agent.core.answer_check import evidence_for
@@ -64,6 +65,9 @@ from agent.core.quote_patch import quote_patcher
 from agent.core.retrieval_attempts import _source_lookup_attempted
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
 from agent.tools.bim.measurement_sources import get_measurement_captures
+from agent.tools.look.cards import ANSWER_LOOKS
+from agent.tools.look.cards import earlier_looks
+from agent.tools.look.cards import kept_looks
 
 
 class SettleState(AgentState):
@@ -96,6 +100,7 @@ class Settled:
     kind: str
     evidence: dict[str, Any]
     unread: tuple[str, ...]
+    looks: tuple[dict[str, Any], ...] = ()
 
 
 class AnswerSettleMiddleware(AgentMiddleware):
@@ -119,6 +124,11 @@ class AnswerSettleMiddleware(AgentMiddleware):
             tools=self._tools,
             patch=self._models.patcher(),
             context=turn_check_context(asked) if asked is not None else (),
+            focus=getattr(asked, "focus_file_name", None),
+            focus_id=get_focused_document_id(),
+            asked_region=getattr(asked, "focus_region", None),
+            beside=getattr(asked, "beside_file_name", None),
+            beside_id=getattr(asked, "beside_document_id", None),
         )
         turn_sources = list(get_turn_captures())
         fields = answer_fields(
@@ -128,7 +138,7 @@ class AnswerSettleMiddleware(AgentMiddleware):
             measurement_grounded=any(is_measured(message) for message in this_turn(messages)),
         )
         record_answer(settled.final, ResearchAgentState(messages=[], **fields), turn_sources=turn_sources)
-        kept = messages[index].model_copy(update={"content": settled.kept})
+        kept = messages[index].model_copy(update={"content": settled.kept, **_with_looks(messages[index], settled)})
         result = {
             **fields,
             "content": settled.content,
@@ -147,26 +157,26 @@ async def settle_answer(
     tools: Sequence[BaseTool],
     patch: QuotePatchFn | None,
     context: Sequence[str] = (),
+    focus: str | None = None,
+    focus_id: str | None = None,
+    asked_region: Any = None,
+    beside: str | None = None,
+    beside_id: str | None = None,
 ) -> Settled:
     turn = with_full_results(this_turn(messages))
     read = await read_settled_input(content_to_text(messages[index].content), turn)
     sources = registry.all_sources()
+    found_nothing = _lookup_found_nothing(sources, turn, tools)
     grounding = await _verified_grounding(read.content, registry, patch, turn, sources)
     dialect = _held_to_dialect(grounding.content, read.meta)
     sanitized = sanitize_report(dialect.text)
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
     _recite_surface_cards(sanitized.renumber_map, cited, grounding.removed_citations, grounding.cited_ids)
-
-    from agent.tools.look.cards import place_look_cards
-    from agent.tools.look.cards import relied_readings
-    from agent.tools.look.cards import take_looks
-
-    looks = take_looks()
-    place_look_cards(looks, cited)
+    earlier = earlier_looks(messages[:index])
+    looks, readings = _placed_looks(content, cited, focus, asked_region, earlier, focus_id, (beside, beside_id))
     pairs = [(source.entry, source.number) for source in cited if not is_look_place(source.entry)]
     stamps = await asyncio.to_thread(stamp_quote_lines, content, pairs, registry.all_sources())
-    readings = relied_readings(looks, cited)
     _emit_answer_scores(
         looks, sum(1 for e in looks if e["item"]["origin"] == "look"), content, cited, readings, grounding
     )
@@ -181,17 +191,46 @@ async def settle_answer(
         quotes_verified=not grounding.unverified_quotes,
         unverified_quote_count=len(grounding.unverified_quotes),
         source_lookup_attempted=_source_lookup_attempted(turn),
-        answer_meta=_gated(read.meta, content, registry),
+        answer_meta=_gated(read.meta, content, registry, lookup_found_nothing=found_nothing),
         cited=cited,
         removed_citations=grounding.removed_citations,
         quote_stamps=tuple(stamps),
         dialect_repairs=tuple(dialect.repairs),
-        lookup_found_nothing=_lookup_found_nothing(read.meta, sources, turn, tools),
+        lookup_found_nothing=found_nothing,
         skills_applied=skills_read([call for m in turn for call in getattr(m, "tool_calls", None) or ()]),
     )
     kept = read.header + with_card_fences(content, read.cards)
     evidence = asdict(evidence_for(answered, context))
-    return Settled(content, kept, final, str(read.meta.kind), evidence, read.unread)
+    return Settled(content, kept, final, str(read.meta.kind), evidence, read.unread, tuple(kept_looks(looks)))
+
+
+def _with_looks(answer: Any, settled: Settled) -> dict[str, Any]:
+    if not settled.looks:
+        return {}
+    return {"response_metadata": {**answer.response_metadata, ANSWER_LOOKS: list(settled.looks)}}
+
+
+def _placed_looks(
+    content: str,
+    cited: Sequence[Any],
+    focus: str | None,
+    asked_region: Any,
+    earlier: Sequence[dict[str, Any]] = (),
+    focus_id: str | None = None,
+    beside: tuple[str | None, str | None] = (None, None),
+) -> tuple[list[dict[str, Any]], list[str]]:
+    from agent.tools.look.cards import place_answer_places
+    from agent.tools.look.cards import place_look_cards
+    from agent.tools.look.cards import relied_readings
+    from agent.tools.look.cards import take_looks
+    from agent.tools.look.counts import place_counts
+    from agent.tools.look.counts import take_counts
+
+    looks = take_looks()
+    place_answer_places(content, looks, focus, asked_region, earlier, focus_id=focus_id, beside=beside)
+    place_look_cards(looks, cited)
+    place_counts(content, take_counts())
+    return looks, relied_readings(looks, cited)
 
 
 async def read_settled_input(text: str, turn: Sequence[Any]) -> Read:
@@ -224,13 +263,16 @@ def _derived_meta(written: AnswerMeta | None, turn: Sequence[Any]) -> AnswerMeta
     )
 
 
-def _gated(meta: AnswerMeta, content: str, registry: SourceRegistry) -> dict[str, Any] | None:
+def _gated(
+    meta: AnswerMeta, content: str, registry: SourceRegistry, *, lookup_found_nothing: bool
+) -> dict[str, Any] | None:
     prose = prose_without_references(content)
     gated = gate_answer_meta(
         meta,
         prose_chars=len(prose),
         prose=prose,
         agent_authored_documents=agent_authored_document_names(registry),
+        lookup_found_nothing=lookup_found_nothing,
     )
     if gated is None:
         return None

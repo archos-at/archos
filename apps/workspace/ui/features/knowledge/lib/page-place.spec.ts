@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { CLIP_ASPECT, placeBox, placeClip, placeFileUrl, placePreviewUrl, placeRegions, type PagePlace } from './page-place'
+import { CLIP_ASPECT, citedPlaceOf, placeBox, placeClip, placeFileUrl, placePreviewUrl, placeRegions, placeShelf, type PagePlace } from './page-place'
 
 const place = (overrides: Partial<PagePlace> = {}): PagePlace => ({
   document: { id: 'doc-1', name: 'Grundriss EG.pdf', shelf: 'stored' },
@@ -71,5 +71,16 @@ describe('the routes a place is read from', () => {
     expect(placeFileUrl(place({ document: { id: null, name: 'x.pdf', shelf: 'stored' } }))).toBeNull()
     expect(placePreviewUrl(place())).toBe('/api/documents/doc-1/preview')
     expect(placePreviewUrl(place({ document: { id: null, name: 'x.pdf', shelf: 'base' } }))).toBeNull()
+  })
+})
+
+describe('a place shown in the one view', () => {
+  test('is a stored document; a file of this conversation keeps its dialog, which still reads it', () => {
+    const session = place({ document: { id: 'doc-9', name: 'Skizze.pdf', shelf: placeShelf('session') } })
+    expect(citedPlaceOf(place())).toMatchObject({ documentId: 'doc-1', page: 2 })
+    expect(citedPlaceOf(session)).toBeNull()
+    expect(placeFileUrl(session)).toBe('/api/documents/doc-9/file')
+    expect(placePreviewUrl(session)).toBe('/api/documents/doc-9/preview')
+    expect([placeShelf('project'), placeShelf('office_shelf'), placeShelf(undefined), placeShelf('base')]).toEqual(['stored', 'stored', 'stored', 'base'])
   })
 })

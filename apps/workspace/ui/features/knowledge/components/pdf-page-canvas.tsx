@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { readPageTextItems, renderTextLayer, type TextLayerHandle } from '../lib/pdfjs-runtime'
 import { pageTextChunks } from '../lib/pdf-text-chunks'
 import { canvasMeasure } from '../lib/canvas-measure'
-import type { PageRegion } from '../lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 import { RegionMarks } from './region-marks'
 import { locatePassage, type HighlightRect } from '../lib/passage-highlight'
 
@@ -15,6 +15,7 @@ import { detailCovers, detailPlan, rasterFor, sameRaster, visiblePart, type Box 
 import { PageSheet } from './pdf-viewer-atoms'
 
 import { PRERENDER_MARGIN, PassageHit, RERASTER_DELAY_MS, ViewSignal, canvasBudget, screenRatio } from './pdf-document-view-helpers'
+import { countingOperators, paintClock, type CanvasPaint, type OperatorTally } from '../hooks/use-pdf-page-paints'
 
 interface PaintedRaster {
   doc: PDFDocumentProxy
@@ -48,6 +49,7 @@ interface PdfPageCanvasProps {
   onPassage: (hit: PassageHit) => void
   onMiss: (page: number) => void
   onBase: (page: number, width: number) => void
+  onPaint?: (paint: CanvasPaint) => void
   registerRef: (page: number, node: HTMLDivElement | null) => void
   frameRef: { readonly current: HTMLElement | null }
   viewSignal: ViewSignal
@@ -71,6 +73,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
   onPassage,
   onMiss,
   onBase,
+  onPaint,
   registerRef,
   frameRef,
   viewSignal,
@@ -85,6 +88,8 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
   const painted = useRef<PaintedRaster | null>(null)
   const [base, setBase] = useState<{ width: number; height: number } | null>(null)
   const scale = base && targetWidth > 0 ? targetWidth / base.width : 1
+  const paintRef = useRef(onPaint)
+  paintRef.current = onPaint
 
   useEffect(() => {
     if (base) onBase(pageNumber, base.width)
@@ -148,13 +153,20 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
       painted.current = null
       canvas.width = Math.floor(viewport.width)
       canvas.height = Math.floor(viewport.height)
-      const task = pdfPage.render({ canvas, viewport })
+      const tally: OperatorTally | null = paintRef.current ? { operators: 0 } : null
+      const started = paintClock()
+      const task = pdfPage.render({ canvas, viewport, operationsFilter: tally ? countingOperators(tally) : undefined })
       cancelRender = () => task.cancel()
       const finished = await task.promise.then(
         () => true,
         () => false,
       )
-      if (finished) painted.current = { doc, pageNumber, width: canvas.width, height: canvas.height }
+      if (!finished) return
+      painted.current = { doc, pageNumber, width: canvas.width, height: canvas.height }
+      if (tally) {
+        const pixels = canvas.width * canvas.height
+        paintRef.current?.({ layer: 'base', page: pageNumber, ms: paintClock() - started, operators: tally.operators, pixels })
+      }
     }
 
     const start = (): void => {
@@ -201,6 +213,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
       const node = containerRef.current
       const frameNode = frameRef.current
       if (cancelled || !node || !frameNode || moving.active) return
+      const asked = paintClock()
       const pageBox = node.getBoundingClientRect()
       const frameBox = frameNode.getBoundingClientRect()
       const visible = visiblePart(
@@ -250,16 +263,19 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
             offsetX: -region.x * raster.ratio,
             offsetY: -region.y * raster.ratio,
           })
-          const started = typeof performance === 'undefined' ? 0 : performance.now()
-          task = pdfPage.render({ canvas, viewport })
+          const tally: OperatorTally | null = paintRef.current ? { operators: 0 } : null
+          task = pdfPage.render({ canvas, viewport, operationsFilter: tally ? countingOperators(tally) : undefined })
           await task.promise
           if (cancelled || pending !== canvas) return
           pending = null
           drop()
           host.appendChild(canvas)
           drawn = { region, pageWidth: targetWidth }
+          const elapsed = paintClock() - asked
+          if (tally) {
+            paintRef.current?.({ layer: 'detail', page: pageNumber, ms: elapsed, operators: tally.operators, pixels: raster.width * raster.height })
+          }
           if (process.env.NODE_ENV === 'development') {
-            const elapsed = typeof performance === 'undefined' ? 0 : performance.now() - started
             console.debug(
               `[pdf] page ${pageNumber} detail ${raster.width}x${raster.height} (${(
                 (raster.width * raster.height) /

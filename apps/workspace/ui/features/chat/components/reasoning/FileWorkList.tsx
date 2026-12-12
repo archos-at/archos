@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { SectionLabel } from '@/components/ui/section-label'
-import { PagePlaceDialog, type PagePlace } from '@/features/knowledge'
+import { PagePlaceDialog, useOpenPlace, type PagePlace } from '@/features/knowledge'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -73,8 +73,8 @@ const placeOf = (input: FileRunInput): PagePlace | null =>
 
 const InputLink: FC<{ input: FileRunInput }> = ({ input }) => {
   const t = useTranslations(chatCopy)
-  const [open, setOpen] = useState(false)
   const place = placeOf(input)
+  const { open, dialogOpen, setDialogOpen } = useOpenPlace(place)
   if (!place) return <span className="text-foreground">{input.name}</span>
   return (
     <>
@@ -82,7 +82,7 @@ const InputLink: FC<{ input: FileRunInput }> = ({ input }) => {
         type="button"
         data-testid="file-work-input"
         aria-label={t('thinking.files.openInput', { name: input.name })}
-        onClick={() => setOpen(true)}
+        onClick={open}
         className={cn(
           'text-foreground rounded-control underline decoration-border underline-offset-2 outline-none transition-colors duration-snap ease-out pointer-fine:hover:decoration-foreground',
           FOCUS_RING
@@ -90,7 +90,7 @@ const InputLink: FC<{ input: FileRunInput }> = ({ input }) => {
       >
         {input.name}
       </button>
-      {open && <PagePlaceDialog place={place} open={open} onOpenChange={setOpen} />}
+      {dialogOpen && <PagePlaceDialog place={place} open={dialogOpen} onOpenChange={setDialogOpen} />}
     </>
   )
 }

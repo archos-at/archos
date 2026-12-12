@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import replace
+from functools import partial
 from typing import Any
 
 from pydantic import Field
@@ -48,8 +50,8 @@ DESCRIPTION = (
     "Shows you a page of a document as an image; with `region=[x, y, w, h]` only that box, sharper. "
     "`document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means "
     "the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the "
-    "page as shown: 0 to 1, origin top left, never pixels. `image_index` shows the embedded image a hit's "
-    "`Image:` line names, at its own resolution; a hit's `Region:` line gives the numbers for the place it sits. "
+    "page as shown: 0 to 1, origin top left, never pixels. A hit's `Region:` line gives the numbers for the "
+    "place it sits. "
     "Where something lies on a sheet is read off the image, not off the text. "
     "`question` (optional): a second reader, the office's vision model, answers it from the same crop as short "
     "lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a "
@@ -94,15 +96,12 @@ def _may_glow(resolved: Resolved) -> bool:
     return resolved.target is not None and resolved.signed is not None and current_canvas_presence() is not None
 
 
-def _observe(
-    document: str, page: int, region: Any, image_index: Any, result: Any, resolved: Any, *, asked: bool = False
-) -> None:
+def _observe(document: str, page: int, region: Any, result: Any, resolved: Any, *, asked: bool = False) -> None:
     emit_step_span(
         TOOL,
         {
             "page": page,
             "region": region is not None,
-            "image_index": image_index is not None,
             "named": bool((document or "").strip()),
             "question": asked,
         },
@@ -216,14 +215,13 @@ async def run_look(
     document: str = "",
     page: int = 1,
     region: list[float] | None = None,
-    image_index: int | None = None,
     question: str = "",
     *,
     limits: Any = None,
 ) -> list[dict] | str:
     row = ActionRow("look", target=(document or "").strip(), pages=str(page))
     try:
-        result, resolved = await _run_look(document, page, region, image_index, question, limits=limits)
+        result, resolved = await _run_look(document, page, region, question, limits=limits)
     except BaseException:
         row.finish("error")
         raise
@@ -244,7 +242,6 @@ async def _run_look(
     document: str,
     page: int,
     region: list[float] | None,
-    image_index: int | None,
     question: str,
     *,
     limits: Any,
@@ -263,7 +260,6 @@ async def _run_look(
                 resolved.file_name,
                 page,
                 resolved.collection,
-                image_index,
                 region,
                 limits=limits,
                 tool=TOOL,
@@ -277,7 +273,7 @@ async def _run_look(
             else:
                 rendered = await render
             if isinstance(rendered, View):
-                place = place_facts(resolved, page, rendered.region, image_index)
+                place = place_facts(resolved, page, rendered.region)
                 licence = await licence_of(resolved)
                 refuse_unattested_look(licence)
                 sees = await turn_sees()
@@ -286,7 +282,6 @@ async def _run_look(
                     resolved,
                     page,
                     rendered.region,
-                    image_index,
                     question,
                     reading=reading,
                     read=read,
@@ -296,8 +291,72 @@ async def _run_look(
                 result = rendered
     except Refused as refused:
         result = refused.message
-    _observe(document, page, region, image_index, result, resolved, asked=bool((question or "").strip()))
+    _observe(document, page, region, result, resolved, asked=bool((question or "").strip()))
     return result, resolved
+
+
+async def run_place_look(document: str, frame: Any, *, limits: Any = None) -> list[dict] | str:
+    from knowledge_layer.view_image import ViewLimits
+
+    row = ActionRow("look", target=(document or "").strip(), pages=str(frame.page))
+    try:
+        result, resolved = await _look_at_place(document, frame, limits or ViewLimits(max_dim=_default_max_dim()))
+    except BaseException:
+        row.finish("error")
+        raise
+    row.finish("ok" if isinstance(result, list) else "error", **_row_document(resolved))
+    return result
+
+
+async def _look_at_place(document: str, frame: Any, limits: Any) -> tuple[list[dict] | str, Resolved | str | None]:
+    resolved: Resolved | str | None = None
+    try:
+        resolved = await resolve_document(document)
+        result = resolved if isinstance(resolved, str) else await _place_blocks(resolved, frame, limits)
+    except Refused as refused:
+        result = refused.message
+    _observe(document, frame.page, frame.box, result, resolved)
+    return result, resolved
+
+
+async def _place_blocks(resolved: Resolved, frame: Any, limits: Any) -> list[dict] | str:
+    from knowledge_layer.view_image import View
+    from knowledge_layer.view_image import ViewLimits
+    from knowledge_layer.view_image import render_view
+    from knowledge_layer.view_image import turn_sees
+
+    from .place_look import LOCATOR_LONG_SIDE
+    from .place_look import LOCATOR_TEXT
+    from .place_look import framed_jpeg
+    from .place_look import image_block
+    from .place_look import located_jpeg
+    from .place_look import place_text
+    from .place_look import surroundings
+
+    shown = surroundings(frame)
+    render = partial(
+        render_view, resolved.file_name, frame.page, resolved.collection, tool=TOOL, document_id=resolved.document_id
+    )
+    rendered, whole = await asyncio.gather(
+        render(list(shown), limits=limits, text_region=frame.box),
+        render(None, limits=ViewLimits(max_dim=LOCATOR_LONG_SIDE, timeout=limits.timeout), counted=False),
+    )
+    if not isinstance(rendered, View):
+        return rendered
+    licence = await licence_of(resolved)
+    refuse_unattested_look(licence)
+    sees = await turn_sees()
+    jpeg = await asyncio.to_thread(framed_jpeg, rendered.jpeg, shown, frame.outline)
+    view = replace(
+        rendered, jpeg=jpeg, text=place_text(frame, resolved.file_name, shown, (rendered.width, rendered.height))
+    )
+    place = place_facts(resolved, frame.page, frame.box)
+    blocks, reading, read = await _blocks_for(view, "", sees, frame.box, place, licence)
+    note_look(resolved, frame.page, frame.box, "", reading=reading, read=read, revision_id=rendered.version_id)
+    if sees is False or isinstance(whole, str) or (licence is not None and licence.licensed):
+        return blocks
+    located = await asyncio.to_thread(located_jpeg, whole.jpeg, frame.outline)
+    return [*blocks, {"type": "text", "text": LOCATOR_TEXT}, image_block(located)]
 
 
 @register_function(config_type=LookToolConfig)
@@ -310,9 +369,8 @@ async def look(config: LookToolConfig, _builder: Builder):
         document: str = "",
         page: int = 1,
         region: list[float] | None = None,
-        image_index: int | None = None,
         question: str = "",
     ) -> list[dict] | str:
-        return await run_look(document, page, region, image_index, question, limits=limits)
+        return await run_look(document, page, region, question, limits=limits)
 
     yield FunctionInfo.from_fn(_look, description=DESCRIPTION)

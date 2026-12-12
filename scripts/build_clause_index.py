@@ -194,14 +194,14 @@ def extract_file(pages: list[dict[str, Any]], file_name: str) -> FileExtraction:
 
 
 def guideline_key(file_name: str) -> str:
-    from knowledge_layer.ingest import guideline_key as shared_key
+    from oib_retrieval.chunking.clause_chunking import guideline_key as shared_key
 
     return shared_key(file_name)
 
 
 def make_page_reader() -> PageReader | None:
     try:
-        from knowledge_layer.ingest import _extract_text_from_pdf
+        from oib_retrieval.chunking.pdf_text import _extract_text_from_pdf
     except Exception as exc:  # noqa: BLE001 - reported, not raised
         logger.error("Could not import the production PDF extractor: %s", exc)
         return None

@@ -2,137 +2,195 @@
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DeleteObjectCommand } from '@aws-sdk/client-s3'
 
+const files = vi.hoisted(() => ({ upload: vi.fn(), copy: vi.fn(), forgetFile: vi.fn() }))
+vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
 
-const send = vi.fn()
-vi.mock('@/lib/s3', () => ({
-  s3Client: { send: (...args: unknown[]) => send(...args) },
-}))
-
-const admitDocumentWithinQuota = vi.fn()
-const admitReplacementWithinQuota = vi.fn()
+const getStorageQuotaBytes = vi.fn()
 vi.mock('./service', () => ({
-  admitDocumentWithinQuota: (...args: unknown[]) => admitDocumentWithinQuota(...args),
-  admitReplacementWithinQuota: (...args: unknown[]) => admitReplacementWithinQuota(...args),
+  getStorageQuotaBytes: (...args: unknown[]) => getStorageQuotaBytes(...args),
+  STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left',
 }))
 
-import { InsufficientStorageError } from '@/lib/api/errors'
-import { admitOrDiscard, admitReplacementOrDiscard } from './admission'
-import type { NewDocument } from '@/lib/db/schema/documents'
+const insertDocument = vi.fn()
+vi.mock('@/lib/documents/repository', () => ({ insertDocument: (...args: unknown[]) => insertDocument(...args) }))
+
+const publishShelfChanged = vi.fn()
+vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: (...args: unknown[]) => publishShelfChanged(...args) }))
+
+import { InsufficientStorageError, PayloadTooLargeError } from '@/lib/api/errors'
+import { FilesRefusal } from '@/lib/files/client'
+import { admitDocument, admitOrForget, copyFile, forgetFile, storeFile, type AdmittedDocument } from './admission'
+
+const ORG = 'org-1'
+const PROJECT = { scope: 'project', projectId: 'proj-1', conversationId: null, ownerUserId: null } as const
+const SHA = 'ab'.repeat(32)
+const answered = (id: string) => ({ id, home: 'project.proj-1', media: 'application/pdf', size: 3, sha256: SHA, created: '2026-12-08T00:00:00Z' })
+const refusal = (status: number, refused: FilesRefusal['refused']) => new FilesRefusal('upload', status, refused)
 
 const ROW = {
   id: 'doc-1',
-  organizationId: 'org-1',
-  storageKey: 'org/org-1/project/p1/doc-1/report.pdf',
-  fileSize: 5_000,
-} as unknown as NewDocument
+  organizationId: ORG,
+  scope: 'project',
+  projectId: 'proj-1',
+  fileId: '00000000-0000-4000-8000-0000000000aa',
+  fileSize: 3,
+} as unknown as AdmittedDocument
 
-const BUCKET = 'grid-org-org-1-abc'
+beforeEach(() => {
+  vi.clearAllMocks()
+  getStorageQuotaBytes.mockResolvedValue(1_000)
+  files.upload.mockImplementation(async (_org: string, id: string) => answered(id))
+  files.copy.mockImplementation(async (_org: string, id: string) => answered(id))
+  files.forgetFile.mockResolvedValue(undefined)
+  insertDocument.mockResolvedValue(undefined)
+})
 
-describe('admitOrDiscard', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    send.mockResolvedValue({})
+describe('storeFile', () => {
+  it('stores the bytes in the home of the shelf, under the quota of the organisation, and answers what the service measured', async () => {
+    const body = new Blob(['abc'])
+
+    const stored = await storeFile(ORG, PROJECT, { body, contentType: 'application/pdf' })
+
+    expect(files.upload).toHaveBeenCalledTimes(1)
+    const [organizationId, fileId, sent] = files.upload.mock.calls[0]
+    expect(organizationId).toBe(ORG)
+    expect(sent).toEqual({ home: 'project.proj-1', limit: 1_000, contentType: 'application/pdf', body })
+    expect(stored).toEqual({ fileId, fileSize: 3, contentHash: `sha256:${SHA}`, contentType: 'application/pdf' })
   })
 
-  it('keeps the object when the row is admitted', async () => {
-    admitDocumentWithinQuota.mockResolvedValue(undefined)
-    await admitOrDiscard(BUCKET, ROW.storageKey, ROW)
-    expect(admitDocumentWithinQuota).toHaveBeenCalledWith(ROW)
-    expect(send).not.toHaveBeenCalled()
+  it('names a new file each time, so a retry never meets the id of an earlier attempt', async () => {
+    const first = await storeFile(ORG, PROJECT, { body: new Blob(['abc']), contentType: null })
+    const second = await storeFile(ORG, PROJECT, { body: new Blob(['abc']), contentType: null })
+
+    expect(first.fileId).not.toBe(second.fileId)
+    expect(files.upload.mock.calls[0][2].contentType).toBe('application/octet-stream')
   })
 
-  it('deletes the object it just wrote when admission refuses', async () => {
-    admitDocumentWithinQuota.mockRejectedValue(new InsufficientStorageError())
+  it('passes no limit for an organisation without a quota', async () => {
+    getStorageQuotaBytes.mockResolvedValue(null)
 
-    await expect(admitOrDiscard(BUCKET, ROW.storageKey, ROW)).rejects.toBeInstanceOf(
-      InsufficientStorageError,
+    await storeFile(ORG, PROJECT, { body: new Uint8Array([1, 2, 3]), contentType: 'text/markdown' })
+
+    expect(files.upload.mock.calls[0][2].limit).toBeUndefined()
+  })
+
+  it('raises the limit by the bytes a rewrite releases, so a draft is charged only what it grows', async () => {
+    await storeFile(ORG, PROJECT, { body: new Uint8Array([1, 2, 3]), contentType: 'text/markdown' }, { releasedBytes: 40 })
+
+    expect(files.upload.mock.calls[0][2].limit).toBe(1_040)
+  })
+
+  it('reports the quota of the organisation when the service says the limit is reached', async () => {
+    files.upload.mockRejectedValue(refusal(507, { error: 'over_limit', message: 'over the limit', used: 999, limit: 1_040 }))
+
+    const error = await storeFile(ORG, PROJECT, { body: new Blob(['abc']), contentType: null }, { releasedBytes: 40 }).catch(
+      (thrown: unknown) => thrown,
     )
 
-    expect(send).toHaveBeenCalledTimes(1)
-    const command = send.mock.calls[0][0]
-    expect(command).toBeInstanceOf(DeleteObjectCommand)
-    expect(command.input).toEqual({ Bucket: BUCKET, Key: ROW.storageKey })
+    expect(error).toBeInstanceOf(InsufficientStorageError)
+    expect((error as InsufficientStorageError).details).toEqual({ quotaBytes: 1_000, usedBytes: 999, requestedBytes: 3 })
   })
 
-  it('re-throws the refusal, so the caller reports the quota and not a 500', async () => {
-    const refusal = new InsufficientStorageError('no room', {
-      quotaBytes: 10,
-      usedBytes: 10,
-      requestedBytes: 5,
-    })
-    admitDocumentWithinQuota.mockRejectedValue(refusal)
-    await expect(admitOrDiscard(BUCKET, ROW.storageKey, ROW)).rejects.toBe(refusal)
+  it('reports a file the service finds too large as too large', async () => {
+    files.upload.mockRejectedValue(refusal(413, { error: 'too_large', message: 'too large' }))
+
+    await expect(storeFile(ORG, PROJECT, { body: new Blob(['abc']), contentType: null })).rejects.toBeInstanceOf(PayloadTooLargeError)
   })
 
-  it('also cleans up when the insert fails for a reason other than the quota', async () => {
-    admitDocumentWithinQuota.mockRejectedValue(new Error('deadlock detected'))
-    await expect(admitOrDiscard(BUCKET, ROW.storageKey, ROW)).rejects.toThrow('deadlock detected')
-    expect(send).toHaveBeenCalledTimes(1)
-  })
+  it('lets any other refusal through as it is', async () => {
+    const down = refusal(503, { error: 'unavailable', message: 'down' })
+    files.upload.mockRejectedValue(down)
 
-  it('still reports the original failure when the cleanup itself fails', async () => {
-    const refusal = new InsufficientStorageError()
-    admitDocumentWithinQuota.mockRejectedValue(refusal)
-    send.mockRejectedValue(new Error('AccessDenied'))
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    await expect(admitOrDiscard(BUCKET, ROW.storageKey, ROW)).rejects.toBe(refusal)
-    expect(consoleError).toHaveBeenCalled()
-    consoleError.mockRestore()
+    await expect(storeFile(ORG, PROJECT, { body: new Blob(['abc']), contentType: null })).rejects.toBe(down)
   })
 })
 
+describe('copyFile', () => {
+  it('copies inside the service into the home of the target shelf, under the same quota', async () => {
+    const source = { fileId: '00000000-0000-4000-8000-0000000000bb', fileSize: 3 }
 
-describe('admitReplacementOrDiscard', () => {
-  const NEXT = {
-    storageKey: 'org/org-1/project/p1/doc-1/report.pdf',
-    storageBucket: BUCKET,
-    fileSize: 5_000,
-    contentType: 'application/pdf',
-    contentHash: 'sha256:beef',
-    folderId: null,
-    createdBy: 'user-1',
-  }
+    const stored = await copyFile(ORG, { scope: 'office_shelf', projectId: null, conversationId: null, ownerUserId: null }, source)
 
-  beforeEach(() => {
-    vi.clearAllMocks()
-    admitReplacementWithinQuota.mockResolvedValue(undefined)
-    send.mockResolvedValue({})
+    const [organizationId, fileId, sent] = files.copy.mock.calls[0]
+    expect(organizationId).toBe(ORG)
+    expect(sent).toEqual({ from: source.fileId, home: 'office', limit: 1_000 })
+    expect(fileId).not.toBe(source.fileId)
+    expect(stored).toEqual({ fileId, fileSize: 3, contentHash: `sha256:${SHA}`, contentType: 'application/pdf' })
+    expect(files.upload).not.toHaveBeenCalled()
   })
 
-  it('leaves the object alone when the replacement is admitted', async () => {
-    await admitReplacementOrDiscard(BUCKET, NEXT.storageKey, 'org-1', 'doc-1', NEXT)
+  it('refuses a copy the quota has no room for', async () => {
+    files.copy.mockRejectedValue(refusal(507, { error: 'over_limit', message: 'over the limit', used: 1_000, limit: 1_000 }))
 
-    expect(admitReplacementWithinQuota).toHaveBeenCalledWith('org-1', 'doc-1', NEXT)
-    expect(send).not.toHaveBeenCalled()
-  })
-
-  it('discards the NEW object when the quota refuses, and rethrows', async () => {
-    admitReplacementWithinQuota.mockRejectedValue(
-      new InsufficientStorageError('full', { quotaBytes: 1, usedBytes: 1, requestedBytes: 1 })
-    )
-
-    await expect(
-      admitReplacementOrDiscard(BUCKET, NEXT.storageKey, 'org-1', 'doc-1', NEXT)
-    ).rejects.toBeInstanceOf(InsufficientStorageError)
-
-    expect(send).toHaveBeenCalledTimes(1)
-    const command = send.mock.calls[0]?.[0]
-    expect(command).toBeInstanceOf(DeleteObjectCommand)
-    expect((command as DeleteObjectCommand).input).toMatchObject({
-      Bucket: BUCKET,
-      Key: NEXT.storageKey,
+    await expect(copyFile(ORG, PROJECT, { fileId: 'f', fileSize: 7 })).rejects.toMatchObject({
+      details: { quotaBytes: 1_000, usedBytes: 1_000, requestedBytes: 7 },
     })
   })
+})
 
-  it('still surfaces the refusal when the cleanup itself fails', async () => {
-    admitReplacementWithinQuota.mockRejectedValue(new Error('nope'))
-    send.mockRejectedValue(new Error('object store down'))
+describe('forgetFile', () => {
+  it('asks the service to forget the file', async () => {
+    await forgetFile(ORG, ROW.fileId)
 
-    await expect(
-      admitReplacementOrDiscard(BUCKET, NEXT.storageKey, 'org-1', 'doc-1', NEXT)
-    ).rejects.toThrow('nope')
+    expect(files.forgetFile).toHaveBeenCalledWith(ORG, ROW.fileId)
+  })
+
+  it('does not fail the caller when the service cannot forget it now', async () => {
+    files.forgetFile.mockRejectedValue(new Error('service down'))
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await expect(forgetFile(ORG, ROW.fileId)).resolves.toBeUndefined()
+
+    expect(warned).toHaveBeenCalled()
+    warned.mockRestore()
+  })
+})
+
+describe('admitDocument', () => {
+  it('writes the row and tells the shelf it changed', async () => {
+    await admitDocument(ROW)
+
+    expect(insertDocument).toHaveBeenCalledWith(ROW)
+    expect(publishShelfChanged).toHaveBeenCalledWith(ORG, { kind: 'project', projectId: 'proj-1' })
+    expect(files.forgetFile).not.toHaveBeenCalled()
+  })
+
+  it('leaves the file alone when the row cannot be written, for a caller that retries with it', async () => {
+    insertDocument.mockRejectedValue(new Error('deadlock detected'))
+
+    await expect(admitDocument(ROW)).rejects.toThrow('deadlock detected')
+
+    expect(files.forgetFile).not.toHaveBeenCalled()
+    expect(publishShelfChanged).not.toHaveBeenCalled()
+  })
+})
+
+describe('admitOrForget', () => {
+  it('keeps the file when the row is written', async () => {
+    await admitOrForget(ROW)
+
+    expect(insertDocument).toHaveBeenCalledWith(ROW)
+    expect(files.forgetFile).not.toHaveBeenCalled()
+  })
+
+  it('forgets the file it was given when the row cannot be written, and rethrows the reason', async () => {
+    const failure = new Error('deadlock detected')
+    insertDocument.mockRejectedValue(failure)
+
+    await expect(admitOrForget(ROW)).rejects.toBe(failure)
+
+    expect(files.forgetFile).toHaveBeenCalledWith(ORG, ROW.fileId)
+  })
+
+  it('still reports why the row failed when forgetting fails too', async () => {
+    const failure = new Error('deadlock detected')
+    insertDocument.mockRejectedValue(failure)
+    files.forgetFile.mockRejectedValue(new Error('service down'))
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await expect(admitOrForget(ROW)).rejects.toBe(failure)
+
+    warned.mockRestore()
   })
 })

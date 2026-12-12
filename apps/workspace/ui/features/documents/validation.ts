@@ -12,11 +12,11 @@ import {
 } from './constants'
 import { formatBytes } from '@/lib/format'
 
-export type FileValidationErrorCode = 'FILE_TOO_LARGE' | 'INVALID_TYPE' | 'DUPLICATE_FILE'
+export type FileValidationErrorCode = 'FILE_TOO_LARGE' | 'FILE_EMPTY' | 'INVALID_TYPE' | 'DUPLICATE_FILE'
 
 export type BatchValidationErrorCode = 'TOTAL_SIZE_EXCEEDED' | 'MAX_FILES_EXCEEDED'
 
-export type FileValidationReason = 'image-vlm-unavailable' | 'duplicate-in-batch' | 'duplicate-existing'
+export type FileValidationReason = 'image-vlm-unavailable' | 'duplicate-in-batch'
 
 export type ValidationMessageParams = Record<string, string>
 
@@ -46,7 +46,7 @@ export interface BatchValidationResult {
 export interface ValidationContext {
   existingTotalSize: number
   existingFileCount: number
-  existingFileNames: Set<string>
+  existingFileSizes: ReadonlyMap<string, number>
   durableCorpus?: boolean
 }
 
@@ -91,6 +91,7 @@ export function isValidMimeType(
 export type UploadRefusal =
   | { code: 'INVALID_TYPE'; reason?: 'image-vlm-unavailable' }
   | { code: 'FILE_TOO_LARGE'; limit: number }
+  | { code: 'FILE_EMPTY' }
 
 export function uploadRefusal(
   file: Pick<File, 'name' | 'size'>,
@@ -101,6 +102,7 @@ export function uploadRefusal(
       ? { code: 'INVALID_TYPE', reason: 'image-vlm-unavailable' }
       : { code: 'INVALID_TYPE' }
   }
+  if (file.size === 0) return { code: 'FILE_EMPTY' }
   const limit = isIfcFilename(file.name) && config.maxIfcFileSize > 0 ? config.maxIfcFileSize : config.maxFileSize
   return file.size > limit ? { code: 'FILE_TOO_LARGE', limit } : null
 }
@@ -109,7 +111,7 @@ export function createEmptyValidationContext(): ValidationContext {
   return {
     existingTotalSize: 0,
     existingFileCount: 0,
-    existingFileNames: new Set(),
+    existingFileSizes: new Map(),
   }
 }
 
@@ -123,7 +125,8 @@ export function validateFileUpload(
   const batchErrors: BatchValidationError[] = []
   const potentiallyValidFiles: File[] = []
 
-  let newFilesTotalSize = 0
+  let addedSize = 0
+  let replacingCount = 0
   const newFileNames = new Set<string>()
 
   for (const file of files) {
@@ -133,17 +136,6 @@ export function validateFileUpload(
         code: 'DUPLICATE_FILE',
         reason: 'duplicate-in-batch',
         message: `"${file.name}" is included multiple times`,
-        params: { name: file.name },
-      })
-      continue
-    }
-
-    if (!context.durableCorpus && context.existingFileNames.has(file.name)) {
-      fileErrors.push({
-        file,
-        code: 'DUPLICATE_FILE',
-        reason: 'duplicate-existing',
-        message: `"${file.name}" already exists in this session`,
         params: { name: file.name },
       })
       continue
@@ -164,6 +156,16 @@ export function validateFileUpload(
       continue
     }
 
+    if (refusal?.code === 'FILE_EMPTY') {
+      fileErrors.push({
+        file,
+        code: 'FILE_EMPTY',
+        message: `"${file.name}" is empty (0 bytes). Upload it again.`,
+        params: { name: file.name },
+      })
+      continue
+    }
+
     if (refusal?.code === 'FILE_TOO_LARGE') {
       fileErrors.push({
         file,
@@ -179,16 +181,18 @@ export function validateFileUpload(
     }
 
     potentiallyValidFiles.push(file)
-    newFilesTotalSize += file.size
     newFileNames.add(file.name)
+    const replaced = context.durableCorpus ? undefined : context.existingFileSizes.get(file.name)
+    if (replaced !== undefined) replacingCount += 1
+    addedSize += file.size - (replaced ?? 0)
   }
 
-  const totalSize = context.existingTotalSize + newFilesTotalSize
-  const totalCount = context.existingFileCount + potentiallyValidFiles.length
+  const totalSize = context.existingTotalSize + addedSize
+  const totalCount = context.existingFileCount + potentiallyValidFiles.length - replacingCount
 
   const carriesIfc =
     potentiallyValidFiles.some((file) => isIfcFilename(file.name)) ||
-    [...context.existingFileNames].some((name) => isIfcFilename(name))
+    [...context.existingFileSizes.keys()].some((name) => isIfcFilename(name))
   const totalCeiling =
     carriesIfc && config.maxIfcFileSize > config.maxTotalSize
       ? config.maxIfcFileSize

@@ -22,13 +22,16 @@ import { useDocumentsStore } from '@/features/documents/store'
 import { getPosthogSessionId } from '@/lib/analytics/posthog'
 import { afterTemporarySettled } from '../lib/temporary-conversation'
 import {
-  clampFocusRegion,
+  focusRegionOf,
   openCanvasFocus,
   registerCanvasChatSender,
   registerCanvasChatSteerer,
   type CanvasFocus,
   type CanvasFocusRegion,
 } from '../lib/canvas-bridge'
+import { canvasBeside } from '@/shared/canvas-beside'
+import { takeAskFrame } from '../ask-frame'
+import { keepAskedArea } from '../asked-area'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { AnswerExcerpt, ChatMessage, Conversation, PendingInteraction } from '../types'
 import { createTurnDriver, type ConnectionFailure, type DriverHooks, type TurnDriver, type UserMessage } from '../lib/turn-driver'
@@ -394,13 +397,15 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       asked?: CanvasFocus,
       answerExcerpt?: AnswerExcerpt
     ): boolean => {
-      const canvas = asked ?? openCanvasFocus() ?? undefined
       if (!conversationId) {
         addErrorCard('system.unknown', 'No active conversation')
         return false
       }
+      const canvas = asked ?? openCanvasFocus() ?? undefined
+      keepAskedArea(messageId, !asked && canvas ? takeAskFrame(canvas.documentId) : null)
       const subject = useChatStore.getState().composerSubject
       const subjectName = subject?.filename?.trim() || subject?.title?.trim() || undefined
+      const beside = canvas || subject ? null : canvasBeside()
       const effort = reasoningEffort ?? useEffortStore.getState().levelForSend(conversationId)
       const posthogSessionId = getPosthogSessionId()
       useChatStore.getState().beginTurn(conversationId, messageId, effort)
@@ -410,7 +415,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         data_source_count: dataSourcesForMessage?.length ?? null,
       })
       const clientTools = viewerClientTools()
-      const question: UserMessage & { focus_region?: CanvasFocusRegion | null; reply_in_thread?: boolean } = {
+      const question: UserMessage = {
         type: 'user_message',
         conversation_id: conversationId,
         message_id: messageId,
@@ -421,13 +426,14 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         focus_document_id: canvas ? canvas.documentId : (subject?.resourceId ?? null),
         focus_version_id: canvas ? canvas.versionId : (subject?.versionId ?? null),
         focus_version_state: openVersionState(canvas ? canvas.versionState : subject?.versionState),
-        ...(canvas ? { focus_region: canvas.region ? clampFocusRegion(canvas.region) : null } : {}),
+        ...(canvas ? { focus_region: canvas.region ? focusRegionOf(canvas.region) : null } : {}),
         ...(canvas?.replyInThread ? { reply_in_thread: true } : {}),
         source_preset: useLayoutStore.getState().activeSourcePreset ?? null,
         reasoning_effort: effort,
         ...(posthogSessionId ? { posthog_session_id: posthogSessionId } : {}),
         ...(clientTools.length ? { client_tools: clientTools } : {}),
         ...(answerExcerpt ? { answer_excerpt: answerExcerpt.text } : {}),
+        ...(beside ? { beside_document_id: beside.documentId, beside_file_name: beside.fileName } : {}),
       }
       afterTemporarySettled(conversationId, () => ensureDriver(conversationId).ask(question))
       return true

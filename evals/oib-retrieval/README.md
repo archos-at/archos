@@ -226,7 +226,7 @@ The retrieval gates of
 re-runnable after any change to ranking, the BM25 input or the collection shape.
 Unlike everything above, it runs the store, not a model of it: the Punkt-arm corpus
 is embedded once with the production embedder (through `make_embed_model`, cached),
-written into Qdrant through ingestion's own `write_chunks`, and read through
+written into Qdrant through the vector store's own `write_chunks`, and read through
 `LlamaIndexRetriever._retrieve_sync` and `_find_text_sync`, with the query vectors
 pre-cached so no embedding sits inside a timed call.
 

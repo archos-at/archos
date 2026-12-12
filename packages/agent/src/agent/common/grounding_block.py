@@ -236,8 +236,6 @@ def _header_lines(hit: GroundingHit) -> Iterator[str]:
     if hit.document_id:
         yield f"Document-ID: {_key(hit.document_id)}"
     yield f"Content Type: {_key(hit.content_type)}"
-    if hit.stored_image_index is not None:
-        yield f"Image: stored (look image_index={hit.stored_image_index})"
     yield f"Relevance Score: {hit.score:.2f}"
 
 

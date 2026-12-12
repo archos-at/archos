@@ -8,6 +8,8 @@ informed:
 
 # A drawing's scale is verified only by a person's calibration, kept as what the person did
 
+**Amended by [ADR-0218](0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md) (2026-12-10):** a confirmed scale carries to the next Fassung while its reference dimensions are unchanged, and the view says so („bestätigt in Index B, Bezugsmaße unverändert“). The consequence below that a calibration does not carry holds only where those dimensions changed.
+
 ## Context and Problem Statement
 
 `drawing_measure` (ADR-0190) states a length where a scale hint is corroborated

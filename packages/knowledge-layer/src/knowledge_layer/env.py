@@ -34,7 +34,3 @@ def env_int(name: str, fallback: int, *, minimum: float = _POSITIVE) -> int:
 
 
 _OFF_VALUES = frozenset({"false", "0", "no", "off"})
-
-
-def env_switch(name: str) -> bool:
-    return os.environ.get(name, "").strip().lower() not in _OFF_VALUES

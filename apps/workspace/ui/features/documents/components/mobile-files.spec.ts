@@ -47,8 +47,8 @@ vi.mock('../hooks/use-project-documents', () => ({
   })),
 }))
 
-vi.mock('@/features/bim/components/ifc-file-preview', () => ({
-  IfcFilePreview: () => createElement('div', { 'data-testid': 'ifc-file-preview' }),
+vi.mock('@/features/bim/components/model-view', () => ({
+  ModelView: () => createElement('div', { 'data-testid': 'model-view' }),
 }))
 
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
@@ -79,7 +79,7 @@ const doc = (filename: string, overrides: Partial<FileItem> = {}): FileItem => (
   displayName: null,
   fileSize: 1_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-06-01T09:00:00Z',
   errorMessage: null,

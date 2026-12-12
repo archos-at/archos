@@ -35,13 +35,14 @@ MAX_SUMMARY_CHARS = 160
 
 USER_SHELVES = ("project", "office_shelf", "session")
 
-KNOWN_SHELVES = (*USER_SHELVES, "base")
+KNOWN_SHELVES = (*USER_SHELVES, "base", "personal")
 
 _SHELF_LABELS = {
     "project": "Projektwissen",
     "office_shelf": "Bürobibliothek",
     "session": "Private Sitzung",
     "base": "Basiswissen",
+    "personal": "Meine Ablage",
 }
 
 MAX_ROW_FACTS = 6

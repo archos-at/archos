@@ -1,0 +1,11 @@
+---
+# area: bim
+# date: 2026-12-11
+fixes:
+  - >
+    Opening another model starts its marks fresh: a notice about missing
+    elements or the resolved filter of the model before no longer carries over,
+    and a link to a mark you already followed opens it again.
+  - >
+    While a model is still being read, a failed check for its progress no
+    longer closes the open model; the next check simply tries again.

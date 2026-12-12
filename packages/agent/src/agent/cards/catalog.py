@@ -20,7 +20,6 @@ SYSTEM_CARD_TYPES = frozenset(
         "canvas_activity",
         "look",
         "revision_compare",
-        "plan_check",
     }
 )
 
@@ -32,7 +31,6 @@ INTERACTIVE_CARD_TYPES = frozenset(
         "operation_proposal",
         "document_draft",
         "canvas_activity",
-        "plan_check",
     }
 )
 

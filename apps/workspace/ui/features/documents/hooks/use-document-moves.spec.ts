@@ -13,7 +13,7 @@ const file = (id: string, folderId: string | null): FileItem => ({
   displayName: null,
   fileSize: 1,
   contentType: 'image/jpeg',
-  status: 'ready',
+  status: 'completed',
   folderId,
   createdAt: '2026-01-01T00:00:00Z',
   errorMessage: null,

@@ -38,6 +38,15 @@ class TestExtractTurnInputs:
         assert extract_turn_inputs(_message("und sonst?")).answer_excerpt is None
         assert extract_turn_inputs("eine Frage").answer_excerpt is None
 
+    def test_lifts_the_plan_beside_the_chat_without_focusing_the_turn_on_it(self):
+        asked = extract_turn_inputs(
+            _message("Und hier?", beside_document_id="doc-og", beside_file_name="Grundriss_OG.pdf")
+        )
+
+        assert (asked.beside_file_name, asked.beside_document_id) == ("Grundriss_OG.pdf", "doc-og")
+        assert asked.focus_file_name is None
+        assert get_focused_file_name() is None
+
     def test_a_plain_question_is_the_whole_question_and_states_nothing_else(self):
         inputs = extract_turn_inputs('  {"query": "x", "data_sources": ["web_search"]}  ')
 
@@ -129,14 +138,14 @@ class TestTheReviewCanvas:
 
         assert inputs.focus_region is not None and inputs.focus_region.page == 2
         assert inputs.reply_in_thread is False
-        assert inputs.surface == "review_canvas"
+        assert inputs.surface == "document_question"
 
     def test_a_thread_reply_needs_the_mark_the_box_belongs_to(self):
         region = {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.2}
         without_mark = extract_turn_inputs(_message(focus_region=region, reply_in_thread=True))
         with_mark = extract_turn_inputs(_message(focus_region={**region, "annotation_id": "a-1"}, reply_in_thread=True))
 
-        assert without_mark.reply_in_thread is False and without_mark.surface == "review_canvas"
+        assert without_mark.reply_in_thread is False and without_mark.surface == "document_question"
         assert with_mark.reply_in_thread is True and with_mark.surface == "annotation_thread"
 
     def test_a_plain_question_is_a_chat_turn(self):

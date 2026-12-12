@@ -58,7 +58,7 @@ Every pixel of a screen belongs to one plane. Name the plane in the class (`bg-p
 - **Radius**: 4 control and inline, 8 sheet and card, 14 overlay, floating bar and bubble, full for pills; each step 2px under the first ladder (6 / 10 / 16, 2026-11-24, the founder: „slightly reduce all the radii“). Hand-written values took the same 2px off from 6 up. There is no `--radius`.
 - **Concentric radius**: a rounded box inside a rounded box takes the outer radius less the gap between their edges (the outer's border and padding), so both curves share a centre. A menu item 4px inside an 8 menu is 4 (`DropdownMenu`, `ContextMenu`, `Select`: a menu is a small list on the surface step, its rows 4px in; at 14 a 220px menu read rounder than every card around it, 2026-11-24); `Command` sits its rows 6px inside the 14 palette, so 8; a 4 tab 4px inside its track makes the track 8 (`Tabs`); a 4 segment 2px inside its track makes the track 6 (`ToggleGroup segmented`, the section nav, the rail's switch); a press 4px inside an 8 floating bar is 4 (the BIM viewer's bars, `FloatingToolbar`). A corner under 4px reads as square, so the outer grows instead. A wrapper that paints nothing (a focus ring around a chip) takes the shape of what it wraps. The rule holds while the gap is at most half the outer radius: further in, a box no longer runs along the curve. A 6 item at 6px inside a 16 menu bulged against the menu's curve (2026-11-24). `scripts/check-concentric-radius.mjs` in `bun run lint` reads the JSX and fails a nesting off the rule, `--fix` rewrites the class where it is written (in the kit for a kit pair), and `--live` measures the rendered `/dev` previews for what JSX cannot show (a class chosen by a condition, a button rendered by a child component).
 - **Neutrals**: the table above. **Lines**: hairline `rgb(15 14 13 / 0.08)` (`--hairline`; dark `rgb(245 244 242 / 0.08)`), edge `rgb(15 14 13 / 0.12)` (`--edge`; dark 0.12 of paper white), field border `#8a8784` (`--field-border`; dark `#73716e`): a field is white with it, never a desk well (the Ordner tab's search). **The thumb** (`--elevation-thumb`, `shadow-thumb`): the press's edge and 1px shadow in light; in dark the field border is its edge, since its fill stands barely above the track and the edge 3.7:1 (the open tab and the chosen view were barely lighter than their track, review of 2026-11-10).
-- **The press** (`--elevation-press`, `shadow-press`): `0 0 0 1px var(--edge)`; under the pointer `--elevation-xs` (`shadow-xs`), the edge and `0 1px 2px rgb(15 14 13 / .06)`, which is also the thumb's at rest. **Elevation 1** (sheet, `--elevation-1`, `shadow-sm`): `0 0 0 1px var(--edge), 0 1px 2px rgb(15 14 13 / .06), 0 2px 6px rgb(15 14 13 / .04)`. **Elevation 2** (menu, floating bar, a document's page on its stage, `shadow-md`): `0 0 0 1px rgb(15 14 13 / .08), 0 4px 12px rgb(15 14 13 / .10), 0 12px 32px rgb(15 14 13 / .08)`; dark adds the 13% edge and an `inset 0 1px 0` lit top. **Elevation 3** (dialog only, `shadow-lg`): `0 0 0 1px rgb(15 14 13 / .10), 0 24px 64px rgb(15 14 13 / .22)` over a 40% ink scrim.
+- **The press** (`--elevation-press`, `shadow-press`): `0 0 0 1px var(--edge)`; under the pointer `--elevation-xs` (`shadow-xs`), the edge and `0 1px 2px rgb(15 14 13 / .06)`, which is also the thumb's at rest. **Elevation 1** (sheet, `--elevation-1`, `shadow-sm`): `0 0 0 1px var(--edge), 0 1px 2px rgb(15 14 13 / .06), 0 2px 6px rgb(15 14 13 / .04)`. **Elevation 2** (menu, floating bar, a document's page on its stage, `shadow-md`): `0 0 0 1px rgb(15 14 13 / .08), 0 4px 12px rgb(15 14 13 / .10), 0 12px 32px rgb(15 14 13 / .08)`; dark adds the 13% edge and an `inset 0 1px 0` lit top. **A field's list** (a `Select`'s, `--elevation-list`, `shadow-list`) is elevation 2 in light; in dark it takes the field border as its edge, since it opens over a dialog nearly its own grey and the 13% edge was lost there (the share dialog's „Wer diesen Chat sehen kann“, review of 2026-12-11). **Elevation 3** (dialog only, `shadow-lg`): `0 0 0 1px rgb(15 14 13 / .10), 0 24px 64px rgb(15 14 13 / .22)` over a 40% ink scrim.
 - **Colour roles**: action = ink; picked = selected grey; hover = one step down the ladder (the wash, below); status = ochre, red, green; provenance hues unchanged; a person is no colour in Dateien.
 - **Hover is one step down the ladder, and it is one token** (`--hover`, `hover:bg-hover`; 2026-11-11). The ladder's steps are each 5.5% ink over the one above (sheet → desk → selected → pressed, each within 2 of 255), so one wash, `rgb(15 14 13 / 0.055)`, is the desk on a sheet, the selected grey on the desk and the pressed grey on a picked row, and nobody has to know which plane a row lies on. In dark it is a paper-white wash, `rgb(245 244 242 / 0.04)`, which on the desk is the picked grey within 2 of 255, as light's is. Three rules follow. **An element with no fill of its own takes the wash**: a list or table row, a tile, a ghost or outline button, an icon tool, a menu or picker item under the pointer or the keys (`focus:bg-hover`, `data-[selected=true]:bg-hover`). **An element with a fill of its own names its next step**, since a wash would replace its fill: a chip of the desk hovers the selected grey (`bg-desk hover:bg-selected`), and a sheet answers itself with `hover:bg-sheet-hover` (`--sheet-hover`, the wash laid on the sheet and opaque: the desk grey in light, and in dark lighter than the sheet, where the desk would be a hole in it): a white chip, a choice card, a folder. **No grey is laid behind a sheet**: a folder's tile hovered its 6px inset, a grey frame round a white sheet that read as a second box (owner review, 2026-11-11); the sheet takes the fill now and its shell none (`group-hover`, so it holds while the pointer is on the ⋯ beside it). A file tile still hovers its shell, because its name and facts lie outside the thumbnail's sheet and the fill is what ties them to it. **A picked or open row holds its fill under the pointer** (`bg-selected hover:bg-selected`), or the wash would lighten it; a row that a toolbar overlaps takes an opaque step for the same reason (the inbox dock's `hover:bg-desk`). A block that must hide what slides under it on a hovered row is two layers, the row's plane and the wash over it (`bg-card` around `bg-hover`, the chat history's rename and delete): a named grey there was the wrong grey in dark, a hole in the row. The press is one step past the hover (`Item`: `active:bg-selected`). Before this the hover named a grey by hand and Paper on a desk moved the greys under the names: measured on eight previews, a row or a ghost on a sheet took one of five fills (`accent` two steps down, `muted` and `secondary` one, `card` none at all, and `/40` to `/60` fractions between), the open tab of a project's settings and the tab under the pointer were one grey, and a file row's ⋯ hovered the desk on its row's own desk. Held by `tests/hover-fill.spec.ts`, which also checks the wash against the ladder in `tokens.css`. Every control of the kit stands in every state on `/dev/interaction-states`; captured with `scripts/capture-forced-states.mjs` ([visual screenshots](../ux/visual-screenshots.md#every-state-at-once)).
 - **The form says what it is, and under the pointer the element itself goes one step** (interaction review, owner decisions of 2026-11-12). Four kinds, one form each: an **action** is a button, a **place** a tab on a track or a row of the rail, a **choice** a segment, a chip or a box, a **thing** a row or a sheet. A fill goes one step down the ladder; where there is no fill to give (a picture, a field), the edge goes one step toward ink; ink goes one step lighter. Never a shadow, never a movement, never a grey laid behind a sheet. What that decided: **one press beside the primary** (`secondary`, white with its edge, filling to `sheet-hover`; `outline`, a second form for the same role at 230 sites, is gone from `Button`, and the 1px shadow the press gained under the pointer went with it). **One form for a page's places**: the track with its white thumb (`SectionNav track`, the kit's `Tabs`, a segmented `ToggleGroup`: one track, one thumb, `bg-desk` and `bg-sheet shadow-thumb`), except the Ablage's and the Bürobibliothek's places, which are plain words with an ink rule under the open one (`SectionNav words`, KAN-86: the track beside the view's segment and the presses read as one more group of presses); the project settings' grey pill is gone, and an unchosen tab or segment takes ink and the pointer's fill, where ink alone was next to nothing on a glyph. **A card fills, it does not lift** (`RaisedCard interactive`: the tray to the picked grey, the sheet to `sheet-hover`; the 2px lift and the deeper shadow are gone, a second language beside the fill and invisible in dark). **A file tile answers with the edge of its sheet** (`shadow-sheet-pointer`, the edge at the field's border): its thumbnail is a picture, and the grey its shell laid behind it was the folder's second box again. **A field answers at its border** (12% to 30% ink under the pointer, `--ring` with the keys), and an empty box or radio takes the pointer's fill.
@@ -501,6 +501,20 @@ marker, a mention pill, a prose link) cannot reach 44px without stealing its
 neighbour's taps, which is why WCAG 2.5.8 exempts it. Those still grow to at
 least the line box they sit in.
 
+**A row of 44px targets wraps; it is never cut off.** At 280px a chat
+answer's footer has room for four of them, so its actions are a `flex-wrap`
+row capped at the column (`max-w-full`), each label kept on one line
+(`whitespace-nowrap`), and the divider travels with the thumbs so it never
+ends a line (`answer-footer.tsx`). Beside a plan at 301px the row ran past the
+seam (QA, 2026-12-11).
+
+**A list under a field is a popover, not a child.** The review's @ list is
+portaled (`composer.tsx`): it hangs from the draft card at the card's x and width,
+which it keeps at the screen's edge (no side collision padding), flips above when there is no room below, scrolls inside the room it has
+(`--radix-popover-content-available-height`), and keeps focus in the field. As
+a child of the card it covered „Setzen“, ran past the screen's bottom and
+scrolled the typed line away.
+
 **A hover reveal needs a second way in.** `opacity-0 group-hover:opacity-100`
 is an affordance a touch device cannot generate, so the control is present,
 focusable and permanently invisible. Add `pointer-coarse:opacity-100`. The
@@ -611,7 +625,7 @@ a rule and not a filing convention.
 |---|---|---|
 | Atom | `components/ui/` for the product-wide kit; a local `*-atoms.tsx` or a `viewer/`-style kit folder for a surface's own | One decision each: a shape, a control, a piece of material. Knows no domain |
 | Molecule | `components/ui/`, `components/<area>/` | A few atoms with one job. `SearchField`, `PageHeader`, `RaisedCard`, `LoadError` |
-| Organism | `components/<area>/`, `features/<domain>/components/` | A meaningful chunk of a screen. The project overview's card, the viewer rail, the model stage |
+| Organism | `components/<area>/`, `features/<domain>/components/` | A meaningful chunk of a screen. The project overview's card, the model view |
 | Route | `app/**` | Composition and data, not markup |
 
 Three rules carry the weight:
@@ -619,8 +633,8 @@ Three rules carry the weight:
 **An organism reaches for an atom, never for Tailwind.** If a control needs a
 shape the kit does not have, **the kit gains an atom** rather than the organism
 gaining a `<div className="…">`. `features/bim/components/viewer/index.ts` is a
-barrel that exists purely to enforce this: eleven atoms, exported from one place,
-and everything the model stage draws is built from them. The viewport before it
+barrel that exists purely to enforce this: its atoms, exported from one place,
+and everything the model view draws is built from them. The viewport before it
 had four floating panels in three different materials, all written inline, none
 testable.
 
@@ -654,7 +668,7 @@ trapping, Escape and scroll locking are identical; what differs is intent.
 | `Sheet` (side) | The DETAIL of a row the reader just selected. The list stays put behind it and keeps updating. | `task-detail.tsx`, `skill-detail.tsx` |
 | `PageSheet` | A whole PLACE, independent of wherever the reader is standing. Route-backed, reached from the org nav. | Archiv, chat history |
 | `Popover` | A transient choice attached to the control that opened it. Never a panel with its own header and scroll region. | the `/` command picker, filter menus |
-| `HoverPeekPanel` | A glance at what a reference in running text stands for: hover or focus to see, click or tap to pin, Escape or an outside click to close (`useHoverPopover`). Mounted on first engagement and BESIDE its trigger, never around it, so a page of references costs nothing until one is looked at and the trigger never remounts. | citation chips, `[N]` markers, Herleitung source cards, file references, @-mentions |
+| `HoverPeekPanel` | A glance at what a reference in running text stands for: hover or focus to see, click or tap to pin, Escape or an outside click to close (`useHoverPopover`). Mounted on first engagement and BESIDE its trigger, never around it, so a page of references costs nothing until one is looked at and the trigger never remounts. It stays inside the window: it opens on the side with room, never taller than that side holds, and scrolls inside. | citation chips, `[N]` markers, Herleitung source cards, file references, @-mentions |
 | `Collapsible` | More of THIS row, in place. No scrim, nothing dimmed. | the wizard's „Erweitert", the document lifecycle panel |
 | No overlay | A multi-step flow that owns its section, or a second pane you read the first pane AGAINST. | `ScheduleWizard` inline in Tasks, the file peek |
 | Docked panel (`DockedSplit`) | A panel beside the real page, not an overlay: it is beside the page, never behind anything, and it never draws a copy of what the page shows ([how](../architecture/docked-panels.md)). | the file peek beside the chat |
@@ -1111,7 +1125,7 @@ times stops being a physical cue and becomes texture.
   A typing indicator already running when the thread mounts is simply there,
   and fades in only for a wait that begins in the open thread. The thread reopens
   where the reader left it (`lib/thread-positions`), and a side reopens the chat
-  last open on it (`lastChatBySide`). Focus is not moved into the composer after
+  last open on it (`lastChatBySide`), unless a link names another. Focus is not moved into the composer after
   a switch: it stays on the switch the reader pressed.
 - **Turning a chat temporary is one calm change, on colour alone** (the owner,
   2026-11-24, against the concept on `claude/funny-meitner-k4hjls`). The
@@ -1143,6 +1157,49 @@ times stops being a physical cue and becomes texture.
   composer by both lines and the chip, and the end of every turn shrank it
   by the chip, moving the thread with it. `node scripts/measure-stream-socket.mjs`
   prints `composerHeights`, one entry when nothing moved.
+- **The composer's row folds by its card, not by the screen.** The card's
+  `@container` measures inside the card's padding: in a chat column under
+  40rem that is the column less 56px, the 16px gutter and the card's 12px
+  on each side. Inside a card under 24rem (`@sm`, a column under 440px)
+  the file count leaves the row for the „… Dateien verwalten“ link under
+  the chips, the temporary switch drops „Temporär“ from its box and is its
+  glyph alone, „Aufwand“ drops its chevron, and a recording with a mouse
+  shows only its stop square, as wide as the microphone, with the touch
+  strip's pulsing dot on its corner; under 28rem (`@md`, a column under
+  504px) the mention offer is its `@` and a recording drops its wave but
+  keeps its time. On a touch screen, inside a card under 18.5rem
+  (`@max-[18.5rem]`, a column under 352px), „Aufwand“ is not in the row at
+  all: it is the last entry of the paperclip's menu, „Aufwand: Mittel“,
+  opens the same slider from the paperclip, and is the paperclip's
+  accessible description. The dial watches whether its chip is displayed,
+  and the entry and the description exist exactly when it is not, so
+  „Aufwand“ is in one place at every width. When the chip leaves or
+  rejoins the row while the slider is open, as on turning a tablet or
+  plugging in a mouse, the slider closes rather than hang from a box that
+  is gone. The slider opens with the focus on itself, not on its „?“,
+  whose tooltip would otherwise take the first Escape. That is what makes
+  the row one line beside a document on a 1024px tablet, where the column
+  is 301px, the card 269px and its inside 245px: `@`, the switch, the
+  paperclip, the microphone and Send need 216px of it. A phone from 352px
+  wide, a 360px Android or a 375px iPhone mini among them, keeps
+  „Aufwand“ in the row, where it fits. On a touch screen the paperclip's
+  menu opens whenever the person may write in the chat: while the agent
+  answers, a file uploads or file upload is unavailable, its three ways to
+  attach are off and the menu says why, the reason the drop zone gives,
+  and „Aufwand“ still works. A chat column beside a document on a tablet
+  is as narrow as a phone's while the screen is wide, so folds by the
+  screen never reached it. Where even the folded row does not fit, it
+  wraps, right-aligned, with Send last and whole. `/dev/composer-addressee`
+  shows columns of 280, 301 and 320px, the touch row at 301px with
+  „Aufwand“ in the menu, and the touch row at 440px, 24rem inside the
+  card, the narrowest where the switch keeps its word and „Aufwand“ its
+  chevron.
+- **The thread's sides follow the chat column, not the screen.** The chat
+  column is the container `chat` (`CHAT_COLUMN` in `thread-column.ts`); under
+  40rem it has the phone's 16px gutter (`THREAD_GUTTER`) and the composer
+  card the phone's 12px padding (`@min-[40rem]/chat:px-4` on the card), at
+  any screen width. A page that shows the thread or the composer outside the app's
+  column gives its frame `CHAT_COLUMN`, or it gets the narrow sides.
 - **The chat's header joins in its final shape and moves nothing** (the
   owner, 2026-11-25: „no layout shift ever“). The first message lays out
   the whole row at once: the title's slot, the `⋯` and „Geändert am“ stand
@@ -1157,6 +1214,22 @@ times stops being a physical cue and becomes texture.
   opened cold is simply there. `/dev/chat-toolbar?case=journey` plays it:
   `bun run shift-check --press=chat-toolbar-journey '/dev/chat-toolbar?case=journey'`
   fails on any shift at 1280 and 390.
+- **The chat's header folds by its column, not by the screen.** `MainLayout`'s
+  chat column is the container `chat` (`@container-size/chat`). Under 36rem
+  „Geändert am“ gives way in a narrow column (`@max-xl/chat:hidden`): as a
+  line of its own under the title it hung below the pill beside a plan and read
+  as a stray caption, so the date never runs under „Nur Sie“ and its arrival
+  moves nothing. Under 24rem the header gives way before the title does: „Nur Sie“, „Projekt“ and „Organisation“ are their glyphs alone (the
+  name kept for screen readers, or on hover), „Teilen“ leaves the right pill
+  for the title's `⋯` menu, and the unseen „Temporär“ mark gives its room back.
+  The pill keeps 6rem for who can read instead of 12rem and never shrinks
+  under 8.5rem, so at 280px with touch, where `⋯` is 44px, the title still has
+  4rem to read. The menu offers „Teilen“ exactly when the header's button is
+  folded away (read at the menu's opening), so it is never in both places.
+  Beside a plan on a 1024px screen the chat column was 301px, where the date
+  ran under „Nur Sie“; at 280px a project-wide chat read „L…“ with a mouse and
+  nothing with touch (QA, 2026-12-11). `/dev/chat-toolbar?case=narrow` shows
+  the header in a 301px column.
 - **Toasts move on Sonner's paths and our clock.** A toast drops in from the
   edge it sits on and leaves through it, and the stack lifts and expands, all
   through Sonner's own CSS transitions, which `globals.css` retimes onto

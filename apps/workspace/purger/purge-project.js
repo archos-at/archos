@@ -10,13 +10,14 @@
  * and the project row dies LAST so pointers stay recoverable on retry.
  *
  * Legal-hold residual window: the hold is re-checked before each external
- * destructive step, but those steps (backend HTTP, SeaweedFS, WorkOS) are outside
- * any DB transaction, so a hold committed mid-step cannot roll them back. The
- * window is bounded to a single step rather than the whole purge.
+ * destructive step, but those steps (backend HTTP, the file service, WorkOS) are
+ * outside any DB transaction, so a hold committed mid-step cannot roll them back.
+ * The window is bounded to a single step rather than the whole purge.
  */
 
 const { hasActiveHold } = require('./db')
 const { eraseProject } = require('../workers/job-queue')
+const { homeNamed } = require('./files')
 
 /** @typedef {import('./types').Tx} Tx */
 /** @typedef {import('./types').QueueEntry} QueueEntry */
@@ -104,7 +105,7 @@ async function purgeBackendCollection(deps, fetchImpl, collectionName, conversat
  * @returns {Promise<void>}
  */
 async function purgeProject(tx, entry, deps) {
-  const { bucket, workos, deleteStoragePrefix, abortMultipartUploads } = deps
+  const { workos, forgetHome } = deps
   const fetchImpl = deps.fetchImpl || fetch
   const projectId = entry.entity_id
   const orgId = entry.organization_id
@@ -119,9 +120,9 @@ async function purgeProject(tx, entry, deps) {
     await tx`SELECT id FROM conversations WHERE project_id = ${projectId}`
   )
 
-  const sessionDocuments = /** @type {{ conversation_id: string, collection_name: string | null, storage_bucket: string | null }[]} */ (
+  const sessionDocuments = /** @type {{ conversation_id: string, collection_name: string | null }[]} */ (
     await tx`
-      SELECT DISTINCT conversation_id, collection_name, storage_bucket
+      SELECT DISTINCT conversation_id, collection_name
         FROM documents
        WHERE scope = 'session'
          AND conversation_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
@@ -164,39 +165,12 @@ async function purgeProject(tx, entry, deps) {
   }
 
   await assertNoHold(tx, entry)
-  const recorded = /** @type {{ storage_bucket: string }[]} */ (
-    await tx`
-      SELECT DISTINCT storage_bucket FROM documents
-       WHERE project_id = ${projectId} AND storage_bucket IS NOT NULL
-      UNION
-      SELECT staging_bucket AS storage_bucket FROM mail_imports
-       WHERE project_id = ${projectId}
-      UNION
-      SELECT staging_bucket AS storage_bucket FROM inbound_mails
-       WHERE project_id = ${projectId}
-      UNION
-      SELECT original_bucket AS storage_bucket FROM mail_thread_entries
-       WHERE project_id = ${projectId} AND original_bucket IS NOT NULL`
-  )
-  const targets = new Set([bucket, ...recorded.map((row) => row.storage_bucket)])
-  for (const target of targets) {
-    await assertNoHold(tx, entry)
-    await deleteStoragePrefix(target, `org/${orgId}/project/${projectId}/`)
-    await abortMultipartUploads(target, `org/${orgId}/project/${projectId}/`)
-  }
+  await forgetHome(orgId, homeNamed('project', projectId))
 
-  /** @type {Map<string, Set<string>>} */
-  const sessionBuckets = new Map()
-  for (const row of sessionDocuments) {
-    const forConversation = sessionBuckets.get(row.conversation_id) ?? new Set([bucket])
-    if (row.storage_bucket) forConversation.add(row.storage_bucket)
-    sessionBuckets.set(row.conversation_id, forConversation)
-  }
-  for (const [conversationId, buckets] of sessionBuckets) {
-    for (const target of buckets) {
-      await assertNoHold(tx, entry)
-      await deleteStoragePrefix(target, `org/${orgId}/session/${conversationId}/`)
-    }
+  const chats = new Set(sessionDocuments.map((row) => row.conversation_id))
+  for (const conversationId of chats) {
+    await assertNoHold(tx, entry)
+    await forgetHome(orgId, homeNamed('chat', conversationId))
   }
 
   await assertNoHold(tx, entry)

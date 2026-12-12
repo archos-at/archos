@@ -1,6 +1,6 @@
 import { useDocumentsStore } from '../store'
 import type { TrackedFile } from '../types'
-import { isJoblessIngesting, nextStatusBatch, readDocumentStatuses, trackedPatchFromStatus } from './document-status-reads'
+import { inFlightPatch, isReadingOnServer, nextStatusBatch, readDocumentStatuses, trackedPatchFromStatus } from './document-status-reads'
 
 export interface DocumentWatch {
   watch(trackedIds: readonly string[]): void
@@ -28,7 +28,7 @@ export function createDocumentWatch({
     const owed: TrackedFile[] = []
     for (const id of watched) {
       const row = rows.get(id)
-      if (row && isJoblessIngesting(row)) owed.push(row)
+      if (row && isReadingOnServer(row)) owed.push(row)
       else watched.delete(id)
     }
     return owed
@@ -57,7 +57,11 @@ export function createDocumentWatch({
         continue
       }
       const patch = trackedPatchFromStatus(answer.fields.status, answer.fields.errorMessage)
-      if (!patch) continue
+      if (!patch) {
+        const stage = inFlightPatch(row, answer.fields.inFlight)
+        if (stage) store().updateTrackedFile(row.id, stage)
+        continue
+      }
       store().updateTrackedFile(row.id, patch)
       watched.delete(row.id)
       settled = true
@@ -81,7 +85,7 @@ export function createDocumentWatch({
       const rows = new Map(store().trackedFiles.map((file) => [file.id, file]))
       for (const id of trackedIds) {
         const row = rows.get(id)
-        if (row && isJoblessIngesting(row)) watched.add(id)
+        if (row && isReadingOnServer(row)) watched.add(id)
       }
       schedule()
     },

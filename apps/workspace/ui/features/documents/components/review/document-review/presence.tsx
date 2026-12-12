@@ -17,10 +17,12 @@ export function Presence({
   review,
   following = null,
   onFollow,
+  compact = false,
 }: {
   review: ReviewState
   following?: string | null
   onFollow?: (peerId: string | null) => void
+  compact?: boolean
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const tPresence = useTranslations(presenceCopy)
@@ -29,21 +31,30 @@ export function Presence({
   const onBehalf = forName ? tPresence('piloti.onBehalfOf', { name: forName }) : null
   if (others.length === 0 && !agent) return null
   if (!onFollow) {
+    const folded = compact ? others.length + (agent ? 1 : 0) - 1 : 0
     return (
-      <span aria-hidden className="flex items-center -space-x-1" data-testid="review-presence">
+      <span aria-hidden className="relative flex items-center -space-x-1" data-testid="review-presence">
         {agent && (
           <span className="ring-background rounded-full ring-2">
             <AgentGlyph size="md" working={agent.working} label={onBehalf ?? PRODUCT_NAME} />
           </span>
         )}
-        {others.map((person) => (
+        {others.map((person, index) => (
           <PersonAvatar
             key={person.userId}
             size="sm"
-            className="ring-background size-7 text-[10px] ring-2"
+            className={cn('ring-background size-7 text-[10px] ring-2', folded > 0 && (agent || index > 0) && '@max-sm:hidden')}
             person={{ userId: person.userId, name: person.name, profilePictureUrl: null }}
           />
         ))}
+        {folded > 0 && (
+          <span
+            data-testid="review-presence-more"
+            className="bg-foreground text-background ring-background absolute -right-1 -bottom-1 hidden h-3.5 min-w-3.5 items-center justify-center rounded-full px-0.5 text-[9px] leading-none font-medium ring-2 @max-sm:flex"
+          >
+            +{folded}
+          </span>
+        )}
       </span>
     )
   }

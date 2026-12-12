@@ -1866,6 +1866,26 @@
    "withheld": null,
    "reason": null
   },
+  "document-revision-question-answer": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-revision-question-get": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "document-revision-upload": {
    "kind": "catalog",
    "domain": "review",
@@ -1876,7 +1896,57 @@
    "withheld": null,
    "reason": null
   },
+  "document-room-correction-revert": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "platform": false,
+   "withheld": null,
+   "reason": "a person undoes their own correction of a room outline; the agent never redraws or restores one for them"
+  },
+  "document-room-update": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "platform": false,
+   "withheld": null,
+   "reason": "a person corrects a room outline they see on the sheet; the agent reports the rooms it read and never redraws one for them"
+  },
+  "document-rooms-export": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "document-rooms-keep": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-rooms-list": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-rooms-read": {
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,
@@ -2086,96 +2156,6 @@
    "withheld": null,
    "reason": null
   },
-  "plan-check-cancel": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "plan-check-create": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "plan-check-finding-add": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "plan-check-finish": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "plan-check-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "plan-check-list": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "plan-check-point-record": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "plan-check-start": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "plan-check-update": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "project-annotation-list": {
    "kind": "catalog",
    "domain": "review",
@@ -2187,16 +2167,6 @@
    "reason": null
   },
   "project-annotations-export": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-room-schedule-compare": {
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,
@@ -2425,6 +2395,26 @@
    "platform": false,
    "withheld": null,
    "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)"
+  },
+  "answer-annotation-create": {
+   "kind": "catalog",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "platform": false,
+   "withheld": null,
+   "reason": "Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with its canvas tools while it answers"
+  },
+  "answer-annotation-draft": {
+   "kind": "catalog",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "platform": false,
+   "withheld": null,
+   "reason": "Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with its canvas tools while it answers"
   },
   "answer-feedback-list": {
    "kind": "catalog",
@@ -5455,7 +5445,7 @@
    "platform": false,
    "withheld": {
     "category": "tenant-content",
-    "reason": "deletes chunks from offices’ own search collections, and its failures can name what they held"
+    "reason": "changes what is searchable in every office at once, and its failures name the offices"
    },
    "reason": null
   },

@@ -1,5 +1,5 @@
 import type { StateCreator } from 'zustand'
-import type { ServerSideListing } from './server-sides'
+import type { LinkAsk, ServerSideListing } from './server-sides'
 import type {
   ChatStore,
   Conversation,
@@ -34,6 +34,7 @@ export type SessionsSlice = {
 
   serverConversationsLoaded: boolean
   serverSides: Record<string, ServerSideListing>
+  linkAsks: Record<string, LinkAsk>
 
   pendingMessagesFor: string | null
 
@@ -51,6 +52,7 @@ export type SessionsSlice = {
   deleteConversation: (conversationId: string) => Promise<void>
   deleteAllConversations: (side: { projectId: string | null }) => Promise<OwnConversationsDeleted>
   updateConversationTitle: (conversationId: string, title: string) => void
+  markConversationShared: (conversationId: string, shared: boolean) => void
   maybeGenerateConversationName: (conversationId: string) => void
   saveDataSourcesToConversation: (ids: string[]) => void
   restoreSessionState: (conversation: Conversation) => void
@@ -135,6 +137,7 @@ export const initialSessionsState = {
   resumableTurn: null as ResumableTurn | null,
   serverConversationsLoaded: false,
   serverSides: {} as Record<string, ServerSideListing>,
+  linkAsks: {} as Record<string, LinkAsk>,
   pendingMessagesFor: null as string | null,
 }
 

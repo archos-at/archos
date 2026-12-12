@@ -12,7 +12,6 @@ import type { SentConflictChoice } from './name-conflict'
 
 interface UploadDocumentResponse {
   documentId?: string
-  jobId?: string | null
   status?: string
   unchanged?: boolean
 }
@@ -133,7 +132,6 @@ export async function uploadTrackedFile(
     updateTrackedFile(tracked.id, {
       status: mapUploadResponseStatus(result.status, result.unchanged === true),
       serverFileId: result.documentId,
-      jobId: result.jobId ?? undefined,
       ...(result.unchanged ? { unchanged: true } : {}),
       bytesUploaded: file.size,
     })

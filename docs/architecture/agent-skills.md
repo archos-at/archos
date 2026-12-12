@@ -259,9 +259,10 @@ A published platform skill has one of two audiences, its `delivery`:
 | `offer` | Listed on every office's Skills tab with a switch, OFF until the office switches it on. |
 
 The execute and office skills, `ifc-spatial-reasoning` and `excalidraw-sketch`
-are `always` (migration 0278), and so is `plan-checks` (migration 0291), the six
-ways of checking plans and how a started plan check is worked. `listen-abgleich`
-(migration 0308) is `always` too: comparing lists or files line by line, or files
+are `always` (migration 0278), and so is `reading-drawings` (migration 0291 as
+`plan-checks`; 0315 renamed it and kept four cases when plan checks went): a new
+index, a count, a site photo against the open marks, and the sheet list. `listen-abgleich`
+(migration 0322) is `always` too: comparing lists or files line by line, or files
 against a chosen guideline, each deviation with its place, its Key and Column
 written the same way in every run so two runs of a task can be compared. The built-in templates
 „Dateien abgleichen“ and „Gegen Richtlinie prüfen“ on the automation area's Empfohlen tab name it in their prompt, by its name and without a slash. The eleven builtins not carried over
@@ -284,6 +285,9 @@ snapshot and the organization's switch all pass a name through
 `canonical_skill_name` / `canonicalSkillName`; nothing writes an old name again.
 The German and topic names migration 0169 and ADR-0203 aliased
 (`einreichcheck`, `fire-safety`, …) went with the skills they pointed at.
+An `always` skill's old name needs no entry: nobody types it, no activation or
+pinned skill holds it, so 0315 renamed `plan-checks` to `reading-drawings`
+without one.
 
 The split is enforced on both tiers, and both must agree:
 

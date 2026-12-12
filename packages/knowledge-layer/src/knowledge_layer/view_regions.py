@@ -1,7 +1,5 @@
 import math
 
-_MIN_REGION_PT = 24.0
-_MAX_REGION_SCALE = 1200 / 72
 _MIN_REGION_PX = 16
 
 Region = tuple[float, float, float, float]
@@ -35,20 +33,3 @@ def _grown(start: float, size: float, minimum: float, total: float) -> tuple[flo
     centre = start + size / 2
     begin = min(max(centre - minimum / 2, 0.0), total - minimum)
     return begin, minimum
-
-
-def region_box_pt(region: Region, width_pt: float, height_pt: float) -> tuple[float, float, float, float]:
-    x, y, w, h = region
-    left, box_w = _grown(x * width_pt, w * width_pt, _MIN_REGION_PT, width_pt)
-    top, box_h = _grown(y * height_pt, h * height_pt, _MIN_REGION_PT, height_pt)
-    return left, top, box_w, box_h
-
-
-def region_render_args(
-    region: Region, width_pt: float, height_pt: float, max_dim: int
-) -> tuple[float, tuple[float, float, float, float]]:
-    left, top, box_w, box_h = region_box_pt(region, width_pt, height_pt)
-    scale = min(max_dim / (max(box_w, box_h) or 1.0), _MAX_REGION_SCALE)
-    right = max(width_pt - left - box_w, 0.0)
-    bottom = max(height_pt - top - box_h, 0.0)
-    return scale, (left, bottom, right, top)

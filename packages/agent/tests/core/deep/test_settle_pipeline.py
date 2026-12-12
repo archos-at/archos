@@ -141,6 +141,23 @@ async def test_a_ruling_gets_its_verdict_in_the_masthead_and_the_kind_from_code(
     assert meta["verdict"]["reference"] == {"document": "OIB-Richtlinie 2", "section": "Punkt 3.1"}
 
 
+async def test_a_ruling_whose_lookups_found_nothing_ships_without_its_verdict_instead_of_failing(monkeypatch):
+    from langchain_core.messages import ToolMessage
+
+    from agent.common import data_source_registry
+
+    monkeypatch.setattr(data_source_registry, "_tool_source_map", {"knowledge_search": "knowledge_layer"})
+    search = AIMessage("", tool_calls=[{"id": "k1", "name": "knowledge_search", "args": {"query": "HWB"}}])
+    turn = [search, ToolMessage("No results.", tool_call_id="k1", name="knowledge_search")]
+
+    settled = await settle(RULING + "Ihre Checkliste nennt einen HWB unter 25 kWh/m²a.", SourceRegistry(), turn=turn)
+
+    assert settled.kind == "ruling" and settled.final.lookup_found_nothing
+    assert "verdict" not in (settled.final.answer_meta or {})
+    assert (settled.final.answer_meta or {}).get("kind") == "ruling"
+    assert "HWB unter 25 kWh/m²a" in settled.content
+
+
 async def test_a_landed_patch_still_reports_the_fake_citation_the_first_pass_removed():
     passage = (
         "Vorher steht ein Satz über Geländer. Die lichte Durchgangshöhe von Treppen muss mindestens 2,10 m "
@@ -196,3 +213,26 @@ async def test_the_judges_evidence_is_kept_for_the_stage_after_the_answer():
     assert PASSAGE_A in [passage["text"] for passage in evidence["passages"]]
     assert PASSAGE_A in evidence["quotes_found"] and evidence["quotes_not_found"] == []
     assert evidence["confidence_reason"] == ""
+
+
+async def test_a_follow_up_lands_its_place_on_the_page_an_earlier_turn_looked_at(card_registry):
+    plan = {"id": "11111111-0000-4000-8000-000000000001", "name": "Grundriss_EG.pdf", "shelf": "stored"}
+    follow_up = "Die Tür daneben :place[A]{page=2 x=0.3 y=0.2 w=0.05 h=0.1} ist T30."
+    model = ScriptedModel(messages=iter([AIMessage("Der Grundriss zeigt zwei Türen."), AIMessage(follow_up)]))
+    graph = create_agent(model, tools=[], middleware=[AnswerSettleMiddleware()], checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "follow-up"}}
+    look = {"origin": "look", "page": 2, "frame": "page", "scope": "overview", "revision_id": "v1"}
+    card_registry.hold("look", {"document": plan, "item": look})
+    await graph.ainvoke({"messages": [HumanMessage("Welche Türen hat der Plan?")]}, config=config)
+
+    later = CardRegistry()
+    token = set_card_registry(later)
+    try:
+        await graph.ainvoke({"messages": [HumanMessage("Und die daneben?")]}, config=config)
+    finally:
+        reset_card_registry(token)
+
+    [card] = [card for card in later.snapshot() if card["type"] == "look"]
+    [door] = card["items"]
+    assert card["document"] == plan
+    assert (door["letter"], door["page"], door["revision_id"]) == ("A", 2, "v1")

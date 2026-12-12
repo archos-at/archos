@@ -168,7 +168,7 @@ export function DictationControl({
         variant="ghost"
         size="sm"
         className={cn(
-          'text-destructive hover:text-destructive pointer-coarse:size-11 pointer-coarse:px-0 h-[34px] gap-1.5 rounded-lg px-2.5 tabular-nums',
+          'text-destructive hover:text-destructive pointer-coarse:size-11 pointer-coarse:px-0 @max-sm:min-w-[34px] @max-sm:px-0 relative h-[34px] gap-1.5 rounded-lg px-2.5 tabular-nums',
           HOLDABLE
         )}
         {...press}
@@ -179,10 +179,14 @@ export function DictationControl({
         data-attr="dictation-stop"
       >
         <Square className="size-3 fill-current" aria-hidden="true" />
-        <AudioWave levels={state.levels} className="pointer-coarse:hidden" />
-        <span aria-hidden="true" className="pointer-coarse:hidden">
+        <AudioWave levels={state.levels} className="pointer-coarse:hidden @max-md:hidden" />
+        <span aria-hidden="true" className="pointer-coarse:hidden @max-sm:hidden">
           {elapsed}
         </span>
+        <RecordingDot
+          className="absolute end-0.5 top-0.5 hidden size-2 @max-sm:flex pointer-coarse:hidden"
+          data-testid="dictation-recording-dot"
+        />
       </Button>
     )
   }
@@ -221,6 +225,15 @@ export function DictationControl({
         <Mic className="size-4" aria-hidden="true" />
       )}
     </Button>
+  )
+}
+
+function RecordingDot({ className, ...rest }: { className?: string; 'data-testid'?: string }) {
+  return (
+    <span className={cn('relative flex size-2.5 shrink-0', className)} aria-hidden="true" {...rest}>
+      <span className="bg-destructive/50 absolute inset-0 animate-ping rounded-full motion-reduce:animate-none" />
+      <span className="bg-destructive relative size-full rounded-full" />
+    </span>
   )
 }
 
@@ -268,11 +281,7 @@ export function DictationStrip({ state, locale, onToggle, className }: Dictation
         className
       )}
     >
-      {/* A dot that breathes: the one sign the microphone is open. */}
-      <span className="relative flex size-2.5 shrink-0" aria-hidden="true">
-        <span className="bg-destructive/50 absolute inset-0 animate-ping rounded-full motion-reduce:animate-none" />
-        <span className="bg-destructive relative size-2.5 rounded-full" />
-      </span>
+      <RecordingDot />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="text-foreground text-sm font-medium">{tCapture('dictation.recording')}</span>
         <span className="text-muted-foreground text-xs tabular-nums">

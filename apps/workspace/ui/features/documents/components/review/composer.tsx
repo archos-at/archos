@@ -1,9 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MutableRefObject } from 'react'
-import { ArrowUp, Sparkles } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MutableRefObject, type RefObject } from 'react'
+import { ArrowUp, Check, Plus, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import {
   MentionPicker,
   type MentionPickerAria,
@@ -28,7 +29,7 @@ import { cn } from '@/lib/utils'
 import type { AnnotationPhotos } from '../../hooks/use-annotation-photos'
 import { useMentionablePeople } from '../../hooks/use-mentionable-people'
 import { reviewMentions } from '../../lib/review-mentions'
-import type { ReviewPersonView } from '@/lib/drawing-reviews/wire'
+import { isGuestId, type ReviewPersonView } from '@/lib/drawing-reviews/wire'
 import { DraftPhotos, usePhotoDrop } from './photos/draft-photos'
 import { PhotoButton } from './photos/photo-button'
 
@@ -60,6 +61,11 @@ function withoutMention(text: string, mentions: readonly DraftMention[], isTarge
 
 export class SendHeldBack extends Error {}
 
+const keepFocusInField = (event: { preventDefault: () => void }): void => event.preventDefault()
+
+const PICKER_EDGE = { top: 8, bottom: 8, left: 0, right: 0 }
+const PICKER_HEIGHT = 'max-h-[min(16rem,var(--radix-popover-content-available-height,16rem))]'
+
 export function Composer({
   placeholder,
   submitLabel,
@@ -70,6 +76,7 @@ export function Composer({
   mentionAgent,
   documentId,
   pickerSide = 'below',
+  pickerAnchor,
   maxLength = MAX_ANNOTATION_BODY,
   initialBody = '',
   initialMentions,
@@ -90,6 +97,7 @@ export function Composer({
   mentionAgent?: boolean
   documentId?: string
   pickerSide?: 'above' | 'below'
+  pickerAnchor?: RefObject<HTMLElement | null>
   maxLength?: number
   initialBody?: string
   initialMentions?: readonly MarkMention[]
@@ -116,10 +124,13 @@ export function Composer({
   const [aria, setAria] = useState<MentionPickerAria>({ listboxId: null, activeOptionId: null })
   const [untold, setUntold] = useState<string[]>([])
   const ref = useRef<HTMLTextAreaElement | null>(null)
+  const fieldRef = useRef<HTMLDivElement | null>(null)
   const pickerRef = useRef<MentionPickerHandle>(null)
   const pendingCaret = useRef<number | null>(autoFocus && initialBody ? initialBody.length : null)
   const { people, loading, failed: peopleFailed } = useMentionablePeople(documentId ?? null, attempt)
-  const mentionsOn = Boolean(mentionAgent || documentId)
+  const byRound = !documentId && Boolean(round?.namesAssignee) && (round?.people ?? []).some((person) => !isGuestId(person.personId))
+  const mentionsOn = Boolean(mentionAgent || documentId || byRound)
+  if (!mentionsOn && query !== null) setQuery(null)
   const drop = usePhotoDrop(photos)
 
   useEffect(() => {
@@ -153,9 +164,9 @@ export function Composer({
   )
   const inReview = useMemo(
     () =>
-      round
+      round && (documentId || byRound)
         ? reviewMentions(
-            { agent: agentCandidate, directory: people, round: round.people, namesAssignee: round.namesAssignee },
+            { agent: agentCandidate, directory: documentId ? people : null, round: round.people, namesAssignee: round.namesAssignee },
             {
               agentHere: t('review.mentions.agentHere'),
               becomesAssignee: t('review.mentions.becomesAssignee'),
@@ -164,7 +175,7 @@ export function Composer({
             }
           )
         : null,
-    [round, agentCandidate, people, t]
+    [round, documentId, byRound, agentCandidate, people, t]
   )
   const candidates = useMemo<MentionCandidate[]>(
     () =>
@@ -328,77 +339,106 @@ export function Composer({
   ) : mentionAgent ? (
     <Button
       type="button"
-      variant="ghost"
-      size="icon"
-      className={cn('size-6 shrink-0 rounded-full [&_svg]:size-3.5', agentMentioned && 'bg-accent text-foreground')}
-      aria-label={t('review.piloti.mention')}
+      variant="secondary"
+      size="sm"
+      className={cn('h-6 shrink-0 gap-1 rounded-full ps-1.5 pe-2 text-xs pointer-coarse:h-11 [&_svg]:size-3', agentMentioned && 'bg-selected hover:bg-selected')}
       aria-pressed={agentMentioned}
       title={t('review.piloti.mentionHint')}
       data-testid={`${testId}-mention`}
       onClick={toggleAgent}
     >
-      <Sparkles aria-hidden />
+      {agentMentioned ? <Check aria-hidden /> : <Plus aria-hidden />}
+      <span>{`@${agentName}`}</span>
     </Button>
   ) : null
 
+  const field = (
+    <div
+      ref={fieldRef}
+      className={cn(
+        !bare && 'bg-input-background focus-within:border-foreground/40 rounded-bubble border px-2.5 py-1.5 transition-colors duration-quick ease-out',
+        !bare && drop.dragging && 'border-foreground/40'
+      )}
+    >
+      <div className="flex items-end gap-1.5">
+        <textarea
+          ref={ref}
+          data-testid={testId}
+          aria-label={placeholder}
+          role={pickerOpen ? 'combobox' : undefined}
+          aria-autocomplete={pickerOpen ? 'list' : undefined}
+          aria-expanded={pickerOpen ? true : undefined}
+          aria-haspopup={pickerOpen ? 'listbox' : undefined}
+          aria-controls={pickerOpen ? (aria.listboxId ?? undefined) : undefined}
+          aria-activedescendant={pickerOpen ? (aria.activeOptionId ?? undefined) : undefined}
+          rows={1}
+          value={body}
+          maxLength={maxLength}
+          placeholder={placeholder}
+          onChange={(event) => change(event.target.value, event.target.selectionStart)}
+          onSelect={(event) => syncQuery(event.currentTarget.value, event.currentTarget.selectionStart)}
+          onBlur={() => setQuery(null)}
+          onKeyDown={onKeyDown}
+          enterKeyHint="send"
+          className={cn(
+            'placeholder:text-muted-foreground min-h-6 flex-1 resize-none border-0 bg-transparent py-0.5 shadow-none outline-none! ring-0 focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5 pointer-coarse:text-base',
+            bare ? 'px-0 text-[15px] leading-6' : 'text-[13px] leading-5'
+          )}
+        />
+        {!bare && photos && <PhotoButton photos={photos} className="size-6 rounded-full pointer-coarse:size-11" testId={`${testId}-photo`} />}
+        {!bare && agentButton}
+        {!bare && (
+          <Button
+            type="button"
+            size="icon"
+            className="size-6 shrink-0 rounded-full pointer-coarse:size-11 [&_svg]:size-3.5 pointer-coarse:[&_svg]:size-4"
+            disabled={!body.trim() || busy || photos?.uploading}
+            aria-label={submitLabel}
+            title={`${submitLabel} (Enter)`}
+            data-testid={`${testId}-send`}
+            onPointerDown={(event) => event.preventDefault()}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => void submit()}
+          >
+            <ArrowUp aria-hidden />
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+
   return (
     <div className={cn('relative', bare && drop.dragging && 'outline-border outline-1 outline-offset-4 outline-dashed')} {...drop.handlers}>
-      <div
-        className={cn(
-          !bare && 'bg-input-background focus-within:border-foreground/40 rounded-bubble border px-2.5 py-1.5 transition-colors duration-quick ease-out',
-          !bare && drop.dragging && 'border-foreground/40'
-        )}
+      <Popover
+        open={pickerOpen}
+        onOpenChange={(open) => {
+          if (!open) setDismissed(true)
+        }}
       >
-        <div className="flex items-end gap-1.5">
-          <textarea
-            ref={ref}
-            data-testid={testId}
-            aria-label={placeholder}
-            role={pickerOpen ? 'combobox' : undefined}
-            aria-autocomplete={pickerOpen ? 'list' : undefined}
-            aria-expanded={pickerOpen ? true : undefined}
-            aria-haspopup={pickerOpen ? 'listbox' : undefined}
-            aria-controls={pickerOpen ? (aria.listboxId ?? undefined) : undefined}
-            aria-activedescendant={pickerOpen ? (aria.activeOptionId ?? undefined) : undefined}
-            rows={1}
-            value={body}
-            maxLength={maxLength}
-            placeholder={placeholder}
-            onChange={(event) => change(event.target.value, event.target.selectionStart)}
-            onSelect={(event) => syncQuery(event.currentTarget.value, event.currentTarget.selectionStart)}
-            onBlur={() => setQuery(null)}
-            onKeyDown={onKeyDown}
-            enterKeyHint="send"
-            className={cn(
-              'placeholder:text-muted-foreground min-h-6 flex-1 resize-none border-0 bg-transparent py-0.5 shadow-none outline-none! ring-0 focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5 pointer-coarse:text-base',
-              bare ? 'px-0 text-[15px] leading-6' : 'text-[13px] leading-5'
-            )}
-          />
-          {!bare && photos && <PhotoButton photos={photos} className="size-6 rounded-full pointer-coarse:size-11" testId={`${testId}-photo`} />}
-          {!bare && agentButton}
-          {!bare && (
-            <Button
-              type="button"
-              size="icon"
-              className="size-6 shrink-0 rounded-full pointer-coarse:size-11 [&_svg]:size-3.5 pointer-coarse:[&_svg]:size-4"
-              disabled={!body.trim() || busy || photos?.uploading}
-              aria-label={submitLabel}
-              title={`${submitLabel} (Enter)`}
-              data-testid={`${testId}-send`}
-              onPointerDown={(event) => event.preventDefault()}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => void submit()}
-            >
-              <ArrowUp aria-hidden />
-            </Button>
-          )}
-        </div>
-      </div>
-      {pickerOpen && (
-        <div
-          className={cn('absolute inset-x-0 z-20', pickerSide === 'above' ? 'bottom-full mb-1' : 'top-full mt-1')}
-          onPointerDown={(event) => event.preventDefault()}
-          onMouseDown={(event) => event.preventDefault()}
+        {pickerAnchor ? (
+          <>
+            <PopoverAnchor virtualRef={pickerAnchor} />
+            {field}
+          </>
+        ) : (
+          <PopoverAnchor asChild>{field}</PopoverAnchor>
+        )}
+        <PopoverContent
+          side={pickerSide === 'above' ? 'top' : 'bottom'}
+          align="start"
+          sideOffset={4}
+          avoidCollisions
+          collisionPadding={PICKER_EDGE}
+          data-testid={`${testId}-picker`}
+          className="w-[var(--radix-popover-trigger-width)] border-0 bg-transparent p-0 shadow-none"
+          onOpenAutoFocus={keepFocusInField}
+          onCloseAutoFocus={keepFocusInField}
+          onFocusOutside={keepFocusInField}
+          onPointerDown={keepFocusInField}
+          onMouseDown={keepFocusInField}
+          onInteractOutside={(event) => {
+            if (event.target instanceof Node && fieldRef.current?.contains(event.target)) event.preventDefault()
+          }}
         >
           <MentionPicker
             ref={pickerRef}
@@ -419,10 +459,11 @@ export function Composer({
               : {})}
             noResultsHint={t('review.mentions.noResultsHint')}
             notice={peopleFailed ? t('review.mentions.peopleFailed') : undefined}
-            className="max-h-64"
+            instant
+            className={PICKER_HEIGHT}
           />
-        </div>
-      )}
+        </PopoverContent>
+      </Popover>
       {untold.length > 0 && (
         <p className="text-muted-foreground mt-1 text-[11px] leading-4" role="status" data-testid={`${testId}-untold`}>
           {untold.length === 1

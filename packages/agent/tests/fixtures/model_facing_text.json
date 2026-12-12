@@ -615,7 +615,7 @@
     }
   },
   "backend_tool:knowledge_search": {
-    "description": "Searches the ingested knowledge base (the office's files and the OIB corpus) and returns quotable passages, each with a Citation key: the evidence tool. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (an indexed name from the inventory or the user; never invent one), `folder=` (a path as the inventory prints it after 'Ordner:'; includes everything filed beneath it; never invent one), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, office or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns EVERY passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one document opens it, and what is left to open is a Punkt by number.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 excerpts by default (platform-configurable up to 50; the result header counts them), spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
+    "description": "Searches the ingested knowledge base (the office's files and the OIB corpus) and returns quotable passages, each with a Citation key: the evidence tool. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (an indexed name from the inventory or the user; never invent one), `folder=` (a path as the inventory prints it after 'Ordner:'; includes everything filed beneath it; never invent one), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, office, personal or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns EVERY passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one document opens it, and what is left to open is a Punkt by number.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 excerpts by default (platform-configurable up to 50; the result header counts them), spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -824,7 +824,7 @@
     }
   },
   "backend_tool:list_files": {
-    "description": "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. Deterministic, paged, not capped by the prompt inventory. It says which files exist, not what they say: reading or searching the documents does.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base (base, the platform OIB corpus, is listed only when asked). `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
+    "description": "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. Deterministic, paged, not capped by the prompt inventory. It says which files exist, not what they say: reading or searching the documents does.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base | personal (base, the platform OIB corpus, and personal are listed only when asked). `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
     "schema": {
       "properties": {
         "added_since": {
@@ -1002,25 +1002,13 @@
     }
   },
   "backend_tool:look": {
-    "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` only that box, sharper. `document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels. `image_index` shows the embedded image a hit's `Image:` line names, at its own resolution; a hit's `Region:` line gives the numbers for the place it sits. Where something lies on a sheet is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop as short lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a look. A look's result carries its `[N]` to cite. A look that finds nothing is reported as absence in the prose, not shown as a card. At most 6 looks per turn, at most 2 of them whole pages; every result says how many are left. Fails open with a sentence saying why.",
+    "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` only that box, sharper. `document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels. A hit's `Region:` line gives the numbers for the place it sits. Where something lies on a sheet is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop as short lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a look. A look's result carries its `[N]` to cite. A look that finds nothing is reported as absence in the prose, not shown as a card. At most 6 looks per turn, at most 2 of them whole pages; every result says how many are left. Fails open with a sentence saying why.",
     "schema": {
       "properties": {
         "document": {
           "default": "",
           "title": "Document",
           "type": "string"
-        },
-        "image_index": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Image Index"
         },
         "page": {
           "default": 1,
@@ -5322,6 +5310,97 @@
     "description": null,
     "schema": {
       "$defs": {
+        "LookCount": {
+          "description": "A count the answer states, with a ring for every place it found.",
+          "properties": {
+            "page": {
+              "description": "The page counted, from 1",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "revision_id": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_.-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The Fassung counted; absent means the Fassung current when the answer was given",
+              "title": "Revision Id"
+            },
+            "rings": {
+              "description": "A ring per place found, sure ones first, in reading order; fewer than `total` and `unsure` together when the count listed fewer places than it found",
+              "items": {
+                "$ref": "#/$defs/LookRing"
+              },
+              "maxItems": 400,
+              "title": "Rings",
+              "type": "array"
+            },
+            "total": {
+              "description": "The places found for sure",
+              "minimum": 0,
+              "title": "Total",
+              "type": "integer"
+            },
+            "unsure": {
+              "default": 0,
+              "description": "The places to check: they may be one, but were not clearly so",
+              "minimum": 0,
+              "title": "Unsure",
+              "type": "integer"
+            },
+            "what": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "pattern": "^(?!\\s*[dD][aA][tT][aA]:)",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "What was counted, as it was asked",
+              "title": "What"
+            },
+            "within": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "[x, y, w, h] of the area counted, as shares of the page; absent for the whole page",
+              "title": "Within"
+            }
+          },
+          "required": [
+            "page",
+            "total",
+            "rings"
+          ],
+          "title": "LookCount",
+          "type": "object"
+        },
         "LookDocument": {
           "description": "The document looked at: its id when it is a workspace document, its file name, its shelf.",
           "properties": {
@@ -5365,7 +5444,7 @@
           "type": "object"
         },
         "LookItem": {
-          "description": "One place on the document: a look the agent took, or a box or pointer it showed the room (`reference`).",
+          "description": "One place on the document: a look the agent took, a box or pointer it showed the room (`reference`), or a place the answer is about (`answer`): named by its letter, or, without one, the place the question framed.",
           "properties": {
             "frame": {
               "default": "page",
@@ -5406,12 +5485,27 @@
               "description": "A reference's label, as the room saw it",
               "title": "Label"
             },
+            "letter": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Z]$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The letter the answer names an `answer` place by, A, B, … in this message only; absent on the place the question framed",
+              "title": "Letter"
+            },
             "origin": {
               "default": "look",
-              "description": "`look`: the agent looked here; `reference`: the agent pointed the room here",
+              "description": "`look`: the agent looked here; `reference`: the agent pointed the room here; `answer`: the answer names this place by its `letter`, or, without one, it is the place the question framed",
               "enum": [
                 "look",
-                "reference"
+                "reference",
+                "answer"
               ],
               "title": "Origin",
               "type": "string"
@@ -5540,10 +5634,55 @@
           ],
           "title": "LookItem",
           "type": "object"
+        },
+        "LookRing": {
+          "description": "One place a count found: a ring around it on the page, without a number.",
+          "properties": {
+            "region": {
+              "description": "[x, y, w, h] of the symbol as shares of the page, origin top left",
+              "items": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "title": "Region",
+              "type": "array"
+            },
+            "unsure": {
+              "default": false,
+              "description": "A place that may be one but was not clearly so: drawn dashed",
+              "title": "Unsure",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "region"
+          ],
+          "title": "LookRing",
+          "type": "object"
         }
       },
       "description": "Where the agent looked on one document in this turn, and what it showed the room there.\n\nSystem-emitted (``tools/look/cards.py``) once the answer is final, from the\nlooks the answer relies on; the model cannot emit it (``SYSTEM_CARD_TYPES``).",
       "properties": {
+        "counts": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/LookCount"
+              },
+              "maxItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The counts the answer states on this document, each with its places ringed",
+          "title": "Counts"
+        },
         "document": {
           "$ref": "#/$defs/LookDocument"
         },
@@ -5553,7 +5692,6 @@
             "$ref": "#/$defs/LookItem"
           },
           "maxItems": 12,
-          "minItems": 1,
           "title": "Items",
           "type": "array"
         },
@@ -5709,47 +5847,6 @@
         "proposal_id"
       ],
       "title": "OperationProposalCard",
-      "type": "object"
-    }
-  },
-  "card:plan_check": {
-    "description": null,
-    "schema": {
-      "description": "A plan check the agent drew up, as the person decides and follows it: the check plan with Start,\nChange and Discard while it is planned, its progress while it runs, its counts once done.\n\nSystem-emitted (``tools/workspace/cards.py``) from a ``plan-check-create`` result; the model\ncannot emit it (``SYSTEM_CARD_TYPES``). The card carries ids only and reads the check live.",
-      "properties": {
-        "plan_check_id": {
-          "description": "The plan check's id",
-          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          "title": "Plan Check Id",
-          "type": "string"
-        },
-        "project_id": {
-          "description": "The project the check belongs to",
-          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          "title": "Project Id",
-          "type": "string"
-        },
-        "title": {
-          "description": "The check's title when it was drawn up; the live check's title wins",
-          "maxLength": 200,
-          "minLength": 1,
-          "pattern": "^(?!\\s*[dD][aA][tT][aA]:)",
-          "title": "Title",
-          "type": "string"
-        },
-        "type": {
-          "const": "plan_check",
-          "default": "plan_check",
-          "title": "Type",
-          "type": "string"
-        }
-      },
-      "required": [
-        "plan_check_id",
-        "project_id",
-        "title"
-      ],
-      "title": "PlanCheckCard",
       "type": "object"
     }
   },
@@ -7445,6 +7542,68 @@
             "type": "\"property\" | \"quantity\""
           }
         ],
+        "LookCount": [
+          {
+            "constraints": [
+              ">= 1"
+            ],
+            "description": "The page counted, from 1",
+            "name": "page",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "constraints": [],
+            "description": "What was counted, as it was asked",
+            "name": "what",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "constraints": [
+              "non-empty"
+            ],
+            "description": "[x, y, w, h] of the area counted, as shares of the page; absent for the whole page",
+            "name": "within",
+            "required": false,
+            "type": "[Annotated]"
+          },
+          {
+            "constraints": [
+              "non-empty"
+            ],
+            "description": "The Fassung counted; absent means the Fassung current when the answer was given",
+            "name": "revision_id",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "constraints": [
+              ">= 0"
+            ],
+            "description": "The places found for sure",
+            "name": "total",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "constraints": [
+              ">= 0",
+              "default 0"
+            ],
+            "description": "The places to check: they may be one, but were not clearly so",
+            "name": "unsure",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "constraints": [],
+            "description": "A ring per place found, sure ones first, in reading order; fewer than `total` and `unsure` together when the count listed fewer places than it found",
+            "name": "rings",
+            "required": true,
+            "type": "[LookRing]"
+          }
+        ],
         "LookDocument": [
           {
             "constraints": [],
@@ -7477,10 +7636,17 @@
             "constraints": [
               "default \"look\""
             ],
-            "description": "`look`: the agent looked here; `reference`: the agent pointed the room here",
+            "description": "`look`: the agent looked here; `reference`: the agent pointed the room here; `answer`: the answer names this place by its `letter`, or, without one, it is the place the question framed",
             "name": "origin",
             "required": false,
-            "type": "\"look\" | \"reference\""
+            "type": "\"look\" | \"reference\" | \"answer\""
+          },
+          {
+            "constraints": [],
+            "description": "The letter the answer names an `answer` place by, A, B, … in this message only; absent on the place the question framed",
+            "name": "letter",
+            "required": false,
+            "type": "string"
           },
           {
             "constraints": [
@@ -7570,6 +7736,26 @@
             "name": "where",
             "required": false,
             "type": "string"
+          }
+        ],
+        "LookRing": [
+          {
+            "constraints": [
+              "non-empty"
+            ],
+            "description": "[x, y, w, h] of the symbol as shares of the page, origin top left",
+            "name": "region",
+            "required": true,
+            "type": "[Annotated]"
+          },
+          {
+            "constraints": [
+              "default false"
+            ],
+            "description": "A place that may be one but was not clearly so: drawn dashed",
+            "name": "unsure",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "NormReference": [
@@ -9281,13 +9467,18 @@
               "type": "LookDocument"
             },
             {
-              "constraints": [
-                "non-empty"
-              ],
+              "constraints": [],
               "description": "The places, in the order the agent reached them",
               "name": "items",
               "required": true,
               "type": "[LookItem]"
+            },
+            {
+              "constraints": [],
+              "description": "The counts the answer states on this document, each with its places ringed",
+              "name": "counts",
+              "required": false,
+              "type": "[LookCount]"
             }
           ],
           "interaction": "presentational",
@@ -9370,39 +9561,6 @@
           "model": "RevisionCompareCard",
           "summary": "The same page of an older and a newer Fassung, side by side, with the changes boxed on each.",
           "type": "revision_compare"
-        },
-        {
-          "emittedBy": "system",
-          "example": null,
-          "fields": [
-            {
-              "constraints": [],
-              "description": "The plan check's id",
-              "name": "plan_check_id",
-              "required": true,
-              "type": "string"
-            },
-            {
-              "constraints": [],
-              "description": "The project the check belongs to",
-              "name": "project_id",
-              "required": true,
-              "type": "string"
-            },
-            {
-              "constraints": [
-                "non-empty"
-              ],
-              "description": "The check's title when it was drawn up; the live check's title wins",
-              "name": "title",
-              "required": true,
-              "type": "string"
-            }
-          ],
-          "interaction": "interactive",
-          "model": "PlanCheckCard",
-          "summary": "A plan check the agent drew up, as the person decides and follows it: the check plan with Start, Change and Discard while it is planned, its progress while it runs, its counts once done.",
-          "type": "plan_check"
         },
         {
           "emittedBy": "agent",
@@ -12226,7 +12384,7 @@
     }
   },
   "tool:chat:canvas__highlight": {
-    "description": "Shows everyone in the document a frame `page`, `x`, `y`, `w`, `h` with `label`, e.g. „Hier: Fluchtweg 1,10 m“. For what your answer refers to; disappears when it is finished. Look first with `look`. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
+    "description": "Shows the others who have the document open a frame `page`, `x`, `y`, `w`, `h` with `label`, e.g. „Hier: Fluchtweg 1,10 m“, while you answer; it disappears when your answer is finished. A spot you show the person who asked, „zeig mir die Stelle“ too, goes in the answer as `:place`, which stays on the plan with the answer. Look first with `look`. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
     "schema": {
       "properties": {
         "document": {
@@ -12457,7 +12615,7 @@
     }
   },
   "tool:chat:canvas__point": {
-    "description": "Moves your pointer, for everyone in the document, to `page`, `x`, `y`, with a short `label` (at most 80 characters). Disappears when your answer is finished. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
+    "description": "Moves your pointer, for everyone in the document, to `page`, `x`, `y`, with a short `label` (at most 80 characters). Disappears when your answer is finished; a spot your answer shows goes in it as `:place`. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
     "schema": {
       "properties": {
         "document": {
@@ -12902,7 +13060,7 @@
     }
   },
   "tool:chat:execute": {
-    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and how data gets in and files get out. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path). `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the same arguments as a direct call; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. Write one program instead of calling tools one by one when the answer needs more than two calls, dependent or independent: several look-ups, the same question for several states or editions, a comparison, fan-out over many items. One look-up is a direct call. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their ids, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite. A write is only proposed, so a step needing an earlier write's effect is a direct call next turn. At most 50 calls per run. A run calls only the tools declared here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools, as TypeScript:\n```ts\ntype Result = { text: string; data: unknown };\ndeclare const tools: {\n  canvas__delete(args: { annotation: string; document?: string }): Promise<Result>;\n  canvas__highlight(args: { page: number; x: number; y: number; w: number; h: number; label: string; document?: string }): Promise<Result>;\n  canvas__mark(args?: { proposals?: ({ page?: number | null; shape?: \"point\" | \"region\" | \"line\" | \"path\" | \"polygon\"; x?: number; y?: number; w?: number | null; h?: number | null; points?: number[][]; kind: \"hint\" | \"question\" | \"defect\"; body: string; basis?: string | null; finding?: \"deviation\" | \"undecidable\" | \"met\" | \"not_read\" | null; link?: string | null; subject?: string | null; elements?: string[] })[] | null; document?: string; open?: boolean }): Promise<Result>;\n  canvas__marks(args?: { document?: string }): Promise<Result>;\n  canvas__point(args: { page: number; x: number; y: number; label?: string; document?: string }): Promise<Result>;\n  canvas__reply(args: { annotation: string; body: string; document?: string }): Promise<Result>;\n  canvas__room(args?: { document?: string }): Promise<Result>;\n  canvas__update(args: { annotation: string; note: string; status?: string; assignee?: string; due_on?: string; kind?: string; body?: string; document?: string }): Promise<Result>;\n  create_task(args: { kind: string; goal: string; due?: string; cadence?: string }): Promise<Result>;\n  drawing_measure(args: { operation: string; document?: string; page?: number; region?: number[] | null; query?: string; kind?: \"dimension\" | \"level_mark\" | \"opening_size\" | \"scale_note\" | \"room_stamp\" | \"other\" | null; limit?: number; from?: number[] | null; to?: number[] | null; between?: number[] | null; points?: number[][]; what?: string | null; snap?: boolean; threshold_min?: number | null; threshold_max?: number | null }): Promise<Result>;\n  dxf_measure(args: { operation: string; document?: string; parcel?: string; parcels?: string[]; between?: string[]; setback_m?: number | null; setbacks?: Record<string, unknown>; coverage_limit?: number | null; density_limit?: number | null; query?: string; building_layers?: string[]; limit?: number }): Promise<Result>;\n  file_draft(args: { path: string; title?: string | null; folder?: string | null; file_as?: \"new_revision\" | \"separate_file\" | null; change_note?: string | null }): Promise<Result>;\n  ifc_measure(args: { operation: string; global_id?: string | string[]; other_global_id?: string | string[]; relation?: string | null; measure?: string | null; mode?: \"min\" | \"centroid\" | \"horizontal\" | \"vertical\" | \"highlight\" | \"only\" | null; ifc_type?: string; name_contains?: string; storey?: string; kind?: string | null; room_kind?: \"habitable_room\" | \"ancillary_room\" | \"circulation\" | null; model_name?: string; limit?: number; angle_deg?: number | null; swivel_deg?: number | null; when?: string }): Promise<Result>;\n  ifc_query(args?: { operation?: string; filters?: string; metric?: string; quantity?: string; group_by?: string; global_id?: string; ifc_type?: string; model_name?: string; compare_with?: string; building_class?: number; main_use?: string; limit?: number }): Promise<Result>;\n  knowledge_search(args: { query: string; doc_class?: string | null; title_contains?: string | null; group_by?: \"document\" | null; document_type?: string | null; refers_to?: string | null; conclusion?: string; path?: string | null }): Promise<Result>;\n  law_lookup(args: { question: string; conclusion?: string; jurisdiction?: string; instrument?: string; application?: string; as_of?: string }): Promise<Result>;\n  list_files(args?: { folder?: string | null; name_contains?: string | null; doc_class?: string | null; added_since?: string | null; shelf?: string | null; sort?: string | null; offset?: number | string | null; limit?: number | string | null; topic?: string | null; revisions_of?: string | null; compare_to?: string | null }): Promise<Result>;\n  look(args?: { document?: string; page?: number; region?: number[] | null; image_index?: number | null; question?: string }): Promise<Result>;\n  present_draft(args: { path: string; title?: string | null }): Promise<Result>;\n  project_lookup(args: { action: \"search\" | \"find\" | \"brief\"; query?: string; scope?: \"similar\" | \"closed\" | \"all\" | \"named\"; project_ids?: string[] | null; document_types?: string[] | null; disciplines?: (\"Standsicherheit\" | \"Brandschutz\" | \"Hygiene/Gesundheit/Umweltschutz\" | \"Nutzungssicherheit/Barrierefreiheit\" | \"Schallschutz\" | \"Energieeinsparung/Wärmeschutz\")[] | null; period_from?: string; period_to?: string; offset?: number; project_id?: string; open_folders_only?: boolean; project_facts?: string[] | null }): Promise<Result>;\n  propose_file_change(args: { operation: string; document?: string; target_folder?: string; new_name?: string; member?: string; reason?: string }): Promise<Result>;\n  remember(args: { kind: \"decision\" | \"constraint\" | \"open_question\" | \"derived_fact\" | \"preference\" | \"profile\"; content?: string; confidence?: \"low\" | \"medium\" | \"high\"; scope?: \"project\" | \"organization\" | \"personal\"; supersedes?: string; topic?: string }): Promise<Result>;\n  show_view(args: { title: string; html: string; path?: string | null }): Promise<Result>;\n  surface_documents(args?: { query?: string; filename?: string | null; title?: string | null; mode?: string | null; shelf?: string | null }): Promise<Result>;\n  view_guide(args?: { form?: \"chart\" | \"drawing\" | \"control\" | \"3d\" | null }): Promise<Result>;\n  web_search_tool(args: { question: string }): Promise<Result>;\n  workspace__call(args: { name: string; input?: Record<string, unknown> | null }): Promise<Result>;\n  workspace__describe(args: { name: string }): Promise<Result>;\n  workspace__search(args: { query: string; domain?: string; limit?: number }): Promise<Result>;\n};\n```",
+    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and how data gets in and files get out. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path). `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the same arguments as a direct call; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. Write one program instead of calling tools one by one when the answer needs more than two calls, dependent or independent: several look-ups, the same question for several states or editions, a comparison, fan-out over many items. One look-up is a direct call. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their ids, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite. A write is only proposed, so a step needing an earlier write's effect is a direct call next turn. At most 50 calls per run. A run calls only the tools declared here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools, as TypeScript:\n```ts\ntype Result = { text: string; data: unknown };\ndeclare const tools: {\n  canvas__delete(args: { annotation: string; document?: string }): Promise<Result>;\n  canvas__highlight(args: { page: number; x: number; y: number; w: number; h: number; label: string; document?: string }): Promise<Result>;\n  canvas__mark(args?: { proposals?: ({ page?: number | null; shape?: \"point\" | \"region\" | \"line\" | \"path\" | \"polygon\"; x?: number; y?: number; w?: number | null; h?: number | null; points?: number[][]; kind: \"hint\" | \"question\" | \"defect\"; body: string; basis?: string | null; finding?: \"deviation\" | \"undecidable\" | \"met\" | \"not_read\" | null; link?: string | null; subject?: string | null; elements?: string[] })[] | null; document?: string; open?: boolean }): Promise<Result>;\n  canvas__marks(args?: { document?: string }): Promise<Result>;\n  canvas__point(args: { page: number; x: number; y: number; label?: string; document?: string }): Promise<Result>;\n  canvas__reply(args: { annotation: string; body: string; document?: string }): Promise<Result>;\n  canvas__room(args?: { document?: string }): Promise<Result>;\n  canvas__update(args: { annotation: string; note: string; status?: string; assignee?: string; due_on?: string; kind?: string; body?: string; document?: string }): Promise<Result>;\n  create_task(args: { kind: string; goal: string; due?: string; cadence?: string }): Promise<Result>;\n  drawing_measure(args: { operation: string; document?: string; page?: number; region?: number[] | null; query?: string; kind?: \"dimension\" | \"level_mark\" | \"opening_size\" | \"scale_note\" | \"room_stamp\" | \"other\" | null; limit?: number; from?: number[] | null; to?: number[] | null; between?: number[] | null; points?: number[][]; what?: string | null; snap?: boolean; threshold_min?: number | null; threshold_max?: number | null }): Promise<Result>;\n  dxf_measure(args: { operation: string; document?: string; parcel?: string; parcels?: string[]; between?: string[]; setback_m?: number | null; setbacks?: Record<string, unknown>; coverage_limit?: number | null; density_limit?: number | null; query?: string; building_layers?: string[]; limit?: number }): Promise<Result>;\n  file_draft(args: { path: string; title?: string | null; folder?: string | null; file_as?: \"new_revision\" | \"separate_file\" | null; change_note?: string | null }): Promise<Result>;\n  ifc_measure(args: { operation: string; global_id?: string | string[]; other_global_id?: string | string[]; relation?: string | null; measure?: string | null; mode?: \"min\" | \"centroid\" | \"horizontal\" | \"vertical\" | \"highlight\" | \"only\" | null; ifc_type?: string; name_contains?: string; storey?: string; kind?: string | null; room_kind?: \"habitable_room\" | \"ancillary_room\" | \"circulation\" | null; model_name?: string; limit?: number; angle_deg?: number | null; swivel_deg?: number | null; when?: string }): Promise<Result>;\n  ifc_query(args?: { operation?: string; filters?: string; metric?: string; quantity?: string; group_by?: string; global_id?: string; ifc_type?: string; model_name?: string; compare_with?: string; building_class?: number; main_use?: string; limit?: number }): Promise<Result>;\n  knowledge_search(args: { query: string; doc_class?: string | null; title_contains?: string | null; group_by?: \"document\" | null; document_type?: string | null; refers_to?: string | null; conclusion?: string; path?: string | null }): Promise<Result>;\n  law_lookup(args: { question: string; conclusion?: string; jurisdiction?: string; instrument?: string; application?: string; as_of?: string }): Promise<Result>;\n  list_files(args?: { folder?: string | null; name_contains?: string | null; doc_class?: string | null; added_since?: string | null; shelf?: string | null; sort?: string | null; offset?: number | string | null; limit?: number | string | null; topic?: string | null; revisions_of?: string | null; compare_to?: string | null }): Promise<Result>;\n  look(args?: { document?: string; page?: number; region?: number[] | null; question?: string }): Promise<Result>;\n  present_draft(args: { path: string; title?: string | null }): Promise<Result>;\n  project_lookup(args: { action: \"search\" | \"find\" | \"brief\"; query?: string; scope?: \"similar\" | \"closed\" | \"all\" | \"named\"; project_ids?: string[] | null; document_types?: string[] | null; disciplines?: (\"Standsicherheit\" | \"Brandschutz\" | \"Hygiene/Gesundheit/Umweltschutz\" | \"Nutzungssicherheit/Barrierefreiheit\" | \"Schallschutz\" | \"Energieeinsparung/Wärmeschutz\")[] | null; period_from?: string; period_to?: string; offset?: number; project_id?: string; open_folders_only?: boolean; project_facts?: string[] | null }): Promise<Result>;\n  propose_file_change(args: { operation: string; document?: string; target_folder?: string; new_name?: string; member?: string; reason?: string }): Promise<Result>;\n  remember(args: { kind: \"decision\" | \"constraint\" | \"open_question\" | \"derived_fact\" | \"preference\" | \"profile\"; content?: string; confidence?: \"low\" | \"medium\" | \"high\"; scope?: \"project\" | \"organization\" | \"personal\"; supersedes?: string; topic?: string }): Promise<Result>;\n  show_view(args: { title: string; html: string; path?: string | null }): Promise<Result>;\n  surface_documents(args?: { query?: string; filename?: string | null; title?: string | null; mode?: string | null; shelf?: string | null }): Promise<Result>;\n  view_guide(args?: { form?: \"chart\" | \"drawing\" | \"control\" | \"3d\" | null }): Promise<Result>;\n  web_search_tool(args: { question: string }): Promise<Result>;\n  workspace__call(args: { name: string; input?: Record<string, unknown> | null }): Promise<Result>;\n  workspace__describe(args: { name: string }): Promise<Result>;\n  workspace__search(args: { query: string; domain?: string; limit?: number }): Promise<Result>;\n};\n```",
     "schema": {
       "properties": {
         "code": {
@@ -13435,7 +13593,7 @@
     }
   },
   "tool:chat:list_files": {
-    "description": "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. Deterministic, paged, not capped by the prompt inventory. It says which files exist, not what they say: reading or searching the documents does.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base (base, the platform OIB corpus, is listed only when asked). `offset=` the next page, as the result says.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
+    "description": "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. Deterministic, paged, not capped by the prompt inventory. It says which files exist, not what they say: reading or searching the documents does.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base | personal (base, the platform OIB corpus, and personal are listed only when asked). `offset=` the next page, as the result says.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
     "schema": {
       "properties": {
         "added_since": {
@@ -13570,23 +13728,12 @@
     }
   },
   "tool:chat:look": {
-    "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` only that box, sharper. `document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels. `image_index` shows the embedded image a hit's `Image:` line names, at its own resolution; a hit's `Region:` line gives the numbers for the place it sits. Where something lies on a sheet is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop as short lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a look. A look's result carries its `[N]` to cite. A look that finds nothing is reported as absence in the prose, not shown as a card. At most 6 looks per turn, at most 2 of them whole pages; every result says how many are left. Fails open with a sentence saying why.",
+    "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` only that box, sharper. `document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels. A hit's `Region:` line gives the numbers for the place it sits. Where something lies on a sheet is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop as short lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a look. A look's result carries its `[N]` to cite. A look that finds nothing is reported as absence in the prose, not shown as a card. At most 6 looks per turn, at most 2 of them whole pages; every result says how many are left. Fails open with a sentence saying why.",
     "schema": {
       "properties": {
         "document": {
           "default": "",
           "type": "string"
-        },
-        "image_index": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         },
         "page": {
           "default": 1,
@@ -14224,7 +14371,7 @@
     }
   },
   "tool:intake:knowledge_search": {
-    "description": "Searches the ingested knowledge base (the office's files and the OIB corpus) and returns quotable passages, each with a Citation key: the evidence tool. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (an indexed name from the inventory or the user; never invent one), `folder=` (a path as the inventory prints it after 'Ordner:'; includes everything filed beneath it; never invent one), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, office or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns EVERY passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one document opens it, and what is left to open is a Punkt by number.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 excerpts by default (platform-configurable up to 50; the result header counts them), spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
+    "description": "Searches the ingested knowledge base (the office's files and the OIB corpus) and returns quotable passages, each with a Citation key: the evidence tool. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (an indexed name from the inventory or the user; never invent one), `folder=` (a path as the inventory prints it after 'Ordner:'; includes everything filed beneath it; never invent one), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, office, personal or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns EVERY passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one document opens it, and what is left to open is a Punkt by number.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 excerpts by default (platform-configurable up to 50; the result header counts them), spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -14376,7 +14523,7 @@
     }
   },
   "tool:intake:list_files": {
-    "description": "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. Deterministic, paged, not capped by the prompt inventory. It says which files exist, not what they say: reading or searching the documents does.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base (base, the platform OIB corpus, is listed only when asked). `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
+    "description": "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. Deterministic, paged, not capped by the prompt inventory. It says which files exist, not what they say: reading or searching the documents does.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base | personal (base, the platform OIB corpus, and personal are listed only when asked). `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
     "schema": {
       "properties": {
         "added_since": {

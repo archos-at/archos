@@ -20,15 +20,15 @@ batch              bff/documents/document-versions.integration.spec.ts
 batch              bff/documents/list-page.integration.spec.ts
 batch              bff/documents/quarantine-listing.integration.spec.ts
 batch              bff/documents/visibility.integration.spec.ts
-batch              bff/documents/local-work-ownership.integration.spec.ts
-batch              bff/documents/dispatch-failure-race.integration.spec.ts
 batch              bff/upload-batches/upload-batches.integration.spec.ts
+batch              bff/documents/repository/reconcile.integration.spec.ts
+batch              bff/files/declaration.integration.spec.ts
+batch              bff/budgets/usage-once-per-generation.integration.spec.ts
 batch              bff/authz/folder-access.integration.spec.ts
 batch              bff/projects/collection-placement.integration.spec.ts
 batch              bff/projects/folder-visibility.integration.spec.ts
 batch              bff/documents/shelf-folders.integration.spec.ts
 batch              bff/documents/name-per-folder.integration.spec.ts
-batch              bff/documents/stuck-processing.integration.spec.ts
 batch              bff/documents/retry-policy.integration.spec.ts
 batch              bff/project-profile/profile-bindings.integration.spec.ts
 batch              bff/compliance/legal-hold.integration.spec.ts
@@ -49,6 +49,7 @@ batch              bff/cross-project/decisions-repository.integration.spec.ts
 batch              bff/similar-passages/service.integration.spec.ts
 batch              bff/permits/repository.integration.spec.ts
 batch              bff/drawing-calibrations/repository.integration.spec.ts
+batch              bff/document-rooms/repository.integration.spec.ts
 batch              bff/drawing-symbol-sorting/repository.integration.spec.ts
 batch              bff/sheets/repository.integration.spec.ts
 batch              bff/annotations/repository.integration.spec.ts
@@ -57,7 +58,9 @@ batch              bff/annotations/project-repository.integration.spec.ts
 batch              bff/annotations/site-photo-repository.integration.spec.ts
 batch              bff/annotations/set-aside-repository.integration.spec.ts
 batch              bff/annotations/view-frame.integration.spec.ts
+batch              bff/annotations/narrowing-backfill.integration.spec.ts
 batch              bff/drawing-reviews/repository.integration.spec.ts
+batch              bff/drawing-reviews/revision-changes-repository.integration.spec.ts
 batch              bff/review-meetings/repository.integration.spec.ts
 batch              bff/annotation-photos/repository.integration.spec.ts
 batch              bff/guest-review/guest-api.integration.spec.ts
@@ -69,7 +72,6 @@ batch              bff/project-intake/setup-records.integration.spec.ts
 batch              bff/changes/repository.integration.spec.ts
 batch              bff/push/repository.integration.spec.ts
 batch              bff/agent-asks/repository.integration.spec.ts
-batch              bff/plan-checks/repository.integration.spec.ts
 batch              bff/turns/turn-steps.integration.spec.ts
 batch              bff/residency/processing-policy.integration.spec.ts
 batch              bff/inbox/repository.integration.spec.ts
@@ -136,3 +138,4 @@ not-yet-run        bff/model-config/bootstrap-defaults.integration.spec.ts
 not-yet-run        bff/model-config/platform-defaults.integration.spec.ts
 not-yet-run        bff/model-config/service.integration.spec.ts
 not-yet-run        bff/retrieval-settings/service.integration.spec.ts
+files-adoption     bff/files/adopt-stored.integration.spec.ts

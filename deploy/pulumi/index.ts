@@ -31,12 +31,14 @@ import { installWeb } from "./src/app/web";
 import { installWebMailSecret } from "./src/app/web-mail";
 import { installGotenberg } from "./src/app/gotenberg";
 import { installBrowserRenderer, installBrowserRendererScaling } from "./src/app/browser-renderer";
+import { installFiles } from "./src/app/files";
+import { installFilesBulkPool } from "./src/app/files-bulk";
 import { installCodeRunner, installCodeRunnerScaling } from "./src/app/code-runner";
 import { installPublicSourceFetcher } from "./src/app/public-source-fetcher";
 import { installClamAV } from "./src/app/clamav";
 import { installWorkers, syncBaseCorpusAfterRollout } from "./src/app/workers";
 import { installAgentWorker } from "./src/app/agent-worker";
-import { installIngestWorker, installIngestWorkerHeavy } from "./src/app/ingest-worker";
+import { installFolderCardsWorker } from "./src/app/folder-cards-worker";
 import { installHatchetQueueAuth } from "./src/app/hatchet-queue-auth";
 import { installBffJobs } from "./src/app/bff-jobs";
 import { installBackgroundWorkPostgres } from "./src/data/background-work-pg";
@@ -58,6 +60,7 @@ import { installQdrantDashboard } from "./src/platform/qdrant-dashboard";
 import { installMcpGateway } from "./src/platform/mcp-gateway";
 import { LANGFUSE, QDRANT } from "./src/constants";
 import { CMS, cmsImage } from "./src/config/cms";
+import { filesBulkPool } from "./src/config/files";
 import { installCmsGatewayCredential, installWebCmsSecret } from "./src/platform/cms";
 import { installCmsTier } from "./src/platform/cms-tier";
 
@@ -229,6 +232,17 @@ const frontend = installFrontend(wiring, cfg, secrets, [
   ...afterBackfills,
 ]);
 
+const files = installFiles(wiring, cfg, secrets, [
+  migrations,
+  ...afterBackfills,
+  ...postgres.filesStoreDeps,
+  seaweed.bucketInitJob,
+  dragonfly.service,
+  qdrant.service,
+  api.deployment,
+  frontend.deployment,
+]);
+
 const webCmsSecret = installWebCmsSecret(cfg, provider, cfg.namespace, [ns]);
 const webMailSecret = installWebMailSecret(cfg, provider, cfg.namespace, [ns]);
 const web = installWeb(cfg, provider, namespace, wiring.imagePullSecrets, [
@@ -239,6 +253,10 @@ const web = installWeb(cfg, provider, namespace, wiring.imagePullSecrets, [
 ]);
 
 const keda = cfg.keda.install ? installKeda(provider) : undefined;
+
+if (filesBulkPool(cfg.files)) {
+  installFilesBulkPool(wiring, cfg, secrets, files, keda ? [keda] : []);
+}
 
 if (codeRunner) {
   installCodeRunnerScaling(cfg, provider, namespace, codeRunner, keda ? [keda] : []);
@@ -263,17 +281,7 @@ const agentWorker = installAgentWorker(wiring, cfg, secrets, [
   ...afterBackfills,
 ]);
 
-const ingestWorker = installIngestWorker(wiring, cfg, secrets, [
-  postgres.initJob,
-  postgres.pooler,
-  dragonfly.service,
-  seaweed.bucketInitJob,
-  qdrant.service,
-  ...queueScalerDeps,
-  ...afterBackfills,
-]);
-
-const ingestWorkerHeavy = installIngestWorkerHeavy(wiring, cfg, secrets, [
+const folderCardsWorker = installFolderCardsWorker(wiring, cfg, secrets, [
   postgres.initJob,
   postgres.pooler,
   dragonfly.service,
@@ -299,7 +307,7 @@ if (cfg.auth.knowledgeCarry) {
     publicSourceFetcher.service,
     frontend.deployment,
     bffJobs.deployment,
-    ingestWorker.deployment,
+    folderCardsWorker.deployment,
   ]);
 }
 
@@ -312,9 +320,9 @@ installBackfills(wiring, cfg, secrets, "after-switch", [
   web.deployment,
   publicSourceFetcher.deployment,
   agentWorker.deployment,
-  ingestWorker.deployment,
-  ...(ingestWorkerHeavy ? [ingestWorkerHeavy.deployment] : []),
+  folderCardsWorker.deployment,
   bffJobs.deployment,
+  files.service,
 ]);
 
 if (backendAutoscaled(cfg)) {
@@ -438,7 +446,8 @@ export const deployedImages = {
   cms: cmsImage(cfg.images, cfg.cms.imageOverride),
   "code-runner": cfg.codeRunner.image,
   "browser-renderer": cfg.browserRenderer.image,
+  files: cfg.files.image,
 };
-export const ingestWorkerDeployment = ingestWorker.deployment.metadata.name;
+export const folderCardsWorkerDeployment = folderCardsWorker.deployment.metadata.name;
 export const bffJobsDeployment = bffJobs.deployment.metadata.name;
 export const agentWorkerDeployment = agentWorker.deployment.metadata.name;

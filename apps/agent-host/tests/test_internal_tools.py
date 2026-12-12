@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from pydantic import Field
 
 from agent.common.backend_tools import BACKEND_READ_TOOLS
+from agent.common.backend_tools import writes_refused
 from agent.common.turn_file_kinds import turn_states
 from agent.project_context import RequestContext
 from agent.project_context import get_organization_id_from_context
@@ -294,3 +295,21 @@ def test_it_states_the_file_kinds_the_bff_states_for_the_call(client: TestClient
 
     assert fake_function.states_pdf == [True, False]
     assert turn_states("pdf") is False
+
+
+def test_a_tool_run_through_the_door_may_not_write(
+    client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
+):
+    refused: list[bool] = []
+
+    async def read(value: _SearchInput) -> Any:
+        refused.append(writes_refused())
+        return "gelesen"
+
+    monkeypatch.setattr(fake_function, "ainvoke", read)
+
+    response = _post(client, "knowledge_search", {"arguments": {"query": "Türen"}}, _headers())
+
+    assert response.status_code == 200
+    assert refused == [True]
+    assert writes_refused() is False

@@ -129,6 +129,12 @@ export class FileTooLargeError extends ApiError {
   }
 }
 
+export class EmptyFileError extends ApiError {
+  constructor(filename: string) {
+    super(422, 'FILE_EMPTY', `"${filename}" is empty (0 bytes), so it was not uploaded. Upload it again.`, { filename })
+  }
+}
+
 export class InsufficientStorageError extends ApiError {
   constructor(
     message = 'Storage quota exceeded',
@@ -162,5 +168,23 @@ export class UpstreamError extends ApiError {
 export class ServiceUnavailableError extends ApiError {
   constructor(message = 'Service unavailable', details?: unknown) {
     super(503, 'SERVICE_UNAVAILABLE', message, details)
+  }
+}
+
+export class FilesUnavailableError extends ApiError {
+  constructor() {
+    super(503, 'FILES_UNAVAILABLE', 'The file service could not answer right now. Try again shortly.', { reason: 'files-unavailable' })
+  }
+}
+
+export class FilesUnreachableError extends ApiError {
+  constructor() {
+    super(503, 'FILES_UNREACHABLE', 'The file service is not reachable right now. Try again shortly.', { reason: 'files-unreachable' })
+  }
+}
+
+export class FileMissingError extends ApiError {
+  constructor() {
+    super(410, 'FILE_MISSING', 'The file of this document is missing from storage. Upload it again.', { reason: 'file-missing' })
   }
 }

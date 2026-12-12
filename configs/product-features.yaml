@@ -141,7 +141,7 @@ features:
         where: {source: [web], shelf: [project, null]}
     visits: ['/app/projects/[id]/files', '/app/projects/[id]/settings/documents', '/app/uploads/[id]']
     agent_tools: [list_files, read_file, grep, glob, ls, read_document, look]
-    clicks: [files-select, files-selection-delete, files-selection-copy, files-duplicate, files-copy-to, files-copy-shelf, files-picker-new-folder, files-picker-new-folder-create, project-upload-trigger, folder-upload-confirm, files-tree-column, files-tree-open, files-tree-expand]
+    clicks: [files-select, files-selection-delete, files-selection-copy, files-duplicate, files-copy-to, files-copy-shelf, files-picker-new-folder, files-picker-new-folder-create, project-upload-trigger, folder-upload-confirm, files-tree-column, files-tree-open, files-tree-expand, files-toggle-expanded, uploads-cancel-all, uploads-retry-all, uploads-dismiss-all, uploads-row-retry, uploads-row-stop, uploads-row-cancel, uploads-row-dismiss, uploads-row-open]
   - id: docs.office_shelf
     capability: Documents and the Ablage
     label: Bürobibliothek
@@ -163,6 +163,14 @@ features:
       - event: document_opened
       - event: document_downloaded
         where: {access: [open]}
+    clicks: [document-view-back, document-view-ask, document-view-details-toggle, document-view-expand, document-view-status-details, document-download, document-read-again]
+  - id: docs.ask_on_plan
+    capability: Documents and the Ablage
+    label: Auf dem Plan fragen
+    uses:
+      - event: document_frame_drawn
+        where: {outcome: [asked]}
+    clicks: [plan-frame-ask, plan-tool-ask, composer-frame-clear, answer-place-letter, plan-answer-letter]
   - id: docs.annotations
     capability: Documents and the Ablage
     label: Anmerkungen und offene Punkte
@@ -171,36 +179,40 @@ features:
       - event: annotation_closed
       - event: annotation_reopened
       - event: annotation_carried
+      - event: annotation_carry_undone
       - event: report_exported
         where: {kind: [annotations, open_points]}
     visits: ['/app/projects/[id]/files/open-points']
     agent_tools: [canvas__mark, canvas__marks]
-    clicks: [inline-annotate, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, review-photo-add, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
+    clicks: [inline-annotate, plan-frame-annotate, answer-as-annotation, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, document-view-invite, document-view-meeting, document-view-minutes, review-photo-add, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
   - id: docs.review_meetings
     capability: Documents and the Ablage
     label: Review meetings and minutes
     visits: ['/app/minutes/[documentId]']
     clicks: [meeting-step-previous, meeting-step-next, meeting-next-sheet, meeting-create-minutes, meeting-people-open, meeting-person-present, meeting-end, meeting-record-assignee, meeting-record-assignee-pick, meeting-record-due, meeting-record-close, meeting-record-submit, start-meeting-sheet, start-meeting-present, start-meeting-cancel, start-meeting-submit, minutes-back, minutes-bcf-download, minutes-print, minutes-print-view, minutes-copy-office, minutes-copy-external, minutes-contents-toggle, minutes-output-pick, minutes-distribution-person, minutes-send, minutes-save]
-  - id: docs.plan_checks
-    capability: Documents and the Ablage
-    label: Plan checks
-    visits: ['/app/projects/[id]/checks/[checkId]']
-    clicks: [files-selection-compare, review-plan-check, plan-check-review, plan-check-start, plan-check-edit, plan-check-save, plan-check-discard, plan-check-open, plan-check-card-open, plan-check-finding-open, plan-check-finding-take, plan-check-finding-set-aside, plan-check-finding-set-aside-intended, plan-check-finding-set-aside-agreed_with_client, plan-check-finding-set-aside-not_relevant, plan-check-finding-set-aside-undo, not-raised-earlier-show, plan-check-cover-sheet, plan-check-cancel]
   - id: docs.measure
     capability: Documents and the Ablage
     label: Pläne kalibrieren und messen
     uses:
       - event: drawing_calibration_set
       - event: drawing_calibration_withdrawn
+      - event: document_rooms_read
+      - event: document_room_opened
+      - event: document_room_corrected
+      - event: report_exported
+        where: {kind: [room_list]}
     agent_tools: [drawing_measure]
-    clicks: [drawing-measure-open, drawing-room-open, drawing-count-open, review-detect-rooms, measure-detect-rooms, detected-rooms-keep, detected-rooms-export, review-room-keep, review-room-ask, review-count-area, review-count-whole, review-count-cancel-area, review-count-keep, review-count-unsure-keep, review-count-unsure-remove, review-count-kind, review-count-kinds-more, review-layer-rooms, review-more-rooms, review-tool-measure]
+    clicks: [plan-room-corner, plan-room-undo, plan-room-how-measured, plan-room-check-scale, plan-room-all, rooms-details-toggle, rooms-details-retry, rooms-table-row, rooms-table-export, rooms-table-more, drawing-measure-open, drawing-room-open, measure-as-note, measure-discard, measure-finish-touch, review-detect-rooms, measure-detect-rooms, detected-rooms-keep, detected-rooms-export, review-room-keep, review-room-ask, review-count-area, review-count-whole, review-count-cancel-area, review-count-keep, review-count-unsure-keep, review-count-unsure-remove, review-count-kind, review-count-kinds-more, review-layer-rooms, review-more-rooms, review-tool-measure, not-raised-earlier-show]
   - id: docs.versions
     capability: Documents and the Ablage
     label: Fassungen vergleichen und freigeben
     uses:
       - event: document_release_changed
       - event: revision_compared
-    clicks: [revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-compare-changes-fold, revision-compare-changes-unfold, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send, review-revisions-open, review-revision-open, review-revision-back, review-revision-compare, review-revision-swipe, review-compare-older, review-compare-other, review-compare-list, review-carried-toggle, review-carried-retry]
+      - event: document_revision_linked
+      - event: revision_change_opened
+      - event: revision_change_annotated
+    clicks: [document-index-chip-changes, document-index-chip-newer, document-change-mark, document-change-row, document-changes-row-open, document-change-resolve, document-change-ask, document-change-annotate, document-change-align-open, document-change-undo-carry, revision-link-question-yes, revision-link-question-no, revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-compare-changes-fold, revision-compare-changes-unfold, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send, review-revisions-open, review-revision-open, review-revision-back, review-revision-compare, review-revision-swipe, review-compare-older, review-carried-toggle, review-carried-retry]
   - id: docs.search
     capability: Documents and the Ablage
     label: Suchen
@@ -281,27 +293,28 @@ features:
     uses:
       - event: ifc_model_opened
     visits: ['/app/projects/[id]/model']
+    clicks: [model-card-open, model-measure, model-section, model-element-properties, model-details-structure, model-capture, model-copy-link]
   - id: model.tables
     capability: The building model
     label: Raumbuch und Mengen
     uses:
       - event: report_exported
         where: {kind: [room_schedule]}
-    clicks: [model-schedule-export]
+    clicks: [model-schedule-export, model-details-tables]
   - id: model.check
     capability: The building model
     label: Modell prüfen
     uses:
       - event: model_check_run
       - event: model_check_exported
-    clicks: [model-check-run, model-check-export-bcf, bim-confirm-save]
+    clicks: [model-check-run, model-check-export-bcf, bim-confirm-save, model-details-check]
   - id: model.marks
     capability: The building model
     label: Annotations on the model
     uses:
       - event: annotations_bcf_exported
       - event: annotations_bcf_imported
-    clicks: [model-mark-start, model-mark-jump, model-marks-bcf-export, model-marks-bcf-import, bcf-file-import, bcf-file-download]
+    clicks: [model-annotate, model-element-annotate, model-details-marks, model-mark-start, model-mark-jump, model-marks-bcf-export, model-marks-bcf-import, bcf-file-import, bcf-file-download]
   - id: model.in_chat
     capability: The building model
     label: Modell im Chat
@@ -469,6 +482,8 @@ not_a_use:
     - {event: push_notification_sent, reason: the system sending}
     - {event: annotation_due_reminders_sent, reason: the system sending}
     - {event: job_run_started, reason: the system starting a scheduled run; its finish is counted}
+    - {event: annotations_migrated, reason: the one-time backfill of ADR-0218 reporting its counts}
+    - {event: document_revision_likely, reason: the system guessing a predecessor; the link a person makes is counted}
     - {event: inbound_mail_refused, reason: delivery failure}
     - {event: inbound_mail_dropped, reason: delivery failure}
     - {event: inbound_mail_expired, reason: delivery housekeeping}
@@ -477,6 +492,7 @@ not_a_use:
     - {event: inbound_mail_sender_filed, reason: the system filing by a sender rule}
     - {event: answer_failed, reason: failure}
     - {event: document_preview_failed, reason: failure}
+    - {event: document_page_painted, reason: the system drawing a page; how fast, not a use}
     - {event: ifc_model_load_failed, reason: failure}
     - {event: ifc_model_load_stopped, reason: failure}
     - {event: usage_notice_shown, reason: exposure, not action}

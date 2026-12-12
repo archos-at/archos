@@ -46,9 +46,17 @@ export interface Postgres {
   filerStoreDeps: pulumi.Resource[];
   langfuseDsn?: pulumi.Output<string>;
   langfuseStoreDeps: pulumi.Resource[];
+  filesDsn: pulumi.Output<string>;
+  filesStoreDeps: pulumi.Resource[];
 }
 
 export const CLUSTER_NAME = objectName("pgCluster");
+
+export const FILES_DB = "files";
+
+export const FILES_ROLE = "files";
+
+export const FILES_RUNTIME_ROLE = "files_rw";
 
 export const CNPG_CHART_VERSION = "0.29.2";
 
@@ -189,6 +197,26 @@ export function installPostgres(
       )
     : undefined;
 
+  const filesCredentials = new k8s.core.v1.Secret(
+    "pg-files-credentials",
+    {
+      metadata: { name: `${CLUSTER_NAME}-files-credentials`, namespace },
+      type: "kubernetes.io/basic-auth",
+      stringData: { username: FILES_ROLE, password: cfg.postgres.filesPassword },
+    },
+    { provider },
+  );
+
+  const filesRuntimeCredentials = new k8s.core.v1.Secret(
+    "pg-files-runtime-credentials",
+    {
+      metadata: { name: `${CLUSTER_NAME}-files-runtime-credentials`, namespace },
+      type: "kubernetes.io/basic-auth",
+      stringData: { username: FILES_RUNTIME_ROLE, password: cfg.postgres.filesRuntimePassword },
+    },
+    { provider },
+  );
+
   const backupSecretName = objectName("pgBackupSecret"); // pragma: allowlist secret
   const backupSecret = cfg.postgres.backups.enabled
     ? installBackupSecret("pg-backup-s3", backupSecretName, namespace, provider, {
@@ -227,6 +255,8 @@ export function installPostgres(
           ...(langfuseCredentials
             ? [{ name: LANGFUSE.databaseUser, passwordSecret: langfuseCredentials.metadata.apply((m) => m!.name!) }]
             : []),
+          { name: FILES_ROLE, passwordSecret: filesCredentials.metadata.apply((m) => m!.name!) },
+          { name: FILES_RUNTIME_ROLE, passwordSecret: filesRuntimeCredentials.metadata.apply((m) => m!.name!) },
         ],
         enableSuperuserAccess: true,
         backups: cfg.postgres.backups,
@@ -332,6 +362,23 @@ export function installPostgres(
         { provider, dependsOn: [cluster], protect: cfg.protectDataResources },
       )
     : undefined;
+
+  const filesDatabase = new k8s.apiextensions.CustomResource(
+    "pg-files-db",
+    {
+      apiVersion: "postgresql.cnpg.io/v1",
+      kind: "Database",
+      metadata: { name: FILES_DB, namespace, labels: commonLabels("postgres") },
+      spec: {
+        cluster: { name: CLUSTER_NAME },
+        name: FILES_DB,
+        owner: FILES_ROLE,
+        ensure: "present",
+        databaseReclaimPolicy: "retain",
+      },
+    },
+    { provider, dependsOn: [cluster], protect: cfg.protectDataResources },
+  );
 
   const appUser = encodeURIComponent(cfg.postgres.appUser);
   const dsn = (opts: PgDsnOptions): pulumi.Output<string> => {
@@ -476,6 +523,8 @@ export function installPostgres(
     dsn,
     filerStoreDeps,
     langfuseStoreDeps,
+    filesDsn: dsn({ db: FILES_DB, via: "direct", as: { user: FILES_ROLE, password: cfg.postgres.filesPassword } }),
+    filesStoreDeps: [filesDatabase],
     langfuseDsn: cfg.langfuse.enabled
       ? dsn({
           db: LANGFUSE.database,

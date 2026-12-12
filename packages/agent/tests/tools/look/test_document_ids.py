@@ -5,11 +5,16 @@ from typing import Any
 import knowledge_layer.view_image as view
 import pytest
 from agent_testing import look
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import JPEG
+from agent_testing.file_service import ORGANISATION
+from agent_testing.file_service import stand_in_file_service
 from agent_testing.look import _pdf
 
 from agent.common import bff_http
 from agent.common.source_kinds import Shelf
 from agent.common.stored_file import AmbiguousDocumentName
+from agent.common.stored_file import StoredFile
 from agent.knowledge import AvailableDocument
 from agent.knowledge.inventory import set_turn_documents
 from agent.tools.look import resolve
@@ -41,15 +46,15 @@ def two_plans():
 def located(monkeypatch) -> list[dict[str, Any]]:
     asked: list[dict[str, Any]] = []
 
-    async def locate(collection, file_name, organization_id=None, image_index=None, document_id=None):
+    async def locate(collection, file_name, organization_id=None, document_id=None):
         asked.append({"collection": collection, "file_name": file_name, "document_id": document_id})
-        return view.StorageLocation("key", None, document_id=document_id)
+        return StoredFile(ORGANISATION, FILE_ID, {"documentId": document_id})
 
     monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
     monkeypatch.setenv("VLM_API_KEY", "sk-test")
-    monkeypatch.setattr(view, "_find_pdf", lambda _name: None)
-    monkeypatch.setattr(view, "_resolve_storage_location", locate)
-    monkeypatch.setattr(view, "_fetch_seaweed_bytes", lambda *_: _pdf())
+    monkeypatch.setattr(view, "_corpus_file", lambda _name: None)
+    monkeypatch.setattr(view, "locate", locate)
+    stand_in_file_service(monkeypatch).hold(data=_pdf(), pictures={1: JPEG, 2: JPEG})
     monkeypatch.setattr(view, "turn_sees", _sees)
     return asked
 
@@ -129,28 +134,30 @@ class TestTheStoredFileIsAskedForById:
 
         def get_json(path: str, **kwargs: Any) -> dict[str, Any]:
             asked.append(kwargs["query"])
-            return {"storageKey": "k", "documentId": DRAFT}
+            return {"fileId": FILE_ID, "documentId": DRAFT}
 
         monkeypatch.setenv("INTERNAL_API_TOKEN", "token")
         monkeypatch.setattr(view.bff_http, "get_json", get_json)
 
-        location = await view._resolve_storage_location("proj_1", "Plan.pdf", document_id=DRAFT)
+        stored = await view.locate("proj_1", "Plan.pdf", ORGANISATION, document_id=DRAFT)
 
-        assert location is not None and location.document_id == DRAFT
-        assert asked == [{"collection": "proj_1", "filename": "Plan.pdf", "documentId": DRAFT}]
+        assert stored is not None and (stored.file_id, stored.document_id) == (FILE_ID, DRAFT)
+        assert asked == [
+            {"collection": "proj_1", "filename": "Plan.pdf", "documentId": DRAFT, "organizationId": ORGANISATION}
+        ]
 
     async def test_a_name_the_bff_finds_twice_is_raised_never_answered_with_the_newest(self, monkeypatch) -> None:
         monkeypatch.setenv("INTERNAL_API_TOKEN", "token")
         monkeypatch.setattr(view.bff_http, "get_json", _refused_as_ambiguous)
 
         with pytest.raises(AmbiguousDocumentName):
-            await view._resolve_storage_location("proj_1", "Plan.pdf")
+            await view.locate("proj_1", "Plan.pdf")
 
     async def test_the_look_asks_the_person_which_one_is_meant(self, monkeypatch) -> None:
         monkeypatch.setenv("INTERNAL_API_TOKEN", "token")
         monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
         monkeypatch.setenv("VLM_API_KEY", "sk-test")
-        monkeypatch.setattr(view, "_find_pdf", lambda _name: None)
+        monkeypatch.setattr(view, "_corpus_file", lambda _name: None)
         monkeypatch.setattr(view, "_may_read", lambda _collection: True)
         monkeypatch.setattr(view.bff_http, "get_json", _refused_as_ambiguous)
 
@@ -161,16 +168,16 @@ class TestTheStoredFileIsAskedForById:
     async def test_a_stored_document_never_renders_the_base_corpus_file_of_its_name(self, monkeypatch) -> None:
         asked: list[str | None] = []
 
-        async def locate(collection, file_name, organization_id=None, image_index=None, document_id=None):
+        async def locate(collection, file_name, organization_id=None, document_id=None):
             asked.append(document_id)
-            return view.StorageLocation("key", None)
+            return StoredFile(ORGANISATION, FILE_ID)
 
         monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
         monkeypatch.setenv("VLM_API_KEY", "sk-test")
         monkeypatch.setattr(view, "_may_read", lambda _collection: True)
-        monkeypatch.setattr(view, "_find_pdf", lambda _name: "/corpus/OIB-RL2.pdf")
-        monkeypatch.setattr(view, "_resolve_storage_location", locate)
-        monkeypatch.setattr(view, "_fetch_seaweed_bytes", lambda *_: _pdf())
+        monkeypatch.setattr(view, "_corpus_file", lambda _name: StoredFile("platform", "a-base-corpus-file"))
+        monkeypatch.setattr(view, "locate", locate)
+        stand_in_file_service(monkeypatch).hold(data=_pdf(), pictures={1: JPEG, 2: JPEG})
 
         result = await view.render_view("OIB-RL2.pdf", 1, "proj_1", document_id=DRAFT)
 

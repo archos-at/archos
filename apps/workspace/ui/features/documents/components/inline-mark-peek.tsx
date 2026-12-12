@@ -1,14 +1,13 @@
 'use client'
 
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { ScanEye } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentReview } from '../hooks/use-document-review'
+import { markWordKey } from '../lib/mark-word'
 import { MarkBody } from './review/mark-body'
 import { markInk } from './review/review-page-layer'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -19,15 +18,7 @@ const CLOSE_DELAY_MS = 220
 
 export const HOVER_QUERY = '(hover: hover) and (pointer: fine)'
 
-export function InlineMarkPeek({
-  page,
-  review,
-  onOpenMark,
-}: {
-  page: number
-  review: DocumentReview
-  onOpenMark: (annotationId: string) => void
-}): JSX.Element | null {
+export function InlineMarkPeek({ page, review }: { page: number; review: DocumentReview }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const canHover = useMediaQuery(HOVER_QUERY)
   const [shownId, setShownId] = useState<string | null>(null)
@@ -49,7 +40,8 @@ export function InlineMarkPeek({
   }, [hovered, canHover])
 
   const mark = review.annotations.find(
-    (annotation) => annotation.id === shownId && annotation.page === page && annotation.onCurrentRevision
+    (annotation) =>
+      annotation.id === shownId && annotation.id !== review.selectedId && annotation.page === page && annotation.onCurrentRevision
   )
   if (!canHover || !mark) return null
   const author = isAgentKind(mark.authorKind) ? PRODUCT_NAME : mark.createdByName
@@ -91,26 +83,12 @@ export function InlineMarkPeek({
               <MarkBody text={mark.body} mentions={mark.mentions} viewerId={review.me} clamped />
             </p>
             <p className="text-muted-foreground mt-1 truncate text-xs">
-              {[t(`annotations.kinds.${mark.kind}`), author, mark.replies.length > 0 ? t('annotations.replies', { count: mark.replies.length }) : null]
+              {[t(markWordKey(mark)), author, mark.replies.length > 0 ? t('annotations.replies', { count: mark.replies.length }) : null]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
           </div>
         </div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="mt-3 h-8 w-full gap-1.5"
-          data-testid="inline-mark-peek-open"
-          onClick={() => {
-            setShownId(null)
-            onOpenMark(mark.id)
-          }}
-        >
-          <ScanEye className="size-3.5" aria-hidden />
-          {t('annotations.openInReview')}
-        </Button>
       </PopoverContent>
     </Popover>
   )

@@ -27,6 +27,12 @@ export interface ComparisonAnswer {
   placed: { page: number; x: number; y: number; w: number; h: number } | null
 }
 
+export interface ComparisonDeclared {
+  box: { x: number; y: number; w: number; h: number }
+  index: { before: string | null; after: string | null } | null
+  lines: string[]
+}
+
 /** A page of a newer revision laid on the revision it replaces (ADR-0215). */
 export const revisionComparisons = pgTable(
   'revision_comparisons',
@@ -39,6 +45,7 @@ export const revisionComparisons = pgTable(
     olderVersionId: uuid('older_version_id'),
     revisionNumber: integer('revision_number'),
     page: integer('page').notNull(),
+    olderPage: integer('older_page'),
     state: text('state').$type<ComparisonState>().notNull().default('pending'),
     reasons: jsonb('reasons').$type<ComparisonReason[]>().notNull().default([]),
     alignedBy: text('aligned_by').$type<AlignedBy>(),
@@ -55,6 +62,7 @@ export const revisionComparisons = pgTable(
     differences: integer('differences').notNull().default(0),
     leftOut: integer('left_out').notNull().default(0),
     answers: jsonb('answers').$type<ComparisonAnswer[]>().notNull().default([]),
+    declared: jsonb('declared').$type<ComparisonDeclared>(),
     comparedAt: timestamp('compared_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -83,6 +91,7 @@ export const revisionComparisons = pgTable(
     tenantKey: unique('revision_comparisons_tenant_key').on(table.id, table.organizationId),
     stateKnown: check('revision_comparisons_state_known', sql`${table.state} IN ('pending', 'aligned', 'failed')`),
     pagePositive: check('revision_comparisons_page_positive', sql`${table.page} >= 1`),
+    olderPagePositive: check('revision_comparisons_older_page_positive', sql`${table.olderPage} IS NULL OR ${table.olderPage} >= 1`),
     alignedHow: check(
       'revision_comparisons_aligned_how',
       sql`${table.state} <> 'aligned' OR (${table.alignedBy} IS NOT NULL AND ${table.matrix} IS NOT NULL)`

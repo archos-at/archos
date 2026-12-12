@@ -35,7 +35,7 @@ function warnDisabledOnce(reason: string): void {
   disabledWarningLogged = true
   console.error(
     `[signed-image-url] Document image optimization is DISABLED: ${reason}. ` +
-      `Images fall back to presigned object-store URLs and next/image will not resize them.`,
+      `Document thumbnails are not shown, and an image preview uses the file service's link, which next/image does not resize.`,
   )
 }
 

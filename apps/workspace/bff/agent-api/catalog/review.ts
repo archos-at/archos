@@ -19,7 +19,6 @@ import {
 } from '@/lib/documents/lifecycle-types'
 import { revisionCandidatesRequestSchema } from '@/lib/documents/name-probe-types'
 import { revisionCompareBodySchema } from '@/lib/documents/revision-compare-types'
-import { roomScheduleCompareBodySchema } from '@/lib/documents/room-schedule-compare-wire'
 import {
   ANNOTATION_EXPORT_FORMATS,
   ANNOTATION_EXPORT_REVISIONS,
@@ -223,7 +222,9 @@ export const reviewOperations = [
     summary: 'List the annotations on a document',
     description:
       'Every annotation on the document: place, status, assignee, replies, and ' + PRODUCT_NAME + '’s open proposals. ' +
-      'A finding carries `finding` and `alsoIn` (the same finding on other documents).',
+      'A finding carries `finding` and `alsoIn` (the same finding on other documents). ' +
+      'A row of kind `change`, numbered from 1,000,001, is a change a comparison wrote, not an annotation: ' +
+      'it belongs to the change list and never counts as open.',
     method: 'GET',
     path: '/api/documents/[id]/annotations',
     params: documentParams,
@@ -234,7 +235,9 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Place an annotation on a document',
     description:
-      'Sets an annotation (page position or text range) with a kind and a body; returns its number. A check’s result is a ' +
+      'Sets an annotation (page position or text range) with a body; returns its number. It is stored on the revision `versionId` ' +
+      'names (else the current one) and, when a newer revision is current, carried on to it at once; `kind` stays `defect` unless ' +
+      'given. A check’s result is a ' +
       '`finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told. On a model: a point on page 1 and a `viewpoint`; no `camera` frames its `selection`.',
     method: 'POST',
     path: '/api/documents/[id]/annotations',
@@ -277,7 +280,8 @@ export const reviewOperations = [
     summary: 'Change, resolve or reassign an annotation',
     description:
       'Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. ' +
-      '`expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision.',
+      '`expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision, and `undoCarry` takes ' +
+      'back the move a new revision made on arrival.',
     method: 'PATCH',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,
@@ -429,11 +433,10 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Allow, delete or recheck several held documents at once',
     description:
-      'A reviewer decides about up to 50 held documents from quarantine-list in one call: `allow` reads each like any other ' +
-      'upload, `delete` removes each for good, `recheck` screens each again with the rules in force now (a match holds it ' +
-      'again). Every document is checked on its own; the answer is `results`, one `{ id, outcome }` per document, ' +
-      'the outcome one of allowed, rechecking, deleted, changed (someone decided first), not_found, forbidden or failed ' +
-      '(`changed` when someone decided first). The decision cannot be taken back.',
+      'A reviewer decides about up to 50 held documents from quarantine-list: `allow` reads each like any upload, ' +
+      '`delete` removes each for good, `recheck` screens each again with today’s rules (a match holds it again). ' +
+      'Each is checked on its own; `results` holds one `{ id, outcome }` each: allowed, rechecking, deleted, ' +
+      'changed (someone decided first), not_found, forbidden or failed. It cannot be taken back.',
     method: 'POST',
     path: '/api/quarantine/decisions',
     body: quarantineDecisionsSchema,
@@ -456,26 +459,6 @@ export const reviewOperations = [
     body: revisionCompareBodySchema,
     readOnly: true,
     load: () => import('@/app/api/documents/[id]/revision-compare/route'),
-  },
-  {
-    name: 'project-room-schedule-compare',
-    domain: 'review',
-    summary: 'Compare the rooms of floor plans with a room schedule',
-    description:
-      'Reads the room stamps (number, name, printed area, floor finish) of this project\'s PDF plans and the rows of a room schedule ' +
-      '(`scheduleId`: xlsx, csv or a PDF table) and matches them by room number, else by a unique name. Call it to check ' +
-      'plans against a room schedule or area list. Answers matched rooms with a check per column (area within ' +
-      '±0.5 % or ±0.05 m², the larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area ' +
-      '(with `measured`: the detected room\'s area, deciding only at a confirmed scale), ' +
-      'and every page or file not read. Each plan room has its page and box (page shares). Read-only: record ' +
-      'each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. ' +
-      'Document ids: a project document listing.',
-    method: 'POST',
-    path: '/api/projects/[id]/room-schedule-compare',
-    params: projectParams,
-    body: roomScheduleCompareBodySchema,
-    readOnly: true,
-    load: () => import('@/app/api/projects/[id]/room-schedule-compare/route'),
   },
   {
     name: 'document-revision-link-set',

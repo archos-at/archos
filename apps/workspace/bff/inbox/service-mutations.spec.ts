@@ -47,6 +47,7 @@ import {
   markMarksSetReadFor,
   markRead,
   markResourceItemsReadFor,
+  markRevisionReadFor,
   markUnread,
   unarchiveAll,
   unarchiveItem,
@@ -193,6 +194,17 @@ describe('the reader’s own read state and archive', () => {
     expect(repository.markResourceItemsRead).toHaveBeenCalledWith('org_1', 'user_1', 'document', 'doc_1', {
       groupAnchor: 'set:',
       types: [...ALL_TYPES],
+    })
+    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0 })
+  })
+
+  it('reads the rows telling of a new Fassung when the caller opens that document, and none on its Anmerkungen', async () => {
+    vi.mocked(repository.markResourceItemsRead).mockResolvedValue(2)
+    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(0)
+
+    expect(await markRevisionReadFor(session, 'doc_1')).toEqual({ affected: 2, pending: 0 })
+    expect(repository.markResourceItemsRead).toHaveBeenCalledWith('org_1', 'user_1', 'document', 'doc_1', {
+      types: ['document.new_revision', 'document.fire_rating_changed'],
     })
     expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0 })
   })

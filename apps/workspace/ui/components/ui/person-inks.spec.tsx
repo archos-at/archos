@@ -13,7 +13,7 @@ describe('PersonInks', () => {
 
     expect(container.querySelector('style[data-person-inks]')?.textContent).toContain('--ink-of-user_5f_bert:var(--person-ink-4)')
     expect(knownInk('user_anna')).toBe(1)
-    expect(avatarHue('user_bert')).toBe(56)
+    expect(avatarHue('user_bert')).toBe(345)
   })
 })
 

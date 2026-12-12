@@ -229,9 +229,9 @@ describe('a focus ring is for the keyboard', () => {
     expect(rings.map((rule) => layered.has(rule))).toEqual([false])
   })
 
-  it('draws no frame around an overlay panel that holds the focus itself, nor inside a cmdk field', () => {
+  it('draws no frame around an overlay panel that holds the focus itself, a panel focused as it opens, nor inside a cmdk field', () => {
     const frames = rulesWithSelectors(globals, [
-      ":is([role='dialog'], [role='alertdialog']):focus-visible",
+      ":is([role='dialog'], [role='alertdialog'], [data-focus-start]):focus-visible",
       '[cmdk-input]:focus-visible',
     ])
     expect(frames.flatMap((rule) => declarationValues(rule, 'outline'))).toEqual(['none'])

@@ -11,7 +11,7 @@ let observedScope: unknown
 const IMAGE_DOCUMENT = makeDocument({
   id: 'doc-1',
   organizationId: 'org-from-signature',
-  storageKey: 'org/proj/doc-1/plan.png',
+  fileId: '00000000-0000-4000-8000-0000000000f1',
   contentType: 'image/png',
   filename: 'plan.png',
 })
@@ -50,26 +50,9 @@ vi.mock('@/lib/annotations/repository', () => ({ tallyLiveMarks: vi.fn(async () 
 vi.mock('@/lib/collaboration/cleanup', () => ({ purgeResourceCollaboration: vi.fn() }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
-vi.mock('./lifecycle', () => ({
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
-  recordUploadedVersion: vi.fn().mockResolvedValue(null),
-}))
-vi.mock('./version-repository', () => ({
-  listDocumentVersionObjects: vi.fn().mockResolvedValue([]),
-}))
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
-vi.mock('@aws-sdk/s3-request-presigner', () => ({ getSignedUrl: vi.fn() }))
-vi.mock('@/lib/documents/vlm-capability', () => ({ isVlmConfigured: vi.fn() }))
-vi.mock('./reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
-vi.mock('@/lib/upload-batches/settle', () => ({ onDocumentsSettled: vi.fn() }))
-vi.mock('@/lib/project-profile/prompt-view', () => ({ invalidateProjectPromptViewCache: vi.fn() }))
-
-vi.mock('@/lib/s3', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/s3')>()),
-  s3Client: { send: vi.fn().mockResolvedValue({ ContentLength: 48211, Body: { transformToWebStream: () => new ReadableStream() } }) },
-  signingS3Client: { send: vi.fn() },
-  bucketAdminS3Client: { send: vi.fn() },
-  bucketName: 'test-bucket',
+vi.mock('@/lib/files/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/files/client')>()),
+  files: { bytes: vi.fn(async () => new Response('png!', { headers: { 'content-length': '4' } })) },
 }))
 
 vi.mock('@/lib/images/signed-image-url', () => ({

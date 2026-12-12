@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { I18nProvider } from '@/i18n'
@@ -155,5 +155,60 @@ describe('ComposerSubjectBar identity recovery', () => {
 
     await waitFor(() => expect(onResolved).toHaveBeenCalled())
     expect(onResolved.mock.calls[0][0].shelf).toBeUndefined()
+  })
+})
+
+describe('ComposerSubjectBar on one line', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => null }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  test('links a project file to the Ablage', async () => {
+    renderBar({ resourceType: 'document', resourceId: 'doc-aufsicht', title: 'Aufsicht 1:100', shelf: 'project' })
+    const projectBar = await screen.findByTestId('composer-subject-bar')
+    expect(within(projectBar).getByRole('link')).toHaveAttribute('href', '/app/projects/proj-1/files?doc=doc-aufsicht')
+  })
+
+  test('links a file from the office shelf nowhere, since the project’s Ablage does not hold it', async () => {
+    renderBar({ resourceType: 'document', resourceId: 'doc-aufsicht', title: 'Aufsicht 1:100', shelf: 'office_shelf' })
+    const shelfBar = await screen.findByTestId('composer-subject-bar')
+    expect(within(shelfBar).getByTitle('Aufsicht 1:100')).toBeInTheDocument()
+    expect(within(shelfBar).queryByRole('link')).toBeNull()
+  })
+
+  test('links a restored subject nowhere until its shelf is known', async () => {
+    renderBar({ resourceType: 'document', resourceId: 'doc-aufsicht', title: 'Aufsicht 1:100' })
+    const bar = await screen.findByTestId('composer-subject-bar')
+    expect(within(bar).queryByRole('link')).toBeNull()
+  })
+
+  test('says „Zu“ and the file once, cut in the middle and never wrapping, with ✕ at its end', async () => {
+    renderBar({
+      resourceType: 'document',
+      resourceId: 'doc-eg',
+      title: 'EG_Grundriss_Index_B.pdf',
+      filename: 'EG_Grundriss_Index_B.pdf',
+    })
+
+    const bar = await screen.findByTestId('composer-subject-bar')
+    expect(bar.className).toMatch(/\bflex\b/)
+    expect(bar.className).toMatch(/\bwhitespace-nowrap\b/)
+    expect(bar.className).not.toMatch(/\bgrid\b/)
+    expect(bar).toHaveTextContent(/^Zu/)
+    expect(within(bar).getByTitle('EG_Grundriss_Index_B.pdf')).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Nicht mehr zu dieser Datei fragen' })).toBeInTheDocument()
+  })
+
+  test('keeps what the scope means for a screen reader and the pointer, not as a second line', async () => {
+    renderBar({ resourceType: 'document', resourceId: 'doc-eg', title: 'EG_Grundriss_Index_B.pdf' })
+
+    const bar = await screen.findByTestId('composer-subject-bar')
+    const hint = within(bar).getByText(/liest diese Unterlage zuerst/)
+    expect(hint).toHaveClass('sr-only')
+    expect(within(bar).getByText('Zu')).toHaveAttribute('title', hint.textContent)
   })
 })

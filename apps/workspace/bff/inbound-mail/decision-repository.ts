@@ -149,7 +149,7 @@ export async function dismissMails(projectId: string, mailIds: readonly string[]
 
 export function isRestorable(
   mail: Pick<InboundMailRow, 'status'>,
-  part: Pick<InboundMailPartRow, 'state' | 'kind' | 'endedAt' | 'storageKey'>,
+  part: Pick<InboundMailPartRow, 'state' | 'kind' | 'endedAt' | 'fileId'>,
   restorableAfter: Date,
 ): boolean {
   return (
@@ -157,7 +157,7 @@ export function isRestorable(
     (part.state === 'dismissed' || part.state === 'expired') &&
     part.endedAt !== null &&
     new Date(part.endedAt) > restorableAfter &&
-    (part.kind === 'message' || part.storageKey !== null)
+    (part.kind === 'message' || part.fileId !== null)
   )
 }
 
