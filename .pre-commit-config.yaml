@@ -149,6 +149,14 @@ repos:
         language: system
         types: [text]
 
+      - id: patched-dependencies
+        priority: 20
+        name: every patch in patchedDependencies is keyed to the version bun.lock installs
+        entry: python3 scripts/check_patched_dependencies.py
+        language: system
+        pass_filenames: false
+        files: (^|/)(package\.json|bun\.lock)$|^scripts/check_patched_dependencies\.py$
+
       - id: doc-paths
         priority: 20
         name: paths in the concept index, the AGENTS.md guides and the docs exist, and every task they name
