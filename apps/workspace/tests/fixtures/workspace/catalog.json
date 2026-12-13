@@ -1290,6 +1290,15 @@
    "describe": "{\"name\":\"project-party-update\",\"domain\":\"mail\",\"summary\":\"Rename a party or change its role\",\"description\":\"Send the fields to change. 409 `party-name-taken` if another party has the name.\",\"annotations\":{\"title\":\"Rename a party or change its role\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"partyId\":{\"type\":\"string\",\"description\":\"From project-parties-get.\"}},\"required\":[\"id\",\"partyId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120},\"role\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"enum\":[\"client\",\"structural\",\"checking_engineer\",\"building_services\",\"building_physics_fire\",\"surveying\",\"authority\",\"contractor\",\"internal\"]}},\"required\":[\"key\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"id\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":60,\"description\":\"A role the office adds to its list; one of the same name is reused.\"}},\"required\":[\"label\"],\"additionalProperties\":false}]}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
+   "name": "project-topic-agreement-propose",
+   "domain": "mail",
+   "summary": "Propose a passage of a mail as a topic’s agreed state",
+   "description": "Quote the passage word for word from project-topic-mail-text-get; 400 `quote-not-in-mail` otherwise. It stays a proposal until a person confirms it in the app.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-topic-agreement-propose\",\"domain\":\"mail\",\"summary\":\"Propose a passage of a mail as a topic’s agreed state\",\"description\":\"Quote the passage word for word from project-topic-mail-text-get; 400 `quote-not-in-mail` otherwise. It stays a proposal until a person confirms it in the app.\",\"annotations\":{\"title\":\"Propose a passage of a mail as a topic’s agreed state\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"}},\"required\":[\"id\",\"topicId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"entryId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The mail the agreed state is quoted from; it must be under the topic.\"},\"quote\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"description\":\"The passage of the mail’s own text, word for word, that states what was agreed.\"}},\"required\":[\"entryId\",\"quote\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
    "name": "project-topic-create",
    "domain": "mail",
    "summary": "Add a topic to a project",
@@ -1302,19 +1311,19 @@
    "name": "project-topic-delete",
    "domain": "mail",
    "summary": "Remove a topic from a project",
-   "description": "Removes the topic and which mail is under it. The mail itself is kept.",
+   "description": "Removes the topic and which mail is under it; the mail itself is kept. 409 `topic-has-agreed-state` while it holds an agreed state.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"project-topic-delete\",\"domain\":\"mail\",\"summary\":\"Remove a topic from a project\",\"description\":\"Removes the topic and which mail is under it. The mail itself is kept.\",\"annotations\":{\"title\":\"Remove a topic from a project\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"}},\"required\":[\"id\",\"topicId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"project-topic-delete\",\"domain\":\"mail\",\"summary\":\"Remove a topic from a project\",\"description\":\"Removes the topic and which mail is under it; the mail itself is kept. 409 `topic-has-agreed-state` while it holds an agreed state.\",\"annotations\":{\"title\":\"Remove a topic from a project\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"}},\"required\":[\"id\",\"topicId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "project-topic-get",
    "domain": "mail",
    "summary": "Read one topic and its mails in time order",
-   "description": "Every mail of the topic across mail threads, oldest first; `via: thread` when its whole thread is under the topic.",
+   "description": "Every mail of the topic across mail threads, oldest first (`via: thread` when its whole thread is under the topic), and `agreements`: the agreed state quoted from a mail and its history.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"project-topic-get\",\"domain\":\"mail\",\"summary\":\"Read one topic and its mails in time order\",\"description\":\"Every mail of the topic across mail threads, oldest first; `via: thread` when its whole thread is under the topic.\",\"annotations\":{\"title\":\"Read one topic and its mails in time order\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"}},\"required\":[\"id\",\"topicId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"project-topic-get\",\"domain\":\"mail\",\"summary\":\"Read one topic and its mails in time order\",\"description\":\"Every mail of the topic across mail threads, oldest first (`via: thread` when its whole thread is under the topic), and `agreements`: the agreed state quoted from a mail and its history.\",\"annotations\":{\"title\":\"Read one topic and its mails in time order\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"}},\"required\":[\"id\",\"topicId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "project-topic-mail-add",
@@ -1335,13 +1344,22 @@
    "describe": "{\"name\":\"project-topic-mail-remove\",\"domain\":\"mail\",\"summary\":\"Take one mail from a topic\",\"description\":\"Removes a mail put under the topic by itself; its thread’s topics stay.\",\"annotations\":{\"title\":\"Take one mail from a topic\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"},\"entryId\":{\"type\":\"string\",\"description\":\"A mail of a thread, from mail-thread-get.\"}},\"required\":[\"id\",\"topicId\",\"entryId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "project-topic-mail-text-get",
+   "domain": "mail",
+   "summary": "Read the own text of one mail of a topic, to quote from",
+   "description": "The mail’s own text without the quoted earlier mails, masked where screening masked it. 404 if the mail is not under the topic.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"project-topic-mail-text-get\",\"domain\":\"mail\",\"summary\":\"Read the own text of one mail of a topic, to quote from\",\"description\":\"The mail’s own text without the quoted earlier mails, masked where screening masked it. 404 if the mail is not under the topic.\",\"annotations\":{\"title\":\"Read the own text of one mail of a topic, to quote from\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"},\"entryId\":{\"type\":\"string\",\"description\":\"A mail of a thread, from mail-thread-get.\"}},\"required\":[\"id\",\"topicId\",\"entryId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "project-topic-merge",
    "domain": "mail",
    "summary": "Merge a topic into another",
-   "description": "Its mail threads and mails move to `into`, which keeps its name and gains the tags; this topic is removed.",
+   "description": "Its mail threads, mails and agreed states move to `into`, which keeps its name and gains the tags; this topic is removed.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"project-topic-merge\",\"domain\":\"mail\",\"summary\":\"Merge a topic into another\",\"description\":\"Its mail threads and mails move to `into`, which keeps its name and gains the tags; this topic is removed.\",\"annotations\":{\"title\":\"Merge a topic into another\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"}},\"required\":[\"id\",\"topicId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"into\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The topic that keeps its name and takes every mail of this one.\"}},\"required\":[\"into\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+   "describe": "{\"name\":\"project-topic-merge\",\"domain\":\"mail\",\"summary\":\"Merge a topic into another\",\"description\":\"Its mail threads, mails and agreed states move to `into`, which keeps its name and gains the tags; this topic is removed.\",\"annotations\":{\"title\":\"Merge a topic into another\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"}},\"required\":[\"id\",\"topicId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"into\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The topic that keeps its name and takes every mail of this one.\"}},\"required\":[\"into\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
    "name": "project-topic-split",
@@ -3283,10 +3301,10 @@
    "review-meeting-proposal-get",
    "project-cleanup-confirm",
    "project-cleanup-propose",
+   "project-topic-agreement-propose",
    "annotation-list",
    "review-meeting-start",
-   "conversation-message-update",
-   "base-knowledge-recognize"
+   "conversation-message-update"
   ],
   "assign document responsible": [
    "assignment-candidate-list",

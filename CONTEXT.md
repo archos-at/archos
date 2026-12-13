@@ -563,6 +563,16 @@ _Avoid_: the **Topic** of memory notes, „Kategorie“, „Schlagwort“ (a tag
 _Code_: `project topic` (`lib/project-topics`, `project_topics`;
 `mail_thread_topics` and `mail_entry_topics` for what is under it).
 
+**Agreed state** („Vereinbarter Stand“ of a **Project topic**):
+What was last agreed about a project topic, quoted word for word from the
+e-mail that says so and confirmed by a person; earlier ones stay as its
+history, superseded or revoked. Quoted by people or proposed by an agent, never
+confirmed by one; only the project lead revokes it.
+_Ours_: the record a planner looks up instead of rereading the thread.
+_Avoid_: „Beschluss“ (a meeting's decision), „Zusammenfassung“ (it is a quote,
+never a summary), „Protokoll“.
+_Code_: `agreement` (`lib/project-topics/agreements.ts`, `topic_agreements`).
+
 **Inbox** (Postfach):
 Where a person's notifications wait: requests, notices, warnings. Not a
 mailbox; no e-mail is in it, and no issue waits in it: an issue waits in

@@ -14276,6 +14276,271 @@
         }
       }
     },
+    "/api/projects/{id}/topics/{topicId}/agreements/{agreementId}/confirm": {
+      "post": {
+        "operationId": "project-topic-agreement-confirm",
+        "summary": "Confirm a proposed agreed state of a topic",
+        "description": "A person confirms that the quoted passage is what was agreed; from then on it counts as the topic’s agreed state.",
+        "tags": [
+          "mail"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "From project-topics-get."
+            },
+            "description": "From project-topics-get."
+          },
+          {
+            "name": "agreementId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "From project-topic-get, `agreements.all`."
+            },
+            "description": "From project-topic-get, `agreements.all`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Confirm a proposed agreed state of a topic",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/topics/{topicId}/agreements": {
+      "post": {
+        "operationId": "project-topic-agreement-propose",
+        "summary": "Propose a passage of a mail as a topic’s agreed state",
+        "description": "Quote the passage word for word from project-topic-mail-text-get; 400 `quote-not-in-mail` otherwise. It stays a proposal until a person confirms it in the app.",
+        "tags": [
+          "mail"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "From project-topics-get."
+            },
+            "description": "From project-topics-get."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entryId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The mail the agreed state is quoted from; it must be under the topic."
+                  },
+                  "quote": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "The passage of the mail’s own text, word for word, that states what was agreed."
+                  }
+                },
+                "required": [
+                  "entryId",
+                  "quote"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Propose a passage of a mail as a topic’s agreed state",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/topics/{topicId}/agreements/{agreementId}/revoke": {
+      "post": {
+        "operationId": "project-topic-agreement-revoke",
+        "summary": "Revoke a proposed or agreed state of a topic",
+        "description": "Any writer withdraws a proposal; only the project lead revokes an agreed state (403 `agreement-revoke-lead-only`). The record stays.",
+        "tags": [
+          "mail"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "From project-topics-get."
+            },
+            "description": "From project-topics-get."
+          },
+          {
+            "name": "agreementId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "From project-topic-get, `agreements.all`."
+            },
+            "description": "From project-topic-get, `agreements.all`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "description": "Why the agreed state no longer holds; empty or null for none.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Revoke a proposed or agreed state of a topic",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}/topics": {
       "post": {
         "operationId": "project-topic-create",
@@ -14431,7 +14696,7 @@
       "delete": {
         "operationId": "project-topic-delete",
         "summary": "Remove a topic from a project",
-        "description": "Removes the topic and which mail is under it. The mail itself is kept.",
+        "description": "Removes the topic and which mail is under it; the mail itself is kept. 409 `topic-has-agreed-state` while it holds an agreed state.",
         "tags": [
           "mail"
         ],
@@ -14493,7 +14758,7 @@
       "get": {
         "operationId": "project-topic-get",
         "summary": "Read one topic and its mails in time order",
-        "description": "Every mail of the topic across mail threads, oldest first; `via: thread` when its whole thread is under the topic.",
+        "description": "Every mail of the topic across mail threads, oldest first (`via: thread` when its whole thread is under the topic), and `agreements`: the agreed state quoted from a mail and its history.",
         "tags": [
           "mail"
         ],
@@ -14800,13 +15065,85 @@
           "idempotentHint": true,
           "openWorldHint": false
         }
+      },
+      "get": {
+        "operationId": "project-topic-mail-text-get",
+        "summary": "Read the own text of one mail of a topic, to quote from",
+        "description": "The mail’s own text without the quoted earlier mails, masked where screening masked it. 404 if the mail is not under the topic.",
+        "tags": [
+          "mail"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "From project-topics-get."
+            },
+            "description": "From project-topics-get."
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A mail of a thread, from mail-thread-get."
+            },
+            "description": "A mail of a thread, from mail-thread-get."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read the own text of one mail of a topic, to quote from",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "/api/projects/{id}/topics/{topicId}/merge": {
       "post": {
         "operationId": "project-topic-merge",
         "summary": "Merge a topic into another",
-        "description": "Its mail threads and mails move to `into`, which keeps its name and gains the tags; this topic is removed.",
+        "description": "Its mail threads, mails and agreed states move to `into`, which keeps its name and gains the tags; this topic is removed.",
         "tags": [
           "mail"
         ],

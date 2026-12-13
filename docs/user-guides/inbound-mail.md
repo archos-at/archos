@@ -522,6 +522,39 @@ Verlauf under the Thema ticks the whole Verlauf, which moves with it.
 A Thema is only what people put under it: search results never join it by
 themselves.
 
+### Vereinbarter Stand
+
+A Thema's page shows on top what was last **agreed** about it, word for word
+from the e-mail that says so, with the e-mail's date, its writer's party and a
+link to its Verlauf. Below the e-mails, the „Frühere Stände“ keep what was
+agreed before and what was taken back.
+
+To record it, click **Als Stand zitieren** beside an e-mail on the Thema's
+page. The e-mail's own text opens (without the earlier e-mails it quotes, and
+with screened passages masked); select the passage that states what was
+agreed, or paste it. It must stand in the e-mail word for word, line breaks
+aside. Tick „Ich bestätige, dass das vereinbart wurde“ to record it as agreed
+at once, or leave it unticked: then it waits under „Wartet auf Bestätigung“
+until a project member clicks **Bestätigen** (or **Verwerfen**).
+
+- Anyone who may file the project's mail may quote, confirm and discard.
+- Only the project lead (who may manage the project) may **Zurücknehmen** an
+  agreed state, with a reason if they like. Nothing is deleted: the quote and
+  who confirmed and took it back stay on record.
+- If the e-mail itself is deleted later (its E-Mail-Verlauf deleted), the
+  agreed state stays with the e-mail's date and writer, marked „E-Mail
+  gelöscht“; whoever could not see the folder it was in does not see it.
+- The agreed state is the confirmed quote from the **latest e-mail**; an
+  earlier one shows as „überholt“. Taking back the latest brings the one
+  before it back.
+- Merging a Thema takes its agreed states along; splitting moves those whose
+  e-mail moves. A Thema that holds an agreed state cannot be deleted: merge it,
+  or have the lead take the state back first.
+- Taking a Verlauf or an e-mail out of the Thema leaves its agreed states
+  standing; take them back if they no longer belong.
+- ARCHOS does not yet propose an agreed state by itself; an agent may propose
+  one, but only a person confirms it.
+
 ## The original (.eml)
 
 ARCHOS keeps every filed e-mail exactly as it arrived, beside its section, as

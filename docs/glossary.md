@@ -44,6 +44,7 @@ list here. A cleanup shrinks the ratchet's baseline
 | ablegen, verwerfen, wiederherstellen (a held mail's part) | `file`, `dismiss`, `restore` | `accept`, `reject`, `approve` (Freigabe's) |
 | Partei (who the office mails with on a project, in one role) | `party` (`lib/project-parties`, `project_parties`); its rules are `project_party_addresses`, the office's own roles `party_roles` | `contact`, `participant` (a mail's From/To/Cc), `projectPeople` (the Steckbrief's Beteiligte) |
 | Thema (a matter of the project's mail that can be agreed) | `project topic` (`lib/project-topics`, `project_topics`); a thread under it `mail_thread_topics`, a single mail `mail_entry_topics` | `tag` (a topic's plan numbers and building parts), `topic` alone (the memory notes' Topic) |
+| Vereinbarter Stand (what was last agreed about a Thema, quoted from an e-mail and confirmed by a person) | `agreement` (`lib/project-topics/agreements.ts`, `topic_agreements`); `proposed`, `agreed`, `revoked`; the current one `current` | `decision`, `summary`, `minutes` |
 | Verlauf folgen | `follow` / `unfollow` (`mail_thread_follows`) | `subscribe` |
 | herauslösen | `detach` (`mail-thread-entry-detach`) | `delete`, `remove` |
 | Original (.eml) | `original` (`original_file_id`) | `raw` (the staged raw message before filing, `raw_file_id`) |

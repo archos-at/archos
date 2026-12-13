@@ -246,6 +246,35 @@ Unique `(topic_id, thread_id)`; index on `thread_id`.
 Unique `(topic_id, entry_id)`; index on `entry_id`. The down migration drops
 the three tables and their rows.
 
+## Topic agreements (migration 0326)
+
+The agreed state of a topic, quoted word for word from one mail and confirmed
+by a person (KAN-34; [`inbound-mail.md`](../user-guides/inbound-mail.md#vereinbarter-stand)).
+A row is a proposal until `confirmed_*` is set and stays when it is revoked:
+the topic's agreed state is the confirmed, unrevoked row whose mail was sent
+last (`bff/project-topics/agreement-view.ts`). Merging a topic moves its rows,
+splitting moves those whose mail moves (`bff/project-topics/repository.ts`). No
+model writes here.
+
+### topic_agreements
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id`, `organization_id`, `project_id` | | | RLS `organization_id = current_org()` |
+| `topic_id` | `uuid` | NOT NULL, FK `(topic_id, project_id, organization_id)` → `project_topics` ON DELETE CASCADE | a topic holding an agreed state is not deleted: `deleteTopic` locks the topic and its agreements and checks in one transaction |
+| `entry_id` | `uuid` | null; FK `(entry_id, project_id, organization_id)` → `mail_thread_entries` ON DELETE SET NULL (`entry_id`) | the mail quoted; null once it is deleted, the row stays |
+| `mail_sent_at`, `mail_heading` | | NOT NULL | the mail's send time and heading when quoted; orders the agreements and stands in for a deleted mail |
+| `mail_sender` | `text` | | the mail's writer as shown when quoted |
+| `mail_folder_id` | `uuid` | | the folder its thread was in when quoted: a deleted mail's agreement is shown only to readers who see that folder |
+| `quote` | `text` | NOT NULL, 1–2000 after trimming | whitespace folded; the service checks it stands in the mail's own text as a reader sees it |
+| `marked_by`, `marked_at` | | NOT NULL | who quoted it |
+| `confirmed_by`, `confirmed_at` | | both null or both set | a project writer; set at once when the quoting person confirms |
+| `revoked_by`, `revoked_at` | | both null or both set | any writer for a proposal, `project:manage` for an agreed state |
+| `revoke_reason` | `text` | null, or 1–300 characters | |
+
+Index on `topic_id` and on `entry_id`. The down migration drops the table and
+its rows.
+
 ---
 
 ## conversations
