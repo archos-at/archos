@@ -152,7 +152,8 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       }
 
       if (validationResult.validFiles.length === 0) {
-        setError(imageVlmBlocked ? imageVlmMessage : localizedSummary)
+        const onlyEmpty = validationResult.fileErrors.every((e) => e.code === 'FILE_EMPTY')
+        setError(imageVlmBlocked ? imageVlmMessage : localizedSummary, { toast: !onlyEmpty })
         return 0
       }
 
