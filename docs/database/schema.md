@@ -246,6 +246,32 @@ Unique `(topic_id, thread_id)`; index on `thread_id`.
 Unique `(topic_id, entry_id)`; index on `entry_id`. The down migration drops
 the three tables and their rows.
 
+## Topic agreements (migration 0326)
+
+The agreed state of a topic, quoted word for word from one mail and confirmed
+by a person (KAN-34; [`inbound-mail.md`](../user-guides/inbound-mail.md#vereinbarter-stand)).
+A row is a proposal until `confirmed_*` is set and stays when it is revoked:
+the topic's agreed state is the confirmed, unrevoked row whose mail was sent
+last (`bff/project-topics/agreement-view.ts`). Merging a topic moves its rows,
+splitting moves those whose mail moves (`bff/project-topics/repository.ts`). No
+model writes here.
+
+### topic_agreements
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id`, `organization_id`, `project_id` | | | RLS `organization_id = current_org()` |
+| `topic_id` | `uuid` | NOT NULL, FK `(topic_id, project_id, organization_id)` → `project_topics` ON DELETE CASCADE | the service refuses to delete a topic holding an agreed state |
+| `entry_id` | `uuid` | NOT NULL, FK `(entry_id, project_id, organization_id)` → `mail_thread_entries` ON DELETE CASCADE | the mail quoted |
+| `quote` | `text` | NOT NULL, 1–2000 after trimming | whitespace folded; the service checks it stands in the mail's own text as a reader sees it |
+| `marked_by`, `marked_at` | | NOT NULL | who quoted it |
+| `confirmed_by`, `confirmed_at` | | both null or both set | a project writer; set at once when the quoting person confirms |
+| `revoked_by`, `revoked_at` | | both null or both set | any writer for a proposal, `project:manage` for an agreed state |
+| `revoke_reason` | `text` | null, or 1–300 characters | |
+
+Index on `topic_id` and on `entry_id`. The down migration drops the table and
+its rows.
+
 ---
 
 ## conversations

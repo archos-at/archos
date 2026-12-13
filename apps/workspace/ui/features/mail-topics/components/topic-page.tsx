@@ -1,10 +1,11 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Chip } from '@/components/ui/chip'
 import { PageHeader } from '@/components/ui/page-header'
@@ -15,6 +16,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { mailTopicsCopy } from '@/i18n/namespaces/mail-topics'
 import { partyLabel } from '@/lib/project-parties/party-vocabulary'
 import type { ProjectTopicPageView, ProjectTopicSplitInput, ProjectTopicView, TopicMailView } from '@/lib/project-topics/project-topics-wire'
+import { agreementClient, QuoteDialog, TopicAgreements, type AgreementClient } from './topic-agreements'
 import { TopicForm } from './topic-form'
 import { TopicTags } from './topics-overview'
 
@@ -32,6 +34,7 @@ export interface TopicPageProps {
   projectId: string
   initial: ProjectTopicPageView
   client?: TopicPageClient
+  agreements?: AgreementClient
 }
 
 /** What a chosen mail moves when the topic is split: its whole thread when the thread is under the topic, else the mail. */
@@ -58,14 +61,19 @@ export function toggledChoice(mails: readonly TopicMailView[], chosen: ReadonlyS
   return next
 }
 
-export function TopicPage({ projectId, initial, client = topicPageClient }: TopicPageProps): JSX.Element {
+export function TopicPage({ projectId, initial, client = topicPageClient, agreements = agreementClient }: TopicPageProps): JSX.Element {
   const t = useTranslations(mailTopicsCopy)
   const { locale } = useLocale()
   const router = useRouter()
   const [view, setView] = useState(initial)
   const [chosen, setChosen] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
+  const [quoting, setQuoting] = useState<TopicMailView | null>(null)
   const { topic, mails } = view
+  const reload = useCallback(async (): Promise<void> => {
+    setView(await client.get(projectId, topic.id))
+  }, [client, projectId, topic.id])
+  const stopQuoting = useCallback(() => setQuoting(null), [])
   const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 
   const split = async (values: { name: string; definition: string | null; tags: string[] }): Promise<void> => {
@@ -74,7 +82,7 @@ export function TopicPage({ projectId, initial, client = topicPageClient }: Topi
       const created = await client.split(projectId, topic.id, { ...values, ...splitLinksOf(mails, chosen) })
       toast.success(t('splitDone', { name: created.name }))
       setChosen(new Set())
-      setView(await client.get(projectId, topic.id))
+      await reload()
       router.push(topicPageHref(projectId, created.id))
     } catch (error) {
       toast.error(error instanceof ApiRequestError && error.reason === 'topic-name-taken' ? t('nameTaken') : t('failed'))
@@ -97,6 +105,7 @@ export function TopicPage({ projectId, initial, client = topicPageClient }: Topi
           subtitleOnPhone
         />
         <TopicTags tags={topic.tags} />
+        <TopicAgreements projectId={projectId} topicId={topic.id} agreements={view.agreements} canEdit={view.canEdit} client={agreements} onChanged={reload} />
         <section className="flex flex-col gap-2">
           <p className="text-muted-foreground text-xs" data-testid="topic-page-count">
             {t('mails', { count: mails.length })}
@@ -134,6 +143,11 @@ export function TopicPage({ projectId, initial, client = topicPageClient }: Topi
                       </Chip>
                     </p>
                   </div>
+                  {view.canEdit && (
+                    <Button size="sm" variant="ghost" onClick={() => setQuoting(mail)} data-testid="topic-page-quote">
+                      {t('agreements.quoteMail')}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ol>
@@ -146,6 +160,7 @@ export function TopicPage({ projectId, initial, client = topicPageClient }: Topi
             <TopicForm testId="topic-split" submitLabel={t('split')} busy={busy} onSubmit={(values) => void split(values)} />
           </section>
         )}
+        {quoting && <QuoteDialog projectId={projectId} topicId={topic.id} mail={quoting} client={agreements} onClose={stopQuoting} onDone={reload} />}
       </div>
     </div>
   )

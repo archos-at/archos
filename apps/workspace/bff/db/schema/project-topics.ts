@@ -84,6 +84,44 @@ export const mailEntryTopics = pgTable(
   })
 )
 
+export const topicAgreements = pgTable(
+  'topic_agreements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    topicId: uuid('topic_id').notNull(),
+    entryId: uuid('entry_id').notNull(),
+    quote: text('quote').notNull(),
+    markedBy: text('marked_by').notNull(),
+    markedAt: timestamp('marked_at', { withTimezone: true }).notNull().defaultNow(),
+    confirmedBy: text('confirmed_by'),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    revokedBy: text('revoked_by'),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokeReason: text('revoke_reason'),
+  },
+  (table) => ({
+    topicFk: foreignKey({
+      name: 'topic_agreements_topic_fk',
+      columns: [table.topicId, table.projectId, table.organizationId],
+      foreignColumns: [projectTopics.id, projectTopics.projectId, projectTopics.organizationId],
+    }).onDelete('cascade'),
+    entryFk: foreignKey({
+      name: 'topic_agreements_entry_fk',
+      columns: [table.entryId, table.projectId, table.organizationId],
+      foreignColumns: [mailThreadEntries.id, mailThreadEntries.projectId, mailThreadEntries.organizationId],
+    }).onDelete('cascade'),
+    quoteLength: check('topic_agreements_quote_length', sql`char_length(btrim(${table.quote})) BETWEEN 1 AND 2000`),
+    confirmedPair: check('topic_agreements_confirmed_pair', sql`(${table.confirmedBy} IS NULL) = (${table.confirmedAt} IS NULL)`),
+    revokedPair: check('topic_agreements_revoked_pair', sql`(${table.revokedBy} IS NULL) = (${table.revokedAt} IS NULL)`),
+    reasonLength: check('topic_agreements_reason_length', sql`${table.revokeReason} IS NULL OR char_length(${table.revokeReason}) BETWEEN 1 AND 300`),
+    topicIdx: index('idx_topic_agreements_topic').on(table.topicId),
+    entryIdx: index('idx_topic_agreements_entry').on(table.entryId),
+  })
+)
+
 export type ProjectTopicRow = typeof projectTopics.$inferSelect
 export type MailThreadTopicRow = typeof mailThreadTopics.$inferSelect
 export type MailEntryTopicRow = typeof mailEntryTopics.$inferSelect
+export type TopicAgreementRow = typeof topicAgreements.$inferSelect

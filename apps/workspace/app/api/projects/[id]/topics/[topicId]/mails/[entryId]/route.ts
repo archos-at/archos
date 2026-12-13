@@ -1,7 +1,12 @@
 import { apiRoute } from '@/lib/api/handler'
+import { getTopicMailText } from '@/lib/project-topics/agreements'
 import { linkTopicEntry, unlinkTopicEntry } from '@/lib/project-topics/service'
 
 type Params = { id: string; topicId: string; entryId: string }
+
+export const GET = apiRoute<Params>(async ({ session, params }) => getTopicMailText(session, params.id, params.topicId, params.entryId), {
+  authz: { enforcedBy: 'getTopicMailText (requireProjectAccess project:view; the mail must be under the topic and its thread visible)' },
+})
 
 export const PUT = apiRoute<Params>(
   async ({ session, params, request }) => {

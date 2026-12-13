@@ -5,6 +5,9 @@ import type {
   ProjectTopicSplitInput,
   ProjectTopicUpdateInput,
   ProjectTopicView,
+  TopicAgreementCreateInput,
+  TopicAgreementRevokeInput,
+  TopicMailTextView,
 } from '@/lib/project-topics/project-topics-wire'
 import { ApiRequestError } from './api-error'
 
@@ -69,6 +72,24 @@ export async function linkTopic(projectId: string, topicId: string, target: Topi
 
 export async function unlinkTopic(projectId: string, topicId: string, target: TopicLinkTarget): Promise<void> {
   await send(linkUrl(projectId, topicId, target), 'Failed to take the mail from the topic', { method: 'DELETE' })
+}
+
+export function getTopicMailText(projectId: string, topicId: string, entryId: string, signal?: AbortSignal): Promise<TopicMailTextView> {
+  return json(`${topic(projectId, topicId)}/mails/${enc(entryId)}`, 'Failed to load the mail', { signal })
+}
+
+const agreement = (projectId: string, topicId: string, agreementId: string) => `${topic(projectId, topicId)}/agreements/${enc(agreementId)}`
+
+export async function markTopicAgreement(projectId: string, topicId: string, body: TopicAgreementCreateInput): Promise<void> {
+  await send(`${topic(projectId, topicId)}/agreements`, 'Failed to keep the agreed state', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) })
+}
+
+export async function confirmTopicAgreement(projectId: string, topicId: string, agreementId: string): Promise<void> {
+  await send(`${agreement(projectId, topicId, agreementId)}/confirm`, 'Failed to confirm the agreed state', { method: 'POST' })
+}
+
+export async function revokeTopicAgreement(projectId: string, topicId: string, agreementId: string, body: TopicAgreementRevokeInput): Promise<void> {
+  await send(`${agreement(projectId, topicId, agreementId)}/revoke`, 'Failed to revoke the agreed state', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) })
 }
 
 export const topicPageHref = (projectId: string, topicId: string): string => `/app/projects/${enc(projectId)}/topics/${enc(topicId)}`
