@@ -7,9 +7,9 @@ features:
     quoted word for word from the e-mail that says so, with that e-mail's date,
     party and Verlauf.
   - >
-    "Als Stand zitieren" beside an e-mail opens its text; select the passage
-    that states what was agreed. Confirm it at once, or leave it for a project
-    member to confirm. Earlier states stay visible as superseded.
+    "Als Stand zitieren" beside an e-mail opens its text to select the passage
+    that states what was agreed. Confirm it at once or leave it for a project
+    member to confirm; earlier states stay visible as superseded.
   - >
     Only the project lead can take back an agreed state, with a reason. The
     quote, the e-mail and who confirmed and took it back stay on record.
