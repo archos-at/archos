@@ -91,7 +91,32 @@ describe('GET /api/documents/[id]/file', () => {
     expect(response.headers.get('Content-Disposition')).toBe(
       `inline; filename="Einreichplan Ostfassade.pdf"; filename*=UTF-8''Einreichplan%20Ostfassade.pdf`
     )
-    expect(response.headers.get('Cache-Control')).toBe('private, max-age=300')
+    expect(response.headers.get('Cache-Control')).toBe('private, no-cache')
+    expect(response.headers.get('ETag')).toMatch(/^"[\w-]+"$/)
+  })
+
+  it('answers 304 without reading storage while the browser holds the current file', async () => {
+    withRow(PDF_ROW)
+    const etag = (await call()).headers.get('ETag')!
+    bytes.mockClear()
+
+    const response = await call({ 'If-None-Match': etag })
+
+    expect(response.status).toBe(304)
+    expect(response.headers.get('ETag')).toBe(etag)
+    expect(bytes).not.toHaveBeenCalled()
+    expect(recordDocumentAccess).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends the new file once the document points at another file', async () => {
+    withRow(PDF_ROW)
+    const etag = (await call()).headers.get('ETag')!
+    withRow({ ...PDF_ROW, fileId: '00000000-0000-4000-8000-0000000000f2' })
+
+    const response = await call({ 'If-None-Match': etag })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('ETag')).not.toBe(etag)
   })
 
   it('hands the service’s stream on without reading it', async () => {

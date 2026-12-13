@@ -2259,8 +2259,15 @@
     {
       "idx": 322,
       "version": "7",
+      "when": 1797046500000,
+      "tag": "0322_private_project_chat_owner_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 323,
+      "version": "7",
       "when": 1797132800000,
-      "tag": "0322_project_parties",
+      "tag": "0323_project_parties",
       "breakpoints": true
     }
   ]
