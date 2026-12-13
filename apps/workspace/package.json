@@ -234,8 +234,8 @@
     ]
   },
   "patchedDependencies": {
-    "@workos-inc/authkit-nextjs@4.6.3": "patches/@workos-inc%2Fauthkit-nextjs@4.6.3.patch",
+    "@workos-inc/authkit-nextjs@4.6.4": "patches/@workos-inc%2Fauthkit-nextjs@4.6.4.patch",
     "@uiw/react-markdown-preview@5.2.1": "patches/@uiw%2Freact-markdown-preview@5.2.1.patch",
-    "@ifc-lite/renderer@8.0.0": "patches/@ifc-lite%2Frenderer@8.0.0.patch"
+    "@ifc-lite/renderer@8.1.0": "patches/@ifc-lite%2Frenderer@8.1.0.patch"
   }
 }
