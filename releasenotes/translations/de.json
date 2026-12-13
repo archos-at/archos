@@ -6424,6 +6424,10 @@
     "de": "Die Projekteinstellungen richten sich jetzt nach dem Projektstandort: Ein österreichisches Projekt wird wie bisher eingerichtet, während für ein Projekt außerhalb Österreichs keine österreichischen Dokumente, Gebäudeklasse oder OIB-Modellprüfung vorgesehen sind. Solange der Standort eines Projekts nicht festgelegt ist, lässt die Modellprüfung die OIB-Regeln offen, statt sie zu bewerten."
   },
   {
+    "en": "The project setup now opens over the project instead of in place of it. Close it whenever you like: the chat and the documents stay usable, and {productName} keeps reading in the background.",
+    "de": "Das Projekt-Setup öffnet sich jetzt über dem Projekt statt an seiner Stelle. Sie können es jederzeit schließen: Chat und Dokumente bleiben nutzbar, und {productName} liest im Hintergrund weiter."
+  },
+  {
     "en": "The project switcher and the search lists for colleagues, members and addresses now have the same corners as the other menus.",
     "de": "Der Projektumschalter und die Suchlisten für Kolleginnen und Kollegen, Mitglieder und Adressen haben jetzt die gleiche Rundung wie die anderen Menüs."
   },
@@ -6538,6 +6542,10 @@
   {
     "en": "The settings overview of a project whose intake was never completed no longer shows an error. Its similar closed projects load again.",
     "de": "Die Einstellungsübersicht eines Projekts, dessen Erfassung nie abgeschlossen wurde, zeigt keinen Fehler mehr. Ähnliche abgeschlossene Projekte werden wieder geladen."
+  },
+  {
+    "en": "The setup remembers the step you were on, for everyone in the project and on every device. While it is unfinished, the sidebar shows how far it has come and the chat's start screen offers to continue where you left off.",
+    "de": "Das Setup merkt sich für alle im Projekt und auf jedem Gerät, bei welchem Schritt Sie gerade waren. Solange es noch nicht abgeschlossen ist, zeigt die Seitenleiste den Fortschritt an und der Startbildschirm des Chats bietet an, dort weiterzumachen, wo Sie aufgehört haben."
   },
   {
     "en": "The share dialog has white fields on one even spacing and says „Gespeichert · für alle im Projekt sichtbar“ after a change. In an Anmerkung's draft, the @ list keeps the draft's edge, an empty draft reads „Sie · einarbeiten“, and „@ARCHOS“ shows a „+“ or a tick.",
