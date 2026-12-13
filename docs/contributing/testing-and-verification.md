@@ -91,6 +91,7 @@ Reach for the narrow task rather than the whole gate:
 | A suite that needs Qdrant (the store, ranking, grouped search) | `bash scripts/qdrant-test-server.sh --exec task be:test:sources`: production's Qdrant from its checksummed binary, no Docker; without a server those tests skip locally and fail on CI |
 | Pulumi and the policy pack | `task infra:types` |
 | The public website (`apps/website`) and the riso kit | `task website:verify` |
+| The UI in a real browser without the app (a component bundled into a page the test serves; Chromium through playwright-core) | `task workspace:e2e` (`apps/workspace/e2e/`) |
 | A page behind a session, in the real app (click through, capture, Playwright) | `task local:up`, then `task local:session -- anna` ([local-stack.md](local-stack.md)) |
 | An area of the real app, explored at random against invariants | `task local:up`, then `task local:explore -- <path>` ([local-stack.md](local-stack.md#exploring-it-with-bombadil)) |
 

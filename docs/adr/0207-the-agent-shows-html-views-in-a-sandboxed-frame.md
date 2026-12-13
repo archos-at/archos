@@ -89,8 +89,12 @@ How it is held (`apps/workspace/bff/html-views/`):
   `host-context-changed` with `displayMode` (the bootstrap mirrors it as `view.displayMode` and
   `html[data-display-mode]`); closing reports `inline` again. It needs user activation, one request a second,
   and only one view dialog open at a time. Picture-in-picture is not offered: it answers the current mode.
-* **Theme.** The first theme rides the URL fragment so the first paint is right; changes arrive as
-  `host-context-changed`. Variables use shadcn names (`--background`, `--card`, `--border`, `--chart-1`..),
+* **Theme.** The theme rides the URL fragment (or the composed `srcdoc`) so the first paint is right. When the
+  app's appearance changes, the host mounts the frame again with the new theme, so a view that read a colour
+  once (a Chart.js axis label) is drawn anew and no view has to listen for a theme change (QA of 8317218:
+  axis titles kept the old colour until a reload). `host-context-changed` still carries the theme on every load.
+  `apps/workspace/e2e/html-view-theme.e2e.spec.ts` (`task workspace:e2e`, real Chromium) holds this.
+  Variables use shadcn names (`--background`, `--card`, `--border`, `--chart-1`..),
   a small base sheet sets text and font and styles form controls and buttons, and optional classes
   (`.stack .row .grid .panel .table .badge .tabs .chart`, `button.primary`) cover the common shapes; the view guide
   names every variable and class, and `test_show_view.py` fails when one is missing. They copy the answer blocks beside them: a `.panel` is a `:::metrics` tile, a
