@@ -1,5 +1,5 @@
 diff --git a/dist/outline-params.d.ts b/dist/outline-params.d.ts
-index 547801b..cbbab89 100644
+index 547801b9a57fdef8e6b6744aaf3e42b23c708dc4..cbbab896027754b0a8e92d72d56084d5c88b8e26 100644
 --- a/dist/outline-params.d.ts
 +++ b/dist/outline-params.d.ts
 @@ -39,6 +39,8 @@ export declare const OUTLINE_UNIFORM_BYTES: number;
@@ -12,7 +12,7 @@ index 547801b..cbbab89 100644
  /** Pack one frame's `OutlineParams` into `out` (`OUTLINE_UNIFORM_BYTES / 4` floats). */
  export declare function packOutlineUniforms(out: Float32Array, frame: OutlineFrameParams): void;
 diff --git a/dist/outline-params.js b/dist/outline-params.js
-index d1e4aff..4de6b5f 100644
+index d1e4affbfb24a3c243ca6bda48368afb7eb4ab74..4de6b5f7282d05109421427cfd0681d30e78af7f 100644
 --- a/dist/outline-params.js
 +++ b/dist/outline-params.js
 @@ -48,7 +48,8 @@ export function packOutlineUniforms(out, frame) {
@@ -28,7 +28,7 @@ index d1e4aff..4de6b5f 100644
  //# sourceMappingURL=outline-params.js.map
 \ No newline at end of file
 diff --git a/dist/overlay-theme.d.ts b/dist/overlay-theme.d.ts
-index 94509b7..fb7c032 100644
+index 94509b7253c753317fde6d2b92899223f21fc503..fb7c0327a27f998e669f0202127509b3bda677e8 100644
 --- a/dist/overlay-theme.d.ts
 +++ b/dist/overlay-theme.d.ts
 @@ -49,6 +49,8 @@ export interface OverlayTheme {
@@ -41,7 +41,7 @@ index 94509b7..fb7c032 100644
       * Clash element A highlight tint. sRGB-direct RGBA. The pair is painted
       * through `Scene.setColorOverrides`, which bakes the colour into overlay
 diff --git a/dist/post-pass-chain.js b/dist/post-pass-chain.js
-index 85debca..67aed57 100644
+index 85debca0593574448647cdb2c5d1affa0ca284e1..67aed57bfbe53b50c69e440ebb4a04b8cb6feb04 100644
 --- a/dist/post-pass-chain.js
 +++ b/dist/post-pass-chain.js
 @@ -110,7 +110,7 @@ export class PostPassChain {
@@ -54,10 +54,10 @@ index 85debca..67aed57 100644
              }
          }
 diff --git a/dist/renderer.js b/dist/renderer.js
-index 4d8c275..1c21649 100644
+index c0ae3aac1c265da58b1e347d6463564c3828975e..c3b0a09dc7030c4eeffb62a2693dc1de8542a30d 100644
 --- a/dist/renderer.js
 +++ b/dist/renderer.js
-@@ -2668,7 +2668,7 @@ export class Renderer {
+@@ -2667,7 +2667,7 @@ export class Renderer {
                  pixelRatio: this.pixelRatio,
                  // EDL only when point clouds are loaded and the user enabled it.
                  edl: this.edlOptions.enabled && this.pointCloudRenderer?.hasAssets() ? this.edlOptions : null,
