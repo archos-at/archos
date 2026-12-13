@@ -43,7 +43,7 @@ FROM (SELECT arrayJoin([
         tuple(31, 'mail.inbox', 'Projekt-E-Mail', 'Projekt-E-Mail ablegen', true, true, false, ''),
         tuple(32, 'mail.address', 'Projekt-E-Mail', 'Projekt-Adresse', true, false, false, ''),
         tuple(33, 'mail.parties', 'Projekt-E-Mail', 'Wer ist das? (Parteien)', true, false, false, ''),
-        tuple(34, 'mail.topics', 'Projekt-E-Mail', 'Themen', true, false, false, ''),
+        tuple(34, 'mail.topics', 'Projekt-E-Mail', 'Themen', true, true, false, ''),
         tuple(35, 'mail.archive_import', 'Projekt-E-Mail', 'Mail-Archiv importieren', true, false, false, ''),
         tuple(36, 'model.viewer', 'Gebäudemodell', '3D-Modell', true, true, false, ''),
         tuple(37, 'model.tables', 'Gebäudemodell', 'Raumbuch und Mengen', true, false, false, ''),
