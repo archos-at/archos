@@ -2,11 +2,13 @@ import {
   intakeBuildingResponseSchema,
   intakeDecisionsResponseSchema,
   intakeResponseSchema,
+  setupStepResponseSchema,
   type BuildingOperation,
   type IntakeBuildingResponse,
   type IntakeDecision,
   type IntakeDecisionResult,
   type IntakeView,
+  type SetupStep,
   type StartIntakeRequest,
 } from './types'
 
@@ -34,9 +36,10 @@ export interface ProjectIntakeClient {
   decide(projectId: string, decisions: IntakeDecision[]): Promise<{ results: IntakeDecisionResult[]; intake: IntakeView }>
   changeBuilding(projectId: string, operation: BuildingOperation): Promise<IntakeBuildingResponse>
   complete(projectId: string): Promise<IntakeView>
+  saveStep(projectId: string, step: SetupStep): Promise<SetupStep>
 }
 
-async function send(run: ProjectIntakeFetch, path: string, method: 'GET' | 'POST', payload?: unknown): Promise<unknown> {
+async function send(run: ProjectIntakeFetch, path: string, method: 'GET' | 'POST' | 'PUT', payload?: unknown): Promise<unknown> {
   const init: RequestInit =
     payload === undefined
       ? { method }
@@ -71,5 +74,7 @@ export function createProjectIntakeClient(fetchImpl: ProjectIntakeFetch = defaul
         await send(fetchImpl, `${projectIntakePath(projectId)}/buildings`, 'POST', { operation })
       ),
     complete: (projectId) => view(`${projectIntakePath(projectId)}/complete`, 'POST'),
+    saveStep: async (projectId, step) =>
+      setupStepResponseSchema.parse(await send(fetchImpl, `${projectIntakePath(projectId)}/step`, 'PUT', { step })).step,
   }
 }

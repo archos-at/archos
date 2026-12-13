@@ -54,10 +54,10 @@ index 85debca0593574448647cdb2c5d1affa0ca284e1..67aed57bfbe53b50c69e440ebb4a04b8
              }
          }
 diff --git a/dist/renderer.js b/dist/renderer.js
-index 9e49846ac6f5be4656edddfa9973b26027127257..ccb24623fc768cede7a22a19b2a9f7db2bf79530 100644
+index c0ae3aac1c265da58b1e347d6463564c3828975e..c3b0a09dc7030c4eeffb62a2693dc1de8542a30d 100644
 --- a/dist/renderer.js
 +++ b/dist/renderer.js
-@@ -2665,7 +2665,7 @@ export class Renderer {
+@@ -2667,7 +2667,7 @@ export class Renderer {
                  pixelRatio: this.pixelRatio,
                  // EDL only when point clouds are loaded and the user enabled it.
                  edl: this.edlOptions.enabled && this.pointCloudRenderer?.hasAssets() ? this.edlOptions : null,

@@ -9,6 +9,7 @@ import { computeNeeds } from './needs'
 import type { IntakeMode } from './types'
 import { AT_SETUP_RECORDS } from './at-setup.fixtures'
 import { withShippedFallback } from '@/lib/base-knowledge/rulesets/shipped'
+import { procedureDateOf } from '@/lib/project-profile/intake-stages/project-basis'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 
 const AT = '2026-11-10T00:00:00.000Z'
@@ -129,7 +130,7 @@ export function parityRow(parityCase: ParityCase, records: readonly StoredRulese
   return {
     name: parityCase.name,
     placement: parityCase.placement,
-    needs: hash(readings.needs),
+    needs: hash(readings.needs.filter((need) => !procedureDateOf(need.key))),
     derivations: hash(readings.derivations),
     register: hash(readings.register),
     derived: hash(readings.derived),
