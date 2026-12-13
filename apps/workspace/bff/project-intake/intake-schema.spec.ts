@@ -35,6 +35,7 @@ describe('project intake JSON Schema', () => {
       'needs',
       'record',
       'withdraw',
+      'propose',
       'progress',
       'finish',
     ])

@@ -272,8 +272,9 @@ writes its facts once, when it ends, in `_record_trace`
 | `intake_corroborated` | values the profile already held, where the run added its evidence |
 | `intake_contradictions` | values that differ from the one on the profile, kept beside it for a person |
 | `intake_withdrawn` | suggestions the run recorded and then took back itself (`withdraw_values`); a refused withdrawal is counted under `intake_refusals` as `withdraw:<reason>` |
+| `intake_buildings_proposed` | buildings the run proposed as one of several in the documents (`propose_building`, `op: propose`), each waiting for a person's yes in the setup; a second call in the same name adds values and is not counted. A refused proposal is counted under `intake_refusals` as `propose:<reason>`; each call is also a `project_intake.propose` step span |
 | `intake_finish_held` | whether `finish_intake` held the model's first call once, because decisive needs were open and files unread |
-| `intake_refusals` | the refusals the run hit, as comma-joined `reason=count` pairs (`local:<code>`, `local:not-stated`, `refused:<reason>`, `withdraw:<reason>`); absent when there were none |
+| `intake_refusals` | the refusals the run hit, as comma-joined `reason=count` pairs (`local:<code>`, `local:not-stated`, `refused:<reason>`, `withdraw:<reason>`, `propose:<reason>`); absent when there were none |
 | `intake_decisive_open` | how many decisive needs were still open when the run ended |
 | `intake_progress_reports` | how often the run told the BFF which files it had opened so far (`op: progress`, the setup page's live „x von y gelesen"); each report is also a `project_intake.progress` step span. Zero while documents were opened means the page showed no live count |
 

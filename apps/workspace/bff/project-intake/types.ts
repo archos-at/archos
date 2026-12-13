@@ -5,6 +5,7 @@ import { projectLawSchema } from '@/lib/base-knowledge/wire/project-law'
 import {
   DERIVATION_RULES,
   derivationInputSchema,
+  documentEvidenceSchema,
   MAX_EVIDENCE_QUOTE_LENGTH,
   MAX_PROFILE_ALTERNATIVES,
   MAX_PROFILE_EVIDENCE,
@@ -91,6 +92,14 @@ export const MAX_DOCUMENTS_READ = 500
 export const MAX_INTAKE_NEEDS = 500
 export const MAX_INTAKE_BUILDINGS = 20
 export const MAX_BUILDING_NAME_LENGTH = 80
+export const MAX_PROPOSAL_VALUES = 60
+export const PROPOSAL_DISMISSED_KEY = 'building_proposal'
+
+export const PROPOSE_OUTCOMES = ['proposed', 'merged', 'refused'] as const
+export const PROPOSE_REFUSAL_REASONS = ['dismissed', 'exists', 'too-many', 'unreadable-file'] as const
+export type ProposeRefusalReason = (typeof PROPOSE_REFUSAL_REASONS)[number]
+export const PROPOSAL_VALUE_REFUSAL_REASONS = [...RECORD_REFUSAL_REASONS, 'too-many'] as const
+export type ProposalValueRefusalReason = (typeof PROPOSAL_VALUE_REFUSAL_REASONS)[number]
 
 const key = z.string().min(1).max(200)
 const jobId = z.string().min(1).max(128)
@@ -98,6 +107,7 @@ const instant = z.string().datetime({ offset: true })
 const count = z.number().int().min(0)
 const buildingId = z.string().regex(/^bldg[1-9]\d{0,3}$/)
 const buildingName = z.string().trim().min(1).max(MAX_BUILDING_NAME_LENGTH)
+const proposalId = z.string().regex(/^proposal-[0-9a-f-]{8,36}$/)
 const alternativeIndex = z.number().int().min(0).max(MAX_PROFILE_ALTERNATIVES - 1)
 
 const monthSchema = z.string().refine((value): value is Month => isMonth(value), 'A month, YYYY-MM.')
@@ -122,6 +132,23 @@ export const dismissedValueSchema = z.object({
   value: ProjectPrimitiveValueSchema,
 })
 export type DismissedValue = z.infer<typeof dismissedValueSchema>
+
+export const proposedValueSchema = z.object({
+  key,
+  value: ProjectPrimitiveValueSchema,
+  evidence: documentEvidenceSchema,
+  reason: z.string().min(1).max(1200),
+})
+export type ProposedValue = z.infer<typeof proposedValueSchema>
+
+export const buildingProposalSchema = z.object({
+  id: proposalId,
+  name: buildingName,
+  evidence: documentEvidenceSchema,
+  readingId: jobId,
+  values: z.array(proposedValueSchema).max(MAX_PROPOSAL_VALUES),
+})
+export type BuildingProposal = z.infer<typeof buildingProposalSchema>
 
 export const intakeCountsSchema = z.object({
   documentsRead: count,
@@ -208,6 +235,14 @@ export const intakeBuildingSchema = z.object({
 })
 export type IntakeBuilding = z.infer<typeof intakeBuildingSchema>
 
+export const proposedBuildingViewSchema = z.object({
+  id: proposalId,
+  name: z.string().min(1).max(200),
+  evidence: documentEvidenceSchema,
+  values: count,
+})
+export type ProposedBuildingView = z.infer<typeof proposedBuildingViewSchema>
+
 export const LOCATION_DETERMINANTS = SETUP_DETERMINANTS
 export type LocationDeterminant = SetupDeterminant
 
@@ -281,6 +316,7 @@ export const intakeViewSchema = z.object({
   groups: z.array(suggestionGroupSchema),
   derivations: z.array(derivationReviewSchema),
   buildings: z.array(intakeBuildingSchema).min(1),
+  proposedBuildings: z.array(proposedBuildingViewSchema).max(MAX_INTAKE_BUILDINGS),
   canDecide: z.boolean(),
   canComplete: z.boolean(),
   applicableLaw: projectLawSchema.optional(),
@@ -348,10 +384,19 @@ export const buildingOperationSchema = z.discriminatedUnion('action', [
 ])
 export type BuildingOperation = z.infer<typeof buildingOperationSchema>
 
-export const intakeBuildingRequestSchema = z.object({ operation: buildingOperationSchema }).strict()
+export const proposalDecisionSchema = z.object({ action: z.enum(['confirm', 'dismiss']), proposalId }).strict()
+export type ProposalDecision = z.infer<typeof proposalDecisionSchema>
+
+export const buildingRequestOperationSchema = z.discriminatedUnion('action', [
+  ...buildingOperationSchema.options,
+  proposalDecisionSchema,
+])
+export type BuildingRequestOperation = z.infer<typeof buildingRequestOperationSchema>
+
+export const intakeBuildingRequestSchema = z.object({ operation: buildingRequestOperationSchema }).strict()
 
 export const intakeBuildingResponseSchema = z.object({
-  buildingId,
+  buildingId: buildingId.nullable(),
   intake: intakeViewSchema,
 })
 export type IntakeBuildingResponse = z.infer<typeof intakeBuildingResponseSchema>
@@ -387,6 +432,15 @@ export const internalIntakeRequestSchema = z.discriminatedUnion('op', [
       op: z.literal('withdraw'),
       jobId,
       keys: z.array(key).min(1).max(MAX_RECORD_VALUES),
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal('propose'),
+      jobId,
+      name: buildingName,
+      evidence: recordEvidenceSchema,
+      values: z.array(recordValueSchema).max(MAX_RECORD_VALUES),
     })
     .strict(),
   z
@@ -448,6 +502,22 @@ export const internalIntakeWithdrawResponseSchema = z.object({
 })
 export type InternalIntakeWithdrawResponse = z.infer<typeof internalIntakeWithdrawResponseSchema>
 
+export const proposedValueResultSchema = z.object({
+  key,
+  outcome: z.enum(['held', 'refused']),
+  reason: z.enum(PROPOSAL_VALUE_REFUSAL_REASONS).optional(),
+})
+export type ProposedValueResult = z.infer<typeof proposedValueResultSchema>
+
+export const internalIntakeProposeResponseSchema = z.object({
+  outcome: z.enum(PROPOSE_OUTCOMES),
+  reason: z.enum(PROPOSE_REFUSAL_REASONS).optional(),
+  proposalId: proposalId.nullable(),
+  buildingId: buildingId.nullable(),
+  values: z.array(proposedValueResultSchema).max(MAX_RECORD_VALUES),
+})
+export type InternalIntakeProposeResponse = z.infer<typeof internalIntakeProposeResponseSchema>
+
 export const internalIntakeProgressResponseSchema = z.object({
   filesOpened: count,
 })
@@ -462,6 +532,7 @@ export const INTERNAL_INTAKE_RESPONSE_SCHEMAS = {
   needs: internalIntakeNeedsResponseSchema,
   record: internalIntakeRecordResponseSchema,
   withdraw: internalIntakeWithdrawResponseSchema,
+  propose: internalIntakeProposeResponseSchema,
   progress: internalIntakeProgressResponseSchema,
   finish: internalIntakeFinishResponseSchema,
 } as const satisfies Record<InternalIntakeOp, z.ZodType>

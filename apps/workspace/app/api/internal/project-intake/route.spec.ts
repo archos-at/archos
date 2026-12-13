@@ -15,6 +15,7 @@ vi.mock('@/lib/project-intake/service', () => ({
   reportIntakeProgress: vi.fn(),
   finishIntakeReading: vi.fn(),
 }))
+vi.mock('@/lib/project-intake/proposal-service', () => ({ proposeIntakeBuilding: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', async (original) => ({
   ...(await original<typeof import('@/lib/db/tenant-context')>()),
   withTenant: vi.fn((_scope: unknown, run: () => unknown) => run()),
