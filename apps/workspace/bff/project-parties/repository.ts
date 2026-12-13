@@ -42,7 +42,7 @@ export async function loadPartyRows(organizationId: string, projectId: string): 
         .from(partyRoles)
         .where(eq(partyRoles.organizationId, organizationId))
         .orderBy(
-          sql`${partyRoles.id} IN (SELECT ${projectParties.roleId} FROM ${projectParties} WHERE ${projectParties.organizationId} = ${organizationId} AND ${projectParties.projectId} = ${projectId}) DESC`,
+          sql`EXISTS (SELECT 1 FROM ${projectParties} WHERE ${projectParties.organizationId} = ${organizationId} AND ${projectParties.projectId} = ${projectId} AND ${projectParties.roleId} = ${partyRoles.id}) DESC`,
           asc(partyRoles.label),
         )
         .limit(PARTY_ROLES_LIMIT),
@@ -106,35 +106,54 @@ export async function insertParty(
 
 export type PartyWithAddress = { party: ProjectPartyRow; rule: ProjectPartyAddressRow } | 'name-taken' | 'address-taken'
 
-class AddressTaken extends Error {}
+class Refused extends Error {
+  constructor(readonly reason: 'name-taken' | 'address-taken') {
+    super(reason)
+  }
+}
+
+export type NewPartyRole = RoleColumns | { roleLabel: string }
 
 export async function insertPartyWithAddress(
   organizationId: string,
   projectId: string,
   userId: string,
-  party: { name: string } & RoleColumns,
+  party: { name: string; role: NewPartyRole },
   rule: { kind: PartyAddressKind; value: string },
 ): Promise<PartyWithAddress> {
   try {
     return await withTenant({ organizationId }, () =>
       getDb().transaction(async (tx): Promise<PartyWithAddress> => {
+        let role: RoleColumns
+        if ('roleLabel' in party.role) {
+          const label = party.role.roleLabel
+          await tx.insert(partyRoles).values({ organizationId, label, createdBy: userId }).onConflictDoNothing()
+          const [found] = await tx
+            .select({ id: partyRoles.id })
+            .from(partyRoles)
+            .where(and(eq(partyRoles.organizationId, organizationId), sql`lower(${partyRoles.label}) = lower(${label})`))
+            .limit(1)
+          role = { roleKey: null, roleId: (found as { id: string }).id }
+        } else {
+          role = party.role
+        }
         const [created] = await tx
           .insert(projectParties)
-          .values({ organizationId, projectId, createdBy: userId, ...party })
+          .values({ organizationId, projectId, createdBy: userId, name: party.name, ...role })
           .onConflictDoNothing()
           .returning()
-        if (!created) return 'name-taken'
+        if (!created) throw new Refused('name-taken')
         const [added] = await tx
           .insert(projectPartyAddresses)
           .values({ organizationId, projectId, createdBy: userId, partyId: created.id, ...rule })
           .onConflictDoNothing()
           .returning()
-        if (!added) throw new AddressTaken()
+        if (!added) throw new Refused('address-taken')
         return { party: created, rule: added }
       }),
     )
   } catch (error) {
-    if (error instanceof AddressTaken) return 'address-taken'
+    if (error instanceof Refused) return error.reason
     throw error
   }
 }
