@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-10
+features:
+  - >
+    The inbox message about a new revision now arrives once the revision has been compared and says how many
+    changes it found, and a change to a fire rating gets a message of its own.

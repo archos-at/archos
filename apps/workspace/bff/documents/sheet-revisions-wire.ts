@@ -31,6 +31,8 @@ export const sheetRevisionSchema = z.object({
   uploadedBy: z.string(),
   uploadedByName: z.string().nullable(),
   uploadedAt: z.string(),
+  /** When it became the current Fassung (published), else when it was uploaded. */
+  currentFrom: z.string(),
   note: z.string().nullable(),
   review: revisionReviewStateSchema.nullable(),
   brought: revisionBroughtSchema,

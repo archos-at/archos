@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@/test-utils'
+import { useChatStore } from '@/features/chat/store'
 import type { FileItem } from '../file-types'
+import { useFilePreviewStore } from '../stores/file-preview-store'
 import type { FileShelf } from '../lib/file-shelf'
 import type { FileWorkspaceListing } from './use-file-workspace-listing'
 import { useFileWorkspacePreview } from './use-file-workspace-preview'
@@ -66,5 +68,62 @@ describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
     act(() => result.current.selectFile(hit.id))
     act(() => result.current.handlers.onRenamed(hit.id, 'Umbenannt'))
     expect(result.current.channel.dialogFile?.displayName).toBe('Umbenannt')
+  })
+})
+
+describe('the project Ablage beside a chat that asks about a file', () => {
+  const ablage = {
+    source: 'project',
+    projectId: 'p1',
+    canManage: true,
+    preview: { kind: 'store', projectName: 'Haus am Hang' },
+    showModels: false,
+  } as unknown as FileShelf
+  const plan = file('plan')
+  const spec = file('baubeschreibung')
+  const asksAbout = (id: string) =>
+    useChatStore.setState({ composerSubject: { resourceType: 'document', resourceId: id, filename: `${id}.pdf` } })
+  const parkBesideChat = (held: FileItem) => {
+    useFilePreviewStore.getState().open(held, 'peek')
+    useFilePreviewStore.getState().hide()
+  }
+
+  afterEach(() => {
+    useFilePreviewStore.setState({ file: null, mode: 'modal', hidden: false, keepsSubject: false, viewerTarget: null, context: {} })
+    useChatStore.setState({ composerSubject: null })
+  })
+
+  it('keeps the chat asking about a file opened and closed here while the chat holds another one parked', () => {
+    asksAbout(plan.id)
+    parkBesideChat(spec)
+    const { result } = renderHook(() => useFileWorkspacePreview({ shelf: ablage, state: stateWith([plan, spec], []) }))
+
+    act(() => result.current.selectFile(plan.id))
+    expect(useFilePreviewStore.getState()).toMatchObject({ file: { id: plan.id }, mode: 'modal' })
+    act(() => result.current.channel.close())
+
+    expect(useChatStore.getState().composerSubject?.resourceId).toBe(plan.id)
+  })
+
+  it('shows the parked file’s tile at the place the agent pointed at', () => {
+    const target = { fileId: plan.id, page: 3, passage: null, regions: null, key: 'k' }
+    parkBesideChat(plan)
+    useFilePreviewStore.getState().setViewerTarget(target)
+    const { result } = renderHook(() => useFileWorkspacePreview({ shelf: ablage, state: stateWith([plan], []) }))
+
+    act(() => result.current.selectFile(plan.id))
+
+    expect(useFilePreviewStore.getState()).toMatchObject({ mode: 'modal', hidden: false, viewerTarget: target })
+  })
+
+  it('drops a parked file and the chat’s subject once it is deleted here', () => {
+    asksAbout(plan.id)
+    parkBesideChat(plan)
+    const { result } = renderHook(() => useFileWorkspacePreview({ shelf: ablage, state: stateWith([plan], []) }))
+
+    act(() => result.current.handlers.onDeleted(plan.id))
+
+    expect(useFilePreviewStore.getState().file).toBeNull()
+    expect(useChatStore.getState().composerSubject).toBeNull()
   })
 })

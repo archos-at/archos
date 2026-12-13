@@ -52,7 +52,10 @@ function byOrganization(told: readonly FilesDocument[], organizationOf: Map<stri
 export async function hearFilesChanges(body: string): Promise<HeardChanges> {
   const { told, unreadable } = parsedPush(body)
   const refused = [...unreadable]
-  const organizationOf = await organizationsOfDocuments(told.map((document) => document.id))
+  const organizationOf = await organizationsOfDocuments(
+    told.map((document) => document.id),
+    'file service push: finding the organization of each document it told about',
+  )
   let applied = 0
   for (const [organizationId, documents] of byOrganization(told, organizationOf)) {
     try {

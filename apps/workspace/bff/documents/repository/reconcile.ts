@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, lt, sql } from 'drizzle-orm'
+import { and, eq, lt, lte, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -9,6 +9,7 @@ import { documents, type Document } from '@/lib/db/schema/documents'
 import { auditedQuarantineReasons } from '@/lib/upload-screening/quarantine'
 import { documentVisibleTo, heldAtRest, internalRead } from '../visibility'
 import { READING_KEY, type FilesStateChange } from '@/lib/files/state-mapping'
+import { IN_FLIGHT_DOCUMENT_STATUSES } from '../document-status'
 
 export const dispatchedHash = sql<string | null>`${documents.metadata} ->> 'ingestContentHash'`
 
@@ -36,12 +37,19 @@ export interface AppliedFilesState {
   after: Document
 }
 
+export type FilesStateSource = 'told' | 'declared'
+
+function settlesAtHeldRevision(before: Document, change: FilesStateChange): boolean {
+  return !IN_FLIGHT_DOCUMENT_STATUSES.has(before.status) && before.status !== 'cancelled' && change.status !== before.status
+}
+
 export async function applyFilesState(
   organizationId: string,
   documentId: string,
   revision: number,
   decide: (row: Document) => FilesStateChange | null,
   andThen?: (after: Document, tx: DbTransaction) => Promise<unknown>,
+  source: FilesStateSource = 'told',
 ): Promise<AppliedFilesState | null> {
   const db = getDb()
   return withTenant({ organizationId }, () =>
@@ -53,7 +61,7 @@ export async function applyFilesState(
           and(
             eq(documents.id, documentId),
             eq(documents.organizationId, organizationId),
-            lt(documents.filesRevision, revision),
+            source === 'declared' ? lte(documents.filesRevision, revision) : lt(documents.filesRevision, revision),
             documentVisibleTo(internalRead('ingest')),
           ),
         )
@@ -61,6 +69,7 @@ export async function applyFilesState(
       if (!before) return null
       const change = decide(before)
       if (!change) return null
+      if (before.filesRevision === revision && !settlesAtHeldRevision(before, change)) return null
       const [after] = await tx
         .update(documents)
         .set({

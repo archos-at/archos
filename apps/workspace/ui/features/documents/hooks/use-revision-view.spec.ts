@@ -4,21 +4,12 @@ import { act, renderHook, waitFor } from '@/test-utils'
 import { server } from '@/mocks/server'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { SheetRevision, SheetRevisionView } from '@/lib/documents/sheet-revisions-wire'
+import { sheetRevision } from '@/lib/documents/sheet-revisions-wire.fixtures'
 import { useRevisionUpload } from './use-revision-upload'
 import { useRevisionView } from './use-revision-view'
 
-const revision = (number: number, current = false): SheetRevision => ({
-  versionId: `v${number}`,
-  number,
-  current,
-  titleBlock: { code: String.fromCharCode(64 + number), issuedOn: null },
-  uploadedBy: 'user_anna',
-  uploadedByName: 'Anna Berger',
-  uploadedAt: '2026-11-06T09:00:00.000Z',
-  note: null,
-  review: null,
-  brought: { changes: 0, correctionsDone: 0 },
-})
+const revision = (number: number, current = false): SheetRevision =>
+  sheetRevision(number, { current, uploadedAt: '2026-11-06T09:00:00.000Z', titleBlock: { code: String.fromCharCode(64 + number), issuedOn: null } })
 
 const REVISIONS = [revision(4, true), revision(3), revision(2)]
 

@@ -3,17 +3,14 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { UpstreamError } from '@/lib/api/errors'
 import { loadRevisionPair, postToBackend, refusalFor } from '@/lib/documents/revision-compare-service'
-import { isMeasureShape } from './measure-shapes'
 import { listAnnotations } from './service'
-import type { AnnotationView } from './types'
+import { isOpenItem, type AnnotationView } from './types'
 import { backendRecheckSchema, type AnnotationRecheckResponse, type RecheckedMark } from './recheck-wire'
 
 const recheckUrl = (backendUrl: string, collectionName: string): string =>
   `${backendUrl}/v1/collections/${encodeURIComponent(collectionName)}/revision-recheck`
 
 const share = (value: number | null): number => Math.min(Math.max(Number.isFinite(value) ? (value ?? 0) : 0, 0), 1)
-
-const rechecked = (annotation: AnnotationView): boolean => annotation.status === 'open' && !isMeasureShape(annotation.shape)
 
 function markOut(annotation: AnnotationView) {
   return {
@@ -33,7 +30,7 @@ export async function recheckAnnotations(
   olderId: string,
 ): Promise<AnnotationRecheckResponse> {
   const [newer, older] = await loadRevisionPair(session, newerId, olderId)
-  const open = (await listAnnotations(session, older.id)).annotations.filter(rechecked)
+  const open = (await listAnnotations(session, older.id)).annotations.filter(isOpenItem)
   const base = { olderId: older.id, olderName: older.filename, newerId: newer.id }
   if (open.length === 0) return { ...base, marks: [], withheld: false }
 

@@ -86,7 +86,7 @@ export function useMenuSpot(
     spot,
     setSpot,
     measureFrom: (point, size) => {
-      tape.setMode('distance')
+      tape.setMode('drawn')
       review.setTool('measure')
       setPending({ at: point, size })
     },

@@ -55,6 +55,7 @@ PGBIN="${PGBIN:-$(find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -type d -name
 LOCAL_STACK_DB_PASSWORD="local-stack-runtime" # pragma: allowlist secret
 LOCAL_STACK_COOKIE_PASSWORD="local-stack-cookie-password-0123456789" # pragma: allowlist secret
 LOCAL_STACK_INTERNAL_TOKEN="local-stack-internal-token" # pragma: allowlist secret
+LOCAL_STACK_JOB_PAYLOAD_KEK="bG9jYWwtc3RhY2stam9iLXBheWxvYWQta2VrLTAwMDA=" # pragma: allowlist secret
 LOCAL_STACK_CLIENT_ID="client_local_stack"
 
 # The backend builds its model clients as it boots, and an empty key stops it

@@ -11,6 +11,7 @@ export {
   identityMatches,
   isCited,
   locusKey,
+  locusNumbers,
   locusOf,
   normalizeFileKey,
   normalizeFileName,

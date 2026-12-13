@@ -8,6 +8,8 @@ from agent_testing.sheets import floor
 from agent_testing.sheets import sheet_of
 from knowledge_layer_testing.sheet_fixtures import A3_LANDSCAPE
 from knowledge_layer_testing.sheet_fixtures import SheetPage
+from shapely.geometry import Polygon
+from shapely.geometry import box
 
 from agent.drawings import sheet_room
 from agent.drawings.sheet_answers import Measurement
@@ -173,3 +175,21 @@ class TestRefusals:
         _, sheet = floor()
 
         assert isinstance(sheet_room.room(sheet, (1.2, 0.5), Request()), NoNumber)
+
+
+def test_a_line_weight_outline_leaves_its_piers_out_and_judges_the_area_with_them():
+    page = SheetPage()
+    page.style(width=0.5)
+    page.rect(100, 100, 4 * PER_METRE, 3 * PER_METRE)
+    pier = box(200, 150, 200 + 0.5 * PER_METRE, 150 + 0.5 * PER_METRE)
+    room = Polygon(box(100, 100, 100 + 4 * PER_METRE, 100 + 3 * PER_METRE).exterior.coords, [pier.exterior.coords])
+    calibration = [Calibration((0.0, 0.0, *A3_LANDSCAPE), 1 / PER_METRE, 300.0, "a person's calibration")]
+
+    outline, points = sheet_room.Outline(room, 0.5, 1), sheet_room.outline_points(room)
+
+    answer = sheet_room.measured_outline(sheet_of(page), outline, points, Request(calibrations=calibration), None)
+
+    assert answer.value == pytest.approx(11.75, abs=1e-3)
+    (piers,) = answer.judgements
+    assert (piers.kind, piers.count) == ("piers", 1) and piers.otherwise == pytest.approx(12.0, abs=1e-3)
+    assert not any("counted in" in note for note in answer.notes)

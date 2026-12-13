@@ -1,9 +1,10 @@
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
+use image::RgbImage;
 use reader::{KEPT_CONTENT, LARGEST_CONTENT, MOST_PAGES, OpenError, PageError, Pdf};
 use testing::bulk::{self, READ_LONG_SIDE};
-use testing::pdf::document;
+use testing::pdf::{Sheet, document, gradient, jpeg};
 
 type Outcome = Result<(), Box<dyn std::error::Error>>;
 
@@ -87,36 +88,83 @@ fn a_page_is_measured_by_the_pictures_it_draws_decoded_whole_before_it_is_drawn(
 }
 
 #[test]
+fn a_colour_key_is_measured_by_the_samples_the_renderer_unpacks_to_find_it() -> Outcome {
+    let pdf = Pdf::open(scanned(&["/ColorSpace /DeviceRGB", "/ColorSpace /DeviceRGB /Mask [250 255 250 255 250 255]"]))?;
+    let (plain, keyed) = (pdf.footprint(1)?.drawing(2048), pdf.footprint(2)?.drawing(2048));
+    let unpacked = 10_000 * 14_000 * (3 * 2 + 1);
+    assert!(keyed >= plain + unpacked, "a colour key unpacks every sample to two bytes and keeps a mask beside them: {keyed} against {plain}");
+    Ok(())
+}
+
+#[test]
 fn a_sheet_of_heavy_linework_is_drawn_in_bands_into_the_same_picture() -> Outcome {
     let bytes = document(&[bulk::cad_drawing()])?;
     let pdf = Pdf::open(bytes.clone())?;
     let footprint = pdf.footprint(1)?;
     assert!(footprint.bands(READ_LONG_SIDE) > 1, "{footprint:?}");
     let banded = image::load_from_memory(&pdf.render_measured(1, &footprint, None, READ_LONG_SIDE)?.png()?)?.into_rgb8();
+    let (differing, shared) = differing_from_whole(bytes, &banded, READ_LONG_SIDE, 8)?;
+    assert!(differing * 1000 <= shared, "{differing} of {shared} pixels differ from the page drawn whole");
+    Ok(())
+}
 
+#[test]
+fn a_photo_far_finer_than_it_is_drawn_is_decoded_at_the_size_it_is_drawn_and_looks_the_same() -> Outcome {
+    const A3_LANDSCAPE: (f32, f32) = (1191.0, 842.0);
+    const PIXELS: (u32, u32) = (6_000, 4_000);
+    const LONG_SIDE: u32 = 1024;
+    let bytes = document(&[Sheet::white_keyed(&gradient(PIXELS.0, PIXELS.1)?, PIXELS, A3_LANDSCAPE)])?;
+    let pdf = Pdf::open(bytes.clone())?;
+    let footprint = pdf.footprint(1)?;
+    let whole = u64::from(PIXELS.0) * u64::from(PIXELS.1) * 3;
+    assert!(footprint.drawing(LONG_SIDE) < whole, "a quarter of the photo covers the page at this size: {} of {whole} bytes", footprint.drawing(LONG_SIDE));
+    let drawn = image::load_from_memory(&pdf.render_measured(1, &footprint, None, LONG_SIDE)?.png()?)?.into_rgb8();
+    let (differing, shared) = differing_from_whole(bytes, &drawn, LONG_SIDE, 12)?;
+    assert!(differing * 100 <= shared, "{differing} of {shared} pixels differ from the page drawn from the whole photo");
+    let blank = drawn.pixels().filter(|pixel| pixel.0.iter().all(|value| *value > 240)).count();
+    let pixels = u64::from(drawn.width()) * u64::from(drawn.height());
+    assert!(u64::try_from(blank)? * 10 < pixels, "the photo is drawn, not left out: {blank} of {pixels} pixels are blank");
+    Ok(())
+}
+
+#[test]
+fn a_photo_drawn_far_larger_than_its_page_is_decoded_at_a_fraction_of_its_pixels_that_any_pod_holds() -> Outcome {
+    const A3_LANDSCAPE: (f32, f32) = (1191.0, 842.0);
+    const SIDE: u16 = 12_000;
+    let mut header = jpeg(16, 16, true)?;
+    let frame = header.windows(2).position(|marker| *marker == [0xFF, 0xC0]).ok_or("the JPEG has no baseline frame")?;
+    let [high, low] = SIDE.to_be_bytes();
+    header.get_mut(frame + 5..frame + 9).ok_or("the frame header is cut short")?.copy_from_slice(&[high, low, high, low]);
+    let pixels = (u32::from(SIDE), u32::from(SIDE));
+    let sheet = Sheet::white_keyed(&header, pixels, A3_LANDSCAPE).drawn_at([11_910.0, 0.0, 0.0, 11_910.0, -5_000.0, -3_000.0]);
+    let footprint = Pdf::open(document(&[sheet])?)?.footprint(1)?;
+    let whole = u64::from(SIDE) * u64::from(SIDE) * 3;
+    assert!(footprint.drawing(READ_LONG_SIDE) < whole / 2, "{} bytes against {whole} for the photo decoded whole", footprint.drawing(READ_LONG_SIDE));
+    Ok(())
+}
+
+fn differing_from_whole(bytes: Vec<u8>, drawn: &RgbImage, long_side: u32, by: u8) -> Result<(u64, u64), Box<dyn std::error::Error>> {
     let parsed = hayro::hayro_syntax::Pdf::new(bytes).map_err(|error| format!("{error:?}"))?;
     let page = parsed.pages().first().ok_or("the PDF has no page")?;
     let (width, height) = page.render_dimensions();
-    let scale = READ_LONG_SIDE as f32 / width.max(height);
+    let scale = long_side as f32 / width.max(height);
     let settings = PixmapSettings { x_scale: scale, y_scale: scale, bg_color: WHITE };
     let whole = hayro::render(page, &RenderCache::new(), &InterpreterSettings::default(), &RenderSettings::default(), &settings);
-    let (shared_width, shared_height) = (banded.width().min(u32::from(whole.width())), banded.height().min(u32::from(whole.height())));
+    let (shared_width, shared_height) = (drawn.width().min(u32::from(whole.width())), drawn.height().min(u32::from(whole.height())));
     let whole_width = usize::from(whole.width());
     let whole_pixels = whole.data_as_u8_slice().as_chunks::<4>().0;
     let mut differing = 0_u64;
     for y in 0..shared_height {
         for x in 0..shared_width {
-            let [red, green, blue] = banded.get_pixel(x, y).0;
+            let [red, green, blue] = drawn.get_pixel(x, y).0;
             let at = y as usize * whole_width + x as usize;
             let [whole_red, whole_green, whole_blue, _] = whole_pixels.get(at).copied().ok_or("the whole page is smaller than it says")?;
-            if red.abs_diff(whole_red).max(green.abs_diff(whole_green)).max(blue.abs_diff(whole_blue)) > 8 {
+            if red.abs_diff(whole_red).max(green.abs_diff(whole_green)).max(blue.abs_diff(whole_blue)) > by {
                 differing += 1;
             }
         }
     }
-    let shared = u64::from(shared_width) * u64::from(shared_height);
-    assert!(differing * 1000 <= shared, "{differing} of {shared} pixels differ from the page drawn whole");
-    Ok(())
+    Ok((differing, u64::from(shared_width) * u64::from(shared_height)))
 }
 
 #[test]

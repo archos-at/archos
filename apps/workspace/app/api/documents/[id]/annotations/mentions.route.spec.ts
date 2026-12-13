@@ -54,13 +54,14 @@ vi.mock('@/lib/annotations/repository', () => ({
   insertAnnotationReply: vi.fn(),
 }))
 
-import { createAnnotation, replyToAnnotation, updateAnnotation } from '@/lib/annotations/client'
+import { createAnnotation, listAnnotations, replyToAnnotation, updateAnnotation } from '@/lib/annotations/client'
 import { deleteReply } from '@/lib/annotations/service'
 import { listAssignmentsForResources } from '@/lib/assignments/repository'
 import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
 import {
   deleteAnnotationReply,
   findDocumentAnnotation,
+  listDocumentAnnotations,
   insertAnnotationReply,
   insertDocumentAnnotations,
   updateDocumentAnnotation,
@@ -81,7 +82,7 @@ import {
 import { enforceMentionBounds } from '@/lib/mentions/service'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 
-import { POST as create } from './route'
+import { GET as list, POST as create } from './route'
 import { PATCH as patch } from './[annotationId]/route'
 import { POST as reply } from './[annotationId]/replies/route'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -90,6 +91,7 @@ import { noRoundFacts } from '@/lib/annotations/round-facts'
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
 const ROUTES: Array<{ pattern: RegExp; method: string; handler: Handler; params: string[] }> = [
+  { pattern: /^\/api\/documents\/([^/]+)\/annotations$/, method: 'GET', handler: list, params: ['id'] },
   { pattern: /^\/api\/documents\/([^/]+)\/annotations$/, method: 'POST', handler: create, params: ['id'] },
   {
     pattern: /^\/api\/documents\/([^/]+)\/annotations\/([^/]+)$/,
@@ -435,6 +437,14 @@ describe('what a mention costs and where it counts', () => {
 
     expect(insertAnnotationReply).toHaveBeenCalledWith(expect.objectContaining({ mentions: [AGENT] }), undefined)
     expect(await rowsOf('annotation.mentioned')).toEqual([])
+  })
+
+  it('says in the list whether people can be mentioned, so a draft offers „@" for people only where it reaches them', async () => {
+    vi.mocked(listDocumentAnnotations).mockResolvedValue([])
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMention: true })
+
+    vi.mocked(isCollaborationEnabled).mockReturnValue(false)
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMention: false })
   })
 })
 

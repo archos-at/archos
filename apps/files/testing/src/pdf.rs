@@ -1,7 +1,7 @@
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
 use image::codecs::jpeg::JpegEncoder;
-use image::{GenericImageView, Luma, Rgb};
+use image::{GenericImageView, Luma, Rgb, RgbImage};
 use std::io::Write;
 use std::marker::PhantomData;
 
@@ -55,11 +55,25 @@ impl Sheet {
 
     pub fn scan(pixels: (u32, u32), page: (f32, f32), colour: bool) -> Result<Self, image::ImageError> {
         let space = if colour { "/DeviceRGB" } else { "/DeviceGray" };
+        Ok(Self::photo(&jpeg(pixels.0, pixels.1, colour)?, pixels, page, space))
+    }
+
+    pub fn white_keyed(jpeg: &[u8], pixels: (u32, u32), page: (f32, f32)) -> Self {
+        Self::photo(jpeg, pixels, page, "/DeviceRGB /Mask [255 255 255 255 255 255]")
+    }
+
+    pub fn drawn_at(mut self, matrix: [f32; 6]) -> Self {
+        let [a, b, c, d, e, f] = matrix;
+        self.content = format!("q {a} {b} {c} {d} {e} {f} cm /P0 Do Q").into_bytes();
+        self
+    }
+
+    fn photo(jpeg: &[u8], pixels: (u32, u32), page: (f32, f32), look: &str) -> Self {
         let picture = stream(
-            &format!("/Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace {space} /BitsPerComponent 8 /Filter /DCTDecode", pixels.0, pixels.1),
-            &jpeg(pixels.0, pixels.1, colour)?,
+            &format!("/Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace {look} /BitsPerComponent 8 /Filter /DCTDecode", pixels.0, pixels.1),
+            jpeg,
         );
-        Ok(Self::pictured(page, picture))
+        Self::pictured(page, picture)
     }
 
     pub fn bilevel_scan(pixels: (u32, u32), page: (f32, f32)) -> std::io::Result<Self> {
@@ -144,6 +158,14 @@ pub fn jpeg(width: u32, height: u32, colour: bool) -> Result<Vec<u8>, image::Ima
     } else {
         encoder.encode_image(&Paper::<Luma<u8>> { width, height, ink: PhantomData })?;
     }
+    Ok(out)
+}
+
+pub fn gradient(width: u32, height: u32) -> Result<Vec<u8>, image::ImageError> {
+    let across = |at: u32, of: u32| u8::try_from(u64::from(at) * 255 / u64::from(of.max(1))).unwrap_or(u8::MAX);
+    let picture = RgbImage::from_fn(width, height, |x, y| Rgb([across(x, width), across(y, height), 128]));
+    let mut out = Vec::new();
+    JpegEncoder::new_with_quality(&mut out, 90).encode_image(&picture)?;
     Ok(out)
 }
 

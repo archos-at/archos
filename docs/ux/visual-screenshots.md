@@ -72,8 +72,8 @@ task local:previews                     # next dev on :3311; task local:down sto
 It checks what a bare `next dev` fails on later, and stops with the fix: no
 `node_modules` in a fresh worktree, too little free disk for Turbopack's cache
 (ENOSPC, then every page 500), and the `agentUpgrade: false` that keeps
-`next dev` from exiting under an agent. It sets placeholder AuthKit settings,
-so no `.env.local` is needed. Each failure and its string:
+`next dev` from exiting under an agent. No `.env.local` is needed: under
+`next dev`, `next.config.ts` fills placeholder AuthKit settings when none are set. Each failure and its string:
 [gotchas.md](../contributing/gotchas.md#tooling-and-environment).
 
 Ask the agent-browser skill for its own command reference before you improvise —

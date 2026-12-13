@@ -50,6 +50,36 @@ def test_explore_refuses_a_stack_whose_ui_is_next_dev(tmp_path):
     assert "explore needs the production UI" in result.stderr
 
 
+@pytest.mark.skipif(
+    any(Path("/opt/pw-browsers").glob("chromium-*/chrome-linux*/chrome")),
+    reason="this machine's own Chromium in /opt/pw-browsers comes before HOME's",
+)
+def test_explore_hands_bombadil_playwrights_arm64_chromium(tmp_path):
+    chrome = tmp_path / ".cache" / "ms-playwright" / "chromium-1" / "chrome-linux-arm64" / "chrome"
+    chrome.parent.mkdir(parents=True)
+    chrome.write_text("#!/bin/sh\n")
+    chrome.chmod(0o755)
+    bombadil = tmp_path / "bombadil"
+    bombadil.write_text('#!/bin/sh\nprintf %s "$CHROME"\n')
+    bombadil.chmod(0o755)
+    result = subprocess.run(
+        ["bash", str(STACK / "explore.sh"), "/app/projects"],
+        env={
+            "PATH": os.environ["PATH"],
+            "HOME": str(tmp_path),
+            "BOMBADIL_BIN": str(bombadil),
+            "LOCAL_STACK_UI_ORIGIN": "http://127.0.0.1:3311",
+            "LOCAL_STACK_COOKIE": "session",
+            "LOCAL_STACK_EXPLORE_DIR": str(tmp_path / "explore"),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == str(chrome)
+
+
 def test_up_refuses_a_running_ui_in_the_other_mode(tmp_path):
     (tmp_path / "run").mkdir()
     (tmp_path / "run" / "ui-mode").write_text("dev\n")

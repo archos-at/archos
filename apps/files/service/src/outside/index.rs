@@ -10,12 +10,14 @@ use caseless::default_case_fold_str;
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use passages::Passage;
 use qdrant_client::qdrant::payload_index_params::IndexParams;
+use qdrant_client::qdrant::vector_output::Vector as StoredVector;
 use qdrant_client::qdrant::vectors_config::Config;
 use qdrant_client::qdrant::{
     CollectionInfo, Condition, CreateAliasBuilder, CreateCollectionBuilder, CreateFieldIndexCollectionBuilder, DeletePayloadPointsBuilder, DeletePointsBuilder,
-    Distance, DocumentBuilder, FieldType, Filter, HnswConfigDiffBuilder, KeywordIndexParamsBuilder, Modifier, NamedVectors, PayloadSchemaType, PointStruct,
-    SetPayloadPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder, StrictModeConfigBuilder, TextIndexParamsBuilder, TokenizerType,
-    TurboQuantBitSize, TurboQuantizationBuilder, UpsertPointsBuilder, Vector, VectorParamsBuilder, VectorsConfigBuilder,
+    Distance, DocumentBuilder, FieldType, Filter, HnswConfigDiffBuilder, KeywordIndexParamsBuilder, Modifier, NamedVectors, PayloadIncludeSelector,
+    PayloadSchemaType, PointId, PointStruct, ScrollPointsBuilder, SetPayloadPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder,
+    StrictModeConfigBuilder, TextIndexParamsBuilder, TokenizerType, TurboQuantBitSize, TurboQuantizationBuilder, UpsertPointsBuilder, Vector,
+    VectorParamsBuilder, VectorsConfigBuilder, VectorsSelector,
 };
 use qdrant_client::{Payload, Qdrant, QdrantError};
 use redis::aio::{ConnectionManager, ConnectionManagerConfig};
@@ -47,6 +49,8 @@ const FIRST_VERSION: &str = "_v1";
 const TENANT_PREFIXES: [&str; 5] = ["office_shelf_", "archiv_", "proj_", "s_", "personal_"];
 const PASSAGE_NAMESPACE: Uuid = Uuid::from_u128(0x6f3f_1c0e_8a7d_5b8e_9a51_3c1d_2f7e_4b60);
 const WRITE_BATCH: usize = 64;
+const READ_PAGE: u32 = 256;
+const EMBEDDED_FROM: [&str; 9] = [TEXT_FIELD, "file_name", "doc_class", "page_label", "content_type", "chunking", "clause_id", "clause_title", "clause_path"];
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const VERSION_WITHIN: Duration = Duration::from_secs(3);
 const PAYLOAD_M: u64 = 16;
@@ -398,6 +402,39 @@ impl Index {
         Ok(passages.len())
     }
 
+    pub(crate) async fn stored_vectors(&self, entry: Entry<'_>, passages: &[Passage]) -> Result<Vec<Option<Vec<f32>>>, IndexError> {
+        let alias = Collection::of(entry.scope.as_str()).alias();
+        let mut stored: HashMap<String, Vec<f32>> = HashMap::new();
+        let mut from: Option<PointId> = None;
+        loop {
+            let asked = ScrollPointsBuilder::new(alias)
+                .filter(of_document(entry.scope, entry.id))
+                .limit(READ_PAGE)
+                .with_vectors(VectorsSelector::from(vec![DENSE.to_owned()]))
+                .with_payload(PayloadIncludeSelector::from(EMBEDDED_FROM.map(str::to_owned).to_vec()));
+            let asked = match from.take() {
+                Some(offset) => asked.offset(offset),
+                None => asked,
+            };
+            let page = match self.qdrant.scroll(asked).await {
+                Err(QdrantError::ResponseError { status }) if status.code() == Code::NotFound => break,
+                page => page?,
+            };
+            for point in page.result {
+                if let Some(StoredVector::Dense(dense)) = point.vectors.and_then(|vectors| vectors.get_vector_by_name(DENSE)) {
+                    let payload: Map<String, Value> = point.payload.into_iter().map(|(key, value)| (key, Value::from(value))).collect();
+                    stored.insert(embedded_from(&payload), dense.data);
+                }
+            }
+            from = page.next_page_offset;
+            if from.is_none() {
+                break;
+            }
+        }
+        let shared = written(document_fields(entry, 0));
+        Ok(passages.iter().map(|passage| stored.get(&embedded_from(&embedded_fields(passage, &shared))).cloned()).collect())
+    }
+
     pub(crate) async fn place(&self, entry: Entry<'_>) -> Result<(), IndexError> {
         let alias = Collection::of(entry.scope.as_str()).alias();
         let mut fields = document_fields(entry, 0);
@@ -584,6 +621,10 @@ fn tags(facts: &Facts, learned: Option<&Learned>) -> Option<Vec<String>> {
     Some(std::iter::once(chosen.to_owned()).chain(others).take(MOST_TAGS).collect())
 }
 
+fn embedded_from(fields: &Map<String, Value>) -> String {
+    Value::from_iter(EMBEDDED_FROM.iter().map(|field| fields.get(*field).cloned().unwrap_or(Value::Null))).to_string()
+}
+
 fn written(fields: Map<String, Value>) -> Map<String, Value> {
     fields.into_iter().filter(|(_, value)| !value.is_null()).collect()
 }
@@ -629,13 +670,18 @@ fn document_fields(entry: Entry<'_>, now: i64) -> Map<String, Value> {
     }
 }
 
-fn passage_fields(passage: &Passage, ordinal: usize, id: Uuid, shared: &Map<String, Value>) -> Map<String, Value> {
+fn embedded_fields(passage: &Passage, shared: &Map<String, Value>) -> Map<String, Value> {
     let mut fields = match serde_json::to_value(&passage.place) {
         Ok(Value::Object(place)) => place,
         _ => Map::new(),
     };
     fields.extend(shared.clone());
-    fields.insert("text".to_owned(), json!(passage.text));
+    fields.insert(TEXT_FIELD.to_owned(), json!(passage.text));
+    fields
+}
+
+fn passage_fields(passage: &Passage, ordinal: usize, id: Uuid, shared: &Map<String, Value>) -> Map<String, Value> {
+    let mut fields = embedded_fields(passage, shared);
     fields.insert("text_stem".to_owned(), json!(passage.text));
     fields.insert("chunk_id".to_owned(), json!(id.to_string()));
     fields.insert("reading_order".to_owned(), json!(passage.page));
@@ -769,6 +815,31 @@ mod index_rules {
         let names: BTreeSet<&str> = wanted_fields().into_iter().map(|(field, _, _)| field).collect();
         assert_eq!(names.len(), 73);
         assert_eq!(wanted_fields().len(), 73);
+    }
+
+    #[test]
+    fn a_kept_vector_is_compared_on_every_field_a_passage_is_embedded_with() {
+        let heading = passages::Heading { id: "3".to_owned(), title: "Löschwasser".to_owned(), path: "3 Löschwasser".to_owned(), depth: 1 };
+        let pages = passages::Pages { first: 2, last: 3 };
+        let region = passages::Region { kind: "floor_plan".to_owned(), scale: Some("1:100".to_owned()), data: "{}".to_owned(), index: 0, of: 1 };
+        let caption = passages::Caption { id: "T1".to_owned(), title: "Räume".to_owned() };
+        let places = [
+            passages::Place::Page { page: 1 },
+            passages::Place::OutsideClauses { page: 1 },
+            passages::Place::Clause { pages, heading: heading.clone() },
+            passages::Place::Section { pages, order: 1, part: 0, heading: Some(heading) },
+            passages::Place::CaptionedTable { pages, caption, part: 0 },
+            passages::Place::Table { page: 1, index: 0, part: None },
+            passages::Place::Drawing { page: 4, region },
+        ];
+        for place in places {
+            let embedded =
+                Passage { text: "Die Löschwasserversorgung erfolgt über den Hydranten.".to_owned(), page: 1, place }.embedded("Plan.pdf", Some("plan"));
+            let header = embedded.split("\n\n").next().unwrap_or_default();
+            for field in header.lines().filter_map(|line| line.split_once(": ").map(|(field, _)| field)) {
+                assert!(EMBEDDED_FROM.contains(&field), "{field} is part of what a passage is embedded from, so a vector kept for it is compared on it");
+            }
+        }
     }
 
     #[test]

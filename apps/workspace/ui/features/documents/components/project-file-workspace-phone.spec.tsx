@@ -46,8 +46,8 @@ vi.mock('@/hooks/use-is-mobile', async (importOriginal) => ({
 const media = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => media.phone }))
 
-vi.mock('@/features/bim/components/ifc-file-preview', () => ({
-  IfcFilePreview: () => <div data-testid="ifc-file-preview" />,
+vi.mock('@/features/bim/components/model-view', () => ({
+  ModelView: () => <div data-testid="model-view" />,
 }))
 
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
@@ -118,7 +118,7 @@ describe('ProjectFileWorkspace — mobile preview overlay', () => {
     )
   })
 
-  it('renders the preview as a labelled modal dialog and closes on Escape', async () => {
+  it('renders the preview as a labelled modal dialog and closes on ×, leaving Escape to what is inside it', async () => {
     renderWorkspace(
       <ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />
     )
@@ -130,6 +130,9 @@ describe('ProjectFileWorkspace — mobile preview overlay', () => {
     expect(dialog).toBeInTheDocument()
 
     fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.getByRole('dialog', { name: /File preview: notes\.txt/i })).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByTestId('document-view-close'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })

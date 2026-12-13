@@ -8,7 +8,9 @@ static HEAP: dhat::Alloc = dhat::Alloc;
 
 const MIB: u64 = 1 << 20;
 const A0: (f32, f32) = (2384.0, 3370.0);
+const A3_LANDSCAPE: (f32, f32) = (1191.0, 842.0);
 const PICTURE: (u32, u32) = (9_900, 14_000);
+const KEYED_PHOTO: (u32, u32) = (6_000, 6_000);
 const CONTENT_PAGES: usize = 40;
 const CONTENT_SEGMENTS: usize = 60_000;
 
@@ -64,6 +66,11 @@ fn drawing_the_worst_pages_holds_no_more_than_was_measured_before_they_were_draw
         page_case("an A0 colour scan, 9,900 × 14,000 px", bulk::colour_scan()?, false)?,
         page_case("an A0 1-bit scan, 9,933 × 14,043 px", bulk::bilevel_scan()?, false)?,
         page_case("an A0 CAD sheet of 300,000 line segments", bulk::cad_drawing(), true)?,
+        page_case(
+            "an A3 sheet of one white-keyed colour photo, 6,000 × 6,000 px",
+            Sheet::white_keyed(&jpeg(KEYED_PHOTO.0, KEYED_PHOTO.1, true)?, KEYED_PHOTO, A3_LANDSCAPE),
+            true,
+        )?,
         picture_case()?,
         reading_case()?,
     ];

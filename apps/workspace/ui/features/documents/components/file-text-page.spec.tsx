@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import { FilePreviewPane } from './file-preview-pane'
+import { DocumentView } from './document-view/document-view'
 
-describe('FilePreviewPane', () => {
+describe('DocumentView', () => {
   describe('text-shaped documents', () => {
     const textFile = (contentType: string, filename: string) => ({
       id: 'doc-text',
@@ -30,7 +30,7 @@ describe('FilePreviewPane', () => {
         json: async () => ({ text: '# Fluchtwege\n\nZwei je Nutzungseinheit.', truncated: false }),
       } as Response)
 
-      render(<FilePreviewPane file={textFile('text/markdown', 'notiz.md')} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={textFile('text/markdown', 'notiz.md')} projectId="proj-1" />)
 
       expect(await screen.findByRole('heading', { name: 'Fluchtwege' })).toBeDefined()
       expect(screen.queryByText(/no inline preview/i)).toBeNull()
@@ -46,7 +46,7 @@ describe('FilePreviewPane', () => {
         }),
       } as Response)
 
-      render(<FilePreviewPane file={textFile('text/csv', 'katalog.csv')} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={textFile('text/csv', 'katalog.csv')} projectId="proj-1" />)
 
       expect(await screen.findByRole('columnheader', { name: 'Bauteil' })).toBeDefined()
       expect(screen.getByRole('columnheader', { name: 'U-Wert' })).toBeDefined()
@@ -60,7 +60,7 @@ describe('FilePreviewPane', () => {
         json: async () => ({ text: 'Zeile eins\nZeile zwei', truncated: true }),
       } as Response)
 
-      render(<FilePreviewPane file={textFile('text/plain', 'protokoll.txt')} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={textFile('text/plain', 'protokoll.txt')} projectId="proj-1" />)
 
       expect(await screen.findByText(/only the beginning of this file is shown/i)).toBeDefined()
     })
@@ -72,7 +72,7 @@ describe('FilePreviewPane', () => {
         json: async () => ({ text: 'x', truncated: false }),
       } as Response)
 
-      render(<FilePreviewPane file={textFile('text/plain', 'a.txt')} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={textFile('text/plain', 'a.txt')} projectId="proj-1" />)
 
       await waitFor(() => expect(fetchSpy).toHaveBeenCalled())
       const asked = fetchSpy.mock.calls.map((call) => String(call[0]))
@@ -87,7 +87,7 @@ describe('FilePreviewPane', () => {
         json: async () => ({}),
       } as Response)
 
-      render(<FilePreviewPane file={textFile('text/plain', 'a.txt')} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={textFile('text/plain', 'a.txt')} projectId="proj-1" />)
 
       expect(await screen.findByRole('button', { name: /try again/i })).toBeDefined()
     })

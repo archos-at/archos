@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use utoipa::ToSchema;
 
+pub(crate) const VERSION: u32 = 0;
 pub(crate) const DRAWING_DATA_VERSION: u32 = 6;
 const MOST_TOKENS: u32 = 1500;
 const MOST_ANNOTATIONS: usize = 60;
@@ -171,6 +172,9 @@ pub(crate) async fn describe(asker: &Provider, endpoint: &Endpoint, page: &Page,
 #[cfg(test)]
 mod understand_describe {
     use super::*;
+    use crate::read::understanding::model::shape_of;
+    use crate::read::understanding::transcribe::{READ_JPEG_QUALITY, READ_LONG_SIDE};
+    use crate::read::understanding::{RAISE_THE_VERSION, pinned};
     use reader::{Ink, Line, Rect, TextBlock};
 
     fn sheet() -> Page {
@@ -221,5 +225,16 @@ mod understand_describe {
         assert_eq!(data.pointer("/segment/quantities/0/source"), Some(&json!("text")));
         assert_eq!(data.pointer("/segment/annotations/1"), Some(&json!("48,20 m²")));
         assert!(passage.is_some_and(|passage| passage.text.contains("Hort") && passage.text.contains("Gruppenraum 1 Fläche: 48,20 m²")));
+    }
+
+    #[test]
+    fn the_prompt_and_the_shape_it_asks_for_are_pinned_with_the_version_a_read_again_compares() {
+        let shape = shape_of::<Depiction>().to_string();
+        let kept = format!("{READ_LONG_SIDE} {READ_JPEG_QUALITY} {MOST_REGIONS} {MOST_ANNOTATIONS}");
+        assert_eq!(
+            pinned(VERSION, &[INSTRUCTIONS, LETTERED, UNLETTERED, shape.as_str(), kept.as_str()]),
+            (0, "b07ed7bb995997b340e5c75aae613f1469052d22f02d2dcf9f263b9d10e8b506".to_owned()),
+            "{RAISE_THE_VERSION}"
+        );
     }
 }

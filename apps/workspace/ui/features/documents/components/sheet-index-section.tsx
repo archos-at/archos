@@ -5,22 +5,11 @@ import { useLocale, useTranslations } from '@/i18n'
 import { dossierCopy } from '@/i18n/namespaces/dossier'
 import { CLAUSE_JOIN } from '@/lib/format'
 import type { SheetEntry, SheetListResponse } from '@/lib/sheets/sheet-wire'
+import { storeyLabel } from '@/lib/sheets/storey-label'
 import { BriefDisclosure } from './brief-disclosure'
 import { DocumentLink } from './document-dossier'
 
 type Translate = ReturnType<typeof useTranslations>
-
-const NAMED_STOREYS = new Set(['basement', 'lower_ground', 'ground', 'upper', 'mezzanine', 'attic'])
-const NUMBERED_STOREY = /^(lower|upper)_([1-9]\d*)$/
-
-export function storeyLabel(t: Translate, locale: string, storey: string): string | null {
-  if (NAMED_STOREYS.has(storey)) return t(`sheets.storeys.${storey}`)
-  const numbered = NUMBERED_STOREY.exec(storey)
-  if (!numbered) return null
-  const n = Number(numbered[2])
-  if (numbered[1] === 'lower') return t('sheets.storeys.lower', { n })
-  return t(`sheets.storeys.upperNumbered.${new Intl.PluralRules(locale, { type: 'ordinal' }).select(n)}`, { n })
-}
 
 export function sheetLabel(t: Translate, locale: string, sheet: SheetEntry): string {
   const what = sheet.view ? t(`sheets.views.${sheet.view}`) : sheet.kind ? t(`sheets.kinds.${sheet.kind}`) : null

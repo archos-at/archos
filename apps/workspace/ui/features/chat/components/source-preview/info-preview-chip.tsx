@@ -8,9 +8,9 @@ import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import { useHoverPopover } from '@/hooks/use-hover-popover'
 import type { CitationRef } from '../../lib/citations'
 import { SectionLabel } from '@/components/ui/section-label'
-import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
+import { SourceSignalLabel } from '@/features/layout/components/SourceSignalChip'
 import type { SourceKind, SourceTint } from '@/lib/source-kinds'
-import { ExternalSourceLink, PeekDownloadButton } from '../CitationPeek'
+import { ExternalSourceLink, PeekDownloadButton, sameWords } from '../CitationPeek'
 import { CopySourceCitationButton } from '../CopyCitation'
 import {
   CitationFace,
@@ -64,6 +64,7 @@ export const InfoPreviewChip: FC<{
 }) => {
   const t = useTranslations(chatCopy)
   const peek = useHoverPopover()
+  const kindLabel = t(precedent ? 'sourcePreview.kinds.praezedenz' : `sourcePreview.kinds.${kind}`)
   return (
     <>
       <button
@@ -86,10 +87,10 @@ export const InfoPreviewChip: FC<{
       </button>
       <HoverPeekPanel peek={peek} className="w-80 space-y-2 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <SourceSignalChip signal={signal}>
-            {t(precedent ? 'sourcePreview.kinds.praezedenz' : `sourcePreview.kinds.${kind}`)}
-          </SourceSignalChip>
-          {tier && <span className="text-muted-foreground text-xs font-medium">{tier}</span>}
+          <SourceSignalLabel signal={signal}>{kindLabel}</SourceSignalLabel>
+          {tier && !sameWords(tier, kindLabel) && (
+            <span className="text-muted-foreground text-xs font-medium">{tier}</span>
+          )}
         </div>
         {/* The written source list's payload, one click away: the citation
             number, the untruncated title and the locator. */}
@@ -114,7 +115,9 @@ export const InfoPreviewChip: FC<{
             <p className="text-foreground mt-0.5 text-xs leading-relaxed">{bindingNote}</p>
           </div>
         )}
-        {target.snippet && <CitedPassageBox snippet={target.snippet} signal={signal} />}
+        {target.snippet && (
+          <CitedPassageBox snippet={target.snippet} signal={signal} reading={citation?.locus?.reading} />
+        )}
         {/* Why there is no viewer, before the control that works around it. */}
         {onDownload && (
           <p className="text-muted-foreground text-xs leading-relaxed">

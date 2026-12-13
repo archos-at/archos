@@ -27,6 +27,8 @@ class ConversationState(BaseModel):
     reply_in_thread: bool = False
     trigger: TurnTrigger | None = None
     answer_excerpt: str | None = None
+    beside_file_name: str | None = None
+    beside_document_id: str | None = None
     tasks_allowed: bool = True
     licensed_text_allowed: bool = False
     confined: bool = False

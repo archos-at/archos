@@ -1,4 +1,4 @@
-import type { RevisionLinks, RevisionHistoryEntry, RevisionRef } from '@/lib/documents/revision-links'
+import type { RevisionHistoryEntry, RevisionRef } from '@/lib/documents/revision-links'
 import type { RevisionFacts } from '@/lib/documents/revision-facts'
 import type { DocumentVersionState, DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import type { DocumentReadFamily } from '@/lib/documents/document-status'
@@ -26,25 +26,6 @@ export function changeLines(text: string): string[] {
     .split('\n')
     .map((line) => line.replace(/^\s*(?:[-–—•*]|\d+[.)])\s*/, '').trim())
     .filter(Boolean)
-}
-
-export function hasLinkedRevisions(facts: RevisionLinks | null | undefined): boolean {
-  if (!facts) return false
-  return (
-    facts.supersededBy !== null ||
-    facts.supersedes.length > 0 ||
-    (facts.history?.length ?? 0) > 0 ||
-    facts.suggestion !== null ||
-    facts.changeSummary !== null
-  )
-}
-
-export function showsRevisionsSection(input: {
-  facts: RevisionLinks | null | undefined
-  versionCount: number | null | undefined
-  hasViewer: boolean
-}): boolean {
-  return input.hasViewer || hasLinkedRevisions(input.facts) || (input.versionCount ?? 1) > 1
 }
 
 const PENDING_STATES: ReadonlySet<DocumentVersionState> = new Set([

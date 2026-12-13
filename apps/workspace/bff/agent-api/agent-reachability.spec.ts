@@ -125,6 +125,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'ui-state',
     reason: 'the browser’s live channel (presence, typing); transport, not an act',
   },
+  'PUT /api/projects/[id]/intake/step': {
+    category: 'ui-state',
+    reason: 'records where a person’s browser left the setup sheet; an agent reads the intake through project-intake-get and has no sheet to resume',
+  },
   '* /api/conversations/[id]/typing': {
     category: 'ui-state',
     reason: 'a typing indicator for the person at the keyboard; an agent has no keyboard',

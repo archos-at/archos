@@ -70,6 +70,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
         limitBytes === null
           ? t('errors.uploadTooLarge', { name })
           : t('errors.uploadTooLargeLimit', { name, limit: formatBytes(limitBytes, locale) }),
+      empty: (name) => t('errors.validation.fileEmpty', { name }),
       invalidType: (name, accepted) => t('errors.validation.invalidType', { name, accepted: accepted.join(', ') }),
     }),
     [t, locale]

@@ -175,7 +175,7 @@ export const conversations = pgTable('conversations', {
 | `job_id` | `uuid` | FK → `task_definitions.id` ON DELETE SET NULL (repointed by migration `0086`; was `jobs.id`, and the definition ids for job-backed rows are the same uuids) | **Provenance, not ownership**: the definition whose `output='chat'` run was materialised into this thread, or NULL when a person started it (every row before 0044, and the great majority after). `created_by` on a job conversation is still the JOB'S OWNER — a real user id, because the sharing roster, the last-owner invariant, `attributeLegacyAuthor` and audit all read that column as a person — so this column is the only thing that says "nobody typed this". Two behaviours hang off it: rendering the thread with the job's name and a job glyph instead of the owner's face, and filtering it out of the owner's personal sessions list (a weekly job is 52 threads a year) while it stays openable by URL and from the job's run history. `SET NULL`, because deleting a definition must never delete its output. **From PR 1 (ADR-0062) a standing definition owns exactly ONE thread**, and each fire appends its run message to it rather than minting a conversation per fire. The invariant is held by the thread's ID, which is derived from the definition's (`lib/tasks/task-thread.ts`, uuid5) so the primary key plus `ON CONFLICT DO NOTHING` makes „ensure the thread“ idempotent: **this column is NOT unique and cannot become unique**, because every fire before that change stamped its own conversation with the same value, and clearing the duplicates would delete the provenance the column exists for (migration `0091`'s header carries the record). That derived id is also how a reader tells the two apart: the standing thread is shown in the sessions list, the per-fire conversations stay hidden. |
 | `audience_version` | `integer` | NOT NULL, default `0` (migration 0261, ADR-0194) | Counts the changes of who may read the chat. Bumped by the database, never the app: trigger `conversations_audience_version` on a change of `visibility`, `created_by` or `project_id` (a hand-set value other than the next number is ignored), and `resource_shares_conversation_audience` on an insert, update or delete of a conversation grant. A bump that would be lost (a grant naming another organization's chat, or none) raises; only the delete of an orphaned grant passes. The BFF decides a turn under the version it read and compares it under the audience lock (`decidedUnder`, `bff/conversation-context/audience.ts`); a chat with no row yet is `null` there, never `0` |
 | `personal_shelf_used_at` | `timestamptz` | NULL (migration 0265, ADR-0193) | When a turn of this solo chat without a project first read from its owner's own shelf („Meine Ablage“). Written under the audience lock by the admission (`admitPersonalShelf`, `bff/conversations/personal-shelf-use.ts`); sharing a chat that has it asks its owner first |
-| `visibility` | `text` | NOT NULL, default `'private'` | `private` \| `project` \| `organization` (ADR-0032). Read on the hot path with the row, so access resolution costs no join. **Migration 0027 backfilled pre-existing rows with a `project_id` to `'project'`** — conversations used to be resolved org-scoped only, so any org member with an id could read any thread; `'project'` keeps access for everyone inside the project and withdraws the accidental org-wide read. Rows with a NULL `project_id` stayed `'private'` (no project membership could describe their audience). A chat without a project is read only by its creator, its grantees and a named system reader whatever this says (migration 0269, [row-level security](row-level-security.md#rows-one-person-reads)). |
+| `visibility` | `text` | NOT NULL, default `'private'` | `private` \| `project` \| `organization` (ADR-0032). Read on the hot path with the row, so access resolution costs no join. **Migration 0027 backfilled pre-existing rows with a `project_id` to `'project'`** — conversations used to be resolved org-scoped only, so any org member with an id could read any thread; `'project'` keeps access for everyone inside the project and withdraws the accidental org-wide read. Rows with a NULL `project_id` stayed `'private'` (no project membership could describe their audience). A chat without a project is read only by its creator, its grantees and a named system reader whatever this says (migration 0269), and so is a `private` chat in a project (migration 0322, [row-level security](row-level-security.md#rows-one-person-reads)). |
 | `created_at` | `timestamptz` | NOT NULL, `defaultNow()` | |
 | `updated_at` | `timestamptz` | NOT NULL, `defaultNow()` | Updated on message activity |
 
@@ -355,7 +355,7 @@ export const documents = pgTable('documents', {
 | `filename` | `text` | NOT NULL | Original filename — the document's IDENTITY, not its label. It addresses the SeaweedFS object and, as `(collection_name, filename)`, every chunk the retrieval index holds for the document, so it is written at upload and never updated. A document the agent wrote whose versions may be **published** carries the namespace `piloti/<document id>/<name>` from creation (ADR-0054, `lib/documents/agent-namespace.ts`), so a model-chosen title cannot collide with a person's upload; the OBJECT key is built from the bare name and stays flat, and the ingest dispatch states this column as `file_name` rather than letting the backend derive it from the key. |
 | `display_name` | `text` | | **Migration `0048`**: what a reader sees, once somebody has renamed the document. `NULL` = never renamed → show `filename`, which is what every earlier row means (no backfill). Resolve the pair with `documentDisplayName` (`lib/documents/display-name`) rather than reading the column directly. Written by `PATCH /api/documents/{id}`, which also mirrors the value onto the backend metadata store's `display_title` so citation chips follow the rename without a re-ingestion. Renaming `filename` instead would orphan the document's chunks — the migration spells out why. |
 | `file_id` | `uuid` | NULL only on a row of before the switch, until the copy job names its file, and for good when it finds its object gone (the row then fails `bytes_missing`) | **Migration `0308`**: the file the file service (`apps/files`) holds for this document. Every read, link and declaration names it, through `fileOf`, which answers `410 FILE_MISSING` for a NULL one; the web app holds no object key. |
-| `files_revision` | `bigint` | NOT NULL, DEFAULT `0` | **Migration `0308`**: the `revision` of the last state the file service told about this row. A state is applied only when its revision is larger (`applyFilesState`, `lib/documents/repository/reconcile.ts`), so a late or repeated push changes nothing. |
+| `files_revision` | `bigint` | NOT NULL, DEFAULT `0` | **Migration `0308`**: the `revision` of the last state the file service told about this row. A state is applied only when its revision is larger (`applyFilesState`, `lib/documents/repository/reconcile.ts`), so a late or repeated push changes nothing; the answer to a declaration also applies at an equal revision to a settled row whose status it moves ([document-ingestion.md](../technical-reference/document-ingestion.md)). |
 | `storage_key` | `text` | nullable since `0308` | Where the bytes of a row of before the switch sat in the object store; no longer written or read by the web app. No longer read once the copy job has run. |
 | `storage_bucket` | `text` | | **ADR-0043** (migration `0033`): the S3 bucket of a row of before the switch; `NULL` meant the deployment's shared bucket. No longer written or read by the web app; dropped with `storage_key`. |
 | `collection_name` | `text` | NOT NULL | The retrieval collection holding the document's chunks. For a project document it is the project's `collection_name`, **or, under a restricted folder, that folder's own collection** `<project collection>_r<12 hex of the folder id>` (ADR-0087). Which one is a function of the folder tree: `lib/projects/collection-placement.ts` moves rows when the tree changes: it re-points the row and declares the document to the file service with the new scope, which moves what it already read. |
@@ -948,10 +948,10 @@ who started it ([`mail-import.md`](../architecture/mail-import.md#what-the-perso
 | `reviews_filing` | `boolean` | NOT NULL, default `true` | **Migration `0195`**. Off: neither filing review is queued, the name review at the seal nor the content review at the settle (`lib/filing/trigger.ts`) |
 | `starts_intake` | `boolean` | NOT NULL, default `true` | **Migration `0195`**. Off: the batch starts no intake reading (`lib/project-intake/trigger.ts`, ADR-0111) |
 | `revision_notice` | `text` | NOT NULL, default `'all'`, CHECK `all`/`marks_only` | **Migration `0195`**. Who hears about a new Fassung a document of this batch makes: `marks_only` reaches only the people on an open mark it leaves behind ([`revisions.md`](../architecture/revisions.md#notifications)) |
-| `runs_document_check` | `boolean` | NOT NULL, default `true` | **Migration `0195`**. Off: no settled document of the batch is checked against the project (`document_check`, ADR-0130, where the office switched it on), so an E-Mail-Verlauf's next Fassung buys no model call |
+| `runs_document_check` | `boolean` | NOT NULL, default `true` | **Migration `0195`**. Read and written by nothing since the document check was deleted (ADR-0218); a contract migration drops it. |
 
-The five effect columns (migration 0195) say what settling the batch sets
-off. Their defaults are a person's upload, and only a server-side caller sets
+The four live effect columns (migration 0195) say what settling the batch
+sets off. Their defaults are a person's upload, and only a server-side caller sets
 them (`OpenUploadBatchInput.effects` in `lib/upload-batches/service.ts`): the
 route's body has no field for them, so no browser or agent opens a quiet batch.
 Each one off suppresses exactly its own effect. The quarantine reviewers' item
@@ -1719,8 +1719,99 @@ a `label` (1 to 60 characters) exactly when not `all`; `noted` ≥ 1 and `skippe
 CASCADE; behind `secure_table`. **`annotation_notes.bulk_note_id`** points each
 note at its bulk note (ON DELETE SET NULL).
 
+## revision_changes, and two columns of revision_comparisons (migration 0317, ADR-0218)
+
+What a newer Fassung changed, found once by the one engine
+([`revisions.md`](../architecture/revisions.md#a-new-revisions-unasked-changes-are-items)).
+Expand only: the change items are still written beside these rows.
+
+**`revision_comparisons.older_page`** (≥ 1, checked `NOT VALID`: the column is
+new and null, so no row can break it) is the older page a newer page was
+paired with, by drawing number, page order or shared text.
+**`revision_comparisons.declared`** (`jsonb`) is what the title block declares on
+that page: `{ box, index: { before, after }, lines }`.
+
+**`revision_changes`**: one row per change of an aligned page pair, unique over
+(`comparison_id`, `found_at`), rewritten by its place in reading order when the
+job runs again. Behind `secure_table` (`organization_id = current_org()`).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `id` | `uuid` | PK | |
+| `organization_id` | `text` | NOT NULL | RLS |
+| `comparison_id` | `uuid` | FK `revision_comparisons` (with the org), ON DELETE CASCADE | The page pair |
+| `found_at` | `integer` | NOT NULL, ≥ 0 | Its place in reading order on the newer page; the engine's are below 400, a change kept from an Anmerkung is at 400 plus its old place |
+| `newer_box`, `older_box` | `jsonb` | `newer_box` NOT NULL | Shares of each page; no `older_box` for a PDF ink markup or a change copied from an Anmerkung, which never had one |
+| `kind` | `text` | `added`, `removed`, `changed`, `moved`, `markup` | |
+| `figures` | `jsonb` | array | `[{ kind, before, after }]`, the printed values that changed |
+| `guard` | `text` | `fire_rating`, `level`, `dimension`, or null | |
+| `area` | `text` | | The nearest room name |
+| `words`, `words_by` | `text` | 1 to 400 characters; `rule` or `model` | The change in words |
+| `move` | `jsonb` | | `{ before, after, shift_mm, shift_m, scale }` for a moved piece |
+| `ink_before` | `jsonb` | array | The older strokes the change replaced, `[x0, y0, x1, y1]` in ten-thousandths of the newer page |
+| `annotation_id` | `uuid` | FK `document_annotations`, ON DELETE SET NULL | The open Anmerkung it is evidence for |
+| `declared_row` | `integer` | | The title-block row that declared it |
+| `from_annotation_id` | `uuid` | unique where set | The change item a row was migrated from; such a row survives a rerun: on an engine row whose place a rerun no longer holds with the same change, the row moves to 400 plus its place |
+| `created_at`, `updated_at` | `timestamptz` | | |
+
 The down drops both tables and the three columns; the change items stay,
 without their trace to a comparison.
+
+---
+
+## annotation_number_floors (migration 0318, ADR-0218)
+
+The highest number a document's Anmerkungen ever reached, written by the
+narrowing backfill before any row is removed, so old minutes that name „Nr. 12“
+never meet a new Nr. 12
+([`document-annotations.md`](../architecture/document-annotations.md#the-service-and-its-api)).
+A new mark's number is one higher than the larger of this floor and the live
+maximum. Behind `secure_table` (`organization_id = current_org()`).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `document_id` | `uuid` | PK, FK `documents` (with the org), ON DELETE CASCADE | |
+| `organization_id` | `text` | NOT NULL | RLS |
+| `floor` | `integer` | NOT NULL, ≥ 0 | |
+| `updated_at` | `timestamptz` | | |
+
+The down drops the table; numbering then reads the live maximum alone.
+
+---
+
+## document_annotations: the carry on arrival (migration 0319, ADR-0218)
+
+Open Anmerkungen move to a newer Fassung by themselves when its comparison has
+run, and a person can take the move back
+([`document-annotations.md`](../architecture/document-annotations.md#on-arrival)).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `carry_place` | `text` | `placed`, `unchecked` or `sheet_gone` (`…_carry_place_known`) | where an arrival left the pin; null on a mark no arrival moved |
+| `carry_before` | `jsonb` | an object (`…_carry_before_shape`) | `{versionId, page, x, y, w, h}` before an in-place move, what „Rückgängig“ restores |
+| `carry_declined_to` | `uuid` | | the Fassung a person took the mark back from; the next arrival there leaves it |
+| `carry_undone` | `boolean` | not null, default false | a copy a person took back: dismissed, kept with its thread and its `carried_from_id`; `uniq_document_annotations_carried_from` now skips it, so its original may be carried again |
+
+The two checks are added `NOT VALID`: the columns are new and null on every
+row, so no row can break them. The down is a hand-run rollback only: it unlinks the copies taken back
+(`carried_from_id` null, losing their link to the source), restores the unique
+index over every link, and drops the four columns and their checks; a carried
+mark stays where it went.
+
+## document_annotations: the answer it was set from (migration 0321)
+
+„Als Anmerkung“ under an answer sets it on the plan it was about, once
+([`document-annotations.md`](../architecture/document-annotations.md)).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `answer_message_id` | `uuid` | FK `messages` (`document_annotations_answer_message_fkey`), ON DELETE SET NULL; unique with `document_id` where set (`uniq_document_annotations_answer_message`) | the answer the Anmerkung was set from; null on every other Anmerkung. The index refuses a second set of the same answer on the same document (409 `already_set` with the number); the same answer may be set on another document it names |
+
+The migration runs in one transaction, and its locks last until the commit:
+the new column holds `document_annotations` exclusively, so its reads wait as
+well as its writes, while the key's check (it finds only nulls) and the unique
+index's build run. Writes to `messages` wait for the key; its reads do not.
+Deleting the conversation leaves the Anmerkung standing without its link.
 
 ---
 

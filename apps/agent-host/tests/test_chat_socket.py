@@ -1677,6 +1677,19 @@ async def test_a_stopped_turn_keeps_the_level_the_asker_stated(persisted):
     assert persisted[0]["metadata"]["reasoning_effort"] == "xhigh"
 
 
+async def test_the_first_sign_counts_from_the_question_s_arrival_and_is_the_first_one_sent():
+    wire = chat_wire.TurnWire(CONV, "t1", ChatRegistry().publish)
+    turn = chat_turn.RunningTurn(wire=wire, asker_subject=None, started_at=time.monotonic() - 1.5)
+    assert turn.first_sign_ms is None
+
+    await turn.publish(TextMessageContentBody(message_id="m", delta="Teil"))
+    first = turn.first_sign_ms
+    await turn.publish(TextMessageContentBody(message_id="m", delta=" mehr"))
+
+    assert first is not None and first >= 1500
+    assert turn.first_sign_ms == first
+
+
 def test_the_quote_stamps_are_kept_on_the_row_in_wire_spelling():
     finished = RunFinishedBody(
         outcome="answered",

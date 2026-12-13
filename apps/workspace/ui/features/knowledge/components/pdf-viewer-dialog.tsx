@@ -17,7 +17,7 @@ import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import { PdfDocumentView } from './pdf-document-view'
 import { RegionMarks } from './region-marks'
 import { PageSheet } from './pdf-viewer-atoms'
-import type { PageRegion } from '../lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 
 export interface PdfViewerDialogProps {
   open: boolean
@@ -27,6 +27,7 @@ export interface PdfViewerDialogProps {
   title?: string
   src?: string
   isImage?: boolean
+  picture?: boolean
   highlight?: string | null
   highlightColor?: string
   regions?: readonly PageRegion[] | null
@@ -40,9 +41,10 @@ export interface PdfViewerDialogProps {
   description?: ReactNode
   children?: ReactNode
   aside?: ReactNode
+  returnFocusTo?: HTMLElement | null
 }
 
-export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src: srcOverride, isImage, imageUnoptimized = true, highlight, highlightColor, regions, zoomToRegion, pageOverlay, quoteFormat, onFindSimilar, headerChip, headerActions, description, children, aside }: PdfViewerDialogProps) {
+export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src: srcOverride, isImage, picture, imageUnoptimized = true, highlight, highlightColor, regions, zoomToRegion, pageOverlay, quoteFormat, onFindSimilar, headerChip, headerActions, description, children, aside, returnFocusTo }: PdfViewerDialogProps) {
   const t = useTranslations(knowledgeCopy)
   const baseSrc = srcOverride ?? `/api/knowledge-base/documents/${encodeURIComponent(fileName)}`
   const src = page && !isImage ? `${baseSrc}#page=${page}` : baseSrc
@@ -68,6 +70,11 @@ export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src
       <DialogContent
         mobilePresentation="fullscreen"
         data-testid="pdf-viewer-dialog"
+        onCloseAutoFocus={(event) => {
+          if (!returnFocusTo?.isConnected) return
+          event.preventDefault()
+          returnFocusTo.focus()
+        }}
         className="flex h-[90dvh] w-[calc(100vw-2*max(2.5vw,env(safe-area-inset-left),env(safe-area-inset-right)))] max-w-[calc(100vw-2*max(2.5vw,env(safe-area-inset-left),env(safe-area-inset-right)))] sm:max-w-[calc(100vw-2*max(2.5vw,env(safe-area-inset-left),env(safe-area-inset-right)))] flex-col gap-3 p-4 sm:p-5 phone:h-dvh phone:max-h-dvh phone:w-screen phone:gap-0 phone:p-0"
       >
         <DialogHeader className="shrink-0 pr-8 text-left phone:gap-1 phone:pt-[max(0.75rem,env(safe-area-inset-top))] phone:pr-[calc(env(safe-area-inset-right)+3.75rem)] phone:pb-2 phone:pl-[max(1rem,env(safe-area-inset-left))]">
@@ -139,6 +146,7 @@ export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src
             ) : (
               <PdfDocumentView
                 src={baseSrc}
+                picture={picture}
                 bleed
                 title={title ?? fileName}
                 page={page}

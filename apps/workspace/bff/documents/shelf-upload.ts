@@ -290,6 +290,7 @@ async function prepareUpload(
   const nameGate = await admitUpload(session, {
     filename: file.name,
     size: file.size,
+    copiesStoredFile: !(file instanceof File),
     originPath: normalizeOriginPath(input.originPath),
     folderPath,
     projectId: shelf.kind === 'project' ? shelf.projectId : null,

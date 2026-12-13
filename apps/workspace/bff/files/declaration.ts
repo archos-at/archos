@@ -168,6 +168,33 @@ async function sent(organizationId: string, declared: FilesDeclaredAs[]): Promis
   return answered
 }
 
+async function textHeldAmong(organizationId: string, rows: readonly DeclarableDocument[]): Promise<Set<string>> {
+  return heldAmong(organizationId, rows.filter((row) => row.document.scope === 'office_shelf').map((row) => row.document.id))
+}
+
+export type ReadAgainWay = 'reads' | 'quarantined' | 'no_file' | 'kept'
+
+export interface ReadAgainPlan {
+  status: string
+  way: ReadAgainWay
+}
+
+const READING_AGAIN: Declaring = { readAgain: true }
+
+function readAgainWayOf(plan: ReturnType<typeof planOf>): ReadAgainWay {
+  if (plan === null) return 'quarantined'
+  if (plan === 'no file') return 'no_file'
+  return plan === 'extract' || readsOnDeclaring(plan, READING_AGAIN) ? 'reads' : 'kept'
+}
+
+export async function readAgainPlans(organizationId: string, documentIds: readonly string[]): Promise<Map<string, ReadAgainPlan>> {
+  const rows = await listDeclarableDocuments(organizationId, [...new Set(documentIds)])
+  const textHeld = await textHeldAmong(organizationId, rows)
+  return new Map(
+    rows.map((row) => [row.document.id, { status: row.document.status, way: readAgainWayOf(planOf(row, textHeld.has(row.document.id), READING_AGAIN)) }])
+  )
+}
+
 export async function declareDocuments(
   organizationId: string,
   documentIds: readonly string[],
@@ -175,8 +202,7 @@ export async function declareDocuments(
 ): Promise<FilesDocument[]> {
   const priority = declaring.priority ?? 'normal'
   const rows = await listDeclarableDocuments(organizationId, [...new Set(documentIds)])
-  const shelved = rows.filter((row) => row.document.scope === 'office_shelf').map((row) => row.document.id)
-  const textHeld = await heldAmong(organizationId, shelved)
+  const textHeld = await textHeldAmong(organizationId, rows)
 
   let spent: Promise<boolean> | undefined
   const allowanceSpent = () => (spent ??= ingestAllowanceSpent(organizationId))
@@ -253,6 +279,6 @@ export async function declareDocuments(
     const { id, filename } = plan.row.document
     if (taken.has(id)) announceIngestStarted(organizationId, { documentId: id, filename, attempt: attempts.get(id) ?? null, round: plan.round })
   }
-  await applyFilesStates(organizationId, answered, 'read')
+  await applyFilesStates(organizationId, answered, 'read', 'declared')
   return answered
 }

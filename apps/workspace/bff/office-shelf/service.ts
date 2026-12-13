@@ -19,7 +19,7 @@ import { NAME_TAKEN_DETAILS } from '@/lib/documents/name-taken'
 import { numberedFilename } from '@/lib/mail-import/naming'
 import { revisionCandidatesOnShelf } from '@/lib/documents/revision-candidates'
 import type { RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
-import { forgetDocumentOrKeepRow } from '@/lib/documents/forget'
+import { eraseDocument } from '@/lib/documents/forget'
 import { assertNoActiveHold } from '@/lib/compliance/holds'
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -210,9 +210,7 @@ export async function deleteOfficeShelfDocument(
   if (!doc) throw new NotFoundError()
   await assertNoActiveHold(session.organizationId, 'document', documentId)
 
-  await forgetDocumentOrKeepRow(doc.id, session.organizationId)
-
-  await deleteOfficeShelfDocumentRow(documentId, session.organizationId)
+  await eraseDocument(doc.id, session.organizationId, (tx) => deleteOfficeShelfDocumentRow(documentId, session.organizationId, tx))
   publishShelfChanged(session.organizationId, OFFICE_SHELF)
 
   await recordAuditEvent({

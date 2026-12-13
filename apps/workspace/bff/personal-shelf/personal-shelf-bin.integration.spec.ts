@@ -20,7 +20,9 @@ vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => unde
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 vi.mock('@/lib/documents/forget', () => ({
-  forgetDocumentOrKeepRow: vi.fn(async () => undefined),
+  eraseDocument: vi.fn(async (_id: string, _org: string, deleteRow: (executor?: unknown) => Promise<number>) => {
+    await deleteRow()
+  }),
 }))
 vi.mock('@/lib/collaboration/cleanup', () => ({ purgeResourceCollaboration: vi.fn(async () => undefined) }))
 vi.mock('@/lib/assignments/repository', async (importOriginal) => ({
@@ -147,7 +149,7 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
 
   beforeEach(async () => {
     await wipe()
-    vi.mocked(forgetting.forgetDocumentOrKeepRow).mockClear()
+    vi.mocked(forgetting.eraseDocument).mockClear()
     folder.contests = await insertFolder('Wettbewerbe', null, 'Wettbewerbe')
     folder.sketches = await insertFolder('Skizzen', folder.contests, 'Wettbewerbe/Skizzen')
     doc.loose = await insertDocument('Lose.pdf', null)
@@ -242,7 +244,7 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
       status: 409,
       details: { reason: 'legal_hold' },
     })
-    expect(forgetting.forgetDocumentOrKeepRow).not.toHaveBeenCalled()
+    expect(forgetting.eraseDocument).not.toHaveBeenCalled()
     await withPlatformAccess('test: release the hold', () =>
       db.execute(sql`UPDATE legal_holds SET released_at = now() WHERE organization_id = ${ORG}`)
     )
@@ -251,7 +253,7 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
       counts: { documents: 2, folders: 2 },
     })
     expect((await folderRow(folder.sketches))?.purged_at).not.toBeNull()
-    expect(forgetting.forgetDocumentOrKeepRow).toHaveBeenCalledTimes(2)
+    expect(forgetting.eraseDocument).toHaveBeenCalledTimes(2)
     expect(await rows(OWNER, sql`SELECT id FROM documents WHERE id IN (${doc.contest}::uuid, ${doc.sketch}::uuid)`)).toEqual([])
   })
 

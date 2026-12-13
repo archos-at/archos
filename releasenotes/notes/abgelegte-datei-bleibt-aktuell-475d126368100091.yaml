@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-08
+fixes:
+  - >
+    A file {productName} made and you updated in the project no longer shows
+    "Changed since it was filed" again after the page reloads, and a cited page
+    of a document shows its newest version right away.

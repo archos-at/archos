@@ -41,12 +41,17 @@ export const loadPdfjs = (): Promise<Pdfjs> => {
   return runtime
 }
 
-export const documentParameters = (url: string) => ({
-  url,
+const ASSETS = {
   cMapUrl: `${ASSET_BASE}cmaps/`,
   cMapPacked: true,
   standardFontDataUrl: `${ASSET_BASE}standard_fonts/`,
-})
+  wasmUrl: `${ASSET_BASE}wasm/`,
+  useWorkerFetch: false,
+}
+
+export const documentParameters = (url: string) => ({ url, ...ASSETS })
+
+export const documentDataParameters = (data: Uint8Array) => ({ data, ...ASSETS })
 
 export interface TextLayerHandle {
   destroy: () => void

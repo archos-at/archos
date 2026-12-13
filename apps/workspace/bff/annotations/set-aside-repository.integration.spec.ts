@@ -8,22 +8,17 @@
  *
  * What the database holds by itself: only a finding is set aside, only while it
  * is dismissed, a note only with a reason, a subject only on a finding; the
- * moves are compare-and-swap; a running plan check notes what it did not raise,
- * and another organization reads none of it.
+ * moves are compare-and-swap; another organization reads none of it.
  */
 
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-
-import { memberReader } from '@/lib/documents/document-reader'
-
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_aside_${Date.now()}`
 const OTHER_ORG = `${ORG}_other`
 const ANNA = 'user_aside_anna'
-const SCOPE = { reader: memberReader(ANNA), hiddenFolderIds: [] }
 
 describe('the suite is not silently skipped in CI', () => {
   it('has a database to run against', () => {
@@ -34,11 +29,10 @@ describe('the suite is not silently skipped in CI', () => {
 
 describe.skipIf(!url)('setting a finding aside, against Postgres', () => {
   let repo: typeof import('./set-aside-repository')
-  let checks: typeof import('@/lib/plan-checks/repository')
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
   let db: ReturnType<typeof import('@/lib/db').getDb>
-  const ids = { project: '', doc: '', version: '' }
+  const ids = { project: '', doc: '' }
   let number = 0
 
   const as = <T>(organizationId: string, run: () => Promise<T>): Promise<T> => withTenant({ organizationId, userId: ANNA }, run)
@@ -63,7 +57,6 @@ describe.skipIf(!url)('setting a finding aside, against Postgres', () => {
     withPlatformAccess = context.withPlatformAccess
     db = (await import('@/lib/db')).getDb()
     repo = await import('./set-aside-repository')
-    checks = await import('@/lib/plan-checks/repository')
     ids.project = await as(ORG, () =>
       db.execute(sql`INSERT INTO projects (organization_id, name, created_by, collection_name)
                      VALUES (${ORG}, 'Aside', ${ANNA}, ${`c_${randomUUID()}`}) RETURNING id`)
@@ -71,10 +64,6 @@ describe.skipIf(!url)('setting a finding aside, against Postgres', () => {
     ids.doc = await as(ORG, () =>
       db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
                      VALUES (${ORG}, ${ANNA}, 'Ground floor.pdf', gen_random_uuid(), 'c', 'completed', 'project', ${ids.project}::uuid) RETURNING id`)
-    ).then(first)
-    ids.version = await as(ORG, () =>
-      db.execute(sql`INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by)
-                     VALUES (${ORG}, ${ids.doc}::uuid, ${ids.project}::uuid, 1, 'draft', gen_random_uuid(), ${ANNA}) RETURNING id`)
     ).then(first)
   })
 
@@ -125,33 +114,5 @@ describe.skipIf(!url)('setting a finding aside, against Postgres', () => {
     const listed = await as(ORG, () => repo.listSetAsideFindings(ORG, [ids.doc], ['undecidable']))
     expect(listed.map((row) => [row.id, row.findingSubject, row.setAsideReason])).toEqual([[id, 'Room 0.12', 'intended']])
     expect(await as(OTHER_ORG, () => repo.listSetAsideFindings(OTHER_ORG, [ids.doc], ['undecidable']))).toEqual([])
-  })
-
-  it('notes on a running plan check of the file what it did not raise, while it stays set aside', async () => {
-    const id = await insertMark('met')
-    await setAside(id)
-    const check = await as(ORG, () =>
-      checks.insertPlanCheck({
-        organizationId: ORG,
-        projectId: ids.project,
-        title: 'Recheck',
-        purpose: null,
-        focus: null,
-        startedBy: ANNA,
-        startedByKind: 'person',
-        conversationId: null,
-        documents: [{ documentId: ids.doc, versionId: ids.version, role: 'subject', pages: null, note: null }],
-        points: ['Room areas'],
-      })
-    )
-    await as(ORG, () => checks.noteNotRaisedOnRunningChecks(ORG, ids.doc, [id]))
-    expect(await as(ORG, () => checks.listCheckNotRaised(ORG, check.id, SCOPE))).toEqual([])
-    await as(ORG, () => checks.moveCheck(ORG, check.id, ['planned'], { to: 'running', confirmedBy: ANNA, conversationId: null as unknown as string }))
-    await as(ORG, () => checks.noteNotRaisedOnRunningChecks(ORG, ids.doc, [id]))
-    await as(ORG, () => checks.noteNotRaisedOnRunningChecks(ORG, ids.doc, [id]))
-    expect(await as(ORG, () => checks.listCheckNotRaised(ORG, check.id, SCOPE))).toMatchObject([{ annotationId: id, reason: 'intended', closedBy: ANNA }])
-    expect(await as(OTHER_ORG, () => checks.listCheckNotRaised(OTHER_ORG, check.id, SCOPE))).toEqual([])
-    await as(ORG, () => repo.unmarkSetAside({ organizationId: ORG, documentId: ids.doc, annotationId: id, to: 'proposed', at: new Date() }))
-    expect(await as(ORG, () => checks.listCheckNotRaised(ORG, check.id, SCOPE))).toEqual([])
   })
 })

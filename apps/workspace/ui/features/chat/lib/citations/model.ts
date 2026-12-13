@@ -1,4 +1,4 @@
-import { mergePageRegions, type PageRegion } from '@/features/knowledge/lib/page-region'
+import { mergePageRegions, type PageRegion } from '@/shared/page-region'
 import type { CitationProject, CitationSource } from '../../types'
 import type { CitationLineWire } from '@/shared/citation-line'
 import { recordedName } from '@/shared/citation-style'
@@ -24,8 +24,11 @@ export interface CitationLocus {
   clause?: string
   score?: number
   number?: number
+  /** Every number cited here, once passages with different numbers merged into this locus. */
+  numbers?: number[]
   isCited: boolean
   snippet?: string
+  reading?: boolean
   citationKey?: string
   regions?: PageRegion[]
 }
@@ -243,14 +246,16 @@ export const citedLoci = (doc: CitedDocument): CitationLocus[] =>
 
 export const isCited = (doc: CitedDocument): boolean => doc.loci.some((locus) => locus.isCited)
 
+export const locusNumbers = ({ number, numbers }: CitationLocus): readonly number[] =>
+  numbers ?? (number === undefined ? [] : [number])
+
+const withNumber = ({ number, numbers }: CitationLocus, incoming: number | undefined): number[] | undefined =>
+  incoming === undefined || number === undefined || number === incoming || numbers?.includes(incoming)
+    ? numbers
+    : [...(numbers ?? [number]), incoming]
+
 export const citationNumbers = (doc: CitedDocument): number[] =>
-  Array.from(
-    new Set(
-      doc.loci
-        .map((locus) => locus.number)
-        .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
-    )
-  ).sort((a, b) => a - b)
+  Array.from(new Set(doc.loci.flatMap(locusNumbers).filter((n) => Number.isFinite(n)))).sort((a, b) => a - b)
 
 const pagesOf = (loci: readonly CitationLocus[]): number[] =>
   Array.from(
@@ -421,7 +426,9 @@ export class CitationAccumulator {
     const existing = doc.loci.find((candidate) => candidate.key === key)
     if (existing) {
       existing.isCited = existing.isCited || !!locus.isCited
+      existing.numbers = withNumber(existing, locus.number)
       existing.number = existing.number ?? locus.number
+      if (!existing.snippet && locus.snippet?.trim() && locus.reading) existing.reading = true
       existing.snippet = existing.snippet || locus.snippet?.trim() || undefined
       existing.citationKey = existing.citationKey || locus.citationKey?.trim() || undefined
       existing.clause = existing.clause || locus.clause?.trim() || undefined
@@ -442,6 +449,7 @@ export class CitationAccumulator {
       number: locus.number,
       isCited: !!locus.isCited,
       snippet: locus.snippet?.trim() || undefined,
+      ...(locus.snippet?.trim() && locus.reading ? { reading: true } : {}),
       citationKey: locus.citationKey?.trim() || undefined,
       regions: locus.regions?.length ? locus.regions : undefined,
     })
@@ -493,7 +501,7 @@ export class CitationAccumulator {
   findByNumber(number: number | undefined): CitedDocument | undefined {
     if (typeof number !== 'number') return undefined
     for (const doc of this.docs.values()) {
-      if (doc.loci.some((locus) => locus.number === number)) return doc
+      if (doc.loci.some((locus) => locusNumbers(locus).includes(number))) return doc
     }
     return undefined
   }
@@ -507,7 +515,7 @@ export class CitationAccumulator {
   }
 
   adoptWrittenLocus(doc: CitedDocument, locus: { number: number; page?: number }): void {
-    const numbered = doc.loci.find((candidate) => candidate.number === locus.number)
+    const numbered = doc.loci.find((candidate) => locusNumbers(candidate).includes(locus.number))
     if (numbered?.page !== undefined) return
     this.mergeLocus(doc, { page: locus.page, number: locus.number, isCited: true })
   }

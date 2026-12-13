@@ -6,7 +6,11 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { SectionLabel } from '@/components/ui/section-label'
 import type { SourceTint } from '@/lib/source-kinds'
 
-export const CitedPassageBox: FC<{ snippet: string; signal: SourceTint }> = ({ snippet, signal }) => {
+export const CitedPassageBox: FC<{ snippet: string; signal: SourceTint; reading?: boolean }> = ({
+  snippet,
+  signal,
+  reading = false,
+}) => {
   const t = useTranslations(chatCopy)
   const style: CSSProperties = {
     backgroundColor: `var(--source-${signal}-tint, var(--muted))`,
@@ -18,7 +22,7 @@ export const CitedPassageBox: FC<{ snippet: string; signal: SourceTint }> = ({ s
         as="p"
         style={{ color: `var(--source-${signal}-text, var(--muted-foreground))` }}
       >
-        {t('sourcePreview.citedPassage')}
+        {t(reading ? 'sourcePreview.readPassage' : 'sourcePreview.citedPassage')}
       </SectionLabel>
       <p className="text-foreground mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-sm">
         {snippet}

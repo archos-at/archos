@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import type { CanvasAskState } from '../../hooks/use-canvas-ask'
 import type { CarriedGroup, DocumentReview } from '../../hooks/use-document-review'
 import { compareFromReviewHref } from '../../lib/revision-links'
+import { markWordKey } from '../../lib/mark-word'
 import { MarkBody } from './mark-body'
 import { markInk } from './review-page-layer'
 
@@ -219,7 +220,7 @@ export function CarriedFrom({
                     <MarkBody text={annotation.body} mentions={annotation.mentions} viewerId={review.me} clamped />
                   </span>
                   <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
-                    <span className="whitespace-nowrap">{t(`annotations.kinds.${annotation.kind}`)}</span>
+                    <span className="whitespace-nowrap">{t(markWordKey(annotation))}</span>
                     {t('review.page', { page: annotation.page })}
                     {annotation.assigneeName && (
                       <span className="inline-flex min-w-0 items-center gap-0.5 whitespace-nowrap">

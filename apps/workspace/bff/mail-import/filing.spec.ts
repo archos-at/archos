@@ -367,6 +367,20 @@ describe('fileMail', () => {
     vi.mocked(assertUploadTypeAllowed).mockReset()
   })
 
+  it('skips an attachment the mail holds empty as empty, without reading it or failing the mail', async () => {
+    const empty: ArchiveMail = {
+      ...mail,
+      attachments: [{ index: 0, filename: 'Plan.pdf', content_type: 'application/pdf', size: 0, inline: false, embedded_message: false }],
+    }
+
+    const result = await fileMail(await context(), empty)
+
+    expect(readArchiveAttachment).not.toHaveBeenCalled()
+    expect(uploadDocument).not.toHaveBeenCalled()
+    expect(result.skipped).toEqual([{ mail: LEAF, file: 'Plan.pdf', reason: 'empty' }])
+    expect(entryOutcomes()).toContainEqual({ index: 0, filename: 'Plan.pdf', filed: false, reason: 'empty' })
+  })
+
   it('skips an attachment over the organization’s file limit, before or during the upload, without failing the mail', async () => {
     vi.mocked(assertFileSizeAllowed).mockRejectedValueOnce(new FileTooLargeError({ fileSize: 3, maxSizeBytes: 1 }))
     const before = await fileMail(await context(), mail)

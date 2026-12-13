@@ -386,17 +386,6 @@ Read by the BFF where an upload batch is sealed and settled (`apps/workspace/bff
 |----------|----------|---------|-------------|
 | `FILING_SUGGESTIONS` | No | on | `off` stops the agent from judging where an upload belongs: no `filing_review` job is queued and no model call is made. Open suggestions stay until decided. |
 
-### Notices of a new Fassung (ADR-0130)
-
-When a document is linked as the newer Fassung of another, an organization with the WorkOS flag `piloti-notices` (off by default) has the agent compare the changed pages and propose marks where something moved, through the `revision_notice` job, as the person whose upload or link made the Fassung (`apps/workspace/bff/revision-notice/`). The delay is read by the BFF that announces the Fassung, the page cap by the `bff-jobs` BFF that runs the job.
-
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `REVISION_NOTICE_DELAY_SECONDS` | No | `120` | How long a notice waits after the Fassung is announced before a worker may claim it, so re-reads and relinks have settled. `0` to `3600`. |
-| `REVISION_NOTICE_MAX_PAGES` | No | `3` | Most pages one notice looks at: one vision call each on the office's vision credential, and none for a page the index shows unchanged. `1` to `10`. The job is one slice, so keep this many calls inside `BFF_JOBS_SLICE_TIMEOUT_MS`; a retry answers the pages already compared from the cache. |
-| `DOCUMENT_CHECK_DAILY_LIMIT` | No | `25` | Most checks of a new document against the project's other documents (`document_check`, ADR-0130) one organization may start per day, each a full agent turn on the uploader's budget. `0` switches the checks off. A version over the cap is skipped for good, not queued later. Read by the BFF in `lib/document-check/check.ts` |
-| `DOCUMENT_CHECK_MAX_BATCH` | No | `10` | A settle batch that announces more documents than this (a bulk folder upload or import) is not checked at all. Read by the BFF in `lib/document-check/check.ts` |
-
 ### Wakes of the agent (ADR-0106)
 
 An event on an Anmerkung (a reply that addresses the agent, a reply on the agent's own open question, a delegation to the agent) wakes the agent through the `piloti_wake` job, which opens the chat socket as the person who acted. Only for an organization with the WorkOS flag `piloti-wakes` (off by default). The job dials the backend's chat role exactly as the gateway does, so the `bff-jobs` pod reads `BACKEND_CHAT_URL`, `BACKEND_REPLICAS`, `BACKEND_POD_WS_TEMPLATE` and `CHAT_AFFINITY` ([Frontend](#frontend)) and signs with `INTERNAL_API_TOKEN`. The caps are read by the BFF that takes the reply (at enqueue) and by the `bff-jobs` BFF (at claim), so set them on both.

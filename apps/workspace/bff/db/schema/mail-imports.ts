@@ -23,6 +23,7 @@ export type MailImportSkipReason =
   | 'embedded_message'
   | 'type'
   | 'size'
+  | 'empty'
   | 'unreadable'
   | 'screened'
   | 'access'

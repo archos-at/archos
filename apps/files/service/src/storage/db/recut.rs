@@ -1,4 +1,4 @@
-use super::{Db, DbError, readable};
+use super::{Db, DbError, TextWithoutNul, readable};
 use crate::domain::{Cut, Document, DocumentId};
 use std::time::Duration;
 
@@ -73,7 +73,7 @@ impl Db {
             .bind(document.claim)
             .bind(pages)
             .bind(passages)
-            .bind(document.label())
+            .bind(TextWithoutNul(&document.label()))
             .bind(Cut::current()),
             Recut::Skipped(why) => sqlx::query(
                 "UPDATE files.document SET recut_skipped = $3, recut_skipped_why = $4, recut_attempts = 0, lease_until = NULL WHERE id = $1 AND claim = $2",

@@ -83,9 +83,17 @@ describe('refreshRevisionLinkNames', () => {
     await expect(readRevisionLinkNames(refOf('proj_fresh', 'Plan.pdf', 'doc-1'))).resolves.toBeNull()
 
     fetchMock.mockResolvedValueOnce(listing([{ file_name: 'Plan.pdf', document_id: 'doc-1', superseded_by_id: 'doc-2' }]))
-    await refreshRevisionLinkNames('proj_fresh')
+    await expect(refreshRevisionLinkNames('proj_fresh')).resolves.toBe(true)
 
     await expect(readRevisionLinkNames(refOf('proj_fresh', 'Plan.pdf', 'doc-1'))).resolves.toMatchObject({ supersededBy: 'doc-2' })
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('says so when the document service could not be read, so a caller does not take an unread list for no link', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 503 }))
+    await expect(refreshRevisionLinkNames('proj_unread')).resolves.toBe(false)
+
+    fetchMock.mockRejectedValueOnce(new DOMException('The operation timed out.', 'TimeoutError'))
+    await expect(refreshRevisionLinkNames('proj_unread')).resolves.toBe(false)
   })
 })

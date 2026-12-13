@@ -2,6 +2,7 @@ import 'server-only'
 import { v5 as uuidv5 } from 'uuid'
 import type { DbExecutor } from '../db/executor'
 import { enqueueJobIfAbsent } from '../jobs-queue/enqueue'
+import { clearDeadJob } from '../jobs-queue/repository'
 
 const READING_SETTLED = '7b4e9c1a-2d63-4f85-a0e7-3c9b5d1f8e42'
 
@@ -15,8 +16,7 @@ export async function queueReadingSettled(
   revision: number,
   executor: DbExecutor
 ): Promise<boolean> {
-  return enqueueJobIfAbsent(
-    { kind: 'reading_settled', organizationId, jobId: readingSettledJobId(documentId, revision), payload: { documentId } },
-    executor
-  )
+  const jobId = readingSettledJobId(documentId, revision)
+  await clearDeadJob(jobId, executor)
+  return enqueueJobIfAbsent({ kind: 'reading_settled', organizationId, jobId, payload: { documentId } }, executor)
 }

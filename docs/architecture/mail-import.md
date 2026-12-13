@@ -223,8 +223,8 @@ does, after every terminator Python's `splitlines()` honours (a form feed, a
 NEL, `\u2028` among them), not only where JavaScript's `^` does.
 
 **Not filed, and named in the import's list:** attached mails (a forward's
-original), files the upload path refuses (type, size, and the office's name
-screening,
+original), files the upload path refuses (type, an empty attachment as `empty`
+before its bytes are read, size, and the office's name screening,
 [ADR-0086](../adr/0086-uploads-are-screened-locally-and-matches-wait-in-quarantine.md),
 which reads the path of the project folder the file goes into; those folders
 mirror the Outlook folders and the mail's own folder, so a term in either
@@ -261,7 +261,7 @@ and `threads`. The `files` batch keeps the ids imports always had
 (`uuidv5(<id>:<generation>)`) and a person's upload effects; the `threads`
 batch (`uuidv5(<id>:threads:<generation>)`) is opened with
 `ARCHIVE_THREAD_RENDER_EFFECTS` (announces completion, no placement review, no
-intake reading, revision notice `marks_only`, no document check). So the person
+intake reading, revision notice `marks_only`). So the person
 gets one „Was ist angekommen?“ summary for the attachments and one for the
 Verläufe. Each batch is:
 

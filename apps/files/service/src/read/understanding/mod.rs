@@ -17,7 +17,7 @@ use crate::storage::store::Held;
 use describe::Depiction;
 use document::{PageWords, PermitRecord, Understood};
 use futures::{FutureExt, StreamExt, stream};
-use look::{LOOK_JPEG_QUALITY, LOOK_LONG_SIDE, PageLook, Reading};
+use look::{LOOK_JPEG_QUALITY, LOOK_LONG_SIDE, PageLook, Reading, SettledBy};
 use memory::{Claim, Room, Stopped};
 use model::{Asked, Models};
 use reader::{Footprint, Page, Pdf, Raster};
@@ -67,6 +67,80 @@ pub(crate) struct PageRead {
     pub(crate) transcript: Option<String>,
     pub(crate) depiction: Option<Depiction>,
     pub(crate) not_read: Option<NotRead>,
+    #[serde(default)]
+    #[schema(required)]
+    pub(crate) versions: Versions,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[schema(as = PageReadVersions)]
+pub(crate) struct Versions {
+    pub(crate) look: u32,
+    pub(crate) transcript: u32,
+    pub(crate) depiction: u32,
+}
+
+impl Versions {
+    pub(crate) const CURRENT: Self = Self { look: look::VERSION, transcript: transcribe::VERSION, depiction: describe::VERSION };
+}
+
+fn still_current(stored: u32, current: u32) -> bool {
+    stored >= current
+}
+
+impl PageRead {
+    fn looked(&mut self, seen: PageLook) {
+        self.look = Some(seen);
+        self.versions.look = look::VERSION;
+    }
+
+    fn transcribed(&mut self, text: String) {
+        self.transcript = Some(text);
+        self.versions.transcript = transcribe::VERSION;
+    }
+
+    fn described(&mut self, seen: Depiction) {
+        self.depiction = Some(seen);
+        self.versions.depiction = describe::VERSION;
+    }
+
+    fn keeping_what_is_current(mut self, earlier: Option<&Self>) -> Self {
+        let Some(earlier) = earlier else { return self };
+        let (stored, current) = (earlier.versions, Versions::CURRENT);
+        let looked_by_the_model = earlier.look.filter(|seen| seen.settled_by == SettledBy::Model);
+        if self.look.is_none()
+            && still_current(stored.look, current.look)
+            && let Some(seen) = looked_by_the_model
+        {
+            self.look = Some(seen);
+            self.versions.look = stored.look;
+        }
+        if still_current(stored.transcript, current.transcript)
+            && let Some(transcript) = &earlier.transcript
+        {
+            self.transcript = Some(transcript.clone());
+            self.versions.transcript = stored.transcript;
+        }
+        if still_current(stored.depiction, current.depiction)
+            && let Some(depiction) = &earlier.depiction
+        {
+            self.depiction = Some(depiction.clone());
+            self.versions.depiction = stored.depiction;
+        }
+        self
+    }
+
+    fn routed(mut self) -> Self {
+        let asks_for = |reading: Reading| self.look.map_or(self.not_read.is_none(), |seen| seen.reading == reading);
+        let (transcribes, describes) = (asks_for(Reading::Transcribe), asks_for(Reading::Describe));
+        if !transcribes {
+            self.transcript = None;
+        }
+        if !describes {
+            self.depiction = None;
+        }
+        self
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -345,13 +419,16 @@ impl Understander {
     }
 
     pub(crate) async fn pages_told(&self, pictures: Pictures, read: &[Page], earlier: Vec<PageRead>, tell: &(dyn Fn(&PageRead) + Sync)) -> PagesRead {
-        let mut pages: Vec<PageRead> =
-            read.iter().map(|page| earlier.iter().find(|known| known.page == page.number).cloned().unwrap_or_else(|| by_rule(page))).collect();
-        if !self.models.decides {
-            for page in pages.iter_mut().filter(|page| page.look.is_none() && page.not_read.is_none()) {
-                page.look = read.iter().find(|own| own.number == page.page).map(look::routed_by_rule);
-            }
-        }
+        let mut pages: Vec<PageRead> = read
+            .iter()
+            .map(|page| {
+                let mut kept = by_rule(page).keeping_what_is_current(earlier.iter().find(|known| known.page == page.number));
+                if !self.models.decides && kept.look.is_none() {
+                    kept.looked(look::routed_by_rule(page));
+                }
+                kept.routed()
+            })
+            .collect();
         let done = |holds: &dyn Fn(&PageRead) -> bool| pages.iter().filter(|page| holds(page)).count();
         let allowed = |most: usize, holds: &dyn Fn(&PageRead) -> bool| Allowance(AtomicUsize::new(most.saturating_sub(done(holds))));
         let transcripts = allowed(self.limits.transcribed_pages, &|page| page.transcript.is_some());
@@ -375,10 +452,13 @@ impl Understander {
     }
 
     fn wants(&self, page: &PageRead) -> bool {
-        let unread = page.transcript.is_none() && page.depiction.is_none() && page.not_read.is_none();
         let to_look = self.models.decides && page.look.is_none();
-        let to_read = page.look.is_some_and(|look| look.reading != Reading::None);
-        unread && (to_look || to_read)
+        let to_read = match page.look.map(|look| look.reading) {
+            Some(Reading::Transcribe) => page.transcript.is_none(),
+            Some(Reading::Describe) => page.depiction.is_none(),
+            Some(Reading::None) | None => false,
+        };
+        page.not_read.is_none() && (to_look || to_read)
     }
 
     async fn page(
@@ -395,6 +475,7 @@ impl Understander {
         if page.look.is_none() {
             let Some(drawn) = pictures.drawn(&self.room, page.page, Some(self.limits.look_long_side)).await else {
                 page.not_read = Some(NotRead::Undrawable);
+                let page = page.routed();
                 tell(&page);
                 return (page, step);
             };
@@ -406,19 +487,20 @@ impl Understander {
                 if described && seen.reading == Reading::None {
                     seen.reading = Reading::Describe;
                 }
-                page.look = Some(seen);
+                page.looked(seen);
             });
             if !looked {
                 return (page, step);
             }
+            page = page.routed();
             tell(&page);
             picture = Some(drawn);
         }
         let reading = page.look.map(|look| look.reading).filter(|_| page.not_read.is_none());
         let (allowance, over) = match reading {
-            Some(Reading::Transcribe) => (transcripts, NotRead::TranscriptionCap),
-            Some(Reading::Describe) => (descriptions, NotRead::RenderCap),
-            Some(Reading::None) | None => return (page, step),
+            Some(Reading::Transcribe) if page.transcript.is_none() => (transcripts, NotRead::TranscriptionCap),
+            Some(Reading::Describe) if page.depiction.is_none() => (descriptions, NotRead::RenderCap),
+            Some(Reading::None | Reading::Transcribe | Reading::Describe) | None => return (page, step),
         };
         if !allowance.take() {
             page.not_read = Some(over);
@@ -442,12 +524,12 @@ impl Understander {
         let read = if reading == Some(Reading::Transcribe) {
             let transcribing = transcribe::transcribe(&self.asker, &self.models.transcription, picture.read.clone());
             let Some(asked) = pace.ask(transcribing).await else { return (page, step) };
-            step.took(asked, &mut page, NotRead::TranscriptionFailed, |page, text| page.transcript = Some(text.unwrap_or_default()))
+            step.took(asked, &mut page, NotRead::TranscriptionFailed, |page, text| page.transcribed(text.unwrap_or_default()))
         } else {
             let lettered = look::OwnText::of(own).usable();
             let describing = describe::describe(&self.asker, &self.models.vision, own, lettered, picture.read.clone());
             let Some(asked) = pace.ask(describing).await else { return (page, step) };
-            step.took(asked, &mut page, NotRead::VisionFailed, |page, depiction| page.depiction = Some(depiction))
+            step.took(asked, &mut page, NotRead::VisionFailed, |page, depiction| page.described(depiction))
         };
         if read {
             tell(&page);
@@ -471,15 +553,30 @@ impl Understander {
 
 fn by_rule(page: &Page) -> PageRead {
     let printed = title_block::printed(page);
-    PageRead {
+    let mut read = PageRead {
         page: page.number,
-        look: look::settled_by_rule(page),
+        look: None,
         title_block: printed.title_block,
         title_block_frame: printed.frame,
         transcript: None,
         depiction: None,
         not_read: None,
+        versions: Versions::default(),
+    };
+    if let Some(settled) = look::settled_by_rule(page) {
+        read.looked(settled);
     }
+    read
+}
+
+#[cfg(test)]
+pub(crate) const RAISE_THE_VERSION: &str = "what this step asks, or how its answer is judged, changed: when the answers it stored are out of date, \
+raise the step's VERSION so that reading a document again asks them again (gotchas.md, „Erneut lesen“), then pin the version and digest shown here";
+
+#[cfg(test)]
+pub(crate) fn pinned(version: u32, decided_by: &[&str]) -> (u32, String) {
+    use sha2::{Digest as _, Sha256};
+    (version, hex::encode(Sha256::digest(decided_by.join("\u{1f}").as_bytes())))
 }
 
 #[cfg(test)]
@@ -519,7 +616,16 @@ mod understand_coverage {
 
     fn page(number: u32, look: Option<Reading>) -> PageRead {
         let look = look.map(|reading| PageLook { kind: None, view: None, storey: None, needs_looking: 0.0, settled_by: look::SettledBy::Rule, reading });
-        PageRead { page: number, look, title_block: TitleBlock::default(), title_block_frame: None, transcript: None, depiction: None, not_read: None }
+        PageRead {
+            page: number,
+            look,
+            title_block: TitleBlock::default(),
+            title_block_frame: None,
+            transcript: None,
+            depiction: None,
+            not_read: None,
+            versions: Versions::default(),
+        }
     }
 
     #[test]

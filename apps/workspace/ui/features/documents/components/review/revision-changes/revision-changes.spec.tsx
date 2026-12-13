@@ -31,11 +31,14 @@ const comparison = (overrides: Partial<ComparisonView> = {}): ComparisonView => 
   comparedAt: '2026-12-15T10:00:00Z',
   olderDocumentId: 'doc-a',
   olderVersionId: 'v3',
+  olderPage: 1,
+  declared: null,
   ...overrides,
 })
 
 const changes = (comparisons: ComparisonView[]): RevisionChangesResponse => ({
   comparisons,
+  changes: [],
   answers: [{ annotationId: '11', state: 'changed_here', placed: null }],
   revision: { number: 4, olderNumber: 3, uploadedBy: 'anna', uploadedByName: 'Anna Berger', uploadedAt: '2026-12-15T09:00:00Z' },
   bulkNotes: [],

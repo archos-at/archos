@@ -9,7 +9,7 @@ import {
 } from '@/adapters/api/turn-socket'
 import type { ClientMessage, WireEvent } from '@/adapters/api/wire-v2'
 import { foldTurnEvent, initialTurnView, isSteerRead, stopTurnView, type TurnView } from '@/lib/turns/turn-fold'
-import { clampFocusRegion, type CanvasFocusRegion } from '@/features/chat/lib/canvas-bridge'
+import { focusRegionOf, type CanvasFocusRegion } from '@/features/chat/lib/canvas-bridge'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { ChatEffort } from '@/lib/reasoning-settings/catalog'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -23,10 +23,7 @@ export type FocusRegion = CanvasFocusRegion
 
 type WireUserMessage = Extract<ClientMessage, { message_id: string }>
 
-export type CanvasUserMessage = WireUserMessage & {
-  focus_region?: FocusRegion | null
-  reply_in_thread?: boolean
-}
+export type CanvasUserMessage = WireUserMessage
 
 export interface CanvasQuestion {
   text: string
@@ -108,7 +105,7 @@ export function canvasUserMessage(
     focus_document_id: documentId,
     focus_version_id: question.versionId ?? null,
     focus_version_state: openVersionState(question.versionState),
-    focus_region: question.region ? clampFocusRegion(question.region) : null,
+    focus_region: question.region ? focusRegionOf(question.region) : null,
     ...(question.replyInThread ? { reply_in_thread: true } : {}),
     reasoning_effort: question.effort ?? 'low',
   }
@@ -349,7 +346,7 @@ export function createCanvasTurnClient(options: CanvasTurnClientOptions): Canvas
         turn_id: turnId,
         steer_id: steerId,
         text,
-        ...(region ? { focus_region: clampFocusRegion(region) } : {}),
+        ...(region ? { focus_region: focusRegionOf(region) } : {}),
       })
       return true
     },

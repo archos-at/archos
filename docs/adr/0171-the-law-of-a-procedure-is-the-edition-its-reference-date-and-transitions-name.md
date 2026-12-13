@@ -55,6 +55,10 @@ Chosen option 2.
   `'pending'` is a known fact. On a project it is profile facts scoped to the
   procedure, `filed_on@p1`, `decided_on@p1`, written through
   `project-profile-patch` like any fact (`time/profile-procedure.ts`).
+  (Amended 2026-12-08, KAN-77: setup step 1 asks them through its „Stand“,
+  and the reading may record them with a source, since
+  `PROCEDURE_DATE_QUESTIONS` in `lib/project-profile/intake-stages/project-basis.ts` writes
+  them; a value that is not a calendar day or the event's word is refused.)
 - **Reference date.** The legislating node's `reference_date` ruleset (output
   type `event`) names a procedure event or a dated fact
   (`governing_plan_adopted_on` for a work-targeted rule), selected with

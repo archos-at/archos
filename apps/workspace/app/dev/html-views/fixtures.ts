@@ -1,6 +1,6 @@
 import { viewLibraryBase, viewLibraryUrl } from '@/lib/html-views/libraries'
 
-export const ROOM_SCHEDULE_VIEW = `<!doctype html>
+export const ROOM_PROGRAMME_VIEW = `<!doctype html>
 <html lang="de">
 <head>
 <title>Raumprogramm Top 4</title>
@@ -287,7 +287,7 @@ export const ASKING_VIEW = `<!doctype html>
 export const DEV_HTML_VIEW_FIXTURES = {
   asks: { html: ASKING_VIEW, trust: 'agent', filename: 'geschoss-fragen.html' },
   areas: { html: STOREY_AREAS_VIEW, trust: 'agent', filename: 'brandabschnitte.html' },
-  rooms: { html: ROOM_SCHEDULE_VIEW, trust: 'agent', filename: 'raumprogramm.html' },
+  rooms: { html: ROOM_PROGRAMME_VIEW, trust: 'agent', filename: 'raumprogramm.html' },
   routes: { html: ESCAPE_ROUTE_VIEW, trust: 'agent', filename: 'fluchtwege-2-og.html' },
   mail: { html: INBOUND_MAIL_HTML, trust: 'foreign', filename: 'angebot.html' },
 } as const

@@ -6,7 +6,7 @@ import type {
   RosterMember,
 } from '@/lib/projects/participants-client'
 import type { ProjectPersonView, ProjectRecordView } from '@/lib/projects/project-record-types'
-import { FIXTURE_PROJECT_ID, INTAKE_CLOSING, INTAKE_READY, INTAKE_WAITING } from './project-intake'
+import { FIXTURE_PROJECT_ID, INTAKE_CLOSING, INTAKE_READY, INTAKE_WAITING, PROCEDURE_FILED } from './project-intake'
 
 export const PROJECT_STEP_STATES = ['fresh', 'team', 'viewer', 'closing'] as const
 export type ProjectStepState = (typeof PROJECT_STEP_STATES)[number]
@@ -102,13 +102,13 @@ export const PROJECT_STEP_FIXTURES: Record<ProjectStepState, ProjectStepFixture>
     roster: { members: OFFICE, viewerUserId: ME },
   },
   team: {
-    view: INTAKE_READY,
+    view: { ...INTAKE_READY, procedure: PROCEDURE_FILED },
     project: PROJECT,
     peopleRecord: TEAM_PEOPLE_RECORD,
     roster: { members: TEAM_OFFICE, viewerUserId: ME },
   },
   viewer: {
-    view: { ...INTAKE_READY, canDecide: false },
+    view: { ...INTAKE_READY, procedure: PROCEDURE_FILED, canDecide: false },
     project: PROJECT,
     peopleRecord: { ...TEAM_PEOPLE_RECORD, canEdit: false, canErase: false },
     roster: null,

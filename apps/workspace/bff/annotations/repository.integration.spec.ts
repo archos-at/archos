@@ -10,14 +10,20 @@
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - numbers run per document, and ten writers at once get ten numbers; a
  *     batch of proposals takes consecutive numbers;
+ *   - a change a comparison writes is numbered apart from 1,000,001; the list
+ *     holds a document's Anmerkungen and its changes, each up to its cap; a
+ *     Fassung brought the changes written on it, and its items leave them out;
  *   - a person's mark is born open and the agent's proposed, and the database
  *     refuses the agent's mark as open without a person who took it over; a
  *     mark the asker asked the agent for is born open with the asker behind it;
  *   - the Fassung a mark was set on comes back by number, and a discarded
- *     version leaves the mark standing;
+ *     version leaves the mark standing; a mark read on a Fassung is refused
+ *     once another is current;
  *   - a status move is compare-and-swap: the second of two moves from the same
  *     state finds nothing to move; a carry to a replacing document closes the
- *     source only while it is open and not delegated to the agent;
+ *     source only while it is open and not delegated to the agent; taking a
+ *     carry back dismisses the copy with its thread and frees the source to
+ *     be carried again;
  *   - the daily reminder reads only marks whose Frist is inside its window;
  *   - a thread comes back in order and goes with its mark;
  *   - one reply is deleted alone, and only while it still says what the caller
@@ -183,6 +189,18 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     ])
     const second = await inOrg(ORG, () => repo.listDocumentAnnotations(ORG, ids.second))
     expect(second.map((row) => [row.number, row.status])).toEqual([[1, 'open']])
+  })
+
+  it('writes a mark read on a Fassung only while that Fassung is still the current one', async () => {
+    const { VersionMovedError } = await import('./version-guard')
+    const sheet = await document(ids.project, 'DG_Grundriss.pdf')
+    const read = await version(sheet, 1, 'superseded')
+    const current = await version(sheet, 2, 'published')
+    await inOrg(ORG, () => db.execute(sql`update documents set published_version_id = ${current}::uuid where id = ${sheet}::uuid`))
+
+    await expect(insert(sheet, [mark()], { versionId: read, checkedVersionId: read })).rejects.toBeInstanceOf(VersionMovedError)
+    const [kept] = await insert(sheet, [mark()], { versionId: current, checkedVersionId: current })
+    expect(kept?.versionId).toBe(current)
   })
 
   it('stores a region, and refuses one off its page', async () => {
@@ -364,7 +382,60 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     expect((await inOrg(ORG, () => repo.findDocumentAnnotation(ORG, ids.document, row.id)))?.revisionNumber).toBe(2)
   })
 
-  it('carries a mark of a replaced document as a linked mark, closes the original, and refuses a second copy', async () => {
+  const changeAt = (foundAt: number) =>
+    mark({
+      shape: 'region',
+      w: 0.1,
+      h: 0.05,
+      kind: 'change',
+      body: 'Tür 80 → 90 cm',
+      change: { revision: 2, guard: 'dimension', kind: 'value', area: 'Flur', before: '80', after: '90' },
+      foundAt,
+    })
+
+  it('numbers a change a comparison writes apart, from 1,000,001, so it takes none of the sheet’s Anmerkung numbers', async () => {
+    const sheet = await document(ids.project, `Aenderungen_${STAMP}.pdf`)
+    const [first] = await insert(sheet, [mark({ body: 'Erste' })])
+    const changes = await insert(sheet, [changeAt(0), changeAt(1)], { authorKind: 'agent' })
+    const [second] = await insert(sheet, [mark({ body: 'Zweite' })])
+
+    expect([first?.number, ...changes.map((row) => row.number), second?.number]).toEqual([1, 1_000_001, 1_000_002, 2])
+    expect(changes.map((row) => row.status)).toEqual(['open', 'open'])
+  })
+
+  it('lists every row of a document at its caps: a full list of changes stays whole beside the Anmerkungen it follows', async () => {
+    const sheet = await document(ids.project, `Volle_Liste_${STAMP}.pdf`)
+    await insert(sheet, Array.from({ length: 150 }, (_, index) => mark({ body: `Anmerkung ${index}` })))
+    await insert(sheet, Array.from({ length: 400 }, (_, index) => changeAt(index)), { authorKind: 'agent' })
+
+    const listed = await inOrg(ORG, () => repo.listDocumentAnnotations(ORG, sheet))
+
+    expect(listed.filter((row) => row.kind !== 'change')).toHaveLength(150)
+    expect(listed.filter((row) => row.kind === 'change').map((row) => row.number)).toEqual(
+      Array.from({ length: 400 }, (_, index) => 1_000_001 + index)
+    )
+  })
+
+  it('counts what each Fassung brought from the changes written on it, while its items are the Anmerkungen alone', async () => {
+    const { broughtBy, revisionSpans } = await import('@/lib/documents/sheet-revision-facts')
+    const sheets = await import('@/lib/documents/sheet-revisions-repository')
+    const sheet = await document(ids.project, `Fassungen_${STAMP}.pdf`)
+    const older = await version(sheet, 1, 'superseded')
+    const newer = await version(sheet, 2, 'published')
+    const [anmerkung] = await insert(sheet, [mark({ body: 'Brüstung' })], { versionId: older })
+    await insert(sheet, [changeAt(0), changeAt(1), changeAt(2)], { versionId: newer, authorKind: 'agent' })
+
+    const revisions = await inOrg(ORG, () => sheets.listIssuedRevisions(ORG, sheet))
+    const items = await inOrg(ORG, () => sheets.listRevisionItems(ORG, sheet))
+    const changes = await inOrg(ORG, () => sheets.countRevisionChanges(ORG, sheet))
+    const brought = broughtBy(revisionSpans(revisions), items, changes)
+
+    expect(items.map((row) => row.id)).toEqual([anmerkung?.id])
+    expect(changes).toEqual([{ versionId: newer, changes: 3 }])
+    expect([brought.get(older)?.changes, brought.get(newer)?.changes]).toEqual([0, 3])
+  })
+
+  it('carries a mark of a replaced document as a linked mark under its own number, closes the original, and refuses a second copy', async () => {
     const replacing = await document(ids.project, `Index_C_${STAMP}.pdf`)
     const [source] = await insert(ids.document, [mark({ assigneeUserId: USER, dueOn: '2026-10-24', body: 'Brüstung' })])
     const carry = () =>
@@ -381,7 +452,7 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     const copy = await carry()
     expect(copy).toMatchObject({
       documentId: replacing,
-      number: 1,
+      number: source.number,
       status: 'open',
       body: 'Brüstung',
       assigneeUserId: USER,
@@ -390,9 +461,11 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     })
     const original = await inOrg(ORG, () => repo.findDocumentAnnotation(ORG, ids.document, source.id))
     expect(original).toMatchObject({ status: 'resolved', closedBy: USER })
-    expect(original?.carriedTo).toEqual({ annotationId: copy?.id, documentId: replacing, number: 1 })
+    expect(original?.carriedTo).toEqual({ annotationId: copy?.id, documentId: replacing, number: source.number })
     const linked = await inOrg(ORG, () => repo.listDocumentAnnotations(ORG, replacing))
     expect(linked[0]?.carriedFrom).toEqual({ annotationId: source.id, documentId: ids.document, number: source.number })
+    const [setOnReplacing] = await insert(replacing, [mark({ body: 'Neu auf Index C' })])
+    expect(setOnReplacing?.number).toBe(source.number + 1)
 
     expect(await carry()).toBeNull()
     await inOrg(ORG, () =>
@@ -403,6 +476,61 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     await inOrg(ORG, () => repo.deleteDocumentAnnotation(ORG, ids.document, source.id))
     const orphan = await inOrg(ORG, () => repo.findDocumentAnnotation(ORG, replacing, String(copy?.id)))
     expect(orphan).toMatchObject({ carriedFromId: null, carriedFrom: null, status: 'open' })
+  })
+
+  it('keeps each carried number but one the replacing document gave before the link, which takes the next above both', async () => {
+    const replaced = await document(ids.project, `Index_B_Nummern_${STAMP}.pdf`)
+    const replacing = await document(ids.project, `Index_C_Nummern_${STAMP}.pdf`)
+    const [own] = await insert(replacing, [mark({ body: 'Auf C vor der Verknüpfung' })])
+    const [one, two] = await insert(replaced, [mark({ body: 'Eins' }), mark({ body: 'Zwei' })])
+    await inOrg(ORG, () => repo.keepNumbersAboveReplaced(ORG, replaced, replacing))
+    const carry = (source: Awaited<ReturnType<typeof insert>>[number]) =>
+      inOrg(ORG, () =>
+        repo.carryAnnotationToDocument({
+          organizationId: ORG,
+          source,
+          target: { documentId: replacing, versionId: null },
+          values: { mentions: [], assigneeUserId: null },
+          closedBy: USER,
+        })
+      )
+
+    const carriedOne = await carry(one)
+    const carriedTwo = await carry(two)
+    const [setAfter] = await insert(replacing, [mark({ body: 'Auf C nach den Übernahmen' })])
+
+    expect([own?.number, one?.number, two?.number]).toEqual([1, 1, 2])
+    expect([carriedOne?.number, carriedTwo?.number, setAfter?.number]).toEqual([3, 2, 4])
+  })
+
+  it('takes a carried copy back without deleting it: dismissed in the presser’s name with its thread, the original open and free to carry again', async () => {
+    const { undoAcross } = await import('./carry-repository')
+    const replacing = await document(ids.project, `Index_E_${STAMP}.pdf`)
+    const [source] = await insert(ids.document, [mark({ body: 'Geländer' })])
+    const carry = () =>
+      inOrg(ORG, () =>
+        repo.carryAnnotationToDocument({
+          organizationId: ORG,
+          source,
+          target: { documentId: replacing, versionId: null },
+          values: { mentions: [], assigneeUserId: null },
+          closedBy: USER,
+        })
+      )
+    const copy = (await carry())!
+    expect(copy.number).toBe(source.number)
+    await inOrg(ORG, () => db.execute(sql`update document_annotations set carry_place = 'placed' where id = ${copy.id}::uuid`))
+    await inOrg(ORG, () => repo.insertAnnotationReply({ organizationId: ORG, annotationId: copy.id, authorKind: 'person', body: 'Passt so.', createdBy: USER }))
+
+    expect(await inOrg(ORG, () => undoAcross(copy, source.id, USER))).toBe(true)
+
+    const kept = await inOrg(ORG, () => repo.findDocumentAnnotation(ORG, replacing, copy.id))
+    expect(kept).toMatchObject({ status: 'dismissed', closedBy: USER, carriedFromId: source.id, carryUndone: true })
+    expect(kept?.replies.map((reply) => reply.body)).toEqual(['Passt so.'])
+    const reopened = await inOrg(ORG, () => repo.findDocumentAnnotation(ORG, ids.document, source.id))
+    expect(reopened).toMatchObject({ status: 'open', closedBy: null, carriedTo: null })
+    expect(await inOrg(ORG, () => undoAcross(copy, source.id, USER))).toBe(false)
+    expect(await carry()).toMatchObject({ documentId: replacing, number: source.number + 1, status: 'open', carriedFromId: source.id })
   })
 
   it('carries no mark delegated to the agent after the service read it: the close finds nothing, and nothing is set on the target', async () => {
