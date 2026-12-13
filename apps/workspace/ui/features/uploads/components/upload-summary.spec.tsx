@@ -1,7 +1,7 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIXTURE_PROJECT_ID, MIXED_SUMMARY, SETTLED_SUMMARY } from '@/app/dev/_fixtures/upload-batches'
-import { classifyIngestFailure, ingestFailureSentence } from '@/features/documents/lib/ingest-failure'
+import { ingestFailureSentence } from '@/features/documents/lib/ingest-failure'
 import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { uploadBatchesCopy } from '@/i18n/namespaces/upload-batches'
@@ -127,7 +127,7 @@ describe('UploadSummaryView', () => {
         vi.fn(async (url: string) =>
           url.endsWith('/quarantine')
             ? Response.json({ canReview: true, canAskForReview: false })
-            : Response.json({ id: 'doc-honorar', status: 'processing', jobId: null })
+            : Response.json({ id: 'doc-honorar', status: 'processing' })
         )
       )
       render(<UploadSummaryView summary={MIXED_SUMMARY} />)
@@ -165,11 +165,8 @@ describe('UploadSummaryView', () => {
 
   it('says why a reading failed through the shared failure sentence', () => {
     render(<UploadSummaryView summary={MIXED_SUMMARY} />)
-    const message = 'pdf_pages_unreadable: 3 of 12 pages could not be read'
-    const failure = classifyIngestFailure(message)
-    expect(failure?.kind).toBe('unreadable_pages')
     const notice = screen.getByTestId('upload-file-failure-doc-scan')
-    expect(within(notice).getByText(ingestFailureSentence(failure!, tFiles))).toBeInTheDocument()
+    expect(within(notice).getByText(ingestFailureSentence('unreadable', tFiles))).toBeInTheDocument()
   })
 
   it('notes a partly checked and an unchecked file in the screening sentences', () => {

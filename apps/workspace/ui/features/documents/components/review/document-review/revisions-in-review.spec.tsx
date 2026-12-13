@@ -25,6 +25,7 @@ const revision = (number: number, versionId: string, current: boolean) => ({
   number,
   current,
   uploadedAt: '2026-12-15T09:00:00.000Z',
+  currentFrom: '2026-12-15T09:00:00.000Z',
   titleBlock: null,
   review: null,
   note: null,
@@ -60,6 +61,7 @@ function reviewOf({ current = true, state = 'aligned' as 'aligned' | 'failed', v
     revisionChanges: {
       changes: {
         comparisons: [{ state, olderDocumentId: 'doc_0', olderVersionId: 'v3', pickedBy: null }],
+        changes: [],
         answers: [{ annotationId: 'ann_11', state: 'changed_here', placed: null }],
         revision: { number: 4, olderNumber: 3, uploadedBy: null, uploadedByName: null, uploadedAt: null },
         bulkNotes: [],

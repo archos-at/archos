@@ -335,7 +335,7 @@ describe('a mark of an earlier Fassung on the sheet', () => {
     expect(within(screen.getByTestId('sheet')).getAllByTestId('review-ghost-pin')).toHaveLength(1)
     expect(ghost).toHaveTextContent('4')
     expect(ghost).toHaveAttribute('data-ghost', 'true')
-    expect(ghost.getAttribute('aria-label')).toBe('Annotation 4: Correction · from revision 2')
+    expect(ghost.getAttribute('aria-label')).toBe('Annotation 4 · from revision 2')
     expect(within(screen.getByTestId('sheet')).getAllByTestId('review-pin')).toHaveLength(1)
 
     await userEvent.click(ghost)

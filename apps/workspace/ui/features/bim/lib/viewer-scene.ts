@@ -1,10 +1,37 @@
-import type { LightingEnvironment, VisualEnhancementOptions } from '@ifc-lite/renderer'
+import type { LightingEnvironment, OverlayTheme, VisualEnhancementOptions } from '@ifc-lite/renderer'
 
 export type ViewerTheme = 'light' | 'dark'
 
 export const VIEWER_CLEAR_COLOR: Record<ViewerTheme, [number, number, number, number]> = {
   light: [0.949, 0.945, 0.937, 1],
   dark: [0.086, 0.086, 0.09, 1],
+}
+
+type Rgba = readonly [number, number, number, number]
+
+export const SELECTION_INK: Record<ViewerTheme, Rgba> = {
+  light: [0.045, 0.043, 0.04, 1],
+  dark: [0.8, 0.78, 0.75, 1],
+}
+
+export const OUTLINE_INK: Record<ViewerTheme, Rgba> = {
+  light: [15 / 255, 14 / 255, 13 / 255, 1],
+  dark: [235 / 255, 235 / 255, 234 / 255, 1],
+}
+
+const HEX_INK = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i
+const channel = (pair: string): number => parseInt(pair, 16) / 255
+
+/** The page's `--ink` as sRGB, the neutral ink of every outline; the design's `--ink` where the page names none in hex. */
+export function pageInk(theme: ViewerTheme): Rgba {
+  const value = typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()
+  const hex = HEX_INK.exec(value)
+  return hex ? [channel(hex[1]), channel(hex[2]), channel(hex[3]), 1] : OUTLINE_INK[theme]
+}
+
+/** The renderer's overlay theme in this theme: the selected element's fill and its outline in neutral ink, never the renderer's blue. */
+export function viewerOverlayTheme(base: OverlayTheme, theme: ViewerTheme): OverlayTheme {
+  return { ...base, selection: SELECTION_INK[theme], selectionOutline: pageInk(theme) }
 }
 
 const SUN_DIRECTION: [number, number, number] = [-0.42, 0.82, 0.39]

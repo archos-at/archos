@@ -1,6 +1,6 @@
 # The API plugin: `apps/agent-host`
 
-The backend's FastAPI front end (REST, the job API with SSE, `/v1/ingest`), and the backend image.
+The backend's FastAPI front end (REST, the job API with SSE), and the backend image.
 
 Each rule in full, with its reason: [`README.md`](README.md#rules-of-this-tier-in-full).
 

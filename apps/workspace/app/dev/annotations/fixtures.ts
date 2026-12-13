@@ -14,7 +14,7 @@ export const FILE: FileItem = {
   displayName: null,
   fileSize: 412_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-10-01T09:00:00Z',
   errorMessage: null,

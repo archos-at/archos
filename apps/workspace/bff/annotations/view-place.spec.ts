@@ -26,7 +26,7 @@ import { insertMarkViews, placeMarkViews, type PlacedViewpoint } from './view-pl
 import { EMPTY_COMPONENTS, type ParsedViewpoint } from './viewpoint-wire'
 
 const session = { organizationId: 'org-1', userId: 'user-1' } as AuthorizedSession
-const doc = { id: 'doc-1', organizationId: 'org-1', storageKey: 'org/org-1/model.ifc', storageBucket: null } as Document
+const doc = { id: 'doc-1', organizationId: 'org-1', fileId: 'file-1' } as Document
 const WALL_BOX = { min: { x: -4, y: 2.7, z: 0 }, max: { x: 4, y: 3, z: 3 } }
 const WALL = 'IN0000000000000000WALL'
 const SLAB = 'IN0000000000000000SLAB'
@@ -70,7 +70,7 @@ describe('where a new mark may sit', () => {
     const [placed] = await placeMarkViews(session, doc, [framed(WALL, SLAB)])
 
     expect(vi.mocked(selectionBox)).toHaveBeenCalledWith(
-      { modelId: 'model-1', organizationId: 'org-1', storageKey: 'org/org-1/model.ifc', storageBucket: null },
+      { modelId: 'model-1', organizationId: 'org-1', fileId: 'file-1' },
       [WALL, SLAB]
     )
     expect(placed?.camera).toEqual(frameBox(WALL_BOX))

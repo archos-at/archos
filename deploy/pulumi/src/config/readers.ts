@@ -5,12 +5,16 @@ export function num(cfg: pulumi.Config, key: string, fallback: number): number {
   return v === undefined ? fallback : v;
 }
 
-export function positiveInt(cfg: pulumi.Config, key: string, fallback: number): number {
+export function wholeNumber(cfg: pulumi.Config, key: string, fallback: number, least = 0): number {
   const v = num(cfg, key, fallback);
-  if (!Number.isInteger(v) || v < 1) {
-    throw new Error(`grid-oib:${key} must be a whole number of at least 1 (got ${v}).`);
+  if (!Number.isInteger(v) || v < least) {
+    throw new Error(`grid-oib:${key} must be a whole number of at least ${least} (got ${v}).`);
   }
   return v;
+}
+
+export function positiveInt(cfg: pulumi.Config, key: string, fallback: number): number {
+  return wholeNumber(cfg, key, fallback, 1);
 }
 
 export function bool(cfg: pulumi.Config, key: string, fallback: boolean): boolean {

@@ -129,20 +129,19 @@ and on every folder below it; a subtree with a folder the person may not read
 or may only read is refused with one generic 403 (`folder-contents-protected`)
 that names nothing. In the bin the folders are `deleted_at` with `bin_root_id`,
 the documents keep their `folder_id`, and a deleted folder hides itself and
-what is filed in it from everyone, admins included. The documents' chunks are
-purged from retrieval in the request and read again on restore, rather than
-hits being filtered by folder state wherever retrieval resolves them: a purged
-chunk cannot be found by any path, the agent's included, and a filter would
-leak through the first path that forgot it. A purge the index does not confirm
-undoes the delete (502). A request that dies after binning the folder leaves a
-`purge_binned_chunks` job, queued with the bin entry and held back two minutes,
-to finish the purge on the `bff-jobs` pool, or undo the delete when the index
-keeps refusing. Triggers refuse filing into a deleted folder under the
+what is filed in it from everyone, admins included. The documents are
+declared to the file service as only kept in the request and declared again on
+restore, rather than hits being filtered by folder state wherever retrieval
+resolves them: a passage out of search cannot be found by any path, the
+agent's included, and a filter would leak through the first path that forgot
+it. A declaration the service does not confirm undoes the delete (502). A
+request that dies after binning the folder leaves the declaration to the
+scheduled reconcile, which declares every document again from its rows.
+Triggers refuse filing into a deleted folder under the
 project's bin lock (`GFD01`). A restore within `FOLDER_PURGE_GRACE_DAYS`
 (default 14) brings the folder back with its access, at the project root when
-its parent is gone; its documents become `processing` in the same transaction
-and a `restore_folder_bin` job reads them again (ADR-0079), so no document reads
-indexed while its chunks are gone. Then the purge erases the documents and keeps the folder
+its parent is gone; its documents keep their status and are declared again in
+the request, and nothing is read again. Then the purge erases the documents and keeps the folder
 rows, with their grants, as permanent tombstones (`purged_at`); the access rule
 still answers for a deleted folder's id.
 
@@ -286,14 +285,11 @@ recorded folders.
   research or a task, even after the folder is opened again, until that rule is revisited.
 * Bad, because tombstones accumulate: a purged folder's row and grants are kept for good, so
   the derived content's access can be decided.
-* Bad, because a restore re-reads every document of the folder (an ingest each, queued at bulk
-  priority), the folder's documents are not searchable until their re-read finishes, and a
-  Dokumentart or display title set on the backend's metadata row is lost, as with a placement
-  move.
-* Bad, because a deleted folder's chunks are purged in the request: a folder of many documents
-  takes a while to delete, and a backend that does not confirm refuses the delete. A request cut
-  off half way leaves the folder partly searchable until its `purge_binned_chunks` job takes over
-  (two minutes).
+* Bad, because a restore's declaration is best effort: when the file service does not confirm,
+  the folder is back and its documents stay out of search until the scheduled reconcile declares them.
+* Bad, because a deleted folder's documents are declared in the request: a file service that
+  does not confirm refuses the delete, and a request cut off between the rows and the declaration
+  leaves the folder searchable until the scheduled reconcile declares it.
 * Bad, because removing derived content cannot reach the agent's LangGraph checkpoints of the
   affected chats; they go with the idle-thread reaper (14 days) or the chat's deletion.
 * Good, because a manager cannot widen their own access: changing a list needs write on the

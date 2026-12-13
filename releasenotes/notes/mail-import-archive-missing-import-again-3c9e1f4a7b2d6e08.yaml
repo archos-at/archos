@@ -1,0 +1,14 @@
+---
+# area: documents
+# date: 2026-12-09
+fixes:
+  - >
+    An Outlook import whose archive was lost from storage now says so and
+    offers to import the archive again, instead of reporting that the file is
+    not an Outlook archive or stopping after repeated errors.
+operators:
+  - >
+    A mail import whose archive parts the file service no longer holds ends
+    failed with archive_missing (the archive reader answers 410 for such a
+    part), and migration 0314 does the same for open imports the
+    files-adopt-stored-objects run left without parts.

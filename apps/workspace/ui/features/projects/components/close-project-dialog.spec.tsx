@@ -176,7 +176,7 @@ describe('CloseProjectDialog', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Move 2 to the bin and close' }))
     expect(await screen.findByTestId('cleanup-error')).toHaveTextContent(
-      'could not be fully undone. Some files may still be in a folder „Ausgemistet 2026-10-07“ inside their folder, or in the Papierkorb.'
+      'could not be fully undone. Some files may still be in a folder “Ausgemistet 2026-10-07” inside their folder, or in the bin.'
     )
     expect(onClose).not.toHaveBeenCalled()
   })

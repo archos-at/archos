@@ -162,9 +162,10 @@ export function useUploadDecision(options: { projectId?: string | null } = {}): 
     if (current !== generation.current || !lastInput.current) return
     for (const file of unasked) probed.current.add(file.name)
     lastInput.current = withOffers(withDocuments(lastInput.current, found), offers)
-    setPlan(buildFolderUploadPlan(lastInput.current))
     const asked = lastInput.current
-    const unread = buildFolderUploadPlan(asked).hashCandidates.filter((candidate) => !asked.digests?.has(candidate))
+    const askedPlan = buildFolderUploadPlan(asked)
+    setPlan(askedPlan)
+    const unread = askedPlan.hashCandidates.filter((candidate) => !asked.digests?.has(candidate))
     const read = await digestFiles(unread)
     if (current !== generation.current || !lastInput.current) return
     const latest = lastInput.current

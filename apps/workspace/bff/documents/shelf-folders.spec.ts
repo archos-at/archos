@@ -38,7 +38,10 @@ vi.mock('@/lib/db/schema/project-folders', () => ({
 vi.mock('@/lib/authz/organizations', () => ({ canManageOfficeShelf: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: vi.fn().mockReturnValue('http://backend:8000') }))
+vi.mock('./declare-changed', () => ({
+  declareOrLeaveToReconcile: vi.fn(async () => true),
+  declareUnderFolders: vi.fn(async () => true),
+}))
 
 import { getDb } from '@/lib/db'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
@@ -47,6 +50,7 @@ import { ForbiddenError } from '@/lib/api/errors'
 import { asDb } from '@/test-utils/db-fixtures'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { OFFICE_SHELF, projectShelf } from './shelf'
+import { declareOrLeaveToReconcile, declareUnderFolders } from './declare-changed'
 import {
   createShelfFolder,
   deleteShelfFolder,
@@ -111,17 +115,12 @@ function fakeDb(selects: Array<Array<ReturnType<typeof folder>>>) {
   return { db, writes }
 }
 
-let fetchSpy: ReturnType<typeof vi.fn>
-
 beforeEach(() => {
-  fetchSpy = vi.fn().mockResolvedValue({ ok: true })
-  vi.stubGlobal('fetch', fetchSpy)
   vi.mocked(canManageOfficeShelf).mockReturnValue(true)
 })
 
 afterEach(() => {
   vi.clearAllMocks()
-  vi.unstubAllGlobals()
 })
 
 describe('who may touch the Archiv shelf', () => {
@@ -147,7 +146,7 @@ describe('who may touch the Archiv shelf', () => {
     await expect(run()).rejects.toBeInstanceOf(ForbiddenError)
 
     expect(getDb).not.toHaveBeenCalled()
-    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(declareUnderFolders).not.toHaveBeenCalled()
   })
 
   it('asks the project permission, not the Archiv one, on a project shelf', async () => {
@@ -213,18 +212,23 @@ describe('a folder row on the Archiv shelf', () => {
 })
 
 describe('moving and renaming an Archiv folder', () => {
-  it('rewrites the subtree and mirrors the path onto the ARCHIV collection', async () => {
+  it('rewrites the subtree, then declares every document under the new path again', async () => {
     const fake = fakeDb([[folder('f-1', 'Normen', 'Normen')]])
     vi.mocked(getDb).mockReturnValue(asDb(fake.db))
 
     const result = await updateShelfFolder(session, OFFICE_SHELF, { folderId: 'f-1', name: 'Neu' })
 
     expect(result.ok).toBe(true)
-    expect(fetchSpy.mock.calls[0][0]).toBe('http://backend:8000/v1/collections/archiv_org-1/folder-paths')
-    expect(JSON.parse(fetchSpy.mock.calls[0][1].body as string)).toEqual({
-      from_path: 'Normen',
-      to_path: 'Neu',
-    })
+    expect(declareUnderFolders).toHaveBeenCalledWith(OFFICE_SHELF, 'org-1', ['Neu'], 'folder rename')
+  })
+
+  it('declares nothing for a change of the description alone', async () => {
+    vi.mocked(getDb).mockReturnValue(asDb(fakeDb([[folder('f-1', 'Normen', 'Normen')]]).db))
+
+    const result = await updateShelfFolder(session, OFFICE_SHELF, { folderId: 'f-1', description: 'Die Normen des Büros' })
+
+    expect(result.ok).toBe(true)
+    expect(declareUnderFolders).not.toHaveBeenCalled()
   })
 
   it('refuses to move a folder into its own subfolder', async () => {
@@ -240,7 +244,7 @@ describe('moving and renaming an Archiv folder', () => {
     await expect(
       updateShelfFolder(session, OFFICE_SHELF, { folderId: 'f-1', parentId: 'f-2' }),
     ).resolves.toEqual({ ok: false, error: 'A folder cannot be moved into its own subfolder.' })
-    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(declareUnderFolders).not.toHaveBeenCalled()
   })
 
   it('says a sibling of the same name is in the way, when a folder is dragged next to it or renamed to it', async () => {
@@ -257,7 +261,7 @@ describe('moving and renaming an Archiv folder', () => {
       ok: false,
       error: 'A folder with this name already exists here.',
     })
-    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(declareUnderFolders).not.toHaveBeenCalled()
   })
 
   it('does not find a folder of another shelf or tenant', async () => {
@@ -270,7 +274,7 @@ describe('moving and renaming an Archiv folder', () => {
 })
 
 describe('deleting an Archiv folder', () => {
-  it('re-files its documents and children into the parent, then mirrors the collapse', async () => {
+  it('re-files its documents and children into the parent, then declares what moved', async () => {
     const fake = fakeDb([
       [folder('f-2', 'EN', 'Normen/EN', 'f-1')], // the folder
       [folder('f-1', 'Normen', 'Normen')], // its parent
@@ -286,10 +290,7 @@ describe('deleting an Archiv folder', () => {
     expect(fake.writes.updated).toContainEqual(
       expect.objectContaining({ parentId: 'f-1', path: 'Normen/Alt' }),
     )
-    expect(fetchSpy.mock.calls[0][0]).toBe('http://backend:8000/v1/collections/archiv_org-1/folder-paths')
-    expect(JSON.parse(fetchSpy.mock.calls[0][1].body as string)).toEqual({
-      from_path: 'Normen/EN',
-      to_path: 'Normen',
-    })
+    expect(declareOrLeaveToReconcile).toHaveBeenCalledWith('org-1', ['f-1'], 'folder removal')
+    expect(declareUnderFolders).toHaveBeenCalledWith(OFFICE_SHELF, 'org-1', ['Normen/Alt'], 'folder removal')
   })
 })

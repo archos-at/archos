@@ -506,64 +506,27 @@ turns answered with a friendly message the way a budget refusal already is.
   forever with increment/decrement, shrinking the pool until nobody can chat. A
   lease self-heals.
 
-### L3b — ingestion fair share and the provider ceiling (ADR-0076, ADR-0079)
+### L3b — reading waits in the file service
 
-Ingestion is not refused, it waits, so its L3 is an order and a ceiling rather
-than an admission.
+Reading is not refused, it waits. The file service `apps/files` reads every
+file and holds the queue: a document is declared with a `reading.priority`, and
+the service decides what it reads next and how many model calls it makes at
+once. The Python backend declares two kinds of document, the base corpus as
+`bulk` and a law text fetched in a conversation as `normal`
+(`agent/common/file_service.py`), and runs no reading work of its own.
 
-A document is one `ingest-document` run on Hatchet (ADR-0150,
-[`hatchet.md`](../deployment/hatchet.md)): the order is the task's concurrency
-strategy, `GROUP_ROUND_ROBIN` keyed on the organization id, with run priority
-for interactive before bulk. The vision ceiling below is still the Dragonfly
-pool until page reading is its own task. Where a bullet says "claim", it
-describes the claim queue Hatchet replaced, `ingest_job_queue`, whose table
-stays, unread, until a migration drops it.
-
-- **Fair share, not a cap.** When an office has more runs than its share, its
-  runs wait and the next free slot rotates to the next office. A lone office
-  uses every worker; a second office's upload takes the next slot that frees up.
-  `INGEST_MAX_PER_ORG` adds a hard cap, off by default.
-- **Priority inside an office.** `POST /v1/ingest` takes
-  `priority: "interactive" | "bulk"` (default `interactive`). An office's own
-  upload is claimed before its older reindex jobs; priority never lets one
-  office pass another. The BFF's project reindex and failed-ingestion rescan
-  jobs (the `bff-jobs` pool) send `bulk`; an upload sends nothing. The same
-  value is the job's class at the provider limiter (L3c).
-- **A claim is given back, not lost.** A drain that runs out of time releases
-  what it holds at no cost in attempts (`release_claims`). A job past
-  `INGEST_MAX_JOB_SECONDS`, or silent for
-  `INGEST_PROGRESS_TIMEOUT_SECONDS`, is no longer heartbeat and is claimed
-  again. A job that fails every claim is kept as a `dead` row with its reason,
-  and is not counted as work. A job a person stops is `cancelled`, terminal the
-  same way (`POST /v1/documents/{job_id}/cancel`).
-- **Elastic.** The ingest-worker tier scales through KEDA on the
-  `ingest-document` backlog Hatchet holds, queued or running
-  (`hatchetBacklogQuery`), not on CPU (`deploy/pulumi/src/app/ingest-worker.ts`). Its ceiling is held to the provider budget at plan
-  time: the lease pool `VLM_FLEET_CONCURRENCY` caps the vision calls, and
-  `ingestWorkerMaxReplicas` x `ingestWorkerConcurrency` documents may not
-  outnumber its slots, nor one file's page-read pool
-  (`INGEST_PAGE_READ_PARALLELISM`, which bounds threads and memory) be larger
-  than it, or `pulumi up` fails with the numbers (`assertVlmPeakFitsCeiling`);
-  replicas past that only queue on the pool. The pool itself may not exceed either limiter
-  ceiling a vision call passes (key-wide, and its model's own: 32), or it could
-  never fill. The budget (`vlmFleetConcurrency`,
-  `ingestPageReadParallelism`, `providerLimitCeiling`, `providerModelLimitCeiling`) is
-  stack config, not image defaults.
-- **Measured, in the engine's metrics.** The backlog is
-  `hatchet_tenant_queue_size` and its age `hatchet_queued_to_assigned_time_seconds`,
-  with alerts on both ([`hatchet.md`](../deployment/hatchet.md)).
-- **A fixed ceiling at the provider.** However many workers run, at most
-  `VLM_FLEET_CONCURRENCY` vision calls are in flight, a Dragonfly lease pool
-  sharing L3's scripts (`common/lease_slots.py`). A 429 backs off outside its
-  slot. Fails open like L3. It is the narrow, ingestion-only ceiling; L3c below
-  is the one every model call passes, and the VLM pool sits outside it.
+What is left on Hatchet beside research is the folder cards
+([`hatchet.md`](../deployment/hatchet.md)): the `folder-cards-worker` tier
+scales through KEDA on the `folder-cards-build` backlog
+(`deploy/pulumi/src/app/folder-cards-worker.ts`) and never below one replica,
+because its two schedules need a process that is always there.
 
 ### L3c — the provider limiter (ADR-0081)
 
-L3 and L3b bound how much *work* runs. None of them knows what the provider will
-take, or that a person waiting on an answer should go before a bulk reindex when
+L3 bounds how much *work* runs. It does not know what the provider will
+take, or that a person waiting on an answer should go before bulk work when
 it will not. The provider limiter is the one pool of *model calls in flight*
-that chat, research, ingestion and embeddings all draw from
+that chat, research and embeddings all draw from
 (`agent.common.provider_limiter`).
 
 - **Priority classes, served in order.** `chat`, `interactive`, `research`,
@@ -593,8 +556,8 @@ that chat, research, ingestion and embeddings all draw from
   its own model's limit does not hold back the other models queued behind it.
 - **The class comes from the task, not the call site.** A ContextVar
   (`provider_class`): a chat turn sets `chat` (`turn/admission.answer_turn`),
-  a research job `research` (`jobs/agent_job.run_agent_job`), an ingest job its
-  priority (`interactive` or `bulk`), and anything else is `interactive`.
+  a research job `research` (`jobs/agent_job.run_agent_job`), and anything
+  else is `interactive` unless its task set `bulk`.
 - **Three seams, each single.** Every chat-model call passes the contract
   subclass in `common/llm_factory.py` (streams hold their slot to the last
   chunk). Every OpenAI-SDK client the embeddings and the vision model use rides
@@ -611,9 +574,7 @@ that chat, research, ingestion and embeddings all draw from
   (`ResolvedCredential.request_body`), and an organization that switched ZDR off
   keeps that choice. No route module builds a bare `httpx.AsyncClient` for a
   model call (`test_no_route_calls_a_model_over_a_bare_client`). A call to a
-  host that is not OpenRouter takes no slot. The
-  VLM pool of L3b stays outside it: a vision call has the right to call before it
-  waits for a provider slot.
+  host that is not OpenRouter takes no slot.
 - **A 429 waits outside the slot.** The slot is released first and the
   `Retry-After` is waited out after, so a rate-limited call never holds capacity
   another call could use. The chat seam sleeps it before re-raising (the retry
@@ -624,7 +585,7 @@ that chat, research, ingestion and embeddings all draw from
   for a query embedding) and then fails like an exhausted connection pool;
   retrieval already fails open on that. Every other class waits as long as the
   pool stays full: failing starved bulk work would turn the limiter into lost
-  ingestion.
+  work.
 - **Fails open.** No Dragonfly, a script it refuses or `PROVIDER_LIMITER=off`
   means every call proceeds, as in every layer but L4.
 - **Enforced.** `packages/agent/tests/common/test_provider_limiter_call_sites.py`
@@ -645,8 +606,8 @@ gateway (the back-pocket option of section 5).
 ### L3d — research fair share (ADR-0079)
 
 Research is not refused for capacity either: it
-waits, so its L3 is the same order and ceiling ingestion has. A research job
-is one `research-run` on Hatchet (ADR-0150) with the same organization-keyed
+waits, so its L3 is an order and a ceiling rather than an admission. A research job
+is one `research-run` on Hatchet (ADR-0150) with an organization-keyed
 round robin; the admission caps are unchanged. The old `research_job_queue`
 table stays, unread, until a migration drops it.
 
@@ -668,7 +629,7 @@ table stays, unread, until a migration drops it.
   up to the task's retries; when they are spent the on-failure task writes
   FAILURE unless a verdict stands.
 - **Elastic.** The `agent-worker` tier that scaled on the `research-run` backlog
-  is gone with deep research (ADR-0202); the `ingest-worker` and `bff-jobs`
+  is gone with deep research (ADR-0202); the `folder-cards-worker` and `bff-jobs`
   tiers scale the same way, on their Hatchet backlog and not on CPU. The backlog
   is in Hatchet's dashboard (`hatchet_tenant_queue_size`).
 

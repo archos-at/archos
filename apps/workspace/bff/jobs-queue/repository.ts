@@ -30,6 +30,10 @@ export async function insertJob(
   return row.jobId
 }
 
+export async function clearDeadJob(jobId: string, executor: DbExecutor = getDb()): Promise<void> {
+  await executor.delete(bffJobQueue).where(and(eq(bffJobQueue.jobId, jobId), eq(bffJobQueue.status, 'dead')))
+}
+
 export async function insertJobIfAbsent(
   job: {
     kind: string

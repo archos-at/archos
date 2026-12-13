@@ -10,7 +10,7 @@ import { projectSearchScope } from '@/features/documents/lib/file-shelf'
 import { FileFilterMenu } from '@/features/documents/components/file-filter-menu'
 import { NO_FILE_FILTERS } from '@/features/documents/lib/file-filters'
 import { DEFAULT_FILE_SORT } from '@/features/documents/lib/file-sort'
-import { FilePreviewPane } from '@/features/documents/components/file-preview-pane'
+import { DocumentView } from '@/features/documents/components/document-view/document-view'
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -44,7 +44,7 @@ function makeFile(id: string, filename: string, summary: string, extra: Partial<
     displayName: null,
     fileSize: 2_400_000,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-08-19T09:00:00Z',
     errorMessage: null,
@@ -179,7 +179,7 @@ function AgentAuthoredFixtures(): JSX.Element {
       <section className="space-y-3">
         <h2 className="text-sm font-medium text-muted-foreground">Vorschau</h2>
         <div className="h-[620px] overflow-hidden rounded-xl border">
-          <FilePreviewPane file={GENERATED} projectId="proj-demo" projectName="Wohnbau Nord — Linz" canCollaborate />
+          <DocumentView placement="page" file={GENERATED} projectId="proj-demo" projectName="Wohnbau Nord — Linz" canCollaborate />
         </div>
       </section>
     </main>

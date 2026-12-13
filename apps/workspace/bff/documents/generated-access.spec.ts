@@ -7,12 +7,13 @@ import { personalShelfUseOf } from '@/lib/conversations/personal-shelf-use'
 import { folderReadOnlyError, requireFolderWrite } from '@/lib/authz/folder-access'
 import { makeProject } from '@/test-utils/db-fixtures'
 import { GENERATED_DOCUMENT_PRODUCERS, fileGeneratedDocument } from './generated'
-import { FOLDER, SESSION, filingInput, render } from './generated.fixtures'
+import { FOLDER, SESSION, filingInput, render, storedAsSent } from './generated.fixtures'
 
 const {
-  s3Send,
-  ensureTenantBucketChecked,
-  admitOrDiscard,
+  files,
+  insertDocument,
+  getStorageQuotaBytes,
+  declareDocuments,
   requireProjectAccess,
   recordAuditEventOrThrow,
   findProjectInOrg,
@@ -24,9 +25,10 @@ const {
   listProjectFolderTree,
 } = vi.hoisted(() => ({
   findProjectFolder: vi.fn(),
-  s3Send: vi.fn(),
-  ensureTenantBucketChecked: vi.fn(),
-  admitOrDiscard: vi.fn(),
+  files: { upload: vi.fn(), forgetFile: vi.fn() },
+  insertDocument: vi.fn(),
+  getStorageQuotaBytes: vi.fn(),
+  declareDocuments: vi.fn(),
   requireProjectAccess: vi.fn(),
   recordAuditEventOrThrow: vi.fn(),
   findProjectInOrg: vi.fn(),
@@ -39,19 +41,10 @@ const {
 
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('@/lib/conversations/personal-shelf-use', () => ({ personalShelfUseOf: vi.fn(async () => null) }))
-vi.mock('@/lib/s3', () => ({
-  s3Client: { send: s3Send },
-  bucketAdminS3Client: {},
-  buildStorageKey: (
-    organizationId: string,
-    projectId: string,
-    documentId: string,
-    filename: string,
-    folderPath?: string | null,
-  ) => `org/${organizationId}/project/${projectId}/${folderPath ?? ''}/doc/${documentId}/${filename}`,
-}))
-vi.mock('@/lib/storage/bucket', () => ({ ensureTenantBucketChecked }))
-vi.mock('@/lib/storage/admission', () => ({ admitOrDiscard }))
+vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments }))
+vi.mock('@/lib/storage/service', () => ({ getStorageQuotaBytes, STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left' }))
+vi.mock('./shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEventOrThrow }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg }))
@@ -65,7 +58,7 @@ vi.mock('@/lib/conversations/restricted-use', () => ({
   recordedSourceProjects: async () => [],
 }))
 vi.mock('@/lib/authz/folder-access-repository', () => ({ listProjectFolderTree }))
-vi.mock('./repository', () => ({ findDocumentAuthoredByRef, deleteProjectDocument: vi.fn() }))
+vi.mock('./repository', () => ({ findDocumentAuthoredByRef, deleteProjectDocument: vi.fn(), insertDocument }))
 
 const file = () => fileGeneratedDocument(filingInput())
 
@@ -78,9 +71,11 @@ beforeEach(() => {
   findRootProjectFolderByName.mockResolvedValue(FOLDER)
   recordedRestrictedFolders.mockResolvedValue([])
   listProjectFolderTree.mockResolvedValue([])
-  ensureTenantBucketChecked.mockResolvedValue('grid-org-org-1')
-  s3Send.mockResolvedValue({})
-  admitOrDiscard.mockResolvedValue(undefined)
+  getStorageQuotaBytes.mockResolvedValue(1_000_000)
+  files.upload.mockImplementation(storedAsSent)
+  files.forgetFile.mockResolvedValue(undefined)
+  insertDocument.mockResolvedValue(undefined)
+  declareDocuments.mockResolvedValue([])
   recordAuditEventOrThrow.mockResolvedValue(undefined)
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
@@ -97,8 +92,8 @@ describe('project:documents:write and project:documents:generate', () => {
     await expect(file()).rejects.toBeInstanceOf(ForbiddenError)
 
     expect(render).not.toHaveBeenCalled()
-    expect(s3Send).not.toHaveBeenCalled()
-    expect(admitOrDiscard).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
     expect(recordAuditEventOrThrow).not.toHaveBeenCalled()
   })
 
@@ -148,8 +143,8 @@ describe('project:documents:write and project:documents:generate', () => {
       await expect(file()).rejects.toBeInstanceOf(ForbiddenError)
 
       expect(render).not.toHaveBeenCalled()
-      expect(s3Send).not.toHaveBeenCalled()
-      expect(admitOrDiscard).not.toHaveBeenCalled()
+      expect(files.upload).not.toHaveBeenCalled()
+      expect(insertDocument).not.toHaveBeenCalled()
       expect(recordAuditEventOrThrow).not.toHaveBeenCalled()
     })
 
@@ -157,8 +152,8 @@ describe('project:documents:write and project:documents:generate', () => {
       grantAllBut('project:documents:write')
 
       await expect(file()).rejects.toBeInstanceOf(ForbiddenError)
-      expect(s3Send).not.toHaveBeenCalled()
-      expect(admitOrDiscard).not.toHaveBeenCalled()
+      expect(files.upload).not.toHaveBeenCalled()
+      expect(insertDocument).not.toHaveBeenCalled()
     })
 
     it('gates every producer, because the gate is on the service and not on a route', async () => {
@@ -169,7 +164,7 @@ describe('project:documents:write and project:documents:generate', () => {
           fileGeneratedDocument(filingInput({ producer, ref: 'ref-1', title: 'Ablauf' })),
         ).rejects.toBeInstanceOf(ForbiddenError)
       }
-      expect(admitOrDiscard).not.toHaveBeenCalled()
+      expect(insertDocument).not.toHaveBeenCalled()
     })
   })
 })
@@ -177,7 +172,7 @@ describe('project:documents:write and project:documents:generate', () => {
 describe('the agent-authored-documents feature flag', () => {
   it('files where nobody signs in — a rollout is on there', async () => {
     await file()
-    expect(admitOrDiscard).toHaveBeenCalledTimes(1)
+    expect(insertDocument).toHaveBeenCalledTimes(1)
   })
 
   it('refuses when the organization lacks the flag, before any permission is read', async () => {
@@ -189,7 +184,7 @@ describe('the agent-authored-documents feature flag', () => {
 
     expect(requireProjectAccess).not.toHaveBeenCalled()
     expect(render).not.toHaveBeenCalled()
-    expect(s3Send).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
   })
 
   it('follows the per-org WorkOS flag where people sign in', async () => {
@@ -198,12 +193,12 @@ describe('the agent-authored-documents feature flag', () => {
     await expect(
       fileGeneratedDocument(filingInput({ session: { ...SESSION, featureFlags: [] }, title: 'Brandschutz' })),
     ).rejects.toBeInstanceOf(ForbiddenError)
-    expect(admitOrDiscard).not.toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
 
     await fileGeneratedDocument(
       filingInput({ session: { ...SESSION, featureFlags: ['agent-authored-documents'] }, title: 'Brandschutz' }),
     )
-    expect(admitOrDiscard).toHaveBeenCalledTimes(1)
+    expect(insertDocument).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -237,8 +232,8 @@ describe('filing out of a conversation that drew on a restricted folder (ADR-008
     expect(listProjectFolderTree).toHaveBeenCalledWith('org-1', 'proj-1')
     expect(render).not.toHaveBeenCalled()
     expect(getOrCreateProjectFolderByName).not.toHaveBeenCalled()
-    expect(s3Send).not.toHaveBeenCalled()
-    expect(admitOrDiscard).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
   })
 
   it('files nothing into a project from a chat that read its owner’s shelf (ADR-0193, rule 4)', async () => {
@@ -250,7 +245,7 @@ describe('filing out of a conversation that drew on a restricted folder (ADR-008
     expect(error).toBeInstanceOf(ConversationConfinedError)
     expect((error as ConversationConfinedError).action).toBe('personalShelf')
     expect(render).not.toHaveBeenCalled()
-    expect(s3Send).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
   })
 
   it('judges a Berichte folder that does not exist yet as the open root folder it would become', async () => {
@@ -265,7 +260,7 @@ describe('filing out of a conversation that drew on a restricted folder (ADR-008
 
     await fileFromChat()
 
-    expect(admitOrDiscard).toHaveBeenCalledTimes(1)
+    expect(insertDocument).toHaveBeenCalledTimes(1)
   })
 
   it('files from a conversation that drew on nothing without reading the folder tree', async () => {
@@ -273,7 +268,7 @@ describe('filing out of a conversation that drew on a restricted folder (ADR-008
     await fileFromChat()
 
     expect(listProjectFolderTree).not.toHaveBeenCalled()
-    expect(admitOrDiscard).toHaveBeenCalledTimes(1)
+    expect(insertDocument).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -287,7 +282,7 @@ describe('filing into a folder the commissioning person may only read (ADR-0088)
     await expect(fileReadOnly()).rejects.toBeInstanceOf(ForbiddenError)
     expect(requireFolderWrite).toHaveBeenCalledWith(SESSION, 'proj-1', [FOLDER.id])
     expect(render).not.toHaveBeenCalled()
-    expect(admitOrDiscard).not.toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
   })
 
   it('asks again for a Berichte created (or raced) after the first check', async () => {
@@ -308,15 +303,14 @@ describe('filing into a folder the person chose', () => {
     )
   })
 
-  it('files into the chosen folder, under its path, and never creates Berichte', async () => {
+  it('files into the chosen folder and never creates Berichte', async () => {
     const filed = await fileInto(PROTOKOLLE.id)
 
     expect(filed.folderId).toBe(PROTOKOLLE.id)
     expect(findProjectFolder).toHaveBeenCalledWith('proj-1', PROTOKOLLE.id, 'org-1')
     expect(requireFolderWrite).toHaveBeenCalledWith(SESSION, 'proj-1', [PROTOKOLLE.id])
     expect(getOrCreateProjectFolderByName).not.toHaveBeenCalled()
-    expect(admitOrDiscard.mock.calls[0][2]).toMatchObject({ folderId: PROTOKOLLE.id })
-    expect(admitOrDiscard.mock.calls[0][1]).toContain('Planung/Protokolle')
+    expect(insertDocument.mock.calls[0][0]).toMatchObject({ folderId: PROTOKOLLE.id })
   })
 
   it('files at the project root for null, checked as the root', async () => {
@@ -325,7 +319,7 @@ describe('filing into a folder the person chose', () => {
     expect(filed.folderId).toBeNull()
     expect(requireFolderWrite).toHaveBeenCalledWith(SESSION, 'proj-1', [null])
     expect(getOrCreateProjectFolderByName).not.toHaveBeenCalled()
-    expect(admitOrDiscard.mock.calls[0][2]).toMatchObject({ folderId: null })
+    expect(insertDocument.mock.calls[0][0]).toMatchObject({ folderId: null })
   })
 
   it('refuses a folder of another project with 404, before anything is rendered or written', async () => {
@@ -333,8 +327,8 @@ describe('filing into a folder the person chose', () => {
 
     expect(findProjectFolder).toHaveBeenCalledWith('proj-1', 'folder-of-another-project', 'org-1')
     expect(render).not.toHaveBeenCalled()
-    expect(s3Send).not.toHaveBeenCalled()
-    expect(admitOrDiscard).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
   })
 
   it('refuses a chosen folder the person may only read, before anything is rendered or written', async () => {
@@ -343,7 +337,7 @@ describe('filing into a folder the person chose', () => {
     await expect(fileInto(PROTOKOLLE.id)).rejects.toBeInstanceOf(ForbiddenError)
     expect(requireFolderWrite).toHaveBeenCalledWith(SESSION, 'proj-1', [PROTOKOLLE.id])
     expect(render).not.toHaveBeenCalled()
-    expect(admitOrDiscard).not.toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
   })
 
   it('still requires the generate permission for a chosen folder', async () => {
@@ -353,6 +347,6 @@ describe('filing into a folder the person chose', () => {
     })
 
     await expect(fileInto(PROTOKOLLE.id)).rejects.toBeInstanceOf(ForbiddenError)
-    expect(admitOrDiscard).not.toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
   })
 })

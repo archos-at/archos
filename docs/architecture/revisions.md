@@ -75,11 +75,9 @@ a suggestion or a decision. None of them links two documents without a person.
 | Layer | Reads | Says | Model call | Code |
 |---|---|---|---|---|
 | Name grammar | The file name: `Index C`, `idx-B`, `Rev 12`, `v3`, a date as `2026-08-14`, `14.08.2026`, `260814_…`, a bare letter after a sheet number (`A-101_C_…`) | Which names are one series, and which looks current | No | `apps/workspace/bff/documents/revision-series.ts`, `packages/knowledge-layer/src/knowledge_layer/revision_series.py` |
-| Title block | The Plankopf: document number, Index, date, scale, title, read once per drawing page during ingestion | Same `document_number` means same document. Higher Index, else later date, means later state | No extra call: it rides the drawing analysis | `packages/agent/src/agent/knowledge/title_block.py`, `packages/knowledge-layer/src/knowledge_layer/ingest/visual_analysis.py` |
-| Page map | Where the title block sits on each page (a decision), then the PDF's text layer inside it: drawing number, Index, scale | The same, for a document the drawing analysis read no title block of: a CAD sheet with a text layer, a page past the render cap, an office without a vision key | Two decisions per page (the page, then its title block cropped), no generative call | `packages/knowledge-layer/src/knowledge_layer/ingest/page_map.py`, `knowledge_layer/sheet/title_block_text.py` |
-| Sheet look | When no drawing number was read: the new upload's first drawing page beside thumbnails of up to eight existing PDFs of the collection | Which existing sheet is an earlier revision of this one, or none; at 0.8 a suggestion with `basis: sheet` | One decision, images only | `packages/knowledge-layer/src/knowledge_layer/ingest/sheet_match.py` |
-| LLM judge | Name, Dokumentart, tags and one-line summary of up to eight candidates in the collection | Whether the new file is a newer Fassung of exactly one of them | One, on the summary model | `packages/agent/src/agent/knowledge/document_revisions.py` |
-| Derived on read | The rows already stored: title blocks first, then the name grammar | A suggestion for documents ingested before the Fassung step existed | No | `packages/knowledge-layer/src/knowledge_layer/ingest/revisions.py`, `derive_suggestions` |
+| Title block | The Plankopf: document number, Index, date, scale, title, read by the file service and pushed as the document's sheet facts | Same `document_number` means same document. Higher Index, else later date, means later state | None in the backend | `packages/agent/src/agent/knowledge/title_block.py`, `packages/knowledge-layer/src/knowledge_layer/learned.py` |
+| LLM judge | Name, Dokumentart, tags and one-line summary of up to eight candidates in the collection | Whether the new file is a newer Fassung of exactly one of them, after its first read ([After a read](#after-a-read)) | One, on the summary model | `packages/agent/src/agent/knowledge/document_revisions.py`, `packages/knowledge-layer/src/knowledge_layer/after_read.py` |
+| Derived on read | The rows already stored: title blocks first, then the name grammar | A suggestion for documents whose rows hold no suggestion | No | `packages/knowledge-layer/src/knowledge_layer/revision_suggestions.py`, `derive_suggestions` |
 | Upload decision | A tick in the upload dialog | „Als neue Fassung von X ablegen“ | No (only the change summary) | `revision_of`, below |
 
 ### Name grammar
@@ -102,61 +100,101 @@ and the fixture must move.
 
 ### Title block
 
-The vision call that already reads every drawing page also fills
-`document.title_block` (drawing analysis schema v5). Nothing is taken from the
-drawing body or the file name, and a field that is not printed stays empty.
+The file service reads a drawing's title block and reports it as the document's
+sheet facts. Nothing is taken from the file name, and a field that is not printed
+stays empty.
 
-- `revision_facts_from_documents` picks the record a document stores: the first
-  page, in page order, whose title block names the document or its state. Pages
-  are not merged. The record carries the `page` it came from.
-- `adapter.py` writes it with `set_document_revision_facts` right after
-  `register_summary`. A re-upload without a title block clears the old record.
-- When no page's drawing analysis named the document, the page map's reading
-  is the record (`row_facts.store_read_facts`, `page_map.revision_facts_of`):
-  the first page whose title block, read from the PDF's text layer, prints a
-  drawing number or an Index. Nothing in it comes from a model's reading of the
-  sheet, only from text the PDF holds inside the box the decision model drew
-  (ADR-0064 use 16). So `EP-03 Index C` uploaded as `scan_0314.pdf` is offered
-  as the newer Fassung of `Planung_alt.pdf` printing `EP-03 Index B`, with
-  `basis: title_block`, and a person confirms it.
+- `knowledge_layer.learned` writes it with `set_document_revision_facts` right
+  after `register_summary`. A document read again without a title block clears
+  the old record.
 - A title block beats the file name, because it is what the office printed on
   the sheet. `compare_revisions` answers „unknown“ rather than guess when one
   side has an Index and the other has none, or when a letter meets a number.
 
-### Judge and its order
+### After a read
 
-`record_revisions` runs once per file after the summary row is written, bounded
-by `REVISION_TIMEOUT_SECONDS` (45 s) and fail-open: it cannot fail an ingest.
+When the file service pushes an office document as `searchable` with a file the
+learned route has not read before (`learned_revisions.file`), the route writes the
+row and starts one step on the `document-after-read` Hatchet workflow
+(`packages/knowledge-layer/src/knowledge_layer/after_read.py`), served by the
+folder-cards worker. The push is answered before the step runs. The step's input
+holds ids only: collection, document, file, organization and whether the file
+holds drawings.
 
-1. A `revision_of` choice from the upload dialog is written as a confirmed link
-   (`confirm_revision`).
-2. A document that already had chunks (the same id, uploaded again into its
-   folder) is a same-name version. Only a change line is written (`record_change`).
-3. A new name goes to `suggest_revision`. The title blocks settle it first
-   (`settle_by_title_block`): the newest older state with the same number is
-   stored with `basis: title_block` and confidence 0.95, and no model is called.
-   If the blocks cannot say which is later, or there is no title block, the judge
-   reads the candidates. It stores a suggestion only when the answer names one
-   candidate exactly, with confidence of at least 0.7 and a reason.
+- **Revision judge**, for a document's first file. Candidates are the other
+  documents of the collection with a summary, no newer Fassung, not being read and
+  not refused. A drawing whose title block identifies nothing is matched first by
+  its first page against the eight newest PDF sheets (`match_sheet`, the
+  `revision:sheet_match` decision, 0.8 or more); otherwise `judge_revision` reads
+  the candidates on the platform summary model. The verdict is stored as the
+  document's `revision_suggestion`, with the older document's id.
+- **Change summary**, for a later file of the same document. The route keeps the
+  summary the row held before the new file was written
+  (`learned_revisions.previous_summary`); `summarize_change` compares it with the
+  new one and stores `change_summary`. A step whose file is no longer the last one
+  read writes nothing: the newer read starts its own.
+
+A step that cannot run says which fact it lacks: its result and an info log name
+the row, the summary, the summary before, or the organization the sheet match
+fetches pages with. A push of the same file again (a re-declaration the service
+placed without reading) starts no step. A base-corpus text starts none. When
+Hatchet cannot be reached, the step is logged and not retried.
+
+A person's `revision_of` choice at upload is linked by the BFF once the push
+settles the newer document (`linkChosenRevision`, `bff/documents/revision-service.ts`,
+run by the `reading_settled` job). The choice stays on the upload
+(`metadata.filingChoice.revisionOfId`) until the link holds: while the backend
+does not know the newer document yet (a 404 from `PUT
+/v1/collections/{collection}/revision`) the link waits 1 s and 4 s and tries
+again, and the job's own retries try twice more. Before each try, the first too,
+the job reads the newer row again and stops once its choice is spent, so a
+„Nein“ or a link a person gave since the job read the row is neither overridden
+nor joined by a second one. A request that timed out or met a 5xx reads the
+newer document's links back, and finishes as linked when the backend holds the
+pair after all; when those links cannot be read either, the attempt fails and
+the job tries again, without marking the choice, and after its last attempt the
+choice waits out its hour. A pair the backend refuses (400, 409, 422) forgets the
+choice: the file stays uploaded and its suggestion asks, as without a choice. A
+404, 5xx or timeout on the last attempt whose links could be read is marked
+(`revisionLinkFailedAt`), and a
+choice still waiting an hour after it was made (`chosenAt`, written with it, so a
+replace upload onto an older row counts from its own upload;
+`CHOICE_OUTLIVES_ITS_JOB_MS`, longer than the job and its retries take) counts
+the same: the plan's one line
+asks for it instead of a suggestion: „Als neue Fassung von „EG“ abgelegt, aber
+noch nicht verknüpft. Verknüpfen?“ (`basis: 'upload'`, `revisionQuestionOf`,
+`bff/documents/revision-question.ts`). When the chosen document can no longer be
+asked about (archived, or the person cannot write both), the line falls back to
+the suggestion. When the pair is already linked, because the backend kept a link
+whose answer the job never read, the question finishes it as the job would have
+(`finishChosenRevision`: the older one replaced and its number floor handed on,
+the choice spent, the new Fassung told; each step is safe to run twice) and asks
+nothing. „Ja“ links it as any answer does, and a link by hand
+spends the choice. Every link, by hand or chosen at upload, hands the older
+document's highest Anmerkung number to the newer one as its floor
+(`keepNumbersAboveReplaced` from `markSuperseded`), so a carried Anmerkung keeps its
+number there ([numbers](../design/document-workspace/anmerkungen.md#the-draft)). A link the upload made tells people as a link by
+hand does (`announceChosenRevision`, `bff/documents/revision-notify.ts`): the
+comparison runs and the inbox row follows it. When the upload's batch cannot be
+read for whom it tells, it tells as an upload outside a batch does.
 
 A suggestion carries `of`, `confidence`, `reason` (German, at most 160
 characters), `basis` (`title_block`, `name`, `content` or `sheet`), `dismissed` and
 `dismissed_of`: every file a person refused as the older Fassung of this one.
-A refused pair is not offered again, by the judge, by a suggestion derived on
-read, or by a later write: `set_revision_suggestion` keeps the refusals and stores
+A refused pair is not offered again, by a suggestion derived on
+read or by a later write: `set_revision_suggestion` keeps the refusals and stores
 a suggestion that names a refused file as dismissed. A record written before the
 list existed (one `of` with `dismissed: true`) reads as one refusal
 (`document_metadata_store.dismissed_revisions`).
 
 ### Suggestions derived on read
 
-A document ingested before this existed has no stored suggestion. When the listing
+A document has no stored suggestion until a person decides one. When the listing
 is read, `derive_suggestions` computes one from the rows: the same
 `document_number` with a later Index or date (`basis: title_block`), else the
 index or date in the names (`basis: name`, confidence 0.9). It is stored nowhere,
-and it is never made for a pair a person dismissed or linked, for a file that
-already has an open suggestion, or for a name the job store lists as held or in
-flight. When the job store cannot be read, nothing is suggested. When the sheets
+and it is never made for a pair a person dismissed or linked, or for a file that
+already has an open suggestion. When the sheets
 say the name's newer file is not the later state, the sheets win and nothing is
 suggested.
 
@@ -167,6 +205,7 @@ suggested.
 | **Upload dialog** | The dropped names are read with the grammar and probed against the shelf (`POST /api/documents/revision-candidates`), each with the folder it lands in (`PlannedFile.landsInFolderId`: the existing folder, or the nearest existing one above a folder the upload creates). Only documents of the collection that folder files into are offered, because a restricted folder is a collection of its own (ADR-0087) and a link lives in one. A name that continues a document offers „Als neue Fassung von X ablegen“. Forty such names become one decision with „Alle als neue Fassung ablegen“. | `lib/documents/revision-candidates.ts`, `features/documents/lib/revision-proposals.ts`, `components/folder-upload-dialog.tsx` |
 | **Preview** | The section asks „Ist das eine neuere Fassung von …?“ with the reason and the basis. Yes links. No dismisses the suggestion. | `components/revision-notices.tsx`, `components/document-revisions.tsx` |
 | **Older data** | The same question, on the file, from the suggestion derived on read. | `revisions.derive_suggestions` |
+| **On the plan** | `GET /api/documents/[id]/revision-question` puts the newer document's open suggestion as one question, „Neue Fassung von EG, Index A? Ja · Nein“, only to a person who may link both documents, and null once linked or refused. When both were uploaded as sets (two upload batches), its `sheets` add every other sheet of the newer set whose own suggestion names a sheet of the older set, up to 40, so a set is asked once. `POST` with `{ older, answer }` links (`yes`) or refuses (`no`) every sheet through `setRevisionLink`; a sheet another reason refuses is in `skipped`, and a question that names another document now is `409 question_changed`. The one document view asks it over the plan, while no measuring tool is in hand, and reads the comparison again after „Ja“; the Fassungen section in Details does not open itself for the suggestion while the plan asks it (`askedOnPlan`). | `lib/documents/revision-question.ts`; `features/documents/components/document-view/link-question-line.tsx` |
 
 A row of the timeline can also **unlink** an older Fassung.
 
@@ -180,14 +219,9 @@ refuses the upload: the file is stored as a document of its own, the answer
 carries `revisionOfIgnored` with the reason, and the `document.uploaded` audit
 event records it. A document the person may not see and one they may not
 change are both `unavailable`, so the answer says nothing about which. The
-dispatch then sends `revision_of: <older file name>` and `revision_of_id: <older document id>`, which wins, to `POST /v1/ingest`. Once
-the new file has been read, `confirm_revision` writes what the PUT below writes,
-through the same store step. The link is the person's and waits for nothing: it
-is written when the summary model is off (then without a change line) and when no
-summary could be made (the new file's row comes later, from the listing's
-reconciliation backfill, and the link counts from then). An older file the
-collection no longer holds, or a link that would close a loop, falls back to the
-ordinary suggestion. A file the screening holds (ADR-0086) is
+declaration to the file service has no field for the choice, and the backend runs
+no step after the read (above), so the read writes no link: a link is written
+only by the PUT below. A file the screening holds (ADR-0086) is
 never read that far; the dispatch keeps the choice on the BFF row
 (`documents.metadata.filingChoice`, `lib/documents/filing-choice.ts`) and the
 reviewer's release sends it again, for the same bytes only. The choice is kept as
@@ -227,24 +261,17 @@ the older name to the newer row's refusals (`dismiss_revision_suggestion`).
 
 ## When a document leaves and comes back
 
-The link is a fact on the knowledge layer's row, and several BFF operations take
-that row away with the chunks (`DELETE /v1/collections/{c}/documents`, which ends
-in `DocumentMetadataStore.unregister`). Most of them are undone later by reading
-the document again. A link only a person makes has to survive that.
+The link is a fact on the knowledge layer's row, and the row goes whenever the
+file service pushes the document in a state that is not searchable. The BFF
+declares the document again and the service pushes; nothing in the BFF deletes a
+row itself.
 
-| BFF operation | Undone by | Sends |
+| What the BFF does | Pushed | Undone by |
 |---|---|---|
-| Archive (`archiveDocument`, `lib/documents/version-content.ts`) | An un-archive, which re-reads the index (the row and every version stay; the BFF has no un-archive yet) | nothing (`permanent: false`) |
-| Folder to the bin (`purgeChunksOf`, `lib/projects/folder-bin.ts`) | Restore from the bin (`restore_folder_bin` job) | nothing |
-| Publish purges the replaced version (`purgeSupersededChunks`, `lib/documents/version-ingest.ts`) | The publish re-reads under the same name | nothing |
-| Delete, Archiv delete, the bin's final purge (`eraseProjectDocument`, `lib/office-shelf/service.ts`) | Nothing | `permanent: true` |
-| Move to another collection (`moveDocument`, `lib/projects/collection-placement.ts`) | Nothing in the old collection: Fassungen share one collection, so its links end there | `permanent: true` |
+| Archive, the bin, a text the office may not quote: the document is declared `kept` (`wantedOf`, `bff/files/declaration.ts`) | `kept` | Declaring it searchable again, which pushes `searchable` |
+| Delete, Archiv delete, the bin's final purge: the document is forgotten (`eraseDocument`, `bff/documents/forget.ts`) | `forgotten` | Nothing |
 
-The flag is one option of the one purge call, `purgeIngestedChunks(…, { permanent: true })`
-(`lib/documents/collection-file-ref.ts`); every caller that omits it asks for the
-reversible purge, and the specs of each caller above pin which one it sends.
-
-**Without `permanent`** the row goes, and what a person made on it is kept under
+**On `kept`, `held` or `failed`** the row goes, and what a person made on it is kept under
 its document id (else `(collection, file name)`) in `document_revision_retained`: the row's own
 `superseded_by`, its refusals (`dismissed_of`), and a change line whose
 `change_basis` is another file (one told against the document's own earlier
@@ -256,9 +283,10 @@ next `register` of the document (its id, else its name) takes the kept facts bac
 a column the row already fills wins. A kept link that would now close a loop (the
 other direction was linked while the file was gone) is not taken back.
 
-**With `permanent`** nothing is kept, and every link to the file, on a live row or
+**On `forgotten`** nothing is kept, and every link to the file, on a live row or
 a kept one, is cleared: a later upload under the same name is another document,
-with an id of its own.
+with an id of its own. The push record stays, so a late push of an earlier
+revision is stale and cannot bring the row back.
 
 „Erneut lesen" does not purge. A re-read of the same name keeps the row, so the
 link was never at risk there (`register` writes only the summary, tags and topics).
@@ -311,10 +339,14 @@ name shows as „Ersetzt“, while a same-name version shows its approval state.
 
 ## Compare
 
-Four things, in rising cost. A plan that replaces an earlier revision says so
-under its name in the preview, with „Änderungen zeigen“ beside it
-(`revision-compare-row.tsx`): the compare is one click from the plan, not only
-from the revision timeline, an inbox item or the chat.
+Four things, in rising cost. A plan that replaces an earlier revision shows
+what changed on the plan itself: its Index chip counts the changes and opens the
+list, and Details has one row in the chip's words („Index C · 3 Änderungen“,
+`ChangesRow` in `change-panel.tsx`), as
+[Änderungen](../design/document-workspace/aenderungen.md) decides. Side by side,
+overlaid or swiped is „Vergleichen“ in the Fassungen section: a button on the
+previous linked Fassung's row (`revision-compare-previous`) and an entry behind
+⋯ on every linked row (`document-revisions.tsx`).
 
 | | What | Model | Code |
 |---|---|---|---|
@@ -612,8 +644,25 @@ name, each labelled as what it is.
 - **When.** A person confirms a link; a same-name version is published; or an
   upload settles after screening. A link written at ingestion exists before the
   job ends, so `announceSettledVersions` (called from
-  `lib/upload-batches/settle.ts`) tells people the moment the document is
+  `lib/upload-batches/settle.ts`) announces it the moment the document is
   readable.
+- **After the comparison** (ADR-0218). Where a comparison is queued (below, „A
+  new revision's unasked changes“), the announcement only claims and queues: the
+  comparison job carries what to tell (`tell` in its payload) and writes the
+  rows once every page is compared, before the open Anmerkungen move on, so the
+  row says what it found (`variant` `compared`, `compared_guarded` or
+  `compared_none`, with `changes` and `guarded`, the changes to a fire rating).
+  A `revision_told` job queued in the same transaction for ten minutes later
+  writes the row without numbers (`not_compared`, or the open marks' wording)
+  for whoever the comparison has not told by then (`revision-told.ts`,
+  `drawing-reviews/changes-queue.ts`). An unreadable or non-PDF pair tells at once
+  without numbers. An announcement no comparison waits for (no person made it)
+  writes its rows at once, as before.
+- **A fire rating changed.** The same recipients get a
+  `document.fire_rating_changed` row of its own when the comparison found a
+  change to a fire rating; it, and `annotation.looks_done` (written only once
+  „sieht erledigt aus“ is shown), are mailed when still unread after 60 minutes
+  (`{ send: 'if-unread', afterMinutes: 60 }`), once a mail sender exists.
 - **Who.** The people assigned to the older document and its uploaders, and
   everyone working on an open Anmerkung the new Fassung leaves behind (its
   `markParticipants`: who set it, its Zuständige, who delegated it, answered or
@@ -625,6 +674,14 @@ name, each labelled as what it is.
   several, or on another document): `openMarks`, `marksRevision` and the
   `variant` that picks the words (`openMarksFacts`). Each is carried on in the
   Prüfansicht ([`document-annotations.md`](document-annotations.md#a-mark-goes-on-with-a-new-fassung)).
+  Only open Anmerkungen count: a `change` row the comparison wrote is none
+  (`isOpenItem`, `lib/annotations/types.ts`).
+- **Where it leads, and when it is read.** The row, and
+  `document.fire_rating_changed`, open the newer document with its change list
+  (`?review=1&changes=1`, `shareableTarget` in `lib/inbox/targets.ts`). Opening
+  that document in the one view reads the person's rows of both types for it
+  (`POST /api/inbox/read` with `revisionOpened: true`, `markRevisionReadFor`);
+  rows on its Anmerkungen stay until each is opened.
 - **Who, for a quiet upload.** The upload batch that brought the newer
   document can narrow that to the mark participants alone
   (`upload_batches.revision_notice = 'marks_only'`, migration 0195):
@@ -638,20 +695,16 @@ name, each labelled as what it is.
   the column. The `upload` transition's own announcement (`version-effects.ts`)
   carries no audience; for a person's upload it says nothing, because the new
   bytes are held until screened, and the settle hook is the one that tells.
-  The agent's notice of a cross-name Fassung is not people being told and does
-  not read the column. The document check (ADR-0130) reads its own,
-  `runs_document_check`: off, no document of the batch is checked, so a
-  conversation's next Fassung buys no model call, while a mail's attachments
-  keep the check a filed drawing is worth.
+  The column `runs_document_check` (migration 0195) is read by nothing since
+  the document check was deleted (ADR-0218); a contract migration drops it.
 
-  | Upload batch | `upload.completed` | Filing reviews | Intake reading | `document.new_revision` | Document check |
-  |---|---|---|---|---|---|
-  | A person's upload (default) | yes | yes | yes | `all` | yes, where the office has it on |
-  | `announces_completion` off | no | | | | |
-  | `reviews_filing` off | | no | | | |
-  | `starts_intake` off | | | no | | |
-  | `revision_notice = 'marks_only'` | | | | mark participants only | |
-  | `runs_document_check` off | | | | | no |
+  | Upload batch | `upload.completed` | Filing reviews | Intake reading | `document.new_revision` |
+  |---|---|---|---|---|
+  | A person's upload (default) | yes | yes | yes | `all` |
+  | `announces_completion` off | no | | | |
+  | `reviews_filing` off | | no | | |
+  | `starts_intake` off | | | no | |
+  | `revision_notice = 'marks_only'` | | | | mark participants only |
 - **What.** The first line of the change summary, at most 200 characters, and
   only when the summary was written against the older document of THIS
   notification (its basis). A summary against the earlier upload under the
@@ -680,55 +733,17 @@ name, each labelled as what it is.
   is never marked unread.
 - **Never fails the caller.** `announceNewRevision` is detached and logs.
 
-## Piloti notices a new Fassung
+## The agent speaks when asked
 
-Where the office switched it on (WorkOS flag `piloti-notices`, off by default),
-a Fassung under another name is compared without anyone asking, and what moved
-is proposed as marks on it ([ADR-0130](../adr/0130-piloti-notices-a-new-fassung.md),
-`apps/workspace/bff/revision-notice/`).
-
-1. **Queued.** `notifyNewRevision` queues a `revision_notice` job right after it
-   claims the announcement of a cross-name Fassung, so once per Fassung; the
-   job id is uuid5 of the pair, and it waits `REVISION_NOTICE_DELAY_SECONDS`
-   (120 s). A same-name version is not noticed: its older bytes left the index
-   when it was published.
-2. **As the person who made it.** The job runs as the announcement's actor (the
-   uploader, or the person who confirmed the link), resolved from WorkOS when it
-   runs, and asks the switch again from their session, then their budget
-   (fail-closed). Every check of a click on „Vergleichen“ holds: both readable,
-   neither held, one collection, no restricted folder.
-3. **Which pages.** `POST /v1/collections/{c}/revision-pages` reads the changed
-   pages of the newer Fassung from the index (`revision_diff.changed_pages`), no
-   model call. Nothing changed: silence. A scan with nothing read: the first
-   pages. At most `REVISION_NOTICE_MAX_PAGES` (3).
-4. **What changed.** `compareRevisionPage` with `purpose: notice`, the compare a
-   click runs, queued as `bulk` and traced with `purpose` in its metadata; the
-   route returns the generation's `trace_id`.
-5. **What it leaves.** Each box becomes a proposed `hint` on the new Fassung
-   through `runAgentAnnotationRequest` (`op: propose`), its body what moved
-   against which Fassung, its basis „Bildvergleich … nicht geprüft“. One message
-   in the person's thread about the document names the pages compared, the
-   proposals and the pages not looked at, and carries the trace id; the marks'
-   change rows point at it, so a decision on a mark is a `piloti-decision` on
-   that trace. One inbox row, `piloti.revision_checked`, opens the Prüfansicht at
-   the first mark. Nothing found writes nothing but the score. Marks, basis and
-   message are in the person's language (`personLocale`: their own choice, else
-   the office's default, else German), and a place read from the drawings is
-   worded from its `change` data by the same words the compare view uses
-   (`apps/workspace/bff/documents/revision-change-words.ts`), never from the backend's label.
-6. **Measured.** `revision-notice` (how many marks) on the trace of the first
-   compared page.
-
-It never links, unlinks, sets a mark open or says whether a change is allowed.
-Checking what a new document states against the project's other documents is
-the second notice, the `document_check` job: a headless turn that proposes cited
-marks only where facts disagree, queued for a first upload too
-(ADR-0130, „Second slice“). Its instruction, like a plan check's run request,
-names the language to write in (`personLocale`, `writtenLanguageLine` in
-`apps/workspace/bff/turns/written-language.ts`), and the agent takes no answer language from the
-wording of a turn the workspace wrote (`SENDER_WRITTEN_TRIGGERS` in
-`common/question_language.py`): before, the English instruction made the turn
-English and the marks followed whatever the sheet printed.
+Nothing the agent proposes reaches a document unless a person asked
+(ADR-0218, „The agent speaks when asked“). The
+vision notice of a new Fassung and the check of a new upload against the
+project's other documents (ADR-0130, both behind `revision-suggestions`) were
+deleted with their jobs, their Langfuse scores and the flag. The marks they
+proposed stay in `document_annotations`, and their `agent.revision_checked`
+inbox rows still open the Prüfansicht. What a new revision changed is still
+found unasked, because it is measured geometry rather than the agent's opinion:
+the next section.
 
 ## A new revision's unasked changes are items
 
@@ -747,20 +762,48 @@ no switch and no model: the comparison is geometry only, from the two files.
    `SCREENED_ONLY` and stops while either revision's bytes are held. A
    same-name version is compared with the version before it; a confirmed link
    with the older document's published version.
-3. **Laid on each other.** `POST /v1/revision-items` (`agent.knowledge.revision_items`)
-   aligns each page by the texts both print once, else by the page itself,
-   else by two grid points a person picked. Per page it answers `aligned`, with
-   how (`aligned_by`, the grid labels, the largest deviation in mm on paper, the
-   shift it detects from), the differences found and the open marks of the
-   older revision answered (`changed_here`, `no_change_here`, `drawn_elsewhere`,
+3. **Laid on each other.** `POST /v1/revision-changes` (`agent.knowledge.revision_changes`,
+   [ADR-0218](../adr/0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md))
+   pairs the sheets by drawing number, else page order, else shared text, and
+   aligns each pair by the texts both print once, else by the page itself, else
+   by two grid points a person picked. The BFF asks in slices of 12 pairs
+   (`revisionChangesOf`). Per pair it answers `aligned`, with how (`aligned_by`,
+   the grid labels, the largest deviation in mm on paper, the shift it detects
+   from), every change once in reading order, what the title block declares
+   (its index before and after, its new lines) and the open marks of the older
+   revision answered (`changed_here`, `no_change_here`, `drawn_elsewhere`,
    `not_found`); or `failed`, with its reasons (`scanned`, `axes_unread`,
-   `page_size`, `few_shared`, `too_different`, `points_apart`, …). At most 12
-   pages and 60 changes per page are listed; the rest are counted (`left_out`).
-4. **Kept.** One `revision_comparisons` row per page of the pair holds that
-   answer. Only an aligned page writes items: each difference is one item,
-   shared with every guest of the round, numbered after the highest number the
-   sheet's earlier documents gave (`sheetNumberFloor`), and written once
-   (`found_in`, `found_at`), whatever reruns.
+   `page_size`, `few_shared`, `points_apart`, `too_heavy`, …). A page past 15 %
+   changed (`revision_changes.REDRAWN_SHARE`) is `too_different`, and the page
+   says how much changed and that it is too much to tell a change from a new
+   drawing; a question about two plans still compares up to 35 %. A sheet with
+   no sheet before it is `page_missing`. Up to 400 changes per page are listed;
+   the rest are counted (`left_out`).
+4. **Kept.** One `revision_comparisons` row per page pair holds that answer,
+   with its `older_page` and `declared` block, and each change of an aligned
+   page is one `revision_changes` row: its kind, guard, area (the room name
+   printed nearest, a room stamp's or a room label's, `revision_items.area_of`;
+   a stamp's name line, past its number and its measure lines such as „RH 2,50“),
+   words (by rule, from its values), its box on the newer and on the older page, its move and
+   `ink_before`, the older strokes it replaced in ten-thousandths of the newer
+   page, which mark D draws dashed in place at any zoom. A rerun rewrites the
+   rows by their place in reading order (`found_at`), below 400; a change kept
+   from an Anmerkung sits past that and no rerun touches it. An Anmerkung's
+   change that a rerun no longer finds at its place (gone, or another change
+   there) moves to 400 plus its place with its link and words, so it is never
+   lost, and a new change takes the place. Places are matched by position,
+   not by what changed: when a rerun finds one more change earlier in reading
+   order, a linked change moves to 400 plus its place while the same change
+   comes back unlinked one place later, and the list shows it twice. The
+   engine answers the same on a retry, the only rerun of an aligned pair, so
+   this stays rare. The rerun and the backfill's copy lock the pair's
+   comparison row first, so neither writes over a link the other just set.
+   Until the review panel reads these rows, each change is also written as an
+   item, shared with every guest of the round, numbered from 1,000,001
+   (`CHANGE_NUMBERS_FROM`, `bff/annotations/anmerkung-numbers.ts`) so it takes no
+   number of the sheet's Anmerkungen, and written once (`found_in`,
+   `found_at`, or a place an Anmerkung's change holds in `revision_changes`,
+   `writtenFindings`), whatever reruns.
 5. **A failed page.** The panel says why and that nothing is listed or pinned.
    Where two points can help (`axes_unread`, `page_size`, `few_shared`,
    `points_apart`), a person with write access picks the same two grid points on
@@ -772,8 +815,9 @@ no switch and no model: the comparison is geometry only, from the two files.
    again and waits for other points (`releasePickedPages`).
 
 The panel reads it through `GET /api/documents/{id}/review/changes`
-(`readRevisionChanges`): the current version's comparisons, the answers on the
-aligned pages, the revision's number and uploader, and the bulk notes. The
+(`readRevisionChanges`, the operation `revision-changes-get`): the current
+version's comparisons, the changes of the aligned pages, the answers on them,
+the revision's number and uploader, and the bulk notes. The
 header counts the unasked changes and the asked items the revision touched
 (`changesHeader` in `ui/features/documents/lib/revision-changes.ts`); the lens
 narrows the list to those and counts the rest under "Also waiting on you", so
@@ -783,6 +827,39 @@ whatever waits on the reader as pins and turns every other pin into a dot
 the sheet to that group instead. Noting by area or by kind skips the guarded
 changes (a level, a dimension, a fire rating) and records one bulk note
 (`annotation_bulk_notes`).
+
+The one document view reads the same response and shows it on the plan instead
+of as items. The job still writes each change as a numbered change item (kind
+`change`), and the view keeps those items off the plan's pins, its Anmerkungen
+list and the counts it shows (`changeItems: false` on `useDocumentReview`).
+`tallied`, the counts it hands the file list, leaves them out as well, and they
+are numbered from 1,000,001 (`CHANGE_NUMBERS_FROM`), so they take no Anmerkung
+number. A link to a change item opens the change that
+item was written for (`ChangeView.annotationId`, `usePlanChanges`). Each change
+of an aligned page is a mark over its `newerBox`, its `inkBefore` drawn once it is opened, red
+only for a `fire_rating` guard (`document-view/change-marks.tsx`). Its label
+stands beside the patch where it covers no other label, no Anmerkung's pin and
+no other patch's middle, with a finger's 44 px around each on touch; changes too
+close for that share one „△“ that lists them, which on touch stays inside the
+44 px checked for the label it replaced, and a change with no free place and no
+„△“ within a fold's reach keeps no label. A relayout starts from the one
+before: a label keeps its place while that place is free and of the kind the
+zoom asks for (words come back on zooming in), and a folded change takes its own
+label again only with 8 px to spare (`lib/change-mark-layout.ts`,
+`layOutChangeLabels`). The pins it keeps clear of are the ones the plan draws,
+an earlier Fassung's open ones included and a kept measure, drawn as its line,
+left out, picked by the one function that draws them (`lib/drawn-pins.ts`,
+`drawnPins`). A page that
+failed `too_different` shows no marks and says its share. The marks, the chip's
+count and the change list show on the newest Fassung only: a sheet revision
+opened from the list, or a document another replaced, shows none
+(`usePlanChanges`). The card ties a change to the open Anmerkung the
+comparison answered `changed_here` at a place that meets the change
+(`askedBy` in `ui/features/documents/lib/revision-change-list.ts`), or to the
+copy a carry across documents made of it (`carriedFrom`); the wire holds no
+direct link between the two. Across documents the response's `revision.number`
+and `olderNumber` count linked documents, so the chip and the list name a
+Fassung by them, never by this document's own uploads (`useComparedNames`).
 
 ## Privacy
 
@@ -831,10 +908,7 @@ an earlier upload's bytes is kept on its version: `document_versions.screened_ha
 
 | Model call | Where it runs | Langfuse |
 |---|---|---|
-| Title block | Inside the drawing analysis, the vision call that reads the page | No generation of its own. Ingest spend is on the usage ledger as `activity=ingest` |
-| Page map | Two decisions per page at ingest (`ingest:page_map`) | Generation `decide.ingest:page_map`, its answers as numbers, never the page image |
-| Sheet look | One decision per new upload without a drawing number (`revision:sheet_match`) | Generation `decide.revision:sheet_match`, never the thumbnails |
-| Judge and ingest-time change summary | On the summary model at ingest (`record_revisions`) | Same as above |
+| Title block | In the file service, when it reads the drawing | None in the backend |
 | Change summary at confirmation | `PUT /v1/collections/{c}/revision` | Generation `change-summary` |
 | Visual compare | `POST /v1/collections/{c}/revision-compare` | Generation `revision-visual-compare`, pixels left out |
 
@@ -850,7 +924,7 @@ sequenceDiagram
     actor P as Person
     participant UI as Upload dialog
     participant BFF as BFF
-    participant IN as Ingest job
+    participant IN as File service
     participant KL as Knowledge layer<br/>document_metadata
     participant PV as Preview
     participant AG as the agent
@@ -862,16 +936,11 @@ sequenceDiagram
     P->>UI: ticks it
     UI->>BFF: upload with revisionOf
     BFF->>BFF: resolveRevisionOf (access, shelf, screening)
-    BFF->>IN: POST /v1/ingest with revision_of
-    IN->>IN: read pages, title block from the vision call
-    IN->>KL: summary row, revision_facts
-    alt chosen at upload
-        IN->>KL: superseded_by on Index B, change summary on Index C
-    else not chosen
-        IN->>KL: revision_suggestion (title block, else name, else judge)
-    end
+    BFF->>IN: declare the document
+    IN->>IN: read pages and the title block
+    IN->>KL: learned push: summary row, revision_facts
     BFF-->>P: inbox: new Fassung, first line of what changed
-    opt suggestion only
+    opt suggestion derived on read
         PV-->>P: Ist das eine neuere Fassung von …?
         P->>PV: yes
         PV->>BFF: PUT /api/documents/[id]/revision
@@ -1002,8 +1071,8 @@ still shows its code and date once the new file is current.
   undone (above). The BFF drops a reference it cannot resolve, and the search
   query checks that the newer row still exists.
 - **Only the Fassung facts are kept across a purge.** The row's person-set tags,
-  topics, Dokumentart and display title go with it; `POST /v1/ingest` carries
-  only `folder_path` (and `revision_of`) back when the document is read again.
+  topics, Dokumentart and display title go with it; the declaration to the
+  file service carries only the folder back when the document is read again.
 - **Restricted folders cannot be compared** by a model.
 - **A comparison is two files.** Three or more files, a folder against a folder
   and a file against a Richtlinie or Norm are read and held together by the agent,

@@ -182,25 +182,3 @@ export const INBOUND_MAIL_MAX_ATTACHMENT_BYTES = Math.floor((INBOUND_MAIL_MAX_ME
 
 export const INBOUND_MAIL_STAGING_SEGMENT = '_inbound-mail'
 export const MAIL_ORIGINALS_SEGMENT = '_mail-originals'
-
-interface ProjectObjectOwner {
-  organizationId: string
-  projectId: string
-}
-
-export function inboundMailStagingPrefix(owner: ProjectObjectOwner, mailId: string): string {
-  return `org/${owner.organizationId}/project/${owner.projectId}/${INBOUND_MAIL_STAGING_SEGMENT}/${mailId}/`
-}
-
-export function inboundMailStagingKey(
-  owner: ProjectObjectOwner,
-  mailId: string,
-  object: 'raw.eml' | 'read.json' | { position: number }
-): string {
-  const name = typeof object === 'string' ? object : String(object.position)
-  return `${inboundMailStagingPrefix(owner, mailId)}${name}`
-}
-
-export function mailOriginalStorageKey(owner: ProjectObjectOwner, entryId: string): string {
-  return `org/${owner.organizationId}/project/${owner.projectId}/${MAIL_ORIGINALS_SEGMENT}/${entryId}.eml`
-}

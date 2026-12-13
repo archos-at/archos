@@ -25,6 +25,7 @@ export type UploadRefusal =
   | { kind: 'folder-read-only' }
   | { kind: 'changed-meanwhile' }
   | { kind: 'too-large'; limitBytes: number | null }
+  | { kind: 'empty' }
   | { kind: 'storage-full' }
   | { kind: 'invalid-type'; accepted: string[] }
   | { kind: 'other' }
@@ -56,6 +57,7 @@ function refusalByCode(status: number, body: unknown): UploadRefusal | null {
   if (code === 'FILE_TOO_LARGE' || code === 'PAYLOAD_TOO_LARGE' || status === 413) {
     return { kind: 'too-large', limitBytes: positive(details.maxSizeBytes) ?? positive(details.limitBytes) }
   }
+  if (code === 'FILE_EMPTY') return { kind: 'empty' }
   if (code === 'STORAGE_QUOTA_EXCEEDED' || status === 507) return { kind: 'storage-full' }
   const accepted = details.accepted
   if (Array.isArray(accepted) && accepted.every((type) => typeof type === 'string')) {

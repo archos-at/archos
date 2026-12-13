@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from pydantic_core import to_jsonable_python
 
 from agent.common.backend_tools import is_backend_read_tool
+from agent.common.backend_tools import reading_only
 from agent.common.grounding_block import strip_trace_lanes
 from agent.common.turn_file_kinds import stating
 from agent.project_context import ORGANIZATION_ID_HEADER
@@ -143,7 +144,7 @@ def add_internal_tool_routes(router: APIRouter) -> None:
                 detail={"error": "invalid_arguments", "tool": name, "issues": exc.errors(include_input=False)},
             ) from exc
 
-        with _turn_headers(request, context), _stated(call.stated_kinds), _metered_call():
+        with _turn_headers(request, context), _stated(call.stated_kinds), _metered_call(), reading_only():
             try:
                 result = await function.ainvoke(arguments)
             except Exception as exc:

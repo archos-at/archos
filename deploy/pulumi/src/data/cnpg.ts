@@ -7,6 +7,10 @@ import { commonLabels } from "../platform/namespaces";
 import { PORT, POSTGRES_TUNING } from "../constants";
 import { scaledCpuRequest } from "../config/cpu-requests";
 
+export const CNPG_INSTANCE_LABEL = "cnpg.io/cluster";
+
+export const CNPG_POOLER_LABEL = "cnpg.io/poolerName";
+
 export interface CnpgManagedRole {
   name: string;
   passwordSecret: pulumi.Input<string>;

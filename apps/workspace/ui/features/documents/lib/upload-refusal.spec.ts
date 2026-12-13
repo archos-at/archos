@@ -56,6 +56,14 @@ describe('uploadRefusalOf', () => {
     expect(uploadRefusalOf(answer(502, '<html>bad gateway</html>'))).toEqual({ kind: 'other' })
   })
 
+  it('reads an empty file by its code, and offers no retry of the same bytes', () => {
+    const refusal = uploadRefusalOf(
+      answer(422, { error: '"Plan.pdf" is empty (0 bytes), so it was not uploaded. Upload it again.', code: 'FILE_EMPTY', details: { filename: 'Plan.pdf' } })
+    )
+    expect(refusal).toEqual({ kind: 'empty' })
+    expect(mayRetryRefusal(refusal)).toBe(false)
+  })
+
   it('names a size, a full store and a file type by the code and details the server sends', () => {
     const tooLarge = uploadRefusalOf(
       answer(413, {

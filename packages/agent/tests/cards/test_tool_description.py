@@ -44,7 +44,6 @@ _EXAMPLE_EXEMPT = {
     "canvas_activity",
     "look",
     "revision_compare",
-    "plan_check",
 }
 
 

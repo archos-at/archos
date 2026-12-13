@@ -38,7 +38,6 @@ export interface DocumentListRow {
   metadata: unknown
   ingestFailureCategory?: IngestFailureCategory | null
   ingestRetryable?: boolean | null
-  ingestReaderVersion?: string | null
   quarantine?: StoredQuarantineVerdict | null
 }
 
@@ -85,7 +84,6 @@ export const documentListColumns = {
   metadata: documents.metadata,
   ingestFailureCategory: documents.ingestFailureCategory,
   ingestRetryable: documents.ingestRetryable,
-  ingestReaderVersion: documents.ingestReaderVersion,
 }
 
 export function listingWhere(

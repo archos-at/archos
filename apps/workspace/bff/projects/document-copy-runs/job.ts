@@ -1,15 +1,17 @@
 import 'server-only'
 import { isApiError } from '@/lib/api/api-error'
+import { FileMissingError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import type { DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { fileOf } from '@/lib/documents/file-of'
 import { verdictPasses } from '@/lib/documents/document-reader'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import { NAME_CONFLICT_REASON, WITHOUT_REPLACE } from '@/lib/documents/name-conflict-wire'
-import { uploadToShelf, type UploadConflictPolicy, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
-import { storedFileOf } from '@/lib/documents/stored-copy'
+import { uploadToShelf, type StoredSource, type UploadConflictPolicy, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
+import { UNKNOWN_CONTENT_TYPE } from '@/lib/storage/admission'
 import type { DocumentCopyRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
@@ -31,6 +33,7 @@ type CopyOutcome =
   | { reason: CopyRefusalReason }
 
 export function copyRefusalOf(error: unknown): CopyRefusalReason {
+  if (error instanceof FileMissingError) return 'file_missing'
   if (!isApiError(error)) return 'failed'
   if (error.status === 403) return 'forbidden'
   if (error.status === 404) return 'gone'
@@ -57,7 +60,7 @@ async function storeCopy(
   session: AuthorizedSession,
   run: DocumentCopyRun,
   folderId: string | null,
-  file: File,
+  file: StoredSource,
   onConflict: UploadConflictPolicy
 ): Promise<UploadDocumentResult> {
   const target = targetShelfOf(run)
@@ -91,7 +94,6 @@ async function copyDocument(
   try {
     const source = await getAccessibleDocument(session, item.id)
     if (isHeld(source)) return { reason: 'held' }
-    if (!source.storageKey) return { reason: 'gone' }
     const { refuseLicensedFileForAgent } = await import('@/lib/base-knowledge/door-guard')
     await refuseLicensedFileForAgent(session, item.id)
     if (copiesAcross(run)) {
@@ -101,7 +103,12 @@ async function copyDocument(
       const { assertMoveKeepsOutOfStandards } = await import('@/lib/office-shelf/service')
       await assertMoveKeepsOutOfStandards(session, item.id, folderId)
     }
-    const file = await storedFileOf(source, item.name)
+    const file = {
+      name: item.name,
+      type: source.contentType ?? UNKNOWN_CONTENT_TYPE,
+      size: source.fileSize ?? 0,
+      fileId: fileOf(source),
+    }
     const result = await storeCopy(session, run, folderId, file, item.choice ?? 'refuse')
     if (result.skipped || result.unchanged) return { skipped: true }
     const replaced = item.replaces !== undefined && result.documentId === item.replaces

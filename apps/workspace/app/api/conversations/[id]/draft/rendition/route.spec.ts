@@ -20,13 +20,13 @@ vi.mock('@/lib/sharing/access', () => ({
 
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 
-const convertOfficeToPdf = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/documents/rendition', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/documents/rendition')>()),
-  convertOfficeToPdf,
+const pdf = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/files/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/files/client')>()),
+  files: { pdf },
 }))
 
-import { RenditionUnavailableError } from '@/lib/documents/rendition'
+import { FilesRefusal, FilesUnreachable } from '@/lib/files/client'
 import { forgetDraftRenditions } from '@/lib/conversations/draft-rendition'
 import { GET } from './route'
 
@@ -53,10 +53,10 @@ describe('GET /api/conversations/[id]/draft/rendition', () => {
     vi.stubGlobal('fetch', fetchMock)
     requireResourceAccessMock.mockResolvedValue({ role: 'viewer' })
     fetchMock.mockImplementation(async () => rawAnswer(DOCX))
-    convertOfficeToPdf.mockResolvedValue(PDF)
+    pdf.mockImplementation(async () => new Response(Buffer.from(PDF), { headers: { 'content-type': 'application/pdf' } }))
   })
 
-  it('converts a Word draft to a PDF once, and answers the second read from its cache', async () => {
+  it('has the file service make a PDF of a Word draft once, and answers the second read from its cache', async () => {
     const first = await get('/drafts/vermerk.docx')
     const second = await get('/drafts/vermerk.docx')
 
@@ -65,10 +65,13 @@ describe('GET /api/conversations/[id]/draft/rendition', () => {
     expect(first.headers.get('content-disposition')).toMatch(/^inline; filename="vermerk\.pdf"/)
     expect(new Uint8Array(await first.arrayBuffer())).toEqual(PDF)
     expect(second.status).toBe(200)
-    expect(convertOfficeToPdf).toHaveBeenCalledTimes(1)
-    const [, filename, timeout] = convertOfficeToPdf.mock.calls[0]
+    expect(pdf).toHaveBeenCalledTimes(1)
+    const [organizationId, filename, sent, signal] = pdf.mock.calls[0]
+    expect(organizationId).toBe('org_1')
     expect(filename).toBe('vermerk.docx')
-    expect(timeout).toBeLessThanOrEqual(60_000)
+    expect(new Uint8Array(sent.body)).toEqual(DOCX)
+    expect(sent.contentType).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    expect(signal).toBeInstanceOf(AbortSignal)
   })
 
   it('answers 304 when the browser already holds these bytes', async () => {
@@ -78,24 +81,24 @@ describe('GET /api/conversations/[id]/draft/rendition', () => {
     const again = await get('/drafts/vermerk.docx', { 'If-None-Match': etag })
 
     expect(again.status).toBe(304)
-    expect(convertOfficeToPdf).toHaveBeenCalledTimes(1)
+    expect(pdf).toHaveBeenCalledTimes(1)
   })
 
-  it('serves a PDF draft as it is, without the converter', async () => {
+  it('serves a PDF draft as it is, without asking the file service', async () => {
     fetchMock.mockImplementation(async () => rawAnswer(PDF))
 
     const res = await get('/drafts/bericht.pdf')
 
     expect(res.status).toBe(200)
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(PDF)
-    expect(convertOfficeToPdf).not.toHaveBeenCalled()
+    expect(pdf).not.toHaveBeenCalled()
   })
 
   it('refuses a draft that has no PDF form', async () => {
     const res = await get('/drafts/tabelle.csv')
 
     expect(res.status).toBe(422)
-    expect(convertOfficeToPdf).not.toHaveBeenCalled()
+    expect(pdf).not.toHaveBeenCalled()
   })
 
   it.each(['/drafts/seite.html', '/drafts/schnitt.svg', '/drafts/daten.xml', '/drafts/skript.js', '/drafts/ohne-endung'])(
@@ -107,7 +110,7 @@ describe('GET /api/conversations/[id]/draft/rendition', () => {
 
       expect(res.status).toBe(422)
       expect(res.headers.get('content-type')).not.toMatch(/html|svg|xml|javascript/)
-      expect(convertOfficeToPdf).not.toHaveBeenCalled()
+      expect(pdf).not.toHaveBeenCalled()
     },
   )
 
@@ -121,12 +124,32 @@ describe('GET /api/conversations/[id]/draft/rendition', () => {
     expect(res.headers.get('content-security-policy')).toBe("frame-ancestors 'self'")
   })
 
-  it('says 503 when no converter is configured', async () => {
-    convertOfficeToPdf.mockRejectedValue(new RenditionUnavailableError('not configured'))
+  it('says 503 when the file service cannot make PDFs right now', async () => {
+    pdf.mockRejectedValue(new FilesRefusal('pdf', 503, { error: 'unavailable', message: 'the converter is down' }))
 
     const res = await get('/drafts/vermerk.docx')
 
     expect(res.status).toBe(503)
+  })
+
+  it('says 503 when the file service cannot be reached, or gave no answer in time', async () => {
+    pdf.mockRejectedValue(new FilesUnreachable('pdf', 'TIMEOUT', new DOMException('aborted', 'AbortError')))
+
+    const res = await get('/drafts/vermerk.docx')
+
+    expect(res.status).toBe(503)
+  })
+
+  it('says 502 when the file cannot be made into a PDF, and tries again on the next read', async () => {
+    pdf.mockRejectedValueOnce(new FilesRefusal('pdf', 404, { error: 'no_such_form', message: 'this file has no such form' }))
+
+    const failed = await get('/drafts/vermerk.docx')
+    const retried = await get('/drafts/vermerk.docx')
+
+    expect(failed.status).toBe(502)
+    expect((await failed.json()).details).toMatchObject({ reason: 'rendition-failed' })
+    expect(retried.status).toBe(200)
+    expect(pdf).toHaveBeenCalledTimes(2)
   })
 
   it('keeps one office’s rendition from another office', async () => {
@@ -141,6 +164,6 @@ describe('GET /api/conversations/[id]/draft/rendition', () => {
 
     await get('/drafts/vermerk.docx')
 
-    expect(convertOfficeToPdf).toHaveBeenCalledTimes(2)
+    expect(pdf).toHaveBeenCalledTimes(2)
   })
 })

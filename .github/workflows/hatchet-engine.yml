@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suites: ["folder-cards research", "ingest bff"]
+        suites: ["folder-cards research", "bff"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,13 +33,6 @@ jobs:
       - name: Start a Hatchet engine (hatchet-lite)
         id: engine
         run: bash ci/hatchet_engine.sh start
-      - name: Ingest workflow on the engine (Python)
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' && contains(matrix.suites, 'ingest') }}
-        timeout-minutes: 8
-        run: >-
-          .venv/bin/python -X faulthandler -m pytest -q -rA -o faulthandler_timeout=150
-          packages/agent/tests/knowledge/test_ingest_workflow_engine.py
-          --junitxml="$RUNNER_TEMP/hatchet-ingest.xml"
       - name: Folder card tasks on the engine (Python)
         if: ${{ !cancelled() && steps.engine.outcome == 'success' && contains(matrix.suites, 'folder-cards') }}
         timeout-minutes: 8

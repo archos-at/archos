@@ -8,6 +8,7 @@ import type { Project } from '@/lib/db/schema/projects'
 import { toProjectStatus, type ProjectOutcome, type ProjectStatus } from '@/lib/projects/project-status'
 import { useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
+import { cn } from '@/lib/utils'
 
 export type { ProjectStatus }
 
@@ -67,13 +68,21 @@ export function ProjectStatusMark({
   return <ProjectStatusChip status={status} outcome={project.closedOutcome} size={size} />
 }
 
-export function ProjectClosedChip({ projectName, className }: { projectName?: string | null; className?: string }): JSX.Element {
+export function ProjectClosedChip({
+  projectName,
+  className,
+  labelClassName,
+}: {
+  projectName?: string | null
+  className?: string
+  labelClassName?: string
+}): JSX.Element {
   const t = useTranslations(projectsCopy)
   const label = projectName ? t('lifecycle.fileChip', { name: projectName }) : t('lifecycle.fileChipNoName')
   return (
-    <Chip variant="muted" size="sm" className={className} title={label}>
+    <Chip variant="muted" size="sm" className={className} title={label} role="img" aria-label={label}>
       <Lock aria-hidden />
-      <span className="max-w-[16rem] truncate">{label}</span>
+      <span className={cn('max-w-[16rem] truncate', labelClassName)}>{label}</span>
     </Chip>
   )
 }

@@ -28,6 +28,7 @@ const row = {
   dismissed: [],
   readingFiles: [],
   proposedBuildings: [],
+  setupStep: null,
   counts: null,
   summary: 'Gelesen.',
   startedAt: new Date(NOW),

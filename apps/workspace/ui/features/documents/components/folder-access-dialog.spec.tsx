@@ -90,7 +90,7 @@ describe('FolderAccessDialog (ADR-0088, ADR-0097)', () => {
       people: [{ userId: 'u-claudia', level: 'write' }],
     })
     expect(toast.success).toHaveBeenCalledWith('“Verträge” now has its own access.', {
-      description: '4 documents are being moved and read again.',
+      description: '4 documents were moved with the folder’s access.',
     })
   })
 

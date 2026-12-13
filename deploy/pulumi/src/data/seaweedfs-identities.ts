@@ -12,6 +12,11 @@ export interface S3IdentityInputs {
   provisioning: boolean;
 }
 
+// The agent tier reads every file through the file service and holds no object-store key any more.
+// The identity stays in the cluster's s3.json until the store restarts for another reason: a changed
+// s3.json replaces the protected SeaweedFS StatefulSet (docs/contributing/gotchas.md). Compose has none.
+export const RETIRED_AGENT_READ_IDENTITY = "grid-backend-read";
+
 export interface S3IdentityShape {
   name: string;
   actions: string[];
@@ -51,7 +56,7 @@ export function s3IdentityCatalog({
       actions: OBJECT_ACTIONS.flatMap(perBucket),
     },
     {
-      name: "grid-backend-read",
+      name: RETIRED_AGENT_READ_IDENTITY,
       actions: [
         ...platformBuckets
           .filter((bucket) => bucket === documentsBucket)

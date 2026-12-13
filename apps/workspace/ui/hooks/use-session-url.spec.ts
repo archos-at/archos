@@ -298,6 +298,24 @@ describe('useSessionUrl', () => {
       expect(replacedUrl).not.toHaveBeenCalled()
     })
 
+    test('„Neuer Chat“ while the linked chat is still asked for ends the wait, and the newest chat never covers the draft', () => {
+      mockSearchParams = new URLSearchParams('session=s_linked')
+      mockChatStore.currentUserId = 'u-1'
+      mockChatStore.serverConversationsLoaded = false
+      mockChatStore.getUserConversations.mockReturnValue([recent()])
+      const { result, rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
+
+      act(() => result.current.clearSessionUrl())
+      mockSearchParams = new URLSearchParams()
+      rerender()
+      mockChatStore.serverConversationsLoaded = true
+      rerender()
+
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
+      expect(replacedUrl.mock.calls.map(([, , url]) => url)).toEqual(['/'])
+    })
+
     test('never writes ?new=1 back next to a session, so the next „Neuer Chat“ link is a real change', () => {
       mockSearchParams = new URLSearchParams('new=1&tab=files')
       const { result } = renderHook(() => useSessionUrl({ isAuthenticated: true }))

@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-10
+improvements:
+  - >
+    When you ask {productName} how many Steckdosen, Türen or WCs a plan shows,
+    the answer now says what a count can miss, such as a legend sample it left
+    out or symbols drawn turned or on top of each other.

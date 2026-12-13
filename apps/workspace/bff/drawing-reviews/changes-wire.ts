@@ -13,6 +13,7 @@ export const COMPARISON_REASONS = [
   'points_apart',
   'older_missing',
   'unreadable',
+  'too_heavy',
 ] as const
 export type ComparisonReasonCode = (typeof COMPARISON_REASONS)[number]
 
@@ -23,6 +24,8 @@ export type AnswerState = (typeof ANSWER_STATES)[number]
 const share = z.number().min(0).max(1)
 const point = z.tuple([share, share])
 const placeSchema = z.object({ page: z.number().int().min(1), x: share, y: share, w: share, h: share })
+const boxSchema = z.object({ x: share, y: share, w: share, h: share })
+export const MAX_COMPARED_PAGES = 2_000
 
 export const comparisonReasonSchema = z.object({
   reason: z.enum(COMPARISON_REASONS).catch('few_shared'),
@@ -51,8 +54,36 @@ export const comparisonViewSchema = z.object({
   comparedAt: z.string().nullable(),
   olderDocumentId: z.string(),
   olderVersionId: z.string().nullable(),
+  olderPage: z.number().int().nullable(),
+  declared: z
+    .object({
+      box: boxSchema,
+      index: z.object({ before: z.string().nullable(), after: z.string().nullable() }).nullable(),
+      lines: z.array(z.string()),
+    })
+    .nullable(),
 })
 export type ComparisonView = z.infer<typeof comparisonViewSchema>
+
+export const changeViewSchema = z.object({
+  id: z.string(),
+  comparisonId: z.string(),
+  page: z.number().int(),
+  olderPage: z.number().int().nullable(),
+  foundAt: z.number().int(),
+  kind: z.enum(['added', 'removed', 'changed', 'moved', 'markup']),
+  guard: z.enum(['fire_rating', 'level', 'dimension']).nullable(),
+  area: z.string().nullable(),
+  words: z.string(),
+  wordsBy: z.enum(['rule', 'model']),
+  newerBox: boxSchema,
+  olderBox: boxSchema.nullable(),
+  figures: z.array(z.object({ kind: z.enum(['changed', 'added', 'removed']), before: z.string().nullable(), after: z.string().nullable() })),
+  shiftMm: z.object({ x: z.number(), y: z.number() }).nullable(),
+  inkBefore: z.array(z.array(z.number().int())),
+  annotationId: z.string().nullable(),
+})
+export type ChangeView = z.infer<typeof changeViewSchema>
 
 export const answerViewSchema = z.object({
   annotationId: z.string(),
@@ -84,6 +115,7 @@ export type RevisionFactsView = z.infer<typeof revisionFactsSchema>
 
 export const revisionChangesResponseSchema = z.object({
   comparisons: z.array(comparisonViewSchema),
+  changes: z.array(changeViewSchema),
   answers: z.array(answerViewSchema),
   revision: revisionFactsSchema.nullable(),
   bulkNotes: z.array(bulkNoteViewSchema),
@@ -92,7 +124,7 @@ export type RevisionChangesResponse = z.infer<typeof revisionChangesResponseSche
 
 export const alignByPointsRequestSchema = z
   .object({
-    page: z.number().int().min(1).max(12),
+    page: z.number().int().min(1).max(MAX_COMPARED_PAGES),
     older: z.tuple([point, point]),
     newer: z.tuple([point, point]),
   })

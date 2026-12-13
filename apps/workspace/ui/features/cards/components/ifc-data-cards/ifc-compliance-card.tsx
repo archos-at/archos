@@ -2,7 +2,6 @@
 
 import type { JSX } from 'react'
 import { useMemo } from 'react'
-import Link from 'next/link'
 import { ArrowRight, Download, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -10,7 +9,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { canonicalBimRuleId, rulesWithOpenWork, type BimRuleResult } from '@/lib/bim/rules'
-import { buildModelHref } from '@/features/bim/lib/model-link'
+import { ModelOpenLink } from '../model-open-link'
 import { useProjectRuleFacts } from '@/features/bim/hooks/use-bim-model'
 import { useModelQuery } from '../../hooks/use-model-query'
 import { useResolvedModel } from '../../hooks/use-resolved-model'
@@ -99,10 +98,10 @@ export function IfcComplianceCard({
               </Button>
             )}
             <Button asChild size="sm" variant="ghost">
-              <Link href={buildModelHref(projectId, { model: model.filename, tab: 'compliance' })}>
+              <ModelOpenLink model={model} projectId={projectId} view={{ tab: 'compliance' }}>
                 {t('card.openModel')}
                 <ArrowRight className="size-3.5" aria-hidden="true" />
-              </Link>
+              </ModelOpenLink>
             </Button>
           </div>
         ) : null

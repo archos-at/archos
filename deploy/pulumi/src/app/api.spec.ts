@@ -161,12 +161,6 @@ describe("the api tier", () => {
     expect(literal(purgerEnv(wiring as never)).BACKEND_URL).toBe(BACKEND_URL);
   });
 
-  it("only hands ingestion to the tier: the queue has no off switch and nothing in the roles claims", async () => {
-    expect(chatEnvValues.INGEST_QUEUE).toBeUndefined();
-    expect(apiEnvValues.INGEST_QUEUE).toBeUndefined();
-    expect(cfg.ingestWorker).not.toHaveProperty("enabled");
-  });
-
   it("carries no Langfuse API env where the tier is not deployed", () => {
     expect(cfg.langfuse.enabled).toBe(false);
     for (const env of [chatEnvValues, apiEnvValues]) {

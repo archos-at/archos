@@ -246,6 +246,7 @@ class TestAnswerExcerpt:
         from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
 
         assert "user_message.answer_excerpt" in ACCEPTED_CLIENT_FIELDS
+        assert "user_message.beside_document_id" in ACCEPTED_CLIENT_FIELDS
 
 
 class TestViewerAction:

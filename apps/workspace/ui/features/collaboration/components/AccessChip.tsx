@@ -67,7 +67,9 @@ export function AccessChip({
       className={cn('font-medium', className)}
     >
       <Icon aria-hidden />
-      {label}
+      <span data-testid="access-chip-label">
+        {label}
+      </span>
     </Chip>
   )
 }

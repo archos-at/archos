@@ -51,8 +51,8 @@ vi.mock('@/hooks/use-is-mobile', async (importOriginal) => ({
 const media = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => media.phone }))
 
-vi.mock('@/features/bim/components/ifc-file-preview', () => ({
-  IfcFilePreview: () => <div data-testid="ifc-file-preview" />,
+vi.mock('@/features/bim/components/model-view', () => ({
+  ModelView: () => <div data-testid="model-view" />,
 }))
 
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
@@ -135,7 +135,7 @@ describe('ProjectFileWorkspace — server-seeded first paint', () => {
     displayName: null,
     fileSize: 2048,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-06-14T09:00:00.000Z',
     errorMessage: null,
@@ -292,7 +292,7 @@ describe('ProjectFileWorkspace — a filter keeps what it matches', () => {
       filename: 'foto.jpg',
       fileSize: 1024,
       contentType: 'image/jpeg',
-      status: 'ready',
+      status: 'completed',
       folderId: null,
       createdAt: '2026-01-01T00:00:00Z',
       errorMessage: null,
@@ -302,7 +302,7 @@ describe('ProjectFileWorkspace — a filter keeps what it matches', () => {
       filename: 'bericht.pdf',
       fileSize: 2048,
       contentType: 'application/pdf',
-      status: 'ready',
+      status: 'completed',
       folderId: null,
       createdAt: '2026-01-02T00:00:00Z',
       errorMessage: null,
@@ -358,7 +358,7 @@ describe('ProjectFileWorkspace — a folder larger than one page', () => {
     displayName: null,
     fileSize: 10,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-06-14T09:00:00.000Z',
     errorMessage: null,

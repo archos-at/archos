@@ -60,7 +60,9 @@ resolve_chrome() {
   local candidate
   for candidate in \
     /opt/pw-browsers/chromium-*/chrome-linux64/chrome \
+    /opt/pw-browsers/chromium-*/chrome-linux-arm64/chrome \
     "${HOME}"/.cache/ms-playwright/chromium-*/chrome-linux64/chrome \
+    "${HOME}"/.cache/ms-playwright/chromium-*/chrome-linux-arm64/chrome \
     "${HOME}"/Library/Caches/ms-playwright/chromium-*/chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium; do
     if [ -x "$candidate" ]; then echo "$candidate"; return; fi
   done

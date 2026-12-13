@@ -468,7 +468,7 @@ describe('CanvasActivityCard — what the person asked for', () => {
 })
 
 describe('CanvasActivityCard — into the document', () => {
-  it('opens the Prüfansicht at the row’s mark', async () => {
+  it('opens the document at the row’s mark', async () => {
     const user = userEvent.setup()
     renderCard([STAIR, DOOR])
 

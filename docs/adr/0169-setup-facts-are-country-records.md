@@ -141,7 +141,9 @@ on the chain; where none states one, the build's zone of the country
   develop's code into `tests/fixtures/setup-parity.json` (needs, derivations,
   register, the derived profile, as hashes) and by this tree; Austrian ones
   must match exactly, the others differ only as listed. It also pins the
-  intake definition's serialisation to develop's.
+  intake definition's serialisation to develop's. The procedure dates
+  (`filed_on@p1` and its siblings, ADR-0171) are needs of every project since
+  KAN-77 and stay out of the needs hash; no country record governs them.
 - `base-knowledge/rulesets/building-class.spec.ts`: the product's derivation
   against the retired code (`derivations.oracle.ts`) on its cases and 3,000
   generated Buildings.

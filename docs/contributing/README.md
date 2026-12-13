@@ -8,7 +8,7 @@ holds the depth behind it.
 | Page | What it covers |
 |---|---|
 | [working-style.md](working-style.md) | Every working-style rule, with the case behind it: what it cost before it was written down |
-| [obligations.md](obligations.md) | What every change must do, and the check (or review) that fails it; the four gates outside `task verify` |
+| [obligations.md](obligations.md) | What every change must do, and the check (or review) that fails it; the five gates outside `task verify` |
 | [ci.md](ci.md) | What CI is for, how a run decides what to run, how images reach a deploy, and why each rule exists |
 | [ci-north-star.md](ci-north-star.md) | Where CI is going: the measured baseline (merge to staging, red develop, cost), what each change is expected to save (to be measured), the next slices ranked, and the settings only an owner can change |
 | [definition-of-done.md](definition-of-done.md) | The bar a change clears before anyone calls it done: the baseline, what to show per kind of change, the revert-check, the closing checklist |

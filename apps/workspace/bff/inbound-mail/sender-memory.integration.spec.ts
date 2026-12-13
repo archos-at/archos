@@ -99,8 +99,8 @@ describe.skipIf(!url)('where a sender’s earlier attachments went (sender memor
     for (const [position, file] of input.files.entries()) {
       const documentId = (
         await one<{ id: string }>(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id, lifecycle)
-          VALUES (${ORG}, ${USER}, ${`Plan ${entries}-${position}.pdf`}, ${`k/${STAMP}/${entries}/${position}`}, 'coll_sender',
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id, lifecycle)
+          VALUES (${ORG}, ${USER}, ${`Plan ${entries}-${position}.pdf`}, gen_random_uuid(), 'coll_sender',
                   ${file.status ?? 'completed'}, 'project', ${project}::uuid, ${file.folderId}::uuid, ${file.lifecycle ?? 'active'})
           RETURNING id`)
       ).id

@@ -12,7 +12,6 @@ import regex
 from qdrant_client import models
 
 from .boost import parse_boost
-from .payload import project_payload
 from .schema import TEXT_FIELD
 from .schema import TEXT_STEM_FIELD
 from .scope import ScopeRead
@@ -97,10 +96,6 @@ def search_grouped(
         boost=parse_boost(boost),
         exact_terms=exact_terms,
     )
-
-
-def set_project_facts(scope: str, facts: Mapping[str, Any] | None, status: str) -> bool:
-    return get_store().set_scope_payload(scope, project_payload(facts, status))
 
 
 def term_frequencies(

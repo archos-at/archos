@@ -87,15 +87,15 @@ Which rules govern which text:
 |---|---|---|
 | Identifiers, files, folders, routes, env vars, tables, events, flags | English, no brand | This page |
 | What an agent reads: operation names, descriptions, schemas, refusals, MCP instructions, cards over the wire | English, one word per concept | The [agent-surface table](../glossary.md#agent-surface-and-standard-terms); `bff/agent-api/english-only.spec.ts` |
-| UI copy | German and English, through i18n | Domain terms in [`CONTEXT.md`](../../CONTEXT.md); German copy rules in [`packages/brand/README.md`](../../packages/brand/README.md), which keep "Agent" and "LLM" out of German public copy, not out of the English agent surface |
+| UI copy | German and English, through i18n | Domain terms in [`CONTEXT.md`](../../CONTEXT.md); German copy rules in [`packages/brand/README.md`](../../packages/brand/README.md), which keep "Agent" and "LLM" out of German public copy, not out of the English agent surface. English copy names every place in English ("My files", "Office library", "revision", "bin"); only a proper name of Austrian law or a standard (ÖNORM, Gebäudeklasse) stays German: `i18n/english-copy-german-words.spec.ts` |
 | Public release notes | Plain words for architects | `PUBLIC_JARGON` in `scripts/release_notes.py`; [`release-notes.md`](release-notes.md) |
 | Comments, docstrings, engineering docs | English; a German domain word appears with its code name | The `unslop` skill, and [House words](#house-words) below |
 
 ## No technology in a name
 
 A module, folder, workflow, task or test is named for what it does, never for
-the library or service that does it: `ingest/`, not `llamaindex/`;
-`ingest_workflow.py`, not `ingest_workflow.py`; `vector_store/`, not `qdrant/`.
+the library or service that does it: `catalog/`, not `llamaindex/`;
+`research_workflow.py`, not a file named after Hatchet; `vector_store/`, not `qdrant/`.
 The technology changes and the job does not, and a reader looking for the job
 should find it by its name. Exceptions: a vendor's own variable or config key
 (`HATCHET_CLIENT_TOKEN`), and infrastructure that deploys that product itself
@@ -284,7 +284,7 @@ brand-word renames are in ADR-0149's map, not here.
 | `agent-ask-*` operations, `agent_asks` | `catalog/consult.ts`, `catalog/index.ts` | `agent-request-*`; A2A calls the unit a Task | High |
 | door (`AgentDoor`, `doorOfPrincipal`, `agent-api/door/`) | `bff/agent-api/` | MCP server (`McpServer`, `agent-api/mcp/`); the audience is the OAuth audience (RFC 8707) | Medium |
 | wake (`lib/annotations/wake*.ts`) | annotations | agent session on the issue (Linear's word, ADR-0106); the flag stays `agent-thread-replies` (ADR-0149) | Medium |
-| acts, notices, ask (flag words) | WorkOS flags, constants | `agent-direct-edits`, `revision-suggestions`, `agent-requests` (ADR-0149) | Medium |
+| acts, notices, ask (flag words) | WorkOS flags, constants | `agent-direct-edits`, `agent-requests` (ADR-0149) | Medium |
 | lane (retrieval group, queue partition) | `norm_registry`, `claim.lane`, `PLATFORM_LANE` | collection (Qdrant) for retrieval; queue for the partition | Medium |
 | exposure (`exposure.config.ts`, `tests/fixtures/exposure.json`) | `bff/agent-api/` | visibility, the glossary's own gloss | Medium |
 | withheld (`withheld: { category, reason }`) | `exposure.config.ts` | `hidden: { category, reason }` | Medium |
@@ -313,6 +313,7 @@ CONTEXT.md), `room` (Liveblocks' word), `intake`, `inbox`, `skill`, `proposal`,
 | The name has one source | `tests/test_product_name_parity.py`; `sync.mjs --check` | |
 | No German stems in identifiers | `tests/test_english_names.py`, `english-names.spec.ts` | File names, routes and string tokens are review only |
 | English on the agent surface | `bff/agent-api/english-only.spec.ts` | |
+| No German word in English UI copy outside a proper name of law or a standard | `i18n/english-copy-german-words.spec.ts` | Whether a German name has no English one an office would recognise |
 | Operation names | `agent-reachability.spec.ts`, `backend-operations.spec.ts` | |
 | Event names | `PostHogEvent` and `ServerEvent` unions | Event shape and SDK-first are review only |
 | i18n keys present everywhere | `key-coverage.spec.ts` | Key shape is review only |

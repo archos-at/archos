@@ -33,9 +33,9 @@ export async function sweepCollectionPlacement(): Promise<PlacementSweepResult> 
     cursor = projectId
     result.checked += 1
     try {
-      const placed = await retryProjectPlacement(organizationId, projectId, 'sweep')
+      const placed = await retryProjectPlacement(organizationId, projectId)
       result.moved += placed.moved
-      result.pending += placed.failed.length + placed.pending
+      result.pending += placed.failed.length
     } catch (error) {
       result.failed += 1
       console.warn(`[placement] sweep could not place project ${projectId}:`, error)

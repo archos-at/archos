@@ -11,7 +11,6 @@ export const CARD_INTERACTIVITY: Record<AnswerCard['type'], CardInteractivity> =
   file_operation_proposal: 'interactive',
   operation_proposal: 'interactive',
   canvas_activity: 'live',
-  plan_check: 'live',
 
   calculation: 'presentational',
   formula: 'presentational',

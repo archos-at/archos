@@ -11,6 +11,7 @@ import { useComposerMetrics } from '@/features/layout/hooks/use-composer-metrics
 import { ComposerScrim } from '@/features/layout/components/ComposerScrim'
 import { selectThreadPhase } from '@/features/layout/lib/thread-phase'
 import { motion } from '@/components/motion'
+import { CHAT_COLUMN_FULL_HEIGHT } from '@/components/ui/thread-column'
 import { useChatStore } from '@/features/chat/store'
 import { useAnswerRevealStore } from '@/features/chat/stores/answer-reveal-store'
 import type { ChatMessage, Conversation } from '@/features/chat/types'
@@ -434,7 +435,7 @@ export default function StreamSocketPage() {
             for and the jump button and status dock sit above. In flow, below
             the thread, it measured a layout the product does not have, and
             everything placed from `--composer-h` floated mid-screen. */}
-        <div className="bg-background relative flex h-screen flex-col overflow-hidden [container-type:size]" style={columnVars}>
+        <div className={`bg-background relative flex h-screen flex-col overflow-hidden ${CHAT_COLUMN_FULL_HEIGHT}`} style={columnVars}>
           {ready && (
             <>
               <ChatArea isAuthenticated />

@@ -1,7 +1,7 @@
 export const knowledge = {
   title: 'Knowledge base',
   subtitle:
-    'The documents {productName} works from in this project: the shared OIB Richtlinien and the files uploaded to it.',
+    'The documents {productName} works from in this project: the shared OIB guidelines and the files uploaded to it.',
   summary: {
     documents: 'Documents',
     indexed: 'Indexed',
@@ -10,10 +10,10 @@ export const knowledge = {
     lastUpdated: 'Index last updated {date}',
   },
   corpus: {
-    title: 'Shared OIB Richtlinien',
+    title: 'Shared OIB guidelines',
     description:
       'The Austrian OIB guidelines every project shares. Documents marked "Indexed" are fully searchable by the assistant.',
-    empty: 'No Richtlinien documents were found. The initial processing may still be running.',
+    empty: 'No OIB guidelines were found. The initial processing may still be running.',
     notSynced: 'The knowledge base has not been built yet. Documents appear here once the first processing run finishes.',
     columns: {
       document: 'Document',
@@ -28,7 +28,7 @@ export const knowledge = {
   project: {
     title: 'Project documents',
     description:
-      'Files uploaded to this project. Once processing finishes they are searchable in this project’s chats alongside the shared Richtlinien.',
+      'Files uploaded to this project. Once processing finishes they are searchable in this project’s chats alongside the shared OIB guidelines.',
     empty: 'No project documents yet. Files you upload under “Documents” become part of the assistant’s knowledge.',
     goToFiles: 'Manage files',
   },
@@ -70,8 +70,9 @@ export const knowledge = {
     findSimilar: 'Check your projects',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
-    zoomFitted: 'Zoom {percent}%, fitted',
-    zoomReset: 'Zoom {percent}%, fit again',
+    zoomFitted: 'Zoom {percent}, fitted',
+    fitWord: 'Fit',
+    zoomReset: 'Zoom {percent}, fit again',
     fitPage: 'Fit whole page',
     controls: 'Document controls',
     previousPage: 'Previous page',
@@ -109,19 +110,19 @@ export const knowledge = {
     backToSource: 'Back to the passage',
     found: '{count, plural, one {Found in # project} other {Found in # projects}}',
     foundWithOfficeShelf:
-      '{count, plural, one {Found in # project and the Bürobibliothek} other {Found in # projects and the Bürobibliothek}}',
-    foundOnlyOfficeShelf: 'Found in the Bürobibliothek',
+      '{count, plural, one {Found in # project and the Office library} other {Found in # projects and the Office library}}',
+    foundOnlyOfficeShelf: 'Found in the Office library',
     loading: '{productName} is checking your projects…',
     emptyTitle: 'Not handled in your office yet',
     emptyBody:
-      'Checked this project, {count, plural, one {# other project} other {# other projects}} and the Bürobibliothek.',
+      'Checked this project, {count, plural, one {# other project} other {# other projects}} and the Office library.',
     failedTitle: 'That did not work just now',
     failedBody: 'Please try again in a moment.',
     heldTitle: 'This document is still being screened',
     heldBody: 'Once screening is done, {productName} can check your projects.',
     retry: 'Try again',
     groupCurrent: 'This project',
-    groupOfficeShelf: 'Bürobibliothek',
+    groupOfficeShelf: 'Office library',
     groupClosed: 'closed',
     datedOn: 'Dated {date}',
     page: 'p. {page}',

@@ -6,13 +6,10 @@ import sys
 import time
 from pathlib import Path
 
-from agent.knowledge import ingest_workflow
 from agent.knowledge.folder_cards import gate
 from agent.knowledge.folder_cards import queue
 from agent.knowledge.folder_cards import worker
 from agent.knowledge.folder_cards import workflow
-from agent_testing.orchestrator_engine_worker import ScriptedIngestor
-from agent_testing.orchestrator_engine_worker import decode
 
 SLOW_SECONDS = 6.0
 BACKOFF_FACTOR = 2.0
@@ -61,9 +58,9 @@ def main(directory: str) -> None:
 
     @contextlib.asynccontextmanager
     async def lifespan():
-        yield ScriptedIngestor(Path(directory) / "ingest-events.log")
+        yield None
 
-    ingest_workflow.serve(lifespan, decode, slots=1, also=workflow.workflows(), durable_slots=workflow.WORKER_SLOTS)
+    workflow.serve(lifespan)
 
 
 if __name__ == "__main__":

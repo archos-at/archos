@@ -91,15 +91,43 @@ The merge result updates `conversations` in the store. Server timestamps are nor
 ## Message repopulation (server → client)
 
 localStorage is a cache, not the source of truth: the storage manager evicts
-old sessions near the ~5 MB quota, and history is per-browser. When a past
-chat's local messages are missing, they are repopulated from the server:
+old sessions near the ~5 MB quota, and history is per-browser. The cache's job
+is to show a chat at once, and the server's list brings what this browser
+missed. So a chat is shown from the cache first and then reconciled with the
+server:
 
-- `selectConversation()` kicks off `hydrateConversationMessages()` when the
-  selected session has zero local messages, or is still marked as awaiting its
-  server messages (a follow-up sent before the history arrived is only the
-  tail of the thread).
-- `loadServerConversations()` does the same for the restored current session
-  on boot.
+- `selectConversation()` calls `hydrateConversationMessages()` on every open,
+  switch and reopen, including the restored chat that `useSessionUrl`
+  (`hooks/use-session-url.ts`) opens after a reload.
+- `loadServerConversations()` does the same for a restored current session
+  that has no local messages, or is still awaiting them.
+- `useCatchUpOnReturn()` (`features/chat/hooks/use-catch-up-on-return.ts`,
+  mounted by `MainLayout`) calls it for the open chat when the tab or app comes
+  back (`visibilitychange`, or `pageshow` from the back-forward cache) and when
+  the document beside the chat is opened again. It only catches up: a chat
+  with no local message is left to its opening, which would otherwise name it
+  loading on every return, and a shared chat to `useSharedThread`. It reads the
+  same chat at most once in 30 seconds.
+- A session with zero local messages, or still marked as awaiting its server
+  messages (a follow-up sent before the history arrived is only the tail of the
+  thread), is **repopulated**: the thread is named loading
+  (`pendingMessagesFor`) until the history lands.
+- A session with local messages is **caught up**: nothing is marked loading,
+  the copy stays on screen, and the server's messages are merged in. When the
+  server holds nothing newer the messages keep their reference and nothing
+  renders again; rows already shown keep their objects, so newer messages land
+  under the reader without moving them.
+- A catch-up is skipped while a turn runs in this tab for that chat
+  (`runningTurnIn`), since the stream is fresher than the server, and while the
+  chat's create is on its way (`isConversationOnServer`); the next open or
+  return catches up. If a turn starts while the fetch is on
+  its way, the server's messages from that turn's question on are left to its
+  stream (`askedBeforeTurn`, `features/chat/lib/remote-message-merge.ts`), so a
+  stored answer never stands in for the words still arriving. A catch-up that
+  brings an answer after the question a reload left open drops its resume
+  (`restoreSessionState`), so the turn is not replayed over its stored answer;
+  a colleague's message after it does not. A question still being sent
+  (`unsent`) is never resumed.
 - `hydrateConversationMessages()` fetches `GET /api/conversations/[id]/messages`,
   maps rows back to `ChatMessage` via
   `features/chat/lib/server-message-mapper.ts` (messageType from metadata,
@@ -144,6 +172,20 @@ refetched on demand.
   server, and one the server confirmed only after the listing started
   (`wasOnServerBefore`). The unscoped listing at start reconciles nothing: it
   does not name colleagues' project chats that a project listing brought.
+- A link to a chat (`?session=`) asks its side for it
+  (`loadServerConversations(projectId, place, id)`), and the ask is recorded
+  with its time (`linkAsks`). The page takes the chat as gone only when a
+  listing of that side that began after the ask does not name it (a listing
+  names at most `CONVERSATION_LIST_PAGE` chats), or when the side could not be
+  listed twice (`linkVerdict`, `features/chat/stores/server-sides.ts`): a
+  verdict for the page, not proof that the chat was deleted. A
+  listing already in flight that began before the ask is waited for and, if it
+  does not name the chat, followed by another: the chat may not have existed
+  when it began, as when „{productName} fragen“ creates the document's
+  conversation and opens it. Until then the page keeps the link and opens
+  nothing else. A choice the person makes meanwhile („Neuer Chat“, or another
+  chat) ends the wait (`updateSessionUrl` in `hooks/use-session-url.ts`), so
+  the newest chat is never reopened over it.
 - `updateConversationTitle()` mirrors renames to the server row
   (best-effort; the row may not exist until the first message append).
 

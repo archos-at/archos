@@ -169,11 +169,11 @@ export async function markAttachmentFiled(
   return done.length === 1
 }
 
-export async function forgetFiledBytes(partId: string, storageKey: string): Promise<void> {
+export async function forgetFiledBytes(partId: string, fileId: string): Promise<void> {
   await getDb()
     .update(inboundMailParts)
     .set({
-      storageKey: null,
+      fileId: null,
       filename: null,
       suggestion: null,
       erasureDeferredAt: null,
@@ -183,7 +183,7 @@ export async function forgetFiledBytes(partId: string, storageKey: string): Prom
       and(
         eq(inboundMailParts.id, partId),
         eq(inboundMailParts.state, 'filed'),
-        eq(inboundMailParts.storageKey, storageKey)
+        eq(inboundMailParts.fileId, fileId)
       )
     )
 }
@@ -226,7 +226,7 @@ export async function settleFiledMail(
       ...(erasureDeferred
         ? { erasureDeferredAt: now }
         : // A raw message still moving to its entry's original is the move's to forget (sweep 13).
-          { readStorageKey: null, ...(mail.originalMovePendingAt ? {} : { rawStorageKey: null }) }),
+          { readFileId: null, ...(mail.originalMovePendingAt ? {} : { rawFileId: null }) }),
       updatedAt: now,
     })
     .where(
@@ -244,12 +244,12 @@ export async function findMailKeys(
   mailId: string
 ): Promise<Pick<
   InboundMailRow,
-  'rawStorageKey' | 'readStorageKey' | 'originalMovePendingAt'
+  'rawFileId' | 'readFileId' | 'originalMovePendingAt'
 > | null> {
   const [row] = await getDb()
     .select({
-      rawStorageKey: inboundMails.rawStorageKey,
-      readStorageKey: inboundMails.readStorageKey,
+      rawFileId: inboundMails.rawFileId,
+      readFileId: inboundMails.readFileId,
       originalMovePendingAt: inboundMails.originalMovePendingAt,
     })
     .from(inboundMails)

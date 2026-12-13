@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    Escape on a plan now lays down one thing you can see with each press. Beside a chat it also works from the empty chat field without ever closing the plan, while with text in the field Escape stays with the field.

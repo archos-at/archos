@@ -1,4 +1,4 @@
-import type { PagePlace } from '@/features/knowledge/lib/page-place'
+import { placeShelf, type PagePlace } from '@/features/knowledge/lib/page-place'
 import type { StepDetailValue, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 
 export interface LookStepPlace {
@@ -35,7 +35,7 @@ export function lookStepPlace(step: StoredThinkingStep): LookStepPlace | null {
       document: {
         id: text(detail.document_id) ?? null,
         name,
-        shelf: detail.shelf === 'base' ? 'base' : 'stored',
+        shelf: placeShelf(text(detail.shelf)),
       },
       page,
       frame: imageIndex === null ? 'page' : 'image',

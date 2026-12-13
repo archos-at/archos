@@ -14,6 +14,11 @@ const PLACEMENT_CLASSES: Record<Exclude<CardPlacement, 'docked'>, string> = {
   detached: 'relative origin-top',
 }
 
+/** The one ✕ of a card or its sheet, in its top right corner on every surface. */
+export const CARD_CLOSE = 'absolute top-1.5 right-2 z-10 size-8 pointer-coarse:size-11'
+/** What stands under that ✕ keeps clear of it: the card's 16px inset plus this reaches past its 40px (52px on touch). */
+export const CARD_CLOSE_CLEARANCE = 'pr-7 pointer-coarse:pr-10'
+
 const HAIRLINE_CLASSES: Partial<Record<CardPlacement, string>> = {
   right: 'top-[calc(0.875rem+var(--card-shift,0px))] -left-4 h-px w-4',
   left: 'top-[calc(0.875rem+var(--card-shift,0px))] -right-4 h-px w-4',

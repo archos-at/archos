@@ -8,9 +8,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { callOperation } from '@/lib/agent-api/dispatch'
 import { findOperation } from '@/lib/agent-api/catalog'
 
-vi.mock('@/lib/documents/document-dispatch', () => ({
+vi.mock('@/lib/documents/shelf-upload', () => ({
   uploadDocument: vi.fn(),
 }))
+vi.mock('@/lib/base-knowledge/office/norm-intake', () => ({ uploadToOfficeShelf: vi.fn() }))
 vi.mock('@/lib/conversations/restricted-egress', () => ({ requireMayFileFrom: vi.fn(async () => undefined) }))
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn(async () => undefined) }))
 vi.mock('@/lib/documents/shelf-authz', async (original) => ({
@@ -19,7 +20,7 @@ vi.mock('@/lib/documents/shelf-authz', async (original) => ({
 }))
 vi.mock('@/lib/documents/shelf-collection', () => ({ shelfCollectionName: vi.fn(async () => 'proj_proj-1') }))
 
-import { uploadDocument } from '@/lib/documents/document-dispatch'
+import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { ConversationConfinedError } from '@/lib/api/errors'
 import { requireMayFileFrom } from '@/lib/conversations/restricted-egress'
 import { requireResourceAccess } from '@/lib/sharing/access'
@@ -41,7 +42,7 @@ const BATCH = '2f6c3b1e-0d3a-4d2e-9a53-6d1f9d6c2b11'
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(uploadDocument).mockResolvedValue({ documentId: 'd1', jobId: null, status: 'uploaded', filename: 'Plan.pdf' })
+  vi.mocked(uploadDocument).mockResolvedValue({ documentId: 'd1', status: 'uploaded', filename: 'Plan.pdf' })
 })
 
 describe('document-upload', () => {
@@ -72,7 +73,7 @@ describe('document-upload', () => {
       originConversationId: null,
     })
     expect(input?.file.name).toBe('Plan.pdf')
-    expect(await input?.file.text()).toBe('%PDF fake')
+    expect(input?.file instanceof File && (await input.file.text())).toBe('%PDF fake')
   })
 
   it('files from a conversation only where the filing guard lets it, before anything is stored (ADR-0193)', async () => {

@@ -32,7 +32,6 @@ function materialize(values: Omit<NewDocumentVersion, 'versionNumber'>): Documen
   return {
     id: `ver_${rows.length + 1}`,
     versionNumber: rows.filter((row) => row.documentId === values.documentId).length + 1,
-    storageBucket: null,
     contentType: null,
     fileSize: null,
     contentHash: null,
@@ -109,19 +108,11 @@ vi.mock('./reviewers', () => ({
   resolveReviewers: vi.fn().mockResolvedValue({ reviewers: ['user_anna'], selfReview: false }),
 }))
 vi.mock('./version-content', () => ({
-  BACKEND_PURGE_TIMEOUT_MS: 10_000,
   readVersionTextForTask: vi.fn().mockResolvedValue(''),
   renderVersionBytes: vi.fn(),
   writeVersionContent: vi.fn(),
 }))
-vi.mock('./document-dispatch', () => ({
-  dispatchDocument: vi.fn(),
-  AgentAuthoredDocumentNotIndexableError: class extends Error {},
-}))
-vi.mock('./collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn().mockResolvedValue(true),
-}))
+vi.mock('../files/declaration', () => ({ declareDocuments: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn().mockResolvedValue(new Map()) }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
@@ -151,8 +142,7 @@ const upload = (fileSize: number) =>
   createDocumentVersion(session, {
     document,
     op: 'upload',
-    storageKey: 'org/org_1/project/proj_1/doc/doc_1/plan.pdf',
-    storageBucket: 'grid-org-1',
+    fileId: `file-${fileSize}`,
     contentType: 'application/pdf',
     fileSize,
     contentHash: `sha256:${fileSize}`,
@@ -179,7 +169,7 @@ describe('a re-upload, against a repository that holds the index', () => {
 
     const [previous] = rows
     expect(previous.state).toBe('superseded')
-    expect(previous.storageKey).toBe('org/org_1/project/proj_1/doc/doc_1/plan.pdf')
+    expect(previous.fileId).toBe('file-1000')
     expect(previous.fileSize).toBe(1_000)
   })
 

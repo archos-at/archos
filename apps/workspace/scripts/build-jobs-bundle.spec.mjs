@@ -59,7 +59,7 @@ describe('the bff-jobs slice bundle', () => {
     })
     expect(probe.status, probe.stderr).toBe(0)
     const result = JSON.parse(probe.stdout.trim().split('\n').at(-1))
-    expect(result.exports).toEqual(expect.arrayContaining(['initSliceHost', 'startJobWorker', 'shutdownSliceHost', 'rederiveBuildingClasses', 'frameCameraLessViews']))
+    expect(result.exports).toEqual(expect.arrayContaining(['initSliceHost', 'startJobWorker', 'shutdownSliceHost', 'rederiveBuildingClasses', 'frameCameraLessViews', 'narrowAnnotations']))
     expect(result.lazy.length).toBeGreaterThan(0)
     expect(result.failed).toEqual([])
   }, 120_000)
