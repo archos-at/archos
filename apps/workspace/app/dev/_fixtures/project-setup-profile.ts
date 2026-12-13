@@ -146,7 +146,22 @@ export const PROFILE_NOT_ENTITLED: IntakeView = { ...PROFILE_REVIEW, applicableL
 
 export const PROFILE_READONLY: IntakeView = { ...PROFILE_REVIEW, canDecide: false, canComplete: false }
 
+export const PROFILE_LAW_NAMES: IntakeView = {
+  ...PROFILE_REVIEW,
+  applicableLaw: {
+    ...LAW_VIENNA,
+    uses: [
+      ...LAW_VIENNA.uses.slice(0, 2),
+      { workId: 'work:oib-begriffsbestimmungen', editionId: 'edition:oib-begriffsbestimmungen-2025', role: 'binding', qualifier: null, title: 'Begriffsbestimmungen', designation: null, editionLabel: 'Ausgabe September 2025', applicability: null, sourceUrl: OIB_PAGE },
+      { workId: 'work:oib-zitierte-normen', editionId: 'edition:oib-zitierte-normen-2025', role: 'guidance', qualifier: null, title: 'Zitierte Normen und sonstige technische Regelwerke', designation: null, editionLabel: 'Ausgabe September 2025', applicability: null, sourceUrl: OIB_PAGE },
+      { workId: 'work:eu-cpr', editionId: 'edition:eu-cpr-305-2011', role: 'binding', qualifier: null, title: 'Bauproduktenverordnung', designation: 'Verordnung (EU) Nr. 305/2011', editionLabel: 'Verordnung (EU) Nr. 305/2011', applicability: null, sourceUrl: null },
+      { workId: 'work:eu-epbd', editionId: 'edition:eu-epbd-2024', role: 'binding', qualifier: null, title: 'Richtlinie über die Gesamtenergieeffizienz von Gebäuden', designation: 'Richtlinie (EU) 2024/1275', editionLabel: 'Richtlinie (EU) 2024/1275', applicability: null, sourceUrl: null },
+    ],
+  },
+}
+
 export const PROFILE_STEP_FIXTURES = {
+  lawNames: PROFILE_LAW_NAMES,
   review: PROFILE_REVIEW,
   confirmed: PROFILE_CONFIRMED,
   highRise: PROFILE_HIGH_RISE,
