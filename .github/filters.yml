@@ -65,6 +65,8 @@ backend:
   - '.github/workflows/ci.yml'
   - '.github/actions/setup-python-env/**'
   - '.github/actions/setup-task/**'
+  # tests/test_js_lockfiles.py holds every project's bun.lock to its patches.
+  - '**/bun.lock'
   # Read as source by this tier's tests (scripts/check_ci_filter_reads.py --fix writes it):
   - 'apps/files/openapi.json'
   - 'apps/files/service/src/observe/meters.rs'
