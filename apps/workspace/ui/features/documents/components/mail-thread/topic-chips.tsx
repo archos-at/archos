@@ -131,7 +131,7 @@ export function TopicChips({ projectId, topics, target, canEdit, onChanged, clie
               data-testid="topic-chip-remove"
               data-attr="topic-chip-remove"
             >
-              <X aria-hidden />
+              <X className="size-3" aria-hidden />
             </button>
           )}
         </Chip>
