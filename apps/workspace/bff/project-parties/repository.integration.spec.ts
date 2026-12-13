@@ -98,7 +98,7 @@ describe.skipIf(!url)('project parties against Postgres', () => {
     await repo.insertPartyRole(ORG, USER, 'Aufzug')
     await repo.insertParty(ORG, projectId, USER, { name: 'ZS Planung', roleKey: null, roleId: used.id })
     const labels = (await repo.loadPartyRows(ORG, projectId)).roles.map((role) => role.label)
-    expect(labels.slice(0, 2).sort()).toEqual(['Akustik', 'Zivilschutz'])
+    expect(labels.slice(0, 3).sort()).toEqual(['Akustik', 'Lichtplanung', 'Zivilschutz'])
     expect(labels.indexOf('Aufzug')).toBeGreaterThan(labels.indexOf('Zivilschutz'))
   })
 

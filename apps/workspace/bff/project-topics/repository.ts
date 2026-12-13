@@ -164,7 +164,6 @@ export interface ThreadTopicLinks {
   entries: Map<string, ProjectTopicRow[]>
 }
 
-/** The topics a thread is under, oldest link first, and the topics each of its mails is under by itself. */
 export async function findThreadTopicLinks(organizationId: string, threadId: string, entryIds: readonly string[]): Promise<ThreadTopicLinks> {
   const db = getDb()
   return withTenant({ organizationId }, async () => {

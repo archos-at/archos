@@ -196,7 +196,6 @@ export interface MailThreadEntryView {
   receivedAt: string
   firstVersion: { id: string; number: number } | null
   party: PartyLabelView | null
-  /** The topics this mail is under by itself, beside its thread's. */
   topics: TopicLabelView[]
   original: { scanStatus: 'pending' | 'clean' | 'infected' | 'failed' } | null
   attachments: MailThreadAttachmentView[]
@@ -225,7 +224,6 @@ export interface MailThreadView extends MailThreadSummaryView {
   counterpart: PartyLabelView | null
   /** „Statik – 14.10.2026 – Träger DG“: counterpart, day of the first mail, the thread's matter; derived, never stored. */
   partyName: string | null
-  /** The topics the whole thread is under, oldest first; its later mails belong to them too. */
   topics: TopicLabelView[]
   canEditTopics: boolean
   participantDomains: string[]
