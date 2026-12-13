@@ -1646,6 +1646,42 @@
    "withheld": null,
    "reason": null
   },
+  "project-topic-agreement-confirm": {
+   "kind": "catalog",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "platform": false,
+   "withheld": {
+    "category": "evidence",
+    "reason": "a person confirms what was agreed after reading the mail; the agreed state counts as a record of the project, so no agent confirms it"
+   },
+   "reason": null
+  },
+  "project-topic-agreement-propose": {
+   "kind": "catalog",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "project-topic-agreement-revoke": {
+   "kind": "catalog",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "platform": false,
+   "withheld": {
+    "category": "evidence",
+    "reason": "withdrawing an agreed state is the project lead’s decision on the record; no agent takes it"
+   },
+   "reason": null
+  },
   "project-topic-create": {
    "kind": "catalog",
    "domain": "mail",
@@ -1687,6 +1723,16 @@
    "reason": null
   },
   "project-topic-mail-remove": {
+   "kind": "catalog",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "project-topic-mail-text-get": {
    "kind": "catalog",
    "domain": "mail",
    "sensitivity": null,
