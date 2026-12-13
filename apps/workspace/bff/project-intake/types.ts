@@ -220,6 +220,26 @@ export const locationRegisterViewSchema = z.object({
 })
 export type LocationRegisterView = z.infer<typeof locationRegisterViewSchema>
 
+export const PROCEDURE_DATE_STATES = ['open', 'suggested', 'confirmed', 'unknown'] as const
+
+export const procedureDateViewSchema = z
+  .object({
+    key,
+    value: z.string().max(20).nullable(),
+    state: z.enum(PROCEDURE_DATE_STATES),
+  })
+  .strict()
+export type ProcedureDateView = z.infer<typeof procedureDateViewSchema>
+
+export const procedureViewSchema = z
+  .object({
+    filedOn: procedureDateViewSchema,
+    decidedOn: procedureDateViewSchema,
+    worksStartedOn: procedureDateViewSchema,
+  })
+  .strict()
+export type ProcedureView = z.infer<typeof procedureViewSchema>
+
 export const intakeViewSchema = z.object({
   projectId: z.guid(),
   status: z.enum(INTAKE_STATUSES),
@@ -246,6 +266,7 @@ export const intakeViewSchema = z.object({
   canDecide: z.boolean(),
   canComplete: z.boolean(),
   applicableLaw: projectLawSchema.optional(),
+  procedure: procedureViewSchema.optional(),
   locationRegister: locationRegisterViewSchema.optional(),
   setupPublished: z.boolean().optional(),
   readingProgress: z.object({
@@ -276,6 +297,7 @@ export const intakeDecisionSchema = z.discriminatedUnion('action', [
   z.object({ key, action: z.literal('dismiss'), alternativeIndex: alternativeIndex.optional() }).strict(),
   z.object({ key, action: z.literal('answer'), value: ProjectPrimitiveValueSchema }).strict(),
   z.object({ key, action: z.literal('unknown') }).strict(),
+  z.object({ key, action: z.literal('clear') }).strict(),
 ])
 export type IntakeDecision = z.infer<typeof intakeDecisionSchema>
 
