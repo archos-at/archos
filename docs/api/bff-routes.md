@@ -742,7 +742,7 @@ Source: `apps/workspace/app/api/projects/[id]/inbound-mails/`, `…/inbound-mail
 
 ### The project's parties (KAN-34)
 
-Who the office mails with on a project, each in one role, and which sender belongs to which party ([`inbound-mail.md`](../user-guides/inbound-mail.md#wer-ist-das), schema: [project parties](../database/schema.md#project-parties-migration-0323)). Writing takes `project:documents:write` (any-of `project:edit`), as filing mail does, and is refused in a closed project. Not behind the `inbound-mail` entitlement: the parties are the project's.
+Who the office mails with on a project, each in one role, and which sender belongs to which party ([`inbound-mail.md`](../user-guides/inbound-mail.md#wer-ist-das), schema: [project parties](../database/schema.md#project-parties-migration-0324)). Writing takes `project:documents:write` (any-of `project:edit`), as filing mail does, and is refused in a closed project. Not behind the `inbound-mail` entitlement: the parties are the project's.
 
 | Method | Path | Auth | Description | Request Body | Response |
 |--------|------|------|-------------|-------------|----------|
@@ -757,7 +757,7 @@ Source: `apps/workspace/app/api/projects/[id]/parties/`, `…/party-addresses/`,
 
 ### The project's topics (KAN-34)
 
-The matters a project's mail is sorted under, set by people ([`inbound-mail.md`](../user-guides/inbound-mail.md#themen), schema: [project topics](../database/schema.md#project-topics-migration-0324)). Behind the office's `inbound-mail` entitlement (404 off it), as the mail threads are. Reading takes `project:view`; writing `project:documents:write` (any-of `project:edit`), as filing mail does. A thread or a mail is reached only when its thread is readable to the caller (404 otherwise).
+The matters a project's mail is sorted under, set by people ([`inbound-mail.md`](../user-guides/inbound-mail.md#themen), schema: [project topics](../database/schema.md#project-topics-migration-0325)). Behind the office's `inbound-mail` entitlement (404 off it), as the mail threads are. Reading takes `project:view`; writing `project:documents:write` (any-of `project:edit`), as filing mail does. A thread or a mail is reached only when its thread is readable to the caller (404 otherwise).
 
 | Method | Path | Auth | Description | Request Body | Response |
 |--------|------|------|-------------|-------------|----------|

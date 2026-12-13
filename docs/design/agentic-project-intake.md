@@ -50,7 +50,7 @@ Quality of life, because a minute is the target:
 create dialog ─▶ POST /api/projects  { name, setup: 'piloti', description?, location?, closing? }
                     │ project row + project_intakes row (status: waiting)
                     ▼
-/app/projects/{id}/setup ─▶ existing folder upload ─▶ ingest ─▶ settleUploadBatches
+setup sheet (?setup) ─▶ existing folder upload ─▶ ingest ─▶ settleUploadBatches
                     │ batch completed, project has an intake
                     ▼  BFF job `project_intake_read` as the uploader
 startIntakeRun ─▶ submitBackgroundRun ─▶ research worker, agent type `project_intake`
@@ -67,7 +67,8 @@ startIntakeRun ─▶ submitBackgroundRun ─▶ research worker, agent type `pr
 profile: assumptions (agent_suggested) with evidence; alternatives on assumption or fact
 project_intakes: status, documents read, dismissed, counts, job
                     ▼
-/app/projects/{id}/setup: Widersprüche · Rückfragen · Prüfen · Ablage · Ableitungen · Abschließen
+setup sheet over the project (?setup=<step>): Widersprüche · Rückfragen · Prüfen · Ablage · Ableitungen · Abschließen
+  step      ─▶ PUT /api/projects/{id}/intake/step ─▶ project_intakes.setup_step (reopening lands there)
   decisions ─▶ POST /api/projects/{id}/intake/decisions ─▶ patchProjectProfile
   Bauwerke  ─▶ POST /api/projects/{id}/intake/buildings ─▶ patchProjectProfile
   Ablage    ─▶ the project's open filing suggestions, applied or dismissed through /api/proposals
@@ -182,7 +183,11 @@ An adversarial review against the code (2026-10-14) changed the first draft:
 9. **One score.** A decided suggestion posts the existing `piloti-decision`
    score on the run's trace, with `kind = intake_suggestion`.
 10. **English in code, German in copy.** Statuses `waiting | reading | ready |
-    failed | completed`, route `/app/projects/[id]/setup`.
+    failed | completed`. The setup is a sheet over the project, opened by
+    `?setup=<step>` on any project page (KAN-82); `/app/projects/[id]/setup`
+    redirects there. The step the project was left on is kept in
+    `project_intakes.setup_step` (migration 0323) and sent as the view's
+    `setupStep`.
 11. **The answer is the wizard's control.** Answering a Rückfrage renders the
     wizard's own question field for that key and writes through the profile's
     one door; `apps/workspace/AGENTS.md`'s "one editor" rule is amended to say so.
@@ -200,6 +205,13 @@ a pure function. The agent's `intake_needs` returns its result.
    key, scoped per Bauwerk as the wizard scopes it (`key@bldgN`). The Bundesland
    is asked unless another country was chosen (`excludes_any` on `A2_country`):
    a reading finds „Bundesland: Wien“ long before any document names Austria.
+   The procedure's dates (ADR-0171) are asked per procedure, not per Bauwerk:
+   `filed_on@p1`, `decided_on@p1` and `works_started_on@p1`, from
+   `PROCEDURE_DATE_QUESTIONS` (`lib/project-profile/intake-stages/project-basis.ts`). Their
+   value is a calendar day `YYYY-MM-DD`, or the word ADR-0171 names (`pending`
+   for the decision, `not_started` for the works); anything else is refused as
+   vocabulary, from the reading and from a patch alike. Setup step 1 asks them
+   (the „Stand“), so they never reach the Rückfragen' „Weitere Angaben“.
 2. Minus what is confirmed, and minus keys a person marked unknown. A key with
    only a suggestion stays, as `state: 'suggested'`, so the agent can corroborate
    it or find a contradiction. A confirmed Gebäudeklasse input stays too, as
@@ -292,7 +304,7 @@ more than one Bauwerk. The card's operations are `planBuildingOperation`
 
 | Operation | Writes |
 |---|---|
-| `add` | `building_name@bldgN` as a confirmed fact with `person` evidence. N is one above the highest number among the profile's Bauwerke and the intake's `dismissed` keys, so an id is never handed out twice while a dismissal still names it. A Bauwerk the profile describes only by default (no key carries its id) gets its name written in the same patch: `answersFromProfile` lists a Bauwerk only through a key, and the first key of a second one would otherwise drop the first |
+| `add` | `building_name@bldgN` as a confirmed fact with `person` evidence. N is one above the highest number among the profile's Bauwerke and the intake's `dismissed` keys, so an id is never handed out twice while a dismissal still names it. A Bauwerk the profile describes only by default (no key carries its id) gets its name written in the same patch: `answersFromProfile` lists a Bauwerk only through a key, and the first key of a second one would otherwise drop the first. A profile from before Bauwerke kept its Bestand block without an id (`existing_year_built`, `heritage_protection`, `structural_intervention`, `major_renovation`), which `answersFromProfile` reads onto the only Bauwerk; the first `add` moves those entries onto `…@bldg1` with their provenance, drops the bare keys, and writes the `construction_status` and `existing_measures` the reading derived from them, because with two Bauwerke the reading no longer guesses which one they describe |
 | `rename` | that fact, replaced |
 | `remove` | a `remove` for every fact and assumption whose key carries the id, and the id's entries out of `unknowns`. Refused for the last Bauwerk (`last-building`). `patchProjectProfile` drops the removed Bauwerk's document-role bindings in the same transaction, as a wizard save does |
 
@@ -365,7 +377,7 @@ All zod lives in `apps/workspace/bff/project-intake/types.ts` (no
 |---|---|---|---|
 | `GET /api/projects/[id]/intake` | — | `IntakeView`: status, counts, needs, suggestions grouped by the wizard's modules (each with evidence and alternatives), contradictions, derivations, closing intent | `project:view` |
 | `POST /api/projects/[id]/intake` | `{ scope: 'new' \| 'all' }` | start a reading now (`all` forgets `documents_read`) | profile write (`project:memory:write` or `project:edit`) |
-| `POST /api/projects/[id]/intake/decisions` | `{ decisions: [{ key, action: 'confirm' \| 'dismiss' \| 'answer' \| 'unknown', value?, alternativeIndex? }] }`, 1..60 | confirm writes the suggestion (or the chosen alternative) as a fact with its evidence; answer writes the person's value as a fact with `person` evidence; dismiss removes the suggestion and remembers it; unknown records the key as „nicht bekannt" | profile write |
+| `POST /api/projects/[id]/intake/decisions` | `{ decisions: [{ key, action: 'confirm' \| 'dismiss' \| 'answer' \| 'unknown' \| 'clear', value?, alternativeIndex? }] }`, 1..60 | confirm writes the suggestion (or the chosen alternative) as a fact with its evidence; answer writes the person's value as a fact with `person` evidence; dismiss removes the suggestion and remembers it; unknown records the key as „nicht bekannt"; clear takes back the person's fact and „nicht bekannt" for the key and keeps a suggestion (step 1's „Stand“ uses it when a later stage is taken back, and before „Weiß ich nicht“ on a day given earlier) | profile write |
 | `POST /api/projects/[id]/intake/buildings` | `{ operation: { action: 'add', name? } \| { action: 'rename', buildingId, name } \| { action: 'remove', buildingId } }` | one building operation, answered with `{ buildingId, intake }` (see „Bauwerke" below); 409 `last-building` for the last one, 404 for a building the profile does not describe | profile write |
 | `POST /api/projects/[id]/intake/complete` | — | finish the review; for a closing intent, `setProjectStatus(closed)` with its outcome and period | `project:manage` when closing, else profile write |
 
@@ -402,7 +414,8 @@ envelope, `withTenant`. Discriminated on `op`, each branch strict, each with
 
 A stale `jobId` answers 409 `stale-reading`. The BFF decides what a value
 becomes: a token outside the question's vocabulary is refused; a key no wizard
-question writes, in the scope that question is asked in, or on a Bauwerk the
+question writes, in the scope that question is asked in (the project, a
+procedure `@pN`, a Bauwerk `@bldgN`, a zone), or on a Bauwerk the
 profile does not describe, is refused (`unknown-key`; `questionForKey` in
 `needs.ts`), while a key whose question is not asked yet is taken, so the
 Wohnungen found before the Nutzungen that open them are kept and a batch has no
@@ -437,7 +450,7 @@ the quote states the value, as ADR-0096 does.
 | 3 BFF service and routes | `lib/project-intake/{repository,service,run,client}.ts`, the four routes, outcome fallback, settle hook and BFF job, inbox type, `submitBackgroundRun` in `lib/jobs/service.ts` |
 | 4 Worker hosting | `apps/agent-host/src/agent_host/registry.py`, `apps/agent-host/src/agent_host/jobs/runner.py` |
 | 5 The agent | `packages/agent/src/agent/agents/intake/`, `pyproject.toml` entry point, `configs/config_oib_openrouter.yml`, `project_context.TOOL_CONTEXT_REQUIREMENTS` |
-| 6 Create flow and UI | `lib/projects/service.ts`, `app/api/projects/route.ts`, `projects/actions.ts`, `create-project-form.tsx`, `app/app/(shell)/projects/[id]/setup/`, `features/project-intake/`, `/dev/project-setup`, i18n |
+| 6 Create flow and UI | `lib/projects/service.ts`, `app/api/projects/route.ts`, `projects/actions.ts`, `create-project-form.tsx`, `app/app/(shell)/projects/[id]/setup/` (a redirect to the sheet), `features/project-intake/` (`components/setup-sheet.tsx`, mounted by the project layout), `/dev/project-setup`, i18n |
 | 7 Docs | ADR-0111, this doc, `where-is-what.md`, `CONTEXT.md`, `langfuse.md`, `python-endpoints.md`, `apps/workspace/AGENTS.md` |
 
 ## Ablage: the files into documented folders

@@ -9,7 +9,7 @@ import { decodeDocumentListCursor, encodeDocumentListCursor } from '@/lib/docume
 import { managesProject, requireInboundMailEnabled } from '@/lib/inbound-mail/access'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { loadPartyBook, partyLabelView } from '@/lib/project-parties/party-book'
-import { counterpartOfThread, partyOfSender, threadPartyName, type PartyBook, type ThreadMail } from '@/lib/project-parties/resolve'
+import { counterpartOfThread, lendsParty, partyOfSender, threadPartyName, type PartyBook, type ThreadMail } from '@/lib/project-parties/resolve'
 import { findThreadTopicLinks } from '@/lib/project-topics/repository'
 import type { TopicLabelView } from '@/lib/project-topics/project-topics-wire'
 import { followView } from './follows'
@@ -73,7 +73,7 @@ export function attachmentViews(attachments: readonly EntryAttachment[], hiddenF
 
 const writerOf = (entry: EntryRow['entry']): string | null => entry.authorAddress ?? entry.senderAddress
 
-export const partyWriterOf = (entry: EntryRow['entry']): string | null => (entry.senderTrust === 'external_unverified' ? null : writerOf(entry))
+export const partyWriterOf = (entry: EntryRow['entry']): string | null => (lendsParty(entry.senderTrust) ? writerOf(entry) : null)
 
 function threadMailOf({ entry }: EntryRow): ThreadMail {
   return {

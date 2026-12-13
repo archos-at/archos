@@ -63,8 +63,8 @@ All schemas are in `apps/workspace/bff/db/schema/` and barrel-exported from `ind
 | `bff-job-queue.ts` | `bff_job_queue` — the record of each BFF job (migration 0104, ADR-0079, ADR-0150). `bff_job_lane_turns`, the claim queue's lane order, has no reader on this tree since ADR-0150 and stays for now: production's running release is from before the move and claims through it ([below](#bff_job_queue-migration-0104-adr-0079-each-bff-jobs-record-adr-0150)) |
 | `inbound-mail.ts` | `inbound_mail_addresses`, `inbound_mails`, `inbound_mail_parts`, `inbound_mail_decisions` — project mail held until a person files it (migration 0196, ADR-0137) |
 | `mail-thread.ts` | `mail_threads`, `mail_thread_entries`, `mail_thread_entry_attachments`, `mail_thread_message_ids`, `mail_thread_follows` — the E-Mail-Verläufe (migration 0196, ADR-0137) |
-| `project-parties.ts` | `party_roles`, `project_parties`, `project_party_addresses` — who the office mails with on a project, in which role, and which sender is whose ([below](#project-parties-migration-0323)) |
-| `project-topics.ts` | `project_topics`, `mail_thread_topics`, `mail_entry_topics` — the matters a project's mail is about, and which thread or mail is under which ([below](#project-topics-migration-0324)) |
+| `project-parties.ts` | `party_roles`, `project_parties`, `project_party_addresses` — who the office mails with on a project, in which role, and which sender is whose ([below](#project-parties-migration-0324)) |
+| `project-topics.ts` | `project_topics`, `mail_thread_topics`, `mail_entry_topics` — the matters a project's mail is about, and which thread or mail is under which ([below](#project-topics-migration-0325)) |
 | `mail-imports.ts` | `mail_imports` — the Outlook archive import ([`mail-import.md`](../architecture/mail-import.md); its Verlauf counts below) |
 
 Two things drizzle's schema builder cannot declare live only in the migration
@@ -149,7 +149,7 @@ The down migration drops the table and its rows.
 
 ---
 
-## Project parties (migration 0323)
+## Project parties (migration 0324)
 
 Who the office mails with on a project (Parteien), each in one role, and the
 rules that say which sender belongs to which party (KAN-34;
@@ -201,7 +201,7 @@ Never deleted from the app.
 Unique `(organization_id, project_id, kind, value)`: one sender, one party.
 Index on `party_id`. The down migration drops the three tables and their rows.
 
-## Project topics (migration 0324)
+## Project topics (migration 0325)
 
 The matters a project's mail is about (Themen), each something that can be
 agreed, and which mail thread or single mail people put under which (KAN-34;

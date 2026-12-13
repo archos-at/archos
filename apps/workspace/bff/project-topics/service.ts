@@ -8,7 +8,7 @@ import type { ProjectTopicRow } from '@/lib/db/schema/project-topics'
 import { requireInboundMailEnabled } from '@/lib/inbound-mail/access'
 import { findVisibleThread } from '@/lib/mail-thread/repository'
 import { loadPartyBook, partyLabelView } from '@/lib/project-parties/party-book'
-import { partyOfSender } from '@/lib/project-parties/resolve'
+import { lendsParty, partyOfSender } from '@/lib/project-parties/resolve'
 import type {
   ProjectTopicCreateBody,
   ProjectTopicMergeBody,
@@ -239,7 +239,7 @@ export async function unlinkTopicEntry(session: AuthorizedSession, projectId: st
 
 function mailView(row: TopicMailRow, book: Awaited<ReturnType<typeof loadPartyBook>>): TopicMailView {
   const writer = row.authorAddress ?? row.senderAddress
-  const resolved = partyOfSender(row.senderTrust === 'external_unverified' ? null : writer, book)
+  const resolved = partyOfSender(lendsParty(row.senderTrust) ? writer : null, book)
   return {
     entryId: row.entryId,
     threadId: row.threadId,

@@ -1156,9 +1156,9 @@ describe('rows, weights and the phone', () => {
         return stringAttribute(element, 'className') === 'text-balance text-section text-foreground' && parent !== undefined && childShapes(parent).includes('title')
       }),
     ).toBe(true)
-    const address = moduleOf('InboundMailAddressBlock')
-    expect(classRunsOf(address).filter((tokens) => hasRun(tokens, ['font-mono', 'text-[13px]', 'leading-5', 'font-normal'])).length).toBe(2)
-    expect(classRunsOf(address).some((tokens) => hasRun(tokens, ['font-mono', 'text-sm']))).toBe(false)
+    const addressRuns = [moduleOf('InboundMailAddressBlock'), moduleOf('AddressValue', 'ui/features/inbound-mail/')].flatMap(classRunsOf)
+    expect(addressRuns.filter((tokens) => hasRun(tokens, ['font-mono', 'text-[13px]', 'leading-5', 'font-normal'])).length).toBe(2)
+    expect(addressRuns.some((tokens) => hasRun(tokens, ['font-mono', 'text-sm']))).toBe(false)
   })
 
   it('a field is white with the 3:1 field border, never a desk well', () => {
