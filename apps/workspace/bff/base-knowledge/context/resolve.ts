@@ -156,6 +156,7 @@ function contextUse(
     connectsBy,
     labels,
     corpusFiles: [...(edition?.corpusFiles ?? [])],
+    title: nameOf(work.title),
     designation: work.designation ? nameOf(work.designation) : null,
     editionLabel: edition?.label ? nameOf(edition.label) : null,
     issuer: work.issuer ? nameOf(work.issuer).slice(0, MAX_ISSUER_CHARS) : null,

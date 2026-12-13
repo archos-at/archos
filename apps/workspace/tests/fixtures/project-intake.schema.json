@@ -3088,6 +3088,9 @@
                       }
                     ]
                   },
+                  "title": {
+                    "type": "string"
+                  },
                   "designation": {
                     "type": [
                       "string",
@@ -3165,6 +3168,7 @@
                   "editionId",
                   "role",
                   "qualifier",
+                  "title",
                   "designation",
                   "editionLabel",
                   "applicability",
