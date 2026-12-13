@@ -66,10 +66,20 @@ describe.skipIf(!url)('project parties against Postgres', () => {
   })
 
   it('writes a new party with its rule or not at all', async () => {
-    const taken = await repo.insertPartyWithAddress(ORG, projectId, USER, { name: 'Neu GmbH', roleKey: 'contractor', roleId: null }, { kind: 'address', value: 't.keller@ib-keller.example' })
+    const taken = await repo.insertPartyWithAddress(ORG, projectId, USER, { name: 'Neu GmbH', role: { roleKey: 'contractor', roleId: null } }, { kind: 'address', value: 't.keller@ib-keller.example' })
     expect(taken).toBe('address-taken')
     expect((await repo.loadPartyRows(ORG, projectId)).parties.map((row) => row.name)).not.toContain('Neu GmbH')
-    expect(await repo.insertPartyWithAddress(ORG, projectId, USER, { name: 'ib keller', roleKey: 'structural', roleId: null }, { kind: 'address', value: 'x@neu.example' })).toBe('name-taken')
+    expect(await repo.insertPartyWithAddress(ORG, projectId, USER, { name: 'ib keller', role: { roleKey: 'structural', roleId: null } }, { kind: 'address', value: 'x@neu.example' })).toBe('name-taken')
+  })
+
+  it('adds a role named on the spot with its party, and leaves none behind when the party is refused', async () => {
+    const refused = await repo.insertPartyWithAddress(ORG, projectId, USER, { name: 'IB KELLER', role: { roleLabel: 'Akustik' } }, { kind: 'address', value: 'a@akustik.example' })
+    expect(refused).toBe('name-taken')
+    expect((await repo.loadPartyRows(ORG, projectId)).roles.map((role) => role.label)).not.toContain('Akustik')
+    const written = await repo.insertPartyWithAddress(ORG, projectId, USER, { name: 'Akustik Berger', role: { roleLabel: 'Akustik' } }, { kind: 'address', value: 'a@akustik.example' })
+    expect(written).toMatchObject({ party: { name: 'Akustik Berger', roleKey: null } })
+    const rows = await repo.loadPartyRows(ORG, projectId)
+    expect(rows.roles.find((role) => role.label === 'Akustik')?.id).toBe((written as { party: { roleId: string } }).party.roleId)
   })
 
   it('refuses a party with two roles or none, and a rule not lowered', async () => {
@@ -81,6 +91,15 @@ describe.skipIf(!url)('project parties against Postgres', () => {
     await expect(
       repo.insertPartyAddress(ORG, projectId, USER, { partyId: licht!.id, kind: 'domain', value: 'Licht-Raum.example' }),
     ).rejects.toThrow()
+  })
+
+  it('lists the office roles this project uses first, beside parties with a default role', async () => {
+    const used = await repo.insertPartyRole(ORG, USER, 'Zivilschutz')
+    await repo.insertPartyRole(ORG, USER, 'Aufzug')
+    await repo.insertParty(ORG, projectId, USER, { name: 'ZS Planung', roleKey: null, roleId: used.id })
+    const labels = (await repo.loadPartyRows(ORG, projectId)).roles.map((role) => role.label)
+    expect(labels.slice(0, 2).sort()).toEqual(['Akustik', 'Zivilschutz'])
+    expect(labels.indexOf('Aufzug')).toBeGreaterThan(labels.indexOf('Zivilschutz'))
   })
 
   it('removes a rule, and the rules go with their party and the parties with the project', async () => {
@@ -95,6 +114,6 @@ describe.skipIf(!url)('project parties against Postgres', () => {
     await inTenant(() => db.execute(sql`DELETE FROM projects WHERE id = ${projectId}::uuid`))
     const left = await repo.loadPartyRows(ORG, projectId)
     expect(left.parties).toHaveLength(0)
-    expect(left.roles.map((role) => role.label)).toEqual(['Lichtplanung'])
+    expect(left.roles.map((role) => role.label).sort()).toEqual(['Akustik', 'Aufzug', 'Lichtplanung', 'Zivilschutz'])
   })
 })

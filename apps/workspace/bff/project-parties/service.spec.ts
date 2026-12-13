@@ -32,7 +32,10 @@ vi.mock('./repository', () => ({
   }),
   insertPartyWithAddress: vi.fn(async (_org: string, projectId: string, _user: string, values: Record<string, unknown>, rule: Record<string, unknown>) => {
     if (state.raceOnAddress) return 'address-taken'
-    const party = { id: `party-${state.parties.length + 1}`, projectId, ...values }
+    const { role, ...rest } = values as { role: Record<string, unknown> }
+    const columns = 'roleLabel' in role ? { roleKey: null, roleId: 'role-licht' } : role
+    if ('roleLabel' in role) state.roles.push({ id: 'role-licht', label: role.roleLabel as string })
+    const party = { id: `party-${state.parties.length + 1}`, projectId, ...rest, ...columns }
     state.parties.push(party)
     const added = { id: `rule-${state.rules.length + 1}`, partyId: party.id, ...rule }
     state.rules.push(added)
@@ -91,7 +94,7 @@ describe('addPartyAddress („Wer ist das?“)', () => {
       'org-1',
       PROJECT,
       'user-1',
-      { name: 'Licht & Raum', roleKey: null, roleId: 'role-licht' },
+      { name: 'Licht & Raum', role: { roleLabel: 'Lichtplanung' } },
       { kind: 'address', value: 'l@licht-raum.example' },
     )
     expect(result.party).toMatchObject({ name: 'Licht & Raum', role: { id: 'role-licht', label: 'Lichtplanung' } })

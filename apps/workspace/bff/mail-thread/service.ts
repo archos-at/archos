@@ -71,16 +71,18 @@ export function attachmentViews(attachments: readonly EntryAttachment[], hiddenF
 
 const writerOf = (entry: EntryRow['entry']): string | null => entry.authorAddress ?? entry.senderAddress
 
+export const partyWriterOf = (entry: EntryRow['entry']): string | null => (entry.senderTrust === 'external_unverified' ? null : writerOf(entry))
+
 function threadMailOf({ entry }: EntryRow): ThreadMail {
   return {
-    senderAddress: writerOf(entry),
+    senderAddress: partyWriterOf(entry),
     recipients: entry.participants.filter((participant) => participant.role === 'to' || participant.role === 'cc').map((participant) => participant.address),
     sentAt: new Date(entry.sentAt),
   }
 }
 
 function entryPartyOf(entry: EntryRow['entry'], book: PartyBook): MailThreadEntryView['party'] {
-  const resolved = partyOfSender(writerOf(entry), book)
+  const resolved = partyOfSender(partyWriterOf(entry), book)
   return resolved.kind === 'party' ? partyLabelView(resolved.party) : null
 }
 

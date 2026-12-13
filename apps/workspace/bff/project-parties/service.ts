@@ -28,6 +28,7 @@ import {
   loadPartyRows,
   updateParty,
   type PartyRows,
+  type NewPartyRole,
   type RoleColumns,
 } from './repository'
 import { normalizedAddress, ruleDomainOf } from './resolve'
@@ -191,7 +192,8 @@ async function addPartyWithRule(
   request?: Request,
 ): Promise<ProjectPartyAddressRow> {
   refuseTakenName(rows, party.name)
-  const written = await insertPartyWithAddress(session.organizationId, projectId, session.userId, { name: party.name, ...(await roleColumns(session, party.role)) }, { kind, value })
+  const role: NewPartyRole = 'label' in party.role ? { roleLabel: party.role.label } : await roleColumns(session, party.role)
+  const written = await insertPartyWithAddress(session.organizationId, projectId, session.userId, { name: party.name, role }, { kind, value })
   if (written === 'name-taken') throw nameTaken()
   if (written === 'address-taken') throw addressTaken()
   await audit(session, projectId, 'project.party.added', { partyId: written.party.id }, request)
