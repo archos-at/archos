@@ -235,6 +235,7 @@ export function buildIntakeView(input: IntakeViewInput): IntakeView {
     procedure: procedureView(input.profile),
     locationRegister: locationRegisterFor({ profile, location: row.location ?? null, mode: row.mode, needs, records: input.records }),
     setupPublished: !setupUnpublished(profile, input.records),
+    ...(row.setupStep ? { setupStep: row.setupStep } : {}),
     readingProgress: readingProgressOf(input),
   }
 }

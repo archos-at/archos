@@ -27,6 +27,7 @@ const row = {
   documentsRead: [{ documentId: '0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c', contentHash: 'sha256:a' }],
   dismissed: [],
   readingFiles: [],
+  setupStep: null,
   counts: null,
   summary: 'Gelesen.',
   startedAt: new Date(NOW),
