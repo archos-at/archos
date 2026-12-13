@@ -399,7 +399,7 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
       houseKey: houseNumber,
       placeKeys: ['hollabrunn'],
     })
-    await importFixture('2027-05-01', undefined, [entry('28', 'wald-28'), entry('280', 'wald-280')])
+    await importFixture('2027-05-01', undefined, [...commonStreet(60), entry('28', 'wald-28'), entry('280', 'wald-280')])
     for (const typed of ['Waldweg 28/2 Hollabrunn', 'Waldweg 28/2, 2020 Hollabrunn', 'Waldweg Hollabrunn 28/2, 2020 Hollabrunn']) {
       const found = await search.searchSites(session, typed, now)
       expect(found.suggestions[0], typed).toMatchObject({ kind: 'address', site: { label: 'Waldweg Hollabrunn 28/2, 2020 Hollabrunn', unit: '/2' } })

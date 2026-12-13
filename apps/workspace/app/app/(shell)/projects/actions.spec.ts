@@ -154,7 +154,7 @@ describe('createProject (server action)', () => {
   })
 
   describe('a register address picked in the dialog', () => {
-    const picked = { name: 'Seestadt', setup: 'piloti', address: 'Hauptplatz 1, 8700 Leoben', addressId: 'at-bev:5103401' }
+    const picked = { name: 'Seestadt', setup: 'agent', address: 'Hauptplatz 1, 8700 Leoben', addressId: 'at-bev:5103401' }
 
     it('is set on the new project by its id, after the project exists, and the typed line goes in too', async () => {
       await expect(createProject({}, form(picked))).rejects.toThrow('NEXT_REDIRECT /app/projects/p1/setup')
