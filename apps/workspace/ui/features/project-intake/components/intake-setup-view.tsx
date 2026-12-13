@@ -55,6 +55,7 @@ export interface IntakeSetupViewProps {
   children?: ReactNode
   participantsClient?: ParticipantsClient
   onStepShown?: (step: SetupStepId) => void
+  heldStep?: SetupStepId
   onLeave?: () => void
 }
 
@@ -118,11 +119,14 @@ export function setupStepSummaries(view: IntakeView, tShell: Translator): SetupS
   ]
 }
 
-function useSetupStep(view: IntakeView): [SetupStepId, (next: SetupStepId) => void] {
+function useSetupStep(
+  view: IntakeView,
+  heldStep: SetupStepId | undefined
+): [SetupStepId, (next: SetupStepId) => void] {
   const searchParams = useSearchParams()
   const fromUrl = searchParams?.get(SETUP_STEP_PARAM)
-  const [fallback] = useState<SetupStepId>(() => resumeSetupStep(view))
-  const step = isSetupStepId(fromUrl) ? fromUrl : fallback
+  const [resumed] = useState<SetupStepId>(() => resumeSetupStep(view))
+  const step = isSetupStepId(fromUrl) ? fromUrl : (heldStep ?? resumed)
   const go = (next: SetupStepId): void => {
     if (next === step) return
     const url = new URL(window.location.href)
@@ -151,13 +155,14 @@ export function IntakeSetupView({
   children,
   participantsClient,
   onStepShown,
+  heldStep,
   onLeave,
 }: IntakeSetupViewProps): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
   const t = useTranslations(projectIntakeCopy)
   const finished = view.status === 'completed'
   const dropping = canUpload && !finished
-  const [step, go] = useSetupStep(view)
+  const [step, go] = useSetupStep(view, heldStep)
   const { isDragging, isUnsupportedDrag, dragHandlers } = useFileDragDrop({
     onDrop: onFiles,
     disabled: !dropping || step === 'filing',
