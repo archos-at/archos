@@ -1,0 +1,11 @@
+---
+# area: general
+# date: 2026-12-11
+fixes:
+  - >
+    On a touch screen, beside a document on a tablet or on a phone narrower than 352 pixels, „Aufwand“ moves into the paperclip's menu, so the controls fit on one line.
+    That menu now also opens while ARCHOS answers: the ways to attach say why they are off, and „Aufwand“ works.
+  - >
+    A dictation with a mouse in a narrow chat shows a pulsing red dot, and a slightly wider chat keeps its controls on one line while you dictate.
+  - >
+    With a keyboard, one Escape closes the „Aufwand“ slider: it opens with the focus on the slider, not on its help.

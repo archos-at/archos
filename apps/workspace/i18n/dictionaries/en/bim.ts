@@ -8,7 +8,7 @@ export const bim = {
     revisions: 'Revisions',
     complianceNeedsProject: 'Available inside a project',
     complianceNeedsProjectDescription:
-      'Requirements are checked against Gebäudeklasse and Hauptnutzung, and both live in the project brief. Open this model inside a project to see the Prüfbuch. Structure, quantities and revisions are fully available here.',
+      'Requirements are checked against Gebäudeklasse and main use, and both live in the project brief. Open this model inside a project to see the requirement check. Structure, quantities and revisions are fully available here.',
   },
   loadFailed: {
     title: 'Models could not be loaded',
@@ -145,12 +145,12 @@ export const bim = {
   compliance: {
     title: 'Requirement check',
     description:
-      'Runs the OIB rule catalogue against the values the model publishes. Orientation, not a Nachweis: nothing here reads geometry, so escape-route lengths, guardrail heights and fire-compartment sizes are not checked at all.',
+      'Runs the OIB rule catalogue against the values the model publishes. Orientation, not a formal proof of compliance: nothing here reads geometry, so escape-route lengths, guardrail heights and fire-compartment sizes are not checked at all.',
     failed: 'The requirement check could not be run.',
     truncatedModel:
       'This model is too large to check in full — the catalogue saw only part of it. Every count below is a count over that part, not over the building.',
     disclaimer:
-      'An orienting check — no legal advice and no Nachweis. “Not decidable” means the model does not publish the value, not that the building fails.',
+      'An orienting check — no legal advice and no formal proof of compliance. “Not decidable” means the model does not publish the value, not that the building fails.',
     counts: '{passed} met · {failed} not met · {undecidable} not decidable',
     notApplicable: 'Not applicable',
     noElements: 'No affected elements in this model.',
@@ -328,22 +328,15 @@ export const bim = {
     failed: 'The link could not be copied',
   },
   stage: {
-    dialogLabel: 'Model {name}',
-    fileActions: 'File actions',
-    close: 'Close',
     home: 'Fit the whole model',
     back: 'Undo the last change',
     views: 'View',
     advanced: 'Details & checks',
-    models: 'Models',
-    levels: 'Storeys',
-    allLevels: 'All storeys',
     highlightCapped:
       'A link can carry {shown} of the {total} highlighted elements. The rest are in the model but not marked here.',
     otherModel:
       'This link names “{wanted}”, which is not in this project. Showing “{opened}” instead.',
     showEverything: 'Show all elements again',
-    elevation: '{value} m',
     notReady: 'The model is still being read. This usually takes a few moments.',
     elementsFailed:
       'The element list could not be loaded, so nothing in the model can be selected or filtered. Nothing about the building caused this.',
@@ -352,11 +345,6 @@ export const bim = {
     loading: 'Loading model…',
     building: 'Putting the building together…',
     ready: 'The model is on screen',
-    tool: {
-      fit: 'Fit',
-      more: 'More',
-    },
-    more: 'More tools',
     sheet: {
       expand: 'Show details',
       collapse: 'Hide details',
@@ -370,10 +358,6 @@ export const bim = {
         description:
           'The model was not fully loaded and nothing was saved on this device. You can load it again at any time, ideally with better reception.',
       },
-    },
-    rail: {
-      show: 'Show panel',
-      hide: 'Hide panel',
     },
     selection: {
       close: 'Close',
@@ -456,14 +440,10 @@ export const bim = {
       '{productName} is still reading this model. The building appears here as soon as that finishes.',
     extractionFailed:
       'This model could not be read. The file itself is unchanged and can still be downloaded.',
-    noModel: 'No model has been read from this file.',
     loadFailed:
       'The models for this project are temporarily unavailable. That does NOT mean this file has no model.',
     sourceFailed:
-      'The 3D preview could not be loaded. The model itself is read — structure, elements and quantities are available in the model workspace.',
-    noWebGpu:
-      'The 3D view needs WebGPU, which this browser does not provide. Everything read from the model — structure, elements, properties and quantities — is available in the model workspace.',
-    open: 'Open in model workspace',
+      'The 3D preview could not be loaded. The model itself is read — open it, and its structure, elements and quantities are in Details.',
   },
   card: {
     load: {
@@ -484,7 +464,21 @@ export const bim = {
   },
   modelPicker: {
     failed: 'The models for this project could not be loaded.',
-    openAria: 'Open {name} in the model workspace',
+    openAria: 'Open the model {name}',
+  },
+  view: {
+    tools: 'Measure, section and annotate',
+    place: 'View of the model',
+    measure: 'Measure',
+    section: 'Section',
+    annotate: 'Annotation',
+    properties: 'Properties',
+  },
+  details: {
+    structure: 'Structure',
+    tables: 'Tables',
+    check: 'Check model',
+    bcf: 'BCF',
   },
   marks: {
     title: 'Annotations',

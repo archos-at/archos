@@ -27,7 +27,8 @@ import {
   type UpdateAnnotationRequest,
 } from '@/lib/annotations/types'
 import { documentDisplayName } from '@/lib/documents/display-name'
-import { streamPdfOf } from '@/lib/documents/document-delivery'
+import { isPagePicture } from '@/lib/documents/preview-types'
+import { streamPagesOf } from '@/lib/documents/document-delivery'
 import { holderOf, raiserOf } from '@/lib/drawing-reviews/holder'
 import {
   findReview,
@@ -90,7 +91,7 @@ async function viewOf(guest: GuestContext, annotationId: string) {
 export function guestSession(guest: GuestContext): GuestSessionView {
   return {
     guest: { id: guest.guestId, name: guest.name, label: guest.label },
-    document: { id: guest.document.id, name: documentDisplayName(guest.document) },
+    document: { id: guest.document.id, name: documentDisplayName(guest.document), picture: isPagePicture(guest.document.contentType) },
     reviewOpen: guest.review.closedAt === null,
     expiresAt: guest.link.expiresAt.toISOString(),
   }
@@ -130,7 +131,7 @@ export async function raiseGuestItem(guest: GuestContext, input: CreateAnnotatio
         y: input.y,
         w: input.w ?? null,
         h: input.h ?? null,
-        kind: input.kind,
+        kind: input.kind ?? 'defect',
         body: input.body,
         basis: null,
         assigneeUserId: officeReviewerOf(guest.review),
@@ -276,5 +277,5 @@ export async function visitAsGuest(guest: GuestContext): Promise<{ previousVisit
 }
 
 export function guestFile(guest: GuestContext): Promise<Response> {
-  return streamPdfOf(guest.document, async () => undefined)
+  return streamPagesOf(guest.document, async () => undefined)
 }

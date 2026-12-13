@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from agent.common import credit_retry
+from agent.common import model_reach
 from agent.common import provider_limiter
 from agent.common import rate_limit_errors
 from agent.common import residency
@@ -64,11 +65,6 @@ VISION_REASONING = {"effort": "low"}
 
 def vision_reasoning_body(base_url: object) -> dict[str, Any]:
     return {"reasoning": dict(VISION_REASONING)} if targets_openrouter(base_url) else {}
-
-
-def vision_extra_body(client: object) -> dict[str, Any]:
-    reasoning = vision_reasoning_body(getattr(client, "base_url", None))
-    return {"extra_body": reasoning} if reasoning else {}
 
 
 @dataclass(frozen=True)
@@ -288,7 +284,7 @@ class _PinningTransport(httpx.BaseTransport):
     def __init__(self, policy: DataPolicy, cls: str | None = None, inner: httpx.BaseTransport | None = None) -> None:
         self._policy = policy
         self._cls = cls
-        self._inner = inner or httpx.HTTPTransport()
+        self._inner = inner or model_reach.ReachTransport()
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         residency.check_current_organization()
@@ -334,7 +330,7 @@ class _AsyncPinningTransport(httpx.AsyncBaseTransport):
     ) -> None:
         self._policy = policy
         self._cls = cls
-        self._inner = inner or httpx.AsyncHTTPTransport()
+        self._inner = inner or model_reach.AsyncReachTransport()
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         await residency.acheck_current_organization()

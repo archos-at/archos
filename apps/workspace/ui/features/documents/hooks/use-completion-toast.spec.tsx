@@ -23,8 +23,8 @@ describe('useCompletionToast', () => {
     const { rerender } = renderHook(({ files }) => useCompletionToast(files, SHELF), {
       initialProps: { files: [file('a', 'processing'), file('b', 'processing'), file('c', 'processing')] },
     })
-    rerender({ files: [file('a', 'ready'), file('b', 'processing'), file('c', 'processing')] })
-    rerender({ files: [file('a', 'ready'), file('b', 'ready'), file('c', 'ready')] })
+    rerender({ files: [file('a', 'completed'), file('b', 'processing'), file('c', 'processing')] })
+    rerender({ files: [file('a', 'completed'), file('b', 'completed'), file('c', 'completed')] })
 
     const calls = vi.mocked(toast.success).mock.calls as unknown as [string, { id: string }][]
     expect(calls[0]?.[0]).toBe('a.pdf is ready')

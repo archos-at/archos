@@ -87,6 +87,7 @@ export async function renderProgram(load: () => Promise<Record<string, unknown>>
       .filter((v): v is pulumi.Output<unknown> => pulumi.Output.isInstance(v))
       .map((output) => new Promise((resolve) => output.apply(resolve))),
   );
+  await (pulumi.runtime as unknown as { waitForRPCs(): Promise<void> }).waitForRPCs();
 }
 
 /** A Job named for the content it runs (migrations, backfills) keeps one path as that content changes. */

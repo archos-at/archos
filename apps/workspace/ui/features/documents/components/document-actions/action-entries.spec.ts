@@ -133,11 +133,17 @@ describe('documentActionEntries', () => {
 
   it('offers a re-read of an indexed document a person uploaded', () => {
     expect(ids({ ...DOCUMENT, status: 'completed' })).toContain('reingest')
-    expect(ids({ ...DOCUMENT, status: 'ready', authoredBy: 'user' })).toContain('reingest')
+    expect(ids({ ...DOCUMENT, status: 'completed', authoredBy: 'user' })).toContain('reingest')
     expect(reingestOffer({ status: 'completed' })).toBe('reread')
     expect(reingestOffer({ status: 'failed' })).toBe('retry')
     expect(reingestOffer({ status: 'processing' })).toBe('retry')
     expect(ids({ ...DOCUMENT, status: 'completed' }, { canManage: false })).not.toContain('reingest')
+  })
+
+  it('offers no retry of a failure the service said would fail the same way, as the preview does not', () => {
+    expect(reingestOffer({ status: 'failed', retryable: false })).toBeNull()
+    expect(ids({ ...DOCUMENT, status: 'failed', retryable: false })).not.toContain('reingest')
+    expect(reingestOffer({ status: 'failed', retryable: true })).toBe('retry')
   })
 
   it('keeps agent-authored documents to their own rules', () => {

@@ -45,6 +45,49 @@ describe('AgentResponse', () => {
       expect(screen.queryByRole('button', { name: 'Copy answer' })).not.toBeInTheDocument()
     })
 
+    test('the foot takes the answer’s own white under one hairline, never a grey band', () => {
+      render(<AgentResponse content="Answer" />)
+
+      const footer = screen.getByTestId('answer-footer')
+      const shell = footer.closest('article')?.firstElementChild
+      expect(footer.className).toContain('border-t')
+      expect(footer.className).not.toMatch(/\bbg-/)
+      expect(shell?.className).toContain('bg-card')
+      expect(shell?.className).not.toMatch(/bg-input-background|bg-muted/)
+    })
+
+    test('beside a plan the actions wrap inside the chat column instead of running under the plan, the vote keeps its divider and every press keeps 44px on touch', () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ feedback: [] }) })
+      )
+      try {
+        render(
+          <AgentResponse
+            content="Answer"
+            messageId="m-narrow"
+            conversationId="conv-1"
+            answerConfidence="high"
+            timestamp={new Date('2026-07-17T10:30:00')}
+          />
+        )
+        const row = screen.getByTestId('answer-footer-actions')
+        expect(row).toHaveClass('flex-wrap', 'max-w-full')
+        expect(within(row).getByTestId('answer-actions')).toHaveClass('flex-wrap')
+
+        const vote = within(row).getByTestId('answer-footer-vote')
+        expect(vote).toHaveClass('flex-wrap')
+        expect(vote.firstElementChild).toHaveAttribute('aria-hidden', 'true')
+        expect(within(vote).getByRole('button', { name: 'Mark this answer as not helpful' })).toBeInTheDocument()
+
+        const presses = within(row).getAllByRole('button')
+        expect(presses.length).toBeGreaterThanOrEqual(4)
+        for (const press of presses) expect(press.className).toMatch(/pointer-coarse:(?:size|h)-11/)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
     test('the drawer holds one thing at a time: the down-vote swaps out the open details', async () => {
       const user = userEvent.setup()
       vi.stubGlobal(

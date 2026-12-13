@@ -189,7 +189,7 @@ def test_each_role_serves_what_its_deployment_is_there_for(route_sets):
 
     assert {("WS", plugin.CHAT_SOCKET_PATH), ("GET", CHAT_OCCUPANCY_PATH)} <= chat
     assert {
-        ("POST", "/v1/ingest"),
+        ("POST", "/v1/documents/learned"),
         ("POST", "/v1/jobs/async/submit"),
         ("GET", "/v1/jobs/async/job/{job_id}/stream"),
         ("POST", "/v1/maintenance/housekeeping/ghost-jobs"),
@@ -198,7 +198,8 @@ def test_each_role_serves_what_its_deployment_is_there_for(route_sets):
         ("POST", "/v1/maintenance/housekeeping/base-corpus"),
     } <= api
     assert not any(path == "/debug" for _, path in api | chat)
-    assert not any(path.startswith(("/v1/jobs", "/v1/ingest", "/v1/oib", "/v1/admin/oib")) for _, path in chat)
+    api_only = ("/v1/jobs", "/v1/documents/learned", "/v1/oib", "/v1/admin/oib")
+    assert not any(path.startswith(api_only) for _, path in chat)
     assert not any(path in (plugin.CHAT_SOCKET_PATH, CHAT_OCCUPANCY_PATH, "/generate") for _, path in api)
 
 
@@ -300,7 +301,7 @@ def test_a_web_role_is_read_from_role_env(raw):
 
 
 @pytest.mark.parametrize(
-    "env", [{}, {ROLE_ENV: ""}, {ROLE_ENV: "web"}, {ROLE_ENV: "worker"}, {ROLE_ENV: "ingest-worker"}]
+    "env", [{}, {ROLE_ENV: ""}, {ROLE_ENV: "web"}, {ROLE_ENV: "worker"}, {ROLE_ENV: "folder-cards-worker"}]
 )
 def test_a_missing_or_unknown_web_role_stops_the_process_and_says_which_variable(env):
     with pytest.raises(ValueError, match="PROCESS_ROLE"):

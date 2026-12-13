@@ -73,8 +73,7 @@ export async function insertPublishedVersion(
       .update(documents)
       .set({
         publishedVersionId: version.id,
-        storageKey: version.storageKey,
-        storageBucket: version.storageBucket,
+        fileId: version.fileId,
         contentType: version.contentType,
         fileSize: version.fileSize,
         contentHash: version.contentHash,

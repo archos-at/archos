@@ -63,6 +63,20 @@ $$;
 
 SELECT 'CREATE DATABASE langfuse OWNER langfuse_app' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'langfuse')\gexec
 
+-- The file service (apps/files) owns a database of its own as a role of its
+-- own: its migrations need DDL, and that credential has no business reaching
+-- `app`. Kubernetes: the `files` managed role and Database in
+-- deploy/pulumi/src/data/postgres.ts.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'files') THEN
+    CREATE ROLE files LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'files_dev';  -- pragma: allowlist secret (compose dev default)
+  END IF;
+END
+$$;
+
+SELECT 'CREATE DATABASE files OWNER files' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'files')\gexec
+
 -- =============================================================================
 -- Row-level-security roles (ADR-0041)
 -- =============================================================================

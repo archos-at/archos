@@ -7,11 +7,9 @@ vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn(),
 }))
 
-vi.mock('@/lib/documents/document-storage-keys', () => ({
-  findDocumentStorageKey: vi.fn(),
-  findDocumentStorageKeyById: vi.fn(),
-  findDocumentImageStorageKey: vi.fn(),
-  findDocumentImageStorageKeyById: vi.fn(),
+vi.mock('@/lib/documents/repository', () => ({
+  findStoredFilesByCollectionAndFilename: vi.fn(async () => []),
+  findReadableStoredFileById: vi.fn(async () => null),
 }))
 
 vi.mock('@/lib/drawing-calibrations/page-read', () => ({ activeCalibrationsOfPage: vi.fn() }))
@@ -33,12 +31,7 @@ import { admitPersonalShelf } from '@/lib/conversations/personal-shelf-use'
 import { withTenant } from '@/lib/db/tenant-context'
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
 import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
-import { ConflictError } from '@/lib/api/errors'
-import {
-  findDocumentImageStorageKey,
-  findDocumentStorageKey,
-  findDocumentStorageKeyById,
-} from '@/lib/documents/document-storage-keys'
+import { findReadableStoredFileById, findStoredFilesByCollectionAndFilename } from '@/lib/documents/repository'
 import { REQUEST_CONTEXT_HEADER_NAMES, buildRequestContextEnvelope } from '@/lib/request-context'
 import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER, decisionOf, signDecision } from '@/lib/conversation-context/wire'
@@ -90,11 +83,13 @@ function decided(
   return { [TURN_DECISION_HEADER]: header, [TURN_DECISION_SIGNATURE_HEADER]: signature }
 }
 
-const STORED = { id: '11111111-1111-4111-8111-111111111111', storageKey: 'org/o1/project/p1/doc/d1/plan.png', storageBucket: null, contentType: 'image/png', versionId: null }
+const STORED = { id: '11111111-1111-4111-8111-111111111111', fileId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', contentType: 'image/png', versionId: null }
 
 describe('GET /api/internal/document-file', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([])
+    vi.mocked(findReadableStoredFileById).mockResolvedValue(null)
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
     vi.stubEnv('APP_ENV', 'development')
   })
@@ -102,7 +97,7 @@ describe('GET /api/internal/document-file', () => {
   it('rejects when the token is missing or wrong', async () => {
     expect((await GET(request('?collection=proj_1&filename=plan.png', null))).status).toBe(403)
     expect((await GET(request('?collection=proj_1&filename=plan.png', 'wrong'))).status).toBe(403)
-    expect(findDocumentStorageKey).not.toHaveBeenCalled()
+    expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
   })
 
   it('fails closed when the token is unconfigured', async () => {
@@ -115,91 +110,77 @@ describe('GET /api/internal/document-file', () => {
     expect((await GET(request('?collection=proj_1'))).status).toBe(400)
     expect((await GET(request('?collection=&filename=plan.png'))).status).toBe(400)
     expect((await GET(request(`?documentId=${STORED.id}`))).status).toBe(400)
-    expect(findDocumentStorageKey).not.toHaveBeenCalled()
-    expect(findDocumentStorageKeyById).not.toHaveBeenCalled()
+    expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
+    expect(findReadableStoredFileById).not.toHaveBeenCalled()
   })
 
   describe('by document id', () => {
-    const DRAFT = { ...STORED, id: '33333333-3333-4333-8333-333333333333', storageKey: 'org/o1/project/p1/doc/entwurf/Plan.pdf' }
-    const SUBMISSION = { ...STORED, id: '44444444-4444-4444-8444-444444444444', storageKey: 'org/o1/project/p1/doc/einreichung/Plan.pdf' }
+    const DRAFT = { ...STORED, id: '33333333-3333-4333-8333-333333333333', fileId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' }
+    const SUBMISSION = { ...STORED, id: '44444444-4444-4444-8444-444444444444', fileId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' }
 
-    it('answers the key of the document the id names, of two same-named ones in different folders', async () => {
-      vi.mocked(findDocumentStorageKeyById).mockImplementation(async (_collection, id) =>
+    it('answers the file of the document the id names, of two same-named ones in different folders', async () => {
+      vi.mocked(findReadableStoredFileById).mockImplementation(async (id) =>
         [DRAFT, SUBMISSION].find((row) => row.id === id) ?? null
       )
 
       const draft = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}`))
       const submission = await GET(request(`?collection=proj_1&documentId=${SUBMISSION.id}`))
 
-      expect(await draft.json()).toMatchObject({ documentId: DRAFT.id, storageKey: 'org/o1/project/p1/doc/entwurf/Plan.pdf' })
-      expect(await submission.json()).toMatchObject({ documentId: SUBMISSION.id, storageKey: 'org/o1/project/p1/doc/einreichung/Plan.pdf' })
-      expect(vi.mocked(findDocumentStorageKeyById).mock.calls[0]).toEqual(['proj_1', DRAFT.id, undefined])
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
+      expect(await draft.json()).toEqual({ documentId: DRAFT.id, fileId: DRAFT.fileId, contentType: 'image/png', versionId: null })
+      expect(await submission.json()).toMatchObject({ documentId: SUBMISSION.id, fileId: SUBMISSION.fileId })
+      expect(vi.mocked(findReadableStoredFileById).mock.calls[0]).toEqual([DRAFT.id, 'proj_1', undefined])
+      expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
 
     it('prefers the id when the caller also sends the name', async () => {
-      vi.mocked(findDocumentStorageKeyById).mockResolvedValue(DRAFT)
+      vi.mocked(findReadableStoredFileById).mockResolvedValue(DRAFT)
       const res = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}&filename=Plan.pdf&organizationId=org_1`))
       expect(res.status).toBe(200)
-      expect(vi.mocked(findDocumentStorageKeyById).mock.calls[0]).toEqual(['proj_1', DRAFT.id, 'org_1'])
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
+      expect(vi.mocked(findReadableStoredFileById).mock.calls[0]).toEqual([DRAFT.id, 'proj_1', 'org_1'])
+      expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
 
     it('400s an id that is not one, rather than falling back to the name', async () => {
       expect((await GET(request('?collection=proj_1&documentId=Plan.pdf&filename=Plan.pdf'))).status).toBe(400)
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
-      expect(findDocumentStorageKeyById).not.toHaveBeenCalled()
+      expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
+      expect(findReadableStoredFileById).not.toHaveBeenCalled()
     })
 
     it('404s an id with no readable row in that collection', async () => {
-      vi.mocked(findDocumentStorageKeyById).mockResolvedValue(null)
+      vi.mocked(findReadableStoredFileById).mockResolvedValue(null)
       expect((await GET(request(`?collection=proj_1&documentId=${DRAFT.id}`))).status).toBe(404)
     })
   })
 
   it('answers 409 ambiguous_name when the name alone names more than one document, instead of the newest', async () => {
-    vi.mocked(findDocumentStorageKey).mockRejectedValue(
-      new ConflictError('More than one document in this collection has this name', { reason: 'ambiguous_name' })
-    )
+    vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([
+      STORED,
+      { ...STORED, id: '55555555-5555-4555-8555-555555555555', fileId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' },
+    ])
     const res = await GET(request('?collection=proj_1&filename=Plan.pdf'))
     expect(res.status).toBe(409)
     expect(await res.json()).toMatchObject({ code: 'CONFLICT', details: { reason: 'ambiguous_name' } })
   })
 
   it('404s when the document index has no row for the pair', async () => {
-    vi.mocked(findDocumentStorageKey).mockResolvedValue(null)
+    vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([])
     const res = await GET(request())
     expect(res.status).toBe(404)
-    expect(vi.mocked(findDocumentStorageKey).mock.calls[0]).toEqual(['proj_1', 'plan.png', undefined])
+    expect(vi.mocked(findStoredFilesByCollectionAndFilename).mock.calls[0]).toEqual(['proj_1', 'plan.png', undefined])
   })
 
-  describe('with imageIndex', () => {
-    it('resolves the stored raster through the image lookup, not the file lookup', async () => {
-      vi.mocked(findDocumentImageStorageKey).mockResolvedValue({
-        storageKey: 'org/o1/project/p1/doc/d1/_img/2.jpg',
-        storageBucket: null,
-        contentType: 'image/jpeg',
-      })
-      const res = await GET(request('?collection=proj_1&filename=plan.pdf&imageIndex=2'))
-      expect(res.status).toBe(200)
-      expect(await res.json()).toEqual({
-        storageKey: 'org/o1/project/p1/doc/d1/_img/2.jpg',
-        storageBucket: null,
-        contentType: 'image/jpeg',
-      })
-      expect(vi.mocked(findDocumentImageStorageKey).mock.calls[0]).toEqual(['proj_1', 'plan.pdf', 2, undefined])
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
-    })
+  it('names the file of the file service and its type, and no key and no bucket', async () => {
+    vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
 
-    it('404s when the document or the index is unknown', async () => {
-      vi.mocked(findDocumentImageStorageKey).mockResolvedValue(null)
-      expect((await GET(request('?collection=proj_1&filename=plan.pdf&imageIndex=99'))).status).toBe(404)
-    })
+    const res = await GET(request())
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ documentId: STORED.id, fileId: STORED.fileId, contentType: 'image/png', versionId: null })
   })
 
   describe("with the turn's signed envelope", () => {
     beforeEach(() => {
-      vi.mocked(findDocumentStorageKey).mockResolvedValue(STORED)
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
       vi.mocked(drawableRestrictedCollections).mockResolvedValue([])
     })
 
@@ -207,13 +188,13 @@ describe('GET /api/internal/document-file', () => {
       const res = await GET(request('?collection=proj_1&filename=plan.png', 'test-token', envelope()))
       expect(res.status).toBe(200)
       expect(vi.mocked(withTenant).mock.calls[0][0]).toEqual({ organizationId: 'org_1', userId: 'user_asker' })
-      expect(vi.mocked(findDocumentStorageKey).mock.calls[0]).toEqual(['proj_1', 'plan.png', 'org_1'])
+      expect(vi.mocked(findStoredFilesByCollectionAndFilename).mock.calls[0]).toEqual(['proj_1', 'plan.png', 'org_1'])
     })
 
     it('404s a collection outside the signed scope, before any lookup', async () => {
       const res = await GET(request('?collection=proj_other&filename=plan.png', 'test-token', envelope()))
       expect(res.status).toBe(404)
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
+      expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
 
     it('404s a query naming another organization than the envelope', async () => {
@@ -221,7 +202,7 @@ describe('GET /api/internal/document-file', () => {
         request('?collection=proj_1&filename=plan.png&organizationId=org_2', 'test-token', envelope())
       )
       expect(res.status).toBe(404)
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
+      expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
 
     it('401s an envelope that does not verify, rather than falling back to the name', async () => {
@@ -229,7 +210,7 @@ describe('GET /api/internal/document-file', () => {
         request('?collection=proj_1&filename=plan.png', 'test-token', envelope({ secret: WRONG_SECRET }))
       )
       expect(res.status).toBe(401)
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
+      expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
 
     it('answers for a restricted folder the asker and the audience may read now', async () => {
@@ -246,11 +227,10 @@ describe('GET /api/internal/document-file', () => {
     it('404s a restricted folder the asker lost read on, though the scope still signs it', async () => {
       vi.mocked(drawableRestrictedCollections).mockResolvedValue([])
       const headers = envelope({ collectionScope: ['proj_1', RESTRICTED] })
-      const query = `?collection=${RESTRICTED}&filename=gehalt.png&imageIndex=0`
+      const query = `?collection=${RESTRICTED}&filename=gehalt.png`
       const res = await GET(request(query, 'test-token', headers))
       expect(res.status).toBe(404)
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
-      expect(findDocumentImageStorageKey).not.toHaveBeenCalled()
+      expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
 
     it('404s a restricted folder in an envelope with no conversation to admit it in', async () => {
@@ -258,28 +238,28 @@ describe('GET /api/internal/document-file', () => {
       const res = await GET(request(`?collection=${RESTRICTED}&filename=gehalt.png`, 'test-token', headers))
       expect(res.status).toBe(404)
       expect(drawableRestrictedCollections).not.toHaveBeenCalled()
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
+      expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
   })
 
   describe('without an envelope', () => {
     it('never answers for a restricted folder, in either spelling', async () => {
-      vi.mocked(findDocumentStorageKey).mockResolvedValue(STORED)
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
       expect((await GET(request(`?collection=${RESTRICTED}&filename=gehalt.png`))).status).toBe(404)
       expect((await GET(request(`?collection=${RESTRICTED.toUpperCase()}&filename=gehalt.png`))).status).toBe(404)
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
+      expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
       expect(drawableRestrictedCollections).not.toHaveBeenCalled()
     })
 
     it('never answers for a person’s own shelf, which only its owner’s signed envelope reaches (ADR-0193)', async () => {
-      vi.mocked(findDocumentStorageKey).mockResolvedValue(STORED)
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
       expect((await GET(request('?collection=personal_org_1__user_asker&filename=plan.png&organizationId=org_1'))).status).toBe(404)
       expect((await GET(request('?collection=PERSONAL_org_1__user_asker&filename=plan.png'))).status).toBe(404)
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
+      expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
 
     it('serves the owner’s own shelf only once its live admission under the turn’s decision holds (ADR-0193)', async () => {
-      vi.mocked(findDocumentStorageKey).mockResolvedValue(STORED)
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
       const own = 'personal_org_1__user_asker'
       const url = `?collection=${own}&filename=plan.png`
       const headers = { ...envelope({ collectionScope: [own] }), ...decided([own], { restricted: [own] }) }
@@ -298,37 +278,37 @@ describe('GET /api/internal/document-file', () => {
 
   describe('with a turn decision', () => {
     it('serves only what the decision lets the turn draw on, though the envelope signs more', async () => {
-      vi.mocked(findDocumentStorageKey).mockResolvedValue(STORED)
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
       const headers = { ...envelope(), ...decided(['base_corpus']) }
       expect((await GET(request('?collection=proj_1&filename=plan.png', 'test-token', headers))).status).toBe(404)
       expect((await GET(request('?collection=base_corpus&filename=plan.png', 'test-token', headers))).status).toBe(200)
     })
 
     it('serves a socket turn whose envelope signs no scope, from its decision’s shelves (ADR-0194)', async () => {
-      vi.mocked(findDocumentStorageKey).mockResolvedValue(STORED)
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
       const headers = { ...envelope({ collectionScope: [] }), ...decided(['proj_1']) }
       expect((await GET(request('?collection=proj_1&filename=plan.png', 'test-token', headers))).status).toBe(200)
       expect((await GET(request('?collection=base_corpus&filename=plan.png', 'test-token', headers))).status).toBe(404)
     })
 
     it('serves the document check, a headless socket turn, its focused document from its decision (ADR-0194)', async () => {
-      vi.mocked(findDocumentStorageKey).mockResolvedValue(STORED)
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
       const headers = { ...envelope({ collectionScope: [] }), ...decided(['proj_1'], { kind: 'headless' }) }
       expect((await GET(request('?collection=proj_1&filename=plan.png', 'test-token', headers))).status).toBe(200)
       expect((await GET(request('?collection=base_corpus&filename=plan.png', 'test-token', headers))).status).toBe(404)
     })
 
     it('404s under a decision made for another conversation or asker', async () => {
-      vi.mocked(findDocumentStorageKey).mockResolvedValue(STORED)
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
       for (const other of [decided(['proj_1'], { conversationId: 's_other' }), decided(['proj_1'], { userId: 'user_other' })]) {
         expect((await GET(request(undefined, 'test-token', { ...envelope(), ...other }))).status).toBe(404)
       }
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
+      expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
 
     it('reaches the live check for a restricted folder only when the decision names it', async () => {
       vi.mocked(drawableRestrictedCollections).mockResolvedValue([RESTRICTED])
-      vi.mocked(findDocumentStorageKey).mockResolvedValue(STORED)
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
       const scope = envelope({ collectionScope: ['proj_1', RESTRICTED] })
       const query = `?collection=${RESTRICTED}&filename=gehalt.png`
       expect((await GET(request(query, 'test-token', { ...scope, ...decided(['proj_1', RESTRICTED]) }))).status).toBe(404)
@@ -340,7 +320,7 @@ describe('GET /api/internal/document-file', () => {
     it('refuses a forged decision', async () => {
       const forged = { ...decided(['proj_1']), [TURN_DECISION_SIGNATURE_HEADER]: '0'.repeat(64) }
       expect((await GET(request(undefined, 'test-token', { ...envelope(), ...forged }))).status).toBe(401)
-      expect(findDocumentStorageKey).not.toHaveBeenCalled()
+      expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
   })
 
@@ -364,7 +344,7 @@ describe('GET /api/internal/document-file', () => {
     const query = '?collection=proj_1&filename=plan.png&calibrationsPage=2'
 
     beforeEach(() => {
-      vi.mocked(findDocumentStorageKey).mockResolvedValue(VERSIONED)
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([VERSIONED])
       vi.mocked(activeCalibrationsOfPage).mockResolvedValue([CALIBRATION])
       vi.mocked(symbolSortingOfPage).mockResolvedValue(SORTING)
     })
@@ -397,7 +377,7 @@ describe('GET /api/internal/document-file', () => {
     })
 
     it('carries none for a document with no version row', async () => {
-      vi.mocked(findDocumentStorageKey).mockResolvedValue(STORED)
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
       const res = await GET(request(query, 'test-token', envelope()))
       expect(await res.json()).toMatchObject({ calibrations: [], symbolSorting: null })
       expect(activeCalibrationsOfPage).not.toHaveBeenCalled()

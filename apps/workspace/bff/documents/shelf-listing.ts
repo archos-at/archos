@@ -22,7 +22,6 @@ export type ListedDocument = Omit<
   | 'screenedHash'
   | 'ingestFailureCategory'
   | 'ingestRetryable'
-  | 'ingestReaderVersion'
   | 'quarantine'
 > &
   DocumentMetadata & {
@@ -67,7 +66,6 @@ export async function toListedDocuments(
       screenedHash: _screened,
       ingestFailureCategory,
       ingestRetryable,
-      ingestReaderVersion,
       quarantine,
       ...row
     }) => ({
@@ -79,7 +77,6 @@ export async function toListedDocuments(
         metadata,
         ingestFailureCategory,
         ingestRetryable,
-        ingestReaderVersion,
       }),
       sourceDeletedAt: sourceDeletedAtOf(metadata),
       revision: revision.get(row.id) ?? null,

@@ -62,20 +62,17 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
   const one = async <T>(statement: ReturnType<typeof sql>): Promise<T> =>
     (await rows<T>(statement))[0] as T
 
-  const stagingKey = (mailId: string, name: string) =>
-    `org/${ORG}/project/${projectId}/_inbound-mail/${mailId}/${name}`
-
   async function document(
     filename: string,
     folderId: string | null = null
   ): Promise<{ id: string; versionId: string }> {
     const { id } = await one<{ id: string }>(sql`
-      INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-      VALUES (${ORG}, ${USER}, ${filename}, ${`k/${STAMP}/${filename}`}, ${`coll_append_${STAMP}`}, 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
+      INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+      VALUES (${ORG}, ${USER}, ${filename}, gen_random_uuid(), ${`coll_append_${STAMP}`}, 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
       RETURNING id`)
     const version = await one<{ id: string }>(sql`
-      INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-      VALUES (${ORG}, ${id}::uuid, ${projectId}::uuid, 1, 'superseded', ${`k/${STAMP}/${filename}/v1`}, ${USER}, ${USER}, now()) RETURNING id`)
+      INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+      VALUES (${ORG}, ${id}::uuid, ${projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${USER}, ${USER}, now()) RETURNING id`)
     return { id, versionId: version.id }
   }
 
@@ -88,11 +85,11 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
   }> {
     const mailId = crypto.randomUUID()
     await rows(sql`
-      INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, raw_size_bytes, staging_bucket,
-        raw_storage_key, read_storage_key, raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject,
+      INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, raw_size_bytes,
+        raw_file_id, read_file_id, raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject,
         sender_trust, sender_class, sender_reason, signer_domain, message_id, in_reply_to, participants, participant_domains, sent_at, expires_at)
-      VALUES (${mailId}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${mailId.replace(/-/g, '').padEnd(64, 'a')}, 2048, 'org-test-bucket',
-        ${stagingKey(mailId, 'raw.eml')}, ${stagingKey(mailId, 'read.json')}, 'clean', now(), 'p.weber@statik-weber.at', 'DI Petra Weber',
+      VALUES (${mailId}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${mailId.replace(/-/g, '').padEnd(64, 'a')}, 2048,
+        gen_random_uuid(), gen_random_uuid(), 'clean', now(), 'p.weber@statik-weber.at', 'DI Petra Weber',
         'Statik', 'statik', 'external_verified', 'external', 'dkim_pass', 'statik-weber.at', ${`<${mailId}@statik-weber.at>`}, '{"<first@example.test>"}',
         '[]'::jsonb, '{statik-weber.at}', now() - interval '1 hour', now() + interval '30 days')
       RETURNING id`)
@@ -100,8 +97,8 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
       INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, content_type, size_bytes, sha256, scan_status)
       VALUES (${ORG}, ${projectId}::uuid, ${mailId}::uuid, 0, 'message', 'text/plain', 12, ${'a'.repeat(64)}, 'not_applicable') RETURNING id`)
     const file = await one<{ id: string }>(sql`
-      INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, storage_key, scan_status, scanned_at)
-      VALUES (${ORG}, ${projectId}::uuid, ${mailId}::uuid, 1, 'attachment', 'S-101_C.pdf', 'application/pdf', 100, ${'b'.repeat(64)}, ${stagingKey(mailId, '1')}, 'clean', now())
+      INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, file_id, scan_status, scanned_at)
+      VALUES (${ORG}, ${projectId}::uuid, ${mailId}::uuid, 1, 'attachment', 'S-101_C.pdf', 'application/pdf', 100, ${'b'.repeat(64)}, gen_random_uuid(), 'clean', now())
       RETURNING id`)
     const textDecision = await one<{ id: string }>(sql`
       INSERT INTO inbound_mail_decisions (organization_id, project_id, mail_id, part_id, action, decided_by, folder_path, file_name, thread_action, message_text, document_type)
@@ -498,10 +495,9 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
         { documentId: null, versionId: null }
       )
       await inTenant(() => write.commitAppend(commit))
-      const key = `org/${ORG}/project/${projectId}/_mail-originals/${commit.entry.id}.eml`
+      const originalFileId = crypto.randomUUID()
       const original = {
-        originalBucket: 'org-test-bucket',
-        originalStorageKey: key,
+        originalFileId,
         originalSha256: 'c'.repeat(64),
         originalBytes: 2048,
         originalScanStatus: 'clean' as const,
@@ -509,18 +505,18 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
       }
       await inTenant(() => write.recordEntryOriginal(commit.entry.id!, original))
       await inTenant(() =>
-        write.recordEntryOriginal(commit.entry.id!, { ...original, originalSha256: 'd'.repeat(64) })
+        write.recordEntryOriginal(commit.entry.id!, { ...original, originalFileId: crypto.randomUUID(), originalSha256: 'd'.repeat(64) })
       )
       await inTenant(() => write.forgetMovedRaw(mail.mailId))
       expect(await inTenant(() => write.findEntry(projectId, commit.entry.id!))).toMatchObject({
-        originalStorageKey: key,
+        originalFileId,
         originalSha256: 'c'.repeat(64),
       })
       expect(
         await one(
-          sql`SELECT raw_storage_key, original_move_pending_at FROM inbound_mails WHERE id = ${mail.mailId}::uuid`
+          sql`SELECT raw_file_id, original_move_pending_at FROM inbound_mails WHERE id = ${mail.mailId}::uuid`
         )
-      ).toEqual({ raw_storage_key: null, original_move_pending_at: null })
+      ).toEqual({ raw_file_id: null, original_move_pending_at: null })
     })
   })
 
@@ -604,11 +600,11 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
     async function waitingReply(inReplyTo: string, textState: 'waiting' | 'dismissed' = 'waiting'): Promise<string> {
       const mailId = crypto.randomUUID()
       await rows(sql`
-        INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, raw_size_bytes, staging_bucket,
-          raw_storage_key, read_storage_key, raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject,
+        INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, raw_size_bytes,
+          raw_file_id, read_file_id, raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject,
           sender_trust, sender_class, sender_reason, signer_domain, message_id, in_reply_to, participants, participant_domains, sent_at, expires_at)
-        VALUES (${mailId}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${mailId.replace(/-/g, '').padEnd(64, 'c')}, 2048, 'org-test-bucket',
-          ${stagingKey(mailId, 'raw.eml')}, ${stagingKey(mailId, 'read.json')}, 'clean', now(), 'huber@ma37.wien.gv.at', 'Mag. Huber',
+        VALUES (${mailId}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${mailId.replace(/-/g, '').padEnd(64, 'c')}, 2048,
+          gen_random_uuid(), gen_random_uuid(), 'clean', now(), 'huber@ma37.wien.gv.at', 'Mag. Huber',
           'AW: Statik', 'statik', 'external_verified', 'external', 'dkim_pass', 'ma37.wien.gv.at', ${`<${mailId}@ma37.wien.gv.at>`},
           ${`{"${inReplyTo}"}`}, '[]'::jsonb, '{ma37.wien.gv.at}', now(), now() + interval '30 days')`)
       await rows(sql`
@@ -785,14 +781,14 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
           })
         )
       ).toBe(true)
-      const filedPart = sql`SELECT state, storage_key IS NOT NULL AS held, filename IS NOT NULL AS named, erasure_deferred_at IS NOT NULL AS owed, document_id FROM inbound_mail_parts WHERE id = ${mail.filePart}::uuid`
+      const filedPart = sql`SELECT state, file_id IS NOT NULL AS held, filename IS NOT NULL AS named, erasure_deferred_at IS NOT NULL AS owed, document_id FROM inbound_mail_parts WHERE id = ${mail.filePart}::uuid`
       expect(await one(filedPart)).toEqual({ state: 'filed', held: true, named: true, owed: true, document_id: doc.id })
       const [part] = await inTenant(() => filing.findFilingWork(projectId, [mail.mailId])).then((work) =>
         work[0]!.parts.filter((row) => row.id === mail.filePart)
       )
-      await inTenant(() => filing.forgetFiledBytes(mail.filePart, 'another-key'))
+      await inTenant(() => filing.forgetFiledBytes(mail.filePart, crypto.randomUUID()))
       expect(await one(filedPart)).toMatchObject({ held: true, owed: true })
-      await inTenant(() => filing.forgetFiledBytes(mail.filePart, part!.storageKey!))
+      await inTenant(() => filing.forgetFiledBytes(mail.filePart, part!.fileId!))
       expect(await one(filedPart)).toEqual({ state: 'filed', held: false, named: false, owed: false, document_id: doc.id })
       expect(
         await inTenant(() => filing.returnPartToWaiting(mail.textPart, mail.textDecision, 'quota'))
@@ -830,14 +826,14 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
       expect(await inTenant(() => filing.settleFiledMail(fresh!.mail, false))).toBe(true)
       expect(
         await one(
-          sql`SELECT status, sender_address, subject, raw_storage_key, read_storage_key FROM inbound_mails WHERE id = ${mail.mailId}::uuid`
+          sql`SELECT status, sender_address, subject, raw_file_id, read_file_id FROM inbound_mails WHERE id = ${mail.mailId}::uuid`
         )
       ).toEqual({
         status: 'settled',
         sender_address: null,
         subject: null,
-        raw_storage_key: null,
-        read_storage_key: null,
+        raw_file_id: null,
+        read_file_id: null,
       })
       expect(await inTenant(() => filing.projectIsHeld(projectId, ORG))).toBe(false)
     })
@@ -847,8 +843,8 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
     it('answers each document’s newest version and when it was made, and nothing of a document held from them', async () => {
       const doc = await document('Versions.pdf')
       const second = await one<{ id: string }>(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-        VALUES (${ORG}, ${doc.id}::uuid, ${projectId}::uuid, 2, 'superseded', ${`k/${STAMP}/v2`}, ${USER}, ${USER}, now()) RETURNING id`)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+        VALUES (${ORG}, ${doc.id}::uuid, ${projectId}::uuid, 2, 'superseded', gen_random_uuid(), ${USER}, ${USER}, now()) RETURNING id`)
       const held = await document('Held.pdf')
       await rows(
         sql`UPDATE documents SET status = 'quarantined', created_by = ${OTHER_USER} WHERE id = ${held.id}::uuid`

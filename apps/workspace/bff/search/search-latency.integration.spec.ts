@@ -262,7 +262,7 @@ describe.skipIf(!enabled)('search latency over a seeded office', () => {
                   organizationId: org.id,
                   createdBy: row.createdBy,
                   filename: row.filename,
-                  storageKey: `k/${org.id}/${row.filename}`,
+                  fileId: crypto.randomUUID(),
                   collectionName: row.collection,
                   status: row.status,
                   scope: project ? ('project' as const) : ('office_shelf' as const),

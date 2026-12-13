@@ -1,0 +1,17 @@
+---
+# area: collaboration
+# date: 2026-12-11
+improvements:
+  - >
+    A pin that waits on you is now ochre, the colour that says „Sie sind dran“, while its edge keeps the colour of the person who set it.
+  - >
+    Two of the eight person colours, the orange and the green, become an indigo and a wine, so nobody's colour reads as a verdict. Everyone keeps their own colour slot, so the colour of the people in those two slots changes once, for everyone.
+  - >
+    The Postfach now offers „Im Dokument öffnen“ and „Im Dokument beantworten“, as an Anmerkung opens in the document itself.
+fixes:
+  - >
+    Where colleagues cannot be mentioned in your office, a new Anmerkung no longer suggests „@ für Personen“, and „@“ offers only the people of the open Prüfrunde as its holder. The person you choose is still told as holder; a mention tells no one.
+  - >
+    After „Setzen“ on a narrow document, the keyboard focus lands on the new pin instead of the page.
+  - >
+    Your conversation about a document is listed in the chat history under the document's name alone.

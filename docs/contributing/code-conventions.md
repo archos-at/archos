@@ -222,7 +222,7 @@ change needs them.
 
 ### A package is imported by its surface
 
-The knowledge layer is laid out by job: `knowledge_layer.ingest`, `.search`,
+The knowledge layer is laid out by job: `knowledge_layer.catalog`, `.search`,
 `.read_passage`, `.browse`, `.estate` and `.vector_store`. Each package's
 `__init__.py` exports what code outside it uses, as a `_LAZY` map
 (`agent.lazy_exports`, `cache=False`): a name loads on first use and is read
@@ -275,7 +275,7 @@ references, most in tests, and the dotted patch strings among them
   submodule also has (`tests/test_import_weight.py`).
 - **A test outside the white-box suites patches the name where the code under
   test looks it up**: the attribute of its own module
-  (`monkeypatch.setattr(agent.oib_sync, "LlamaIndexIngestor", ...)`), never a
+  (`monkeypatch.setattr(agent.oib_sync, "corpus_catalog", ...)`), never a
   dotted string and never a knowledge_layer submodule, so a move fails at
   import, where a rewrite tool sees it.
 - A new package with a surface joins `PACKAGES` in
@@ -343,7 +343,7 @@ library with a stylesheet, check the import at each render site.
 Sharing is not merging. Keep the pieces that genuinely differ separate and say
 why: `latinize` splits into `transliterateGerman` and `foldDiacritics` precisely
 because Markdown anchors must not gain diacritic folding, since their ids are
-already published in links. `bucket.ts`, `MentionPicker` and `passage-highlight`
+already published in links. `MentionPicker` and `passage-highlight`
 each document why they keep their own fold. **Document the non-adopters.** An
 unexplained holdout reads as an oversight and gets "fixed" later.
 

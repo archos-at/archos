@@ -1,4 +1,4 @@
-import type { PageRegion } from './page-region'
+import type { PageRegion } from '@/shared/page-region'
 import { maxCanvasPixels, rasterFor, type Box } from './pdf-raster'
 import { placeBox, placeClip, placeFileUrl, placePreviewUrl, type PagePlace } from './page-place'
 import { documentParameters, loadPdfjs } from './pdfjs-runtime'
@@ -110,7 +110,7 @@ export async function drawPlace(options: {
       doc = await task.promise
     } catch (error) {
       const status = statusOf(error)
-      if (status === 415 && place.document.shelf === 'stored') return await drawImage(place, fit, clip, signal)
+      if (status === 415 && place.document.shelf !== 'base') return await drawImage(place, fit, clip, signal)
       return deniedStatus(status) ? DENIED : UNAVAILABLE
     }
     if (signal.aborted || place.page < 1 || place.page > doc.numPages) return UNAVAILABLE

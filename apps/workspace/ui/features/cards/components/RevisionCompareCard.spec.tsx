@@ -80,8 +80,8 @@ describe('RevisionCompareCard', () => {
       { box: [0.6, 0.1, 0.8, 0.2] },
       { box: [0.1, 0.5, 0.4, 0.7] },
     ])
-    expect(sidePlace(OLDER, 'Older Fassung', 2)).toEqual({
-      document: { id: OLDER, name: 'Older Fassung', shelf: 'stored' },
+    expect(sidePlace(OLDER, 'Older revision', 2)).toEqual({
+      document: { id: OLDER, name: 'Older revision', shelf: 'stored' },
       page: 2,
       frame: 'page',
       region: null,
@@ -103,7 +103,7 @@ describe('RevisionCompareCard', () => {
     render(<RevisionCompareCard {...props} />)
     await waitFor(() => expect(screen.getAllByTestId('region-mark')).toHaveLength(4))
 
-    screen.getByRole('button', { name: 'Older Fassung, page 2: open with the changes' }).focus()
+    screen.getByRole('button', { name: 'Older revision, page 2: open with the changes' }).focus()
     await user.keyboard('{Enter}')
     const dialog = await screen.findByTestId('pdf-viewer-dialog')
     await waitFor(() => expect(within(dialog).getAllByTestId('region-mark')).toHaveLength(2))

@@ -4,10 +4,12 @@ import {
   citationNumbers,
   citedLoci,
   isCited,
+  locusNumbers,
   oibDocumentKey,
   type CitedDocument,
 } from './citations'
 import { documentEdition, documentShortName, nameForPerson } from './document-names'
+import { isReadingOperation } from './reading-operations'
 import { retrievalRounds } from './retrieval-rounds'
 import {
   allRows,
@@ -92,14 +94,30 @@ const pageLabel = (t: Translator, pages: readonly number[]): string => {
 const MAX_ADDRESSES = 2
 
 const TRACE_LOCUS = /^(?:Pkt\.\s*(.+?)\s+)?p\.\s*(\d+)$/
+const TRACE_READING = /^([a-z][a-z_-]*)(?:\s*·\s*(.*))?$/
+const TRACE_PAGE = /^p\.\s*(\d+)$/
+const IDENTIFIER = /^[A-Za-z][A-Za-z_]*$/
+
+const readingPlace = (t: Translator, rest: string): string => {
+  const page = TRACE_PAGE.exec(rest)
+  if (page) return t('thinking.node.basis.page', { page: Number(page[1]) })
+  return IDENTIFIER.test(rest) ? '' : rest
+}
 
 export const locusLabel = (t: Translator, detail: string): string => {
-  const match = TRACE_LOCUS.exec(detail.trim())
-  if (!match) return detail
-  const [, clause, page] = match
-  const address = clause ? addressOf(clause) : undefined
-  const where = address ? addressLabel(t, address) : ''
-  return [where, t('thinking.node.basis.page', { page: Number(page) })].filter(Boolean).join(' · ')
+  const text = detail.trim()
+  const match = TRACE_LOCUS.exec(text)
+  if (match) {
+    const [, clause, page] = match
+    const address = clause ? addressOf(clause) : undefined
+    const where = address ? addressLabel(t, address) : ''
+    return [where, t('thinking.node.basis.page', { page: Number(page) })].filter(Boolean).join(' · ')
+  }
+  const reading = TRACE_READING.exec(text)
+  if (!reading) return text
+  const [, operation, rest = ''] = reading
+  const what = isReadingOperation(operation) ? t(`thinking.node.basis.reading.${operation}`) : ''
+  return [what, readingPlace(t, rest.trim())].filter(Boolean).join(' · ')
 }
 
 export const documentLocation = (t: Translator, doc: CitedDocument): string | undefined => {
@@ -120,7 +138,7 @@ export const documentLocationDetail = (t: Translator, doc: CitedDocument): strin
   const loci = isCited(doc) ? citedLoci(doc) : doc.loci
   const lines = loci.flatMap((locus) => {
     const parts = [
-      typeof locus.number === 'number' ? `[${locus.number}]` : '',
+      locusNumbers(locus).length > 0 ? `[${locusNumbers(locus).join(', ')}]` : '',
       typeof locus.page === 'number' ? t('thinking.node.basis.page', { page: locus.page }) : '',
       locus.clause?.trim() && locus.clause.trim() !== '0' ? locus.clause.trim() : '',
     ].filter(Boolean)

@@ -16,7 +16,6 @@ vi.mock('@/lib/auth/require-auth', () => ({
 vi.mock('@/lib/session-documents/service', () => ({
   uploadSessionDocument: vi.fn().mockResolvedValue({
     documentId: 'doc_1',
-    jobId: null,
     status: 'uploaded',
     filename: 'plan.pdf',
     collectionName: 's_x',

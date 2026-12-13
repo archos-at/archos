@@ -1,28 +1,30 @@
 'use client'
 
-import type { JSX, PointerEvent as ReactPointerEvent } from 'react'
+import type { JSX, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { X } from 'lucide-react'
 import { MeasureEnd, MeasureLabel, MeasureLine } from '@/components/ui/measure-mark'
 import {
   labelAnchor,
   MEASURE_LABEL_AT_CLASS,
+  MEASURE_PROVISIONAL_SIGN,
   roomLabelAnchor,
   measureLabelClass,
   type MeasureMarkPoint,
 } from '@/components/ui/measure-mark-recipe'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { isMeasureShape, type PagePoint } from '@/lib/annotations/measure-shapes'
+import { isKeptMeasure, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
-import { isClosedMode, type PageSize } from '../../../hooks/use-sheet-tape'
+import { closesShape, type PageSize } from '../../../hooks/use-sheet-tape'
 import { DetectedRoomsLayer } from './detected-rooms-layer'
 import { formatProvisional, formatRounded } from '../../../lib/tape-format'
 import { spreadLabels } from './label-spread'
 
 export type MeasureLayerReview = Pick<
   DocumentReview,
-  'annotations' | 'selectedId' | 'select' | 'tape'
+  'annotations' | 'selectedId' | 'select' | 'tape' | 'setDraft' | 'canAnnotate'
 > &
   Partial<Pick<DocumentReview, 'rooms'>>
 
@@ -45,8 +47,22 @@ const override = (event: { ctrlKey: boolean; metaKey: boolean }): boolean =>
 const px = (points: readonly PagePoint[], size: PageSize): MeasureMarkPoint[] =>
   points.map(([x, y]) => [x * size.width, y * size.height] as const)
 
-export const isKeptMeasure = (annotation: AnnotationView): boolean =>
-  isMeasureShape(annotation.shape) && (annotation.points?.length ?? 0) >= 2
+const LABEL_GAP_PX = 8
+
+interface LabelPlace {
+  at: MeasureMarkPoint
+  className?: string
+}
+
+function labelPlace(points: readonly MeasureMarkPoint[], closed: boolean): LabelPlace {
+  const at = labelAnchor(points, closed)
+  if (closed || points.length < 2) return { at }
+  const [x0, y0] = points[0]
+  const [x1, y1] = points[points.length - 1]
+  return Math.abs(x1 - x0) >= Math.abs(y1 - y0)
+    ? { at: [at[0], at[1] - LABEL_GAP_PX], className: '-translate-y-full' }
+    : { at: [at[0] + LABEL_GAP_PX, at[1]], className: 'translate-x-0' }
+}
 
 function keptValue(
   annotation: AnnotationView,
@@ -129,6 +145,67 @@ function KeptMeasure({
   )
 }
 
+const CHIP_PART =
+  'border-paper-ink-foreground/25 text-paper-ink-foreground/80 hover:text-paper-ink-foreground focus-visible:text-paper-ink-foreground underline-offset-2 hover:underline focus-visible:underline border-l px-2 py-1 outline-none pointer-coarse:min-h-11 pointer-coarse:px-3'
+
+const alone = (act: () => void) => (event: ReactMouseEvent) => {
+  event.stopPropagation()
+  act()
+}
+
+function MeasuredChip({
+  place: {
+    at: [x, y],
+    className,
+  },
+  value,
+  onNote,
+  onDiscard,
+}: {
+  place: LabelPlace
+  value: string
+  onNote: (() => void) | null
+  onDiscard: () => void
+}): JSX.Element {
+  const t = useTranslations(filesCopy)
+  return (
+    <div
+      role="group"
+      aria-label={t('review.measure.measured', { value })}
+      data-testid="measure-value"
+      className={cn(
+        MEASURE_LABEL_AT_CLASS,
+        'bg-paper-ink text-paper-ink-foreground rounded-control pointer-events-auto z-30 flex items-stretch overflow-hidden text-xs shadow-md',
+        className
+      )}
+      style={{ left: x, top: y }}
+    >
+      <span className="px-2 py-1 font-semibold whitespace-nowrap tabular-nums pointer-coarse:flex pointer-coarse:items-center">{value}</span>
+      {onNote && (
+        <button
+          type="button"
+          data-attr="measure-as-note"
+          data-testid="measure-as-note"
+          className={cn(CHIP_PART, 'whitespace-nowrap')}
+          onClick={alone(onNote)}
+        >
+          {t('review.measure.asNote')}
+        </button>
+      )}
+      <button
+        type="button"
+        aria-label={t('review.measure.discardMeasured')}
+        data-attr="measure-discard"
+        data-testid="measure-discard"
+        className={CHIP_PART}
+        onClick={alone(onDiscard)}
+      >
+        <X className="size-3.5" aria-hidden />
+      </button>
+    </div>
+  )
+}
+
 export function MeasureLayer({
   review,
   page,
@@ -157,29 +234,33 @@ export function MeasureLayer({
   const here = active && tape.page === page
   const hover = active && tape.hover?.page === page ? tape.hover : null
   const placing = tape.phase === 'placing'
-  const placed = here ? [...tape.points, ...(hover && placing ? [hover.at] : [])] : []
-  const trail = placed
-  const closed = isClosedMode(tape.mode) && trail.length >= 3
-  const shown = px(trail, size)
+  const shape = here ? px(tape.points, size) : []
+  const closed = closesShape(tape.mode, shape.length)
+  const guide = hover && placing && shape.length > 0 ? [shape[shape.length - 1], px([hover.at], size)[0]] : null
   const rooms = active && review.rooms?.page === page ? review.rooms : null
-  const [lx, ly] = labelAnchor(shown, closed)
+  const lead = shape.length === 1 && guide ? guide : shape
+  const place = labelPlace(lead, closed)
+  const [lx, ly] = place.at
   const engineValue = here && tape.reading ? formatRounded(tape.reading, locale) : null
   const provisional =
     here && !engineValue && tape.provisional
       ? formatProvisional(tape.provisional.value, tape.provisional.unit, locale)
       : null
+  const shownValue = engineValue ?? provisional
+  const labelled = shownValue && tape.doubtful ? `${MEASURE_PROVISIONAL_SIGN} ${shownValue}` : shownValue
+  const finishing = here && placing && tape.canFinish
 
   const unscaled = tape.unscaled(page)
   const [first] = tape.points
   const closing =
     hover !== null &&
     placing &&
-    tape.mode === 'area' &&
-    tape.points.length >= 3 &&
+    first !== undefined &&
+    closesShape(tape.mode, tape.points.length) &&
     Math.hypot((hover.at[0] - first[0]) * size.width, (hover.at[1] - first[1]) * size.height) <= 10
   const keptLabels = spreadLabels(
-    (engineValue || provisional) && shown.length >= 2
-      ? [{ x: lx, y: ly, text: `≈ ${engineValue ?? provisional}` }]
+    labelled && lead.length >= 2
+      ? [{ x: lx, y: ly, text: engineValue ? `${labelled} ${t('review.measure.asNote')} ×` : labelled }]
       : [],
     kept.map((annotation) => {
       const points = px(annotation.points ?? [], size)
@@ -233,7 +314,8 @@ export function MeasureLayer({
           className="pointer-events-none absolute inset-0 z-20 size-full overflow-visible"
           data-testid="measure-in-hand"
         >
-          <MeasureLine points={shown} closed={closed} placing surface="paper" />
+          <MeasureLine points={shape} closed={closed} placing={placing} surface="paper" data-testid="measure-shape" />
+          {guide && <MeasureLine points={guide} placing surface="paper" data-testid="measure-guide" />}
           {here &&
             px(tape.points, size).map((at, index) => (
               <MeasureEnd
@@ -267,19 +349,44 @@ export function MeasureLayer({
           {closing ? t('review.measure.closeArea') : t(`review.measure.snapped.${hover.kind === 'free' ? 'vertex' : hover.kind}`)}
         </span>
       )}
-      {(engineValue || provisional) && shown.length >= 2 && (
+      {engineValue && labelled && shape.length >= 2 && (
+        <MeasuredChip
+          place={place}
+          value={labelled}
+          onNote={
+            review.canAnnotate
+              ? () => {
+                  const [ax, ay] = labelAnchor(shape, closed)
+                  review.setDraft({ page, shape: 'point', x: ax / size.width, y: ay / size.height, w: null, h: null, body: labelled })
+                  tape.clear()
+                }
+              : null
+          }
+          onDiscard={tape.clear}
+        />
+      )}
+      {provisional && labelled && lead.length >= 2 && (
         <MeasureLabel
           x={lx}
           y={ly}
           surface="paper"
-          provisional={!engineValue}
-          className="z-30"
-          data-testid={engineValue ? 'measure-value' : 'measure-provisional'}
-          aria-label={
-            provisional ? t('review.measure.provisionalLabel', { value: provisional }) : undefined
-          }
+          provisional={tape.doubtful}
+          className={cn('z-30', place.className, finishing && 'pointer-coarse:pointer-events-auto pointer-coarse:flex pointer-coarse:items-center pointer-coarse:gap-2')}
+          data-testid="measure-provisional"
+          aria-label={t('review.measure.provisionalLabel', { value: labelled })}
         >
-          {engineValue ?? provisional}
+          {provisional}
+          {finishing && (
+            <button
+              type="button"
+              data-attr="measure-finish-touch"
+              data-testid="measure-finish-touch"
+              className="pointer-fine:hidden min-h-11 font-semibold underline-offset-2 hover:underline"
+              onClick={alone(tape.finish)}
+            >
+              {t('review.measure.finish')}
+            </button>
+          )}
         </MeasureLabel>
       )}
     </div>

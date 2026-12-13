@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/features/layout/store', () => ({
   useLayoutStore: { getState: () => ({ enabledDataSourceIds: [], availableDataSources: [], setEnabledDataSources: vi.fn() }) },
@@ -11,12 +11,16 @@ vi.mock('@/adapters/api/conversations-client', () => ({
 }))
 
 import { useChatStore } from '../store'
+import { linkedSession } from './server-sides'
 import { forgetSideLoads } from './session-server-sync'
 
 beforeEach(() => {
   forgetSideLoads()
   list.mockReset().mockResolvedValue([])
-  useChatStore.setState({ currentUserId: 'u1', conversations: [], currentConversation: null })
+  useChatStore.setState({ currentUserId: 'u1', conversations: [], currentConversation: null, serverSides: {}, linkAsks: {} })
+})
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('a side’s chats are fetched once while fresh (ADR-0193, the rail’s switch)', () => {
@@ -57,13 +61,56 @@ describe('a side’s chats are fetched once while fresh (ADR-0193, the rail’s 
     expect(list).toHaveBeenCalledTimes(2)
   })
 
-  it('a link’s ask joins the side’s fetch still in flight instead of racing it', async () => {
+  it('a link’s ask joins the side’s fetch that began with it instead of racing it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(1_000)
     const { loadServerConversations } = useChatStore.getState()
     const first = loadServerConversations('p1', 'project')
     await loadServerConversations('p1', 'project', 's_new')
     await first
 
     expect(list).toHaveBeenCalledTimes(1)
+  })
+
+  it('a fetch that began before the linked chat existed answers late without it: the link waits for a fetch that lists it (QA, the document’s first question)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(1_000)
+    let finishStale: (rows: unknown[]) => void = () => {}
+    list
+      .mockImplementationOnce(() => new Promise((resolve) => { finishStale = resolve }))
+      .mockResolvedValueOnce([row('s_plan_c'), row('s_new')])
+    const { loadServerConversations } = useChatStore.getState()
+    const stale = loadServerConversations('p1', 'project')
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(1))
+
+    vi.setSystemTime(1_095)
+    const linked = loadServerConversations('p1', 'project', 's_new')
+    expect(linkedSession(useChatStore.getState(), 'p1', 's_new')).toBe('asking')
+    finishStale([row('s_plan_c')])
+    await stale
+    expect(linkedSession(useChatStore.getState(), 'p1', 's_new')).toBe('asking')
+    await linked
+
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(linkedSession(useChatStore.getState(), 'p1', 's_new')).toBe('listed')
+  })
+
+  it('a link the side’s listing still lacks after a fetch that began with it is gone', async () => {
+    const { loadServerConversations } = useChatStore.getState()
+    list.mockResolvedValue([row('s_plan_c')])
+    await loadServerConversations('p1', 'project', 's_deleted')
+
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(linkedSession(useChatStore.getState(), 'p1', 's_deleted')).toBe('gone')
+  })
+
+  it('a link whose side cannot be listed is tried once more, then given up as before', async () => {
+    list.mockRejectedValue(new Error('offline'))
+    const { loadServerConversations } = useChatStore.getState()
+    await loadServerConversations('p1', 'project', 's_new')
+
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(linkedSession(useChatStore.getState(), 'p1', 's_new')).toBe('gone')
   })
 
   it('a slower, older fetch never overwrites the side’s newer listing', async () => {

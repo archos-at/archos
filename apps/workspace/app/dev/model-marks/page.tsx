@@ -6,7 +6,8 @@ import { AGENT_KIND } from '@/lib/agent-kind'
 import { Suspense, useEffect } from 'react'
 import { I18nProvider } from '@/i18n'
 import { PersonInks } from '@/components/ui/person-inks'
-import { ModelStage } from '@/features/bim/components/model-stage'
+import { FilePreviewDialog } from '@/features/documents/components/file-preview-dialog'
+import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import type { BimModelHeaderView } from '@/features/bim/hooks/use-bim-model'
 import type { BimViewerElement } from '@/features/bim/lib/model-index'
 import type { AnnotationReplyView, AnnotationView } from '@/lib/annotations/types'
@@ -40,6 +41,25 @@ const MODEL: BimModelHeaderView = {
   errorMessage: null,
   summary: null,
   updatedAt: '2026-12-01T09:30:00.000Z',
+}
+
+const FILE: FileItem = {
+  id: DOCUMENT_ID,
+  filename: MODEL.filename,
+  displayName: null,
+  fileSize: null,
+  contentType: 'application/octet-stream',
+  status: 'completed',
+  folderId: null,
+  createdAt: MODEL.updatedAt,
+  errorMessage: null,
+  summary: null,
+  pageCount: null,
+  chunkCount: null,
+  contentTypes: null,
+  tags: null,
+  topics: null,
+  capture: null,
 }
 
 const wallTagged = (tag: string): string => {
@@ -477,7 +497,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   }
 }
 
-/** The model stage with annotations on a real IFC fixture, the API faked: `?mark=mark-1`, `?empty=1`, `?readonly=1`. */
+/** A model in the one view with annotations on a real IFC fixture, the API faked: `?mark=mark-1`, `?empty=1`, `?readonly=1`. */
 function useSnapshotStandIn(): void {
   useEffect(() => {
     const picture = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SNAPSHOT_SVG)}`
@@ -505,7 +525,7 @@ export default function ModelMarksDevPage(): JSX.Element {
     <I18nProvider initialLocale="en" fixedLocale>
       <PersonInks inks={INKS} />
       <Suspense fallback={null}>
-        <ModelStage projectId={PROJECT_ID} onClose={() => {}} canCollaborate={!READ_ONLY} />
+        <FilePreviewDialog file={FILE} projectId={PROJECT_ID} canManage canCollaborate={!READ_ONLY} onClose={() => {}} />
       </Suspense>
     </I18nProvider>
   )

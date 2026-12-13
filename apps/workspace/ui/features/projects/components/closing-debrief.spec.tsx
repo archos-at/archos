@@ -276,7 +276,7 @@ describe('ClosingDebrief', () => {
     expect(within(debrief).getAllByText('Suggestion from the documents')).toHaveLength(2)
     const oibRow = within(debrief).getByText('Einreichplan.pdf, S. 1: „OIB-Richtlinien 2019“').closest('li') as HTMLElement
     expect(within(oibRow).getByText('OIB edition')).toBeInTheDocument()
-    expect(within(oibRow).getByText('OIB-Richtlinien 2019')).toBeInTheDocument()
+    expect(within(oibRow).getByText('OIB guidelines 2019')).toBeInTheDocument()
 
     const classRow = within(debrief).getByText('Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4“').closest('li') as HTMLElement
     expect(within(classRow).getByText('GK 4')).toBeInTheDocument()

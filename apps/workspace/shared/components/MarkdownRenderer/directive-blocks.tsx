@@ -28,6 +28,7 @@ import {
   MarkChip,
   NotFoundFrame,
   NotFoundPane,
+  PlaceLetterChip,
   PrefillButton,
   QuoteStampLine,
   SearchedList,
@@ -197,6 +198,11 @@ export function AnswerMarker({ node }: NodeProps) {
 export function AnswerEnergy({ node, children }: NodeProps) {
   const rating = prop(node, 'dataClass')
   return rating ? <EnergyClassChip rating={rating} /> : <>{children}</>
+}
+
+export function AnswerPlace({ node, children }: NodeProps) {
+  const letter = prop(node, 'dataLetter')
+  return letter ? <PlaceLetterChip letter={letter} /> : <>{children}</>
 }
 
 export function AnswerBlockquote({ node, children }: React.ComponentPropsWithoutRef<'blockquote'> & ExtraProps) {

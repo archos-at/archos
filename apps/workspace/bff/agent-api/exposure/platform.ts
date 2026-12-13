@@ -102,5 +102,5 @@ export const PLATFORM_EXPOSURE = {
   'platform-skill-category-list': PLATFORM_PUBLIC,
   'platform-skill-category-update': PLATFORM_PUBLIC,
   'platform-storage-overview': PLATFORM_PUBLIC,
-  'platform-vectors-reconcile': tenantContent('deletes chunks from offices’ own search collections, and its failures can name what they held'),
+  'platform-vectors-reconcile': tenantContent('changes what is searchable in every office at once, and its failures name the offices'),
 } as const satisfies Record<PlatformOperationName, PlatformExposure>

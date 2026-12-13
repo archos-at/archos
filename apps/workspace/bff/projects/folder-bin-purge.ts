@@ -5,7 +5,7 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import { assertNoActiveHold } from '@/lib/compliance/holds'
 import { lockConversationAudience, recordSourceFolders } from '@/lib/conversations/restricted-use-repository'
 import { getDb } from '@/lib/db'
-import { withTenant } from '@/lib/db/tenant-context'
+import { withSystemReaderInsteadOfPerson, withTenant } from '@/lib/db/tenant-context'
 import { eraseShelfDocument } from '@/lib/documents/document-edits'
 import { shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
 import { getDeletedFolderContentPolicy } from '@/lib/organizations/deleted-folder-content'
@@ -182,7 +182,9 @@ export async function purgeFolderFromBinNow(
   await assertNoActiveHold(session.organizationId, 'folder', root.id)
   const claim = await claimBinEntryNow(session.organizationId, root.id)
   if (!claim) throw new ConflictError('This folder is already being deleted.')
-  const result = await purgeClaimedNow(session.organizationId, root.id, claim)
+  const result = await withSystemReaderInsteadOfPerson(session.organizationId, 'bin-purge', () =>
+    purgeClaimedNow(session.organizationId, root.id, claim)
+  )
   const audit = policy.audit(session.organizationId)
   await recordAuditEvent({
     organizationId: session.organizationId,

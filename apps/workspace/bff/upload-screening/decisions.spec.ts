@@ -10,10 +10,7 @@ vi.mock('@/lib/documents/access', () => ({ findDocumentForSession: vi.fn() }))
 vi.mock('@/lib/documents/document-edits', () => ({ deleteDocument: vi.fn() }))
 vi.mock('@/lib/session-documents/service', () => ({ deleteSessionDocument: vi.fn() }))
 vi.mock('@/lib/documents/repository', () => ({ markForRescreening: vi.fn() }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn().mockResolvedValue({ jobId: 'job-1', status: 'processing' }),
-}))
-vi.mock('@/lib/documents/folder-path', () => ({ resolveDocumentFolderPath: vi.fn().mockResolvedValue('Pläne') }))
+vi.mock('../files/declaration', () => ({ declareDocuments: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
@@ -21,7 +18,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { findDocumentForSession } from '@/lib/documents/access'
 import { deleteDocument } from '@/lib/documents/document-edits'
 import { deleteSessionDocument } from '@/lib/session-documents/service'
-import { dispatchDocument } from '@/lib/documents/document-dispatch'
+import { declareDocuments } from '../files/declaration'
 import { markForRescreening } from '@/lib/documents/repository'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { decideQuarantinedDocuments } from './decisions'
@@ -50,7 +47,7 @@ beforeEach(() => {
 describe('decideQuarantinedDocuments', () => {
   it('allows each document through the single release, and gives each its own outcome', async () => {
     vi.mocked(releaseQuarantinedDocument)
-      .mockResolvedValueOnce({ id: 'a', status: 'processing', jobId: 'j' })
+      .mockResolvedValueOnce({ id: 'a', status: 'processing' })
       .mockRejectedValueOnce(new ConflictError('Only a held document can be released'))
       .mockRejectedValueOnce(new NotFoundError('Document not found'))
       .mockRejectedValueOnce(new ForbiddenError('read-only folder'))
@@ -132,7 +129,6 @@ describe('recheck', () => {
     projectId: 'proj-1',
     status: 'quarantined',
     contentHash: 'sha256:abc',
-    storageKey: 'org/doc/q.xlsx',
   })
 
   it('screens a held document again, with the bytes the reviewer saw, and releases nothing', async () => {
@@ -143,7 +139,7 @@ describe('recheck', () => {
 
     expect(results).toEqual([{ id: 'q', outcome: 'rechecking' }])
     expect(markForRescreening).toHaveBeenCalledWith('q', 'org-1', 'sha256:abc')
-    expect(dispatchDocument).toHaveBeenCalledWith(expect.objectContaining({ documentId: 'q', folderPath: 'Pläne' }))
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['q'], { readAgain: true })
     expect(releaseQuarantinedDocument).not.toHaveBeenCalled()
     expect(settleReleaseRequests).not.toHaveBeenCalled()
   })
@@ -163,7 +159,7 @@ describe('recheck', () => {
       { id: 'q', outcome: 'changed' },
       { id: 'other', outcome: 'not_found' },
     ])
-    expect(dispatchDocument).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
   })
 })
 

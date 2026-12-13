@@ -23,6 +23,7 @@ from agent.common.answer_envelope import AnswerMetaVerdict
 from agent.common.answer_envelope import AnswerMetaWorkItem
 from agent.common.provenance import normalize_document_name
 from agent.common.turn_notices import VERDICT_DROP_AGENT_AUTHORED
+from agent.common.turn_notices import VERDICT_DROP_LOOKUP_FOUND_NOTHING
 from agent.common.turn_notices import VERDICT_DROP_UNREFERENCED_WITH_AGENT_SOURCE
 from agent.common.turn_notices import emit_anatomy_dropped
 from agent.common.turn_notices import emit_verdict_dropped
@@ -38,6 +39,7 @@ class GateContext:
     agent_authored_documents: frozenset[str] = frozenset()
     prose: str = ""
     record: bool = True
+    lookup_found_nothing: bool = False
 
     def anatomy_dropped(self, *, field: str, reason: str) -> None:
         if self.record:
@@ -156,6 +158,8 @@ def _gate_kind(meta: AnswerMeta, ctx: GateContext) -> str | None:
 
 
 def _verdict_drop_reason(verdict: AnswerMetaVerdict, ctx: GateContext) -> str | None:
+    if ctx.lookup_found_nothing:
+        return VERDICT_DROP_LOOKUP_FOUND_NOTHING
     if _names_agent_authored_document(verdict.reference, ctx):
         return VERDICT_DROP_AGENT_AUTHORED
     if verdict.reference is None and ctx.agent_authored_documents:
@@ -302,9 +306,14 @@ def gate_answer_meta(
     agent_authored_documents: frozenset[str] = frozenset(),
     prose: str = "",
     record: bool = True,
+    lookup_found_nothing: bool = False,
 ) -> dict | None:
     ctx = GateContext(
-        prose_chars=prose_chars, agent_authored_documents=agent_authored_documents, prose=prose, record=record
+        prose_chars=prose_chars,
+        agent_authored_documents=agent_authored_documents,
+        prose=prose,
+        record=record,
+        lookup_found_nothing=lookup_found_nothing,
     )
     payload: dict = {}
     for field in ANATOMY_FIELDS:

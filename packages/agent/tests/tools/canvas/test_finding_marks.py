@@ -99,3 +99,15 @@ def test_the_list_names_the_state_the_evidence_and_where_else_it_is_marked() -> 
     assert "finding: deviation" in text
     assert "Evidence: measured 1.18 m" in text
     assert 'Same finding also in: "Elevation East.pdf" no. 3, p. 2' in text
+
+
+def test_the_list_and_its_open_count_leave_out_the_changes_a_comparison_wrote() -> None:
+    mark = {"id": "a1", "number": 1, "page": 1, "shape": "point", "box": [0.1, 0.2], "kind": "defect", "status": "open"}
+    change = {**mark, "id": "c1", "number": 1_000_001, "kind": "change", "body": "Door 80 to 90 cm"}
+
+    text = render_list({"documentName": "Floor plan GF.pdf", "annotations": [mark, change]})
+    only_changes = render_list({"documentName": "Floor plan GF.pdf", "annotations": [change]})
+
+    assert "Annotations on „Floor plan GF.pdf“: 1, of which 1 open or proposed" in text
+    assert "1000001" not in text and "Door 80 to 90 cm" not in text
+    assert only_changes == "There are no annotations on „Floor plan GF.pdf“ yet."

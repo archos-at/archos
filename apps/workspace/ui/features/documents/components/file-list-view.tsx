@@ -332,7 +332,7 @@ const FileListRowItem = memo(function FileListRowItem({
               {file.mailThread ? <MailThreadFileFacts file={file} className="hidden shrink-0 font-normal @xl/filelist:inline" /> : <RevisionCount file={file} />}
               <BaseKnowledgeChip file={file} className="self-center" />
               {file.status && !isCitableStatus(file.status) && (
-                <DocumentStatusBadge status={file.status} queueAhead={file.queueAhead} className="h-5 shrink-0 self-center px-2 py-0" /* 20px, the open-marks chip's: a 22px badge made its row 42 */ />
+                <DocumentStatusBadge status={file.status} inFlight={file.inFlight} className="h-5 shrink-0 self-center px-2 py-0" /* 20px, the open-marks chip's: a 22px badge made its row 42 */ />
               )}
               {/* What is still open on its pages; a press opens the review, not the row. */}
               <OpenMarksChip file={file} name={listedFileName(file)} className="self-center" />

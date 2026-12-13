@@ -28,7 +28,7 @@ export const onboarding = {
     description:
       'Your organization is the private space for your office’s building projects, documents and colleagues. You’ll be its admin.',
     nameLabel: 'Organization name',
-    namePlaceholder: 'Musterarchitektur ZT GmbH',
+    namePlaceholder: 'Acme Architektur ZT GmbH',
     nameHint: 'Usually your office or practice name.',
     homeCountryLabel: 'Country of your office',
     homeCountryPlaceholder: 'Choose a country',
@@ -71,7 +71,7 @@ export const onboarding = {
       },
       sides: {
         title: 'Personal or project',
-        body: 'One switch, two sides. Personal: your own chats and “Meine Ablage”, for you alone. Project: everything about one building, with everyone working on it.',
+        body: 'One switch, two sides. Personal: your own chats and “My files”, for you alone. Project: everything about one building, with everyone working on it.',
       },
       menuPhone: {
         title: 'Everything in the menu',

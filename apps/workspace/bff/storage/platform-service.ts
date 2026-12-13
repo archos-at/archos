@@ -1,5 +1,5 @@
 import 'server-only'
-import { aggregateStorageUsageByOrganization } from './repository'
+import { countDocumentsByOrganization, sumStorageBytes } from './repository'
 import { STORAGE_QUOTA_SETTING, effectiveQuotaFromSettings } from './service'
 import {
   configuredUploadLimit,
@@ -9,6 +9,7 @@ import {
 } from './upload-limit'
 import { findOrganizations, ORGANIZATION_PAGE_MAX } from '@/lib/organizations/repository'
 import { getOrganizationDisplayNames } from '@/lib/organizations/display-names'
+import { inPool } from '@/lib/utils/in-pool'
 
 export interface OrganizationStorageRow {
   organizationId: string
@@ -32,9 +33,16 @@ export interface PlatformStorageOverview {
   uploadLimit: UploadLimitBounds
 }
 
+const USAGE_READS_AT_ONCE = 8
+
+export async function storedBytesOf(organizationIds: readonly string[]): Promise<Map<string, number>> {
+  const bytes = await inPool(organizationIds, USAGE_READS_AT_ONCE, sumStorageBytes)
+  return new Map(organizationIds.map((organizationId, index) => [organizationId, bytes[index]]))
+}
+
 export async function getPlatformStorageOverview(): Promise<PlatformStorageOverview> {
-  const [usageByOrg, page] = await Promise.all([
-    aggregateStorageUsageByOrganization(),
+  const [documentsByOrg, page] = await Promise.all([
+    countDocumentsByOrganization(),
     findOrganizations(ORGANIZATION_PAGE_MAX),
   ])
 
@@ -48,20 +56,22 @@ export async function getPlatformStorageOverview(): Promise<PlatformStorageOverv
     page.organizations.map((org) => [org.workosOrganizationId, org.displayName ?? null]),
   )
 
-  const ids = new Set<string>([...usageByOrg.keys(), ...settingsById.keys()])
-  const resolved = await getOrganizationDisplayNames([...ids].filter((id) => !names.get(id)))
+  const ids = [...new Set<string>([...documentsByOrg.keys(), ...settingsById.keys()])]
+  const [resolved, bytesByOrg] = await Promise.all([
+    getOrganizationDisplayNames(ids.filter((id) => !names.get(id))),
+    storedBytesOf(ids),
+  ])
   const bounds = uploadLimitBounds()
 
-  const rows = [...ids].map((organizationId): OrganizationStorageRow => {
-    const usage = usageByOrg.get(organizationId)
+  const rows = ids.map((organizationId): OrganizationStorageRow => {
     const settings = settingsById.get(organizationId) ?? {}
     const ownUploadLimit = configuredUploadLimit(settings)
 
     return {
       organizationId,
       displayName: names.get(organizationId) ?? resolved.get(organizationId) ?? null,
-      usedBytes: usage?.bytes ?? 0,
-      documents: usage?.documents ?? 0,
+      usedBytes: bytesByOrg.get(organizationId) ?? 0,
+      documents: documentsByOrg.get(organizationId) ?? 0,
       quotaBytes: effectiveQuotaFromSettings(settings),
       inherited: !(STORAGE_QUOTA_SETTING in settings),
       maxUploadFileBytes: ownUploadLimit,

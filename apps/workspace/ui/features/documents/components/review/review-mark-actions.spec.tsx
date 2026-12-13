@@ -101,11 +101,25 @@ describe('closing the loop on a mark', () => {
     render(<Harness transport={scriptedRoom().transport} canPickAssignee />)
 
     await userEvent.click(await screen.findByTestId('review-row'))
-    await userEvent.click(within(await screen.findByTestId('review-thread')).getByTestId('thread-assignee'))
+    await userEvent.click(within(await screen.findByTestId('review-thread')).getByTestId('thread-hand-on'))
     await userEvent.click(await screen.findByTestId('assign-pick-self'))
 
     await waitFor(() => expect(patched).toEqual([{ assigneeUserId: 'user_me' }]))
     expect(asked).toEqual(['?access=write'])
+  })
+
+  it('takes the item from its Zuständige with the ✕ beside their name under „Pass on“', async () => {
+    const mark = view({ id: 'ann_1', assigneeUserId: 'user_anna', assigneeName: 'Anna Berger' })
+    serve([mark])
+    server.use(http.get('/api/assignments/:type/:id/candidates', () => HttpResponse.json({ candidates: [] })))
+    const patched = servePatches(mark)
+    render(<Harness transport={scriptedRoom().transport} canPickAssignee />)
+
+    await userEvent.click(await screen.findByTestId('review-row'))
+    await userEvent.click(within(await screen.findByTestId('review-thread')).getByTestId('thread-hand-on'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Anna Berger · Unassigned' }))
+
+    await waitFor(() => expect(patched).toEqual([{ assigneeUserId: null }]))
   })
 
   it('puts the agent’s untaken proposals with the reader who may decide them, apart from what nobody holds', async () => {

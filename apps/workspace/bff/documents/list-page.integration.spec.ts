@@ -48,10 +48,10 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       await inTenant(() =>
         db.execute(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status,
+            (organization_id, created_by, filename, file_id, collection_name, status,
              scope, project_id, created_at)
           VALUES
-            (${ORG}, ${USER}, ${`${prefix}-${index}.pdf`}, ${`k/${prefix}/${index}`}, ${collection},
+            (${ORG}, ${USER}, ${`${prefix}-${index}.pdf`}, gen_random_uuid(), ${collection},
              'completed', ${scope}, ${scope === 'project' ? projectId : null}::uuid, ${createdAt}::timestamptz)
         `),
       )
@@ -139,9 +139,9 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       for (const [index, createdAt] of CREATED_AT.entries()) {
         await db.execute(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, created_at)
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, created_at)
           VALUES
-            (${ORG}, ${USER}, ${`failedwalk-${index}.pdf`}, ${`k/failedwalk/${index}`}, 'coll_listpage',
+            (${ORG}, ${USER}, ${`failedwalk-${index}.pdf`}, gen_random_uuid(), 'coll_listpage',
              ${statuses[index]}, 'project', ${projectId}::uuid, ${createdAt}::timestamptz)
         `)
       }
@@ -223,16 +223,16 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
         WHERE organization_id = ${ORG} AND filename = 'plan-5.pdf'`)
       await db.execute(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
         VALUES
-          (${ORG}, ${USER}, ${decomposed}, 'k/nfd', 'coll_listpage', 'completed', 'project', ${projectId}::uuid)
+          (${ORG}, ${USER}, ${decomposed}, gen_random_uuid(), 'coll_listpage', 'completed', 'project', ${projectId}::uuid)
       `)
       await db.execute(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id,
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
            authored_by, authored_by_ref, authored_by_ref_kind, authored_by_producer)
         VALUES
-          (${ORG}, ${USER}, 'plan-0.pdf', 'k/agent', 'coll_listpage', 'stored', 'project', ${projectId}::uuid,
+          (${ORG}, ${USER}, 'plan-0.pdf', gen_random_uuid(), 'coll_listpage', 'stored', 'project', ${projectId}::uuid,
            'agent', 'run-1', 'agent_run', 'report')
       `)
     })
@@ -279,22 +279,22 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       )
       folderId = String(Array.from(folders)[0].id)
       await inTenant(async () => {
-        for (const [index, row] of LEVEL_ROWS.entries()) {
+        for (const row of LEVEL_ROWS) {
           await db.execute(sql`
             INSERT INTO documents
-              (organization_id, created_by, filename, display_name, file_size, storage_key, collection_name, status,
+              (organization_id, created_by, filename, display_name, file_size, file_id, collection_name, status,
                scope, project_id, folder_id, created_at)
             VALUES
-              (${ORG}, ${USER}, ${`level-${row.name}`}, ${row.display}, ${row.size}, ${`k/level/${index}`}, 'coll_listpage',
+              (${ORG}, ${USER}, ${`level-${row.name}`}, ${row.display}, ${row.size}, gen_random_uuid(), 'coll_listpage',
                ${row.status}, 'project', ${projectId}::uuid, ${folderId}::uuid, ${row.at}::timestamptz)
           `)
         }
         await db.execute(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id,
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id,
              lifecycle)
           VALUES
-            (${ORG}, ${USER}, 'level-archived.pdf', 'k/level/archived', 'coll_listpage', 'completed', 'project',
+            (${ORG}, ${USER}, 'level-archived.pdf', gen_random_uuid(), 'coll_listpage', 'completed', 'project',
              ${projectId}::uuid, ${folderId}::uuid, 'archived')
         `)
       })
@@ -365,9 +365,9 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       await inTenant(() =>
         db.execute(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
           VALUES
-            (${ORG}, ${USER}, 'level-unter.pdf', 'k/level/unter', 'coll_listpage', 'completed', 'project',
+            (${ORG}, ${USER}, 'level-unter.pdf', gen_random_uuid(), 'coll_listpage', 'completed', 'project',
              ${projectId}::uuid, ${String(child.id)}::uuid)
         `),
       )

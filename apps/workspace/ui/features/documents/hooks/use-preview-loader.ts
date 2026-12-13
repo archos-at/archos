@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { isDrawingRenditionSource } from '@/lib/documents/preview-types'
+import { isDrawingRenditionSource, isPagePicture } from '@/lib/documents/preview-types'
 import type { FileItem } from '../file-types'
 
 export type PreviewFailureStage = 'request' | 'status' | 'viewer'
 
 export type PreviewOpenedKind = 'image' | 'text' | 'office' | 'dxf'
+
+type Absence = 'gone' | 'missing' | null
+
+export function absenceOf(status: number): Absence {
+  if (status === 404) return 'gone'
+  if (status === 410) return 'missing'
+  return null
+}
 
 export function previewOpenedKind(
   file: Pick<FileItem, 'contentType' | 'filename'>,
@@ -15,6 +23,7 @@ export function previewOpenedKind(
   if (isOfficeRendition) {
     return { kind: isDrawingRenditionSource(file) ? 'dxf' : 'office', library: 'rendition' }
   }
+  if (isPagePicture(file.contentType)) return null
   if ((file.contentType ?? '').startsWith('image/')) return { kind: 'image', library: 'browser' }
   return null
 }
@@ -36,6 +45,7 @@ export function usePreviewLoader({
   const [isLoading, setIsLoading] = useState(false)
   const [previewFailed, setPreviewFailed] = useState(false)
   const [previewGone, setPreviewGone] = useState(false)
+  const [previewMissing, setPreviewMissing] = useState(false)
   const [previewText, setPreviewText] = useState<{ text: string; truncated: boolean } | null>(null)
   const [previewFailures, setPreviewFailures] = useState(0)
   const failures = useRef(0)
@@ -84,21 +94,20 @@ export function usePreviewLoader({
     const { signal } = request
     setPreviewFailed(false)
     setPreviewGone(false)
+    setPreviewMissing(false)
     setPreviewUrl(null)
     setPreviewImageUrl(null)
 
     if (isTextual) {
       setPreviewText(null)
       setIsLoading(true)
-      let gone = false
+      let absent: Absence = null
       let status: number | null = null
       fetch(`/api/documents/${file.id}/text`, { signal })
         .then(async (r) => {
           status = r.status
-          if (r.status === 404) {
-            gone = true
-            return null
-          }
+          absent = absenceOf(r.status)
+          if (absent) return null
           return r.ok ? await r.json() : null
         })
         .then((data) => {
@@ -107,8 +116,10 @@ export function usePreviewLoader({
             setPreviewText({ text: data.text, truncated: data.truncated === true })
             countFailures(0)
             countOpened()
-          } else if (gone) {
+          } else if (absent === 'gone') {
             setPreviewGone(true)
+          } else if (absent === 'missing') {
+            setPreviewMissing(true)
           } else {
             fail('status', status)
           }
@@ -129,7 +140,7 @@ export function usePreviewLoader({
 
     setIsLoading(true)
     setRenditionType(null)
-    let gone = false
+    let absent: Absence = null
     let noRendition = false
     let status: number | null = null
     fetch(`/api/documents/${file.id}/preview`, { signal })
@@ -139,10 +150,8 @@ export function usePreviewLoader({
           noRendition = true
           return null
         }
-        if (r.status === 404) {
-          gone = true
-          return null
-        }
+        absent = absenceOf(r.status)
+        if (absent) return null
         return r.ok ? await r.json() : null
       })
       .then((data) => {
@@ -157,8 +166,10 @@ export function usePreviewLoader({
           setPreviewImageUrl(typeof data.imageUrl === 'string' ? data.imageUrl : null)
           countFailures(0)
           countOpened()
-        } else if (gone) {
+        } else if (absent === 'gone') {
           setPreviewGone(true)
+        } else if (absent === 'missing') {
+          setPreviewMissing(true)
         } else {
           fail('status', status)
         }
@@ -186,6 +197,7 @@ export function usePreviewLoader({
     previewFailed,
     previewFailures,
     previewGone,
+    previewMissing,
     previewText,
     setPreviewUrl,
     setPreviewImageUrl,

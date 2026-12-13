@@ -7,7 +7,7 @@ import {
   createEmptyValidationContext,
   type ValidationContext,
 } from './validation'
-import { MAX_FILE_SIZE, MAX_FILE_COUNT } from './constants'
+import { MAX_FILE_SIZE, MAX_FILE_COUNT, MAX_TOTAL_SIZE } from './constants'
 
 describe('validation', () => {
   const createFile = (name: string, size: number = 1024, type: string = 'application/pdf'): File => {
@@ -121,27 +121,41 @@ describe('validation', () => {
         expect(result.fileErrors[0].code).toBe('DUPLICATE_FILE')
       })
 
-      test('detects duplicates against existing session files', () => {
-        const files = [createFile('existing.pdf')]
+      test('lets a chat file’s name through again: the server makes it a new version of that file (KAN-105)', () => {
         const context: ValidationContext = {
           existingTotalSize: 1024,
           existingFileCount: 1,
-          existingFileNames: new Set(['existing.pdf']),
+          existingFileSizes: new Map([['existing.pdf', 1024]]),
         }
 
-        const result = validateFileUpload(files, context)
+        const result = validateFileUpload([createFile('existing.pdf')], context)
 
-        expect(result.validFiles).toHaveLength(0)
-        expect(result.fileErrors).toHaveLength(1)
-        expect(result.fileErrors[0].code).toBe('DUPLICATE_FILE')
-        expect(result.fileErrors[0].message).toContain('already exists in this session')
+        expect(result.fileErrors).toEqual([])
+        expect(result.validFiles.map((file) => file.name)).toEqual(['existing.pdf'])
+      })
+
+      test('counts a replacement by what it adds: the new size in place of the old one', () => {
+        const MB = 1e6
+        const context: ValidationContext = {
+          existingTotalSize: 90 * MB,
+          existingFileCount: 2,
+          existingFileSizes: new Map([['a.pdf', 1 * MB], ['b.pdf', 89 * MB]]),
+        }
+
+        const growing = validateFileUpload([createFile('a.pdf', 50 * MB)], context)
+        const shrinking = validateFileUpload([createFile('b.pdf', 10 * MB)], context)
+
+        expect(growing.batchErrors.map((error) => error.code)).toEqual(['TOTAL_SIZE_EXCEEDED'])
+        expect(growing.batchErrors[0].params.total).toMatch(/139/)
+        expect(shrinking.batchErrors).toEqual([])
+        expect(shrinking.validFiles.map((file) => file.name)).toEqual(['b.pdf'])
       })
 
       test('never refuses a known name on a durable shelf — that is a new version, asked about elsewhere', () => {
         const context: ValidationContext = {
           existingTotalSize: 1024,
           existingFileCount: 1,
-          existingFileNames: new Set(['existing.pdf']),
+          existingFileSizes: new Map([['existing.pdf', 1024]]),
           durableCorpus: true,
         }
 
@@ -155,7 +169,7 @@ describe('validation', () => {
         const context: ValidationContext = {
           existingTotalSize: 0,
           existingFileCount: 0,
-          existingFileNames: new Set(),
+          existingFileSizes: new Map(),
           durableCorpus: true,
         }
 
@@ -185,21 +199,18 @@ describe('validation', () => {
         expect(result.fileErrors[0].file.name).toBe('invalid.exe')
       })
 
-      test('allows valid files when some are duplicates', () => {
-        const files = [createFile('new.pdf'), createFile('existing.pdf')]
+      test('a chat file dropped again replaces itself: it counts once toward the chat’s limits', () => {
+        const files = [createFile('existing.pdf', 1024)]
         const context: ValidationContext = {
-          existingTotalSize: 1024,
-          existingFileCount: 1,
-          existingFileNames: new Set(['existing.pdf']),
+          existingTotalSize: MAX_TOTAL_SIZE - 1024,
+          existingFileCount: MAX_FILE_COUNT,
+          existingFileSizes: new Map([['existing.pdf', 1024]]),
         }
 
         const result = validateFileUpload(files, context)
 
-        expect(result.valid).toBe(false)
-        expect(result.validFiles).toHaveLength(1)
-        expect(result.validFiles[0].name).toBe('new.pdf')
-        expect(result.fileErrors).toHaveLength(1)
-        expect(result.fileErrors[0].code).toBe('DUPLICATE_FILE')
+        expect(result.batchErrors).toEqual([])
+        expect(result.validFiles.map((file) => file.name)).toEqual(['existing.pdf'])
       })
 
       test('allows valid files when some are oversized', () => {
@@ -212,6 +223,18 @@ describe('validation', () => {
         expect(result.validFiles[0].name).toBe('small.pdf')
         expect(result.fileErrors).toHaveLength(1)
         expect(result.fileErrors[0].code).toBe('FILE_TOO_LARGE')
+      })
+
+      test('refuses an empty file as empty and lets the others through', () => {
+        const files = [createFile('plan.pdf'), createFile('leer.pdf', 0)]
+
+        const result = validateFileUpload(files)
+
+        expect(result.canUpload).toBe(true)
+        expect(result.validFiles.map((file) => file.name)).toEqual(['plan.pdf'])
+        expect(result.fileErrors.map((error) => [error.file.name, error.code, error.params])).toEqual([
+          ['leer.pdf', 'FILE_EMPTY', { name: 'leer.pdf' }],
+        ])
       })
 
       test('handles multiple file-level errors in same batch', () => {
@@ -246,7 +269,7 @@ describe('validation', () => {
         const context: ValidationContext = {
           existingTotalSize: 1024,
           existingFileCount: MAX_FILE_COUNT,
-          existingFileNames: new Set(),
+          existingFileSizes: new Map(),
           durableCorpus: true,
         }
 
@@ -261,7 +284,7 @@ describe('validation', () => {
         const context: ValidationContext = {
           existingTotalSize: 1024,
           existingFileCount: MAX_FILE_COUNT,
-          existingFileNames: new Set(),
+          existingFileSizes: new Map(),
         }
 
         const result = validateFileUpload(files, context)
@@ -536,7 +559,7 @@ describe('a model already in the session keeps the IFC ceiling', () => {
   const sessionWithModel = () => ({
     existingTotalSize: Math.round(149.3 * 1024 * 1024),
     existingFileCount: 1,
-    existingFileNames: new Set(['2026-02-17_WB_Lacknergasse-98.ifc']),
+    existingFileSizes: new Map([['2026-02-17_WB_Lacknergasse-98.ifc', Math.round(149.3 * 1024 * 1024)]]),
   })
 
   test('adding a small document alongside it is not refused', () => {
@@ -546,15 +569,16 @@ describe('a model already in the session keeps the IFC ceiling', () => {
     expect(result.validFiles).toHaveLength(1)
   })
 
-  test('re-dropping the model reports the duplicate, not a phantom size failure', () => {
+  test('re-dropping the model is a new version of it, not a phantom size failure', () => {
     const result = validateFileUpload(
       [file('2026-02-17_WB_Lacknergasse-98.ifc', Math.round(149.3 * 1024 * 1024))],
       sessionWithModel(),
       config
     )
 
-    expect(result.fileErrors[0].code).toBe('DUPLICATE_FILE')
+    expect(result.fileErrors).toEqual([])
     expect(result.batchErrors).toEqual([])
+    expect(result.validFiles).toHaveLength(1)
   })
 
   test('the IFC ceiling still bounds the session', () => {
@@ -571,7 +595,7 @@ describe('the batch caps are the session\'s, not the corpus\'s', () => {
   const context = (durableCorpus: boolean) => ({
     existingFileCount: 0,
     existingTotalSize: 0,
-    existingFileNames: new Set<string>(),
+    existingFileSizes: new Map(),
     durableCorpus,
   })
 

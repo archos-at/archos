@@ -1,5 +1,4 @@
 import 'server-only'
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { randomUUID } from 'node:crypto'
 import { fileTypeFromBuffer } from 'file-type'
 import { BadRequestError, NotFoundError, PayloadTooLargeError, UpstreamError } from '@/lib/api/errors'
@@ -9,10 +8,9 @@ import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { hasPlatformPermission } from '@/lib/authz/platform'
 import type { ProductFeedbackImage } from '@/lib/db/schema/product-feedback'
 import { withPlatformAccess } from '@/lib/db/tenant-context'
+import { FEEDBACK_HOME, forgetBlobs, readBlob, storeBlob } from '@/lib/files/blobs'
 import { isSupportImageType, readSupportImage } from '@/lib/posthog-support/media'
 import { PosthogSupportUnavailableError } from '@/lib/posthog-support/types'
-import { bucketAdminS3Client, s3Client } from '@/lib/s3'
-import { ensureTenantBucketChecked } from '@/lib/storage/bucket'
 import { feedbackImagePath, isFeedbackImageId } from './feedback-images'
 import {
   attachImagesToReport,
@@ -24,15 +22,6 @@ import {
 import { OFFICE_VIEW_PERMISSION } from './report-access'
 import { supportConfig } from './support-config'
 import { PRODUCT_FEEDBACK_IMAGE_BYTES_MAX, type UploadedFeedbackImageView } from './types'
-
-const EXTENSIONS: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-  'image/avif': 'avif',
-  'image/bmp': 'bmp',
-}
 
 const IMAGE_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -50,20 +39,20 @@ export async function uploadFeedbackImage(session: AuthorizedSession, file: unkn
     throw new BadRequestError('An image must be a PNG, JPEG, GIF, WebP, AVIF or BMP file.')
   }
   const id = randomUUID()
-  const bucket = await ensureTenantBucketChecked(bucketAdminS3Client, session.organizationId)
-  const storageKey = `org/${session.organizationId}/product-feedback/${id}.${EXTENSIONS[contentType]}`
-  await s3Client.send(
-    new PutObjectCommand({ Bucket: bucket, Key: storageKey, Body: bytes, ContentLength: bytes.byteLength, ContentType: contentType })
-  )
-  await insertFeedbackImage({
-    id,
-    organizationId: session.organizationId,
-    userId: session.userId,
-    bucket,
-    storageKey,
-    contentType,
-    bytes: bytes.byteLength,
-  })
+  const fileId = await storeBlob(session.organizationId, { home: FEEDBACK_HOME, contentType, bytes })
+  try {
+    await insertFeedbackImage({
+      id,
+      organizationId: session.organizationId,
+      userId: session.userId,
+      fileId,
+      contentType,
+      bytes: bytes.byteLength,
+    })
+  } catch (error) {
+    await forgetBlobs(session.organizationId, [fileId])
+    throw error
+  }
   return { id, src: feedbackImagePath(id) }
 }
 
@@ -94,8 +83,7 @@ export async function feedbackImageResponse(session: AuthorizedSession, id: stri
   if (!isFeedbackImageId(id)) throw new NotFoundError('Unknown image.')
   const image = await readableImage(session, id.toLowerCase())
   if (!image) throw new NotFoundError('Unknown image.')
-  const object = await s3Client.send(new GetObjectCommand({ Bucket: image.bucket, Key: image.storageKey }))
-  const bytes = await object.Body?.transformToByteArray()
+  const bytes = await readBlob(image.organizationId, image.fileId)
   if (!bytes) throw new NotFoundError('Unknown image.')
   return new Response(bytes as BodyInit, {
     headers: {

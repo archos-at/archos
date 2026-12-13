@@ -69,6 +69,7 @@ export const dossier = {
     document: 'Documents',
   },
   coverageReasons: {
+    unreadable: 'page could not be opened',
     render_cap: 'page limit',
     vision_failed: 'image analysis failed',
     transcription_failed: 'text recognition failed',

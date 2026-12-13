@@ -231,8 +231,8 @@ whatever it was.
 
 ## Every rule of the existing feature still applies
 
-`authored_by='agent'`, `status='stored'`, **never ingested** (`dispatchDocument`
-refuses these rows by reading the row, not by trusting an argument), zero
+`authored_by='agent'`, `status='stored'`, **never ingested** (`declareDocuments`
+declares these rows as kept by reading the row, not by trusting an argument), zero
 assignees so the file arrives `Unvergeben`, the „Von {productName} erstellt" provenance
 line in the Files pane, one `document.generated` audit event per row, and — since
 the marking moved to the filing seam — bytes that state their own authorship in

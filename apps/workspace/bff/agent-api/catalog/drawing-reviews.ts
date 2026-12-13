@@ -93,8 +93,10 @@ export const drawingReviewOperations = [
     domain: 'review',
     summary: 'List what changed on a drawing since the revision before',
     description:
-      'How the current revision was compared with the one before: each comparison’s alignment and state, and the notes kept ' +
-      'for a whole area or kind. The differences themselves are items of `kind: change` in annotation-list.',
+      'How the current revision was compared with the one before, page by page: each comparison’s alignment, state, ' +
+      '`olderPage` and what its title block `declared`, and the notes kept for a whole area or kind. `changes` lists each ' +
+      'change once in `words`, with its `kind`, `guard`, its box on the newer and on the older page, and `inkBefore`: the ' +
+      'older strokes it replaced, in ten-thousandths of the newer page.',
     method: 'GET',
     path: '/api/documents/[id]/review/changes',
     params: documentParams,

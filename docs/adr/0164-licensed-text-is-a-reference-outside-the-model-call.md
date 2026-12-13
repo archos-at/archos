@@ -224,8 +224,9 @@ off:
   page shows no „Lizenz und KI-Verarbeitung“, and new copies are `public_open` (`defaultLicence`).
 - The turn block says nothing about licences, and carries no proposal, licensed or not (`renderBaseKnowledgeBlock`,
   `editionsForDay`).
-- A confirmed copy whose text an earlier attestation gate withheld (its document stays `stored`) is read again when
-  its entry is opened or saved (`getBaseKnowledgeEntry`, `writeValues`), through `releaseText`.
+- A confirmed copy whose text an earlier attestation gate withheld (its document stays `stored`) is declared to the
+  file service again when its entry is opened or saved (`getBaseKnowledgeEntry`, `writeValues`), through
+  `declareTextUse`, which puts it back into search.
 
 `ASK_FOR_LICENCE = true` restores the behaviour this record describes; the specs of `text-use`, `text-guard`,
 `turn-block`, `work-editions`, the office service and the entry page hold both settings.

@@ -63,7 +63,7 @@ describe('SaveToProjectDialog', () => {
     render(<Dialog shelf={{ kind: 'personal' }} onSave={onSave} />)
     await ready()
 
-    expect(screen.getByRole('heading', { name: 'Save to Meine Ablage' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Save to My files' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Open folder “Notizen”' }))
     await user.click(screen.getByRole('button', { name: 'File' }))
 

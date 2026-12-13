@@ -46,7 +46,7 @@ import {
 } from './annotation-notifications'
 import { conflict } from './annotation-errors'
 import { auditHeldWake } from './annotation-delegation'
-import { attachOwnDraftPhotos, discardPhotoObjects, requireOwnDraftPhotos } from '@/lib/annotation-photos/attach'
+import { attachOwnDraftPhotos, discardPhotoFiles, requireOwnDraftPhotos } from '@/lib/annotation-photos/attach'
 
 export async function replyToAnnotation(
   session: AuthorizedSession,
@@ -179,7 +179,7 @@ async function removeReply(
     onReplyDeleted({ organizationId: session.organizationId, annotationId: existing.id, replyId: reply.id, withdrawn })
   )
   const photos = (existing.photos ?? []).filter((photo) => photo.replyId === reply.id)
-  if (photos.length > 0) bestEffortInBackground('discard the deleted reply’s photos', () => discardPhotoObjects(photos))
+  if (photos.length > 0) bestEffortInBackground('discard the deleted reply’s photos', () => discardPhotoFiles(photos))
 }
 
 const TAKEN_UP_WAKES: ReadonlySet<AgentWakeRow['status']> = new Set(['queued', 'started', 'answered', 'stopped'])

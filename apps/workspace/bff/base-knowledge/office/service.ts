@@ -42,11 +42,10 @@ import { readSetupRecords } from '@/lib/project-intake/setup-records'
 import { subdivisionTerritories } from '@/lib/project-intake/setup-scope'
 import { projectTerritory } from './authority'
 import { freshnessOf } from './freshness'
-import { markCopyPoints } from './mark'
 import { proposeFromReading } from './reading'
 import { visibleOfficeDocuments, type EntryDocument } from './repository'
-import { releaseText, withholdText } from './text-effects'
-import { licenceMarkOf, termsAfter, textUseOf } from './text-use'
+import { declareTextUse, withholdText } from './text-effects'
+import { termsAfter, textUseOf } from './text-use'
 import { renderBaseKnowledgeBlock, type TurnDay } from './turn-block'
 import { officeAnswerLabel, type OfficeAnswerLabel } from './answer-label'
 import { designationKey, platformKnowledge } from '../platform'
@@ -188,7 +187,7 @@ export async function storedEntryOf(session: AuthorizedSession, entryId: string)
 
 export async function getBaseKnowledgeEntry(session: AuthorizedSession, entryId: string): Promise<BaseKnowledgeEntry> {
   const { entry, document } = await findEntry(session, entryId)
-  if (entry.status === 'confirmed' && entry.textUse === 'used' && document.textWithheld) await releaseText(session, entry.documentId)
+  if (entry.status === 'confirmed' && entry.textUse === 'used' && document.textWithheld) await declareTextUse(session, entry.documentId)
   return entry
 }
 
@@ -281,7 +280,7 @@ function requireAttestation(values: EntryValues, body: ConfirmEntryBody): void {
 
 async function writeValues(
   session: AuthorizedSession,
-  { stored, document }: { stored: StoredEntry; document: EntryDocument },
+  { stored }: { stored: StoredEntry },
   values: EntryValues,
   body: ConfirmEntryBody,
   firstCheck: boolean
@@ -295,11 +294,8 @@ async function writeValues(
     terms,
     firstCheck,
   })
-  const before = stored.confirmed && !document.textWithheld ? textUseOf(stored.values.licenceClass, stored.terms, ASK_FOR_LICENCE) : 'metadata_only'
-  const after = textUseOf(values.licenceClass, terms, ASK_FOR_LICENCE)
-  if (after === 'metadata_only') await withholdText(session, stored.documentId)
-  else if (before === 'metadata_only') await releaseText(session, stored.documentId)
-  else await markCopyPoints(document, stored.editionId, licenceMarkOf(values.licenceClass, terms, ASK_FOR_LICENCE))
+  if (textUseOf(values.licenceClass, terms, ASK_FOR_LICENCE) === 'metadata_only') await withholdText(session, stored.documentId)
+  else await declareTextUse(session, stored.documentId)
 }
 
 export interface ConfirmOptions {
@@ -394,7 +390,7 @@ export async function dropBaseKnowledgeRecords(session: AuthorizedSession, store
   requireManage(session)
   await deleteDocumentEntry(session.organizationId, stored.documentId)
   if (stored.workStandsAlone) await deleteWorkIfUnused(session.organizationId, stored.workId)
-  await releaseText(session, stored.documentId)
+  await declareTextUse(session, stored.documentId)
   await forgetKeysFor(session.organizationId, [stored.editionId, stored.documentId])
 }
 
@@ -405,7 +401,7 @@ export async function unlistBaseKnowledge(session: AuthorizedSession, entryId: s
   if (!moved.ok) throw new UnprocessableError(moved.error)
   await unlistDocumentEntry(session.organizationId, stored.documentId)
   await keepAsOrdinaryFiles(session.organizationId, [stored.documentId], session.userId)
-  await releaseText(session, stored.documentId)
+  await declareTextUse(session, stored.documentId)
   await forgetKeysFor(session.organizationId, [stored.editionId, stored.documentId])
   return { documentId: stored.documentId, folderId: null, entryId: stored.editionId, formerFolderId: entry.folderId }
 }
@@ -422,7 +418,7 @@ export async function relistBaseKnowledge(session: AuthorizedSession, entryId: s
   }
   await forgetOrdinaryKeeps(session.organizationId, [parked.documentId])
   const { entry } = await findEntry(session, entryId)
-  if (entry.status === 'confirmed' && entry.textUse === 'used') await releaseText(session, parked.documentId)
+  if (entry.status === 'confirmed' && entry.textUse === 'used') await declareTextUse(session, parked.documentId)
   else await withholdText(session, parked.documentId)
   await forgetKeysFor(session.organizationId, [entryId, parked.documentId])
   return entry

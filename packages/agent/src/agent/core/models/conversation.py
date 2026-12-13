@@ -19,6 +19,7 @@ class ConversationState(BaseModel):
     data_sources: list[str] | None = None
     available_documents: list[AvailableDocument] | None = None
     in_flight_documents: list[str] | None = None
+    still_reading_documents: list[str] | None = None
     collection_scope: list[str] | None = None
     focus_file_name: str | None = None
     focus_shelf: str | None = None
@@ -26,6 +27,8 @@ class ConversationState(BaseModel):
     reply_in_thread: bool = False
     trigger: TurnTrigger | None = None
     answer_excerpt: str | None = None
+    beside_file_name: str | None = None
+    beside_document_id: str | None = None
     tasks_allowed: bool = True
     licensed_text_allowed: bool = False
     confined: bool = False

@@ -12,7 +12,6 @@ vi.mock('./catalog', async () => {
 })
 
 import { FAKE_OPERATIONS } from './test-operations'
-import { planCheckOperations } from './catalog/plan-checks'
 import {
   RENAMED_BACKEND_OPERATIONS,
   SENSITIVE_SCOPE,
@@ -59,21 +58,6 @@ describe('callDecision', () => {
     expect(callDecision(inProduct, op('project-member-add'))).toBe('propose')
     expect(callDecision(inProduct, op('project-delete'))).toBe('propose')
     expect(callDecision(inProduct, op('project-folder-access-set'))).toBe('propose')
-  })
-
-  it('lets the in-product agent record its own work on a plan check, and nothing else of it', () => {
-    const real = (name: string) => planCheckOperations.find((candidate) => candidate.name === name)!
-    for (const name of ['plan-check-create', 'plan-check-update', 'plan-check-point-record', 'plan-check-finding-add', 'plan-check-finish']) {
-      expect(callDecision(inProduct, real(name)), name).toBe('run')
-    }
-    expect(callDecision(inProduct, real('plan-check-start'))).toBe('propose')
-    expect(callDecision(inProduct, real('plan-check-cancel'))).toBe('propose')
-  })
-
-  it('marks only plan check operations as the agent’s own work', async () => {
-    const { AGENT_OPERATIONS } = await vi.importActual<typeof import('./catalog')>('./catalog')
-    const own = AGENT_OPERATIONS.filter((candidate) => candidate.agentRecordsOwnWork).map((candidate) => candidate.name)
-    expect(own.every((name) => name.startsWith('plan-check-'))).toBe(true)
   })
 })
 

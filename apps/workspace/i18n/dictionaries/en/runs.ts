@@ -66,7 +66,7 @@ export const runs = {
       '{productName} reads it in full in the next research round and lists it with the other documents named for this task.',
     pickTitle: 'Choose documents',
     pickDescription:
-      '„Read" means read in full, whatever else the research finds. „Exclude" means never used, not even when a search returns it.',
+      '“Read” means read in full, whatever else the research finds. “Exclude” means never used, not even when a search returns it.',
     search: 'Search documents',
     searchPlaceholder: 'Search by name …',
     list: 'Documents',

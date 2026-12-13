@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 from knowledge_layer_testing import vector_store as qt
 from knowledge_layer_testing.vector_store import reads_as_an_office  # noqa: F401 - a read names its office
@@ -15,28 +17,15 @@ LINES = [f"Zeile {i}: Brandabschnitt {i} hat Feuerwiderstand REI {30 + i}" for i
 
 
 def _ingested_records(file_name: str, lines: list[str], page: str = "1"):
-    from knowledge_layer.ingest import LlamaIndexIngestor
-    from llama_index.core import Document
-
-    ingestor = object.__new__(LlamaIndexIngestor)
-    ingestor._embed_model = qt.FakeEmbedder()
-    ingestor.embed_model_name, ingestor.embed_base_url = "fake/embedder", "http://embedder.test"
-    documents = [
-        Document(text=line, metadata={"file_name": file_name, "page_label": page, "content_type": "text"})
-        for line in lines
+    return [
+        replace(qt.record(line, file_name, page_label=page, content_type="text"), ordinal=ordinal)
+        for ordinal, line in enumerate(lines)
     ]
-    return ingestor._embedded_records(documents, chunk_size=1024, chunk_overlap=128)
 
 
 def _revision(collection: str, file_name: str):
     stored = read_chunks(collection, file_name) or []
     return [chunk for text, meta in stored if (chunk := chunk_from_store(text, meta)) is not None]
-
-
-def test_ingestion_numbers_each_chunk_by_its_place_in_the_file():
-    records = _ingested_records("plan.pdf", LINES)
-
-    assert [record.ordinal for record in records] == list(range(len(LINES)))
 
 
 def test_two_identical_revisions_with_twelve_chunks_on_one_page_diff_as_unchanged(qdrant_store):  # noqa: ARG001

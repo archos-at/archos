@@ -1,7 +1,9 @@
-import { documentReadFamily, documentStatusFacts } from '@/lib/documents/document-status'
+import { documentStatusFacts } from '@/lib/documents/document-status'
+import { trackedStatusOfRow } from '../utils'
 import type { FileItem } from '../components/project-file-workspace'
 import type { TrackedFile } from '../types'
 import { refreshedFileFields } from './file-item'
+import type { InFlight } from '@/lib/documents/in-flight'
 import type { QuarantineVerdict } from '@/lib/upload-screening/quarantine'
 
 export const STATUS_READ_BATCH = 24
@@ -18,7 +20,7 @@ export const STATUS_FIELDS: readonly (keyof FileItem)[] = [
   'contentTypes',
   'tags',
   'versionCount',
-  'queueAhead',
+  'inFlight',
 ]
 
 export type DocumentStatusRead = { kind: 'row'; fields: Partial<FileItem> } | { kind: 'gone' }
@@ -106,8 +108,16 @@ export function mergeStatusReads<T extends FileItem>(
   return changed ? merged : (rows as T[])
 }
 
-export function isJoblessIngesting(upload: TrackedFile): boolean {
-  return upload.status === 'ingesting' && !upload.jobId && !!upload.serverFileId
+export function isReadingOnServer(upload: TrackedFile): boolean {
+  return upload.status === 'ingesting' && !!upload.serverFileId
+}
+
+export function inFlightPatch(
+  current: Pick<TrackedFile, 'inFlight'>,
+  inFlight: InFlight | null | undefined
+): Partial<TrackedFile> | null {
+  const next = inFlight ?? null
+  return JSON.stringify(current.inFlight ?? null) === JSON.stringify(next) ? null : { inFlight: next }
 }
 
 export function trackedPatchFromStatus(
@@ -115,17 +125,17 @@ export function trackedPatchFromStatus(
   errorMessage?: string | null,
   quarantine?: QuarantineVerdict | null
 ): Partial<TrackedFile> | null {
-  if (documentStatusFacts(status)?.phase !== 'terminal') return null
-  switch (documentReadFamily(status)) {
-    case 'readable':
+  if (!status || documentStatusFacts(status)?.phase !== 'terminal') return null
+  switch (trackedStatusOfRow(status)) {
+    case 'success':
       return { status: 'success', progress: 100 }
     case 'failed':
       return { status: 'failed', ...(errorMessage ? { errorMessage } : {}) }
     case 'held':
       return { status: 'held', ...(errorMessage ? { errorMessage } : {}), ...(quarantine ? { quarantine } : {}) }
-    case 'unindexed':
+    case 'stored':
       return { status: 'stored', progress: 100 }
-    case 'reading':
+    default:
       return null
   }
 }

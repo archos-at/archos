@@ -1,7 +1,7 @@
 from typing import Any
 
 from .factory import _get_document_metadata_store
-from .factory import _mirror_document
+from .factory import _mark_document
 
 
 def set_document_mail_thread(
@@ -11,7 +11,7 @@ def set_document_mail_thread(
         collection, filename, thread or None, document_id=document_id
     )
     if changed:
-        _mirror_document(collection, filename, document_id)
+        _mark_document(collection, filename, document_id)
     return changed
 
 

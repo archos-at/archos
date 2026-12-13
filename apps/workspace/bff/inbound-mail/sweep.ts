@@ -89,11 +89,11 @@ export async function sweepStaleReceptions(now: Date): Promise<SweepCounts> {
   const before = new Date(now.getTime() - STALE_RECEPTION_MS)
   const rows = await discover('stale receptions', () => sweeps.findStaleReceptions(before, SWEEP_BATCH))
   await eachRow(rows, result, (row) => `the stale reception ${row.id}`, async (row) => {
-    if (row.rawStorageKey) {
-      const taken = { id: row.id, rawStorageKey: row.rawStorageKey }
-      if (!(await sweeps.takeStaleReceptionKey(taken, before))) return
-      if ((await eraseStagedObjects(row.stagingBucket, [row.rawStorageKey]).catch(() => [row.rawStorageKey])).length > 0) {
-        await sweeps.returnStaleReceptionKey(taken)
+    if (row.rawFileId) {
+      const taken = { id: row.id, rawFileId: row.rawFileId }
+      if (!(await sweeps.takeStaleReceptionFile(taken, before))) return
+      if ((await eraseStagedObjects(row.organizationId, [row.rawFileId]).catch(() => [row.rawFileId])).length > 0) {
+        await sweeps.returnStaleReceptionFile(taken)
         throw new Error('its staged raw message could not be erased')
       }
     }
@@ -140,17 +140,17 @@ export async function sweepStalledMoves(now: Date): Promise<SweepCounts> {
       if ((await finishOriginalMove(mail, entry)) === 'moved') result.moved += 1
       return
     }
-    if (!mail.rawStorageKey) {
+    if (!mail.rawFileId) {
       await forgetMovedRaw(row.id)
       result.forgotten += 1
       return
     }
-    const raw: sweeps.StalledRaw = { id: mail.id, rawStorageKey: mail.rawStorageKey, originalMovePendingAt: mail.originalMovePendingAt }
+    const raw: sweeps.StalledRaw = { id: mail.id, rawFileId: mail.rawFileId, originalMovePendingAt: mail.originalMovePendingAt }
     if (!(await sweeps.takeStalledMoveRaw(raw, now))) {
       result.held += 1
       return
     }
-    if ((await eraseStagedObjects(mail.stagingBucket, [raw.rawStorageKey]).catch(() => [raw.rawStorageKey])).length > 0) {
+    if ((await eraseStagedObjects(mail.organizationId, [raw.rawFileId]).catch(() => [raw.rawFileId])).length > 0) {
       await sweeps.returnStalledMoveRaw(raw, now)
       throw new Error('its staged raw message could not be erased')
     }
@@ -228,8 +228,8 @@ export async function sweepEndedParts(now: Date): Promise<SweepCounts> {
       return
     }
     if (!(await sweeps.takeEndedPartBytes(row, now))) return
-    if ((await eraseStagedObjects(row.stagingBucket, [row.storageKey])).length > 0) {
-      await sweeps.returnEndedPartKey(row, now)
+    if ((await eraseStagedObjects(row.organizationId, [row.fileId])).length > 0) {
+      await sweeps.returnEndedPartFile(row, now)
       throw new Error('its bytes could not be erased')
     }
     result.erased += 1
@@ -250,13 +250,13 @@ export async function sweepEndedParts(now: Date): Promise<SweepCounts> {
 }
 
 async function eraseSettledMail(mail: InboundMailRow, now: Date): Promise<void> {
-  const readKey = mail.readStorageKey
-  const rawKey = mail.originalMovePendingAt ? null : mail.rawStorageKey
-  const keys = [readKey, rawKey].filter((key): key is string => key !== null)
-  if (keys.length === 0) return
-  const kept = await eraseStagedObjects(mail.stagingBucket, keys).catch(() => keys)
+  const readFile = mail.readFileId
+  const rawFile = mail.originalMovePendingAt ? null : mail.rawFileId
+  const staged = [readFile, rawFile].filter((id): id is string => id !== null)
+  if (staged.length === 0) return
+  const kept = await eraseStagedObjects(mail.organizationId, staged).catch(() => staged)
   if (kept.length === 0) return
-  const erasure: sweeps.DeferredErasure = { id: mail.id, kind: 'mail', organizationId: mail.organizationId, stagingBucket: mail.stagingBucket, storageKey: null, readKey, rawKey, keys }
+  const erasure: sweeps.DeferredErasure = { id: mail.id, kind: 'mail', organizationId: mail.organizationId, fileId: null, readFile, rawFile, files: staged }
   await sweeps.returnReleasedErasure(erasure, kept, now)
   throw new Error('its staged objects could not be erased')
 }
@@ -265,7 +265,7 @@ export async function sweepFailedScans(now: Date): Promise<SweepCounts> {
   const result = counts('clean', 'infected', 'failed', 'senderFilingQueued')
   const rows = await discover('failed scans', () => sweeps.findFailedScans(now, SWEEP_BATCH))
   await eachRow(rows, result, (row) => `the scan of ${row.kind} ${row.id}`, async (row) => {
-    const scan = await scanForStorage(await readStagedObject(row.stagingBucket, row.storageKey))
+    const scan = await scanForStorage(await readStagedObject(row.organizationId, row.fileId))
     const recorded = row.kind === 'part' ? await sweeps.recordPartRescan(row.id, scan) : await sweeps.recordRawRescan(row.id, scan)
     if (!recorded) return
     result[scan.status] = (result[scan.status] ?? 0) + 1
@@ -299,7 +299,7 @@ export async function sweepReleasedErasures(now: Date): Promise<SweepCounts> {
   const rows = await discover('erasures a released hold deferred', () => sweeps.findReleasedErasures(SWEEP_BATCH))
   await eachRow(rows, result, (row) => `the deferred erasure of ${row.kind} ${row.id}`, async (row) => {
     if (!(await sweeps.takeReleasedErasure(row, now))) return
-    const kept = await eraseStagedObjects(row.stagingBucket, row.keys)
+    const kept = await eraseStagedObjects(row.organizationId, row.files)
     if (kept.length > 0) {
       await sweeps.returnReleasedErasure(row, kept, now)
       throw new Error('its staged objects could not be erased')
@@ -354,16 +354,13 @@ export async function sweepOrphanedThreads(now: Date): Promise<SweepCounts> {
         sweeps.claimOrphanedThread(row.id, holder, now),
       )
       if (originals === null) continue
-      for (const [bucket, inBucket] of Map.groupBy(originals, (original) => original.bucket)) {
-        const keys = inBucket.map((original) => original.key)
-        if ((await eraseStagedObjects(bucket, keys)).length > 0) {
-          await withPlatformAccess('inbound mail sweep 9: releasing a thread an original stayed in', () =>
-            sweeps.releaseOrphanedThread(row.id, holder),
-          )
-          throw new Error('an original could not be erased')
-        }
-        result.originals += keys.length
+      if ((await eraseStagedObjects(row.organizationId, originals)).length > 0) {
+        await withPlatformAccess('inbound mail sweep 9: releasing a thread an original stayed in', () =>
+          sweeps.releaseOrphanedThread(row.id, holder),
+        )
+        throw new Error('an original could not be erased')
       }
+      result.originals += originals.length
       const entries = await withPlatformAccess('inbound mail sweep 9: deleting a thread whose document is gone', () =>
         sweeps.deleteOrphanedThread(row.id, holder, now),
       )
