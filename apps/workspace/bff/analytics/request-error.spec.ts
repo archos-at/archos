@@ -14,6 +14,7 @@ import {
   requestErrorOptions,
   resetRequestErrorHandlerForTests,
 } from './request-error'
+import { FilesUnreachable } from '@/lib/files/refusal'
 import { scrubServerEvent } from './scrub-server-event'
 import {
   ConflictError,
@@ -147,6 +148,34 @@ describe('request errors through @posthog/next', () => {
 
     expect(beforeCapture(capture(new Error('b')))).not.toBe(false)
     expect(beforeCapture(capture(new Error('a'), '/other'))).not.toBe(false)
+  })
+
+  describe('a file service it cannot reach', () => {
+    const unreached = (route: 'adoptable_object' | 'file', code = 'ENOTFOUND'): Error =>
+      new FilesUnreachable(route, code, new TypeError('fetch failed', { cause: Object.assign(new Error(`getaddrinfo ${code} files`), { code }) }))
+
+    test('is one issue per reason that names the file service, never the database', () => {
+      const adopting = beforeCapture(capture(unreached('adoptable_object'), '/api/internal/maintenance/adopt-stored-objects'))
+      const reading = beforeCapture(capture(unreached('file'), '/app/projects/[projectId]'))
+
+      expect(adopting).toMatchObject({
+        $exception_fingerprint: 'files-unreachable|ENOTFOUND',
+        $issue_name: '[files] file service unreachable (ENOTFOUND)',
+        files_unreachable_reason: 'ENOTFOUND',
+        files_route: 'adoptable_object',
+      })
+      expect(reading).toMatchObject({ $exception_fingerprint: 'files-unreachable|ENOTFOUND' })
+      expect(adopting).not.toHaveProperty('database_unavailable_code')
+    })
+
+    test('a bare fetch failure is no database outage', () => {
+      const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED 10.0.0.9:8700'), { code: 'ECONNREFUSED' }) })
+
+      const captured = beforeCapture(capture(fetchFailed))
+
+      expect(captured).not.toHaveProperty('database_unavailable_code')
+      expect(captured).not.toHaveProperty('$issue_name')
+    })
   })
 
   describe('a database outage', () => {

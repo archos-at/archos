@@ -20,7 +20,13 @@ permission decide what must not be uploaded:
 - **Terms for the content**, such as „Lohnzettel" or „Honorarvereinbarung".
 - **Checks for numbers**: IBANs, Austrian social security numbers and card
   numbers, each validated by its check digit, so a reference number that merely
-  looks like one does not match.
+  looks like one does not match. An IBAN must also have its country's layout,
+  so a plan's title block or notes do not match: digits and letters where the
+  IBAN registry has them, and either no separator at all
+  („AT611904300234573201") or one and the same between all its groups. It ends
+  where its word ends: one that ends in a letter and runs straight on into a
+  word does not match, while one that ends in a digit still matches with a
+  label printed against it („AT611904300234573201BIC").
 
 An office that never saved a list works with ARCHOS's suggested one. The list
 can be switched off.
@@ -93,7 +99,7 @@ questions. In ARCHOS's own answers only numbers are masked (IBAN,
 Sozialversicherungsnummer, Kartennummer); an answer that names a term from the
 list, such as „Es gibt keine Honorarvereinbarung", reads the same after a
 reload. The name of the file you ask
-about („Frage zu …") is masked the same way before ARCHOS reads it.
+about („Zu …") is masked the same way before ARCHOS reads it.
 
 The same list masks, without asking, what you write elsewhere that ARCHOS
 later reads:
@@ -309,9 +315,8 @@ out:
 A list with **Alle Projektmitglieder dürfen lesen** keeps the folder readable
 by everyone, so its documents stay in the project's own index; such a list only
 decides who may edit. Every other own list moves the folder's documents into
-their own index and reads them again when it is saved; for a large folder that
-takes a few minutes, and the documents show „Wird gelesen" meanwhile. Changing
-only who may edit moves nothing.
+their own index when it is saved. Nothing is read again: search follows within
+moments. Changing only who may edit moves nothing.
 
 Someone taken off a list stops opening the folder within a minute, usually at
 once.
@@ -453,9 +458,8 @@ does not say which folder.
 read: who deleted each, when, what it holds and when it will be deleted for
 good. For 14 days (your operator may set up to 23) a folder can be
 **restored**, with its access list, its subfolders and its documents, by anyone
-who could edit it. Its documents are read into the search index again, which
-takes a few minutes for a large folder. Tick several entries to restore them
-together. If the folder it was in has been
+who could edit it. Its documents are found by search again at once; nothing
+is read again. Tick several entries to restore them together. If the folder it was in has been
 deleted meanwhile, it comes back at the top of the project, and ARCHOS says so.
 If a folder with the same name exists there now, rename that one first.
 

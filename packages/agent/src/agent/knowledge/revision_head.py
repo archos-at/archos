@@ -135,11 +135,22 @@ def _labelled_index(figures: Sequence[sheet_diff.FigureChange], newer: bool) -> 
     return min(near)[1] if near else None
 
 
-def words(head: sheet_diff.Change) -> str:
+def index_of(head: sheet_diff.Change) -> tuple[str | None, str | None] | None:
+    """The revision index the title block printed before and prints now, where it reads one."""
     indexed = next((figure for figure in head.figures if _rank(figure) == 0), None)
     before, after = _index_of(indexed) if indexed else (None, None)
     before = before or _labelled_index(head.figures, newer=False)
     after = after or _labelled_index(head.figures, newer=True)
+    return (before, after) if before or after else None
+
+
+def new_lines(head: sheet_diff.Change) -> list[str]:
+    """What the title block prints now that it did not, beyond its index and date: the revision table's rows."""
+    return [figure.after for figure in head.figures if figure.after and figure.kind != "removed" and _rank(figure) == 2]
+
+
+def words(head: sheet_diff.Change) -> str:
+    before, after = index_of(head) or (None, None)
     if before and after and before != after:
         return f"Title block changed: index {before} → {after}"
     if after or before:

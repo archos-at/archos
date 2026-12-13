@@ -217,6 +217,6 @@ that keeps `openpyxl` tables and adds the rendition's rasters), or if VLM cost o
 decks becomes material enough to cap captions per document.
 
 How office files are viewed: [ADR-0070](0070-office-files-are-viewed-through-a-pdf-rendition.md).
-The pipeline stages: [`visual-ingestion.md`](../architecture/visual-ingestion.md).
+The pipeline stages: `visual-ingestion.md`.
 The ingest request and the dispatch:
 [`document-ingestion.md`](../technical-reference/document-ingestion.md).

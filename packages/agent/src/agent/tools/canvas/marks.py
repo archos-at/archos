@@ -175,7 +175,7 @@ def _sort_key(item: dict[str, Any]) -> tuple[int, int, int]:
 
 def _annotations(body: dict[str, Any]) -> list[dict[str, Any]]:
     raw = body.get("annotations") if isinstance(body.get("annotations"), list) else []
-    return sorted((item for item in raw if isinstance(item, dict)), key=_sort_key)
+    return sorted((item for item in raw if isinstance(item, dict) and item.get("kind") != "change"), key=_sort_key)
 
 
 def render_list(body: dict[str, Any]) -> str:

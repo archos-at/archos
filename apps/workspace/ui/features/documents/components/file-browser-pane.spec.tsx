@@ -18,7 +18,7 @@ const files: FileItem[] = [
     displayName: null,
     fileSize: 1024,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-01T00:00:00Z',
     errorMessage: null,
@@ -36,7 +36,7 @@ const files: FileItem[] = [
     displayName: null,
     fileSize: 2048,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-02T00:00:00Z',
     errorMessage: null,
@@ -109,9 +109,9 @@ describe('FileBrowserPane — card grid', () => {
 
   it('surfaces the failure reason on failed cards', () => {
     renderPane({
-      files: [{ ...files[0], status: 'failed', errorMessage: 'Request timed out after 180s' }],
+      files: [{ ...files[0], status: 'failed', errorMessage: 'crashed' }],
     })
-    expect(screen.getByText(/Reading took too long and was stopped/)).toBeInTheDocument()
+    expect(screen.getByText(/Reading this file broke off several times/)).toBeInTheDocument()
     expect(screen.getByText('Failed')).toBeInTheDocument()
   })
 

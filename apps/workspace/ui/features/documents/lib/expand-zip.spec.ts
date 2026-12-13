@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { strToU8, zipSync } from 'fflate'
+import { strFromU8, strToU8, zipSync } from 'fflate'
 import { stampRelativePath } from './dropped-entries'
 import { MAX_ZIP_ENTRIES, expandZips } from './expand-zip'
 import { isZipArchive, withZipAccepted } from './zip-types'
@@ -13,6 +13,20 @@ const zipFile = (name: string, entries: Record<string, Uint8Array>): File =>
   new File([zipSync(entries) as BlobPart], name, { type: 'application/zip' })
 
 const pathOf = (file: File): string => file.webkitRelativePath
+
+const zipFileOfRawNames = (name: string, entries: ReadonlyArray<readonly [Uint8Array, string]>): File => {
+  const standIns = entries.map(([raw], index) => String.fromCharCode(65 + index).repeat(raw.length))
+  const packed = zipSync(Object.fromEntries(entries.map(([, content], index) => [standIns[index], text(content)])))
+  const byteByByte = strFromU8(packed, true)
+  entries.forEach(([raw], index) => {
+    for (let at = byteByByte.indexOf(standIns[index]); at >= 0; at = byteByByte.indexOf(standIns[index], at + 1)) packed.set(raw, at)
+  })
+  return new File([packed as BlobPart], name, { type: 'application/zip' })
+}
+
+const CODE_PAGE_850: Readonly<Record<string, number>> = { ä: 0x84, Ü: 0x9a, ß: 0xe1 }
+
+const codePage850 = (value: string): Uint8Array => Uint8Array.from(value, (char) => CODE_PAGE_850[char] ?? char.charCodeAt(0))
 
 describe('isZipArchive', () => {
   it('takes a zip and leaves a model that merely ends in "zip"', () => {
@@ -41,6 +55,31 @@ describe('expandZips', () => {
 
     expect(files.map(pathOf)).toEqual(['Wohnbau/EG/grundriss.pdf', 'Wohnbau/OG/grundriss.pdf'])
     expect(files.map((file) => file.name)).toEqual(['grundriss.pdf', 'grundriss.pdf'])
+  })
+
+  it('reads a name macOS packed in UTF-8 without marking it as the name it is, composed', async () => {
+    const zip = zipFileOfRawNames('Einreichung.zip', [[strToU8('Einreichung/Gebäude/Straße.pdf'.normalize('NFD')), 'pdf']])
+
+    const { files } = await expandZips([zip])
+
+    expect(files.map(pathOf)).toEqual(['Einreichung/Gebäude/Straße.pdf'])
+    expect(files.map((file) => file.name)).toEqual(['Straße.pdf'])
+  })
+
+  it('reads a name Windows packed in its DOS code page as the name it is', async () => {
+    const zip = zipFileOfRawNames('Plaene.zip', [[codePage850('Pläne/Übersicht Straße.pdf'), 'pdf']])
+
+    const { files } = await expandZips([zip])
+
+    expect(files.map(pathOf)).toEqual(['Pläne/Übersicht Straße.pdf'])
+  })
+
+  it('keeps a name the archive marks as UTF-8', async () => {
+    const zip = zipFile('Plaene.zip', { 'Pläne/Straße.pdf': text('pdf') })
+
+    const { files } = await expandZips([zip])
+
+    expect(files.map(pathOf)).toEqual(['Pläne/Straße.pdf'])
   })
 
   it('puts loose members under a folder named after the archive', async () => {

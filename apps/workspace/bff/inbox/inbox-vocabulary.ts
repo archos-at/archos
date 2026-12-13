@@ -44,5 +44,7 @@ export const INBOX_ITEM_TYPES = [
   'mail_thread.follow_ended',
   'inbound_mail.fraud_reported',
   'base_knowledge.new_edition',
+  'document.fire_rating_changed',
+  'annotation.looks_done',
 ] as const
 export type InboxItemType = (typeof INBOX_ITEM_TYPES)[number]

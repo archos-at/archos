@@ -1,0 +1,61 @@
+{
+ "name": "g08-window-moved",
+ "source": "generator",
+ "labelled": "written",
+ "pages": 1,
+ "null": false,
+ "what": "The Büro's south window moved 50 cm east (5 mm on the sheet)",
+ "changes": [
+  {
+   "id": "c1",
+   "page": 1,
+   "kind": "moved",
+   "guard": null,
+   "what": "Fenster Büro 50 cm nach Osten",
+   "before": [
+    0.44048,
+    0.63636,
+    0.04762,
+    0.0101
+   ],
+   "after": [
+    0.45238,
+    0.63636,
+    0.04762,
+    0.0101
+   ],
+   "title_block": false
+  }
+ ],
+ "marks": [
+  {
+   "id": "a1",
+   "page": 1,
+   "box": [
+    0.43648,
+    0.63236,
+    0.05562,
+    0.0181
+   ],
+   "text": "Fenster Büro 50 cm nach Osten schieben",
+   "verdict": "done"
+  },
+  {
+   "id": "a2",
+   "page": 1,
+   "box": [
+    0.5214,
+    0.3805,
+    0.0476,
+    0.0303
+   ],
+   "text": "Schlafen: Fenster vergrößern?",
+   "verdict": "not_done"
+  }
+ ],
+ "page_mm": [
+  420.0,
+  297.0
+ ],
+ "notes": []
+}

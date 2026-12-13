@@ -49,8 +49,8 @@ describe("the program constructs in the single-node topology", () => {
     expect(statefulSets).not.toContain("seaweedfs-filer");
   });
 
-  it("creates no filer database, because there is no external filer store", () => {
-    expect(named("kubernetes:postgresql.cnpg.io/v1:Database")).toEqual([]);
+  it("creates no filer database, because there is no external filer store, only the file service's", () => {
+    expect(named("kubernetes:postgresql.cnpg.io/v1:Database")).toEqual(["pg-files-db"]);
   });
 
   it("still creates the nightly base backup", () => {

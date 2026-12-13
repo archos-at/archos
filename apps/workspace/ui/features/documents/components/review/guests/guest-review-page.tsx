@@ -87,11 +87,11 @@ function GuestReview({ session }: { session: GuestSessionView }): JSX.Element {
       onOpenChange={STAYS_OPEN}
       review={review}
       documentName={session.document.name}
+      picture={session.document.picture}
       canPickAssignee={false}
       focusRequest={focusRequest}
       popoutHref={null}
       protocolFiling={null}
-      planCheck={null}
       projectId={null}
     />
   )

@@ -4,7 +4,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
-import { noteNotRaisedOnRunningChecks } from '@/lib/plan-checks/repository'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { isAgentKind } from '@/lib/agent-kind'
 import { PERSON, requireWritableDocument, type AnnotationActor } from './annotation-access'
@@ -175,7 +174,6 @@ export async function holdBackSetAside<T extends RaisedMark>(
   if (matched.size === 0) return { kept, notRaised: [] }
   const names = await directoryNames(session.organizationId)
   const notRaised = [...matched.values()].map((row) => notRaisedView(row, names.get(row.closedBy ?? '')?.name ?? null))
-  await noteNotRaisedOnRunningChecks(session.organizationId, doc.id, [...matched.keys()])
   return { kept, notRaised }
 }
 

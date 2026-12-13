@@ -79,7 +79,7 @@ describe('KnowledgeBasePanel', () => {
       filename,
       fileSize: 500,
       contentType: 'application/pdf',
-      status: 'ready',
+      status: 'completed',
       createdAt: '2026-07-02T00:00:00Z',
     })
     server.use(

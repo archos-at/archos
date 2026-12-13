@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest'
+import { vi } from 'vitest'
 import { aiProvenanceMarking } from '@/lib/ai-provenance'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { GENERATED_DOCUMENT_FOLDER_NAME, type FileGeneratedDocumentInput, type GeneratedRenderContext } from './generated'
@@ -45,7 +45,20 @@ export const filingInput = (overrides: Partial<FileGeneratedDocumentInput> = {})
   ...overrides,
 })
 
-export const sentCommands = <T>(send: Mock, kind: abstract new (...args: never[]) => T): T[] =>
-  send.mock.calls
-    .map(([command]) => command as unknown)
-    .filter((command): command is T => command instanceof kind)
+export const SERVICE_SHA256 = 'cd'.repeat(32)
+
+export interface SentUpload {
+  home: string
+  limit?: number
+  contentType: string
+  body: Uint8Array
+}
+
+export const storedAsSent = async (_organizationId: string, id: string, sent: SentUpload) => ({
+  id,
+  home: sent.home,
+  media: sent.contentType,
+  size: sent.body.byteLength,
+  sha256: SERVICE_SHA256,
+  created: '2026-12-08T00:00:00Z',
+})

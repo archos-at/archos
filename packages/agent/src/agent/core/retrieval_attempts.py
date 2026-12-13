@@ -8,7 +8,6 @@ from typing import Any
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
 
-from agent.citations.entries import EmptySourceRegistryError
 from agent.common import citation_events
 from agent.common import get_source_id_for_tool
 from agent.common.tool_declaration import Source
@@ -43,7 +42,7 @@ def _passage_lookup_attempted(messages: Sequence[Any]) -> bool:
     )
 
 
-def _require_retrieval(lookup_attempted: bool, tools: Sequence[BaseTool], *, ruling: bool) -> bool:
+def _require_retrieval(lookup_attempted: bool, tools: Sequence[BaseTool]) -> bool:
     if not lookup_attempted:
         logger.debug("Piloti: answered without querying any data-source tool; no verification")
         return False
@@ -53,7 +52,5 @@ def _require_retrieval(lookup_attempted: bool, tools: Sequence[BaseTool], *, rul
     citation_events.record_empty_registry(
         agent="shallow", unavailable_tools=unavailable, available_count=available_count
     )
-    if ruling:
-        raise EmptySourceRegistryError("research", unavailable_tools=unavailable, available_count=available_count)
     logger.info("Piloti: a lookup found nothing; the answer ships labelled as model knowledge")
     return True

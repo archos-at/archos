@@ -29,7 +29,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(uploadSessionDocument).mockResolvedValue({
     documentId: 'd1',
-    jobId: null,
     status: 'uploaded',
     filename: 'Notiz.txt',
   } as Awaited<ReturnType<typeof uploadSessionDocument>>)

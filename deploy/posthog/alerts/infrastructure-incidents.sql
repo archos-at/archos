@@ -44,6 +44,44 @@ FROM (
 )
 UNION ALL
 SELECT
+    concat('[Objektspeicher] ', env, ': in ', toString(floor(days_left)), ' Tagen voll (+',
+        toString(round(per_day / 1e9, 1)), ' GB pro Tag über 7 Tage)') AS rule,
+    toFloat(if(per_day > 0 AND days_left < 14, 1, 0)) AS breach
+FROM (
+    -- Every stack. The 85 % rule fires when little room is left; this one when
+    -- the room left runs out within two weeks at the last week's pace, which
+    -- leaves time to find a leak or grow the volume. Prod gained 2.4 GB a day
+    -- from backups that never expired and reached 86 % on 2026-12-09.
+    SELECT
+        env,
+        (used_now - used_then) / 7 AS per_day,
+        if(per_day > 0, (total - used_now) / per_day, 9999) AS days_left
+    FROM (
+        SELECT
+            coalesce(sr.env, '?') AS env,
+            maxIf(m.value, sr.kind = 'all' AND m.timestamp > now() - INTERVAL 15 MINUTE) AS total,
+            maxIf(m.value, sr.kind = 'used' AND m.timestamp > now() - INTERVAL 15 MINUTE) AS used_now,
+            maxIf(m.value, sr.kind = 'used' AND m.timestamp <= now() - INTERVAL 7 DAY) AS used_then
+        FROM posthog.metrics AS m
+        INNER JOIN (
+            SELECT
+                series_fingerprint,
+                any(resource_attributes['deployment.environment.name']) AS env,
+                any(attributes['type']) AS kind
+            FROM posthog.metric_series
+            WHERE time_bucket >= toStartOfHour(now() - INTERVAL 7 DAY - INTERVAL 1 HOUR)
+                AND metric_name = 'SeaweedFS_volumeServer_resource'
+            GROUP BY series_fingerprint
+        ) AS sr ON sr.series_fingerprint = m.series_fingerprint
+        WHERE m.metric_name = 'SeaweedFS_volumeServer_resource'
+            AND (m.timestamp > now() - INTERVAL 15 MINUTE
+                OR (m.timestamp > now() - INTERVAL 7 DAY - INTERVAL 15 MINUTE AND m.timestamp <= now() - INTERVAL 7 DAY))
+        GROUP BY env
+    )
+    WHERE total > 0 AND used_now > 0 AND used_then > 0
+)
+UNION ALL
+SELECT
     concat('[Jobs] ', env, ': letzter Lauf fehlgeschlagen: ', arrayStringConcat(groupUniqArray(10)(name), ', ')) AS rule,
     toFloat(count()) AS breach
 FROM (

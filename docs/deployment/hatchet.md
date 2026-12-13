@@ -1,9 +1,10 @@
 # Hatchet runbook
 
-Every background job of the workspace runs on Hatchet (ADR-0150): ingesting a
-document (`ingest-document`, and `ingest-document-heavy` for a large file), a
-research run (`research-run`) and the BFF's jobs (`bff-job`, one task with the
-job kind in its input). The claim queues it
+Every background job of the workspace runs on Hatchet (ADR-0150): a research
+run (`research-run`), the folder cards (`folder-cards-build` and its two crons)
+and the BFF's jobs (`bff-job`, one task with the job kind in its input).
+Documents are not read here: the file service (`apps/files`) reads them and
+keeps its own work queue. The claim queues Hatchet
 replaced for ingest and research (`ingest_job_queue`, `research_job_queue`) are no
 longer written; their tables stay until a later migration drops them.
 `bff_job_queue` is still written: its row is each BFF job's record (payload,
@@ -38,7 +39,7 @@ write every Secret in its namespace. The namespace enforces `privileged` and
 warns and audits on `baseline`.
 
 The app tiers that start or run Hatchet runs (chat, api, agent-worker,
-ingest-worker, ingest-worker-heavy, frontend, bff-jobs) get the SDK's environment
+folder-cards-worker, frontend, bff-jobs) get the SDK's environment
 (`HATCHET_CLIENT_TOKEN`, `HATCHET_CLIENT_HOST_PORT`, the REST API's URL as
 both `HATCHET_CLIENT_SERVER_URL` (Python) and `HATCHET_CLIENT_API_URL`
 (TypeScript), `HATCHET_CLIENT_TLS_STRATEGY=none`,
@@ -48,74 +49,23 @@ Only they reach the gRPC engine (7070) and the API (8080); only Hatchet's four
 backend components reach RabbitMQ (5672); KEDA's operator reaches
 `background-work-pg` (5432). `hatchet-network-policies.ts` holds the rules.
 
-KEDA scales `ingest-worker`, `ingest-worker-heavy`, `agent-worker` and
+KEDA scales `folder-cards-worker`, `agent-worker` and
 `bff-jobs` on their workflow's backlog: the runs in `v1_queue_item` (waiting for a slot) plus those in
 `v1_task_runtime` (held by a worker), matched on the action prefix
 `<namespace>_<workflow>:` (`hatchetBacklogQuery`, `app/keda-scaling.ts`). A run
 held back by its organisation's concurrency limit is in neither table, so it
 asks for no replica it could not use. The prefix ends in the colon, so
-`ingest-worker`'s `<namespace>_ingest-document:` never counts a run of
-`ingest-document-heavy`.
+`folder-cards-worker`'s `<namespace>_folder-cards-build:` never counts a run of
+a workflow whose name only starts the same.
 
-## Ingestion on two pools
-
-| | `ingest-worker` | `ingest-worker-heavy` |
-|---|---|---|
-| Workflow | `ingest-document` | `ingest-document-heavy` (same steps) |
-| Takes | every file below `INGEST_HEAVY_FILE_BYTES` (40 MiB), and every file whose size the BFF did not state | a file of 40 MiB or more (`byte_size` on `/v1/ingest`) |
-| Worker | label `pool=standard`, `ingestWorkerConcurrency` slots | label `pool=highmem`, `INGEST_WORKER_POOL=highmem`; its `index` requires the label and costs the pod's slots (`slot_cost`), so a pod runs one heavy file |
-| Size (defaults) | 6Gi, 2 or 3 files a pod | 12Gi, one file, 0 to 1 pods (`ingestWorkerHeavy*`) |
-
-A trigger of a workflow no worker has registered yet gets a run id and creates
-nothing, so `trigger` asks the engine (`workflows.list`) once per process and
-refuses until the workflow exists; `ingest_dispatch` then runs the job in the
-API pod, as it does when Hatchet is away. Deploy the ingest workers with or
-before the API pods on a fresh platform.
-
-Both workflows share two **tenant-scoped** concurrency limits, which span
-task definitions: `ingest-org` (`GROUP_ROUND_ROBIN` on the organisation,
-`INGEST_MAX_PER_ORG`), so an office's heavy and standard files count against
-one fairness budget, and `ingest-supersede` (`CANCEL_IN_PROGRESS`, one run per
-document), so a re-upload cancels the run still reading the old bytes. Both sit
-on the `index` task, not the workflow: the engine refuses a tenant-scoped limit
-on a workflow of more than one task. That
-run writes its status `cancelled` with `metadata.superseded`, never as a
-person's cancel, and sends no settle push; a person's cancel marks the run id
-first (`ingest_run_hold.mark_stopped_by_person`) so the run can tell the two
-apart. A person's cancel also settles the status row `cancelled` and releases
-its hold (`held_until`); a run told to stop, for any of the three reasons,
-writes no live or failed status again and may only still write `completed`
-([Stopping a read](../technical-reference/document-ingestion.md#stopping-a-read-cancel)). Named tenant-scoped limits need engine ≥ 0.106.0; on our v0.114.2 they
-are exercised only by the CI engine job.
-
-Both pools count against the vision pool and Postgres's session locks
-(`ingestJobsAtCeiling`, `assertVlmPeakFitsCeiling`, `assertPgConnectionBudget`).
-Prod runs 7 standard pods and one heavy one for that reason. A stack without the
-heavy pool (`ingestWorkerHeavyEnabled: false`, and Compose) sets
-`INGEST_HEAVY_FILE_BYTES=0` on the dispatching tiers, so no file waits for a
-worker that does not exist. A heavy run that waits past `SCHEDULE_TIMEOUT` (24 h)
-is given up like any other.
-
-**Credits in flight.** When `index` fails with the provider's 402 for credits
-that requests in flight hold, the attempt pauses the rate-limit key
-`<namespace>ingest-provider-credits` for 30 s (`ctx.pause_rate_limit`; every
-`index` consumes the key, so new starts wait) and raises
-`RetryAfterException` for 60 s. Each wait spends one of the step's retries, so
-`index` has 12: two for ordinary failures, which are final after their third
-attempt however many remain, and ten for credit waits. The worker creates the
-key at start (`rate_limits.put`, a limit that holds nothing back). `RetryAfter`
-needs engine ≥ 0.111.0; the pause RPC is unverified on v0.114.2 until the CI
-engine job meets one.
-
-**Traces.** `ingest-worker`, `ingest-worker-heavy` and `agent-worker` install
+**Traces.** `folder-cards-worker` and `agent-worker` install
 the SDK's `HatchetInstrumentor` on the provider Langfuse reads
 (`observability/orchestrator_tracing.py`), with `enable_hatchet_otel_collector=False`
 so no span lands in Hatchet's database, and `payload` and
-`additional_metadata` excluded from every span. A trigger opens an
-`ingest-trigger` span and puts its `traceparent` in the run's metadata; the
-step run (`hatchet.start_step_run`) and every file's `ingest-file` trace
-continue it, so the queue wait is the gap between the trigger and the step run
-in one trace.
+`additional_metadata` excluded from every span. A trigger that opens a span puts
+its `traceparent` in the run's metadata and the step run
+(`hatchet.start_step_run`) continues it, so the queue wait is the gap between the
+trigger and the step run in one trace.
 
 ### Two URLs for the API
 
@@ -156,18 +106,22 @@ Found by trial on `hatchet-lite` v0.114.2 with TypeScript SDK 1.46.0
   the inbox retention ran nowhere, on the old scheduler or since, until it
   became `collaboration-retention`.
 
-## Folder cards on the ingest worker
+## Folder cards on their own worker
 
-The folder card builder (ADR-0127, tier 1) has no Deployment and no scaler of
-its own. The standard `ingest-worker` serves its three workflows beside
-`ingest-document` (`packages/agent/src/agent/knowledge/folder_cards/workflow.py`),
-because a build needs the summary model and the embedder that worker holds:
+The folder card builder (ADR-0127, tier 1) runs in the `folder-cards-worker`
+Deployment (`deploy/pulumi/src/app/folder-cards-worker.ts`, the Compose service
+of the same name): the backend image with `PROCESS_ROLE=folder-cards-worker`,
+which starts `agent_host.jobs.folder_cards_worker`. It builds the knowledge layer
+once, for the summary model and the retriever a build needs, and serves three
+workflows (`packages/agent/src/agent/knowledge/folder_cards/workflow.py`) and the
+after-read step of an office document (`packages/knowledge-layer/src/knowledge_layer/after_read.py`):
 
 | Workflow | When | What it does |
 |---|---|---|
 | `folder-cards-sweep` | cron, every minute | asks the dirty set (`folder_card_queue`) which collections hold a folder that went quiet and starts one build for each |
 | `folder-cards-build` | started by the sweep | builds one collection's due folders, children before parents; its failure handler is `give-up` |
 | `folder-cards-reconcile` | cron, 02:23 UTC | marks every folder whose card no longer matches its inputs |
+| `document-after-read` | started by `POST /v1/documents/learned` when an office document is searchable with a file the route has not read | one step, the revision judge for a first file or the change summary for a later one ([revisions](../architecture/revisions.md#after-a-read)); five minutes, two retries; its input is ids only |
 
 What the engine does, and what stayed ours:
 
@@ -196,29 +150,19 @@ What the engine does, and what stayed ours:
   nightly reconcile marks it again if its card is still stale: at most three
   runs a day, where it used to be one every quiet period without end. A build
   that passes, or a row that goes, ends the count.
-* **Slots.** The three tasks are durable tasks for one reason: the durable
-  slots are the only second pool a worker of hatchet-sdk 1.44.0 has. Each
-  standard ingest pod offers two (`WORKER_SLOTS`), so a build, which waits on a
-  model for up to half an hour, neither takes one of the pod's two or three
-  document slots nor waits behind ingestion
-  (`test_a_build_neither_waits_for_the_document_slot_nor_takes_it`, on a real
-  engine). The heavy pool serves none of them. What was tried instead, read in
-  the SDK and run on engine v0.114.2 on 2026-11-11: a worker has the pools
-  `default` and `durable` and no public way to name a third (`slot_cost`
-  charges `default`); a second `hatchet.worker(...)` in the process serves, but
-  only the worker built last gets SIGTERM, the other took a new run after it
-  and the process never exited, and its tasks run on another event loop than
-  the lifespan that built the summary model; a worker label routes a run to a
-  worker and reserves nothing inside one. File and line for each are in the
-  header of `folder_cards/workflow.py`. Sharing the standard slots was
-  rejected on the numbers: one build per organisation, so two organisations'
-  builds would hold every upload of a two-slot pod for up to half an hour.
-* **Scaling.** KEDA counts `ingest-document` only. Every stack keeps at
-  least one ingest pod (`ingestWorkerMinReplicas` ≥ 1, held by
-  `ingest-worker.spec.ts`): at zero no worker registers the workflow, the base
-  corpus's jobs are refused before they reach the backlog, and nothing ever
-  scales the tier up (the AT publish on dev, 2026-11-12). The card builder
-  runs while that pod is up.
+* **Slots.** A worker offers `FOLDER_CARDS_WORKER_SLOTS` slots (2,
+  `folderCardsWorkerConcurrency`), the same number of durable slots, which the
+  three durable tasks take: a build waits on a model for up to half an hour, and
+  the every-minute sweep runs beside it. An after-read step takes a slot for
+  its one model call; KEDA does not count its backlog, and the floor of one
+  replica below is what serves it.
+* **Scaling.** KEDA counts the `folder-cards-build` backlog and asks for one
+  replica per `folderCardsWorkerConcurrency` runs, between
+  `folderCardsWorkerMinReplicas` and `folderCardsWorkerMaxReplicas` (1 and 2).
+  The floor is at least 1 and the plan fails below it
+  (`assertFolderCardsWorkerRunsSchedules`): at zero no worker registers the
+  workflows, no sweep runs, so nothing ever reaches the backlog that would scale
+  the tier up.
 
 To see what waits: `SELECT collection, count(*), min(dirty_since) FROM
 folder_card_queue GROUP BY 1` in the agent database, and the runs of

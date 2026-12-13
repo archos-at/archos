@@ -168,6 +168,7 @@ export const NOT_FILED_REASON_OF_SKIP: Readonly<Record<MailImportSkipReason, Mai
   embedded_message: 'unreadable',
   type: 'type_not_accepted',
   size: 'size',
+  empty: 'empty',
   unreadable: 'unreadable',
   screened: 'screened',
   access: 'access',

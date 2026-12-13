@@ -32,6 +32,7 @@ export interface ActionableDocument extends NamedDocument {
   authoredBy?: string | null
   folderId?: string | null
   contentType?: string | null
+  retryable?: boolean
 }
 
 export interface UseDocumentActionsOptions {

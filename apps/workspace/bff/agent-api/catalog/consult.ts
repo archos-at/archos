@@ -23,7 +23,9 @@ export const consultOperations = [
       '"rejected" or "failed" say why (spent budget, busy conversation). Pass projectId (from project-list) to ask ' +
       'about one project: without it ' + PRODUCT_NAME + ' answers for the office as a whole, reads no project’s files, ' +
       'and files a new chat on the person’s personal side (personal=false: on none). ' +
-      'conversationId follows up an earlier ask. Uses the organization’s model budget.',
+      'conversationId follows up an earlier ask, only one this operation started: omit it to start one, never pass ' +
+      'an id from conversation-create. focus asks about one document (documentId), or one place on one of its ' +
+      'pages (region: page and an outline), which the answer looks at first. Uses the organization’s model budget.',
     method: 'POST',
     path: '/api/agent-asks',
     body: createAskSchema,

@@ -159,6 +159,7 @@ describe('the agent types', () => {
       'agent.work_failed',
       'annotation.activity',
       'annotation.assigned_to_you',
+      'annotation.looks_done',
       'annotation.mentioned',
     ])
     expect(PROPOSAL_ANCHORED_INBOX_TYPES).toEqual(['agent.proposal_waiting', 'office_shelf.norm_suggested'])

@@ -56,22 +56,22 @@ export const view = (overrides: Partial<AnnotationView>): AnnotationView => ({
   ...overrides,
 })
 
-export const pickerOption = (scope: HTMLElement, targetId: string): HTMLElement => {
-  const row = within(scope)
+export const pickerOption = (targetId: string): HTMLElement => {
+  const row = screen
     .getAllByTestId('mention-option')
     .find((option) => option.getAttribute('data-target-id') === targetId)
   if (!row) throw new Error(`no picker row for ${targetId}`)
   return row
 }
 
-export function scriptedRoom() {
+export function scriptedRoom(self = { userId: 'user_me', name: 'Miriam Hofer' }) {
   let deliver: ((frame: RoomFrame) => void) | null = null
   const posts: RoomPost[] = []
   const transport: RoomTransport = {
     connect({ onFrame, onOpen }) {
       deliver = onFrame
       onOpen()
-      onFrame({ kind: 'welcome', self: { userId: 'user_me', name: 'Miriam Hofer', kind: 'person' } })
+      onFrame({ kind: 'welcome', self: { ...self, kind: 'person' } })
       return () => {
         deliver = null
       }
@@ -152,7 +152,7 @@ export function Harness({
             renderAsk={(ask, { placement }) => <AgentAnswerCard review={review} ask={ask} placement={placement} />}
             renderThread={({ placement }) =>
               review.draft ? (
-                <DraftCard review={review} draft={review.draft} placement={placement} canPickAssignee={canPickAssignee} />
+                <DraftCard review={review} draft={review.draft} placement={placement} />
               ) : selected ? (
                 <ThreadCard review={review} annotation={selected} placement={placement} canPickAssignee={canPickAssignee} />
               ) : null
@@ -178,9 +178,23 @@ export function Harness({
   )
 }
 
+export const listBody = ({
+  agentWakes = false,
+  ...rest
+}: {
+  annotations: AnnotationView[]
+  canAnnotate?: boolean
+  canMeasure?: boolean
+  measureNeedsPdf?: boolean
+  canInvite?: boolean
+  canMeet?: boolean
+  canMention?: boolean
+  agentWakes?: boolean
+}) => ({ canAnnotate: true, ...rest, pilotiWakes: agentWakes })
+
 export const serve = (annotations: AnnotationView[], canAnnotate = true, agentWakes = false) =>
   server.use(
-    http.get('/api/documents/:id/annotations', () => HttpResponse.json({ annotations, canAnnotate, pilotiWakes: agentWakes })),
+    http.get('/api/documents/:id/annotations', () => HttpResponse.json(listBody({ annotations, canAnnotate, agentWakes }))),
     http.get('/api/documents/:id/annotations/:annotationId', ({ params }) => {
       const found = annotations.find((annotation) => annotation.id === params.annotationId)
       return found

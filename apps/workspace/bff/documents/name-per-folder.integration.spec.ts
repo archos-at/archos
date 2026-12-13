@@ -31,7 +31,6 @@ describe.skipIf(!url)('a document name is unique per folder, against Postgres (0
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let repo: typeof import('./repository')
-  let storage: typeof import('@/lib/storage/repository')
   let move: typeof import('./move-to-folder')
   let shelf: typeof import('./shelf')
   let projectId: string
@@ -58,22 +57,19 @@ describe.skipIf(!url)('a document name is unique per folder, against Postgres (0
   function admit(filename: string, folderId: string | null, displayName: string | null = null): Promise<string> {
     const id = crypto.randomUUID()
     return inTenant(async () => {
-      await storage.insertDocumentWithinQuota(
-        {
-          id,
-          organizationId: ORG,
-          projectId,
-          scope: 'project',
-          createdBy: USER,
-          filename,
-          displayName,
-          storageKey: `k/${id}`,
-          collectionName: COLLECTION,
-          folderId,
-          status: 'completed',
-        },
-        null,
-      )
+      await repo.insertDocument({
+        id,
+        organizationId: ORG,
+        projectId,
+        scope: 'project',
+        createdBy: USER,
+        filename,
+        displayName,
+        fileId: crypto.randomUUID(),
+        collectionName: COLLECTION,
+        folderId,
+        status: 'completed',
+      })
       return id
     })
   }
@@ -92,7 +88,6 @@ describe.skipIf(!url)('a document name is unique per folder, against Postgres (0
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
     repo = await import('./repository')
-    storage = await import('@/lib/storage/repository')
     move = await import('./move-to-folder')
     shelf = await import('./shelf')
 
@@ -195,8 +190,7 @@ describe.skipIf(!url)('a document name is unique per folder, against Postgres (0
   it('never moves the row a replacement lands on: the folder is what it expects', async () => {
     const inPlans = (await repo.findLiveDocumentByFilename(ORG, { folderId: plans }, 'Plan.pdf'))!.id
     const next = {
-      storageKey: `k/${inPlans}/v2`,
-      storageBucket: null,
+      fileId: crypto.randomUUID(),
       fileSize: 1,
       contentType: 'application/pdf',
       contentHash: 'sha256:beef',
@@ -204,12 +198,12 @@ describe.skipIf(!url)('a document name is unique per folder, against Postgres (0
     }
 
     await expect(
-      inTenant(() => storage.replaceDocumentWithinQuota(ORG, inPlans, { ...next, folderId: archive }, null)),
+      inTenant(() => repo.replaceDocumentFile(ORG, inPlans, { ...next, folderId: archive })),
     ).rejects.toMatchObject({ details: { reason: 'replaced_document_gone' } })
     expect((await rowOf(inPlans)).folder_id).toBe(plans)
     await expect(
-      inTenant(() => storage.replaceDocumentWithinQuota(ORG, inPlans, { ...next, folderId: plans }, null)),
-    ).resolves.toEqual({ ok: true })
+      inTenant(() => repo.replaceDocumentFile(ORG, inPlans, { ...next, folderId: plans })),
+    ).resolves.toBeUndefined()
   })
 
   it('asks before it moves a document into a folder that holds its name, and keeps both when told to', async () => {

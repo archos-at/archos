@@ -1,6 +1,6 @@
 import pytest
-from knowledge_layer.ingest import resolve_vlm_api_key
-from knowledge_layer.ingest import vlm_configured
+from knowledge_layer.vision_credentials import resolve_vlm_api_key
+from knowledge_layer.vision_credentials import vlm_configured
 
 
 @pytest.fixture(autouse=True)

@@ -23,7 +23,6 @@ from .schema import CHUNK_ID_FIELD
 from .schema import CHUNK_ORDINAL_FIELD
 from .schema import DATETIME_FIELDS
 from .schema import DOCUMENT_DATE_FIELD
-from .schema import DOCUMENT_ID_FIELD
 from .schema import FACT_KEYS
 from .schema import INDEXED_AT_FIELD
 from .schema import INTEGER_FIELDS
@@ -258,26 +257,6 @@ def build_payload(scope: str, record: ChunkRecord, enrichment: Mapping[str, Any]
     typed[PARAGRAPH_FIELD] = paragraph_refs(typed[TEXT_FIELD])
     typed[CHUNK_DOC_CLASS_FIELD] = qdrant_doc_class(str((record.metadata or {}).get("doc_class") or ""))
     return typed
-
-
-ENRICHED_FIELDS = frozenset(
-    {
-        "office_id",
-        "project_id",
-        LEGACY_DOCUMENT_ID_FIELD,
-        DOCUMENT_ID_FIELD,
-        "folder_path",
-        FOLDER_FIELD,
-        "tags",
-        "topics",
-        "superseded",
-    }
-    | {"doc_class", INDEXED_AT_FIELD, *DATETIME_FIELDS}
-)
-
-
-def chunk_own_payload(scope: str, record: ChunkRecord) -> dict[str, Any]:
-    return {key: value for key, value in build_payload(scope, record).items() if key not in ENRICHED_FIELDS}
 
 
 STORE_ONLY_FIELDS = frozenset(

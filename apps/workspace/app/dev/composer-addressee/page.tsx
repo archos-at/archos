@@ -1,10 +1,19 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { notFound } from 'next/navigation'
 import { ArrowUp, AtSign, Mic, Paperclip } from 'lucide-react'
 
+import { EffortDial } from '@/features/chat/components/effort-dial'
+import { TemporaryChatToggleView } from '@/features/chat/conversation-privacy'
 import { AddresseeIndicator } from '@/features/collaboration/components/AddresseeIndicator'
+import {
+  COMPOSER_ACTIONS,
+  COMPOSER_ROW,
+  EFFORT_IN_ROW,
+} from '@/features/layout/components/input-area/composer-helpers'
+import { CHAT_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
+import { cn } from '@/lib/utils'
 import type { DraftMention } from '@/lib/mentions/mention-text'
 import { I18nProvider, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -20,34 +29,45 @@ function MockComposer({
   text,
   children,
   hint,
+  touch = false,
+  effortInMenu = false,
 }: {
   text: string
   children: React.ReactNode
   hint?: { icon: 'at' | 'agent'; body: string }
+  touch?: boolean
+  effortInMenu?: boolean
 }): JSX.Element {
+  const [temporary, setTemporary] = useState(false)
+  const square = cn(
+    'text-subtle inline-flex items-center justify-center',
+    touch ? 'size-11' : 'size-[34px] pointer-coarse:size-11'
+  )
   return (
-    <div className="@container bg-card relative flex flex-col rounded-xl px-4 py-2.5 shadow-sm">
+    <div className="@container bg-card relative flex flex-col rounded-xl px-3 py-2.5 shadow-sm @min-[40rem]/chat:px-4">
       <p className="min-h-[40px] px-1.5 py-1 text-[14.5px] leading-[1.5] text-foreground">{text}</p>
 
-      {/* The real row's shape (ComposerControls): ONE line of controls, the
-          mention offer at its start (folded to `@` in a card under 28rem), and
-          the addressee statement (`order-last basis-full` inside the indicator)
-          on its own line below.
-          The Datengrundlage chip and the Deep Research pill left the real
-          composer, so they left this copy too. */}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      <div className={COMPOSER_ROW}>
         <div className="contents">
-          <span className="order-3 ml-auto flex shrink-0 items-center gap-1">
-            <span className="text-muted-foreground inline-flex h-8 items-center px-1.5 text-xs font-semibold pointer-coarse:h-11">
-              Mittel
-            </span>
-            <span className="text-subtle inline-flex size-[34px] items-center justify-center pointer-coarse:size-11">
+          <span className={COMPOSER_ACTIONS}>
+            <TemporaryChatToggleView
+              pressed={temporary}
+              onPressedChange={setTemporary}
+              className={touch ? 'h-11 min-w-11 [--temporary-box:2.75rem]' : undefined}
+            />
+            {!effortInMenu && <EffortDial conversationId={null} className={EFFORT_IN_ROW} />}
+            <span className={square}>
               <Paperclip className="size-4" aria-hidden />
             </span>
-            <span className="text-subtle inline-flex size-[34px] items-center justify-center pointer-coarse:size-11">
+            <span className={square}>
               <Mic className="size-4" aria-hidden />
             </span>
-            <span className="bg-primary text-primary-foreground inline-flex size-9 items-center justify-center rounded-lg shadow-md pointer-coarse:size-11">
+            <span
+              className={cn(
+                'bg-primary text-primary-foreground inline-flex shrink-0 items-center justify-center rounded-lg shadow-md',
+                touch ? 'size-11' : 'size-9 pointer-coarse:size-11'
+              )}
+            >
               <ArrowUp className="size-4" aria-hidden />
             </span>
           </span>
@@ -69,6 +89,20 @@ function MockComposer({
     </div>
   )
 }
+
+const ChatColumn = ({
+  width,
+  testId,
+  children,
+}: {
+  width: number
+  testId: string
+  children: React.ReactNode
+}): JSX.Element => (
+  <div className={CHAT_COLUMN} style={{ width }} data-testid={testId}>
+    <div className={THREAD_GUTTER}>{children}</div>
+  </div>
+)
 
 const Eyebrow = ({ children }: { children: React.ReactNode }): JSX.Element => (
   <SectionLabel as="h2">
@@ -140,6 +174,35 @@ function Previews(): JSX.Element {
           <AddresseeIndicator mentions={[ANNA, AGENT]} awaitingHuman />
         </MockComposer>
       </section>
+
+      <section className="space-y-3">
+        <Eyebrow>Chat columns of 280, 301 and 320 px, as beside a document on a tablet</Eyebrow>
+        {[280, 301, 320].map((width) => (
+          <ChatColumn key={width} width={width} testId={`composer-column-${width}`}>
+            <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?">
+              <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={() => undefined} />
+            </MockComposer>
+          </ChatColumn>
+        ))}
+      </section>
+
+      <section className="space-y-3">
+        <Eyebrow>Touch, a chat column of 301 px (245 px inside the card, under 18.5rem): „Aufwand“ is the last entry of the paperclip’s menu</Eyebrow>
+        <ChatColumn width={301} testId="composer-column-301-touch">
+          <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?" touch effortInMenu>
+            <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={() => undefined} />
+          </MockComposer>
+        </ChatColumn>
+      </section>
+
+      <section className="space-y-3">
+        <Eyebrow>Touch, a chat column of 440 px (24rem inside the card, the narrowest where the switch keeps its word and „Aufwand“ its chevron)</Eyebrow>
+        <ChatColumn width={440} testId="composer-column-440-touch">
+          <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?" touch>
+            <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={() => undefined} />
+          </MockComposer>
+        </ChatColumn>
+      </section>
     </>
   )
 }
@@ -153,7 +216,7 @@ export default function ComposerAddresseePreviewPage(): JSX.Element {
     <I18nProvider initialLocale="de" fixedLocale>
       <main
         data-testid="composer-addressee-preview"
-        className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-8 text-foreground"
+        className={cn('mx-auto flex w-full max-w-3xl flex-col gap-8 p-8 text-foreground', CHAT_COLUMN)}
       >
         <div>
           <h1 className="text-xl font-semibold">Wer die Nachricht bekommt</h1>

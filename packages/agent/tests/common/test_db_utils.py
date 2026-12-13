@@ -52,9 +52,9 @@ def test_garbled_url_with_credentials_scrubs_password():
 
 
 def test_schema_lock_key_is_a_stable_signed_64_bit_integer_per_name():
-    key = schema_lock_key("ingest_jobs")
+    key = schema_lock_key("document_learned_revisions")
 
-    assert key == schema_lock_key("ingest_jobs")
+    assert key == schema_lock_key("document_learned_revisions")
     assert key != schema_lock_key("ingest_job_queue")
     assert -(2**63) <= key < 2**63
 
@@ -66,14 +66,14 @@ def test_postgres_bounds_every_lock_wait_then_takes_the_transaction_scoped_lock_
         execute=lambda statement, params=None: executed.append((str(statement), params or {})),
     )
 
-    lock_schema(conn, "ingest_jobs")
+    lock_schema(conn, "document_learned_revisions")
 
     [(bound, bound_params), (statement, params)] = executed
     assert "set_config('lock_timeout', :timeout, true)" in bound
     assert bound_params == {"timeout": SCHEMA_LOCK_TIMEOUT}
     assert "pg_advisory_xact_lock" in statement
     assert "pg_advisory_lock(" not in statement
-    assert params == {"key": schema_lock_key("ingest_jobs")}
+    assert params == {"key": schema_lock_key("document_learned_revisions")}
 
 
 def test_sqlite_issues_nothing_before_the_ddl():
@@ -83,7 +83,7 @@ def test_sqlite_issues_nothing_before_the_ddl():
         execute=lambda statement, params=None: executed.append(statement),
     )
 
-    lock_schema(conn, "ingest_jobs")
+    lock_schema(conn, "document_learned_revisions")
 
     assert executed == []
 

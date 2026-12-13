@@ -49,7 +49,7 @@ export async function stagedBytes(organizationId: string, addressId: string): Pr
       and(
         eq(inboundMails.organizationId, organizationId),
         inArray(inboundMails.status, [...STAGED_STATUSES]),
-        isNotNull(inboundMails.rawStorageKey),
+        isNotNull(inboundMails.rawFileId),
       ),
     )
   return { address: Number(row?.address ?? 0), organization: Number(row?.organization ?? 0) }
@@ -63,8 +63,7 @@ export type NewReception = Pick<
   | 'addressId'
   | 'envelopeFrom'
   | 'rawSizeBytes'
-  | 'stagingBucket'
-  | 'rawStorageKey'
+  | 'rawFileId'
   | 'receivedAt'
   | 'expiresAt'
 >
@@ -129,6 +128,6 @@ export async function queueReceiveJob(
 export async function forgetReceptionObject(mailId: string): Promise<void> {
   await getDb()
     .update(inboundMails)
-    .set({ rawStorageKey: null, updatedAt: new Date() })
+    .set({ rawFileId: null, updatedAt: new Date() })
     .where(and(eq(inboundMails.id, mailId), eq(inboundMails.status, 'receiving')))
 }

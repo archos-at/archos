@@ -2,15 +2,20 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import os
+from collections.abc import Callable
+from collections.abc import Sequence
+from contextlib import AbstractAsyncContextManager
 from datetime import timedelta
 from typing import Any
 
+from hatchet_sdk import ConcurrencyExpression
+from hatchet_sdk import ConcurrencyLimitStrategy
 from hatchet_sdk import IdempotencyCollisionError
 from hatchet_sdk import StatusBasedIdempotencyConfig
 from pydantic import BaseModel
 
 from agent.common import orchestrator_client
-from agent.knowledge.ingest_workflow import organization_limit
 from agent.observability import direct_trace
 from agent.observability import orchestrator_tracing
 
@@ -22,8 +27,10 @@ RECONCILE_WORKFLOW = "folder-cards-reconcile"
 BUILD_STEP = "build"
 GIVE_UP_STEP = "give-up"
 ORG_LIMIT = "folder-cards-org"
+WORKER_NAME = "folder-cards-worker"
 
-WORKER_SLOTS = 2
+WORKER_SLOTS_ENV = "FOLDER_CARDS_WORKER_SLOTS"
+DEFAULT_WORKER_SLOTS = 2
 SWEEP_CRON = "* * * * *"
 RECONCILE_CRON = "23 2 * * *"
 
@@ -41,6 +48,16 @@ GIVE_UP_TIMEOUT = timedelta(seconds=30)
 class FolderCardsBuildInput(BaseModel):
     collection: str
     organization_id: str
+
+
+def organization_limit(name: str, max_runs: int) -> ConcurrencyExpression:
+    return ConcurrencyExpression(
+        name=name,
+        expression="input.organization_id",
+        max_runs=max_runs,
+        limit_strategy=ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
+        is_tenant_scoped=True,
+    )
 
 
 def workflows() -> list[Any]:
@@ -120,3 +137,25 @@ def trigger(collection: str, organization_id: str) -> bool:
         except IdempotencyCollisionError:
             return False
     return True
+
+
+def worker_slots() -> int:
+    try:
+        slots = int(os.environ.get(WORKER_SLOTS_ENV, ""))
+    except ValueError:
+        return DEFAULT_WORKER_SLOTS
+    return slots if slots >= 1 else DEFAULT_WORKER_SLOTS
+
+
+def serve(lifespan: Callable[[], AbstractAsyncContextManager[Any]], also: Sequence[Any] = ()) -> None:
+    client = orchestrator_client.client()
+    orchestrator_tracing.instrument(getattr(client, "config", None))
+    declared = [*workflows(), *also]
+    orchestrator_client.register_workflows(declared)
+
+    async def worker_lifespan():
+        async with lifespan() as built:
+            yield built
+
+    slots = worker_slots()
+    client.worker(WORKER_NAME, slots=slots, durable_slots=slots, workflows=declared, lifespan=worker_lifespan).start()

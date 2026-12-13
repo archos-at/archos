@@ -36,5 +36,5 @@ def test_the_live_masthead_and_settle_record_no_drop_and_the_finished_answer_rec
         assert settled is not None  # the settle did gate the masthead again
         assert emitted.call_count == 0
 
-        _gated(AnswerMeta.model_validate(FIELDS), PROSE + "\n\n" + SOURCES, registry)
+        _gated(AnswerMeta.model_validate(FIELDS), PROSE + "\n\n" + SOURCES, registry, lookup_found_nothing=False)
     emitted.assert_called_once_with(field="summary", reason="too_long")

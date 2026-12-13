@@ -4,7 +4,7 @@ import math
 
 import pytest
 from knowledge_layer.sheet.figures import group_figures
-from knowledge_layer.sheet.reader import read_characters
+from knowledge_layer.sheet.reader import read_sheet
 from knowledge_layer_testing.sheet_fixtures import SheetPage
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 from knowledge_layer_testing.sheet_fixtures import dimension
@@ -15,7 +15,7 @@ PRINTED = ["2,00", "185", "2,38⁵", "Zimmer 14,20 m2", "M 1:100", "+3,25"]
 
 
 def _figures(page: SheetPage) -> list[dict]:
-    return group_figures(read_characters(build_sheet_pdf([page]), 1)["characters"])
+    return group_figures(read_sheet(build_sheet_pdf([page]), 1)["characters"])
 
 
 def _drawn(rotate: int = 0, **boxes) -> SheetPage:

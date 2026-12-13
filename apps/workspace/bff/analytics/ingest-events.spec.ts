@@ -9,9 +9,9 @@ vi.mock('./posthog-server', () => ({ captureServer, getPosthogServer: () => ({ c
 
 import {
   announceDocumentUploaded,
+  announceIngestFailed,
   announceIngestStarted,
   announceIngestsFinished,
-  errorReasonOf,
   failureReasonOf,
   fileTypeOf,
   resetIngestFailureLimiterForTests,
@@ -73,8 +73,6 @@ describe('announceIngestsFinished', () => {
         page_count: 3,
         chunk_count: 9,
         duration_ms: undefined,
-        queue_wait_ms: undefined,
-        processing_ms: undefined,
         settled_by: 'push',
       },
     })
@@ -160,22 +158,22 @@ describe('announceDocumentUploaded', () => {
   })
 })
 
-describe('errorReasonOf', () => {
-  it('keeps only the machine prefix of a message', () => {
-    expect(errorReasonOf('interrupted: ingestion stopped when the service restarted')).toBe('interrupted')
-    expect(errorReasonOf('Kein Text in Grundriss Meier.pdf gefunden')).toBe('unknown')
-    expect(errorReasonOf(null)).toBeUndefined()
+describe('failureReasonOf', () => {
+  it('names the reason a failed reading stored, and unknown for any other text', () => {
+    expect(failureReasonOf({ status: 'failed', errorMessage: 'encrypted' })).toBe('encrypted')
+    expect(failureReasonOf({ status: 'failed', errorMessage: 'allowance_spent' })).toBe('allowance_spent')
+    expect(failureReasonOf({ status: 'failed', errorMessage: 'Meier GmbH.pdf is encrypted' })).toBe('unknown')
+    expect(failureReasonOf({ status: 'completed', errorMessage: null })).toBeUndefined()
   })
 })
 
-describe('failureReasonOf', () => {
-  it("takes the worker's reason, else the message prefix, and never a value that is not a slug", () => {
-    expect(failureReasonOf({ errorMessage: 'Meier GmbH.pdf is encrypted', failureReason: 'encrypted' })).toBe('encrypted')
-    expect(failureReasonOf({ errorMessage: 'interrupted: lost', failureReason: null })).toBe('interrupted')
-    expect(failureReasonOf({ errorMessage: 'interrupted: lost', failureReason: 'unknown' })).toBe('interrupted')
-    expect(failureReasonOf({ errorMessage: 'Meier GmbH.pdf is encrypted', failureReason: 'Meier GmbH' })).toBe('unknown')
-    expect(failureReasonOf({ errorMessage: 'Meier GmbH.pdf is encrypted' })).toBe('unknown')
-    expect(failureReasonOf({ errorMessage: null, failureReason: null })).toBeUndefined()
+describe('the time a reading took', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('counts from the declaration that asked for the reading', () => {
+    announceIngestsFinished('org-1', [ingest({ declaredAt: '2026-12-01T10:00:00.000Z' })], 'push', Date.parse('2026-12-01T10:01:30.000Z'))
+
+    expect(propertiesOf(0).duration_ms).toBe(90_000)
   })
 })
 
@@ -189,7 +187,7 @@ describe('a failed ingest', () => {
     documentId: 'doc-1',
     filename: 'Grundriss Meier.pdf',
     status: 'failed' as const,
-    errorMessage: 'interrupted: the ingestion job was lost; Meier GmbH',
+    errorMessage: 'crashed',
     failureCategory: 'transient',
     retryable: true,
     attempt: 2,
@@ -202,7 +200,7 @@ describe('a failed ingest', () => {
       expect.objectContaining({
         properties: expect.objectContaining({
           document_id: 'doc-1',
-          error_reason: 'interrupted',
+          error_reason: 'crashed',
           error_category: 'transient',
           retryable: true,
           attempt: 2,
@@ -211,31 +209,19 @@ describe('a failed ingest', () => {
     )
     expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Meier')
     const [error, , properties] = captureException.mock.calls[0] as unknown as [Error, unknown, Record<string, unknown>]
-    expect(error.message).toBe('document ingest failed: interrupted')
-    expect(properties).toMatchObject({ organization_id: 'org-1', document_id: 'doc-1', error_reason: 'interrupted' })
+    expect(error.message).toBe('document ingest failed: crashed')
+    expect(properties).toMatchObject({ organization_id: 'org-1', document_id: 'doc-1', error_reason: 'crashed' })
   })
 
-  it.each([
-    ['no_content', 'No content extracted (file may be password-protected, corrupted, or empty)'],
-    ['encrypted', 'Meier GmbH.pdf is encrypted'],
-    ['raw_binary_content', 'Raw PDF/binary content detected; refusing to index'],
-  ])('names a failure without a prefix %s on the event and the exception', (failureReason, errorMessage) => {
-    announceIngestsFinished(
-      'org-1',
-      [{ ...failed, errorMessage, failureReason, failureCategory: 'deterministic', retryable: false }],
-      'read',
-      1_000
-    )
+  it.each(['encrypted', 'unsupported', 'dispatch_failed'])('names the reason %s on the event and the exception', (reason) => {
+    announceIngestsFinished('org-1', [{ ...failed, errorMessage: reason, failureCategory: 'deterministic', retryable: false }], 'read', 1_000)
 
     expect(captureServer).toHaveBeenCalledWith(
-      expect.objectContaining({
-        properties: expect.objectContaining({ error_reason: failureReason, error_category: 'deterministic' }),
-      })
+      expect.objectContaining({ properties: expect.objectContaining({ error_reason: reason, error_category: 'deterministic' }) })
     )
     const [error, , properties] = captureException.mock.calls[0] as unknown as [Error, unknown, Record<string, unknown>]
-    expect(error.message).toBe(`document ingest failed: ${failureReason}`)
-    expect(properties).toMatchObject({ error_reason: failureReason, error_category: 'deterministic' })
-    expect(JSON.stringify([captureServer.mock.calls, captureException.mock.calls])).not.toContain('Meier')
+    expect(error.message).toBe(`document ingest failed: ${reason}`)
+    expect(properties).toMatchObject({ error_reason: reason, error_category: 'deterministic' })
   })
 
   it('spends five exceptions per reason in a window, and still sends every event', () => {
@@ -251,15 +237,76 @@ describe('a failed ingest', () => {
   })
 })
 
+describe('announceIngestFailed', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    resetIngestFailureLimiterForTests()
+  })
+
+  const withoutFile = {
+    id: 'doc-9',
+    filename: 'Einreichplan Meier.pdf',
+    errorMessage: 'bytes_missing',
+    ingestFailureCategory: 'deterministic' as const,
+    ingestRetryable: false,
+    ingestAttempts: 3,
+    uploadBatchId: 'batch-1',
+    fileSize: 2048,
+  }
+
+  it.each(['declaration', 'copy_job'] as const)(
+    'announces a document the BFF failed for a missing file from the %s as the reading path does, with where it was found',
+    (failedBy) => {
+      announceIngestFailed('org-1', withoutFile, failedBy)
+
+      expect(captureServer).toHaveBeenCalledWith({
+        event: 'document_ingest_finished',
+        distinctId: null,
+        organizationId: 'org-1',
+        properties: {
+          document_id: 'doc-9',
+          upload_id: 'batch-1',
+          file_bytes: 2048,
+          attempt: 3,
+          status: 'failed',
+          screening: 'not_run',
+          hold_kinds: undefined,
+          error_reason: 'bytes_missing',
+          error_category: 'deterministic',
+          retryable: false,
+          file_type: 'pdf',
+          page_count: undefined,
+          chunk_count: undefined,
+          duration_ms: undefined,
+          settled_by: failedBy,
+        },
+      })
+      expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Meier')
+      const [error, , properties] = captureException.mock.calls[0] as unknown as [Error, unknown, Record<string, unknown>]
+      expect(error.message).toBe('document ingest failed: bytes_missing')
+      expect(properties).toMatchObject({ organization_id: 'org-1', document_id: 'doc-9', settled_by: failedBy })
+    }
+  )
+
+  it('announces a spent allowance without reporting it as an exception: the office used its own budget, nothing broke', () => {
+    announceIngestFailed('org-1', { ...withoutFile, errorMessage: 'allowance_spent', ingestFailureCategory: null, ingestRetryable: null }, 'declaration')
+
+    expect(captureServer).toHaveBeenCalledWith(
+      expect.objectContaining({ properties: expect.objectContaining({ error_reason: 'allowance_spent', settled_by: 'declaration' }) })
+    )
+    expect(captureException).not.toHaveBeenCalled()
+  })
+})
+
 describe('announceIngestStarted', () => {
-  it('sends the start with the document, job, extension and attempt, never the name', () => {
-    announceIngestStarted('org-1', { documentId: 'doc-1', filename: 'Plan Meier.PDF', attempt: 1, jobId: 'job-1' })
+  it('sends the start with the document, round, extension and attempt, never the name', () => {
+    announceIngestStarted('org-1', { documentId: 'doc-1', filename: 'Plan Meier.PDF', attempt: 1, round: 2 })
 
     expect(captureServer).toHaveBeenCalledWith({
       event: 'document_ingest_started',
       distinctId: null,
       organizationId: 'org-1',
-      properties: { document_id: 'doc-1', job_id: 'job-1', file_type: 'pdf', attempt: 1 },
+      properties: { document_id: 'doc-1', round: 2, file_type: 'pdf', attempt: 1 },
     })
   })
 })

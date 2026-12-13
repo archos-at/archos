@@ -367,6 +367,60 @@ describe.skipIf(!url)('unread anchors of a document against Postgres', () => {
   })
 })
 
+describe.skipIf(!url)('opening a document after a new Fassung against Postgres', () => {
+  const ORG_REVISIONS = `org_inbox_revisions_${Date.now()}`
+  const SOMEONE = 'user_inbox_revisions_other'
+  let repo: typeof import('./repository')
+  let withTenant: typeof import('@/lib/db/tenant-context').withTenant
+  let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
+  let db: ReturnType<typeof import('@/lib/db').getDb>
+
+  const as = <T>(userId: string, run: () => Promise<T>): Promise<T> => withTenant({ organizationId: ORG_REVISIONS, userId }, run)
+  const insert = (userId: string, type: string, anchor: string | null) =>
+    as(userId, () =>
+      db.execute(sql`
+        insert into inbox_items (organization_id, recipient_user_id, type, resource_type, resource_id, anchor_id, group_key, actionable)
+        values (${ORG_REVISIONS}, ${userId}, ${type}, 'document', 'doc-1', ${anchor}, ${`${type}:document:${ORG_REVISIONS}-${userId}`}, false)`)
+    )
+  const unread = (userId: string) =>
+    as(userId, async () =>
+      Array.from(
+        await db.execute<{ type: string }>(sql`
+          select type from inbox_items
+          where organization_id = ${ORG_REVISIONS} and recipient_user_id = ${userId} and read_at is null order by type`)
+      ).map((row) => row.type)
+    )
+
+  beforeAll(async () => {
+    vi.stubEnv('APP_DATABASE_URL', url)
+    const context = await import('@/lib/db/tenant-context')
+    withTenant = context.withTenant
+    withPlatformAccess = context.withPlatformAccess
+    db = (await import('@/lib/db')).getDb()
+    repo = await import('./repository')
+  })
+
+  afterAll(async () => {
+    await withPlatformAccess('inbox revisions spec cleanup', () =>
+      db.execute(sql`DELETE FROM inbox_items WHERE organization_id = ${ORG_REVISIONS}`)
+    )
+  })
+
+  it('reads the reader’s new-Fassung row by its type alone, and leaves their Anmerkung row and another person’s row unread', async () => {
+    await insert(ME, 'document.new_revision', null)
+    await insert(ME, 'annotation.activity', 'mark-1')
+    await insert(SOMEONE, 'document.new_revision', null)
+
+    const read = await as(ME, () =>
+      repo.markResourceItemsRead(ORG_REVISIONS, ME, 'document', 'doc-1', { types: ['document.new_revision'] })
+    )
+
+    expect(read).toBe(1)
+    expect(await unread(ME)).toEqual(['annotation.activity'])
+    expect(await unread(SOMEONE)).toEqual(['document.new_revision'])
+  })
+})
+
 describe.skipIf(!url)('emptying the inbox against Postgres', () => {
   const EMPTY_ORG = `${ORG}_empty`
   const OTHER = 'user_inbox_empty_other'

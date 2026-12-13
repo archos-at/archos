@@ -196,7 +196,7 @@ export const JOB_DEFAULTS = {
 
 export const APP_DEFAULTS = {
   wsUpgradeRateLimit: 30,
-  presignedUrlTtlSeconds: 600,
+  documentLinkTtlSeconds: 600,
   projectPurgeGraceDays: 7,
   folderPurgeGraceDays: 14,
   purgerPollMs: 60_000,
@@ -246,6 +246,7 @@ export const QDRANT = {
   headless: "qdrant-headless",
   secret: "qdrant-credentials", // pragma: allowlist secret (Kubernetes Secret resource name, not a credential)
   snapshotJob: "qdrant-snapshot",
+  snapshotsPath: "/qdrant/snapshots",
   aliasesPrefix: "aliases/",
   alertRules: "qdrant-alert-rules",
   opsLabel: "qdrant-ops",

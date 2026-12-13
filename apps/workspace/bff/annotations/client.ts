@@ -40,7 +40,8 @@ export class AnnotationRequestError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
-    readonly reason: string | null = null
+    readonly reason: string | null = null,
+    readonly details: Readonly<Record<string, unknown>> | null = null
   ) {
     super(message)
     this.name = 'AnnotationRequestError'
@@ -56,13 +57,15 @@ export async function request<T>(
   const response = await run(path, init)
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null)
   if (!response.ok) {
-    const error = (body ?? {}) as { error?: string; code?: string; details?: { reason?: unknown } }
-    const reason = typeof error.details?.reason === 'string' ? error.details.reason : null
+    const error = (body ?? {}) as { error?: string; code?: string; details?: Record<string, unknown> }
+    const details = error.details && typeof error.details === 'object' ? error.details : null
+    const reason = typeof details?.reason === 'string' ? details.reason : null
     throw new AnnotationRequestError(
       response.status,
       error.code ?? 'UNKNOWN',
       error.error ?? `Request failed with ${response.status}`,
-      reason
+      reason,
+      details
     )
   }
   return parse(body)

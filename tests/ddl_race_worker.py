@@ -8,7 +8,7 @@ _REPO = Path(__file__).resolve().parents[1]
 _TIMEOUT_SECONDS = 120
 
 SITES: dict[str, tuple[str, ...]] = {
-    "ingest_status_store": ("ingest_jobs",),
+    "learned_revisions": ("document_learned_revisions",),
     "research_runs": ("research_orchestrator_runs",),
     "norm_store": ("norm_registry",),
     "document_metadata_store": ("document_metadata",),
@@ -22,11 +22,13 @@ SITES: dict[str, tuple[str, ...]] = {
 }
 
 
-def _ingest_status_store(url: str) -> bool:
-    from agent.knowledge import ingest_status_store
+def _learned_revisions(url: str) -> bool:
+    from agent.knowledge import factory
+    from agent.knowledge import learned_revisions
 
-    ingest_status_store._ensure_table(url)
-    return url in ingest_status_store._initialized
+    factory.configure_summary_db(url)
+    learned_revisions.last_applied("a document nobody declared")
+    return url in learned_revisions._initialized
 
 
 def _research_runs(url: str) -> bool:
@@ -119,7 +121,7 @@ def _langgraph_store(url: str) -> bool:
 
 
 _ENSURE = {
-    "ingest_status_store": _ingest_status_store,
+    "learned_revisions": _learned_revisions,
     "research_runs": _research_runs,
     "norm_store": _norm_store,
     "document_metadata_store": _document_metadata_store,

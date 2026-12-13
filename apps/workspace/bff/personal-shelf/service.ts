@@ -1,15 +1,13 @@
 import 'server-only'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { getBackendUrl } from '@/lib/backend-proxy'
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { assertNoActiveHold } from '@/lib/compliance/holds'
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
-import { collectionFileRef, purgeIngestedChunks } from '@/lib/documents/collection-file-ref'
 import { memberReader, type ShelfReader } from '@/lib/documents/document-reader'
 import type { DocumentLevelQuery } from '@/lib/documents/list-query'
 import type { RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
-import { eraseDocumentObjectsOrKeepRow } from '@/lib/documents/object-cleanup'
+import { eraseDocument } from '@/lib/documents/forget'
 import {
   findDocumentsByFilenames,
   findDocumentsByNames,
@@ -24,8 +22,6 @@ import { toListedDocuments, toListedLevelPage, type ListedDocument } from '@/lib
 import { uploadToShelf, type ShelfUploadInput, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
 import { personalShelfCollectionName } from './collection'
 import { deletePersonalShelfDocumentRow, findPersonalShelfDocument } from './repository'
-
-const BACKEND_FETCH_TIMEOUT_MS = 10_000
 
 export interface PersonalShelfListResult {
   documents: ListedDocument[]
@@ -98,14 +94,10 @@ export async function deletePersonalShelfDocument(
   if (!doc) throw new NotFoundError()
   await assertNoActiveHold(session.organizationId, 'document', documentId)
 
-  const purgeRef = collectionFileRef(doc)
-  const purge = async () =>
-    purgeRef ? purgeIngestedChunks(getBackendUrl(), purgeRef, BACKEND_FETCH_TIMEOUT_MS, { permanent: true }) : null
-  const chunksPurged = await purge()
-  await eraseDocumentObjectsOrKeepRow(doc, session.organizationId)
-  await deletePersonalShelfDocumentRow(documentId, session.organizationId, session.userId)
+  await eraseDocument(doc.id, session.organizationId, (tx) =>
+    deletePersonalShelfDocumentRow(documentId, session.organizationId, session.userId, tx),
+  )
   publishShelfChanged(session.organizationId, ownShelf(session))
-  const purgedAgain = await purge()
 
   await recordAuditEvent({
     organizationId: session.organizationId,
@@ -113,7 +105,6 @@ export async function deletePersonalShelfDocument(
     action: 'personal_shelf.document.deleted',
     targetType: 'document',
     targetId: documentId,
-    metadata: { ...(chunksPurged === null ? {} : { chunksPurged }), ...(purgedAgain === null ? {} : { purgedAgain }) },
     request,
   })
 }

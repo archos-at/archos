@@ -3,10 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
-from agent.knowledge.ingest_failures import TRANSIENT
-from agent.knowledge.ingest_failures import FailureCategory
-from agent.knowledge.ingest_failures import classify_failure
-from agent.knowledge.ingest_failures import credits_in_flight
+from agent.common.failure_categories import TRANSIENT
+from agent.common.failure_categories import FailureCategory
+from agent.common.failure_categories import classify_failure
+from agent.common.failure_categories import credits_in_flight
 
 _TRANSIENT_DATABASE: Final = frozenset(
     {

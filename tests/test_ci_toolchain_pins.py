@@ -69,3 +69,26 @@ def test_every_base_image_in_the_runner_image_is_pinned_by_digest():
     for line in read(DOCKERFILE).splitlines():
         if line.startswith("FROM "):
             assert re.search(r"@sha256:[a-f0-9]{64}( AS \w+)?$", line), f"unpinned base image: {line}"
+
+
+def test_the_file_service_image_builds_on_the_toolchain_the_service_pins():
+    pinned = one(r'^channel = "([0-9.]+)"$', "apps/files/rust-toolchain.toml")
+
+    assert (
+        one(r"^FROM rust:([0-9.]+)-slim-bookworm@sha256:[a-f0-9]{64} AS builder$", "apps/files/Dockerfile") == pinned
+    ), "move channel in apps/files/rust-toolchain.toml and the rust image in apps/files/Dockerfile together"
+
+
+def test_every_base_image_of_the_file_service_is_pinned_by_digest():
+    for line in read("apps/files/Dockerfile").splitlines():
+        if line.startswith("FROM "):
+            assert re.search(r"@sha256:[a-f0-9]{64}( AS \w+)?$", line), f"unpinned base image: {line}"
+
+
+def test_the_file_service_index_is_tested_against_productions_vector_store_and_cache():
+    stores = "apps/files/test-stores.yaml"
+    qdrant = one(r'"qdrantImage"\) \?\? "qdrant/qdrant:v([0-9.]+)"', "deploy/pulumi/src/config/qdrant.ts")
+    dragonfly = one(r'^const DRAGONFLY_IMAGE = "(\S+)";$', "deploy/pulumi/src/data/dragonfly.ts")
+
+    assert one(r"^    image: qdrant/qdrant:v([0-9.]+)$", stores) == qdrant
+    assert one(r"^    image: (\S+dragonfly\S+)$", stores) == dragonfly

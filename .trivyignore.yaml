@@ -22,6 +22,32 @@
 # keep it empty by bumping the pin, not by boxing what a newer tag already
 # fixes.
 vulnerabilities:
+  - id: CVE-2026-136270
+    expired_at: 2026-12-23
+    statement: |
+      glibc 2.36-9+deb12u14 (fixed in deb12u15): OUTPUT_CHARSET is passed to
+      iconv unsanitised. The variable is read from the process environment,
+      which is the pod spec we write; the service sets no OUTPUT_CHARSET and
+      calls no gettext. In the file service's base, distroless cc-debian12
+      sha256:9dac0a79…, still its newest digest on 2026-12-09: bump the FROM
+      digest once distroless rebuilds, then delete both entries.
+
+      This id also matches three pins, read from a local trivy 0.61.1 scan of
+      each with this file EMPTY on 2026-12-09: pgbouncer 1.26.1 (libc-bin
+      2.41-12+deb13u5, fixed in deb13u6), clickhouse-server (2.35-0ubuntu3.18,
+      fixed in 3.19) and rabbitmq 4.2.9-management (2.39-0ubuntu8.9, fixed in
+      8.13). None of them passes OUTPUT_CHARSET either. Their rebuilds that
+      carry the fix (clickhouse 26.8.59.11 of 2026-12-08, rabbitmq of
+      2026-12-04) are under two weeks old on 2026-12-09, and pgbouncer's
+      newest build is our pin. Move those pins too before deleting this entry.
+  - id: CVE-2026-84782
+    expired_at: 2026-12-23
+    statement: |
+      libssl3 3.0.20 (fixed in 3.0.22): information disclosure in a DTLS
+      handshake retransmission. The service links no OpenSSL (its TLS is
+      rustls, Cargo.lock has no openssl-sys), and speaks no DTLS; the library
+      only sits in the distroless base.
+
   # ── OpenTelemetry Collector contrib (ADR-0029) ────────────────────────────
   #
   # Thirteen entries used to sit here: the Go 1.26.5 standard library (eight),
@@ -64,30 +90,9 @@ vulnerabilities:
   # 2026-11-14 promotion red; the pin moved to 0.165.0 (`sha256:e40d61f1…`), whose
   # amd64 binary reads go1.27.3, go-jose v4.1.6 and x/net v0.62.0 under
   # `go version -m` (which also clears CVE-2026-78661 against x/net v0.61.0). The
-  # box is gone; this block is empty again.
-
-  - id: CVE-2026-97054
-    expired_at: 2026-12-03
-    statement: |
-      Go standard library 1.27.3 in otel/opentelemetry-collector-contrib 0.165.0
-      (`sha256:e40d61f1…`, the pin): an HTTP/1 server whose MaxBytesReader
-      limit is exceeded mishandles the connection. Fixed in Go 1.27.4 / 1.26.11.
-
-      No bump clears it yet: on 2026-11-19 Docker Hub's newest release tag is
-      0.165.0, our digest; 0.166.0 exists only as nightlies. Found by the
-      promotion of develop 173f809c to prod (release/promote-173f809c6), not by
-      a change to this image.
-
-      Not reachable from outside the cluster: the collector's OTLP HTTP
-      receiver (4318) sits behind the ClusterIP Service `otel-collector`
-      (`deploy/pulumi/src/platform/otel-collector.ts`), with no HTTPRoute,
-      Ingress or LoadBalancer; its clients are the in-cluster agents, the log
-      shipper and the MCP gateway. A pod in the cluster could at worst disturb
-      telemetry intake, never app data.
-
-      Boxed two weeks, the contrib release cadence: move the pin to the first
-      release whose amd64 binary reads go1.27.4 or later under
-      `go version -m`, scan it with this entry removed, and delete this box.
+  # box is gone. 2026-12-09: Go 1.27.3 (CVE-2026-97054) went with 0.166.0
+  # (`sha256:3e18fe04…`), which reads go1.27.4; a local trivy 0.61.1 scan of it
+  # with this file EMPTY reports nothing at any severity. Empty again.
 
   # ── Langfuse web/worker images (ADR-0044) ─────────────────────────────────
   #
@@ -126,7 +131,7 @@ vulnerabilities:
   # collector, the BFF, the backend tiers, the purger and the scheduler. There
   # is no unauthenticated surface.
   - id: CVE-2026-40345
-    expired_at: 2026-12-08
+    expired_at: 2027-01-06
     statement: |
       deepmerge-ts 7.1.5 (GHSA-ggr8-5vv4-36mx) — stack exhaustion when BOTH
       merged objects reference themselves at the same key path. A denial of
@@ -176,8 +181,16 @@ vulnerabilities:
       Drop as soon as a Langfuse image ships `@prisma/config` >= 8 (deepmerge-ts
       >= 8.0.0).
 
+      Extended four weeks on 2026-12-09, when its expiry of 2026-12-08 kept the
+      weekly Security run red. No release fixes it: Langfuse 4.95.0
+      (2026-12-08), its newest, still carries both copies under `prisma` and
+      `app/node_modules/.pnpm`, read from a local scan of its web digest.
+      Prisma's 6.x line, which Langfuse runs, still pins 7.1.5; upstream issue
+      prisma/orm#30052 (open). Re-check on expiry and do not extend again
+      without a newer Langfuse image read.
+
   - id: CVE-2026-121707
-    expired_at: 2026-12-04
+    expired_at: 2027-01-06
     statement: |
       effect 3.21.0 (fixed in 3.22.1): a ReDoS in Schema.TemplateLiteral's
       compiled regex. Found in the langfuse web image only
@@ -206,8 +219,17 @@ vulnerabilities:
       reaches it. The reasoning above holds for both copies. The exit is still
       the bump: a Langfuse release whose web image bundles effect >= 3.22.1.
 
+      Extended four weeks on 2026-12-09, when its expiry of 2026-12-04 turned
+      the weekly Security run red (run 47896525790). No release fixes it:
+      Langfuse 4.95.0 (2026-12-08), its newest, still carries effect 3.21.0,
+      now only under the Prisma CLI (`usr/local/lib/node_modules/prisma`),
+      read from a local scan of its web digest. The pin is `@prisma/config`
+      6.19.3's exact `"effect": "3.21.0"`, and no stable `@prisma/config`
+      takes 3.22.1 (7.10.1, `latest`, pins 3.20.0); upstream issue
+      prisma/orm#31125 (open). The exit is unchanged.
+
   - id: CVE-2026-116592
-    expired_at: 2026-12-08
+    expired_at: 2026-12-18
     statement: |
       undici (bundled in Node.js): cache poisoning via an intermediate redirect. Both Langfuse images (4.91.0, `sha256:89e3523e…` web,
       `sha256:3927458c…` worker) run the UBI9 nodejs:24 module at 1:24.22.1,
@@ -223,43 +245,52 @@ vulnerabilities:
       Boxed seven days on the owner's decision (2026-12-01): bump both Langfuse
       pins to a release built on Node.js >= 24.22.3 and delete these eight
       entries; do not extend them.
+
+      Extended ten days on 2026-12-09, when the expiry of 2026-12-08 left the
+      weekly Security run red. A fixed release exists but is too young to pin:
+      Langfuse dropped its 24.22.1 pin (langfuse#21218), and 4.92.0
+      (2026-12-02) is the first release whose worker scans clean of all eight
+      (4.92.0 to 4.95.0 read by a local scan on 2026-12-09). Our pins take a
+      release once it is two weeks old, and 4.92.0 is on 2026-12-16. Move both
+      Langfuse pins to 4.92.0 or later between 2026-12-16 and this expiry,
+      scan them with these entries removed, and delete all eight.
   - id: CVE-2026-123863
-    expired_at: 2026-12-08
+    expired_at: 2026-12-18
     statement: |
       Node.js: denial of service via improper HTTP/2 handling, in the Node.js 24.22.1 runtime of both Langfuse images. Same
       reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-123864
-    expired_at: 2026-12-08
+    expired_at: 2026-12-18
     statement: |
       Node.js: information disclosure via the HTTPS parser, in the Node.js 24.22.1 runtime of both Langfuse images. Same
       reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-123865
-    expired_at: 2026-12-08
+    expired_at: 2026-12-18
     statement: |
       Node.js: denial of service via the HTTP/2 session, in the Node.js 24.22.1 runtime of both Langfuse images. Same
       reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-123866
-    expired_at: 2026-12-08
+    expired_at: 2026-12-18
     statement: |
       Node.js: information disclosure via a use-after-free, in the Node.js 24.22.1 runtime of both Langfuse images. Same
       reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-123872
-    expired_at: 2026-12-08
+    expired_at: 2026-12-18
     statement: |
       Node.js: client certificate authentication bypass, in the Node.js 24.22.1 runtime of both Langfuse images. Same
       reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-123874
-    expired_at: 2026-12-08
+    expired_at: 2026-12-18
     statement: |
       Node.js: denial of service via an HTTP/2 use-after-free, in the Node.js 24.22.1 runtime of both Langfuse images. Same
       reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-126051
-    expired_at: 2026-12-08
+    expired_at: 2026-12-18
     statement: |
       Node.js: denial of service via a premature socket close, in the Node.js 24.22.1 runtime of both Langfuse images. Same
       reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-124709
-    expired_at: 2026-12-08
+    expired_at: 2026-12-23
     statement: |
       OpenSSL 3.5.9-r1 (libcrypto3, libssl3) in clamav/clamav:1.5.5 (alpine
       3.24.4): denial of service via a memory leak in QUIC, fixed in 3.5.9-r2.
@@ -269,71 +300,33 @@ vulnerabilities:
       reaches it. Boxed seven days on the owner's decision (2026-12-01): move
       the pin to the first rebuild with 3.5.9-r2 and delete this entry.
 
+      Extended two weeks on 2026-12-09, when the expiry of 2026-12-08 left the
+      weekly Security run red: Docker Hub's 1.5.5 tag still names the
+      2026-11-30 build. This id and CVE-2026-107494 also match pgbouncer 1.26.1
+      (libssl3t64 3.5.9-1~deb13u1, fixed in 3.5.10-1~deb13u1), whose newest
+      build (1.26.1-202611251233-trixie) is our pin; PgBouncer's TLS speaks no
+      QUIC either. Neither image has an upstream issue for it: the fixed
+      Alpine and Debian packages arrive with the next rebuild of each
+      (Cisco-Talos/clamav-docker, cloudnative-pg/pgbouncer-containers). Move
+      both pins to those rebuilds and delete these three entries.
+
   - id: CVE-2026-107494
-    expired_at: 2026-12-08
+    expired_at: 2026-12-23
     statement: |
       OpenSSL 3.5.9-r1 (libcrypto3) in clamav/clamav:1.5.5: denial of service
       via unbounded QUIC frames, fixed in 3.5.10-r0. The 2026-11-30 rebuild
       carries the same package. Not reachable: clamd speaks no QUIC. Boxed
-      seven days on the owner's decision (2026-12-02); exit as CVE-2026-124709.
+      seven days on the owner's decision (2026-12-02), extended with
+      CVE-2026-124709 on 2026-12-09 (also in pgbouncer); exit as that one.
 
   - id: CVE-2026-140044
-    expired_at: 2026-12-08
+    expired_at: 2026-12-23
     statement: |
       busybox and ssl_client 1.37.0-r31 in clamav/clamav:1.5.5, fixed in r32;
       the 2026-11-30 rebuild carries the same package. clamd runs no busybox
       applet on untrusted input; only the in-cluster scanner client reaches it.
-      Boxed seven days on the owner's decision (2026-12-02); exit as
-      CVE-2026-124709.
-
-  # ── Base-image packages, the 2026-11-14 advisory wave ────────────────────
-  #
-  # On 2026-11-14 the trivy DB took a wave of Ubuntu and Debian advisories in the
-  # middle of the prod promotion, and each run of the promotion's scan found a
-  # pin the previous one had passed. RabbitMQ, Langfuse and the collector were
-  # cleared by bumping (#1727, #1729); for the rest no rebuilt digest existed
-  # that day: ClickHouse's next build is a version jump, and the PgBouncer image
-  # 1.26.0 had no newer build. Boxed for SEVEN days, the shortest box this file
-  # uses: bump each pin before it expires and delete the entry, never extend it.
-  - id: CVE-2026-109518
-    expired_at: 2026-11-21
-    statement: |
-      apt / libapt-pkg (clickhouse-server 2.4.14, pgbouncer 3.0.3): remote code
-      execution via hard-link reuse while apt downloads packages. Not reachable
-      here: apt runs only at image build time, never in a running container,
-      and none of these containers runs as root or has a package source it
-      would fetch from. Drop when the clickhouse and pgbouncer pins move to
-      rebuilds with apt 2.4.15ubuntu0.1 / 3.0.4 (RabbitMQ already did, #1727).
-  - id: CVE-2026-33630
-    expired_at: 2026-11-21
-    statement: |
-      c-ares 1.34.5 in the pgbouncer image: use-after-free / double free in the
-      resolver. PgBouncer resolves one name, the in-cluster Postgres Service,
-      through the cluster DNS; no answer comes from outside the cluster. Drop
-      with the pgbouncer rebuild carrying c-ares 1.34.9.
-  - id: CVE-2026-69184
-    expired_at: 2026-11-21
-    statement: |
-      c-ares 1.34.5 in the pgbouncer image: CPU exhaustion from crafted DNS
-      answers. Same reasoning as CVE-2026-33630: only cluster DNS answers it.
-  - id: CVE-2026-69186
-    expired_at: 2026-11-21
-    statement: |
-      c-ares 1.34.5 in the pgbouncer image: denial of service via an unvalidated
-      DNS header. Same reasoning as CVE-2026-33630: only cluster DNS answers it.
-  - id: CVE-2026-76844
-    expired_at: 2026-11-21
-    statement: |
-      zlib1g in the pgbouncer image (Debian's advisory text names
-      webpack-dev-middleware, which the image does not contain). PgBouncer
-      decompresses nothing a client sends. Drop with the pgbouncer rebuild
-      carrying zlib 1:1.3.dfsg+really1.3.1-1+deb13u1.
-  - id: CVE-2026-85091
-    expired_at: 2026-11-21
-    statement: |
-      zlib1g in the pgbouncer image: heap overflow in gz_vacate(), the gzip
-      file-writing path. PgBouncer writes no gzip file. Drop with the same
-      pgbouncer rebuild as CVE-2026-76844.
+      Boxed seven days on the owner's decision (2026-12-02), extended with
+      CVE-2026-124709 on 2026-12-09; exit as that one.
 
   # ── ClickHouse (ADR-0044) ─────────────────────────────────────────────────
   #

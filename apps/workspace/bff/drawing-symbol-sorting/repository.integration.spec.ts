@@ -66,9 +66,9 @@ describe.skipIf(!url)('drawing symbol sorting against live Postgres', () => {
     return first(
       await inOrg(ORG, () =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome)
-          values (${ORG}, ${ids.project}::uuid, 'project', ${filename}, ${`k/${STAMP}/${filename}`},
+          values (${ORG}, ${ids.project}::uuid, 'project', ${filename}, gen_random_uuid(),
                   ${`proj_sym_${ids.project}`}, ${held ? UPLOADER : USER}, ${held ? 'quarantined' : 'completed'},
                   ${held ? 'quarantined' : 'clean'}) returning id`)
       )
@@ -79,10 +79,10 @@ describe.skipIf(!url)('drawing symbol sorting against live Postgres', () => {
     return first(
       await inOrg(ORG, () =>
         db.execute<{ id: string }>(sql`
-          insert into document_versions (organization_id, document_id, project_id, version_number, state, storage_key,
+          insert into document_versions (organization_id, document_id, project_id, version_number, state, file_id,
                                          content_hash, created_by, approved_by, approved_at)
           values (${ORG}, ${documentId}::uuid, ${ids.project}::uuid, ${number}, ${state},
-                  ${`k/${STAMP}/${documentId}/v${number}`}, ${`sha256:${STAMP}${documentId}${number}`}, ${USER}, ${USER}, now())
+                  gen_random_uuid(), ${`sha256:${STAMP}${documentId}${number}`}, ${USER}, ${USER}, now())
           returning id`)
       )
     )

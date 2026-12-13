@@ -23,6 +23,7 @@ export type MailImportSkipReason =
   | 'embedded_message'
   | 'type'
   | 'size'
+  | 'empty'
   | 'unreadable'
   | 'screened'
   | 'access'
@@ -36,6 +37,7 @@ export type MailImportErrorCode =
   | 'stopped'
   | 'stalled'
   | 'upload_expired'
+  | 'archive_missing'
 
 export interface MailImportSkippedSample {
   mail: string
@@ -56,9 +58,11 @@ export const mailImports = pgTable(
     filename: text('filename').notNull(),
     sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
     status: text('status').$type<MailImportStatus>().notNull().default('uploading'),
-    stagingBucket: text('staging_bucket').notNull(),
-    stagingKey: text('staging_key').notNull(),
-    uploadId: text('upload_id'),
+    partFileIds: uuid('part_file_ids')
+      .array()
+      .$type<(string | null)[]>()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     stagingDeletedAt: timestamp('staging_deleted_at', { withTimezone: true }),
     rootFolderId: uuid('root_folder_id'),
     totalItems: integer('total_items'),

@@ -16,7 +16,7 @@ const reviewOf = (asks: unknown[] = []) => {
 
 const sheetOf = (over: Partial<SheetScreen> = {}) =>
   ({
-    compare: { older: { name: 'Revision 3', onPick: vi.fn() }, other: vi.fn(), list: null },
+    compare: { older: { name: 'Revision 3', onPick: vi.fn() } },
     roomsReady: true,
     roomsLayer: false,
     setRoomsLayer: vi.fn(),

@@ -5,6 +5,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 from typing import Literal
+from typing import NamedTuple
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
@@ -49,6 +50,7 @@ from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
 from nat.plugin_api import register_function
 
+from ..look.counts import note_count
 from ..look.reading import kinds_of
 from . import sorting_store
 from .sheet_source import LoadedSheet
@@ -181,11 +183,9 @@ def measure(
     if arguments.operation == "rooms_detected":
         return sheet_rooms.detect_rooms(sheet, request)
     if arguments.operation == "count":
-        found = sheet_count.count(
+        return sheet_count.count(
             sheet, arguments.region, request, at=arguments.start, what=arguments.what, namer=kinds_of
         )
-        sorting_store.keep(loaded)
-        return found
     if arguments.operation == "room":
         if arguments.start is None:
             return NoNumber("'room' needs a point", "pass `from` as [x, y] inside the room", loaded.page)
@@ -236,6 +236,13 @@ class Answered:
     measured: Measurement | None = None
 
 
+class Reply(NamedTuple):
+    text: str
+    answered: bool
+    measured: Measurement | None
+    counted: Count | None = None
+
+
 _BASIS = {"vector_verified": "confirmed", "vector_estimated": "estimated", "printed_figure": "printed"}
 
 
@@ -259,7 +266,7 @@ def _shown(operation: str, result: Answer | Count | RoomsFound) -> str:
     return render(result)
 
 
-def answer(loaded: LoadedSheet, arguments: DrawingMeasureInput) -> tuple[str, bool, Measurement | None]:
+def answer(loaded: LoadedSheet, arguments: DrawingMeasureInput) -> Reply:
     head = f"File: {loaded.file_name}, page {loaded.page}"
     if loaded.calibrations_unread:
         head += (
@@ -267,10 +274,15 @@ def answer(loaded: LoadedSheet, arguments: DrawingMeasureInput) -> tuple[str, bo
         )
     if arguments.operation in MEASURING:
         result = measure(loaded, arguments)
+        if arguments.operation == "count":
+            sorting_store.keep(loaded)
         lines = [head, _shown(arguments.operation, result), *_confirmation(loaded, result)]
         measured = result if isinstance(result, Measurement) else None
-        return "\n".join(lines), measured is not None or isinstance(result, Count | RoomsFound), measured
-    return "\n".join([head, *(_listed(found) for found in listing(loaded, arguments))]), True, None
+        counted = result if isinstance(result, Count) else None
+        return Reply(
+            "\n".join(lines), measured is not None or isinstance(result, Count | RoomsFound), measured, counted
+        )
+    return Reply("\n".join([head, *(_listed(found) for found in listing(loaded, arguments))]), True, None)
 
 
 async def _answered(arguments: DrawingMeasureInput) -> Answered:
@@ -280,7 +292,7 @@ async def _answered(arguments: DrawingMeasureInput) -> Answered:
     if isinstance(loaded, str):
         return Answered(loaded, "error")
     try:
-        text, answered, measured = await asyncio.wait_for(
+        text, answered, measured, counted = await asyncio.wait_for(
             asyncio.to_thread(answer, loaded, arguments), ANSWER_TIMEOUT_S
         )
     except TimeoutError:
@@ -293,6 +305,9 @@ async def _answered(arguments: DrawingMeasureInput) -> Answered:
     if not may_name(loaded.collection):
         return Answered(text, status)
     record_lane_hit(loaded.file_name, detail=f"{arguments.operation} · p.{loaded.page}")
+    if counted is not None and loaded.document_id:
+        ringed = note_count(loaded.document_id, loaded.file_name, counted, loaded.version_id)
+        text = f"{text}\n{ringed}" if ringed else text
     return Answered(text, status, loaded, measured)
 
 

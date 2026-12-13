@@ -73,7 +73,7 @@ export const FileChip: FC<{
       : isStored
         ? t('fileSourceCard.statusStored')
         : isFailed
-          ? (ingestFailure?.sentence ?? (file.errorMessage || t('inputArea.fileFailedStatus')))
+          ? (ingestFailure ?? (file.errorMessage || t('inputArea.fileFailedStatus')))
           : t('inputArea.fileReadyStatus')
 
   const statusIcon = isPending ? (

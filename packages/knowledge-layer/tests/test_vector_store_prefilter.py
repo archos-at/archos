@@ -187,10 +187,6 @@ def test_ingest_keeps_the_jobs_folder_until_the_store_has_one(retriever, monkeyp
     store = store_module.get_store()
     assert store.count(PROJECT, {"folder_ancestors": "brandschutz"}) == 1
 
-    monkeypatch.setattr("agent.knowledge.get_documents", lambda scope, names, *, document_ids=None: [doc])
-    writes.refresh_facts(PROJECT, ["Neu.pdf"])  # the store now says: the root
-    assert store.count(PROJECT, {"folder_ancestors": "brandschutz"}) == 0
-
 
 def test_a_collection_made_before_the_field_gets_its_index_on_first_read(fresh_qdrant_store, monkeypatch):
     from qdrant_client import models

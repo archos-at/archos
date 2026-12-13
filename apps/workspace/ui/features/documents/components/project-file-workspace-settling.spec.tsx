@@ -44,8 +44,8 @@ vi.mock('@/hooks/use-is-mobile', async (importOriginal) => ({
 const media = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => media.phone }))
 
-vi.mock('@/features/bim/components/ifc-file-preview', () => ({
-  IfcFilePreview: () => <div data-testid="ifc-file-preview" />,
+vi.mock('@/features/bim/components/model-view', () => ({
+  ModelView: () => <div data-testid="model-view" />,
 }))
 
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
@@ -135,7 +135,7 @@ describe('ProjectFileWorkspace — a settling document settles on screen', () =>
       http.get('/api/documents/:id/status', ({ params }) => {
         statusCalls += 1
         expect(params.id).toBe('doc-ifc')
-        return statusOf('ready')
+        return statusOf('completed')
       })
     )
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -225,7 +225,7 @@ describe('ProjectFileWorkspace — only the newest answer may win', () => {
       http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [] })),
       http.get('/api/documents', () => {
         documentCalls += 1
-        return corpus(documentCalls === 1 ? 'processing' : 'ready')
+        return corpus(documentCalls === 1 ? 'processing' : 'completed')
       }),
       http.get('/api/documents/:id/status', async () => {
         statusCalls += 1

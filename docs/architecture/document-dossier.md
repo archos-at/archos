@@ -1,15 +1,14 @@
 # The document dossier, its references and its reading coverage
 
-What ingestion knows about one document beyond its chunks, as three JSON records on
+What a read leaves about one document beyond its passages, as three JSON records on
 the `document_metadata` row, and what the BFF derives from them for the project.
 Where it comes from: [`ingestion-north-star.md`](../roadmap/ingestion-north-star.md)
-(layers L2 and L3). How a document is read before it: [`ingestion-pipeline.md`](ingestion-pipeline.md).
+(layers L2 and L3). The file service `apps/files` reads the document before it.
 
 ```mermaid
 flowchart LR
-  subgraph Ingest["ingest worker, per document"]
-    DG[digest: every page's kind,<br/>headings, drawing summaries,<br/>Plankopf, table captions]
-    DC[one model call<br/>the dossier]
+  subgraph Ingest["file service read, then the learned push, per document"]
+    DC[the document facts<br/>the file service understood]
     RX[reference extractor<br/>patterns, no model]
     CV[coverage record<br/>pages read and why not]
   end
@@ -23,7 +22,7 @@ flowchart LR
     FD[findings: missing document,<br/>missing plan, contradiction,<br/>profile contradiction,<br/>incomplete read]
     UI[file panel + project report<br/>+ agent operation]
   end
-  DG --> DC --> D
+  DC --> D
   RX --> R
   CV --> C
   D & R & C -- files list --> RS --> FD --> UI
@@ -35,15 +34,11 @@ the document's own words.
 
 ## `dossier`
 
-Written by `agent.knowledge.dossier` from one model call over the document's
-digest (`build_digest`: every page in order under `[Seite N · kind]`, an equal share
-of 16 000 characters each, the Plankopf, the file name), on the summary model with
-its own output budget and a strict JSON schema, traced as the Langfuse generation
-`document-dossier`. Its `summary` replaces the one-sentence summary, which read only
-the first and last chunk; the old call still runs beside it, so a failed dossier
-leaves the document as it was. Not written for the base corpus. Facts a drawing's
-analysis printed (`drawing_data` quantities with `source: text`: room height,
-building height, storeys) are added to the dossier's own (`lifted_drawing_facts`).
+Written by `knowledge_layer.learned` from the document facts the file service
+understood (`learned.document.facts`: type, title, summary, parties, dates, place,
+facts), checked against the vocabulary below (`DossierReply`, `dossier_record` in
+`agent.knowledge.dossier`). Facts that do not fit leave the row without a dossier.
+No model is called on the Python side.
 
 ```json
 {
@@ -60,13 +55,11 @@ building height, storeys) are added to the dossier's own (`lifted_drawing_facts`
 }
 ```
 
-A dossier of a new Fassung also carries `changes` and `changed_against` when the
-Fassung it replaces (a re-upload under the same name into its folder, or the one a person
-linked at upload) had a dossier: per fact key, `{key, before, after, page}`, where a key only
-one of them states has `before` or `after` null. At most 12, compared folded (case,
-spaces, decimal comma), no model (`dossier.fact_changes`). The search projects them
-(`document_search_facets.changed_facts`, the filters `factsChanged` and
+A dossier written before the file service read documents may carry `changes` and
+`changed_against` (per fact key, `{key, before, after, page}`), and the search still
+projects them (`document_search_facets.changed_facts`, the filters `factsChanged` and
 `changedFacts`; [`document-search.md`](../design/document-search.md#what-changed-and-what-is-not-read-yet)).
+Nothing writes them now: `dossier.fact_changes` has no caller.
 
 | Field | Vocabulary (`dossier.py`, mirrored in `apps/workspace/bff/documents/dossier.ts`) |
 |---|---|
@@ -81,8 +74,8 @@ each other on a key both use.
 
 ## `doc_references`
 
-Written by `knowledge_layer.references` from the document's text and its drawings'
-annotations. No model call.
+Written by `knowledge_layer.learned` with `knowledge_layer.references` over the
+document's stored passages. No model call.
 
 ```json
 [
@@ -100,7 +93,7 @@ abbreviation), `plan` (a plan number the text points at: "siehe Plan EP-05", "De
 
 ## `coverage`
 
-Written by the ingest worker for every PDF from what it read.
+Written by `knowledge_layer.learned` from the coverage the file service reports.
 
 ```json
 {"pages": 40, "text": 30, "transcribed": 5, "drawings": 5, "drawings_read": 3, "not_read": 2,
@@ -112,22 +105,14 @@ get one: a drawing past the render cap, a vision or transcription call that fail
 a scan past the transcription cap, or no vision model configured. Such a page may
 still have its text layer in the index, so the UI says "nicht vollständig gelesen",
 not "fehlt". `reasons` keys: `render_cap`, `vision_failed`, `transcription_failed`,
-`transcription_cap`, `no_vision`. Written by `knowledge_layer.ingest.coverage.reading_coverage`.
+`transcription_cap`.
 
-`drawings` counts the pages the ingest routed to a vision read, so a vector plan read
+`drawings` counts the pages the read sent to a vision read, so a vector plan read
 from its text layer is not among them. `document-status` (`GET /api/documents/{id}/status`)
 raises it to the pages the sheet index classes as drawings (`kind: drawing` in the
 page map, as `project-sheet-list` lists them; `withMappedDrawings` in
 `apps/workspace/bff/documents/dossier.ts`), and never lowers it, so `drawingsRead`
 stays within `drawings`.
-
-A standalone image is one page the vision model reads (`image_coverage`): read, it
-is `{"pages": 1, "drawings": 1, "drawings_read": 1, "not_read": 0}`; not read, it is
-`not_read: 1` with `reasons: {"vision_failed": 1}`, and the file fails, since an
-image has no text layer to index. That record reaches the file's trace and the
-job's status (`ingest_measures`), so an unread image is a count, not a gap.
-A vision call waits out the provider's 429s and its in-flight-credit 402s first
-(`ingest/vision_calls.py`); only a page still unread after that is counted.
 
 ## Findings (BFF)
 

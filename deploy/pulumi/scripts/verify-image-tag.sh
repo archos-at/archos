@@ -25,13 +25,13 @@ case "$tag" in
   *) echo "::error::refusing to look up image tag '$tag': not sha-<hex>, v* or latest"; exit 1 ;;
 esac
 
-images=(backend frontend web)
+images=(backend frontend web files)
 [ "${CMS_ENABLED:-}" = "true" ] && images+=(cms)
 [ "${CODE_RUNNER_ENABLED:-}" = "true" ] && images+=(code-runner)
 [ "${BROWSER_RENDERER_ENABLED:-}" = "true" ] && images+=(browser-renderer)
 for service in "${images[@]}"; do
   case "$service" in
-    cms|code-runner|browser-renderer) repository="$service" ;;
+    cms|code-runner|browser-renderer|files) repository="$service" ;;
     *) repository="grid-oib-${service}" ;;
   esac
   rc=0

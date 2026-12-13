@@ -10,7 +10,7 @@ import { agentWorkerRollout, gracefulShutdown, secretChecksumAnnotations, surgeR
 import { withLangfuseKeysChecksum } from "../platform/langfuse";
 import { AppSecrets, AppWiring } from "./config";
 import { bffJobsEnv } from "./bff-jobs-env";
-import { installQueueScaledObject } from "./keda-scaling";
+import { hatchetBacklog, installQueueScaledObject } from "./keda-scaling";
 import { PORT, UID } from "../constants";
 
 export const WORKFLOW = "bff-job";
@@ -94,7 +94,7 @@ export function installBffJobs(
     minReplicas: cfg.bffJobs.minReplicas,
     maxReplicas: cfg.bffJobs.maxReplicas,
     concurrency: cfg.bffJobs.concurrency,
-    workflow: WORKFLOW,
+    backlog: hatchetBacklog(WORKFLOW),
     dependsOn,
   });
 

@@ -13,9 +13,12 @@ import { hasPassedScreening } from './document-reader'
 import { maySeeHeld, shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { quarantineVerdictOf } from '@/lib/upload-screening/quarantine'
 import { findOpenVersion, listDocumentVersionSummaries } from './version-repository'
-import { BACKEND_FETCH_TIMEOUT_MS } from './ingest-dispatch'
+import { listIssuedRevisionStates } from './sheet-revisions-repository'
+import { currentRevisionOf } from './sheet-revision-facts'
 import { withMappedDrawings } from './dossier'
 import { countDrawingPages } from '@/lib/sheets/service'
+
+const VISUAL_DETAILS_TIMEOUT_MS = 10_000
 
 export interface DocumentVisualDetail {
   page: number
@@ -41,7 +44,7 @@ export async function getDocumentVisualDetails(
   try {
     res = await fetch(collectionFileUrl(getBackendUrl(), ref, '/visual-details'), {
       headers: { ...internalServiceHeaders(getBackendUrl()), 'x-organization-id': session.organizationId },
-      signal: AbortSignal.timeout(BACKEND_FETCH_TIMEOUT_MS),
+      signal: AbortSignal.timeout(VISUAL_DETAILS_TIMEOUT_MS),
     })
   } catch {
     return { id: doc.id, details: [] }
@@ -70,11 +73,12 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
   const [reconciled] = await reconcileDocumentStatuses([doc], session.organizationId, 'read')
   if (!hasPassedScreening(reconciled) && !(await maySeeHeld(session, reconciled))) throw new NotFoundError()
   const reader = await shelfReaderFor(session, reconciled)
-  const [openVersion, [versionSummary], mappedDrawings, links] = await Promise.all([
+  const [openVersion, [versionSummary], mappedDrawings, links, issued] = await Promise.all([
     findOpenVersion(reconciled.id, session.organizationId),
     listDocumentVersionSummaries([reconciled.id], session.organizationId),
     countDrawingPages(session.organizationId, reconciled.id, reader),
     loadRevisionLinks(session, [reconciled], reader),
+    listIssuedRevisionStates(session.organizationId, reconciled.id),
   ])
   const revision = links.get(reconciled.id) ?? null
 
@@ -103,10 +107,11 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     docReferences: reconciled.docReferences,
     coverage: withMappedDrawings(reconciled.coverage ?? null, mappedDrawings),
     revision,
-    queueAhead: reconciled.queueAhead ?? null,
+    inFlight: reconciled.inFlight ?? null,
     authoredBy: reconciled.authoredBy,
     openVersion: openVersion ? { id: openVersion.id, state: openVersion.state } : null,
     versionCount: versionSummary?.versionCount ?? null,
+    currentRevisionId: currentRevisionOf(reconciled.publishedVersionId, issued)?.id ?? null,
   }
 }
 

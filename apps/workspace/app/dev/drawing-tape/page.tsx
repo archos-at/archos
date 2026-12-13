@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { FilePreviewPane } from '@/features/documents/components/file-preview-pane'
+import { DocumentView } from '@/features/documents/components/document-view/document-view'
 import { FILE } from '../annotations/fixtures'
 import { installTapeShim } from './shim'
 
@@ -11,7 +11,8 @@ export default function DrawingTapePreview(): JSX.Element {
   return (
     <main className="bg-muted/40 flex min-h-dvh items-center justify-center">
       <div className="bg-popover text-popover-foreground h-[85dvh] w-[min(1100px,calc(100%-2rem))] overflow-hidden rounded-2xl border shadow-lg phone:fixed phone:inset-0 phone:h-dvh phone:w-full phone:rounded-none phone:border-0">
-        <FilePreviewPane
+        <DocumentView
+          placement="page"
           file={FILE}
           projectId="proj-demo"
           projectName="Wohnbau Nord — Linz"

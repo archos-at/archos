@@ -64,8 +64,6 @@ class QuestionLanguage(NamedTuple):
 
 UNDECIDED = QuestionLanguage(code=DEFAULT_LANGUAGE, confidence=0.0)
 
-SENDER_WRITTEN_TRIGGERS = frozenset({"new_document", "plan_check"})
-
 
 @functools.cache
 def _identifier():  # noqa: ANN202 — py3langid ships no type information
@@ -103,14 +101,8 @@ def question_language(messages: Sequence[BaseMessage]) -> QuestionLanguage:
     return detect(newest_question(messages))
 
 
-def turn_language(messages: Sequence[BaseMessage], trigger_kind: str | None) -> QuestionLanguage | None:
-    if trigger_kind in SENDER_WRITTEN_TRIGGERS:
-        return None
-    return question_language(messages)
-
-
-def answer_language_line(language: QuestionLanguage | None) -> str | None:
-    if language is None or not language.instructs:
+def answer_language_line(language: QuestionLanguage) -> str | None:
+    if not language.instructs:
         return None
     name = LANGUAGE_NAMES.get(language.code, language.code)
     return (
@@ -120,13 +112,7 @@ def answer_language_line(language: QuestionLanguage | None) -> str | None:
     )
 
 
-def trace_metadata(language: QuestionLanguage | None) -> dict[str, object]:
-    if language is None:
-        return {
-            "question_language": "stated_by_sender",
-            "question_language_confidence": 0.0,
-            "answer_language_instructed": False,
-        }
+def trace_metadata(language: QuestionLanguage) -> dict[str, object]:
     return {
         "question_language": language.code if language.confidence > 0 else "undetermined",
         "question_language_confidence": language.confidence,

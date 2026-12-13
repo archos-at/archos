@@ -7,28 +7,19 @@ import {
   selectFilesInProgress,
 } from './store'
 import { asStoreState, type DeepPartial } from '@/test-utils/store-fixtures'
-import type {
-  DocumentsState,
-  TrackedFile,
-  IngestionJobStatus,
-  FileInfo,
-} from './types'
+import type { DocumentsState, TrackedFile, FileInfo } from './types'
 
 describe('useDocumentsStore', () => {
   beforeEach(() => {
     useDocumentsStore.setState({
       currentCollectionName: null,
-      collectionInfo: null,
       trackedFiles: [],
-      activeJobId: null,
-      isCreatingCollection: false,
       isUploading: false,
       isPolling: false,
       isLoadingFiles: false,
       loadedSessionId: null,
       recentlyDeletedIds: new Set<string>(),
       error: null,
-      shownBannersForJobs: {},
     })
   })
 
@@ -58,7 +49,6 @@ describe('useDocumentsStore', () => {
           collection_name: 'session-1',
           status: 'success',
           chunk_count: 1,
-          metadata: {},
         },
       ]
 
@@ -80,298 +70,6 @@ describe('useDocumentsStore', () => {
       expect(files).toHaveLength(1)
       expect(files[0].id).toBe('file-3')
       expect(files[0].collectionName).toBe('session-2')
-    })
-  })
-
-  describe('updateFilesFromJobStatus', () => {
-    test('updates files based on job status by serverFileId', () => {
-      const trackedFile: TrackedFile = {
-        id: 'local-1',
-        fileName: 'test.pdf',
-        fileSize: 1024,
-        status: 'uploading',
-        progress: 0,
-        serverFileId: 'server-file-1',
-        jobId: 'job-1',
-      }
-      useDocumentsStore.setState({ trackedFiles: [trackedFile] })
-
-      const jobStatus: IngestionJobStatus = {
-        job_id: 'job-1',
-        status: 'processing',
-        submitted_at: '2024-01-01T00:00:00Z',
-        total_files: 1,
-        processed_files: 0,
-        collection_name: 'test-collection',
-        backend: 'milvus',
-        metadata: {},
-        file_details: [
-          {
-            file_id: 'server-file-1',
-            file_name: 'test.pdf',
-            status: 'ingesting',
-            progress_percent: 75,
-          },
-        ],
-      }
-
-      useDocumentsStore.getState().updateFilesFromJobStatus(jobStatus)
-
-      const updated = useDocumentsStore.getState().trackedFiles[0]
-      expect(updated.status).toBe('ingesting')
-      expect(updated.progress).toBe(75)
-    })
-
-    test('does not overwrite a same-named file tracked under a different job/collection', () => {
-      const projectFile: TrackedFile = {
-        id: 'proj-1',
-        fileName: 'plan.pdf',
-        fileSize: 1024,
-        status: 'success',
-        progress: 100,
-        serverFileId: 'proj-server-id',
-        jobId: 'project-job',
-        collectionName: 'proj_corpus',
-      }
-      const sessionFile: TrackedFile = {
-        id: 'sess-1',
-        fileName: 'plan.pdf',
-        fileSize: 2048,
-        status: 'ingesting',
-        progress: 10,
-        serverFileId: 'sess-server-id',
-        jobId: 'session-job',
-        collectionName: 'session-1',
-      }
-      useDocumentsStore.setState({ trackedFiles: [projectFile, sessionFile] })
-
-      const jobStatus: IngestionJobStatus = {
-        job_id: 'session-job',
-        status: 'completed',
-        submitted_at: '2024-01-01T00:00:00Z',
-        total_files: 1,
-        processed_files: 1,
-        collection_name: 'session-1',
-        backend: 'milvus',
-        metadata: {},
-        file_details: [
-          { file_id: 'sess-server-id', file_name: 'plan.pdf', status: 'success', progress_percent: 100 },
-        ],
-      }
-
-      useDocumentsStore.getState().updateFilesFromJobStatus(jobStatus)
-
-      const proj = useDocumentsStore.getState().trackedFiles.find((f) => f.id === 'proj-1')!
-      expect(proj.serverFileId).toBe('proj-server-id')
-      expect(proj.status).toBe('success')
-      const sess = useDocumentsStore.getState().trackedFiles.find((f) => f.id === 'sess-1')!
-      expect(sess.status).toBe('success')
-    })
-
-    describe('a same-named file in the polled job', () => {
-      const olderJob: IngestionJobStatus = {
-        job_id: 'older-job',
-        status: 'completed',
-        submitted_at: '2024-01-01T00:00:00Z',
-        total_files: 1,
-        processed_files: 1,
-        collection_name: 'proj_corpus',
-        backend: 'milvus',
-        metadata: {},
-        file_details: [
-          { file_id: 'older-document', file_name: 'report.pdf', status: 'success', progress_percent: 100 },
-        ],
-      }
-
-      test('does not claim an upload of this session whose own request is still out', () => {
-        const fresh: TrackedFile = {
-          id: 'fresh-1',
-          file: new File(['x'], 'report.pdf'),
-          fileName: 'report.pdf',
-          fileSize: 1,
-          status: 'uploading',
-          progress: 0,
-          collectionName: 'proj_corpus',
-        }
-        useDocumentsStore.setState({ trackedFiles: [fresh] })
-
-        useDocumentsStore.getState().updateFilesFromJobStatus(olderJob)
-
-        const row = useDocumentsStore.getState().trackedFiles[0]
-        expect(row.status).toBe('uploading')
-        expect(row.serverFileId).toBeUndefined()
-      })
-
-      test('still resumes a row restored after a reload, which knows only its name', () => {
-        const restored: TrackedFile = {
-          id: 'restored-1',
-          fileName: 'report.pdf',
-          fileSize: 1,
-          status: 'uploading',
-          progress: 0,
-          collectionName: 'proj_corpus',
-        }
-        useDocumentsStore.setState({ trackedFiles: [restored] })
-
-        useDocumentsStore.getState().updateFilesFromJobStatus(olderJob)
-
-        const row = useDocumentsStore.getState().trackedFiles[0]
-        expect(row.status).toBe('success')
-        expect(row.serverFileId).toBe('older-document')
-      })
-    })
-
-    test('updates files based on job status by filename', () => {
-      const trackedFile: TrackedFile = {
-        id: 'local-1',
-        fileName: 'test.pdf',
-        fileSize: 1024,
-        status: 'uploading',
-        progress: 0,
-        jobId: 'job-1',
-      }
-      useDocumentsStore.setState({ trackedFiles: [trackedFile] })
-
-      const jobStatus: IngestionJobStatus = {
-        job_id: 'job-1',
-        status: 'completed',
-        submitted_at: '2024-01-01T00:00:00Z',
-        total_files: 1,
-        processed_files: 1,
-        collection_name: 'test-collection',
-        backend: 'milvus',
-        metadata: {},
-        file_details: [
-          {
-            file_id: 'server-file-1',
-            file_name: 'test.pdf',
-            status: 'success',
-            progress_percent: 100,
-          },
-        ],
-      }
-
-      useDocumentsStore.getState().updateFilesFromJobStatus(jobStatus)
-
-      const updated = useDocumentsStore.getState().trackedFiles[0]
-      expect(updated.status).toBe('success')
-      expect(updated.progress).toBe(100)
-      expect(updated.serverFileId).toBe('server-file-1')
-    })
-
-    test('updates error message from job status', () => {
-      const trackedFile: TrackedFile = {
-        id: 'local-1',
-        fileName: 'test.pdf',
-        fileSize: 1024,
-        status: 'ingesting',
-        progress: 50,
-        serverFileId: 'server-file-1',
-      }
-      useDocumentsStore.setState({ trackedFiles: [trackedFile] })
-
-      const jobStatus: IngestionJobStatus = {
-        job_id: 'job-1',
-        status: 'failed',
-        submitted_at: '2024-01-01T00:00:00Z',
-        total_files: 1,
-        processed_files: 0,
-        collection_name: 'test-collection',
-        backend: 'milvus',
-        metadata: {},
-        file_details: [
-          {
-            file_id: 'server-file-1',
-            file_name: 'test.pdf',
-            status: 'failed',
-            progress_percent: 50,
-            error_message: 'Parsing failed',
-          },
-        ],
-      }
-
-      useDocumentsStore.getState().updateFilesFromJobStatus(jobStatus)
-
-      const updated = useDocumentsStore.getState().trackedFiles[0]
-      expect(updated.status).toBe('failed')
-      expect(updated.errorMessage).toBe('Parsing failed')
-    })
-
-    test('reads a file the content check held back as held, not failed (ADR-0086)', () => {
-      const verdict = 'quarantined:{"reasons":[{"kind":"iban","sample":"AT61 •••• 1234"}],"checked":"full"}'
-      useDocumentsStore.setState({
-        trackedFiles: [
-          {
-            id: 'local-1',
-            fileName: 'Rechnung.pdf',
-            fileSize: 1024,
-            status: 'ingesting',
-            progress: 50,
-            serverFileId: 'server-file-1',
-            jobId: 'job-1',
-          },
-        ],
-      })
-
-      useDocumentsStore.getState().updateFilesFromJobStatus({
-        job_id: 'job-1',
-        status: 'completed',
-        submitted_at: '2024-01-01T00:00:00Z',
-        total_files: 1,
-        processed_files: 1,
-        collection_name: 'test-collection',
-        backend: 'milvus',
-        metadata: {},
-        file_details: [
-          {
-            file_id: 'server-file-1',
-            file_name: 'Rechnung.pdf',
-            status: 'failed',
-            progress_percent: 100,
-            error_message: verdict,
-          },
-        ],
-      })
-
-      const updated = useDocumentsStore.getState().trackedFiles[0]
-      expect(updated.status).toBe('held')
-      expect(updated.errorMessage).toBe(verdict)
-    })
-
-    test('leaves unmatched files unchanged', () => {
-      const trackedFile: TrackedFile = {
-        id: 'local-1',
-        fileName: 'unmatched.pdf',
-        fileSize: 1024,
-        status: 'uploading',
-        progress: 0,
-      }
-      useDocumentsStore.setState({ trackedFiles: [trackedFile] })
-
-      const jobStatus: IngestionJobStatus = {
-        job_id: 'job-1',
-        status: 'completed',
-        submitted_at: '2024-01-01T00:00:00Z',
-        total_files: 1,
-        processed_files: 1,
-        collection_name: 'test-collection',
-        backend: 'milvus',
-        metadata: {},
-        file_details: [
-          {
-            file_id: 'other-file',
-            file_name: 'other.pdf',
-            status: 'success',
-            progress_percent: 100,
-          },
-        ],
-      }
-
-      useDocumentsStore.getState().updateFilesFromJobStatus(jobStatus)
-
-      const file = useDocumentsStore.getState().trackedFiles[0]
-      expect(file.status).toBe('uploading')
-      expect(file.progress).toBe(0)
     })
   })
 
@@ -398,7 +96,6 @@ describe('useDocumentsStore', () => {
           collection_name: 'session-1',
           status: 'success',
           chunk_count: 5,
-          metadata: {},
         },
         {
           file_id: 'server-2',
@@ -407,7 +104,6 @@ describe('useDocumentsStore', () => {
           collection_name: 'session-1',
           status: 'ingesting',
           chunk_count: 0,
-          metadata: {},
         },
       ]
 
@@ -422,34 +118,6 @@ describe('useDocumentsStore', () => {
       expect(files[1].status).toBe('ingesting')
     })
 
-    test('reads a listed attachment held back by the content check as held', () => {
-      const verdict = 'quarantined:{"reasons":[{"kind":"term","term":"Honorar"}]}'
-      useDocumentsStore.getState().setFilesFromServer('session-1', [
-        {
-          file_id: 'server-1',
-          file_name: 'Honorar.pdf',
-          collection_name: 'session-1',
-          status: 'failed',
-          chunk_count: 0,
-          error_message: verdict,
-          metadata: {},
-        },
-        {
-          file_id: 'server-2',
-          file_name: 'kaputt.pdf',
-          collection_name: 'session-1',
-          status: 'failed',
-          chunk_count: 0,
-          error_message: 'interrupted: restart',
-          metadata: {},
-        },
-      ])
-
-      const files = useDocumentsStore.getState().trackedFiles
-      expect(files.find((f) => f.id === 'server-1')?.status).toBe('held')
-      expect(files.find((f) => f.id === 'server-2')?.status).toBe('failed')
-    })
-
     test('keeps a stored or held attachment at rest across a re-list, never available', () => {
       const listed = (file_id: string, status: FileInfo['status']): FileInfo => ({
         file_id,
@@ -457,7 +125,6 @@ describe('useDocumentsStore', () => {
         collection_name: 'session-1',
         status,
         chunk_count: 0,
-        metadata: {},
       })
       useDocumentsStore.getState().setFilesFromServer('session-1', [listed('stored-1', 'stored'), listed('held-1', 'held')])
 
@@ -489,7 +156,6 @@ describe('useDocumentsStore', () => {
           collection_name: 'session-1',
           status: 'success',
           chunk_count: 5,
-          metadata: {},
         },
       ]
 
@@ -498,40 +164,6 @@ describe('useDocumentsStore', () => {
       const files = useDocumentsStore.getState().trackedFiles
       expect(files).toHaveLength(2)
       expect(files.find((f) => f.collectionName === 'other-session')).toBeDefined()
-    })
-
-    test('preserves jobId from existing tracked files', () => {
-      useDocumentsStore.setState({
-        trackedFiles: [
-          {
-            id: 'local-1',
-            fileName: 'test.pdf',
-            fileSize: 1024,
-            status: 'ingesting',
-            progress: 50,
-            collectionName: 'session-1',
-            serverFileId: 'server-1',
-            jobId: 'job-123',
-          },
-        ],
-      })
-
-      const serverFiles: FileInfo[] = [
-        {
-          file_id: 'server-1',
-          file_name: 'test.pdf',
-          file_size: 1024,
-          collection_name: 'session-1',
-          status: 'success',
-          chunk_count: 5,
-          metadata: {},
-        },
-      ]
-
-      useDocumentsStore.getState().setFilesFromServer('session-1', serverFiles)
-
-      const files = useDocumentsStore.getState().trackedFiles
-      expect(files[0].jobId).toBe('job-123')
     })
 
     test('preserves uploadedAt from existing tracked files over server value', () => {
@@ -559,7 +191,6 @@ describe('useDocumentsStore', () => {
           collection_name: 'session-1',
           status: 'success',
           chunk_count: 5,
-          metadata: {},
           uploaded_at: '2025-02-12', // date-only from server (midnight bug)
         },
       ]
@@ -570,7 +201,7 @@ describe('useDocumentsStore', () => {
       expect(files[0].uploadedAt).toBe(clientTimestamp)
     })
 
-    test('preserves polled success when server returns an empty list (race after job complete)', () => {
+    test('preserves a settled success when the server returns an empty list (a race after the read)', () => {
       useDocumentsStore.setState({
         trackedFiles: [
           {
@@ -581,7 +212,6 @@ describe('useDocumentsStore', () => {
             progress: 100,
             collectionName: 'session-1',
             serverFileId: 'server-abc',
-            jobId: 'job-9',
           },
         ],
       })
@@ -592,7 +222,6 @@ describe('useDocumentsStore', () => {
       expect(files).toHaveLength(1)
       expect(files[0].serverFileId).toBe('server-abc')
       expect(files[0].status).toBe('success')
-      expect(files[0].jobId).toBe('job-9')
     })
 
     test('does not preserve success when server lists the same file name (prefer server row)', () => {
@@ -618,7 +247,6 @@ describe('useDocumentsStore', () => {
           collection_name: 'session-1',
           status: 'success',
           chunk_count: 3,
-          metadata: {},
         },
       ]
 
@@ -644,7 +272,6 @@ describe('useDocumentsStore', () => {
           collection_name: 'session-1',
           status: 'success',
           chunk_count: 2,
-          metadata: {},
         },
       ]
 
@@ -670,7 +297,6 @@ describe('useDocumentsStore', () => {
           collection_name: 'session-1',
           status: 'success',
           chunk_count: 1,
-          metadata: {},
         },
       ]
 

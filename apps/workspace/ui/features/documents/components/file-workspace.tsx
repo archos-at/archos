@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import dynamic from 'next/dynamic'
 import { AlertCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
@@ -49,9 +48,8 @@ import { FileFilterMenu } from './file-filter-menu'
 import { FilePreviewDialog } from './file-preview-dialog'
 import { RootSortDialog } from './root-sort/root-sort-dialog'
 import { SelectionBar } from './selection-bar'
-import { PlanCheckDialog, type PlanCheckFile } from '@/features/plan-checks'
 import { sortedFolderDestinations } from '../lib/folder-path-label'
-import { documentIdsOf, documentKey, folderKey } from '../lib/selection-key'
+import { documentKey, folderKey } from '../lib/selection-key'
 import { FilesHeaderControls } from './files-header-controls'
 import { usePhoneRootTools } from './phone-root-tools'
 import { FolderAccessDialog } from './folder-access-dialog'
@@ -70,10 +68,6 @@ import { FolderTreeColumn } from './folder-tree-column'
 import { useFolderTreeShown } from '../hooks/use-folder-tree-state'
 import type { FolderNavigation } from '../lib/file-browser-contract'
 
-const ModelStage = dynamic(
-  () => import('@/features/bim/components/model-stage').then((module) => module.ModelStage),
-  { ssr: false }
-)
 
 export interface FileWorkspaceProps {
   shelf: FileShelf
@@ -168,7 +162,6 @@ function ShelfListing({
     handlers,
     channel,
     compareElement,
-    stage,
     selectFile,
   } = useFileWorkspacePreview({ shelf, state })
   useCompletionToast(paneFiles, shelf)
@@ -218,15 +211,6 @@ function ShelfListing({
   }, [selectedFolderId, searchingNow, sliceOpen, exitSelection])
   const picking = useSearchPicking({ state, changes, searchFiles: filteredFiles, levelFiles, selection, canManage })
   const { pickable, mayChange } = picking
-  const [checking, setChecking] = useState<PlanCheckFile[] | null>(null)
-  const checkFiles = useMemo<PlanCheckFile[]>(() => {
-    if (shelf.source !== 'project' || !shelf.projectId) return []
-    const byId = new Map([...levelFiles, ...filteredFiles].map((file) => [file.id, file]))
-    return documentIdsOf(selection.selectedKeys).flatMap((id) => {
-      const file = byId.get(id)
-      return file ? [{ documentId: file.id, name: file.displayName ?? file.filename, versionNumber: file.versionCount ?? null }] : []
-    })
-  }, [shelf.source, shelf.projectId, levelFiles, filteredFiles, selection.selectedKeys])
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
   const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: () => void reloadAll() })
 
@@ -538,16 +522,7 @@ function ShelfListing({
           onCopy={group.openCopySheet}
           onDownloadZip={group.downloadSelection}
           onDelete={mayChange ? group.openDeleteDialog : undefined}
-          onCompare={checkFiles.length >= 2 ? () => setChecking(checkFiles) : undefined}
           onDone={exitSelection}
-        />
-      )}
-      {shelf.projectId && checking && (
-        <PlanCheckDialog
-          open
-          onOpenChange={(open) => !open && setChecking(null)}
-          projectId={shelf.projectId}
-          files={checking}
         />
       )}
       {uploadFab && <UploadFab inSheet={inSheet}>{uploadFab}</UploadFab>}
@@ -627,20 +602,6 @@ function ShelfListing({
         />
       )}
 
-      {/* The model, when the URL names one — full screen inside a popup, so the
-          page it opened from is still visible at the edges. A project resolves
-          the file by name itself; the office Archiv has no project to resolve
-          it in, so it needs the document the listing already holds. */}
-      {stage.stageModel && (shelf.projectId !== null || stage.stageDocument) && (
-        <ModelStage
-          projectId={shelf.projectId}
-          documentId={stage.stageDocument?.id}
-          onClose={stage.closeModel}
-          onModelRenamed={handlers.onRenamed}
-          onModelDeleted={handlers.onDeleted}
-          canCollaborate={canCollaborate}
-        />
-      )}
 
       {compareElement}
     </div>

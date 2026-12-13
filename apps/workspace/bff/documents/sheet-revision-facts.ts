@@ -19,6 +19,11 @@ export interface ItemFacts {
   doneAt: Date | null
 }
 
+export interface ChangeCount {
+  versionId: string
+  changes: number
+}
+
 const CLOSED = new Set(['resolved', 'dismissed'])
 
 export function revisionSpans(revisions: readonly { id: string; versionNumber: number; createdAt: Date }[]): RevisionSpan[] {
@@ -29,6 +34,17 @@ export function revisionSpans(revisions: readonly { id: string; versionNumber: n
     from: revision.createdAt,
     until: ordered[index + 1]?.createdAt ?? null,
   }))
+}
+
+export function currentRevisionOf<Row extends { id: string; versionNumber: number; state: string }>(
+  publishedVersionId: string | null,
+  rows: readonly Row[]
+): Row | null {
+  const published = rows.find((row) => row.id === publishedVersionId)
+  if (published) return published
+  let newest: Row | null = null
+  for (const row of rows) if (row.state === 'published' && (!newest || row.versionNumber > newest.versionNumber)) newest = row
+  return newest
 }
 
 export function spanAt(spans: readonly RevisionSpan[], at: Date): RevisionSpan | null {
@@ -45,15 +61,17 @@ export function spanOfItem(spans: readonly RevisionSpan[], item: Pick<ItemFacts,
 const within = (span: RevisionSpan, at: Date) =>
   at.getTime() >= span.from.getTime() && (span.until === null || at.getTime() < span.until.getTime())
 
-export function broughtBy(spans: readonly RevisionSpan[], items: readonly ItemFacts[]): Map<string, RevisionBrought> {
+export function broughtBy(
+  spans: readonly RevisionSpan[],
+  items: readonly ItemFacts[],
+  changes: readonly ChangeCount[]
+): Map<string, RevisionBrought> {
   const brought = new Map(spans.map((span) => [span.id, { changes: 0, correctionsDone: 0 }]))
+  for (const counted of changes) {
+    const counts = brought.get(counted.versionId)
+    if (counts) counts.changes += counted.changes
+  }
   for (const item of items) {
-    if (item.kind === 'change') {
-      const span = spanOfItem(spans, item)
-      const counts = span ? brought.get(span.id) : undefined
-      if (counts) counts.changes += 1
-      continue
-    }
     if (!item.doneAt) continue
     const doneAt = item.doneAt
     const span = spans.find((candidate) => within(candidate, doneAt))

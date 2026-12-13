@@ -22,7 +22,7 @@ import {
 } from './document-status'
 import { SURFACE_STATES, SURFACE_STATE_LABEL_KEYS, surfaceStateOf } from './surface-state'
 
-const WRITER_DIRS = ['bff/documents', 'bff/session-documents', 'bff/office-shelf']
+const WRITER_DIRS = ['bff/documents', 'bff/files', 'bff/session-documents', 'bff/office-shelf']
 
 function filesUnder(dir: string, accept: (name: string) => boolean, found: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -54,44 +54,43 @@ interface OpaqueWrite {
 }
 
 const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
-  'bff/documents/repository/reconcile.ts: resolution.status':
-    "whatever reconcile-status.ts resolved: 'completed' or 'failed'",
+  'bff/documents/file-answers.ts: from.status': "the HTTP status of the file service's answer, passed on to the browser; not documents.status",
   'bff/documents/reingest.ts: settled.status': "a read of the row answered to the caller of the stop, not a write",
   'bff/documents/cancel-wire.ts: statusAfterStop': "the stop answer's wire schema field, not a write",
   'bff/documents/repository/list.ts: documents.status': 'a SELECT projection, not a write',
-  'bff/documents/zip-archive/service.ts: bffJobQueue.status': "a SELECT of the ZIP job's queue row, not documents.status",
   'bff/documents/sheet-revisions-repository.ts: documentAnnotations.status':
     "a SELECT of a review item's status (document_annotations), not documents.status",
   'bff/documents/repository/lookup-by-ref.ts: documents.status': 'a SELECT projection, not a write',
   'bff/documents/repository/name-lookup.ts: documents.status': 'a SELECT projection, not a write',
-  'bff/documents/repository/reconcile.ts: documents.status':
-    'a RETURNING projection and a guard comparison, not a write',
   'bff/session-documents/repository.ts: documents.status': 'a SELECT projection, not a write',
   'bff/office-shelf/project-norms/repository.ts: documents.status': 'a SELECT projection, not a write',
-  'bff/documents/room-schedule-compare-wire.ts: z.enum(STATUSES)':
-    "a room's outcome in the room schedule check's wire schema, not documents.status",
   'bff/documents/name-probe-types.ts: z.string()':
     "the name probe's wire schema, carrying the status the probe read to the upload planner; never a write",
-  'bff/documents/placement-repository.ts: documents.status':
-    "a SELECT and RETURNING projection, not a write; its one write is the literal 'processing'",
-  'bff/documents/reconcile-status.ts: response.status': 'an HTTP status code, not the column',
-  'bff/documents/reconcile-status.ts: file.status':
-    "the BACKEND's file state, compared against, never stored",
-  'bff/documents/reconcile-status.ts: resolution.status':
-    'the value this module just decided, on its way to the repository',
-  'bff/documents/reconcile-status.ts: row.status':
-    'the status the read saw, the guard of the repository write (`ReconciledFrom`), never written',
   'bff/documents/reingest.ts: doc.status': 'the row being read back, returned to the caller',
+  'bff/documents/shelf-upload.ts: await answeredStatusOf(session, documentId)':
+    'the row read back after the declaration, answered to the uploader, not a write',
+  'bff/documents/shelf-upload.ts: await answeredStatusOf(session, placed.documentId)':
+    'the row of a skipped or unchanged upload read back, answered to the uploader, not a write',
+  'bff/session-documents/service.ts: await answeredStatusOf(session, documentId)':
+    'the row read back after the declaration, answered to the uploader, not a write',
   'bff/documents/document-details.ts: reconciled.status': 'a reconciled status, returned to the caller',
-  'bff/documents/reingest.ts: knowledge.resolution.status':
-    'the healed resolution echoed in the 409, returned to the caller',
   'bff/documents/list-projection.ts: row.status': 'a row being serialized, not a write',
-  'bff/documents/reingest.ts: failure.status': 'the refused row echoed in the 409, returned to the caller',
   'bff/documents/shelf-listing.ts: row.status': 'a row handed to the retry rule, not a write',
-  'bff/documents/reingest.ts: status': "the dispatcher's job status, returned to the caller",
-  'bff/session-documents/service.ts: status':
-    "the dispatcher's job status, returned to the caller",
-  'bff/documents/shelf-upload.ts: status': "the dispatcher's job status, returned to the caller",
+  "bff/documents/announce-settled.ts: row.status as FinishedIngest['status']":
+    'the settled status of a row the file service just moved, into an analytics event, not a write',
+  'bff/documents/reingest.ts: now.status': 'the row read back after a re-read was declared, returned to the caller',
+  'bff/documents/reingest.ts: stopped.status': 'the row read back after a stop, returned to the caller',
+  'bff/files/declaration.ts: row.document.status': "the row's status read into the operator's read-again plan, not a write",
+  'bff/files/read-again.ts: plan.status': "the status a read-again plan read, answered to the operator, not a write",
+  'bff/files/read-again.ts: document.status': 'the row read back after the operator declared it again, answered to the operator, not a write',
+  'bff/documents/repository/reconcile.ts: change.status':
+    "what `changeOf` (bff/files/state-mapping.ts) decided; its literals are scanned there",
+  'bff/files/changes.ts: after.status': 'the row a push just wrote, handed to the settle effects, not a write',
+  'bff/files/state-mapping.ts: kept(row)': "'stored', or 'cancelled' for a stopped row",
+  "bff/files/state-mapping.ts: pushed.wanted === 'kept' ? kept(row) : inFlight(row, metadata, pushed, 'pending')":
+    "'stored' or 'cancelled' when kept, else 'pending', or 'completed' while the service only places a file it already read",
+  "bff/files/state-mapping.ts: pushed.wanted === 'kept' ? kept(row) : inFlight(row, metadata, pushed, 'processing')":
+    "'stored' or 'cancelled' when kept, else 'processing', or 'completed' while the service only places a file it already read",
 }
 
 function isStatusName(name: ts.Node): boolean {
@@ -340,7 +339,7 @@ describe('the declaration answers about values, not about prototypes', () => {
   })
 
   it('reads a status the way the column writes it', () => {
-    expect(documentStatusFacts('READY')).toEqual(DOCUMENT_STATUS_FACTS.ready)
+    expect(documentStatusFacts('COMPLETED')).toEqual(DOCUMENT_STATUS_FACTS.completed)
     expect(documentStatusFacts(null)).toBeNull()
     expect(documentStatusFacts('')).toBeNull()
   })
@@ -387,6 +386,10 @@ describe('the column vocabulary (migration 0135, extended by 0153)', () => {
       .map((token) => token.text)
     expect(listed, `the CHECK in ${latest}`).toBeDefined()
     expect([...(listed ?? [])].sort()).toEqual([...DOCUMENT_STATUSES].sort())
+  })
+
+  it('knows no synonym: the column values and the two a browser gives a file it still sends or follows', () => {
+    expect(Object.keys(DOCUMENT_STATUS_FACTS).sort()).toEqual([...DOCUMENT_STATUSES, 'uploading', 'ingesting'].sort())
   })
 
   it('narrows an outside set to the column, for a SQL filter', () => {

@@ -80,7 +80,7 @@ describe("public-source-fetcher", () => {
     const callers = spec.ingress[0].from.map((f: any) => f.podSelector.matchLabels["app.kubernetes.io/name"]);
     expect(callers).toEqual(expect.arrayContaining(["agent-worker"]));
     expect(callers).not.toContain("frontend");
-    expect(callers).not.toContain("ingest-worker");
+    expect(callers).not.toContain("folder-cards-worker");
 
     const [dns, web] = spec.egress;
     expect(dns.ports.map((p: any) => p.port)).toEqual([53, 53]);
