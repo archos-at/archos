@@ -117,6 +117,52 @@ export const PROFILE_HIGH_RISE: IntakeView = {
   ],
 }
 
+export const PROFILE_CLASS_SHIFT: IntakeView = {
+  ...PROFILE_REVIEW,
+  derivations: [
+    {
+      ...DERIVATION_READY,
+      value: 4,
+      inputs: [
+        { key: 'building_type@bldg1', value: 'building', suggested: false },
+        { key: 'storeys_above_ground@bldg1', value: 4, suggested: true },
+        { key: 'escape_level_m@bldg1', value: 9.2, suggested: true },
+        { key: 'use_units@bldg1', value: 12, suggested: true },
+        { key: 'building_position@bldg1', value: 'attached', suggested: false },
+      ],
+      shift: {
+        existing: { value: 3, highRise: false },
+        crossed: [
+          { key: 'storeys_above_ground@bldg1', existing: 3, planned: 4, limit: 3 },
+          { key: 'escape_level_m@bldg1', existing: 6.4, planned: 9.2, limit: 7 },
+        ],
+      },
+      suggestion: null,
+    },
+  ],
+}
+
+export const PROFILE_HIGH_RISE_SHIFT: IntakeView = {
+  ...PROFILE_REVIEW,
+  derivations: [
+    {
+      ...DERIVATION_READY,
+      value: null,
+      highRise: true,
+      inputs: [
+        { key: 'building_type@bldg1', value: 'building', suggested: false },
+        { key: 'storeys_above_ground@bldg1', value: 8, suggested: true },
+        { key: 'escape_level_m@bldg1', value: 23, suggested: true },
+      ],
+      shift: {
+        existing: { value: 5, highRise: false },
+        crossed: [{ key: 'escape_level_m@bldg1', existing: 20, planned: 23, limit: 22 }],
+      },
+      suggestion: null,
+    },
+  ],
+}
+
 export const PROFILE_SEVERAL_BUILDINGS: IntakeView = {
   ...PROFILE_HIGH_RISE,
   buildings: [
@@ -148,6 +194,8 @@ export const PROFILE_STEP_FIXTURES = {
   review: PROFILE_REVIEW,
   confirmed: PROFILE_CONFIRMED,
   highRise: PROFILE_HIGH_RISE,
+  classShift: PROFILE_CLASS_SHIFT,
+  highRiseShift: PROFILE_HIGH_RISE_SHIFT,
   severalBuildings: PROFILE_SEVERAL_BUILDINGS,
   siteUnknown: PROFILE_SITE_UNKNOWN,
   notEntitled: PROFILE_NOT_ENTITLED,
