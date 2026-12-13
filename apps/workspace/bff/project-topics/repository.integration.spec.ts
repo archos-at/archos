@@ -96,7 +96,7 @@ describe.skipIf(!url)('project topics against Postgres', () => {
     const seenByOther = await inTenant(() => db.execute(sql`SELECT id FROM project_topics WHERE id = ${topic!.id}::uuid`), OTHER_ORG)
     expect(Array.from(seenByOther)).toHaveLength(0)
     expect(await repo.findTopicMails(OTHER_ORG, projectId, [], topic!.id, 10)).toHaveLength(0)
-    expect(await repo.insertTopic(ORG, projectId, USER, { name: 'träger dg – loadTopic', definition: null, tags: [] })).toBeNull()
+    expect(await repo.insertTopic(ORG, projectId, USER, { name: 'träger dg – lastannahme', definition: null, tags: [] })).toBeNull()
     await expect(repo.insertTopic(OTHER_ORG, projectId, USER, { name: 'Fremd', definition: null, tags: [] })).rejects.toThrow()
   })
 
@@ -138,15 +138,15 @@ describe.skipIf(!url)('project topics against Postgres', () => {
     ).toBe('name-taken')
   })
 
-  it('takes a thread from its topic, and the links go with their thread', async () => {
+  it('takes a thread from its topic, and the topics and links go with their project', async () => {
     const [, loadTopic] = await repo.loadTopics(ORG, projectId)
     expect(loadTopic?.name).toBe('Träger DG – Lastannahme')
     expect(await repo.unlinkThread(target(loadTopic!.id), threads.structural.id)).toBe(true)
     expect(await repo.unlinkThread(target(loadTopic!.id), threads.structural.id)).toBe(false)
     await repo.linkThread(target(loadTopic!.id), threads.structural.id, USER)
 
-    await inTenant(() => db.execute(sql`DELETE FROM mail_threads WHERE id = ${threads.structural.id}::uuid`))
-    expect(await repo.findTopicMails(ORG, projectId, [], loadTopic!.id, 10)).toHaveLength(0)
+    await inTenant(() => db.execute(sql`DELETE FROM projects WHERE id = ${projectId}::uuid`))
+    expect(await repo.loadTopics(ORG, projectId)).toHaveLength(0)
     expect(Array.from(await inTenant(() => db.execute(sql`SELECT id FROM mail_thread_topics WHERE thread_id = ${threads.structural.id}::uuid`)))).toHaveLength(0)
   })
 })
