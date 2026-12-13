@@ -81,7 +81,7 @@ function ResumeCard({ shown }: { shown: ShownSetup }): JSX.Element {
   return (
     <div
       data-testid="setup-resume-card"
-      className="bg-card mt-6 flex w-full max-w-md items-center gap-3 rounded-surface border px-4 py-3 shadow-xs"
+      className="bg-card mt-6 flex w-full max-w-md items-center gap-3 rounded-surface px-4 py-3 shadow-xs"
     >
       <div className="min-w-0 flex-1">
         <p className="text-foreground truncate text-sm font-medium">
