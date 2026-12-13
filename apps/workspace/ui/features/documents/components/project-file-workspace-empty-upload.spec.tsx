@@ -84,7 +84,7 @@ describe('ProjectFileWorkspace — uploading an empty file', () => {
   it('says so once, in the banner above the list, and sends nothing', async () => {
     renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" initialFiles={[]} initialFolders={[]} />)
 
-    const input = screen.getByTestId('project-upload-input') as HTMLInputElement
+    const [input] = screen.getAllByTestId('project-upload-input') as HTMLInputElement[]
     const empty = new File([], 'Leer.pdf', { type: 'application/pdf' })
     Object.defineProperty(input, 'files', { value: [empty], configurable: true })
     fireEvent.change(input)
