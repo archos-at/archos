@@ -12,6 +12,7 @@ import { documentsOperations } from './documents'
 import { foldersOperations } from './folders'
 import { knowledgeOperations } from './knowledge'
 import { mailOperations } from './mail'
+import { mailTopicOperations } from './mail-topics'
 import { organizationOperations } from './organization'
 import { platformOperations } from './platform'
 import { platformKnowledgeOperations } from './platform-knowledge'
@@ -38,6 +39,7 @@ export type OperationName = (
   | typeof foldersOperations
   | typeof binOperations
   | typeof mailOperations
+  | typeof mailTopicOperations
   | typeof reviewOperations
   | typeof annotationPhotoOperations
   | typeof reviewGuestOperations
@@ -72,6 +74,7 @@ const unordered: readonly AgentOperation[] = [
   ...foldersOperations,
   ...binOperations,
   ...mailOperations,
+  ...mailTopicOperations,
   ...reviewOperations,
   ...annotationPhotoOperations,
   ...reviewGuestOperations,

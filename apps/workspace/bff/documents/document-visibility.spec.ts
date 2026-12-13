@@ -374,6 +374,8 @@ const COMPOSING_HELPERS: Record<string, string> = {
     "The document search's whole WHERE (ADR-0136): `reachWhere` and the filters; annotations narrow through their document with it, so they inherit the same `documentVisibleTo`.",
   'lib/documents/repository/list.ts#listingWhere':
     "The documents listing's WHERE: every shelf read of the repository (the level, the summary, the failed tally, the filename lookup) ANDs it, and it ANDs `documentVisibleTo(reader)`.",
+  'lib/mail-thread/repository.ts#visibleThreads':
+    "The mail threads a reader may open: a thread's document under `documentVisibleTo(SCREENED_ONLY)` and outside the reader's hidden folders. A topic's mails (KAN-34) join `documents` under it.",
 }
 
 function resolveImport(from: string, specifier: string): string | null {

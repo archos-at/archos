@@ -1290,6 +1290,105 @@
    "describe": "{\"name\":\"project-party-update\",\"domain\":\"mail\",\"summary\":\"Rename a party or change its role\",\"description\":\"Send the fields to change. 409 `party-name-taken` if another party has the name.\",\"annotations\":{\"title\":\"Rename a party or change its role\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"partyId\":{\"type\":\"string\",\"description\":\"From project-parties-get.\"}},\"required\":[\"id\",\"partyId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120},\"role\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"enum\":[\"client\",\"structural\",\"checking_engineer\",\"building_services\",\"building_physics_fire\",\"surveying\",\"authority\",\"contractor\",\"internal\"]}},\"required\":[\"key\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"id\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":60,\"description\":\"A role the office adds to its list; one of the same name is reused.\"}},\"required\":[\"label\"],\"additionalProperties\":false}]}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
+   "name": "project-topic-create",
+   "domain": "mail",
+   "summary": "Add a topic to a project",
+   "description": "A name for something that can be agreed, a one-sentence definition and tags. 409 if the name is taken.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-topic-create\",\"domain\":\"mail\",\"summary\":\"Add a topic to a project\",\"description\":\"A name for something that can be agreed, a one-sentence definition and tags. 409 if the name is taken.\",\"annotations\":{\"title\":\"Add a topic to a project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"description\":\"Something the parties can agree on, e.g. a beam’s load assumption.\"},\"definition\":{\"description\":\"One sentence saying what belongs to the topic; empty or null for none.\",\"anyOf\":[{\"type\":\"string\",\"maxLength\":300},{\"type\":\"null\"}]},\"tags\":{\"default\":[],\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":60},\"description\":\"Drawing numbers or building parts the topic concerns.\"}},\"required\":[\"name\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "project-topic-delete",
+   "domain": "mail",
+   "summary": "Remove a topic from a project",
+   "description": "Removes the topic and which mail is under it. The mail itself is kept.",
+   "readOnly": false,
+   "destructive": true,
+   "describe": "{\"name\":\"project-topic-delete\",\"domain\":\"mail\",\"summary\":\"Remove a topic from a project\",\"description\":\"Removes the topic and which mail is under it. The mail itself is kept.\",\"annotations\":{\"title\":\"Remove a topic from a project\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"}},\"required\":[\"id\",\"topicId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "project-topic-get",
+   "domain": "mail",
+   "summary": "Read one topic and its mails in time order",
+   "description": "Every mail of the topic across mail threads, oldest first; `via: thread` when its whole thread is under the topic.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"project-topic-get\",\"domain\":\"mail\",\"summary\":\"Read one topic and its mails in time order\",\"description\":\"Every mail of the topic across mail threads, oldest first; `via: thread` when its whole thread is under the topic.\",\"annotations\":{\"title\":\"Read one topic and its mails in time order\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"}},\"required\":[\"id\",\"topicId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "project-topic-mail-add",
+   "domain": "mail",
+   "summary": "Put one mail under a topic",
+   "description": "For a mail whose thread is about something else; a mail may be under several topics.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-topic-mail-add\",\"domain\":\"mail\",\"summary\":\"Put one mail under a topic\",\"description\":\"For a mail whose thread is about something else; a mail may be under several topics.\",\"annotations\":{\"title\":\"Put one mail under a topic\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"},\"entryId\":{\"type\":\"string\",\"description\":\"A mail of a thread, from mail-thread-get.\"}},\"required\":[\"id\",\"topicId\",\"entryId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "project-topic-mail-remove",
+   "domain": "mail",
+   "summary": "Take one mail from a topic",
+   "description": "Removes a mail put under the topic by itself; its thread’s topics stay.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-topic-mail-remove\",\"domain\":\"mail\",\"summary\":\"Take one mail from a topic\",\"description\":\"Removes a mail put under the topic by itself; its thread’s topics stay.\",\"annotations\":{\"title\":\"Take one mail from a topic\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"},\"entryId\":{\"type\":\"string\",\"description\":\"A mail of a thread, from mail-thread-get.\"}},\"required\":[\"id\",\"topicId\",\"entryId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "project-topic-merge",
+   "domain": "mail",
+   "summary": "Merge a topic into another",
+   "description": "Its mail threads and mails move to `into`, which keeps its name and gains the tags; this topic is removed.",
+   "readOnly": false,
+   "destructive": true,
+   "describe": "{\"name\":\"project-topic-merge\",\"domain\":\"mail\",\"summary\":\"Merge a topic into another\",\"description\":\"Its mail threads and mails move to `into`, which keeps its name and gains the tags; this topic is removed.\",\"annotations\":{\"title\":\"Merge a topic into another\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"}},\"required\":[\"id\",\"topicId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"into\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The topic that keeps its name and takes every mail of this one.\"}},\"required\":[\"into\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "project-topic-split",
+   "domain": "mail",
+   "summary": "Split chosen mail off a topic into a new one",
+   "description": "The named mail threads and mails of this topic move to a new topic. 409 if one is not under this topic.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-topic-split\",\"domain\":\"mail\",\"summary\":\"Split chosen mail off a topic into a new one\",\"description\":\"The named mail threads and mails of this topic move to a new topic. 409 if one is not under this topic.\",\"annotations\":{\"title\":\"Split chosen mail off a topic into a new one\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"}},\"required\":[\"id\",\"topicId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"description\":\"Something the parties can agree on, e.g. a beam’s load assumption.\"},\"definition\":{\"description\":\"One sentence saying what belongs to the topic; empty or null for none.\",\"anyOf\":[{\"type\":\"string\",\"maxLength\":300},{\"type\":\"null\"}]},\"tags\":{\"default\":[],\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":60},\"description\":\"Drawing numbers or building parts the topic concerns.\"},\"threadIds\":{\"default\":[],\"description\":\"Mail threads of this topic that move to the new one.\",\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}},\"entryIds\":{\"default\":[],\"description\":\"Single mails of this topic that move to the new one.\",\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}}},\"required\":[\"name\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "project-topic-thread-add",
+   "domain": "mail",
+   "summary": "Put a mail thread under a topic",
+   "description": "Every mail of the thread, later ones included, belongs to the topic. Adding it twice changes nothing.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-topic-thread-add\",\"domain\":\"mail\",\"summary\":\"Put a mail thread under a topic\",\"description\":\"Every mail of the thread, later ones included, belongs to the topic. Adding it twice changes nothing.\",\"annotations\":{\"title\":\"Put a mail thread under a topic\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"},\"threadId\":{\"type\":\"string\",\"description\":\"From mail-thread-list.\"}},\"required\":[\"id\",\"topicId\",\"threadId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "project-topic-thread-remove",
+   "domain": "mail",
+   "summary": "Take a mail thread from a topic",
+   "description": "The thread’s mails leave the topic, except those put under it by themselves.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-topic-thread-remove\",\"domain\":\"mail\",\"summary\":\"Take a mail thread from a topic\",\"description\":\"The thread’s mails leave the topic, except those put under it by themselves.\",\"annotations\":{\"title\":\"Take a mail thread from a topic\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"},\"threadId\":{\"type\":\"string\",\"description\":\"From mail-thread-list.\"}},\"required\":[\"id\",\"topicId\",\"threadId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "project-topic-update",
+   "domain": "mail",
+   "summary": "Rename a topic or change its definition or tags",
+   "description": "Send the fields to change. 409 `topic-name-taken` if another topic has the name.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-topic-update\",\"domain\":\"mail\",\"summary\":\"Rename a topic or change its definition or tags\",\"description\":\"Send the fields to change. 409 `topic-name-taken` if another topic has the name.\",\"annotations\":{\"title\":\"Rename a topic or change its definition or tags\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"topicId\":{\"type\":\"string\",\"description\":\"From project-topics-get.\"}},\"required\":[\"id\",\"topicId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"description\":\"Something the parties can agree on, e.g. a beam’s load assumption.\"},\"definition\":{\"description\":\"One sentence saying what belongs to the topic; empty or null for none.\",\"anyOf\":[{\"type\":\"string\",\"maxLength\":300},{\"type\":\"null\"}]},\"tags\":{\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":60},\"description\":\"Drawing numbers or building parts the topic concerns.\"}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "project-topics-get",
+   "domain": "mail",
+   "summary": "Read a project’s topics",
+   "description": "The matters the project’s mail is sorted under, each with its definition and tags. Set by people; no model assigns them.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"project-topics-get\",\"domain\":\"mail\",\"summary\":\"Read a project’s topics\",\"description\":\"The matters the project’s mail is sorted under, each with its definition and tags. Set by people; no model assigns them.\",\"annotations\":{\"title\":\"Read a project’s topics\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "annotation-batch-create",
    "domain": "review",
    "summary": "Place many annotations at once",
@@ -2906,25 +3005,25 @@
    "project-person-add",
    "project-member-list",
    "project-intake-building",
+   "project-topic-thread-add",
    "project-party-create",
+   "project-topic-create",
    "project-party-address-add",
-   "project-create",
+   "project-topic-mail-add",
    "assignment-candidate-list",
-   "project-record-get",
-   "base-knowledge-edition-add",
-   "task-run-document-add"
+   "project-create"
   ],
   "Mitglied zu Projekt hinzufügen": [
    "project-person-add",
    "project-member-list",
    "project-intake-building",
+   "project-topic-thread-add",
    "project-party-create",
+   "project-topic-create",
    "project-party-address-add",
-   "project-create",
+   "project-topic-mail-add",
    "assignment-candidate-list",
-   "project-record-get",
-   "base-knowledge-edition-add",
-   "task-run-document-add"
+   "project-create"
   ],
   "list project members": [
    "project-member-list",
@@ -3031,7 +3130,7 @@
    "office-shelf-folder-update",
    "project-folder-update",
    "project-party-update",
-   "conversation-update"
+   "project-topic-update"
   ],
   "Dokument umbenennen": [
    "document-rename",
@@ -3043,7 +3142,7 @@
    "office-shelf-folder-update",
    "project-folder-update",
    "project-party-update",
-   "conversation-update"
+   "project-topic-update"
   ],
   "move document folder": [
    "document-move-run-start",

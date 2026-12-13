@@ -89,6 +89,7 @@ batch              bff/profiler/repository.integration.spec.ts
 batch              bff/projects/project-status.integration.spec.ts
 batch              bff/projects/project-record.integration.spec.ts
 batch              bff/project-parties/repository.integration.spec.ts
+batch              bff/project-topics/repository.integration.spec.ts
 batch              bff/projects/cleanup.integration.spec.ts
 batch              bff/feedback/repository.integration.spec.ts
 batch              bff/filing/root-sort-run-repository.integration.spec.ts

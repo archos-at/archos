@@ -34,7 +34,7 @@ export interface ThreadListPosition {
   id: string
 }
 
-function visibleThreads(projectId: string, hiddenFolders: readonly string[]) {
+export function visibleThreads(projectId: string, hiddenFolders: readonly string[]) {
   return and(
     eq(mailThreads.projectId, projectId),
     documentVisibleTo(SCREENED_ONLY),
