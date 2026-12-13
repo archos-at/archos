@@ -15,13 +15,11 @@ import { platformCopy } from '@/i18n/namespaces/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 
 const RESULT: ReconcileResult = {
-  collectionsScanned: 24,
-  orphansFound: 6,
-  orphansDeleted: 1148,
-  summariesForgotten: 3,
+  organizations: 24,
+  documents: 11480,
   failures: [
-    { collectionName: 'org-nordbau_proj-hafenspeicher', error: 'list returned 503' },
-    { collectionName: 'org-lindner_proj-schulcampus-ost', error: 'delete returned 500' },
+    { organizationId: 'org_01HNORDBAU', error: 'files: 503' },
+    { organizationId: 'org_01HLINDNER', error: 'files: 503' },
   ],
 }
 

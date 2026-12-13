@@ -33,7 +33,7 @@ def add_config_info_routes(router: APIRouter, llm_configs: Mapping[str, Any]) ->
     reasoning_efforts = {name: getattr(config, "reasoning_effort", None) for name, config in llm_configs.items()}
 
     try:
-        from knowledge_layer.ingest import resolve_vlm_credential
+        from knowledge_layer.vision_credentials import resolve_vlm_credential
 
         vlm_cred = resolve_vlm_credential()
         if vlm_cred.model:

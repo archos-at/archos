@@ -137,10 +137,11 @@ def send(
     body: Any = None,
     query: Mapping[str, str] | None = None,
     headers: Mapping[str, str] | None = None,
+    token_env: str = INTERNAL_TOKEN_ENV,
 ) -> BffResponse:
-    token = internal_token()
+    token = os.environ.get(token_env) or None
     if not token:
-        raise BffNotConfiguredError(f"{INTERNAL_TOKEN_ENV} is not configured")
+        raise BffNotConfiguredError(f"{token_env} is not configured")
     url = f"{internal_base_url()}{path}"
     if query:
         url = f"{url}?{urllib.parse.urlencode(query)}"
@@ -182,14 +183,20 @@ def request_json(
     body: Any = None,
     query: Mapping[str, str] | None = None,
     headers: Mapping[str, str] | None = None,
+    token_env: str = INTERNAL_TOKEN_ENV,
 ) -> Any:
-    return send(method, path, timeout=timeout, body=body, query=query, headers=headers).json()
+    return send(method, path, timeout=timeout, body=body, query=query, headers=headers, token_env=token_env).json()
 
 
 def get_json(
-    path: str, *, timeout: float, query: Mapping[str, str] | None = None, headers: Mapping[str, str] | None = None
+    path: str,
+    *,
+    timeout: float,
+    query: Mapping[str, str] | None = None,
+    headers: Mapping[str, str] | None = None,
+    token_env: str = INTERNAL_TOKEN_ENV,
 ) -> Any:
-    return request_json("GET", path, timeout=timeout, query=query, headers=headers)
+    return request_json("GET", path, timeout=timeout, query=query, headers=headers, token_env=token_env)
 
 
 def post_json(path: str, body: Any, *, timeout: float, headers: Mapping[str, str] | None = None) -> Any:

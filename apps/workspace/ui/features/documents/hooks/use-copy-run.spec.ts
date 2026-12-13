@@ -28,7 +28,7 @@ const file = (id: string, folderId: string | null): FileItem => ({
   displayName: null,
   fileSize: 1,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId,
   createdAt: '2026-01-01T00:00:00Z',
   errorMessage: null,
@@ -133,6 +133,15 @@ describe('useCopyRun', () => {
   it('says a licensed standard stays where it is', () => {
     const t = (key: string, values?: { count?: number }) => `${key}:${values?.count ?? ''}`
     expect(copyRefusalCopy([{ id: 'a', reason: 'licensed' }], t as Parameters<typeof copyRefusalCopy>[1])).toEqual(['copyRun.refusedLicensed:1'])
+  })
+
+  it('says a document whose stored file is missing has to be uploaded again', () => {
+    const t = (key: string, values?: { count?: number }) => `${key}:${values?.count ?? ''}`
+    const refused = [
+      { id: 'a', reason: 'file_missing' as const },
+      { id: 'b', reason: 'file_missing' as const },
+    ]
+    expect(copyRefusalCopy(refused, t as Parameters<typeof copyRefusalCopy>[1])).toEqual(['copyRun.refusedFileMissing:2'])
   })
 
   it('asks about the names the target holds and sends the answers to the run', async () => {

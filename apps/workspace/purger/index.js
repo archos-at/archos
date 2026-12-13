@@ -12,12 +12,13 @@
  *   BACKEND_URL             - base URL of the agent backend (Python-side purge endpoint)
  *   FRONTEND_INTERNAL_URL   - BFF base URL (chat erasure retries, folder purges; default http://frontend:3000)
  *   INTERNAL_API_TOKEN - shared token for the internal endpoint
- *   SEAWEED_ENDPOINT / SEAWEED_ACCESS_KEY / SEAWEED_SECRET_KEY / SEAWEED_BUCKET
+ *   FILES_URL               - base URL of the file service (forgets a project's and a chat's files)
  *   WORKOS_API_KEY          - WorkOS API key (FGA resource cleanup)
  *   LANGFUSE_HOST / LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY
  *                           - Langfuse API, to delete an erased chat's traces
  *                             (all three, or the step is a logged no-op)
  *   PURGER_POLL_INTERVAL_MS - poll interval (default 60000)
+ *   WORKER_LIVENESS_FILE    - file the loop touches for the liveness probe (`./liveness.js`)
  */
 
 const { WorkOS } = require('@workos-inc/node')
@@ -31,7 +32,7 @@ const {
   releaseHeld,
 } = require('./db')
 const { createSql } = require('../workers/app-database')
-const { abortMultipartUploads, createS3Client, deleteStoragePrefix } = require('./storage')
+const { createForgetHome } = require('./files')
 const { LEGAL_HOLD_CODE, purgeProject } = require('./purge-project')
 const { PERMANENT_FAILURE_CODE, purgeConversation } = require('./purge-conversation')
 const { purgeFolder } = require('./purge-folder')
@@ -40,6 +41,7 @@ const { initOtelMetrics } = require('../observability/otel-metrics')
 const { createConversationTraceEraser, readLangfuseConfig } = require('../workers/langfuse-traces')
 const { withPlatformScope } = require('../workers/platform-scope')
 const { createFailureStreak, databaseOutage, escalationTicks } = require('../workers/failure-streak')
+const { livenessFile, touch } = require('./liveness')
 
 /** @typedef {import('./types').PurgeDeps} PurgeDeps */
 /** @typedef {import('postgres').Sql} Sql */
@@ -75,9 +77,13 @@ function logQueueWriteFailure(what, error) {
  * a WARN and retries on the next poll, a streak of about five minutes logs one
  * ERROR, and the first good tick after logs the recovery.
  *
- * @param {{ sql: Sql, deps: PurgeDeps, streak: FailureStreak }} context
+ * `alive` runs after each claimed row and each finished tick: a tick that
+ * hangs stops calling it, and the liveness probe restarts the pod
+ * (`./liveness.js`).
+ *
+ * @param {{ sql: Sql, deps: PurgeDeps, streak: FailureStreak, alive?: () => void }} context
  */
-function createPurger({ sql, deps, streak }) {
+function createPurger({ sql, deps, streak, alive = () => {} }) {
   async function processOne() {
     const claimed = await withPlatformScope(sql, (tx) => claimNext(tx))
     if (!claimed) return false
@@ -145,7 +151,7 @@ function createPurger({ sql, deps, streak }) {
         console.warn(`[purger] reaped ${reaped} row(s) stranded in 'purging' → 'failed' (see last_error)`)
       }
       while (await processOne()) {
-        /* keep going */
+        alive()
       }
       outage = undefined
     } catch (error) {
@@ -154,6 +160,7 @@ function createPurger({ sql, deps, streak }) {
       else console.error('[purger] tick failed, retrying on the next poll:', error)
     } finally {
       running = false
+      alive()
     }
     if (outage) streak.failed(outage)
     else streak.succeeded()
@@ -167,27 +174,29 @@ function main() {
   initOtelMetrics()
 
   const pollIntervalMs = parseInt(process.env.PURGER_POLL_INTERVAL_MS || '60000', 10)
-  const s3 = createS3Client()
-  const sharedBucket = process.env.SEAWEED_BUCKET || 'grid-documents'
+  const internalToken = process.env.INTERNAL_API_TOKEN || ''
 
   /** @type {PurgeDeps} */
   const deps = {
     backendUrl: (process.env.BACKEND_URL || 'http://aiq-api:8000').replace(/\/$/, ''),
     frontendUrl: (process.env.FRONTEND_INTERNAL_URL || 'http://frontend:3000').replace(/\/$/, ''),
-    internalToken: process.env.INTERNAL_API_TOKEN || '',
-    bucket: sharedBucket,
+    internalToken,
     workos: process.env.WORKOS_API_KEY ? new WorkOS(process.env.WORKOS_API_KEY) : null,
     eraseConversationTraces: createConversationTraceEraser({ env: process.env }),
-    deleteStoragePrefix: (/** @type {string} */ bucket, /** @type {string} */ prefix) =>
-      deleteStoragePrefix(s3, bucket, prefix),
-    abortMultipartUploads: (/** @type {string} */ bucket, /** @type {string} */ prefix) =>
-      abortMultipartUploads(s3, bucket, prefix),
+    forgetHome: createForgetHome({
+      filesUrl: (process.env.FILES_URL || 'http://files:8700').replace(/\/$/, ''),
+      filesToken: process.env.FILES_TOKEN || '',
+    }),
   }
+
+  const aliveFile = livenessFile(process.env)
+  touch(aliveFile)
 
   const { tick } = createPurger({
     sql: createSql(),
     deps,
     streak: createFailureStreak({ label: '[purger] queue', escalateAfter: escalationTicks(pollIntervalMs) }),
+    alive: () => touch(aliveFile),
   })
 
   const langfuse = readLangfuseConfig(process.env)

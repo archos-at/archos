@@ -109,7 +109,7 @@ describe('OpenPointsPanel', () => {
     expect(rows[0]).toHaveTextContent('Fluchttür zu schmal')
     expect(rows[0]).toHaveTextContent('Bernd Huber')
     expect(rows[0]).toHaveTextContent('Page 2')
-    const whole = within(documents[1]).getByRole('link', { name: 'Open the review of “Schnitt A-A.pdf”' })
+    const whole = within(documents[1]).getByRole('link', { name: 'Open “Schnitt A-A.pdf”' })
     expect(whole.getAttribute('href')).toContain('/app/projects/proj_1/files?doc=doc_b&review=1')
     expect(backOf(whole.getAttribute('href'))).toBe(HERE)
   })
@@ -157,8 +157,8 @@ describe('OpenPointsPanel', () => {
 
     const rows = screen.getAllByTestId('open-point-row')
     expect(rows[0].querySelector('[data-slot="comment-pin"]')).toHaveAttribute('aria-hidden')
-    expect(rows[0]).toHaveAccessibleName(/^Annotation 1: Correction\. Fluchttür zu schmal/)
-    expect(rows[1]).toHaveAccessibleName(/^Annotation 4: Question · proposal\. /)
+    expect(rows[0]).toHaveAccessibleName(/^Annotation 1\. Fluchttür zu schmal/)
+    expect(rows[1]).toHaveAccessibleName(/^Annotation 4 · proposal\. /)
   })
 
   it('reads the list again for „For you" and says when nothing is in that selection', async () => {

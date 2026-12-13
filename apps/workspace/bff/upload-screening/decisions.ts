@@ -4,12 +4,11 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { findDocumentForSession } from '@/lib/documents/access'
 import { isHeldAtRest } from '@/lib/documents/document-reader'
 import { deleteDocument } from '@/lib/documents/document-edits'
-import { dispatchDocument } from '@/lib/documents/document-dispatch'
-import { resolveDocumentFolderPath } from '@/lib/documents/folder-path'
 import { markForRescreening } from '@/lib/documents/repository'
 import { documentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { deleteSessionDocument } from '@/lib/session-documents/service'
+import { declareDocuments } from '../files/declaration'
 import type {
   QuarantineDecisionOutcome,
   QuarantineDecisionResult,
@@ -57,19 +56,10 @@ async function remove(
 async function recheck(session: AuthorizedSession, id: string): Promise<QuarantineDecisionOutcome> {
   const doc = await findDocumentForSession(session, id)
   if (!doc || !(await mayReviewQuarantine(session, doc))) return 'not_found'
-  if (!isHeldAtRest(doc) || !doc.contentHash || !doc.storageKey) return 'changed'
+  if (!isHeldAtRest(doc) || !doc.contentHash) return 'changed'
   if (!(await markForRescreening(doc.id, session.organizationId, doc.contentHash))) return 'changed'
   publishShelfChanged(session.organizationId, documentShelf(doc))
-  await dispatchDocument({
-    organizationId: session.organizationId,
-    projectId: doc.projectId,
-    documentId: doc.id,
-    filename: doc.filename,
-    storageKey: doc.storageKey,
-    storageBucket: doc.storageBucket,
-    collectionName: doc.collectionName,
-    folderPath: await resolveDocumentFolderPath(doc, session.organizationId),
-  })
+  await declareDocuments(session.organizationId, [doc.id], { readAgain: true })
   return 'rechecking'
 }
 

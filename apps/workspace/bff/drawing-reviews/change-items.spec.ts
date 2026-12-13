@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { changeFactsOf, changeItemOf, changeKindOf, changeTitle, movedBy } from './change-items'
-import type { BackendChange } from './revision-items-backend'
+import { changeFactsOf, changeItemOf, changeKindOf, changeTitle, movedBy, type BackendChange } from './change-items'
 
 const en = translatorFor(filesCopy, 'en')
 

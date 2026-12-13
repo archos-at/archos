@@ -154,8 +154,7 @@ describe.skipIf(!url)('BIM compliance, profile and revision comparison against l
               }
             : element
         ),
-        indexStorageKey: null,
-        indexStorageBucket: null,
+        files: { indexFileId: null, sourceFileId: null, digestFileId: null },
       })
       return started.modelId
     }

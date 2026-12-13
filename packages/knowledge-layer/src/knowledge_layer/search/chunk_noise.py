@@ -3,8 +3,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from knowledge_layer.ingest import MIN_JUDGEABLE_CHARS
-from knowledge_layer.ingest import text_quality
+from .garbled_text import MIN_JUDGEABLE_CHARS
+from .garbled_text import text_quality
 
 MIN_DEBRIS_SHARE = 0.5
 MAX_FRAGMENT_GLYPHS = 4

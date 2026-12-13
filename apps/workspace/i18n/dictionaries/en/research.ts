@@ -206,7 +206,6 @@ export const research = {
     availableFiles: 'Available files',
     uploadNotAvailable: 'File upload not available',
     attachFiles: 'Attach files',
-    uploadDisabledBusy: 'File upload disabled during active operations',
     dropRefusedReadOnly: 'You can read this chat but not add files to it.',
     dropRefusedAnswering: '{productName} is answering. Attach files once the answer is complete.',
     dropRefusedQuestion: 'Answer {productName}’s question first, then attach files.',

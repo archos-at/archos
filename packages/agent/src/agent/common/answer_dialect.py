@@ -9,6 +9,9 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
+from .answer_places import PLACE_DIRECTIVE
+from .answer_places import answer_places
+from .answer_places import place_letter
 from .sketch_fence import SketchCheck
 from .sketch_fence import check_sketch
 from .sketch_fence import is_sketch_fence
@@ -229,10 +232,15 @@ def _enclosing(blocks: Sequence[_Block], unwrap: set[int], line_count: int) -> l
     return [frozenset(names) for names in inside]
 
 
-def _inline(line: str, around: frozenset[str], repairs: list[dict[str, str]]) -> str:
+def _inline(line: str, around: frozenset[str], repairs: list[dict[str, str]], places: frozenset[str]) -> str:
 
     def substitute(match: re.Match[str]) -> str:
         before, name, label = match.group(1), match.group(3), match.group(4)
+        if name == PLACE_DIRECTIVE:
+            if place_letter(label) in places:
+                return match.group(0)
+            repairs.append({"repair": "place_unread", "name": (label or "").strip()[:8]})
+            return f"{before}{label or ''}"
         if name == PROJECT_DIRECTIVE and label is not None:
             if label.strip() in PROJECT_KEYS:
                 return match.group(0)
@@ -277,6 +285,7 @@ def validate_dialect(text: str, kind: str | None) -> DialectResult:
         repairs.append({"repair": "diagrams_over_budget", "name": "excalidraw" if sketches else "mermaid"})
     _cases_keys(blocks, unwrap, repairs)
     around = _enclosing(blocks, unwrap, len(lines))
+    places = frozenset(place.letter for place in answer_places(text))
     replaced: dict[int, list[str]] = {}
     for index, block in enumerate(blocks):
         if index in unwrap:
@@ -302,7 +311,7 @@ def validate_dialect(text: str, kind: str | None) -> DialectResult:
             dropped = False
             continue
         dropped = False
-        out.append(line if code[index] else _inline(line, around[index], repairs))
+        out.append(line if code[index] else _inline(line, around[index], repairs, places))
     result = "\n".join(out)
     if repairs:
         logger.info("Answer dialect: %d repair(s) %s; blocks %s", len(repairs), _summary(repairs), census)

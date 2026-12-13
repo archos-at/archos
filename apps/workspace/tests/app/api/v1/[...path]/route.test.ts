@@ -20,7 +20,7 @@ vi.mock('@/lib/sharing/access', () => ({
   requireResourceAccess: vi.fn(),
 }))
 
-import { GET, POST, DELETE } from '@/app/api/v1/[...path]/route'
+import { GET } from '@/app/api/v1/[...path]/route'
 import { requireAuthorizedSession } from '@/lib/auth/require-auth'
 import { resolveConversationScope } from '@/lib/conversation-context'
 import type { ConversationScope } from '@/lib/conversation-context/resolve'
@@ -137,34 +137,6 @@ describe('/api/v1/[...path]', () => {
       )
     })
 
-    it('authorizes the scope for POST JSON requests and sends no plain scope header', async () => {
-      vi.stubEnv('REQUIRE_AUTH', 'true')
-      mockRequireAuthorizedSession.mockResolvedValue(baseSession)
-      mockResolveConversationScope.mockResolvedValue(scopeOf(PROJECT_SHELVES, 'proj-1'))
-      mockDbProjectLookup([{ id: 'proj-1' }])
-      mockRequireProjectAccess.mockResolvedValue({ role: 'project-editor', closed: false, readsBecauseClosed: false })
-      const fetchMock = mockFetch()
-
-      const req = new Request('http://localhost:3000/api/v1/collections', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId: 'proj-1', session_id: 'conv-1', name: 'proj_proj-1' }),
-      })
-      const res = await POST(req, makeParams(['collections']))
-
-      expect(res.status).toBe(200)
-      expect(fetchMock).toHaveBeenCalledTimes(1)
-      const init = fetchMock.mock.calls[0][1] as RequestInit
-      expect(getHeader(init, 'X-Collection-Scope')).toBeUndefined()
-      expect(getHeader(init, 'Content-Type')).toBe('application/json')
-      expect(getHeader(init, 'Authorization')).toBe('Bearer tok')
-      expect(mockResolveConversationScope).toHaveBeenCalledWith(
-        baseSession,
-        { projectId: 'proj-1', conversationId: 'conv-1', kind: 'run' },
-        { withoutShelves: true },
-      )
-    })
-
     it('uses anonymous session when auth is disabled', async () => {
       vi.stubEnv('REQUIRE_AUTH', 'false')
       mockResolveConversationScope.mockResolvedValue(scopeOf(ANON_SHELVES, null))
@@ -178,54 +150,5 @@ describe('/api/v1/[...path]', () => {
       expect(getHeader(fetchMock.mock.calls[0][1], 'X-Collection-Scope')).toBeUndefined()
       expect(getHeader(fetchMock.mock.calls[0][1], 'Authorization')).toBeUndefined()
     })
-  })
-
-  describe('collection name validation', () => {
-    it.each([
-      ['POST', 'proj_proj-1'],
-      ['DELETE', 'proj_proj-1'],
-      ['POST', 'archiv_org_1'],
-      ['POST', 's_conv-1'],
-      ['DELETE', 's_conv-1'],
-      ['POST', 'base_corpus'],
-      ['POST', 'random-name'],
-    ] as const)('forwards no %s into the files of %s (404)', async (method, collection) => {
-      vi.stubEnv('REQUIRE_AUTH', 'true')
-      mockRequireAuthorizedSession.mockResolvedValue(baseSession)
-      mockRequireResourceAccess.mockResolvedValue({} as never)
-      const fetchMock = mockFetch()
-
-      const req = new Request(`http://localhost:3000/api/v1/collections/${collection}/documents`, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      })
-      const handler = method === 'POST' ? POST : DELETE
-      const res = await handler(req, makeParams(['collections', collection, 'documents']))
-
-      expect(res.status).toBe(404)
-      expect(fetchMock).not.toHaveBeenCalled()
-    })
-
-    it.each(['POST', 'DELETE'] as const)(
-      'refuses a %s to s_<id> files for a viewer, or for a conversation that does not exist (404)',
-      async (method) => {
-        vi.stubEnv('REQUIRE_AUTH', 'true')
-        mockRequireAuthorizedSession.mockResolvedValue(baseSession)
-        mockRequireResourceAccess.mockRejectedValue(new NotFoundError())
-        const fetchMock = mockFetch()
-
-        const req = new Request(
-          'http://localhost:3000/api/v1/collections/s_conv-1/documents?conversationId=s_conv-1',
-          { method }
-        )
-        const handler = method === 'POST' ? POST : DELETE
-        const res = await handler(req, makeParams(['collections', 's_conv-1', 'documents']))
-
-        expect(res.status).toBe(404)
-        expect(fetchMock).not.toHaveBeenCalled()
-      }
-    )
-
   })
 })

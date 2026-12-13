@@ -61,8 +61,9 @@ export type ArchiveAttachment = z.infer<typeof attachmentSchema>
 export type ArchivePage = z.infer<typeof pageSchema>
 
 export interface ArchiveRef {
-  key: string
-  url: string
+  organizationId: string
+  parts: string[]
+  partSize: number
   size: number
 }
 
@@ -70,6 +71,13 @@ export class UnreadableArchiveError extends Error {
   constructor(detail: string) {
     super(`The archive could not be read: ${detail}`)
     this.name = 'UnreadableArchiveError'
+  }
+}
+
+export class ArchiveMissingError extends Error {
+  constructor() {
+    super('A part of the archive is missing from storage')
+    this.name = 'ArchiveMissingError'
   }
 }
 
@@ -88,13 +96,17 @@ export class AttachmentTooLargeError extends Error {
 }
 
 export async function readArchivePage(archive: ArchiveRef, start: number, limit: number): Promise<ArchivePage> {
-  const response = await post('/v1/mail-archive/messages', { archive, start, limit })
+  const response = await post('/v1/mail-archive/messages', { archive: onWire(archive), start, limit })
   return pageSchema.parse(await response.json())
 }
 
 export async function readArchiveAttachment(archive: ArchiveRef, position: number, index: number): Promise<Uint8Array> {
-  const response = await post('/v1/mail-archive/attachment', { archive, position, index })
+  const response = await post('/v1/mail-archive/attachment', { archive: onWire(archive), position, index })
   return new Uint8Array(await response.arrayBuffer())
+}
+
+function onWire(archive: ArchiveRef) {
+  return { organization_id: archive.organizationId, parts: archive.parts, part_size: archive.partSize, size: archive.size }
 }
 
 async function post(path: string, body: unknown): Promise<Response> {
@@ -110,6 +122,7 @@ async function post(path: string, body: unknown): Promise<Response> {
   if (response.ok) return response
   const detail = await response.text().catch(() => '')
   if (response.status === 422) throw new UnreadableArchiveError(detailOf(detail))
+  if (response.status === 410) throw new ArchiveMissingError()
   if (response.status === 413) throw new AttachmentTooLargeError()
   if (response.status === 409) throw new AttachmentUnreadableError()
   throw new Error(`the archive reader answered ${response.status} on ${path}: ${detailOf(detail)}`)

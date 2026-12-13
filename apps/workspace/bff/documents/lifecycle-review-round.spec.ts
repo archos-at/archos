@@ -25,14 +25,7 @@ vi.mock('./repository', () => ({
   findDocumentInOrg: vi.fn(),
   findFolderPathInProject: vi.fn().mockResolvedValue('Berichte'),
 }))
-vi.mock('./document-dispatch', () => ({
-  dispatchDocument: vi.fn(),
-  AgentAuthoredDocumentNotIndexableError: class AgentAuthoredDocumentNotIndexableError extends Error {},
-}))
-vi.mock('./collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn().mockResolvedValue(true),
-}))
+vi.mock('../files/declaration', () => ({ declareDocuments: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
@@ -48,7 +41,6 @@ vi.mock('./reviewers', () => ({
 }))
 vi.mock('@/lib/tasks/delegation', () => ({ delegateTask: vi.fn() }))
 vi.mock('./version-content', () => ({
-  BACKEND_PURGE_TIMEOUT_MS: 10_000,
   readVersionTextForTask: vi.fn().mockResolvedValue('# Aktenvermerk'),
   renderVersionBytes: vi.fn(),
   versionBytesReadableBy: vi.fn(),

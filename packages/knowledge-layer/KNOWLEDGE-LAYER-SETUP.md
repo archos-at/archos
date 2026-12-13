@@ -1,13 +1,15 @@
 # Knowledge Layer
 
-Document ingestion and retrieval for the agent, on one backend: `llamaindex`.
+Retrieval and the knowledge catalogue for the agent, on one backend: `llamaindex`.
+Files are read by the file service `apps/files`; this layer searches what it wrote
+and keeps what it learned of each document.
 
 ## Key Features
 
 - **Rich Output Schema** - `Chunk` model with 15+ fields: content types, citations, images, structured data
-- **Full Ingestion Pipeline** - `BaseIngestor` with async job tracking and status polling
+- **What the file service learned** - `knowledge_layer.learned` writes each document's summary row from the service's push
 - **Collection Management** - create/delete/list collections per session or use case
-- **File Management** - upload/delete/list files with status tracking (UPLOADING → INGESTING → SUCCESS/FAILED)
+- **File Management** - delete/list files of a collection
 - **Content Typing** - TEXT, TABLE, CHART, IMAGE enums for frontend rendering
 - **One backend** - `llamaindex` in production; the `BaseRetriever`/`BaseIngestor` seam stays so tests can register fakes
 
@@ -68,7 +70,7 @@ python -c "from agent.knowledge import get_retriever; print('OK')"
 
 ### When retrieval fails on dependencies
 
-Both the ingestor and the retriever preflight the whole stack before reporting
+Both the catalogue and the retriever preflight the whole stack before reporting
 themselves initialized, and the error names what is actually wrong **per
 distribution**. Two different faults, two different fixes:
 
@@ -113,62 +115,34 @@ functions:
 
 > **Note:** To add config fields, edit `KnowledgeRetrievalConfig` in `packages/knowledge-layer/src/knowledge_layer/register.py`. An older config that still sets `backend: llamaindex` loads unchanged; the key is ignored.
 
-#### Multimodal Extraction
+#### Embedding and vision
 
-By default, LlamaIndex ingests text only and calls the embedding and VLM models through OpenRouter with `OPENROUTER_API_KEY`. All options below can be overridden via environment variables:
+The embedding and vision models are called through OpenRouter with `OPENROUTER_API_KEY`. The options below can be overridden via environment variables:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | **Embedding** | | |
-| `EMBED_MODEL` | `openai/text-embedding-3-large` | Embedding model id; keep it stable, stored vectors only match query vectors from the same model |
+| `EMBED_MODEL` | `openai/text-embedding-3-large` | Embedding model id of the query side; keep it the one the file service embeds passages with, stored vectors only match query vectors from the same model |
 | `EMBED_BASE_URL` | `https://openrouter.ai/api/v1` | Embedding API base URL (any OpenAI-compatible embeddings endpoint) |
-| `EMBED_TIMEOUT_SECONDS` | `60` | Per-request timeout on the ingestion embeddings client, two retries |
 | `QUERY_EMBED_TIMEOUT_SECONDS` | `3` | Per-request timeout on the query embedding a chat turn waits on, two retries; retrieval fails open after the third attempt |
-| **Extraction switches** (on unless set to `false`; no deployment sets them) | | |
-| `EXTRACT_TABLES` | `true` | Also index every other pdfplumber table in a PDF as a `[TABLE from page N]` chunk. Captioned tables („Tabelle 3: …") do not need it: they are always read as tables and cut out of the page text (`ingest/captioned_tables.py`). In a document with a Punkt outline each is its own passage, addressable as `read_passage(punkt="Tabelle 3")`; otherwise it is put back as Markdown into its page's text. This pass skips them |
-| `EXTRACT_IMAGES` | `true` | Extract embedded images from PDFs and caption them with a VLM, skipping pages already rendered whole as visual pages. For a BFF-dispatched document the raster is also stored beside the file (`_img/<index>.jpg`, via the BFF presign route) so `look` can show it at its own resolution |
-| `EXTRACT_CHARTS` | `true` | Index a visual the VLM types as a chart as a `chart` chunk with its structured data (chart type, axis labels, data points); off, it is indexed as an image |
-| `MAX_IMAGES_PER_DOCUMENT` | `64` | Most embedded images per PDF sent to the VLM, largest first; the count left out is on the file's job status as `images_over_cap` |
-| `MAX_IMAGE_PIXELS` | `268435456` | Refuse an embedded raster over this many pixels (256 MP) before decoding it, from its metadata; pypdfium2 cannot downscale an embedded image on decode, so this bounds one bitmap's allocation (~1 GiB at the default). Counted as `images_over_pixel_budget`; a page refused this way keeps its text layer |
 | **Vision Model** | | |
-| `VLM_MODEL` | `openai/gpt-6-luna` | VLM for image captioning — house model, image input verified on OpenRouter; caption quality on OIB tables/drawings still unevaluated (TODO) |
+| `VLM_MODEL` | `openai/gpt-6-luna` | Vision model of the answer-time image reads |
 | `VLM_BASE_URL` | `https://openrouter.ai/api/v1` | VLM API base URL (any OpenAI-compatible chat endpoint that takes images) |
-
-To switch one off, set it in `deploy/.env`:
-
-```bash
-# In deploy/.env or export directly
-EXTRACT_TABLES=false   # Leave uncaptioned PDF tables in the page text (captioned ones are always tables)
-EXTRACT_IMAGES=false   # Do not caption embedded PDF images
-EXTRACT_CHARTS=false   # Index charts as images
-```
-
-The startup log shows the active mode; by default:
-
-```
-LlamaIndexIngestor initialized: mode=text + tables + charts + images
-```
-
-> **Note:** `EXTRACT_IMAGES` and `EXTRACT_CHARTS` work together. With both on (the default), each image is typed by the VLM and a chart is indexed as a chart. With charts off, a chart is indexed as an image; with images off, embedded images are still analysed and only charts are kept.
 
 ### Programmatic Usage
 
 ```python
-# Import the adapter module to trigger registration
-from knowledge_layer.ingest.adapter import LlamaIndexIngestor
+# Import the modules to trigger registration
+from knowledge_layer.catalog import KnowledgeCatalog
 from knowledge_layer.search.retriever import LlamaIndexRetriever
 
 # Use the factory to get instances
 from agent.knowledge import get_retriever, get_ingestor
 
-# Ingest documents
-ingestor = get_ingestor("llamaindex")  # Qdrant at QDRANT_URL
-ingestor.create_collection("my_docs")
-job_id = ingestor.upload_file("doc.pdf", "my_docs")
-
-# Check ingestion status
-status = ingestor.get_file_status(job_id, "my_docs")
-print(f"Status: {status.status}")  # UPLOADING, INGESTING, SUCCESS, FAILED
+# The catalogue: collections and the files in them
+catalog = get_ingestor("llamaindex")  # Qdrant at QDRANT_URL
+catalog.create_collection("my_docs")
+files = catalog.list_files("my_docs")
 
 # Retrieve
 retriever = get_retriever("llamaindex")
@@ -205,9 +179,7 @@ Open `http://localhost:3000` in your browser.
 | `POST` | `/v1/collections` | Create collection |
 | `GET` | `/v1/collections` | List collections |
 | `DELETE` | `/v1/collections/{name}` | Delete collection |
-| `POST` | `/v1/collections/{name}/documents` | Upload files |
-| `GET` | `/v1/documents/{job_id}/status` | Poll ingestion status |
-| `DELETE` | `/v1/collections/{name}/documents` | Delete files |
+| `POST` | `/v1/documents/learned` | The file service's push of what it learned (internal) |
 
 ### Port Configuration
 
@@ -242,7 +214,7 @@ TTL_CLEANUP_INTERVAL_SECONDS = 3600
 
 ## Document Summaries
 
-Document summaries help research agents understand what files are available before making tool calls. When enabled, the knowledge layer generates a one-sentence summary during ingestion and exposes it to agents through their system prompts.
+Document summaries help research agents understand what files are available before making tool calls. The file service writes a summary when it reads a document, the knowledge layer stores it and exposes it to agents through their system prompts.
 
 ### Enabling Summaries
 
@@ -278,32 +250,10 @@ functions:
     summary_db: sqlite+aiosqlite:///./summaries.db  # Optional: defaults to SQLite
 ```
 
-### Supported File Types
-
-Summaries are generated for the following file types:
-
-| Format | Extension | Extraction Method |
-|--------|-----------|-------------------|
-| PDF | `.pdf` | First 2 pages via `pypdf` |
-| Word | `.docx` `.docm` `.doc` `.odt` `.rtf` | The PDF rendition the BFF converts through Gotenberg (`extraction_ref`, ADR-0071), read like a PDF. No rendition, no index: the file fails as `office_rendition_required` and can be re-ingested |
-| PowerPoint | `.pptx` `.pptm` `.ppt` `.odp` | The PDF rendition, as for Word. Speaker notes of a `.pptx`/`.pptm` come from the original via `python-pptx`, one unit per slide, labelled with the slide's rendition page |
-| Plain Text | `.txt` | Direct file read |
-| Markdown | `.md` | Direct file read |
-
-Other file types are ingested normally but do not receive summaries.
-
-> **Frontend file types:** The frontend file picker defaults to `.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx` (`apps/workspace/shared/config/file-upload.ts`). Leave `FILE_UPLOAD_ACCEPTED_TYPES` unset to keep that default; a value that lists fewer types narrows what users can upload. Word and PowerPoint files also need Gotenberg (`GOTENBERG_URL`). Where to set it:
->
-> | Deployment | Where to set |
-> |-----------|-------------|
-> | **CLI** (`start_e2e.sh`) | `deploy/.env` |
-> | **Docker Compose** | `deploy/.env` (passed to frontend container automatically) |
-> | **Kubernetes** | `frontendEnv` in `deploy/pulumi/src/app/config.ts` (Pulumi; Helm charts are not used) |
-
 ### How It Works
 
-1. **Ingestion**: Backend extracts text from the document and generates a one-sentence summary using an LLM call
-2. **Registry**: Summary is stored in a centralized, backend-agnostic registry (`agent.knowledge.factory`)
+1. **Reading**: the file service reads the document and pushes what it learned, the summary among it, to `POST /v1/documents/learned`
+2. **Registry**: `knowledge_layer.learned` stores it in a centralized, backend-agnostic registry (`agent.knowledge.factory`); a document without a summary gets one cut from its first and last passage
 3. **Agent prompts**: Summaries appear in the agent's system prompt under the shelf-grouped knowledge-base inventory (Bürobibliothek / Projektwissen / Private Sitzung / Basiswissen)
 4. **Tool calling**: Agents can make informed decisions about when to call `knowledge_search`
 
@@ -329,11 +279,11 @@ The summary system works identically across all backends:
 
 | Component | Location | Purpose |
 |-----------|----------|---------|
-| `register_summary()` | `agent.knowledge.factory` | Store summary after ingestion |
+| `register_summary()` | `agent.knowledge.factory` | Store the summary of a read document |
 | `unregister_summary()` | `agent.knowledge.factory` | Remove summary on file deletion |
 | `get_available_documents()` | `agent.knowledge.factory` | Retrieve summaries for agents |
 
-The LlamaIndex adapter calls these functions; the registry does not depend on it.
+`knowledge_layer.learned` calls these functions; the registry does not depend on it.
 
 ### Summary Storage
 
@@ -354,17 +304,6 @@ export SUMMARY_DB="postgresql+psycopg://user:pass@localhost:5432/mydb"
 ```
 
 The summary store uses SQLAlchemy and follows the same pattern as the jobs database (`db_url`), so you can point both to the same PostgreSQL instance if desired.
-
-### Custom Summarization
-
-To customize summary generation, modify the `generate_summary()` method in your adapter. See reference implementations:
-
-- **LlamaIndex**: `packages/knowledge-layer/src/knowledge_layer/ingest/adapter.py` (search for `generate_summary`)
-
-Key customization points:
-- LLM model selection and prompt template
-- Text extraction strategy (format-aware: pages for PDF, body text for DOCX, slide text for PPTX)
-- Summary length and format constraints
 
 ---
 
@@ -458,11 +397,10 @@ from agent.knowledge.schema import (
     Chunk,  # Retrieved content piece (15+ fields)
     RetrievalResult,  # Query result container
     ContentType,  # TEXT, IMAGE, TABLE, CHART
-    # Ingestion
+    # The catalogue
     CollectionInfo,  # Collection metadata
-    FileInfo,  # File/job status
+    FileInfo,  # A file of a collection
     FileStatus,  # UPLOADING, INGESTING, SUCCESS, FAILED
-    IngestionJobStatus,  # Batch job tracking
 )
 ```
 
@@ -527,8 +465,7 @@ Configuration values are resolved in the following order (highest to lowest prio
 |-------|-------|-----|
 | `Unknown backend: my_backend` | Adapter not imported/registered | Import the adapter module before calling factory |
 | `ormsgpack` attribute error | Version conflict with langgraph | `uv pip install "ormsgpack>=1.5.0"` |
-| Empty retrieval results | Collection empty | Run ingestion first, verify collection name matches |
-| Job status 404 | Different process/instance | Factory uses singletons - ensure same process |
+| Empty retrieval results | Collection empty | Have the file service read a document into it first, verify collection name matches |
 | Backend registered twice | Module imported multiple times | Normal - factory logs warning but works fine |
 
 ### Debug Registration

@@ -5,7 +5,7 @@ import type { FileItem } from '../file-types'
 import { PreviewStepsProvider, usePreviewSteps, usePreviewStepsFor } from './preview-steps'
 
 const file = (id: string, filename: string): FileItem =>
-  ({ id, filename, displayName: null, createdAt: '2026-01-01T00:00:00Z', fileSize: 1, status: 'ready' }) as unknown as FileItem
+  ({ id, filename, displayName: null, createdAt: '2026-01-01T00:00:00Z', fileSize: 1, status: 'completed' }) as unknown as FileItem
 
 const FILES = [file('p10', 'Plan 10.pdf'), file('p2', 'Plan 2.pdf'), file('p1', 'Plan 1.pdf')]
 const BY_NAME = { key: 'name', direction: 'asc' } as const

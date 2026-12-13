@@ -8,6 +8,7 @@ import { ComposerScrim } from '@/features/layout/components/ComposerScrim'
 import { useComposerMetrics } from '@/features/layout/hooks/use-composer-metrics'
 import { ChatArrivalProvider, useArrivalPredicted, useThreadPhase, type ChatArrival } from '@/features/layout/hooks/use-thread-phase'
 import { motion } from '@/components/motion'
+import { CHAT_COLUMN_FULL_HEIGHT } from '@/components/ui/thread-column'
 
 const config: AppConfig = {
   authRequired: false,
@@ -18,7 +19,7 @@ const Column = (): ReactNode => {
   const isThreadEmpty = useThreadPhase() === 'empty'
   const { composerRef, columnVars, composerStyle, composerMotion } = useComposerMetrics(isThreadEmpty, false, { predicted: useArrivalPredicted() })
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col [container-type:size]" style={columnVars} data-testid="chat-column">
+    <div className={`relative flex min-h-0 flex-1 flex-col ${CHAT_COLUMN_FULL_HEIGHT}`} style={columnVars} data-testid="chat-column">
       <ChatArea isAuthenticated />
       <ComposerScrim />
       <motion.div ref={composerRef} className="absolute inset-x-0 z-10 flex flex-col" style={composerStyle} {...composerMotion}>

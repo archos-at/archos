@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import postcss, { type AtRule, type Root } from 'postcss'
+import postcss, { type AtRule, type Declaration, type Node, type Root } from 'postcss'
 import { createElement } from 'react'
 import { render, screen } from '@/test-utils'
 import { parseSource, ts, walk } from '@/test-utils/source-ast'
@@ -83,6 +83,13 @@ const mediaParams = (node: Root | AtRule | undefined): string[] => {
   return params
 }
 
+const waitsForCoarsePointer = (declaration: Declaration): boolean => {
+  for (let node: Node['parent'] = declaration.parent; node; node = node.parent) {
+    if (node.type === 'atrule' && (node as AtRule).name === 'media' && (node as AtRule).params.includes('(pointer: coarse)')) return true
+  }
+  return false
+}
+
 const isNearMiss = (token: string): boolean =>
   token.split(/[:!]/).some((part) => part.startsWith('touch-target') && part.length > 'touch-target'.length)
 
@@ -111,6 +118,14 @@ describe('touch-target utility', () => {
 
   it('only applies under a coarse pointer, so a mouse keeps the visible box', () => {
     expect(mediaParams(utilities()[0])).toContain('(pointer: coarse)')
+  })
+
+  it('and every other catchment in globals.css that overhangs a control waits for a coarse pointer, so no invisible overhang swallows a mouse’s click on a neighbour', () => {
+    const underMouse: string[] = []
+    GLOBALS.walkDecls(/^(width|height)$/, (declaration) => {
+      if (declaration.value.startsWith('max(100%') && !waitsForCoarsePointer(declaration)) underMouse.push(declaration.toString())
+    })
+    expect(underMouse).toEqual([])
   })
 
   it('reaches the 44px floor a fingertip needs', () => {

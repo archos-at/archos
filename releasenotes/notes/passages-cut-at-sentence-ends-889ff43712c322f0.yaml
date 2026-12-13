@@ -1,0 +1,13 @@
+---
+# area: search
+# date: 2026-12-09
+improvements:
+  - >
+    A long document is now divided for search at the end of a sentence or a line, never after an
+    abbreviation such as „z. B.“, „gem.“ or „Abs.“, so a passage the agent finds and cites holds whole
+    sentences and whole table rows. Documents read before this change get the new division when they are
+    read again.
+operators:
+  - >
+    Passages cut before cut version 2 stay in the index until their document is declared again: run the
+    project re-index for each project and the base corpus's re-ingest to cut everything the new way.

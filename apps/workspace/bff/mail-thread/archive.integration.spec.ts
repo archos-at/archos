@@ -27,10 +27,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 
 const uploads = vi.hoisted(() => [] as Array<{ filename: string; folderId: string | null; text: string; batch: string | null }>)
-vi.mock('@/lib/documents/document-dispatch', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/documents/document-dispatch')>()
+vi.mock('@/lib/documents/shelf-upload', () => {
   return {
-    ...actual,
     uploadDocument: vi.fn(async (session: { userId: string; organizationId: string }, input: {
       projectId: string
       folderId: string | null
@@ -51,8 +49,8 @@ vi.mock('@/lib/documents/document-dispatch', async (importOriginal) => {
       if (!documentId) {
         const [created] = Array.from(
           await db.execute(sql`
-            INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id, content_hash)
-            VALUES (${session.organizationId}, ${session.userId}, ${input.file.name}, ${`k/${digest}`}, 'coll_archive', 'completed', 'project',
+            INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id, content_hash)
+            VALUES (${session.organizationId}, ${session.userId}, ${input.file.name}, gen_random_uuid(), 'coll_archive', 'completed', 'project',
                     ${input.projectId}::uuid, ${input.folderId}::uuid, ${digest})
             RETURNING id`),
         ) as Array<{ id: string }>
@@ -61,11 +59,11 @@ vi.mock('@/lib/documents/document-dispatch', async (importOriginal) => {
         await db.execute(sql`UPDATE documents SET content_hash = ${digest} WHERE id = ${documentId}::uuid`)
       }
       await db.execute(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
         SELECT ${session.organizationId}, ${documentId}::uuid, ${input.projectId}::uuid, coalesce(max(version_number), 0) + 1, 'superseded',
-               ${`k/${digest}/v`}, ${session.userId}, ${session.userId}, now()
+               gen_random_uuid(), ${session.userId}, ${session.userId}, now()
           FROM document_versions WHERE document_id = ${documentId}::uuid`)
-      return { documentId, jobId: null, status: 'uploaded', filename: input.file.name }
+      return { documentId, status: 'uploaded', filename: input.file.name }
     }),
   }
 })
@@ -158,13 +156,13 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
     const { mailThreadEntryHeading } = await import('./render')
     const documentId = (
       await one<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-        VALUES (${ORG}, ${USER}, ${name}, ${`k/${STAMP}/${name}`}, 'coll_archive', 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+        VALUES (${ORG}, ${USER}, ${name}, gen_random_uuid(), 'coll_archive', 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
         RETURNING id`)
     ).id
     await rows(sql`
-      INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-      VALUES (${ORG}, ${documentId}::uuid, ${projectId}::uuid, 1, 'superseded', ${`k/${STAMP}/${name}/v1`}, ${USER}, ${USER}, now())`)
+      INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+      VALUES (${ORG}, ${documentId}::uuid, ${projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${USER}, ${USER}, now())`)
     const threadId = crypto.randomUUID()
     const entry = {
       id: crypto.randomUUID(),
@@ -248,14 +246,14 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
     expect(await append(reply)).toEqual({ kind: 'filed', threadId: opened.threadId, threadCreated: false, threadJoined: false })
     const attachmentDoc = (
       await one<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-        VALUES (${ORG}, ${USER}, ${`M – Plan ${STAMP}.pdf`}, ${`k/${STAMP}/plan`}, 'coll_archive', 'completed', 'project', ${projectId}::uuid, ${archiveFolder}::uuid)
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+        VALUES (${ORG}, ${USER}, ${`M – Plan ${STAMP}.pdf`}, gen_random_uuid(), 'coll_archive', 'completed', 'project', ${projectId}::uuid, ${archiveFolder}::uuid)
         RETURNING id`)
     ).id
     const planVersion = (
       await one<{ id: string }>(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-        VALUES (${ORG}, ${attachmentDoc}::uuid, ${projectId}::uuid, 1, 'superseded', ${`k/${STAMP}/plan/v1`}, ${USER}, ${USER}, now()) RETURNING id`)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+        VALUES (${ORG}, ${attachmentDoc}::uuid, ${projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${USER}, ${USER}, now()) RETURNING id`)
     ).id
     await append(third, {
       outcomes: [
@@ -395,18 +393,18 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
     expect(await append(reply)).toMatchObject({ threadId: existing.threadId })
     const version = (
       await one<{ id: string }>(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-        VALUES (${ORG}, ${existing.documentId}::uuid, ${projectId}::uuid, 2, 'superseded', ${`k/${STAMP}/along/v2`}, ${USER}, ${USER}, now()) RETURNING id`)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+        VALUES (${ORG}, ${existing.documentId}::uuid, ${projectId}::uuid, 2, 'superseded', gen_random_uuid(), ${USER}, ${USER}, now()) RETURNING id`)
     ).id
     const entryId = crypto.randomUUID()
     const { id: addressId } = await one<{ id: string }>(sql`
       INSERT INTO inbound_mail_addresses (organization_id, project_id, token, created_by)
       VALUES (${ORG}, ${projectId}::uuid, ${(STAMP + 'along').replace(/[^a-z2-7]/g, 'a').padEnd(12, 'q').slice(-12)}, ${USER}) RETURNING id`)
     const { id: mailId } = await one<{ id: string }>(sql`
-      INSERT INTO inbound_mails (organization_id, project_id, address_id, status, delivery_key, raw_size_bytes, staging_bucket,
+      INSERT INTO inbound_mails (organization_id, project_id, address_id, status, delivery_key, raw_size_bytes,
         raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject, sender_trust, sender_class, sender_reason,
         signer_domain, participants, participant_domains, sent_at, expires_at)
-      VALUES (${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${'d'.repeat(64)}, 100, 'org-test-bucket',
+      VALUES (${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${'d'.repeat(64)}, 100,
         'clean', now(), 'huber@ma37.wien.gv.at', 'Mag. Huber', 'Stellplatznachweis', 'stellplatznachweis', 'external_verified', 'external',
         'dkim_pass', 'ma37.wien.gv.at', '[]'::jsonb, '{ma37.wien.gv.at}', now(), now() + interval '30 days') RETURNING id`)
     const { id: partId } = await one<{ id: string }>(sql`
@@ -465,8 +463,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
         filename: 'Postfach.pst',
         sizeBytes: 10,
         status: 'importing',
-        stagingBucket: 'b',
-        stagingKey: `k/${STAMP}/archive`,
       }),
     )
     if (!row) throw new Error('no import')

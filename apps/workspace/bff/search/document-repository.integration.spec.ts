@@ -427,10 +427,10 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       const rows = await inTenant(org, () =>
         db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id,
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id,
              content_type, created_at, lifecycle, screening_outcome)
           VALUES
-            (${org}, ${seed.createdBy}, ${seed.filename}, ${`k/${seed.key}`}, ${collectionOf(seed.where)}, ${status},
+            (${org}, ${seed.createdBy}, ${seed.filename}, gen_random_uuid(), ${collectionOf(seed.where)}, ${status},
              ${scope}, ${projectId}::uuid, ${folderId}::uuid, ${seed.contentType ?? 'application/pdf'},
              ${seed.createdAt}::timestamptz, ${seed.archived ? 'archived' : 'active'},
              ${seed.held ? 'quarantined' : (seed.outcome ?? null)})
@@ -699,8 +699,8 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
         await inTenant(ORG, () =>
           db.execute<{ id: string }>(sql`
             INSERT INTO documents
-              (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, content_type)
-            VALUES (${ORG}, ${ME}, ${name}, 'k/umlaut', ${C2}, 'completed', 'project', ${projectIds.p2}::uuid, 'application/pdf')
+              (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, content_type)
+            VALUES (${ORG}, ${ME}, ${name}, gen_random_uuid(), ${C2}, 'completed', 'project', ${projectIds.p2}::uuid, 'application/pdf')
             RETURNING id`)
         )
       )

@@ -248,11 +248,11 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
                   <span className="flex w-6 shrink-0 justify-start">
                     <FileText className="text-muted-foreground size-4" aria-hidden />
                   </span>
-                  {/* The heading is the one action of the group: it opens the review. No second press beside it. */}
+                  {/* The heading is the one action of the group: it opens the document. No second press beside it. */}
                   <h2 className="min-w-0 flex-1 text-section">
                     <Link
                       href={reviewFilesHref(projectId, { documentId: group.documentId }, { back: here })}
-                      aria-label={t('openPoints.openReviewOf', { name: group.documentName })}
+                      aria-label={t('openPoints.openDocumentOf', { name: group.documentName })}
                       className="group/head inline-flex max-w-full items-center gap-1 rounded-control outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
                       <span className="truncate">{group.documentName}</span>

@@ -216,7 +216,8 @@ body {
    `outline-none` drop it and the focus indicator fell under 3:1 app-wide.
 
    Two narrow exceptions follow it, unlayered too:
-   - An overlay's own panel. Radix focuses the dialog itself when it opens under
+   - An overlay's own panel, and a panel code focuses as it opens (`data-focus-start`,
+     the One Document View's side panel). Radix focuses the dialog itself when it opens under
      a finger or holds nothing focusable; that is a place for the keyboard to
      start, not a control anyone moved to, and a frame around the whole sheet
      drew a thick ink edge along its top on a phone. Tab from there lands on a
@@ -234,7 +235,7 @@ body {
   outline-offset: 2px;
 }
 
-:is([role='dialog'], [role='alertdialog']):focus-visible,
+:is([role='dialog'], [role='alertdialog'], [data-focus-start]):focus-visible,
 [cmdk-input]:focus-visible {
   outline: none;
 }
@@ -1315,6 +1316,139 @@ body {
   .pdf-search-hit--active {
     outline-color: var(--paper-ink);
   }
+}
+
+/* What a new Fassung changed, on the paper: a soft wash with a thin edge in
+   ink, the paper's error red only for a Brandschutz change; the earlier ink dashed
+   and faint where the change was opened. */
+.change-mark {
+  --change-ink: var(--paper-ink);
+  background-color: color-mix(in oklch, var(--change-ink) 7%, transparent);
+  border: 1px solid color-mix(in oklch, var(--change-ink) 28%, transparent);
+  border-radius: 8px;
+}
+
+.change-mark[data-guard='fire_rating'] {
+  --change-ink: var(--paper-error);
+}
+
+/* The open change is ringed as everything the plan points at is: the evidence
+   edge below, in the change's own ink, its second pixel a shadow so the label inside keeps its place. */
+.change-mark[aria-current='true'] {
+  border-color: var(--change-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--change-ink),
+    0 0 0 2px var(--evidence-halo);
+}
+
+.change-mark-label {
+  background-color: var(--change-ink);
+  color: var(--paper-ink-foreground);
+}
+
+.change-mark-label[data-short] {
+  background-color: var(--paper-ink-foreground);
+  color: var(--change-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--change-ink) 45%, transparent);
+}
+
+.change-mark:is(:hover, :focus-visible, [aria-current='true']) .change-mark-label[data-short] {
+  background-color: var(--change-ink);
+  color: var(--paper-ink-foreground);
+}
+
+.change-mark[aria-current='true'] .change-mark-label,
+.change-mark-fold[aria-current='true'] {
+  box-shadow:
+    0 0 0 2px var(--paper-ink-foreground),
+    0 0 0 4px var(--change-ink);
+}
+
+/* How many changes a fold holds, on its corner, so a finger that cannot rest
+   on it still sees there is more than one. */
+.change-mark-fold-count {
+  background-color: var(--paper-ink-foreground);
+  color: var(--change-ink);
+  box-shadow: 0 0 0 1.5px var(--change-ink);
+}
+
+/* Everything the plan points at for the agent or the person (a count's rings,
+   an answer's places, the region a source was read at) is one evidence ink:
+   the paper's ink at 2 px, with a paper halo so it reads off
+   the drawing's own lines. The ink is neutral by the design's rule, „colour is
+   a verdict“ (docs/design/document-workspace.md). */
+:root {
+  --evidence-ink: var(--paper-ink);
+  --evidence-halo: color-mix(in oklch, var(--paper-ink-foreground) 85%, transparent);
+}
+
+.plan-evidence {
+  border: 2px solid var(--evidence-ink);
+  box-shadow:
+    0 0 0 2px var(--evidence-halo),
+    inset 0 0 0 1px var(--evidence-halo);
+}
+
+.plan-evidence[data-unsure] {
+  border-style: dashed;
+}
+
+/* On a plan the region a source was read at is evidence too: its frame, its
+   wash and its label's edge take the evidence ink instead of the passage's tint. */
+.evidence-plan .region-highlight,
+.evidence-plan .region-label {
+  --passage-tint: var(--evidence-ink);
+}
+
+.evidence-plan .region-highlight {
+  outline-color: var(--evidence-ink);
+}
+
+/* Changes too close to label apart share one „△“, drawn as a small stack;
+   it is red when it holds a Brandschutz change. */
+.change-mark-fold {
+  --change-ink: var(--paper-ink);
+  box-shadow:
+    1px -1px 0 0 var(--paper-ink-foreground),
+    2px -2px 0 0 color-mix(in oklch, var(--change-ink) 64%, transparent);
+}
+
+.change-mark-fold[data-guard='fire_rating'] {
+  --change-ink: var(--paper-error);
+}
+
+/* A label takes a finger's 44 px on touch and, as `touch-target` does, only its
+   drawn box under a mouse; the layout keeps that room free of every other
+   label, pin and patch middle (change-mark-layout.ts). */
+@media (pointer: coarse) {
+  .change-mark-label::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+  }
+}
+
+.change-ink-before {
+  stroke: color-mix(in oklch, var(--paper-ink) 45%, transparent);
+}
+
+/* An Index chip lying on the plan's paper is a sheet on that paper in both themes, never a dark slab on it. */
+.dark .index-chip[data-on-paper] {
+  --card: #ffffff;
+  --desk: #f2f1f0;
+  --foreground: var(--paper-ink);
+  --muted-foreground: #6f706c;
+  --ring: #7d7a76;
+}
+
+.dark button.index-chip[data-on-paper] {
+  box-shadow:
+    0 0 0 1px rgb(15 14 13 / 0.12),
+    0 1px 2px rgb(15 14 13 / 0.06);
 }
 
 /* =============================================================================

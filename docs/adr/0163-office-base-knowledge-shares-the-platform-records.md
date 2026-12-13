@@ -97,9 +97,10 @@ platform layer, as additions).
 - **The licence mark.** A confirmed copy's points carry `licence_class`,
   `ai_processing_attested` (the office's statement, a bool), `quote_max_chars`
   (from the terms, else the seam's default of 500) and `knowledge_edition_id`
-  (set by the internal `knowledge-mark` route, kept by a re-ingest through the
-  job's fields; one pure function, `licenceMarkOf` in `office/text-use.ts`,
-  builds both). The licensed seam (ADR-0159) enforces on it, and asks the
+  (declared to the file service with the document: `declareTextUse` and
+  `withholdText` in `office/text-effects.ts` declare the copy again whenever
+  its record changes, and the service writes the mark onto the passages it
+  already read). The licensed seam (ADR-0159) enforces on it, and asks the
   records by document id through `licenceOfDocument` (`base-knowledge/text-guard.ts`).
 - **Answers.** The turn context carries the office's confirmed entries, one line
   each: edition, role (a commentary is interpretation only; a directive applies

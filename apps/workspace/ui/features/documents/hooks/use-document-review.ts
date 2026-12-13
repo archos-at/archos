@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AnnotationRequestError,
-  createAnnotation,
   createAnnotationBatch,
   decideSitePhotoProposal,
   deleteAnnotation,
@@ -14,26 +13,23 @@ import {
 } from '@/lib/annotations/client'
 import { showsUnderFindingFilter, type FindingFilter, type FindingState } from '@/lib/annotations/finding'
 import {
-  compareAnnotations,
-  isForReader,
   isGhostMark,
-  isLive,
-  isMeasurement,
-  isOpenItem,
-  isProposedItem,
-  REPLY_TAKEN_UP_REASON,
   type PersonKind,
   type AnnotationView,
   type MarkMention,
   type UpdateAnnotationRequest,
 } from '@/lib/annotations/types'
 import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
+import { createDraftedAnnotation } from '@/lib/annotations/answer-annotation-client'
+import { CONFLICTS_SAID_IN_PLACE } from '@/lib/annotations/answer-annotation-wire'
 import type { SitePhotoDecision } from '@/lib/annotations/site-photo-wire'
 import { inPool } from '@/lib/utils/in-pool'
 import { useChatStore } from '@/features/chat/store'
 import { inboxClient, type InboxClient } from '@/lib/inbox/client'
 import { ARCHIVE_UNDO_MS, useUndoableArchive } from '@/features/collaboration/hooks/use-undoable-archive'
 import { registerCanvasFocusProvider } from '@/features/chat/lib/canvas-bridge'
+import { askFrameOn } from '@/features/chat/ask-frame'
+import { reviewCounts } from '../lib/review-counts'
 import { reviewFocusOf } from '../lib/review-focus'
 import { rebased, type HeldDecision } from '../lib/held-decision'
 import type { CarriedGroup, ReviewDraft, ReviewRevision, ReviewTool } from '../lib/review-types'
@@ -60,6 +56,7 @@ export { readMarkNews } from '../lib/mark-news'
 export const DECISION_UNDO_MS = ARCHIVE_UNDO_MS
 
 export const CARRY_AT_ONCE = 4
+const NO_MARKS: readonly AnnotationView[] = []
 
 export function useDocumentReview(
   documentId: string,
@@ -71,9 +68,12 @@ export function useDocumentReview(
     revision,
     inbox = inboxClient,
     askOnCanvas = true,
+    changeItems = true,
   }: {
     enabled: boolean
     askOnCanvas?: boolean
+    /** False where the change list and its marks show what a Fassung changed, so its items of kind change leave the pins, the list and the counts. */
+    changeItems?: boolean
     transport?: RoomTransport
     inbox?: InboxClient
     piloti?: Omit<UseCanvasAskOptions, 'documentId' | 'enabled'>
@@ -98,7 +98,7 @@ export function useDocumentReview(
   const [notice, setNotice] = useState<'conflict' | null>(null)
   const { carried, fetchCarried, retryCarried } = useCarriedAnnotations({ enabled, documentId, revision, canvas })
 
-  const { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, canInvite, canMeet, setAttempt, reads, replace, drop, fetchList } =
+  const { load, stored, setAnnotations, canAnnotate, canMeasure, measureNeedsPdf, pilotiWakes, canInvite, canMeet, canMention, setAttempt, replace, drop, fetchList } =
     useAnnotationList({ enabled, documentId, room, setDraft, setSelectedId })
   const round = useReviewRound({ documentId, enabled, room, afterItems: fetchList })
   const meeting = useReviewMeeting({ documentId, enabled: enabled && canMeet, room, afterItems: fetchList })
@@ -112,7 +112,7 @@ export function useDocumentReview(
         return await act()
       } catch (error) {
         if (error instanceof AnnotationRequestError && error.status === 409) {
-          if (error.reason !== REPLY_TAKEN_UP_REASON) setNotice('conflict')
+          if (!CONFLICTS_SAID_IN_PLACE.has(error.reason)) setNotice('conflict')
           void fetchList().catch(() => {})
         }
         throw error
@@ -189,9 +189,9 @@ export function useDocumentReview(
       if (!place) return null
       const { mentions, ...fields } = content
       const created = await guard(() =>
-        createAnnotation(documentId, { ...place, ...fields, ...(mentions && mentions.length > 0 ? { mentions } : {}) }, write)
+        createDraftedAnnotation(documentId, { ...place, ...fields, ...(mentions && mentions.length > 0 ? { mentions } : {}) }, write)
       )
-      replace(created)
+      if (!replace(created, documentId)) return created
       setDraft(null)
       setToolState((current) => (current === 'measure' ? current : 'select'))
       setSelectedId(created.id)
@@ -204,15 +204,10 @@ export function useDocumentReview(
   const createBatch = useCallback(
     async (marks: AnnotationBatchMark[]) => {
       const result = await guard(() => createAnnotationBatch(documentId, { annotations: marks }, write))
-      const created = result.annotations
-      const ids = new Set(created.map((annotation) => annotation.id))
-      setAnnotations((current) =>
-        [...current.filter((annotation) => !ids.has(annotation.id)), ...created].sort(compareAnnotations)
-      )
-      if (created.length > 0) setFocusChoice(undefined)
+      if (replace(result.annotations, documentId) && result.annotations.length > 0) setFocusChoice(undefined)
       return result
     },
-    [documentId, guard, setAnnotations, write]
+    [documentId, guard, replace, write]
   )
 
   const [held, setHeld] = useState<ReadonlyMap<string, HeldDecision>>(new Map())
@@ -245,7 +240,7 @@ export function useDocumentReview(
         const updated = await guard(() =>
           updateAnnotation(decision.documentId, annotationId, { status, expectedStatus }, write)
         )
-        if (reads.current.documentId === decision.documentId) replace(updated)
+        replace(updated, decision.documentId)
       } catch (error) {
         if (!(error instanceof AnnotationRequestError && error.status === 409)) decision.onFailed?.()
       } finally {
@@ -288,21 +283,28 @@ export function useDocumentReview(
       const unchanged = storedRef.current.find((annotation) => annotation.id === annotationId)
       if (Object.keys(input).length === 0 && unchanged) return unchanged
       const updated = await guard(() => updateAnnotation(documentId, annotationId, input, write))
-      replace(updated)
+      replace(updated, documentId)
       return updated
     },
     [documentId, guard, replace, write, holdOn, undoDecision]
   )
 
-  const everyAnnotation = useMemo(
+  const shownLoad = meeting.settling && load === 'ready' ? 'loading' : load
+  const decided = useMemo(
     () =>
-      held.size === 0
-        ? stored
-        : stored.map((annotation) => {
-            const decision = held.get(annotation.id)
-            return decision ? { ...annotation, status: decision.status } : annotation
-          }),
-    [stored, held]
+      meeting.settling
+        ? NO_MARKS
+        : held.size === 0
+          ? stored
+          : stored.map((annotation) => {
+              const decision = held.get(annotation.id)
+              return decision ? { ...annotation, status: decision.status } : annotation
+            }),
+    [meeting.settling, stored, held]
+  )
+  const everyAnnotation = useMemo(
+    () => (changeItems ? decided : decided.filter((annotation) => annotation.kind !== 'change')),
+    [decided, changeItems]
   )
   const annotations = useMemo(
     () => revisions.items(meeting.hiding ? everyAnnotation.filter(meeting.shows) : everyAnnotation),
@@ -314,6 +316,7 @@ export function useDocumentReview(
   focusNow.current = () =>
     reviewFocusOf({
       documentId,
+      frame: askFrameOn(documentId)?.region ?? null,
       draft,
       selected: annotations.find((annotation) => annotation.id === selectedId) ?? null,
       document: agentOptions ?? null,
@@ -340,7 +343,7 @@ export function useDocumentReview(
           write
         )
       )
-      replace(result.annotation)
+      replace(result.annotation, documentId)
       return result
     },
     [documentId, guard, replace, write]
@@ -349,16 +352,16 @@ export function useDocumentReview(
   const decideSitePhoto = useCallback(
     async (annotationId: string, photoId: string, decision: SitePhotoDecision) => {
       const updated = await guard(() => decideSitePhotoProposal(photoId, annotationId, decision, write))
-      replace(updated)
+      replace(updated, documentId)
       return updated
     },
-    [guard, replace, write]
+    [documentId, guard, replace, write]
   )
 
   const editReply = useCallback(
     async (annotationId: string, replyId: string, body: string, mentions: MarkMention[]) => {
       const updated = await guard(() => editReplyRequest(documentId, annotationId, replyId, { body, mentions }, write))
-      replace(updated)
+      replace(updated, documentId)
       return updated
     },
     [documentId, guard, replace, write]
@@ -392,13 +395,38 @@ export function useDocumentReview(
       const after = await guard(() =>
         updateAnnotation(annotation.documentId, annotation.id, { carryToCurrent: true, expectedStatus: annotation.status }, write)
       )
-      if (after.documentId === documentId) replace(after)
+      if (after.documentId === documentId) replace(after, documentId)
       if (annotation.documentId !== documentId || after.documentId !== documentId) {
         await Promise.all([fetchList().catch(() => undefined), fetchCarried()])
       }
       return after
     },
     [documentId, guard, write, replace, fetchList, fetchCarried]
+  )
+
+  const undoCarries = useCallback(
+    async (marks: ReadonlyArray<Pick<AnnotationView, 'id' | 'documentId'>>) => {
+      const outcomes = await inPool(marks, CARRY_AT_ONCE, async (annotation) => {
+        try {
+          return { after: await updateAnnotation(annotation.documentId, annotation.id, { undoCarry: true }, write), error: null }
+        } catch (error) {
+          return { after: null, error }
+        }
+      })
+      let crossed = false
+      let conflict = false
+      for (const { after, error } of outcomes) {
+        if (error instanceof AnnotationRequestError && error.status === 409) conflict = true
+        if (!after) continue
+        if (after.documentId === documentId) replace(after, documentId)
+        else crossed = true
+      }
+      if (conflict) setNotice('conflict')
+      if (crossed || conflict) await Promise.all([fetchList().catch(() => undefined), fetchCarried()])
+      const failed = outcomes.filter((outcome) => outcome.after === null).length
+      return { undone: outcomes.length - failed, failed }
+    },
+    [documentId, write, replace, fetchList, fetchCarried]
   )
 
   const resolveCarried = useCallback(
@@ -434,7 +462,7 @@ export function useDocumentReview(
       for (const { annotation, after, error } of outcomes) {
         if (error instanceof AnnotationRequestError && error.status === 409) conflict = true
         if (!after) continue
-        if (after.documentId === documentId) replace(after)
+        if (after.documentId === documentId) replace(after, documentId)
         if (annotation.documentId !== documentId || after.documentId !== documentId) crossed = true
       }
       if (conflict) setNotice('conflict')
@@ -445,14 +473,10 @@ export function useDocumentReview(
     [documentId, write, replace, fetchList, fetchCarried]
   )
 
-  const counts = useMemo(
-    () => ({
-      open: annotations.filter(isOpenItem).length,
-      proposed: annotations.filter(isProposedItem).length,
-      closed: annotations.filter((annotation) => !isLive(annotation) && !isMeasurement(annotation)).length,
-      forYou: annotations.filter((annotation) => isOpenItem(annotation) && isForReader(annotation, me)).length,
-    }),
-    [annotations, me]
+  const counts = useMemo(() => reviewCounts(annotations, me), [annotations, me])
+  const tallied = useMemo(
+    () => (changeItems ? counts : reviewCounts(revisions.items(decided), me)),
+    [changeItems, counts, revisions, decided, me]
   )
 
   const balls = useMemo(
@@ -494,13 +518,7 @@ export function useDocumentReview(
     [annotations, listed, selectedId, documentId]
   )
 
-  const tape = useSheetTape({
-    documentId,
-    available: canMeasure && canAnnotate,
-    active: tool === 'measure',
-    draftOpen: Boolean(draft?.points),
-    placeDraft,
-  })
+  const tape = useSheetTape({ documentId, available: canMeasure, needsPdf: measureNeedsPdf, active: tool === 'measure' })
 
   const rooms = useDetectedRooms({ documentId, available: canMeasure && canAnnotate, canKeep: canAnnotate, peerId: room.peerId, afterKeep: fetchList })
 
@@ -512,17 +530,20 @@ export function useDocumentReview(
       documentId,
       room,
       piloti,
-      load,
+      load: shownLoad,
       retry,
       annotations,
       listed,
       counts,
+      tallied,
       canAnnotate: canAnnotate && revisions.isCurrent,
+      canMeasure,
       writable: canAnnotate,
       revisions,
       revisionChanges,
       canInvite,
       canMeet,
+      canMention,
       agentWakes: pilotiWakes,
       tape,
       rooms,
@@ -560,6 +581,7 @@ export function useDocumentReview(
       carried,
       retryCarried,
       carry,
+      undoCarries,
       carryAll,
       resolveCarried,
       unread,
@@ -569,16 +591,19 @@ export function useDocumentReview(
       documentId,
       room,
       piloti,
-      load,
+      shownLoad,
       retry,
       annotations,
       listed,
       counts,
+      tallied,
       canAnnotate,
+      canMeasure,
       revisions,
       revisionChanges,
       canInvite,
       canMeet,
+      canMention,
       pilotiWakes,
       tape,
       rooms,
@@ -614,6 +639,7 @@ export function useDocumentReview(
       carried,
       retryCarried,
       carry,
+      undoCarries,
       carryAll,
       resolveCarried,
       unread,

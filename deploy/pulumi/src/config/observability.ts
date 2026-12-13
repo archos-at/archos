@@ -1,5 +1,5 @@
 import * as pulumi from "@pulumi/pulumi";
-import { BACKFILL_POD } from "../constants";
+import { BACKFILL_POD, QDRANT } from "../constants";
 
 export interface ObservabilityConfig {
   enabled: boolean;
@@ -41,8 +41,8 @@ export function loadObservability(
     enabled: collectorEnabled,
     collectorImage:
       cfg.get("collectorImage") ??
-      // Digest of the 0.165.0 tag as of 2026-11-14; bumped from 0.163.2 for go-jose and x/net advisories found by trivy.
-      "otel/opentelemetry-collector-contrib@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea",
+      // Digest of the 0.166.0 tag as of 2026-12-09; bumped from 0.165.0 for Go 1.27.4 (CVE-2026-97054).
+      "otel/opentelemetry-collector-contrib@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f",
     oidcIssuer: otelOidcIssuer,
     oidcClientId: otelOidcClientId,
     oidcClientSecret: otelOidcClientSecret ?? pulumi.output(""),
@@ -55,14 +55,14 @@ export const LOG_SHIPPER = {
   podLogDir: "/var/log/pods",
   maxLineBytes: 16 * 1024,
   infoSamplePercent: 10,
-  unsampledPodPrefixes: [BACKFILL_POD],
+  unsampledPodPrefixes: [BACKFILL_POD, QDRANT.snapshotJob],
   otlpInstrumentedContainers: [
     "agent-worker",
     "api",
     "bff-jobs",
     "chat",
+    "folder-cards-worker",
     "frontend",
-    "ingest-worker",
     "purger",
   ],
   ownContainers: ["collector"],

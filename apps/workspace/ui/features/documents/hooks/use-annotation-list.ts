@@ -5,8 +5,10 @@ import { AnnotationRequestError, getAnnotation, listAnnotations } from '@/lib/an
 import { compareAnnotations, type AnnotationView } from '@/lib/annotations/types'
 import type { ReviewDraft } from '../lib/review-types'
 import type { DocumentRoom } from './use-document-room'
+import { useReadOnReturn } from './use-read-on-return'
 
 export const HINT_READ_ONE_BY_ONE = 8
+const NOTHING_LISTED: readonly AnnotationView[] = []
 
 export function useAnnotationList({
   enabled,
@@ -27,12 +29,14 @@ export function useAnnotationList({
   const [stored, setAnnotations] = useState<AnnotationView[]>([])
   const [canAnnotate, setCanAnnotate] = useState(false)
   const [canMeasure, setCanMeasure] = useState(false)
-  const [pilotiWakes, setAgentWakes] = useState(false)
+  const [measureNeedsPdf, setMeasureNeedsPdf] = useState(false)
+  const [agentWakes, setAgentWakes] = useState(false)
   const [canInvite, setCanInvite] = useState(false)
   const [canMeet, setCanMeet] = useState(false)
+  const [canMention, setCanMention] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
-  const reads = useRef({ documentId, list: 0, mark: new Map<string, number>() })
+  const reads = useRef({ documentId, listedFor: null as string | null, list: 0, mark: new Map<string, number>() })
   reads.current.documentId = documentId
   const bumpMark = useCallback((annotationId: string) => {
     const next = (reads.current.mark.get(annotationId) ?? 0) + 1
@@ -47,9 +51,12 @@ export function useAnnotationList({
     setAnnotations(result.annotations)
     setCanAnnotate(result.canAnnotate)
     setCanMeasure(result.canMeasure ?? false)
+    reads.current.listedFor = documentId
+    setMeasureNeedsPdf(result.measureNeedsPdf ?? false)
     setAgentWakes(result.pilotiWakes)
     setCanInvite(result.canInvite ?? false)
     setCanMeet(result.canMeet ?? false)
+    setCanMention(result.canMention ?? true)
     setListedFor(documentId)
     setLoad('ready')
     return result.annotations
@@ -63,10 +70,12 @@ export function useAnnotationList({
     fetchList().catch(() => setLoad('error'))
   }, [enabled, fetchList, attempt])
 
-  const replace = useCallback((next: AnnotationView) => {
-    setAnnotations((current) =>
-      [...current.filter((annotation) => annotation.id !== next.id), next].sort(compareAnnotations)
-    )
+  const replace = useCallback((next: AnnotationView | readonly AnnotationView[], on: string): boolean => {
+    if (reads.current.documentId !== on || reads.current.listedFor !== on) return false
+    const fresh: readonly AnnotationView[] = 'id' in next ? [next] : next
+    const ids = new Set(fresh.map((annotation) => annotation.id))
+    setAnnotations((current) => [...current.filter((annotation) => !ids.has(annotation.id)), ...fresh].sort(compareAnnotations))
+    return true
   }, [])
   const drop = useCallback(
     (annotationId: string) => {
@@ -97,7 +106,7 @@ export function useAnnotationList({
         const current = () => live && reads.current.mark.get(id) === ticket && reads.current.list === list
         getAnnotation(documentId, id)
           .then((fresh) => {
-            if (current()) replace(fresh)
+            if (current()) replace(fresh, documentId)
           })
           .catch((error: unknown) => {
             if (current() && error instanceof AnnotationRequestError && error.status === 404) drop(id)
@@ -117,24 +126,23 @@ export function useAnnotationList({
     }
   }, [enabled, onAnnotationsChanged, peerId, fetchList, documentId, replace, drop, bumpMark])
 
-  const { status: roomStatus } = room
-  const wasLive = useRef(roomStatus === 'live')
-  const everLive = useRef(roomStatus === 'live')
-  useEffect(() => {
-    const live = roomStatus === 'live'
-    const back = live && !wasLive.current && everLive.current
-    wasLive.current = live
-    everLive.current ||= live
-    if (enabled && back) void fetchList().catch(() => {})
-  }, [enabled, roomStatus, fetchList])
-  useEffect(() => {
-    if (!enabled || typeof document === 'undefined') return
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void fetchList().catch(() => {})
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [enabled, fetchList])
+  useReadOnReturn(enabled, room.status, fetchList)
 
-  return { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, canInvite, canMeet, setAttempt, reads, replace, drop, fetchList }
+  const listed = listedFor === documentId
+  return {
+    load,
+    stored: listed ? stored : NOTHING_LISTED,
+    setAnnotations,
+    canAnnotate: listed && canAnnotate,
+    canMeasure: listed && canMeasure,
+    measureNeedsPdf: listed && measureNeedsPdf,
+    pilotiWakes: listed && agentWakes,
+    canInvite: listed && canInvite,
+    canMeet: listed && canMeet,
+    canMention: listed && canMention,
+    setAttempt,
+    replace,
+    drop,
+    fetchList,
+  }
 }

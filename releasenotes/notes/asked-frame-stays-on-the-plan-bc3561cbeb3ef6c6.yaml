@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    After „Fragen“ on a frame, the frame now stays on the plan once the question is sent, while the answer comes in and beside its letters. It goes with Escape, a new frame or a new question.

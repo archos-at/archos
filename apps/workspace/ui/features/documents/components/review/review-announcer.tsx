@@ -86,6 +86,7 @@ export function ReviewAnnouncer({ review }: { review: Pick<DocumentReview, 'room
       onAnnotationsChanged((event) => {
         if (event.actor.peerId && event.actor.peerId === peerId) return
         if (event.actor.kind === 'person' && event.actor.userId === selfUserId) return
+        if (event.annotationIds.length === 0) return
         hear({
           kind: 'change',
           actor: { name: event.actor.name, kind: event.actor.kind, userId: event.actor.userId },

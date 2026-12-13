@@ -17,7 +17,7 @@ import { research } from './research'
 import { skills } from './skills'
 import { jobs } from './jobs'
 import { tasks } from './tasks'
-import { planChecks } from './plan-checks'
+import { documentNotices } from './document-notices'
 import { runs } from './runs'
 import { members } from './members'
 import { onboarding } from './onboarding'
@@ -32,8 +32,11 @@ import { diagrams } from './diagrams'
 import { feedback } from './feedback'
 import { feedbackExport } from './feedback-export'
 import { searchExport } from './search-export'
+import { roomListExport } from './room-list-export'
+import { documentRooms } from './document-rooms'
 import { uploadBatches } from './upload-batches'
 import { references } from './references'
+import { documentChanges } from './document-changes'
 import { projectIntake } from './project-intake'
 import { intakeProfileStep } from './intake-profile-step'
 import { intakeQuestionsStep } from './intake-questions-step'
@@ -46,7 +49,6 @@ import { inboundMail } from './inbound-mail'
 import { mailThread } from './mail-thread'
 import { search } from './search'
 import { whatsNew } from './whats-new'
-import { roomSchedule } from './room-schedule'
 import { sheetReview } from './sheet-review'
 import { reviewMeetings } from './review-meetings'
 import { personalMemory } from './personal-memory'
@@ -76,7 +78,7 @@ export const en = {
   skills,
   jobs,
   tasks,
-  planChecks,
+  documentNotices,
   runs,
   members,
   onboarding,
@@ -88,8 +90,11 @@ export const en = {
   feedback,
   feedbackExport,
   searchExport,
+  roomListExport,
+  documentRooms,
   uploadBatches,
   references,
+  documentChanges,
   projectIntake,
   intakeProfileStep,
   intakeQuestionsStep,
@@ -102,7 +107,6 @@ export const en = {
   mailThread,
   search,
   whatsNew,
-  roomSchedule,
   sheetReview,
   reviewMeetings,
   personalMemory,

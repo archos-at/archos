@@ -41,6 +41,7 @@ export type DocumentLifecyclePermission =
   | 'project:edit'
   | 'project:documents:write'
   | 'project:documents:generate'
+  | 'project:chat'
 
 export const DOCUMENT_VERSION_EFFECTS = [
   'audit',

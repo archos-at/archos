@@ -21,7 +21,7 @@ export const HoverPeekPanel: FC<{
         align={align}
         collisionPadding={VIEWPORT_GUTTER_PX}
         className={cn(
-          'max-w-[calc(100vw-24px)]',
+          'max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain',
           className,
           peek.skipExit && 'data-[state=closed]:animate-none!'
         )}

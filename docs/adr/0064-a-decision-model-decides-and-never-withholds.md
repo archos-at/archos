@@ -301,12 +301,14 @@ unlabelled space. The questions:
 - for each unlabelled space, whether it is a room a person would list, and its
   use.
 
-Names are printed text and areas come from the linework: each label takes, from
-the heaviest wall weight to the lightest, the face that holds exactly that one
-label. A label whose walls do not close it off is still listed, as "seen on the
-sheet, area not measured". A face no label and no "room" answer claims (a wall
-fill, hatch, door swing or cubicle) is dropped, not listed. Without an answer the
-closed outlines are listed as before, named by their stamps.
+Names are printed text and areas come from the linework: each label takes the
+cell its walls leave when it stands there alone, with the small rooms that open
+only into it (since 2026-12-10, `drawings/page_rooms.py`; before, the face of the
+heaviest wall weight that held exactly that one label). A label whose walls do not
+close it off is still listed, as "seen on the sheet, area not measured". A cell no
+label and no "room" answer claims (a wall fill, hatch, door swing or cubicle) is
+dropped, not listed. Without an answer the closed outlines are listed as before,
+named by their stamps.
 
 A count sorts the sheet's symbols into the kinds the sheet itself names; no kind
 is fixed in code. The places are the symbol-sized groups of touching thin lines,
@@ -459,6 +461,21 @@ the note, the photo and the crop unlabelled, Jev answered `still` (0.85, 0.8)
 for a photo of a door built in, against a crop that drew the opening the note
 complained about: the crop matched the `still` criterion, and nothing said it
 was the state before.
+
+**Use 18 — which of two outlines is the room** (`drawings/room_referee.py`, slot
+`rooms:referee`; added 2026-12-10). Every room of a page is read from its walls
+and, as a second opinion, from its line weights. Where the two outlines of one
+labelled room overlap less than 0.9, the state is one picture per room: a crop of
+the page around both, drawn twice side by side, each panel with one outline in
+blue; which reading is panel A alternates. One `choice` per room asks which outline
+follows that room's walls all round, as a room schedule measures it. At most 12
+rooms a page, one call, 20 seconds. A pick at 0.7 or more decides which outline is
+measured; the area always comes from the linework. Unsure, unreachable or not
+asked, the walls' outline is measured and the other is kept beside it as the
+room's `alternative`, said as an outline in doubt: nothing is withheld. On the
+rooms eval the model answered few disputes at 0.7 or more, so the walls' outline
+is what is mostly measured; the slot is visible per call as
+`decide.rooms:referee`.
 
 **Every decision is a Langfuse generation** (ADR-0089), since the same day:
 `decide.<slot>` nested in the turn, with the question names, the answers as

@@ -178,7 +178,7 @@ describe.skipIf(!url)('run reconciler SQL against live Postgres (migration 0096)
     const conversationId = `s_conv_heal_${STAMP}`
 
     await withTenant({ organizationId: ORG }, () =>
-      insertConversation({ id: conversationId, organizationId: ORG, createdBy: USER, title: 'Heal', projectId: PROJECT }),
+      insertConversation({ id: conversationId, organizationId: ORG, createdBy: USER, title: 'Heal', projectId: PROJECT, visibility: 'project' }),
     )
     await seedRun('ghost', ORG, PROJECT, { status: 'running', startedAt: minutesAgo(40), createdAt: minutesAgo(40) })
     const messageId = await withTenant({ organizationId: ORG }, async () => {
@@ -227,7 +227,7 @@ describe.skipIf(!url)('run reconciler SQL against live Postgres (migration 0096)
     const runs = await import('@/lib/runs/service')
     const conversationId = `s_conv_${name}_${STAMP}`
     await withTenant({ organizationId: ORG }, () =>
-      insertConversation({ id: conversationId, organizationId: ORG, createdBy: USER, title: name, projectId: PROJECT }),
+      insertConversation({ id: conversationId, organizationId: ORG, createdBy: USER, title: name, projectId: PROJECT, visibility: 'project' }),
     )
     await seedRun(name, ORG, PROJECT, { status, startedAt: minutesAgo(5), createdAt: minutesAgo(5) })
     await withTenant({ organizationId: ORG }, async () => {

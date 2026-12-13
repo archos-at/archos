@@ -14,7 +14,7 @@ vi.mock('./repository', () => ({
   insertReception: vi.fn(),
   stagedBytes: vi.fn(async () => ({ address: 0, organization: 0 })),
 }))
-vi.mock('./staging', () => ({ eraseStagedObjects: vi.fn(), putRawMessage: vi.fn(), stagingBucketFor: vi.fn() }))
+vi.mock('./staging', () => ({ eraseStagedObjects: vi.fn(), putRawMessage: vi.fn() }))
 
 import type { VerifiedSignature } from '@/lib/internal-auth'
 import { enforceLimit } from '@/lib/limits/enforce'

@@ -28,12 +28,9 @@ vi.mock('@/lib/office-shelf/service', () => ({}))
 vi.mock('@/lib/documents/move-to-folder', () => ({}))
 vi.mock('@/lib/documents/document-delivery', () => ({}))
 vi.mock('@/lib/documents/document-details', () => ({}))
-vi.mock('@/lib/documents/document-dispatch', () => ({}))
+vi.mock('@/lib/documents/shelf-upload', () => ({}))
 vi.mock('@/lib/documents/document-edits', () => ({}))
 vi.mock('@/lib/documents/document-listing', () => ({}))
-vi.mock('@/lib/documents/document-storage-keys', () => ({}))
-vi.mock('@/lib/documents/extraction-jobs', () => ({}))
-vi.mock('@/lib/documents/ingest-dispatch', () => ({}))
 vi.mock('@/lib/documents/ingest-recovery', () => ({}))
 vi.mock('@/lib/documents/reindex', () => ({}))
 vi.mock('@/lib/documents/reingest', () => ({}))
@@ -47,7 +44,7 @@ vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', async (original) => ({
   ...(await original<typeof import('@/lib/db/tenant-context')>()),
-  withTenant: (_scope: unknown, run: () => unknown) => run(),
+  withTenant: vi.fn((_scope: unknown, run: () => unknown) => run()),
 }))
 
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
@@ -59,6 +56,7 @@ import type { Conversation } from '@/lib/db/schema/conversations'
 import type { ProposedChangeRow } from '@/lib/db/schema/proposed-changes'
 import { insertProposedChange, type NewProposedChange } from '@/lib/proposals/repository'
 import { internalProposalResponseSchema, type InternalProposalRequest } from '@/lib/proposals/types'
+import { withTenant } from '@/lib/db/tenant-context'
 import type { VerifiedRequestContext } from '@/lib/request-context'
 import { POST } from './route'
 
@@ -120,6 +118,7 @@ describe('POST /api/internal/proposals', () => {
     expect(response.status).toBe(200)
     expect(internalProposalResponseSchema.parse(await response.json())).toEqual({ id: NEW_ID, status: 'proposed' })
     expect(requireProjectAccess).toHaveBeenCalledWith(SESSION, PROJECT, 'project:view')
+    expect(withTenant).toHaveBeenCalledWith({ organizationId: 'org_1', userId: 'user_1' }, expect.any(Function))
     expect(insertProposedChange).toHaveBeenCalledWith({
       organizationId: 'org_1',
       projectId: PROJECT,

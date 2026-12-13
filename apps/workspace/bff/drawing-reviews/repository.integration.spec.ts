@@ -78,9 +78,9 @@ describe.skipIf(!url)('review rounds against live Postgres', () => {
     ids.document = first(
       await inOrg(ORG, () =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome)
-          values (${ORG}, ${ids.project}::uuid, 'project', 'A-102.pdf', ${`k/${STAMP}/A-102.pdf`},
+          values (${ORG}, ${ids.project}::uuid, 'project', 'A-102.pdf', gen_random_uuid(),
                   ${`proj_reviews_${STAMP}`}, ${MIRIAM}, 'completed', 'clean') returning id`)
       )
     )
@@ -216,6 +216,8 @@ describe.skipIf(!url)('review rounds against live Postgres', () => {
       notCompared: [],
       differences: 0,
       leftOut: 0,
+      olderPage: null,
+      declared: null,
     }
     const rows = await Promise.all([1, 2, 3].map((page) => comparisons.saveComparison(pair, page, 2, failed)))
     const points = { older: [[0.1, 0.1], [0.9, 0.8]], newer: [[0.12, 0.1], [0.92, 0.8]] } as import('@/lib/db/schema/revision-comparisons').PickedPoints

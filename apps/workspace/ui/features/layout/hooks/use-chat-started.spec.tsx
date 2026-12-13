@@ -6,7 +6,7 @@ import { useChatStarted, useLinkedChatPending } from './use-chat-started'
 import { ChatArrivalProvider, type ChatArrival } from './use-thread-phase'
 
 let search = new URLSearchParams()
-vi.mock('next/navigation', () => ({ useSearchParams: () => search }))
+vi.mock('next/navigation', () => ({ useSearchParams: () => search, usePathname: () => '/' }))
 
 const linked = (messages: Conversation['messages'] = []): Conversation => ({
   id: 'c-linked',

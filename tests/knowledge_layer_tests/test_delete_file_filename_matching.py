@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import threading
 
-from knowledge_layer.ingest import LlamaIndexIngestor
-from knowledge_layer.ingest import collection_catalog
+from knowledge_layer.catalog import KnowledgeCatalog
+from knowledge_layer.catalog import collection_catalog
 from knowledge_layer_testing.vector_store import chunk_texts
 from knowledge_layer_testing.vector_store import record
 from knowledge_layer_testing.vector_store import write
@@ -23,8 +23,8 @@ class _Collection:
 SCOPE = "proj_test"
 
 
-def _ingestor(collection: _Collection) -> LlamaIndexIngestor:
-    ing = object.__new__(LlamaIndexIngestor)
+def _ingestor(collection: _Collection) -> KnowledgeCatalog:
+    ing = object.__new__(KnowledgeCatalog)
     ing._lock = threading.RLock()
     return ing
 

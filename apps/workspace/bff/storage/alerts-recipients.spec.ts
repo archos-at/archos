@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn() }))
 vi.mock('@/lib/inbox/repository', () => ({ archiveInboxItemsOfType: vi.fn(), findLiveInboxGroupKeys: vi.fn() }))
-vi.mock('./repository', () => ({ aggregateStorageUsageByOrganization: vi.fn() }))
+vi.mock('./repository', () => ({ countDocumentsByOrganization: vi.fn(), sumStorageBytes: vi.fn() }))
 vi.mock('./service', () => ({ getStorageQuotaBytes: vi.fn() }))
 vi.mock('@/lib/organizations/service', () => ({ listOrganizationMembersWithRoles: vi.fn() }))
 vi.mock('@/lib/authz/org-role-permissions', () => ({ rolesHoldPermission: vi.fn() }))

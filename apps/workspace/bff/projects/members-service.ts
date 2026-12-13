@@ -8,6 +8,7 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { pageOfList, type OffsetPage } from '@/lib/api/offset-page'
 import { revokeCollaborationForProjectMember } from '@/lib/collaboration/cleanup'
+import { withSystemReaderInsteadOfPerson } from '@/lib/db/tenant-context'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { dateToMonth, type Month } from './month'
 import { withProjectMembersLock } from './member-change-lock'
@@ -334,7 +335,9 @@ async function settleDeparture(
   const userId = await userOfMembership(organizationMembershipId)
   if (!userId) return
   try {
-    await revokeCollaborationForProjectMember(session.organizationId, projectId, userId)
+    await withSystemReaderInsteadOfPerson(session.organizationId, 'collaboration-cleanup', () =>
+      revokeCollaborationForProjectMember(session.organizationId, projectId, userId)
+    )
   } catch (error) {
     console.warn('[members-service] collaboration cleanup after role removal failed:', error)
   }

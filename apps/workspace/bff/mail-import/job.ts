@@ -24,9 +24,10 @@ import { findRootProjectFolderByName, getOrCreateProjectFolderByName } from '@/l
 import { RENDER_LEASE_RETRY_MS } from '@/lib/mail-thread/append'
 import { renderPendingThreads } from '@/lib/mail-thread/archive'
 import { newThreadLocaleFor } from '@/lib/mail-thread/thread-locale'
-import { readArchivePage, UnreadableArchiveError, type ArchiveItem, type ArchiveRef } from './archive-client'
+import { ArchiveMissingError, readArchivePage, UnreadableArchiveError, type ArchiveItem, type ArchiveRef } from './archive-client'
 import {
   MAIL_IMPORT_PAGE_SIZE,
+  MAIL_IMPORT_PART_BYTES,
   MAIL_IMPORT_RENDER_BUDGET_MS,
   MAIL_IMPORT_RETRY_BACKOFF_MINUTES,
   MAIL_IMPORT_ROOT_FOLDER,
@@ -49,8 +50,7 @@ import {
 } from './filing'
 import { archiveFolderName } from './naming'
 import * as repository from './repository'
-import { discardStaging } from './service'
-import { archiveUrlForBackend } from './staging'
+import { discardStaging, heldParts, missingParts } from './service'
 import { importBatchWithRoom, openImportBatch, sealImportBatch } from './upload-batch'
 
 class PermanentImportFailure extends Error {
@@ -70,6 +70,8 @@ interface Failure {
 const OPEN: readonly MailImportStatus[] = MAIL_IMPORT_LIFECYCLE.sourcesOf('complete')
 
 const ARCHIVE_FOLDER_DELETED = 'The import’s folder was deleted (Papierkorb); nothing more is filed into it.'
+
+const ARCHIVE_MISSING = 'The archive is missing from storage; it has to be imported again.'
 
 export async function runMailImportSlice(
   session: AuthorizedSession | null,
@@ -215,6 +217,9 @@ async function startSlice(
       ? initial
       : await repository.updateMailImport(initial.organizationId, initial.id, MAIL_IMPORT_LIFECYCLE.sourcesOf('start'), { status: 'importing' })
   if (!running) return null
+  if (missingParts(Number(running.sizeBytes), running.partFileIds).length > 0) {
+    throw new PermanentImportFailure('archive_missing', ARCHIVE_MISSING)
+  }
   let archiveFolderId: string
   try {
     await requireShelfWrite(session, projectShelf(running.projectId))
@@ -227,8 +232,9 @@ async function startSlice(
     )
   }
   const archive: ArchiveRef = {
-    key: running.stagingKey,
-    url: await archiveUrlForBackend({ bucket: running.stagingBucket, key: running.stagingKey }),
+    organizationId: running.organizationId,
+    parts: heldParts(running.partFileIds),
+    partSize: MAIL_IMPORT_PART_BYTES,
     size: Number(running.sizeBytes),
   }
   const request = new Request('http://bff-jobs.internal/mail-import', { headers: { 'user-agent': 'piloti-mail-import' } })
@@ -377,6 +383,7 @@ async function announce(row: MailImport): Promise<void> {
 
 function failureOf(error: unknown): Failure | null {
   if (error instanceof UnreadableArchiveError) return { code: 'unreadable', detail: error.message }
+  if (error instanceof ArchiveMissingError) return { code: 'archive_missing', detail: ARCHIVE_MISSING }
   if (error instanceof MailImportQuotaError) return { code: 'quota', detail: error.message }
   if (error instanceof PermanentImportFailure) return { code: error.code, detail: error.message }
   return null

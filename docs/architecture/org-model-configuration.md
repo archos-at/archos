@@ -233,7 +233,7 @@ classifier endpoint, not a chat model.
 
 A stage is handed its LLM by stage id (`conversation_register.py`), so several
 stages share the Small slot and each keeps its own YAML ref, token cap and
-timeout. `rerank_llm`, `requery_llm` and the ingestor's `summary_llm` follow the
+timeout. `rerank_llm`, `requery_llm` and the folder cards' `summary_llm` follow the
 slot through `follow_group` (`model_overrides.py`), resolved per call from the
 turn's overrides; with no organization in context they keep the YAML model.
 
@@ -244,10 +244,8 @@ Requirements are enforced twice: the picker endpoint only lists passing
 models, and the save endpoint re-validates server-side (422 on mismatch).
 
 **`vision` specifics.** Unlike the chat groups it re-points a bespoke
-*vision* call site in the ingestion plane (not a chat model of the agent runtime), and it is
-resolved by org id inside a detached ingest thread rather than from the request
-header (the org id is captured at `/v1/ingest` — see the "Submission paths"
-section). Two things differ from a chat group:
+*vision* call site (not a chat model of the agent runtime). Two things differ
+from a chat group:
 
 - **Vision requirement.** `requiresImageInput: true` in `agent-groups.ts` gates
   the picker and the save-path `validateModelForGroup` to models whose

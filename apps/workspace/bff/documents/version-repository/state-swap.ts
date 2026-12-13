@@ -139,8 +139,7 @@ export async function promoteVersionToPublished(
         .update(documents)
         .set({
           publishedVersionId: swapped.id,
-          storageKey: swapped.storageKey,
-          storageBucket: swapped.storageBucket,
+          fileId: swapped.fileId,
           contentType: swapped.contentType,
           fileSize: swapped.fileSize,
           contentHash: swapped.contentHash,

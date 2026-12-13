@@ -1,6 +1,6 @@
 import type { CitationProject, CitationSource, WireCitationSource } from '../types'
 import { asShelf, asSourceKind, modernizeLane } from '@/lib/source-kinds'
-import { parsePageRegions } from '@/features/knowledge/lib/page-region'
+import { parsePageRegions } from '@/shared/page-region'
 import { toProjectStatus } from '@/lib/projects/project-status'
 import { citationLineOf, hasCitationLine, type CitationLineWire } from '@/shared/citation-line'
 import { isUuidString } from '@/lib/ids'
@@ -29,6 +29,15 @@ export const projectFromWire = (value: unknown): CitationProject | undefined => 
     status: toProjectStatus(status),
     federalStateNote: trimmed(federalStateNote ?? landNote) ?? null,
   }
+}
+
+const STORED_DOCUMENT_KEY = 'doc:id:'
+
+const storedDocumentIdOf = (wire: WireCitationSource): string | undefined => {
+  if (isUuidString(wire.stored_document_id)) return wire.stored_document_id
+  const key = wire.document_id?.trim()
+  const id = key?.startsWith(STORED_DOCUMENT_KEY) ? key.slice(STORED_DOCUMENT_KEY.length) : undefined
+  return isUuidString(id) ? id : undefined
 }
 
 const wireIdentity = (wire: WireCitationSource): string => {
@@ -63,7 +72,7 @@ export const citationFromWire = (
     title: wire.title?.trim() || undefined,
     citationKey: wire.citation_key?.trim() || undefined,
     documentId: wire.document_id?.trim() || undefined,
-    storedDocumentId: isUuidString(wire.stored_document_id) ? wire.stored_document_id : undefined,
+    storedDocumentId: storedDocumentIdOf(wire),
     collection: wire.collection?.trim() || undefined,
     sourceType: wire.source_type?.trim() || undefined,
     tool: wire.tool?.trim() || undefined,

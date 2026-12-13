@@ -55,12 +55,13 @@ export function copyRefusalCopy(refused: readonly CopyRefusal[], t: Translate): 
   const ifc = count('ifc_restricted')
   const readOnly = count('forbidden')
   const gone = count('gone')
+  const fileMissing = count('file_missing')
   const held = count('held')
   const licensed = count('licensed')
   const intoItself = count('into_itself')
   const unreadable = count('unreadable')
   const tooMany = count('too_many')
-  const other = refused.length - ifc - readOnly - gone - held - licensed - intoItself - unreadable - tooMany
+  const other = refused.length - ifc - readOnly - gone - fileMissing - held - licensed - intoItself - unreadable - tooMany
   const messages: string[] = []
   if (tooMany > 0) messages.push(t('copyRun.refusedTooMany'))
   if (intoItself > 0) messages.push(t('copyRun.refusedIntoItself', { count: intoItself }))
@@ -68,6 +69,7 @@ export function copyRefusalCopy(refused: readonly CopyRefusal[], t: Translate): 
   if (ifc > 0) messages.push(t('folders.access.ifcRefused'))
   if (readOnly > 0) messages.push(t('copyRun.refusedReadOnly', { count: readOnly }))
   if (gone > 0) messages.push(t('copyRun.refusedGone', { count: gone }))
+  if (fileMissing > 0) messages.push(t('copyRun.refusedFileMissing', { count: fileMissing }))
   if (held > 0) messages.push(t('copyRun.refusedHeld', { count: held }))
   if (licensed > 0) messages.push(t('copyRun.refusedLicensed', { count: licensed }))
   if (other > 0) messages.push(t('copyRun.refusedFailed', { count: other }))

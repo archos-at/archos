@@ -15,7 +15,7 @@ Ingestion already extracts every PDF page's text, then throws it away.
 `table_boxes`, `line_styles`) with pdfplumber, and pypdfium2 for dense pages
 (`sources/knowledge_layer/src/llamaindex/adapter.py`). The paid steps also produce
 page text: the vision model's transcription of scans ($0.00067 a page, measured
-2026-09-29 in [`visual-ingestion.md`](../architecture/visual-ingestion.md)) and its
+2026-09-29 in `visual-ingestion.md`) and its
 readings of drawings. All of it lives in one ingest job's memory and is gone once
 the chunks are written. No ADR decided that. The only place the repo names a page
 store is a roadmap row ([`agent-tool-surface.md`](../architecture/agent-tool-surface.md)
