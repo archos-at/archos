@@ -16,7 +16,7 @@ export {
   type DocumentNamePlace,
   type LiveDocumentNameHolder,
 } from './repository/lookup-by-ref'
-export { findStoredFilesByCollectionAndFilename, findReadableStoredFileById, documentExistsInCollection, listDocumentIdsInCollection } from './repository/storage'
+export { findStoredFilesByCollectionAndFilename, findReadableStoredFileById, findPublishedVersionFile, documentExistsInCollection, listDocumentIdsInCollection } from './repository/storage'
 export type { StoredDocumentFile, CollectionDocumentId } from './repository/storage'
 export type { ReplacingFile } from './repository/mutations'
 export { insertDocument, replaceDocumentFile, deleteProjectDocument, deleteShelfDocumentRow, setDocumentDisplayNameInFolder, markDocumentNotIndexed, markDocumentProcessing, setDocumentBackgroundJob } from './repository/mutations'

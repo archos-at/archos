@@ -10,6 +10,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
 vi.mock('@/lib/documents/repository', () => ({
   findStoredFilesByCollectionAndFilename: vi.fn(async () => []),
   findReadableStoredFileById: vi.fn(async () => null),
+  findPublishedVersionFile: vi.fn(async () => null),
 }))
 
 vi.mock('@/lib/drawing-calibrations/page-read', () => ({ activeCalibrationsOfPage: vi.fn() }))
@@ -31,7 +32,7 @@ import { admitPersonalShelf } from '@/lib/conversations/personal-shelf-use'
 import { withTenant } from '@/lib/db/tenant-context'
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
 import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
-import { findReadableStoredFileById, findStoredFilesByCollectionAndFilename } from '@/lib/documents/repository'
+import { findPublishedVersionFile, findReadableStoredFileById, findStoredFilesByCollectionAndFilename } from '@/lib/documents/repository'
 import { REQUEST_CONTEXT_HEADER_NAMES, buildRequestContextEnvelope } from '@/lib/request-context'
 import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER, decisionOf, signDecision } from '@/lib/conversation-context/wire'
@@ -144,6 +145,23 @@ describe('GET /api/internal/document-file', () => {
       expect((await GET(request('?collection=proj_1&documentId=Plan.pdf&filename=Plan.pdf'))).status).toBe(400)
       expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
       expect(findReadableStoredFileById).not.toHaveBeenCalled()
+    })
+
+    it('answers the file of the earlier version a pinned run names, once the document itself is readable', async () => {
+      const VERSION = '55555555-5555-4555-8555-555555555555'
+      const EARLIER = { ...DRAFT, fileId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', versionId: VERSION }
+      vi.mocked(findReadableStoredFileById).mockResolvedValue(DRAFT)
+      vi.mocked(findPublishedVersionFile).mockResolvedValue(EARLIER)
+      const res = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}&versionId=${VERSION}`))
+      expect(await res.json()).toMatchObject({ documentId: DRAFT.id, versionId: VERSION, fileId: EARLIER.fileId })
+      expect(vi.mocked(findPublishedVersionFile).mock.calls[0]).toEqual([DRAFT.id, VERSION, undefined])
+    })
+
+    it('404s a version that is not one of the document, never the current file instead', async () => {
+      vi.mocked(findReadableStoredFileById).mockResolvedValue(DRAFT)
+      vi.mocked(findPublishedVersionFile).mockResolvedValue(null)
+      const res = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}&versionId=55555555-5555-4555-8555-555555555555`))
+      expect(res.status).toBe(404)
     })
 
     it('404s an id with no readable row in that collection', async () => {

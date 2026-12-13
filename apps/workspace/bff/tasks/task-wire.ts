@@ -9,6 +9,7 @@ import {
   type TaskRunStatus,
   type TaskRunTrigger,
 } from './task-vocabulary'
+import type { GroundingSnapshot, TaskGroundingView } from './grounding'
 
 export const TASK_PAGE_DEFAULT_LIMIT = 50
 export const TASK_PAGE_MAX_LIMIT = 200
@@ -45,6 +46,13 @@ export type RunViewQuery = z.infer<typeof runViewQuerySchema>
 
 export const RUN_REPORT_MAX_CHARS = 20_000
 
+export interface TaskTemplateLink {
+  id: string
+  name: string
+  source: 'builtin' | 'office'
+  follows: boolean
+}
+
 export interface TaskView {
   id: string
   projectId: string
@@ -53,6 +61,10 @@ export interface TaskView {
   skillName: string | null
   output: 'chat'
   dataSources: string[] | null
+  grounding: TaskGroundingView | null
+  pinnedAt: string | null
+  templateId: string | null
+  template: TaskTemplateLink | null
   enabled: boolean
   scheduleCron: string | null
   scheduleTimezone: string
@@ -88,6 +100,7 @@ export interface TaskRunView {
   createdAt: string
   finishedAt: string | null
   error: string | null
+  grounding?: GroundingSnapshot | null
   runSummary?: TaskRunSummary | null
 }
 

@@ -31,9 +31,6 @@ export const jobs: typeof en.jobs = {
     },
   },
 
-  card: {
-    openAria: 'Aufgabe „{name}“ öffnen',
-  },
 
   actions: {
     edit: 'Bearbeiten',
@@ -41,22 +38,6 @@ export const jobs: typeof en.jobs = {
     delete: 'Löschen',
   },
 
-  timetable: {
-    title: 'Die Woche',
-    legend: 'Aufgaben in diesem Raster',
-    thisWeek: 'Diese Woche',
-    today: 'Heute',
-    previousWeek: 'Vorige Woche',
-    nextWeek: 'Nächste Woche',
-    showFullDay: 'Alle 24 Stunden zeigen',
-    showActiveHours: 'Nur aktive Stunden zeigen',
-    nothing: 'Nichts',
-    gap: '{hours} Std.',
-    unplaceable: 'Nicht im Raster: {names}',
-    emptyNoSchedules: 'Noch nichts geplant',
-    emptyNoSchedulesHint: 'Legen Sie eine Aufgabe mit Rhythmus an — dann füllt sich diese Woche.',
-    emptyThisWeek: 'Diese Woche läuft nichts',
-  },
 
   schedule: {
     frequency: {
@@ -122,7 +103,7 @@ export const jobs: typeof en.jobs = {
     promptLabel: 'Die Aufgabe',
     promptPlaceholder:
       'Prüfe die aktuellen Projektunterlagen auf offene Brandschutzpunkte und nenne jede Abweichung mit der OIB-Fundstelle.',
-    promptHint: 'Das ist es, was jedes Mal wortwörtlich abgefeuert wird.',
+    promptHint: 'Diesen Auftrag bekommt {productName} bei jedem Lauf.',
     promptRequired: 'Beschreiben Sie die Aufgabe.',
     promptTooLong: 'Die Beschreibung der Aufgabe ist zu lang (max. 8000 Zeichen).',
 
@@ -174,6 +155,8 @@ export const jobs: typeof en.jobs = {
     enabledLabel: 'Aktiv',
     enabledHint: 'Eine pausierte Aufgabe feuert nie und lässt sich nicht von Hand starten.',
 
+    reviewSentenceBasis: 'Bei jedem Lauf liest {productName} nur die Grundlage unten.',
+    reviewSentenceBasisSkill: 'Bei jedem Lauf liest {productName} nur die Grundlage unten und arbeitet mit {skill}.',
     reviewSentence: '{productName} recherchiert {cadence} einen Bericht und legt ihn im Projekt ab.',
     reviewSentenceOnce:
       '{productName} recherchiert einen Bericht und legt ihn im Projekt ab — einmal, am {dueAt}.',

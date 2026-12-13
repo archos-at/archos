@@ -10,6 +10,7 @@ from typing import Any
 
 from agent.common import file_service
 from agent.common import files_contract
+from agent.common.pinned_versions import pinned_version
 from agent.common.stored_file import StoredFile
 
 logger = logging.getLogger(__name__)
@@ -175,4 +176,6 @@ async def read_pages(
     )
     if found is not None:
         return found
+    if pinned_version(document_id):
+        return None
     return await rebuild(collection, file_name, read_chunks=read_chunks, document_id=document_id)

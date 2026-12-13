@@ -1,7 +1,8 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withOptionalTenant } from '@/lib/db/tenant-context'
+import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
 import { NAMESPACED_AGENT_PRODUCERS } from '../agent-namespace'
 import { outsideTheBin } from '../shelf'
@@ -75,6 +76,37 @@ export async function findReadableStoredFileById(
         .from(documents)
         .where(
           and(eq(documents.id, documentId), ...readableUserFileIn(collectionName, organizationId), documentVisibleTo(SCREENED_ONLY)),
+        )
+        .limit(1),
+  )
+  return row ?? null
+}
+
+export async function findPublishedVersionFile(
+  documentId: string,
+  versionId: string,
+  organizationId?: string,
+): Promise<StoredDocumentFile | null> {
+  const db = getDb()
+  const [row] = await withOptionalTenant(
+    organizationId,
+    'internal document-file lookup of an earlier version: the document was already found readable ' +
+      'by id and collection, the version must belong to it',
+    () =>
+      db
+        .select({
+          id: documentVersions.documentId,
+          fileId: documentVersions.fileId,
+          contentType: documentVersions.contentType,
+          versionId: documentVersions.id,
+        })
+        .from(documentVersions)
+        .where(
+          and(
+            eq(documentVersions.id, versionId),
+            eq(documentVersions.documentId, documentId),
+            isNotNull(documentVersions.publishedAt),
+          ),
         )
         .limit(1),
   )
