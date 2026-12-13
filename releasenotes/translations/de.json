@@ -7192,6 +7192,10 @@
     "de": "Enthält ein Projekt mehr Dateien, als Piloti auf einmal überblicken kann, sagt es das jetzt. Auf die Frage, welche Dateien im Projekt liegen, gab es bisher eine verkürzte Liste als vollständig aus."
   },
   {
+    "en": "When a project on an existing building raises its building class, for example a rooftop extension that takes a Gebäudeklasse 3 building to Gebäudeklasse 4, the project setup's Steckbrief now shows both classes side by side and names the measured values that crossed a limit of the classification, such as the escape level going from 6.4 m to 9.2 m past the 7 m limit.",
+    "de": "Wenn ein Projekt an einem bestehenden Gebäude dessen Gebäudeklasse erhöht, etwa eine Dachaufstockung, durch die ein Gebäude von Gebäudeklasse 3 in Gebäudeklasse 4 wechselt, zeigt der Steckbrief im Projekt-Setup jetzt beide Klassen nebeneinander und nennt die Messwerte, die einen Grenzwert der Einstufung überschritten haben – etwa wenn das Fluchtniveau von 6,4 m auf 9,2 m steigt und damit den Grenzwert von 7 m überschreitet."
+  },
+  {
     "en": "When a question goes to deep research, Piloti now says why in its own words, shown in the derivation.",
     "de": "Wenn eine Frage an die Tiefenrecherche geht, nennt Piloti jetzt in eigenen Worten, warum, und zeigt den Grund in der Herleitung."
   },

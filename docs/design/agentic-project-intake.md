@@ -222,7 +222,7 @@ a pure function. The agent's `intake_needs` returns its result.
    `why`, `foundIn`, and `decisive`. `sourceDocuments` names the same documents
    as kinds (`SOURCE_DOCUMENT_KINDS`, the keys of `FOUND_IN`), so step 4 can ask
    for them in en and de: „Please upload the section drawings (Schnitt).
-   Piloti reads this value from it, and the value decides the building class.“
+   {productName} reads this value from it, and the value decides the building class.“
    On the view, an open need also names up to three `unreadable` files of
    those kinds (`source-documents.ts`): a reading that failed (the document's
    status) or read only part of its pages (`pages_not_read` of its search
@@ -292,6 +292,18 @@ evidence naming its inputs and whether any is still only suggested. A
 Fluchtniveau above 22 m is no Gebäudeklasse: the derivation says Hochhaus
 (OIB-RL 2.3) and writes nothing; the applicability panel reads `escape_level_m`
 itself.
+
+For an existing building (`construction_status@bldgN` is `existing`) the
+derivation also classifies the Bestand, on the `existing_*` values the country's
+fact definitions name as each input's `existingKey`
+(`bff/project-intake/class-shift.ts`, the same code `classification-evaluate`
+runs). When both sides are decided and the planned class is higher, the
+derivation carries a `shift`: the existing class and the limits crossed, read
+from the table itself as the numeric comparisons of the Bestand's row that the
+planned values break and those of the planned row they newly meet (a GK 3
+Bestand raised to 4 storeys and a 9.2 m Fluchtniveau crosses GK 3's 3 storeys
+and 7 m). The Steckbrief's class card shows it. The ruleset carries no
+consequences of a class, so the card names none.
 
 ## Bauwerke: several buildings on one site
 
