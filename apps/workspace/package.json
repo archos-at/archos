@@ -39,6 +39,7 @@
     "prepare": "husky",
     "provision:authz": "bun scripts/provision-workos-authz.ts",
     "register:import": "bun scripts/import-address-register.ts",
+    "mail-sorting:replay": "bun scripts/mail-sorting-replay.ts",
     "provision:workos-env": "bun scripts/provision-workos-environment.ts"
   },
   "dependencies": {
