@@ -239,7 +239,7 @@ export async function unlinkTopicEntry(session: AuthorizedSession, projectId: st
 
 function mailView(row: TopicMailRow, book: Awaited<ReturnType<typeof loadPartyBook>>): TopicMailView {
   const writer = row.authorAddress ?? row.senderAddress
-  const resolved = partyOfSender(writer, book)
+  const resolved = partyOfSender(row.senderTrust === 'external_unverified' ? null : writer, book)
   return {
     entryId: row.entryId,
     threadId: row.threadId,

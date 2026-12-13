@@ -26,8 +26,11 @@ vi.mock('@/lib/mail-thread/repository', () => ({
   findVisibleThread: vi.fn(async (_project: string, threadId: string) => (state.visibleThreads.has(threadId) ? { id: threadId } : null)),
 }))
 vi.mock('@/lib/project-parties/party-book', () => ({
-  loadPartyBook: vi.fn(async () => ({ parties: [], rules: [] })),
-  partyLabelView: vi.fn(),
+  loadPartyBook: vi.fn(async () => ({
+    parties: [{ id: 'keller', name: 'IB Keller', role: { key: 'structural' } }],
+    rules: [{ partyId: 'keller', kind: 'address', value: 't.keller@ib-keller.example' }],
+  })),
+  partyLabelView: vi.fn((party: { id: string; name: string }) => ({ id: party.id, name: party.name })),
 }))
 vi.mock('./repository', () => ({
   loadTopics: vi.fn(async () => state.topics),
@@ -58,6 +61,7 @@ vi.mock('./repository', () => ({
       senderAddress: 't.keller@ib-keller.example',
       authorName: null,
       authorAddress: null,
+      senderTrust: index === 2 ? 'external_unverified' : 'external_verified',
       sentAt: new Date(Date.UTC(2026, 9, 14 - index)),
       viaThread: index !== 1,
     })),
@@ -162,6 +166,7 @@ describe('project topics', () => {
       ['entry-0', 'thread'],
     ])
     expect(page.mails[0]?.sender).toBe('t.keller@ib-keller.example')
+    expect(page.mails.map((mail) => mail.party?.name ?? null)).toEqual([null, 'IB Keller', 'IB Keller'])
     expect(page.truncated).toBe(false)
     await expect(getProjectTopic(SESSION, PROJECT, 'gone')).rejects.toBeInstanceOf(NotFoundError)
   })

@@ -200,6 +200,7 @@ export interface TopicMailRow {
   senderAddress: string | null
   authorName: string | null
   authorAddress: string | null
+  senderTrust: string
   sentAt: Date
   viaThread: boolean
 }
@@ -227,6 +228,7 @@ export async function findTopicMails(
         senderAddress: mailThreadEntries.senderAddress,
         authorName: mailThreadEntries.authorName,
         authorAddress: mailThreadEntries.authorAddress,
+        senderTrust: mailThreadEntries.senderTrust,
         sentAt: mailThreadEntries.sentAt,
         viaThread,
       })
