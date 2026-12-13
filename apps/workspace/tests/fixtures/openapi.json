@@ -1271,7 +1271,7 @@
       "post": {
         "operationId": "project-intake-decide",
         "summary": "Decide on intake suggestions",
-        "description": "Applies decisions on what ARCHOS read: `confirm` writes a suggestion (or the alternative at `alternativeIndex`), `dismiss` removes it, `answer` writes the person’s own value, `unknown` records the key as not known. Keys come from project-intake-get. Answers one result per decision, in order, and the intake after them.",
+        "description": "Applies decisions on what ARCHOS read: `confirm` writes a suggestion (or the alternative at `alternativeIndex`), `dismiss` removes it, `answer` writes the person’s own value, `unknown` records the key as not known, `clear` undoes either. Keys come from project-intake-get. Answers one result per decision, in order, and the intake after them.",
         "tags": [
           "projects"
         ],
@@ -1397,6 +1397,24 @@
                             },
                             "action": {
                               "const": "unknown"
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "action"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "action": {
+                              "const": "clear"
                             }
                           },
                           "required": [

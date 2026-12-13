@@ -17,6 +17,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { WELCOME_OFFSET_FALLBACK } from '../../hooks/use-composer-metrics'
 import { TOOLBAR_CLEAR_PADDING } from '../../lib/toolbar-clearance'
+import { SetupResumeCard } from '@/components/shell/setup-entries'
 import { LIST_END } from './chat-area-helpers'
 
 export const UnreadDivider: FC<{ label: string }> = ({ label }) => (
@@ -144,6 +145,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
   const tChat = useTranslations(chatCopy)
   const { user, isLoading } = useAuth()
   const conversationId = useChatStore((s) => s.currentConversation?.id)
+  const projectId = useChatStore((s) => s.projectId)
   const temporary = useTemporarySwitch(conversationId).pressed
   const { greetingName } = useChatArrival()
   const hour = useGreetingHour()
@@ -198,7 +200,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
         </WelcomeFace>
       </div>
 
-
+      <SetupResumeCard projectId={projectId} />
     </div>
   )
 }

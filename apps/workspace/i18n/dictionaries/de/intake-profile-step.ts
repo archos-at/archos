@@ -98,6 +98,10 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
       empty: 'Für diesen Standort nennen die Einträge noch kein verbindliches Recht.',
     },
     basis: 'Aus dem Standort und den geprüften Einträgen der Plattform, wie {productName} es auch im Chat liest.',
+    asOf: {
+      filed_on: 'Stand {date} · aus der Einreichung; es gilt, was an diesem Tag in Kraft war',
+      today: 'Stand heute, {date} · kein Einreichdatum bekannt',
+    },
     disclaimer: 'Keine Rechtsberatung.',
     ask: '{productName} fragen',
     askQuestion: 'Was regelt {name} für dieses Projekt?',

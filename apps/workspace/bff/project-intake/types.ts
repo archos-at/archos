@@ -47,6 +47,9 @@ export type IntakeStatus = (typeof INTAKE_STATUSES)[number]
 export const INTAKE_MODES = ['active', 'closing'] as const
 export type IntakeMode = (typeof INTAKE_MODES)[number]
 
+export const SETUP_STEPS = ['project', 'filing', 'reading', 'questions', 'profile'] as const
+export type SetupStep = (typeof SETUP_STEPS)[number]
+
 export const INTAKE_NEED_TYPES = [
   'single_select',
   'multi_select',
@@ -220,6 +223,26 @@ export const locationRegisterViewSchema = z.object({
 })
 export type LocationRegisterView = z.infer<typeof locationRegisterViewSchema>
 
+export const PROCEDURE_DATE_STATES = ['open', 'suggested', 'confirmed', 'unknown'] as const
+
+export const procedureDateViewSchema = z
+  .object({
+    key,
+    value: z.string().max(20).nullable(),
+    state: z.enum(PROCEDURE_DATE_STATES),
+  })
+  .strict()
+export type ProcedureDateView = z.infer<typeof procedureDateViewSchema>
+
+export const procedureViewSchema = z
+  .object({
+    filedOn: procedureDateViewSchema,
+    decidedOn: procedureDateViewSchema,
+    worksStartedOn: procedureDateViewSchema,
+  })
+  .strict()
+export type ProcedureView = z.infer<typeof procedureViewSchema>
+
 export const intakeViewSchema = z.object({
   projectId: z.guid(),
   status: z.enum(INTAKE_STATUSES),
@@ -246,8 +269,10 @@ export const intakeViewSchema = z.object({
   canDecide: z.boolean(),
   canComplete: z.boolean(),
   applicableLaw: projectLawSchema.optional(),
+  procedure: procedureViewSchema.optional(),
   locationRegister: locationRegisterViewSchema.optional(),
   setupPublished: z.boolean().optional(),
+  setupStep: z.enum(SETUP_STEPS).optional(),
   readingProgress: z.object({
     documentsOpened: count,
     documentsTotal: count,
@@ -271,11 +296,16 @@ export const startIntakeRequestSchema = z
   .strict()
 export type StartIntakeRequest = z.infer<typeof startIntakeRequestSchema>
 
+export const setupStepRequestSchema = z.object({ step: z.enum(SETUP_STEPS) }).strict()
+export const setupStepResponseSchema = z.object({ step: z.enum(SETUP_STEPS) })
+export type SetupStepResponse = z.infer<typeof setupStepResponseSchema>
+
 export const intakeDecisionSchema = z.discriminatedUnion('action', [
   z.object({ key, action: z.literal('confirm'), alternativeIndex: alternativeIndex.optional() }).strict(),
   z.object({ key, action: z.literal('dismiss'), alternativeIndex: alternativeIndex.optional() }).strict(),
   z.object({ key, action: z.literal('answer'), value: ProjectPrimitiveValueSchema }).strict(),
   z.object({ key, action: z.literal('unknown') }).strict(),
+  z.object({ key, action: z.literal('clear') }).strict(),
 ])
 export type IntakeDecision = z.infer<typeof intakeDecisionSchema>
 
