@@ -3696,6 +3696,10 @@
     "de": "Bei einer Planprüfung wird die zuvor zurückgestellte Liste der Feststellungen im geöffneten Zustand jetzt mit „Ausblenden“ beschriftet, und jede Zeile enthält wie eine Feststellung Nummer, Datei und Seite sowie den Grund und die Person, die sie erstellt hat."
   },
   {
+    "en": "In a project set up before several buildings were possible, adding a second building used to empty the first building's existing-building answers: year of construction, heritage protection, structural intervention, major renovation and „Neubau oder Bestand“. They now stay with the first building.",
+    "de": "In Projekten, die eingerichtet wurden, bevor mehrere Gebäude möglich waren, bleiben die Bestandsangaben des ersten Gebäudes – Baujahr, Denkmalschutz, baulicher Eingriff, größere Sanierung und „Neubau oder Bestand“ – beim Hinzufügen eines zweiten Gebäudes erhalten."
+  },
+  {
     "en": "In a project whose site is not set yet, the assistant now searches the building-law texts your office holds, quotes them as information and asks for the site before naming the edition that applies. It no longer says a guideline's text could not be read when the text is there.",
     "de": "In einem Projekt, dessen Standort noch nicht festgelegt ist, durchsucht der Assistent jetzt die in Ihrem Büro hinterlegten baurechtlichen Texte, zitiert sie als Information und fragt nach dem Standort, bevor er die geltende Fassung nennt. Er behauptet nicht mehr, der Text einer Richtlinie sei nicht lesbar, wenn er vorliegt."
   },
@@ -5680,6 +5684,10 @@
     "de": "Der Filter „Schnitt“ im Archiv heißt jetzt „Schnitt / Ansicht“, wie in Dateien, weil er auch Ansichten findet."
   },
   {
+    "en": "The Steckbrief names the day the applicable law is read on: the filing date when one is known, otherwise today.",
+    "de": "Der Steckbrief nennt den Stichtag für die herangezogene Rechtslage: das Einreichdatum, sofern bekannt, andernfalls das heutige Datum."
+  },
+  {
     "en": "The Steckbrief shows the Gebäudeklasse with how it was worked out, which OIB-Richtlinien apply, and the values Piloti found in one table. Pointing at a source shows the passage on its page.",
     "de": "Der Steckbrief zeigt in einer Tabelle die Gebäudeklasse samt Herleitung, die geltenden OIB-Richtlinien und die von Piloti ermittelten Werte. Wenn Sie mit der Maus auf eine Quelle zeigen, wird die Passage auf der entsprechenden Seite angezeigt."
   },
@@ -6056,6 +6064,10 @@
     "de": "Die erste Frage in einem neuen Chat geht nicht mehr verloren, wenn Sie sie direkt aus einem Vorschlag senden, ohne etwas einzutippen."
   },
   {
+    "en": "The first setup step asks where the project stands (in planning, filed, approved or closed) and then only that stage's dates, each of which may be answered with „I don't know“. The law that applies is then read on the right day, without questions that do not fit the project.",
+    "de": "Im ersten Einrichtungsschritt geben Sie an, wo das Projekt steht (in Planung, eingereicht, genehmigt oder abgeschlossen). Danach werden nur die Daten für diese Phase abgefragt; bei jedem Datum können Sie „Weiß ich nicht“ angeben. Anschließend wird das geltende Recht zum richtigen Stichtag herangezogen – ohne Fragen, die nicht zum Projekt passen."
+  },
+  {
     "en": "The first tab in Dateien is now called „Ordner“, and inside a folder the page's title is the folder's name, with how many items it holds beside it. The line above the title shows the way there, each step one click back up, and on a phone it names the folder above.",
     "de": "Der erste Tab in Dateien heißt jetzt „Ordner“. In einem Ordner ist der Seitentitel der Ordnername; daneben steht die Anzahl der darin enthaltenen Elemente. Die Zeile darüber zeigt den Pfad: Jeder Schritt führt Sie mit einem Klick eine Ebene nach oben. Auf dem Smartphone wird der übergeordnete Ordner angezeigt."
   },
@@ -6412,6 +6424,10 @@
     "de": "Die Projekteinstellungen richten sich jetzt nach dem Projektstandort: Ein österreichisches Projekt wird wie bisher eingerichtet, während für ein Projekt außerhalb Österreichs keine österreichischen Dokumente, Gebäudeklasse oder OIB-Modellprüfung vorgesehen sind. Solange der Standort eines Projekts nicht festgelegt ist, lässt die Modellprüfung die OIB-Regeln offen, statt sie zu bewerten."
   },
   {
+    "en": "The project setup now opens over the project instead of in place of it. Close it whenever you like: the chat and the documents stay usable, and {productName} keeps reading in the background.",
+    "de": "Das Projekt-Setup öffnet sich jetzt über dem Projekt statt an seiner Stelle. Sie können es jederzeit schließen: Chat und Dokumente bleiben nutzbar, und {productName} liest im Hintergrund weiter."
+  },
+  {
     "en": "The project switcher and the search lists for colleagues, members and addresses now have the same corners as the other menus.",
     "de": "Der Projektumschalter und die Suchlisten für Kolleginnen und Kollegen, Mitglieder und Adressen haben jetzt die gleiche Rundung wie die anderen Menüs."
   },
@@ -6526,6 +6542,10 @@
   {
     "en": "The settings overview of a project whose intake was never completed no longer shows an error. Its similar closed projects load again.",
     "de": "Die Einstellungsübersicht eines Projekts, dessen Erfassung nie abgeschlossen wurde, zeigt keinen Fehler mehr. Ähnliche abgeschlossene Projekte werden wieder geladen."
+  },
+  {
+    "en": "The setup remembers the step you were on, for everyone in the project and on every device. While it is unfinished, the sidebar shows how far it has come and the chat's start screen offers to continue where you left off.",
+    "de": "Das Setup merkt sich für alle im Projekt und auf jedem Gerät, bei welchem Schritt Sie gerade waren. Solange es noch nicht abgeschlossen ist, zeigt die Seitenleiste den Fortschritt an und der Startbildschirm des Chats bietet an, dort weiterzumachen, wo Sie aufgehört haben."
   },
   {
     "en": "The share dialog has white fields on one even spacing and says „Gespeichert · für alle im Projekt sichtbar“ after a change. In an Anmerkung's draft, the @ list keeps the draft's edge, an empty draft reads „Sie · einarbeiten“, and „@ARCHOS“ shows a „+“ or a tick.",

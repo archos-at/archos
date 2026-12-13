@@ -5,12 +5,14 @@ import {
   INTAKE_MODES,
   INTAKE_STATUSES,
   MAX_INTAKE_DESCRIPTION_LENGTH,
+  SETUP_STEPS,
   type ClosingIntent,
   type DismissedValue,
   type DocumentRead,
   type IntakeCounts,
   type IntakeMode,
   type IntakeStatus,
+  type SetupStep,
 } from '@/lib/project-intake/types'
 import { projects } from './projects'
 
@@ -37,6 +39,7 @@ export const projectIntakes = pgTable(
     readingFiles: jsonb('reading_files').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     counts: jsonb('counts').$type<IntakeCounts>(),
     summary: text('summary'),
+    setupStep: text('setup_step').$type<SetupStep>(),
     startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
@@ -57,6 +60,10 @@ export const projectIntakes = pgTable(
     organizationIdx: index('idx_project_intakes_organization_id').on(table.organizationId),
     statusKnown: check('project_intakes_status_known', sql`${table.status} IN (${list(INTAKE_STATUSES)})`),
     modeKnown: check('project_intakes_mode_known', sql`${table.mode} IN (${list(INTAKE_MODES)})`),
+    setupStepKnown: check(
+      'project_intakes_setup_step_known',
+      sql`${table.setupStep} IS NULL OR ${table.setupStep} IN (${list(SETUP_STEPS)})`
+    ),
     closingWhenClosing: check(
       'project_intakes_closing_when_closing',
       sql`(${table.mode} = 'closing') = (${table.closing} IS NOT NULL)`
