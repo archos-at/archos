@@ -10,6 +10,8 @@ import { managesProject, requireInboundMailEnabled } from '@/lib/inbound-mail/ac
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { loadPartyBook, partyLabelView } from '@/lib/project-parties/party-book'
 import { counterpartOfThread, partyOfSender, threadPartyName, type PartyBook, type ThreadMail } from '@/lib/project-parties/resolve'
+import { findThreadTopicLinks } from '@/lib/project-topics/repository'
+import type { TopicLabelView } from '@/lib/project-topics/project-topics-wire'
 import { followView } from './follows'
 import type {
   MailThreadAttachmentView,
@@ -84,7 +86,9 @@ function entryPartyOf(entry: EntryRow['entry'], book: PartyBook): MailThreadEntr
   return resolved.kind === 'party' ? partyLabelView(resolved.party) : null
 }
 
-function entryView(row: EntryRow, attachments: MailThreadAttachmentView[], book: PartyBook): MailThreadEntryView {
+const topicLabel = (topic: TopicLabelView): TopicLabelView => ({ id: topic.id, name: topic.name })
+
+function entryView(row: EntryRow, attachments: MailThreadAttachmentView[], book: PartyBook, topics: readonly TopicLabelView[]): MailThreadEntryView {
   const { entry } = row
   return {
     id: entry.id,
@@ -99,6 +103,7 @@ function entryView(row: EntryRow, attachments: MailThreadAttachmentView[], book:
     receivedAt: new Date(entry.receivedAt).toISOString(),
     firstVersion: row.firstVersion,
     party: entryPartyOf(entry, book),
+    topics: topics.map(topicLabel),
     original: entry.originalFileId ? { scanStatus: entry.originalScanStatus ?? 'pending' } : null,
     attachments,
     filedBy: entry.filedBy,
@@ -149,14 +154,24 @@ export async function getMailThread(session: AuthorizedSession, projectId: strin
     loadPartyBook(session.organizationId, projectId),
     officeTimeZone(session.organizationId),
   ])
-  const attachments = await entryAttachments(entries.map((row) => row.entry))
+  const [attachments, topics] = await Promise.all([
+    entryAttachments(entries.map((row) => row.entry)),
+    findThreadTopicLinks(
+      session.organizationId,
+      thread.id,
+      entries.map((row) => row.entry.id),
+    ),
+  ])
   const hiddenSet = new Set(hidden)
   const mails = entries.map(threadMailOf)
   const counterpart = counterpartOfThread(mails, book)
+  const matter = topics.thread[0]?.name ?? thread.name
   return {
     ...summaryView(thread, follows, session.userId),
     counterpart: counterpart ? partyLabelView(counterpart) : null,
-    partyName: threadPartyName({ mails, matter: thread.name, locale: thread.locale, timeZone }, book),
+    partyName: threadPartyName({ mails, matter, locale: thread.locale, timeZone }, book),
+    topics: topics.thread.map(topicLabel),
+    canEditTopics: mayFile,
     participantDomains: thread.participantDomains,
     continuesThreadId: thread.continuesThreadId,
     entries: entries.map((row) =>
@@ -167,6 +182,7 @@ export async function getMailThread(session: AuthorizedSession, projectId: strin
           hiddenSet,
         ),
         book,
+        topics.entries.get(row.entry.id) ?? [],
       ),
     ),
     follows: follows.map(followView),

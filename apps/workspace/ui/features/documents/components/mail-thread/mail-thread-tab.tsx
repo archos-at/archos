@@ -21,6 +21,7 @@ import { mailThreadClient, type MailThreadClient } from './client'
 import { DetachDialog } from './detach-dialog'
 import { FollowControl } from './follow-control'
 import { MailThreadEntryItem } from './mail-thread-entry'
+import { TopicChips } from './topic-chips'
 import { entriesNewestFirst, entriesSayingTrust, focusedEntryId, mayWrite } from './mail-thread-model'
 import { mailThreadCopy } from '@/i18n/namespaces/mail-thread'
 
@@ -134,6 +135,7 @@ export function MailThreadTab({
           {view.partyName}
         </p>
       )}
+      <TopicChips projectId={projectId} topics={view.topics} target={{ kind: 'thread', threadId: view.id }} canEdit={view.canEditTopics} onChanged={() => void read()} />
       {view.waitingCount !== null && view.waitingCount > 0 && (
         <p className="text-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs" data-testid="mail-thread-waiting">
           <span className="inline-flex min-w-0 items-start gap-1.5">
@@ -170,6 +172,8 @@ export function MailThreadTab({
                 focused={entry.id === focused}
                 showTrust={sayingTrust.has(entry.id)}
                 onDetach={writable && view.entries.length > 1 ? setDetaching : undefined}
+                canEditTopics={view.canEditTopics}
+                onTopicsChanged={() => void read()}
                 client={client}
               />
             ))}
