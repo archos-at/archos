@@ -52,6 +52,7 @@ function rowReason(file: PlannedFile, t: Translate, locale: string): string {
       limit: formatBytes(refusal.limit, locale),
     })
   }
+  if (refusal?.code === 'FILE_EMPTY') return t('folderUpload.refused.rowEmpty')
   if (refusal?.reason === 'image-vlm-unavailable') return t('folderUpload.refused.rowImage')
   return t('folderUpload.refused.rowType', { extension: extensionLabel(file, t) })
 }
@@ -60,9 +61,11 @@ function refusedReasons(refused: readonly PlannedFile[], t: Translate, locale: s
   const types = new Map<string, number>()
   const limits = new Map<number, number>()
   let images = 0
+  let empty = 0
   for (const file of refused) {
     const refusal = file.refusal
     if (refusal?.code === 'FILE_TOO_LARGE') limits.set(refusal.limit, (limits.get(refusal.limit) ?? 0) + 1)
+    else if (refusal?.code === 'FILE_EMPTY') empty += 1
     else if (refusal?.reason === 'image-vlm-unavailable') images += 1
     else {
       const extension = extensionLabel(file, t)
@@ -78,5 +81,6 @@ function refusedReasons(refused: readonly PlannedFile[], t: Translate, locale: s
   for (const [limit, count] of limits) {
     reasons.push(t('folderUpload.refused.tooLarge', { count, limit: formatBytes(limit, locale) }))
   }
+  if (empty > 0) reasons.push(t('folderUpload.refused.empty', { count: empty }))
   return reasons
 }

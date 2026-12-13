@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    On a change's card, „Anmerkung“ no longer disappears while another Anmerkung is open: it stays greyed out and says to place or discard the open one first.
+    Pressing the change chip again closes the list and keeps the focus on the chip, and its hint now says it closes the changes.

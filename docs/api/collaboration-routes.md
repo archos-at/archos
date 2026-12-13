@@ -347,7 +347,9 @@ archived again), `actionable`, `count`, `actorName`, `actorUserId`, `subject`,
 row reads, a key segment: why the agent could not work a mark, what a proposal
 changes), `dueOn` (the date of the mark a Zuständige is asked about, so the row
 says by when), `openMarks` and `marksRevision` (for a new Fassung, how many open
-marks it leaves to check and the Fassung they sit on), `answerIn` (where an open request on a mark may be answered: `row`,
+marks it leaves to check and the Fassung they sit on), `changes` and `guarded`
+(for a new Fassung the comparison has run on, how many changes it found and how
+many of them to a fire rating; `guarded` also on `document.fire_rating_changed`), `answerIn` (where an open request on a mark may be answered: `row`,
 `review` for the agent's Rückfrage while events do not wake the agent, or null when
 the reader may not write the document; see
 [`document-annotations.md`](../architecture/document-annotations.md#what-the-person-hears)),

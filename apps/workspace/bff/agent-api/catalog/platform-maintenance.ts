@@ -16,13 +16,12 @@ export const platformMaintenanceOperations = [
   {
     name: 'platform-vectors-reconcile',
     domain: 'platform',
-    summary: 'Delete orphaned vector chunks',
+    summary: 'Declare every document to the file service again',
     description:
-      'Deletes vector-store chunks whose owning document row no longer exists, the residue of past deletes. ' +
-      'The deleted chunks cannot be restored. Returns the counts.',
+      'Declares every document of every organization to the file service again, as the document catalog has it, ' +
+      'so what is searchable agrees with the catalog. Deletes nothing and reads no file again. Returns the counts.',
     method: 'POST',
     path: '/api/platform/maintenance/reconcile-vectors',
-    destructive: true,
     load: () => import('@/app/api/platform/maintenance/reconcile-vectors/route'),
   },
 ] as const satisfies readonly AgentOperation[]

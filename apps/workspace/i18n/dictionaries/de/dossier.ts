@@ -71,6 +71,7 @@ export const dossier: typeof en.dossier = {
     document: 'Dokumente',
   },
   coverageReasons: {
+    unreadable: 'Seite ließ sich nicht öffnen',
     render_cap: 'Seitenlimit',
     vision_failed: 'Bildanalyse fehlgeschlagen',
     transcription_failed: 'Texterkennung fehlgeschlagen',

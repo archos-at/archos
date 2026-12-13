@@ -16,14 +16,14 @@ vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({
   shelfReaderFor: vi.fn().mockResolvedValue({ kind: 'member', userId: 'user-1' }),
 }))
 vi.mock('./revision-candidates-repository', () => ({ findRevisionSeriesRows: vi.fn() }))
-vi.mock('./reconcile-status', () => ({ readRevisionLinkNames: vi.fn() }))
+vi.mock('./revision-link-names', () => ({ readRevisionLinkNames: vi.fn() }))
 
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getProjectFolderAccess } from '@/lib/authz/folder-access'
 import { computeFolderAccess, restrictedCollectionName } from '@/lib/authz/folder-access-rule'
 import { findRevisionSeriesRows, type RevisionSeriesRow } from './revision-candidates-repository'
 import { revisionCandidatesOnShelf, probeProjectRevisionCandidates } from './revision-candidates'
-import { readRevisionLinkNames } from './reconcile-status'
+import { readRevisionLinkNames } from './revision-link-names'
 
 const session = { userId: 'user-1', organizationId: 'org-1' } as AuthorizedSession
 const reader = { kind: 'member', userId: 'user-1' } as const

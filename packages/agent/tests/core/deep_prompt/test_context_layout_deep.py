@@ -90,10 +90,11 @@ def test_each_value_reaches_the_model_once_and_a_dropped_one_never():
         workspace_block="project: p-1",
         reference_projects="- Wohnbau Graz (id p1): 2019",
         in_flight_documents=["Schnitt_AA.pdf"],
+        still_reading_documents=["Ansicht_Nord.pdf"],
         confined=True,
     )
     sent = "".join(content_to_text(m.content) for m in turn_messages(context, [], HumanMessage("Frage"), TOOL_NAMES))
-    for text in ("2026-10-01", "Anna Weber", "Grundriss_EG.pdf", "p-1", "Schnitt_AA.pdf"):
+    for text in ("2026-10-01", "Anna Weber", "Grundriss_EG.pdf", "p-1", "Schnitt_AA.pdf", "Ansicht_Nord.pdf"):
         assert text in sent, text
     once = (
         "name=Wohnbau",
@@ -198,3 +199,28 @@ def test_an_office_without_instructions_gets_the_static_prompt_alone():
     turn_messages(context, [], HumanMessage("Frage"), TOOL_NAMES)
     system = with_static_block(None, "STATIC", context.extras[OFFICE_KEY])
     assert content_to_text(system.content) == "STATIC" and len(system.content) == 1
+
+
+async def test_a_place_the_question_carries_is_shown_after_it_as_a_look_already_answered(monkeypatch):
+    from langchain_core.messages import AIMessage
+    from langchain_core.messages import ToolMessage
+
+    from agent.tools.look import place_look
+
+    call = {"name": "look", "args": {"page": 1}, "id": "call_place_1", "type": "tool_call"}
+    shown = [AIMessage(content="", tool_calls=[call]), ToolMessage(content="the place", tool_call_id="call_place_1")]
+
+    async def static(_messages):
+        return "STATIC"
+
+    async def place(_turn, tool_names, _model=None):
+        return shown if "look" in tool_names else []
+
+    monkeypatch.setattr(deep_prompt, "stamp_static_prompt_for_turn", static)
+    monkeypatch.setattr(place_look, "place_look", place)
+    question = HumanMessage("Was ist hier?")
+
+    opening = await deep_prompt.prepare_turn(_context(), [], question, (*TOOL_NAMES, "look"))
+
+    assert opening[-3:] == [question, *shown]
+    assert (await deep_prompt.prepare_turn(_context(), [], question, TOOL_NAMES))[-1] is question

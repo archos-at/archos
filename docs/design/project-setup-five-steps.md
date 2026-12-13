@@ -1,6 +1,6 @@
 # Project setup in five steps
 
-Status: building. Ticket: Notion ticket 31, the agentic project setup, which took over the archived ticket 26 („Agentische Projekterfassung statt Wizard").
+Status: building. Ticket: Jira KAN-70, the agentic project setup („Agentische Projekterfassung statt Wizard").
 Builds on [agentic-project-intake.md](agentic-project-intake.md) and ADR-0111.
 That document says how the agent reads a project. This one says what a person goes
 through, step by step, and why each step looks the way it does.
@@ -32,8 +32,24 @@ and the internal sync of 19.10. said the same things.
 ## The ticket's flow, and how it maps
 
 The ticket promises five steps, three of them with the person, with the chat
-usable from the first minute. The setup page (`/app/projects/[id]/setup`) is a
-stepper with these five steps. The create dialog is step 1's entry and stays
+usable from the first minute. The setup is a stepper with these five steps,
+opened as a sheet over the project (KAN-82): `?setup=<step>` on any project
+page opens it there, with the page dimmed behind it, and closing it leaves the
+project as it was, the chat and the documents usable and the reading running.
+`/app/projects/[id]/setup` (and its old `?step=`) only redirects to the chat
+with the sheet open. The sheet is `components/setup-sheet.tsx`, mounted by the
+project layout on the design system's `PageSheet`. The step shown is kept per
+project in `project_intakes.setup_step` (migration 0323, `PUT
+/api/projects/[id]/intake/step`, written by whoever may decide), so reopening
+the setup lands on it on any device; `?setup=resume` opens there, and with no
+step kept yet the setup picks one from its state (`defaultSetupStep`). While
+the setup is unfinished, two entry points reopen it: a compact „Einrichtung ·
+N von 5" with a thin bar in the project sidebar, and a card above the chat's
+composer on its start screen („Einrichtung pausiert bei Rückfragen · 3
+Rückfragen offen", the documents read while some are unread). Both read one
+store the sheet publishes into (`components/shell/setup-progress.ts`; the
+entries are `components/shell/setup-entries.tsx`), and both go once the
+setup is finished. The create dialog is step 1's entry and stays
 under a minute. Every step stays reachable, and nothing in one blocks the next.
 
 | # | Step (`SetupStepId`) | Ticket | What the person does | What exists, what is built |
@@ -44,6 +60,14 @@ under a minute. Every step stays reachable, and nothing in one blocks the next.
 | 4 | Rückfragen (`questions`) | All Rückfragen and **document requests** on one screen, done in one pass. Upload right at the entry. Starts after the reading. Only gaps that change the legal classification. Closed projects: few questions | One question at a time: answer, „Weiß ich nicht", or hand in the document that answers it | Built: the round (`lib/question-round.ts`) listed on the left in three groups, what is missing, the location documents the register asks for, and the **contradictions**, which are settled here and counted in this step's note. The current question in one card with the wizard's own control and a hand-in row. On a phone the list goes and the answer is the footer's action. The optional interview of other open needs is folded behind „Weitere Angaben" |
 | 5 | Steckbrief (`profile`) | Values grouped by topic, each with source, confidence and **Planausschnitt**. Order: contradictions first, decisive values one by one, the rest in one confirmation. Then the derivations (GK, Hochhaus, …) to confirm, and the rule set's Ampel | Confirm the Gebäudeklasse (its working folds under „Wie gerechnet?"), see which Richtlinien apply (chips, the reason in words on a peek, and above them the day they are read on: „Stand 14.11.2024 · aus der Einreichung“, or today when no filing day is known; no Übergangsbestimmung is recorded for any Land, so the line claims none), check what the agent found in one table (the most decisive rows up front, the rest folded by topic, each source peeking its page excerpt), take values one by one or all open at once, finish. Contradictions are decided in the Rückfragen; a quiet line points there while one is open | Built to the approved mockup: `steps/profile-step.tsx` over `profile/class-card.tsx`, `profile/rules-card.tsx`, `profile/findings-card.tsx`, `profile/source-peek.tsx`. Finishing an ongoing project goes at once (what is not confirmed stays a suggestion); finishing a past one asks first, since it closes the project |
 
+The Steckbrief also shows the project's mail address (KAN-82):
+`profile/mail-address-card.tsx` reads it through `GET /api/projects/[id]/inbound-mail-address`,
+copies it with one click and says in one line that mail sent there lands in the
+project's documents. It draws nothing while the address loads, when the project
+has none, or when the route refuses: the office has no inbound mail, or the
+reader may not review the project's mail (`requireMailReviewer`, the same check
+that places the tile on the overview). Rotating stays in the project settings.
+
 ## Rules for every step
 
 - One organism per step in `apps/workspace/ui/features/project-intake/components/steps/`,
@@ -51,7 +75,7 @@ under a minute. Every step stays reachable, and nothing in one blocks the next.
   step's state.
 - **One screen, one primary action, always in the same place.** The frame
   (`setup-frame.tsx`) owns a slim bar on top (Einrichtung and the project, the
-  five steps inline, „Später fortsetzen"; on a phone: back, „Schritt N von 5"
+  five steps inline, „Später fortsetzen", which closes the sheet; on a phone: back, „Schritt N von 5"
   with a menu of the steps, and the step's own progress) and one footer
   (the step count on the left, the primary action on the right; full width
   under a thumb). A step names its action, a quiet second way on, a note and
@@ -71,7 +95,7 @@ under a minute. Every step stays reachable, and nothing in one blocks the next.
   table gets `secure_table`. Each model call or check is observable in
   Langfuse.
 - Each step ships with specs, and with a state in the `/dev/project-setup`
-  preview (`?step=<id>&state=<fixture>`). Fixtures live in
+  preview (`?setup=<id>&state=<fixture>`). Fixtures live in
   `src/app/dev/_fixtures/project-intake.ts`.
 - Never call a file a plan (`CONTEXT.md`, „Fassung").
 

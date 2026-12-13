@@ -73,12 +73,14 @@ DESCRIPTIONS = {
     ),
     "point": (
         "Moves your pointer, for everyone in the document, to `page`, `x`, `y`, with a short `label` (at most 80 "
-        f"characters). Disappears when your answer is finished. {_FRAME} {_DOCUMENT}"
+        "characters). Disappears when your answer is finished; a spot your answer shows goes in it as `:place`. "
+        f"{_FRAME} {_DOCUMENT}"
     ),
     "highlight": (
-        "Shows everyone in the document a frame `page`, `x`, `y`, `w`, `h` with `label`, e.g. „Hier: Fluchtweg "
-        "1,10 m“. For what your answer refers to; disappears when it is finished. Look first with "
-        f"`look`. {_FRAME} {_DOCUMENT}"
+        "Shows the others who have the document open a frame `page`, `x`, `y`, `w`, `h` with `label`, e.g. „Hier: "
+        "Fluchtweg 1,10 m“, while you answer; it disappears when your answer is finished. A spot you show the "
+        "person who asked, „zeig mir die Stelle“ too, goes in the answer as `:place`, which stays on the plan with "
+        f"the answer. Look first with `look`. {_FRAME} {_DOCUMENT}"
     ),
     "marks": (
         "Reads a document's annotations with number, page, kind, status, text, basis, assignee, "

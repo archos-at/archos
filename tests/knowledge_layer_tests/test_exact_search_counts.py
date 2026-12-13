@@ -57,7 +57,7 @@ def _as_chunks(name: str) -> list[Chunk]:
 
 
 def _clause_chunks() -> list[Chunk]:
-    from knowledge_layer.ingest import clause_documents
+    from oib_retrieval.chunking.clause_chunking import clause_documents
 
     pages = [
         "OIB-Richtlinie 2\nBrandschutz\n",
@@ -249,7 +249,7 @@ def search_with(monkeypatch):
         "agent.knowledge.scoping.get_scoped_collections_from_context",
         lambda: [ScopedCollection(COLLECTION, Shelf.PROJECT)],
     )
-    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
         monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f: {})
     set_turn_documents(

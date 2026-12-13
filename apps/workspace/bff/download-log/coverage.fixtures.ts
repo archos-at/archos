@@ -14,56 +14,56 @@ type Disposition =
 export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/document-delivery.ts::getDocumentDownload': { logged: ['download'] },
   'lib/documents/document-delivery.ts::getDocumentPreview': { logged: ['preview'] },
-  'lib/documents/document-delivery.ts::streamDocumentFile': { logged: ['pdf'] },
+  'lib/documents/document-delivery.ts::streamDocumentFile': { logged: ['preview', 'pdf'] },
   'lib/documents/document-delivery.ts::getDocumentTextPreview': { logged: ['text'] },
   'lib/documents/document-html-view.ts::viewDocumentHtml': { logged: ['preview'] },
   'lib/documents/version-content.ts::readVersionContent': { logged: ['version'] },
   'lib/documents/version-content.ts::streamVersionFile': { logged: ['version'] },
   'lib/bim/model-service.ts::getModelSource': { logged: ['model'] },
-  'lib/documents/document-delivery.ts::getDocumentThumbnail': {
+  'lib/documents/document-delivery.ts::thumbnailOf': {
     servesPerson: true,
     exempt:
-      'a derived 200 px JPEG of the first page, not the file. It does not hand over the document, and a thumbnail on every card would fill the log with who scrolled past what.',
+      'the file service’s small JPEG of the first page, not the file. streamDocumentImage asks it for the signed URL getDocumentThumbnail handed a member who may read the document, once the document passed screening. It does not hand over the document, and a thumbnail on every card would fill the log with who scrolled past what.',
   },
-  'lib/documents/document-delivery.ts::streamDocumentImage': {
+  'lib/documents/document-delivery.ts::originalImageOf': {
     servesPerson: true,
     exempt:
-      'the Next image optimizer fetches it with no session, so there is no person to name. The signed URL it checks is minted by getDocumentPreview, which records the open (a download of the original goes through getDocumentDownload).',
+      'an uploaded image for streamDocumentImage: the Next image optimizer fetches it with no session, so there is no person to name. The signed URL it checks is minted by getDocumentPreview, which records the open (a download of the original goes through getDocumentDownload).',
   },
-  'lib/documents/document-delivery.ts::streamPdfOf': {
+  'lib/documents/document-delivery.ts::streamPagesOf': {
     servesPerson: true,
     exempt:
-      'the PDF stream two callers share, each having decided the right to it. streamDocumentFile, a member’s read, hands it the callback that records the pdf hand-over before the bytes leave. guestFile, a review guest’s read of the one sheet their link opens (ADR-0214), records nothing: the log names a member by their WorkOS id and a guest has none.',
+      'the page stream two callers share (a PDF, a PDF form, or a picture as its own page), each having decided the right to it. streamDocumentFile, a member’s read, hands it the callback that records the hand-over (pdf, or preview for a picture) before the bytes leave. guestFile, a review guest’s read of the one sheet their link opens (ADR-0214), records nothing: the log names a member by their WorkOS id and a guest has none.',
   },
-  'lib/documents/version-content.ts::readObjectText': {
+  'lib/documents/version-content.ts::storedBytes': {
     exempt:
-      'a private helper; its callers are pinned in PINNED_HELPERS (the person-facing one records, the agent-facing one serves the agent).',
+      'a private helper; its callers are pinned in PINNED_HELPERS (the person-facing ones record, the agent-facing one serves the agent).',
   },
-  'lib/bim/internal-access.ts::getInternalModelSource': {
-    exempt: 'presigns the IFC for the agent’s model tool inside a turn; no person receives the bytes.',
+  'lib/files/blobs.ts::readBlob': {
+    exempt:
+      'the one read of a file that is kept beside the documents (a held mail, a photo, a snapshot, a model’s source). A caller that reads through it is classified here in its own right.',
   },
-  'lib/bim/service.ts::fetchObject': { exempt: 'server-side IFC extraction reads the file to build the model; nothing is handed to a person.' },
+  'lib/bim/service.ts::uploadedModel': {
+    exempt: 'server-side IFC extraction reads the upload to build the model; nothing is handed to a person.',
+  },
+  'lib/bim/service.ts::readModelSource': {
+    exempt: 'reads the model’s IFC as its extraction read it, to measure the model on the server; nothing is handed to a person.',
+  },
+  'lib/annotations/bcf-source.ts::bcfBytesOf': {
+    exempt:
+      'reads a BCF document of the model’s own project, after getAccessibleDocument, to bring its topics onto the model; the server parses it and nobody receives the file.',
+  },
   'lib/documents/stored-copy.ts::storedFileOf': {
     exempt:
       'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, to read its cover page for the values the offer shows (only those values are kept), and a moved document’s bytes when „Ersetzen“ files them as the next Fassung of the document the destination folder holds, through that shelf’s upload; nobody receives them.',
-  },
-  'lib/documents/rendition.ts::readOriginal': { exempt: 'server-side conversion of an office file to its PDF rendition.' },
-  'lib/documents/ingest-dispatch.ts::dispatchIngest': { exempt: 'presigns the file for the ingest backend, a machine.' },
-  'lib/documents/extraction-jobs.ts::signedRenditionRef': { exempt: 'presigns the rendition for the ingest backend, a machine.' },
-  'lib/storage/bucket.ts::readClaimOwner': { exempt: 'reads a bucket-claim marker object, not a document.' },
-  'lib/mail-import/staging.ts::archiveUrlForBackend': {
-    exempt:
-      'presigns the person’s own staged .pst for the filing job to hand the backend, whose range reader opens it for libpff: a machine reading an upload in flight, not a document’s bytes. Nobody downloads it; the mails it files are documents, logged when a person opens them.',
   },
   'lib/inbound-mail/staging.ts::readStagedObject': {
     exempt:
       'reads a held mail’s staged objects (its raw message, `read.json`, an attachment) and a filed message’s original (ADR-0137): never a document. A person receives such bytes only through the held-attachment and the two original routes, each audited in its own trail (`inbound_mail.part_read`, `inbound_mail.original_read`, `mail_thread.original_read`), scanned before they leave; filed, an attachment is a document, logged when a person opens it.',
   },
-  'lib/inbound-mail/staging.ts::streamStagedObject': {
-    exempt: 'streams a staged mail object to the malware scanner, a machine (ADR-0157). Nobody receives the bytes.',
-  },
-  'lib/inbound-mail/staging.ts::stagedObjectUrlForBackend': {
-    exempt: 'presigns the staged raw message for the Python mail reader, a machine (`POST /v1/mail/read`). Nobody downloads it.',
+  'lib/inbound-mail/staging.ts::readStagedObjectIfHeld': {
+    exempt:
+      'reads a held mail’s attachment or its `read.json` for the filing job, which files the attachment as a document through the shelf’s upload; a file that is gone reads as nothing. Nobody receives the bytes.',
   },
   'lib/annotation-photos/service.ts::photoBytesResponse': {
     exempt:
@@ -77,15 +77,11 @@ export const OBJECT_READERS: Record<string, Disposition> = {
     exempt:
       'a screenshot the member put into their own feedback, handed to them, their office admin or platform staff; it is no project document, so the document access log has no row to record it against.',
   },
-  'lib/documents/zip-archive/storage.ts::zipEntryOf': { logged: ['download'] },
-  'lib/documents/zip-archive/storage.ts::zipDownloadUrl': {
+  'lib/documents/zip-archive/service.ts::zipEntryOf': { logged: ['download'] },
+  'lib/documents/zip-archive/service.ts::streamZipDownload': {
     servesPerson: true,
     exempt:
-      'presigns the ZIP the person asked for, an archive the zip job wrote; the job read each document in it through zipEntryOf, which asked getAccessibleDocument and recorded it as a download.',
-  },
-  'lib/s3.ts::presignForBackend': {
-    exempt:
-      'signs, against the in-network endpoint, the command its caller built for the backend, a machine. A caller that reads builds the GetObjectCommand itself and is classified here in its own right.',
+      'streams the ZIP the person asked for, which the file service packs; each document in it was released by zipEntryOf, which asked getAccessibleDocument and recorded it as a download before the file service was asked.',
   },
 }
 
@@ -427,6 +423,11 @@ function unitsOf(source: ts.SourceFile, statement: ts.Statement): Unit[] {
   return [{ name: `(top level, line ${line})`, node: statement }]
 }
 
+const FILE_SERVICE_READS = new Set([
+  ...['bytes', 'link', 'thumbnail', 'picture', 'zip'].map((call) => `lib/files/client.ts::files.${call}`),
+  'lib/files/blobs.ts::readBlob',
+])
+
 export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
   const rel = source.fileName
   const locals = declaredNames(source)
@@ -440,6 +441,7 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
     if (thisPrefix && expression.expression.kind === ts.SyntaxKind.ThisKeyword) return `${rel}::${thisPrefix}${expression.name.text}`
     const owner = ts.isIdentifier(expression.expression) ? imports.get(expression.expression.text) : undefined
     if (owner?.startsWith('ns:')) return declarationOf(owner.slice(3), expression.name.text)
+    if (owner && !locals.has(expression.expression.getText())) return `${owner}.${expression.name.text}`
     return `?.${expression.name.text}`
   }
   const found: TopLevelFunction[] = []
@@ -458,16 +460,15 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
     const ordered: Array<ResolvedCall & { end: number }> = []
     const visit = (node: ts.Node, conditional: boolean): void => {
       if (ts.isIdentifier(node)) fn.identifiers.add(node.text)
-      if (ts.isNewExpression(node) && node.expression.getText() === 'GetObjectCommand') fn.buildsObjectRead = true
       if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
         const target = resolve(node.expression, thisPrefix)
         const optional = ts.isCallExpression(node) && node.questionDotToken !== undefined
         const discarded = ts.isCallExpression(node) && resultDiscarded(node, unit.node)
         if (target) ordered.push({ end: node.getEnd(), target, conditional: conditional || optional, discarded })
+        if (target && FILE_SERVICE_READS.has(target)) fn.buildsObjectRead = true
       }
       if (ts.isCallExpression(node)) {
         const callee = node.expression.getText()
-        if (callee === 'getSignedUrl') fn.buildsObjectRead = true
         if (callee === 'recordDocumentAccess') {
           fn.callsRecord = true
           const kind = node.arguments[2]
@@ -487,12 +488,13 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
 }
 
 const ACCESS_CHECK = 'lib/documents/access.ts::getAccessibleDocument'
-const BYTE_STEPS = new Set(['GetObjectCommand', 'getSignedUrl', 'lib/download-log/service.ts::recordDocumentAccess'])
+const BYTE_STEPS = new Set(['lib/download-log/service.ts::recordDocumentAccess', ...FILE_SERVICE_READS])
 
 export function accessCheckedFirst(functions: readonly TopLevelFunction[]): Set<string> {
-  const keys = functions.map((fn) => fn.key)
-  const shared = keys.filter((key, index) => keys.indexOf(key) !== index)
-  if (shared.length > 0) throw new Error(`Two units share a key, so a check in one would cover the other: ${[...new Set(shared)].join(', ')}`)
+  const keys = new Set<string>()
+  const shared = new Set<string>()
+  for (const { key } of functions) (keys.has(key) ? shared : keys).add(key)
+  if (shared.size > 0) throw new Error(`Two units share a key, so a check in one would cover the other: ${[...shared].join(', ')}`)
   const reads = new Set(functions.filter((fn) => fn.buildsObjectRead || fn.callsRecord).map((fn) => fn.key))
   for (let grew = true; grew; ) {
     grew = false

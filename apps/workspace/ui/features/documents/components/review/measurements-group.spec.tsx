@@ -52,7 +52,7 @@ describe('a kept measurement is a fact on the sheet, not an open item', () => {
     await userEvent.click(within(await screen.findByTestId('review-measurements')).getByTestId('review-row'))
     const card = await screen.findByTestId('review-thread')
     expect(card).toHaveTextContent('Measurement')
-    expect(within(card).queryByTestId('thread-assignee')).toBeNull()
+    expect(within(card).queryByTestId('thread-hand-on')).toBeNull()
     expect(within(card).queryByTestId('thread-due')).toBeNull()
     expect(within(card).queryByTestId('thread-resolve')).toBeNull()
     expect(within(card).getByTestId('thread-reply')).toBeInTheDocument()

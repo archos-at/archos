@@ -70,12 +70,12 @@ def test_a_trigger_carries_its_traceparent_and_no_payload_on_its_span(exporter):
         return "ref"
 
     payload = json.dumps({"file_ref": "https://s3.example/Bauantrag.pdf", "text": SECRETS[2]})
-    with orchestrator_tracing.linked_metadata("ingest-trigger", {"job_id": "job-1"}) as metadata:
+    with orchestrator_tracing.linked_metadata("folder-cards-trigger", {"job_id": "job-1"}) as metadata:
         options = TriggerWorkflowOptions(additional_metadata=metadata)
-        instrumentor._wrap_run_workflow(run_workflow, None, ("test_ingest-document", payload, options), {})
+        instrumentor._wrap_run_workflow(run_workflow, None, ("test_folder-cards-build", payload, options), {})
 
     spans = {span.name: span for span in _spans(exporter)}
-    trigger, run = spans["ingest-trigger"], spans["hatchet.run_workflow"]
+    trigger, run = spans["folder-cards-trigger"], spans["hatchet.run_workflow"]
     assert run.context.trace_id == trigger.context.trace_id
     assert run.parent.span_id == trigger.context.span_id
     carried = sent["options"].additional_metadata["traceparent"]
@@ -90,18 +90,18 @@ async def test_a_step_run_continues_the_trigger_trace_and_names_no_document(expo
     monkeypatch.setenv("POSTHOG_APP_HOST", "app.example.test")
     orchestrator_tracing.instrument(_config())
     instrumentor: HatchetInstrumentor = orchestrator_tracing._instrumentor
-    with orchestrator_tracing.linked_metadata("ingest-trigger", {"job_id": "job-1"}) as metadata:
+    with orchestrator_tracing.linked_metadata("folder-cards-trigger", {"job_id": "job-1"}) as metadata:
         pass
     action = Action(
         worker_id="w",
         tenant_id="t",
         workflow_run_id="run-1",
         job_id="j",
-        job_name="ingest-document",
+        job_name="folder-cards-build",
         job_run_id="jr",
         step_id="s",
         step_run_id="sr",
-        action_id="test_ingest-document:index",
+        action_id="test_folder-cards-build:index",
         action_type=ActionType.START_STEP_RUN,
         retry_count=0,
         action_payload=ActionPayload(input={"job_id": "job-1", "payload": SECRETS[2] + " Bauantrag.pdf"}),
@@ -116,7 +116,7 @@ async def test_a_step_run_continues_the_trigger_trace_and_names_no_document(expo
     await instrumentor._wrap_handle_start_step_run(start_step_run, None, (action,), {})
 
     spans = {span.name: span for span in _spans(exporter)}
-    trigger, step, file = spans["ingest-trigger"], spans["hatchet.start_step_run"], spans["ingest-file"]
+    trigger, step, file = spans["folder-cards-trigger"], spans["hatchet.start_step_run"], spans["ingest-file"]
     assert step.context.trace_id == trigger.context.trace_id == file.context.trace_id
     assert step.parent.span_id == trigger.context.span_id
     assert step.attributes["langfuse.environment"] == "production"

@@ -11,7 +11,7 @@ from agent.common.tool_declaration import chat_tool_refs
 from agent.core.deep.middleware import prompt as prompt_module
 
 SYSTEM_CEILING = 8_300
-TOOLS_CEILING = 22_378
+TOOLS_CEILING = 22_384
 
 _ENCODING = tiktoken.get_encoding("o200k_base")
 

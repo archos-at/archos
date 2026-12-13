@@ -3,6 +3,7 @@
 import { notFound } from 'next/navigation'
 import { DictationControl, DictationStrip, type DictationState } from '@/features/dictation'
 import { InputArea } from '@/features/layout/components'
+import { CHAT_COLUMN } from '@/components/ui/thread-column'
 import { useLocale } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
@@ -75,7 +76,7 @@ export default function DictationPreviewPage() {
             />
           </div>
 
-          <div>
+          <div className={CHAT_COLUMN}>
             <div className="mb-2 font-mono text-xs text-muted-foreground">↓ in the real composer</div>
             <InputArea isAuthenticated connectionMode="sse" />
           </div>

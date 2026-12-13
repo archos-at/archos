@@ -126,7 +126,7 @@ const OVERVIEW_DATA = {
       filename: 'Einreichplan_GR_EG.pdf',
       fileSize: 2_100_000,
       contentType: 'application/pdf',
-      status: 'ready',
+      status: 'completed',
       createdAt: new Date('2026-10-08T14:00:00Z'),
     },
     {
@@ -134,7 +134,7 @@ const OVERVIEW_DATA = {
       filename: 'Bebauungsplan_7B.pdf',
       fileSize: 890_000,
       contentType: 'application/pdf',
-      status: 'ready',
+      status: 'completed',
       createdAt: new Date('2026-10-07T12:00:00Z'),
     },
     {
@@ -142,7 +142,7 @@ const OVERVIEW_DATA = {
       filename: 'Statik_Vorbemessung.xlsx',
       fileSize: 120_000,
       contentType: 'application/vnd.ms-excel',
-      status: 'ready',
+      status: 'completed',
       createdAt: new Date('2026-10-03T09:00:00Z'),
     },
   ],

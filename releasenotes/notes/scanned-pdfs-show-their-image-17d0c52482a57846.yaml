@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    A scanned or faxed PDF, such as a black-and-white scan of a Bescheid, now shows the image on its pages instead of an empty page.

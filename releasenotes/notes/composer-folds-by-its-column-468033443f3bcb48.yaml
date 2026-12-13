@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-11
+fixes:
+  - >
+    In a narrow chat column, such as beside a document on a tablet, the composer's controls now fold as they do on a phone, so they take fewer rows.
+    A dictation there no longer widens the row of controls.

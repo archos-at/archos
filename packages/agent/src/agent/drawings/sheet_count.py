@@ -65,6 +65,7 @@ class Count:
     not_looked_at: int = 0
     left_out: int = 0
     on_sheet: tuple[Suggestion, ...] = ()
+    samples: int = 0
 
     @property
     def with_example(self) -> int:
@@ -151,8 +152,9 @@ def _counted(
     chosen = [group for group, said in zip(found, verdicts, strict=False) if said == "sure"]
     chosen = chosen if picked else [symbol_groups.drawn_like(sheet, home, exemplar)] if home and exemplar else []
     unseen = [group for group, said in zip(found, verdicts, strict=False) if said == "check"]
-    sure = _one_per_place(_inside(chosen, area, exemplar))
-    sure = [box for box in sure if box not in sheet_kinds.samples(sheet, sure, asked.deadline)]
+    placed = _one_per_place(_inside(chosen, area, exemplar))
+    samples = sheet_kinds.samples(sheet, placed, asked.deadline)
+    sure = [box for box in placed if box not in samples]
     unsure = _inside(unseen, area, exemplar)
     unanswered = _inside(
         [group for group, shares in zip(found, picked or (), strict=False) if shares is None], area, exemplar
@@ -173,6 +175,7 @@ def _counted(
         len(unanswered),
         places.left_out,
         _on_sheet(sheet, found, picked, kinds),
+        len(placed) - len(sure),
     )
 
 
@@ -380,8 +383,25 @@ def render_count(found: Count | NoNumber) -> str:
         *(f"  to check {number}: {_box(box)}" for number, box in enumerate(found.unsure, start=1)),
         f"  pointed at: {_box(found.example)}" if found.example else "",
         *_short_lines(found),
+        _misses(found),
     ]
     return "\n".join(line for line in lines if line)
+
+
+def _misses(found: Count) -> str:
+    drawn = (
+        "a symbol drawn at another size or turned, which may be sorted with another kind"
+        if found.read
+        else "every symbol not drawn exactly like the one pointed at"
+    )
+    parts = [
+        f"{found.samples} legend sample(s), left out" if found.samples else "",
+        drawn,
+        "symbols lying on top of each other, counted once",
+        f"{found.left_out} symbol(s) not looked at" if found.left_out else "",
+    ]
+    listed = "; ".join(part for part in parts if part)
+    return f"What this count can miss, to say with the number: {listed}."
 
 
 def _box(box: tuple[float, float, float, float]) -> str:

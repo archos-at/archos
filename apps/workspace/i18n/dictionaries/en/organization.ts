@@ -303,7 +303,7 @@ export const organization = {
       'What {productName} should keep in mind for your organization. Sent with every request.',
     label: 'Standing instructions',
     placeholder:
-      'e.g. Lead with the verdict, then the reasoning. Assume Vienna when no Bundesland is named. Always append a list of deficiencies to a review.',
+      'e.g. Lead with the verdict, then the reasoning. Assume Vienna when no federal state is named. Always append a list of deficiencies to a review.',
     hint: 'Standing preferences on form, focus and workflow. They never override {productName}’s own rules and never supply a normative value — an OIB requirement comes from the guideline, never from this box.',
     remaining: '{used} of {max} characters',
     overCap: '{over} characters over. Shorten the text before saving.',
@@ -749,7 +749,7 @@ export const organization = {
     line: {
       filing: '{docType} are usually filed under {path}.',
       folder: 'Most projects keep the folder {path}.',
-      documentNumber: 'Plannummern are usually shaped {shape} (A = letters, 0 = a digit).',
+      documentNumber: 'Drawing numbers are usually shaped {shape} (A = letters, 0 = a digit).',
       fileDate: 'File names usually write a date as {format}.',
       revisionStyle: {
         letter: 'The Index is usually a letter (A, B, C).',

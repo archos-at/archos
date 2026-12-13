@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from agent_testing import plan_checks
+from agent_testing import drawing_sheets
 from agent_testing.sheets import sheet_of
 from knowledge_layer_testing.sheet_fixtures import SheetPage
 
@@ -16,11 +16,11 @@ from agent.knowledge.revision_geometry import read_page
 
 @pytest.fixture(scope="module")
 def sheets(tmp_path_factory) -> dict[str, bytes]:
-    folder = tmp_path_factory.mktemp("plan_checks")
+    folder = tmp_path_factory.mktemp("drawing_sheets")
     return {
-        "B": plan_checks.floor_plan(folder, "B"),
-        "C": plan_checks.floor_plan(folder, "C"),
-        "TWP": plan_checks.engineer_plan(folder),
+        "B": drawing_sheets.floor_plan(folder, "B"),
+        "C": drawing_sheets.floor_plan(folder, "C"),
+        "TWP": drawing_sheets.engineer_plan(folder),
     }
 
 

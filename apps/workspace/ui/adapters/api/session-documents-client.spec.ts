@@ -27,7 +27,7 @@ describe('session documents client', () => {
     ['processing', 'ingesting'],
     ['uploading', 'ingesting'],
     ['completed', 'success'],
-    ['uploaded', 'stored'],
+    ['uploaded', 'ingesting'],
     ['stored', 'stored'],
     ['cancelled', 'stored'],
     ['quarantined', 'held'],

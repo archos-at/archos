@@ -28,11 +28,31 @@ export function usePreviewChannel(
   handlers: PreviewHandlers
 ) {
   const storeFileId = useFilePreviewStore((state) => state.file?.id ?? null)
+  const storeParked = useFilePreviewStore(
+    (state) => state.file !== null && !state.handoff && (state.hidden || state.mode !== 'modal')
+  )
   const [dialogHeld, setDialogHeld] = useState<FileItem | null>(null)
   const viaStore = shelf.preview.kind === 'store'
   const dialogFile = viaStore ? null : dialogHeld
-  const openId = viaStore ? storeFileId : (dialogFile?.id ?? null)
+  const parkedId = viaStore && storeParked ? storeFileId : null
+  const openId = viaStore ? (storeParked ? null : storeFileId) : (dialogFile?.id ?? null)
   const projectName = shelf.preview.kind === 'store' ? shelf.preview.projectName : undefined
+
+  const context = useCallback(
+    (): FilePreviewContext => ({
+      projectId: shelf.projectId ?? undefined,
+      projectName,
+      scope: shelf.documentScope,
+      shelf: shelf.source === 'project' ? 'project' : shelf.source === 'office' ? 'office_shelf' : null,
+      canManage: shelf.canManage,
+      canCollaborate: shelf.canCollaborate,
+      showModels: shelf.showModels,
+      lifecyclePermissions: shelf.lifecyclePermissions,
+      viewerUserId: shelf.currentUserId,
+      ...handlers,
+    }),
+    [shelf, projectName, handlers]
+  )
 
   const open = useCallback(
     (file: FileItem) => {
@@ -40,24 +60,28 @@ export function usePreviewChannel(
         setDialogHeld(file)
         return
       }
-      useFilePreviewStore.getState().open(file, 'modal', {
-        projectId: shelf.projectId ?? undefined,
-        projectName,
-        scope: shelf.documentScope,
-        canCollaborate: shelf.canCollaborate,
-        showModels: shelf.showModels,
-        lifecyclePermissions: shelf.lifecyclePermissions,
-        viewerUserId: shelf.currentUserId,
-        ...handlers,
-      })
+      useFilePreviewStore.getState().reveal(file, context())
     },
-    [viaStore, shelf, projectName, handlers]
+    [viaStore, context]
   )
+
+  const show = useCallback(() => {
+    const held = useFilePreviewStore.getState().file
+    if (viaStore && held) useFilePreviewStore.getState().reveal(held, context())
+  }, [viaStore, context])
 
   const close = useCallback(() => {
     if (viaStore) useFilePreviewStore.getState().close()
     else setDialogHeld(null)
   }, [viaStore])
+
+  const drop = useCallback(
+    (fileId: string) => {
+      if (viaStore) useFilePreviewStore.getState().drop(fileId)
+      else setDialogHeld((held) => (held?.id === fileId ? null : held))
+    },
+    [viaStore]
+  )
 
   useEffect(() => {
     if (viaStore) return
@@ -86,18 +110,22 @@ export function usePreviewChannel(
     if (patch) store.patchFile(patch)
   }, [viaStore, files])
 
-  return { openId, open, close, dialogFile, patchHeld }
+  return { openId, parkedId, open, show, close, drop, dialogFile, patchHeld }
 }
 
 export function useDocParamSync({
   openId,
+  parkedId,
   files,
   onUrlOpen,
+  onUrlShow,
   onUrlClose,
 }: {
   openId: string | null
+  parkedId: string | null
   files: readonly FileItem[]
   onUrlOpen: (id: string) => void
+  onUrlShow: () => void
   onUrlClose: () => void
 }): void {
   const router = useRouter()
@@ -106,6 +134,14 @@ export function useDocParamSync({
   const docParam = searchParams?.get('doc')
   const previousDocRef = useRef<string | null>(null)
   const previousOpenRef = useRef<string | null>(null)
+
+  useEffect(
+    () => () => {
+      previousDocRef.current = null
+      previousOpenRef.current = null
+    },
+    []
+  )
 
   useEffect(() => {
     const wanted = docParam ?? null
@@ -147,8 +183,13 @@ export function useDocParamSync({
       onUrlClose()
       return
     }
+    if (wanted === parkedId) {
+      previousDocRef.current = wanted
+      onUrlShow()
+      return
+    }
     if (!files.some((file) => file.id === wanted)) return
     previousDocRef.current = wanted
     onUrlOpen(wanted)
-  }, [docParam, openId, files, onUrlOpen, onUrlClose, pathname, router, searchParams])
+  }, [docParam, openId, parkedId, files, onUrlOpen, onUrlShow, onUrlClose, pathname, router, searchParams])
 }

@@ -32,7 +32,7 @@ const thumbBase = cn(
   FOCUS_RING
 )
 
-const thumbSelected = 'bg-foreground text-background hover:bg-foreground hover:text-background'
+const thumbSelected = 'bg-selected text-foreground hover:bg-selected hover:text-foreground'
 
 type SetFeedback = (next: AnswerFeedbackState | null) => void
 type Verdict = AnswerFeedbackState['verdict'] | null

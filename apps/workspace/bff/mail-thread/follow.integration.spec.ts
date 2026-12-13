@@ -37,6 +37,7 @@
 import { createHash } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { fileIdOf } from '@/lib/inbound-mail/__fixtures__/file-ids'
 
 
 const store = vi.hoisted(() => ({
@@ -46,20 +47,19 @@ const store = vi.hoisted(() => ({
 
 vi.mock('@/lib/inbound-mail/staging', () => ({
   RAW_MESSAGE_CONTENT_TYPE: 'message/rfc822',
-  readStagedObject: vi.fn(async (_bucket: string, key: string) => {
-    const bytes = store.objects.get(key)
-    if (!bytes) throw new Error(`no object ${key}`)
+  readStagedObject: vi.fn(async (_organizationId: string, fileId: string) => {
+    const bytes = store.objects.get(fileId)
+    if (!bytes) throw new Error(`no file ${fileId}`)
     return bytes
   }),
-  readStagedObjectIfHeld: vi.fn(async (_bucket: string, key: string) => store.objects.get(key) ?? null),
-  putStagedObject: vi.fn(async (_bucket: string, key: string, body: Uint8Array) => {
-    store.objects.set(key, body)
+  readStagedObjectIfHeld: vi.fn(async (_organizationId: string, fileId: string) => store.objects.get(fileId) ?? null),
+  putStagedObject: vi.fn(async (staged: { fileId: string }, body: Uint8Array) => {
+    store.objects.set(staged.fileId, body)
   }),
-  eraseStagedObjects: vi.fn(async (_bucket: string, keys: readonly string[]) => {
-    for (const key of keys) store.objects.delete(key)
+  eraseStagedObjects: vi.fn(async (_organizationId: string, fileIds: readonly string[]) => {
+    for (const fileId of fileIds) store.objects.delete(fileId)
     return []
   }),
-  stagedObjectUrlForBackend: vi.fn(async (_bucket: string, key: string) => `http://store.test/${key}`),
 }))
 vi.mock('@/lib/malware-scan/client', () => ({
   scanForMalware: vi.fn(async () => ({
@@ -140,7 +140,7 @@ vi.mock('@/lib/inbound-mail/quiet-batch', () => ({
   sealQuietBatch: vi.fn(async () => undefined),
 }))
 vi.mock('@/lib/inbox/service', () => ({ resolveInboxItemsAnchoredOn: vi.fn(async () => undefined) }))
-vi.mock('@/lib/documents/document-dispatch', () => ({ uploadDocument: vi.fn() }))
+vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn() }))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now().toString(36)
@@ -198,13 +198,13 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
       VALUES (${ORG}, ${projectId}::uuid, ${address.token}, ${address.slug}, ${MEMBER_ID}) RETURNING id`)
     const markdown = '# Einreichplan\n'
     const { id: documentId } = await one<{ id: string }>(sql`
-      INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, content_hash, screened_hash)
-      VALUES (${ORG}, ${MEMBER_ID}, 'Einreichplan.md', ${`k/${STAMP}/${seed}/thread`}, ${`coll_follow_${STAMP}_${seed}`}, 'completed', 'project', ${projectId}::uuid,
+      INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, content_hash, screened_hash)
+      VALUES (${ORG}, ${MEMBER_ID}, 'Einreichplan.md', gen_random_uuid(), ${`coll_follow_${STAMP}_${seed}`}, 'completed', 'project', ${projectId}::uuid,
               ${createHash('sha256').update(markdown).digest('hex')}, ${createHash('sha256').update(markdown).digest('hex')})
       RETURNING id`)
     const version = await one<{ id: string }>(sql`
-      INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-      VALUES (${ORG}, ${documentId}::uuid, ${projectId}::uuid, 1, 'superseded', ${`k/${STAMP}/${seed}/thread/v1`}, ${MEMBER_ID}, ${MEMBER_ID}, now()) RETURNING id`)
+      INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+      VALUES (${ORG}, ${documentId}::uuid, ${projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${MEMBER_ID}, ${MEMBER_ID}, now()) RETURNING id`)
     const { id: threadId } = await one<{ id: string }>(sql`
       INSERT INTO mail_threads (organization_id, project_id, document_id, base_subject, participant_domains, locale, created_by, entry_count, rendered_bytes, last_entry_at)
       VALUES (${ORG}, ${projectId}::uuid, ${documentId}::uuid, 'einreichplan', '{buero-muster.at}', 'de', ${MEMBER_ID}, 1, ${markdown.length}, now() - interval '2 days')
@@ -234,14 +234,16 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
     return { projectId, addressId, threadId, documentId, ...address }
   }
 
+  const readFileOf = (mailId: string) => fileIdOf(`${mailId}/read`)
+
   async function waitingMail(projectId: string, addressId: string, receivedAt: Date, trust = 'external_verified'): Promise<{ mailId: string; textPart: string }> {
     const mailId = crypto.randomUUID()
     await rows(sql`
-      INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, raw_size_bytes, staging_bucket,
-        read_storage_key, raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject,
+      INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, raw_size_bytes,
+        read_file_id, raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject,
         sender_trust, sender_class, sender_reason, signer_domain, message_id, participants, participant_domains, sent_at, received_at, expires_at)
-      VALUES (${mailId}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${mailId.replace(/-/g, '').padEnd(64, 'a')}, 2048, 'org-test-bucket',
-        ${`org/${ORG}/project/${projectId}/_inbound-mail/${mailId}/read.json`}, 'clean', now(), 'anna@buero-muster.at', 'Anna Muster', 'AW: Einreichplan', 'einreichplan',
+      VALUES (${mailId}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${mailId.replace(/-/g, '').padEnd(64, 'a')}, 2048,
+        ${readFileOf(mailId)}::uuid, 'clean', now(), 'anna@buero-muster.at', 'Anna Muster', 'AW: Einreichplan', 'einreichplan',
         ${trust}, 'external', ${trust === 'external_verified' ? 'dkim_pass' : 'dkim_none'}, 'buero-muster.at', ${`${mailId}@buero-muster.at`}, '[]'::jsonb, '{buero-muster.at}',
         ${receivedAt.toISOString()}::timestamptz, ${receivedAt.toISOString()}::timestamptz, now() + interval '30 days')`)
     const text = await one<{ id: string }>(sql`
@@ -302,9 +304,9 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
     expect(written.kind).toBe('written')
     expect(await rows(sql`UPDATE inbound_mail_parts SET state = 'filed', filed_at = now(), claim_expires_at = NULL WHERE id = ${left.textPart}::uuid RETURNING state`)).toEqual([{ state: 'filed' }])
     await rows(sql`
-      INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, scan_status, storage_key)
+      INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, scan_status, file_id)
       VALUES (${ORG}, ${projectId}::uuid, ${left.mailId}::uuid, 1, 'attachment', 'Foto.jpg', 'image/jpeg', 12, ${'b'.repeat(64)}, 'pending',
-              ${`org/${ORG}/project/${projectId}/_inbound-mail/${left.mailId}/1`})`)
+              gen_random_uuid())`)
     await inThread(new Date(now - 3 * DAY))
     await waitingMail(projectId, addressId, new Date(now - DAY / 2))
 
@@ -495,9 +497,9 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
     const attached = async () => {
       const mail = await waitingMail(projectId, addressId, received)
       const parts = await rows<{ id: string }>(sql`
-        INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, storage_key, scan_status, scanned_at)
+        INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, file_id, scan_status, scanned_at)
         SELECT ${ORG}, ${projectId}::uuid, ${mail.mailId}::uuid, n, 'attachment', 'S-' || n || '.pdf', 'application/pdf', 10, ${'b'.repeat(64)},
-               ${`org/${ORG}/project/${projectId}/_inbound-mail/${mail.mailId}/`} || n, 'clean', now()
+               gen_random_uuid(), 'clean', now()
         FROM generate_series(1, 2) AS n RETURNING id`)
       return { mail, parts: parts.map((part) => part.id) }
     }
@@ -648,8 +650,9 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
         unreadableReasons: [],
         unreadable: false,
       })
-      const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+      const { uploadDocument } = await import('@/lib/documents/shelf-upload')
       vi.mocked(uploadDocument).mockImplementation(async (asWho, input) => {
+        if (!(input.file instanceof File)) throw new Error('an attachment is uploaded as bytes, not as a stored file')
         const bytes = new Uint8Array(await input.file.arrayBuffer())
         const hash = createHash('sha256').update(bytes).digest('hex')
         let [existing] = Array.from(
@@ -659,20 +662,20 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
           if (!input.folderId) throw new Error('the follow half files an attachment only into an existing folder')
           ;[existing] = Array.from(
             await db.execute(sql`
-              INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-              SELECT ${asWho.organizationId}, ${asWho.userId}, ${input.file.name}, ${`k/${STAMP}/a/${hash}`}, collection_name, 'completed', 'project',
+              INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+              SELECT ${asWho.organizationId}, ${asWho.userId}, ${input.file.name}, gen_random_uuid(), collection_name, 'completed', 'project',
                      ${input.projectId}::uuid, ${input.folderId}::uuid
               FROM projects WHERE id = ${input.projectId}::uuid RETURNING id`),
           ) as Array<{ id: string }>
           await db.execute(sql`
-            INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-            VALUES (${asWho.organizationId}, ${existing!.id}::uuid, ${input.projectId}::uuid, 0, 'superseded', ${`k/${STAMP}/a/${hash}/v0`}, ${asWho.userId}, ${asWho.userId}, now())`)
+            INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+            VALUES (${asWho.organizationId}, ${existing!.id}::uuid, ${input.projectId}::uuid, 0, 'superseded', gen_random_uuid(), ${asWho.userId}, ${asWho.userId}, now())`)
         }
         await db.execute(sql`UPDATE documents SET content_hash = ${hash}, screened_hash = ${hash} WHERE id = ${existing.id}::uuid`)
         await db.execute(sql`
-          INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
+          INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
           SELECT ${asWho.organizationId}, ${existing.id}::uuid, ${input.projectId}::uuid, max(version_number) + 1, 'superseded',
-                 ${`k/${STAMP}/v/${hash}`}, ${asWho.userId}, ${asWho.userId}, now()
+                 gen_random_uuid(), ${asWho.userId}, ${asWho.userId}, now()
           FROM document_versions WHERE document_id = ${existing.id}::uuid`)
         return { documentId: existing.id, jobId: 'job', status: 'pending', filename: input.file.name }
       })
@@ -719,12 +722,12 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
         { headerList },
       )
       const mailId = crypto.randomUUID()
-      const rawKey = `org/${ORG}/project/${project.projectId}/_inbound-mail/${mailId}/raw.eml`
-      store.objects.set(rawKey, hostile.bytes(raw))
+      const rawFile = crypto.randomUUID()
+      store.objects.set(rawFile, hostile.bytes(raw))
       await rows(sql`
-        INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, envelope_from, raw_size_bytes, staging_bucket, raw_storage_key, expires_at)
+        INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, envelope_from, raw_size_bytes, raw_file_id, expires_at)
         VALUES (${mailId}::uuid, ${ORG}, ${project.projectId}::uuid, ${project.addressId}::uuid, 'received', ${createHash('sha256').update(mailId).digest('hex')},
-                ${MEMBER_EMAIL}, ${raw.length}, 'org-test-bucket', ${rawKey}, now() + interval '30 days')`)
+                ${MEMBER_EMAIL}, ${raw.length}, ${rawFile}::uuid, now() + interval '30 days')`)
       const { runInboundMailReceive } = await import('@/lib/inbound-mail/receive-job')
       await inTenant(() => runInboundMailReceive(ORG, { mailId, projectId: project.projectId }, { last: false }))
       return mailId
@@ -739,7 +742,7 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
     const SIGNED = 'from:to:subject:date:message-id:in-reply-to:references:mime-version:content-type'
 
     it('a reply with signed References becomes exactly one Fassung, filed as the follower; its attachment waits', async () => {
-      const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+      const { uploadDocument } = await import('@/lib/documents/shelf-upload')
       vi.mocked(uploadDocument).mockClear()
       const mailId = await receive('signed', {}, SIGNED)
       expect(await one(sql`SELECT status, sender_trust FROM inbound_mails WHERE id = ${mailId}::uuid`)).toEqual({
@@ -782,7 +785,7 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
     })
 
     it('a reply’s clean attachment the suggestion places in an existing folder is filed with its text, as the follower (migration 0252)', async () => {
-      const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+      const { uploadDocument } = await import('@/lib/documents/shelf-upload')
       vi.mocked(uploadDocument).mockClear()
       const folder = await one<{ id: string }>(sql`
         INSERT INTO project_folders (organization_id, project_id, name, path) VALUES (${ORG}, ${project.projectId}::uuid, 'Tragwerk', 'Tragwerk') RETURNING id`)
@@ -827,7 +830,7 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
       const received = new Date(Date.now() - 60_000)
       const mail = await waitingMail(fresh.projectId, fresh.addressId, received)
       store.objects.set(
-        `org/${ORG}/project/${fresh.projectId}/_inbound-mail/${mail.mailId}/read.json`,
+        readFileOf(mail.mailId),
         new TextEncoder().encode(JSON.stringify({
           readerVersion: 1, bodySource: 'plain', ownText: 'Passt.', ownTextTruncated: false, split: true, signatureRemoved: false,
           quoted: [], quotedTruncated: false, calendar: [], calendarTruncated: false, encrypted: false, unreadableReasons: [], unreadable: false,

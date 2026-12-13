@@ -3,8 +3,6 @@ import { and, eq, isNull, like, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documents } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
-import { getBackendUrl } from '@/lib/backend-proxy'
-import { listProjectDocumentCollections } from '@/lib/authz/folder-access-repository'
 import {
   buildFolderPath,
   FOLDER_DESCRIPTION_MAX_LENGTH,
@@ -15,12 +13,10 @@ import {
 } from '@/lib/projects/folders'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireShelfRead, requireShelfWrite } from './shelf-authz'
-import { shelfCollectionName } from './shelf-collection'
+import { declareOrLeaveToReconcile, declareUnderFolders } from './declare-changed'
 import { publishShelfChanged } from './shelf-live'
 import { shelfDocumentWhere, shelfOwner, shelfFolderWhere, type OfficeShelf, type PersonalShelf, type DocumentShelf } from './shelf'
 import { escapeLikePattern } from '@/lib/text/like-pattern'
-
-const BACKEND_MIRROR_TIMEOUT_MS = 5_000
 
 type Db = ReturnType<typeof getDb>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -334,36 +330,6 @@ async function rewriteDescendantPaths(
     )
 }
 
-export async function mirrorShelfFolderPathRewrite(
-  shelf: DocumentShelf,
-  organizationId: string,
-  fromPath: string,
-  toPath: string,
-): Promise<void> {
-  if (fromPath === toPath) return
-  try {
-    const collectionName = await shelfCollectionName(shelf, organizationId)
-    if (!collectionName) return
-    const others =
-      shelf.kind === 'project'
-        ? await listProjectDocumentCollections(organizationId, shelf.projectId).catch(() => [])
-        : []
-    const collections = new Set([collectionName, ...others])
-    await Promise.all(
-      [...collections].map((collection) =>
-        fetch(`${getBackendUrl()}/v1/collections/${encodeURIComponent(collection)}/folder-paths`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from_path: fromPath, to_path: toPath || null }),
-          signal: AbortSignal.timeout(BACKEND_MIRROR_TIMEOUT_MS),
-        }).catch(() => undefined),
-      ),
-    )
-  } catch {
-    // ignore — see the note above; the folder rows are the durable truth.
-  }
-}
-
 function checkedDescription(raw: string | null | undefined): Outcome<{ value: string | null }> {
   const value = normalizeFolderDescription(raw)
   if (value && value.length > FOLDER_DESCRIPTION_MAX_LENGTH) {
@@ -451,7 +417,7 @@ export async function updateShelfFolder(
   }
   publishShelfChanged(organizationId, shelf, { folders: true })
 
-  await mirrorShelfFolderPathRewrite(shelf, organizationId, folder.path, path)
+  if (path !== folder.path) await declareUnderFolders(shelf, organizationId, [path], 'folder rename')
 
   return { ok: true, folder: toFolderRow(updated) }
 }
@@ -482,8 +448,10 @@ export async function deleteShelfFolder(
       .from(projectFolders)
       .where(and(eq(projectFolders.parentId, folder.id), shelfFolderWhere(shelf, organizationId)))
 
+    const childPaths: string[] = []
     for (const child of children) {
       const childPath = buildFolderPath(parentPath, child.name)
+      childPaths.push(childPath)
       await tx
         .update(projectFolders)
         .set({ parentId: folder.parentId, path: childPath, updatedAt: new Date() })
@@ -493,11 +461,12 @@ export async function deleteShelfFolder(
 
     await tx.delete(projectFolders).where(folderOnShelf(shelf, organizationId, folder.id))
 
-    return { documentsMoved: moved.length, foldersMoved: children.length }
+    return { documents: moved.map((row) => row.id), childPaths }
   })
   publishShelfChanged(organizationId, shelf, { folders: true })
 
-  await mirrorShelfFolderPathRewrite(shelf, organizationId, folder.path, parentPath)
+  await declareOrLeaveToReconcile(organizationId, result.documents, 'folder removal')
+  await declareUnderFolders(shelf, organizationId, result.childPaths, 'folder removal')
 
-  return { ok: true, result }
+  return { ok: true, result: { documentsMoved: result.documents.length, foldersMoved: result.childPaths.length } }
 }

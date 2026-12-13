@@ -4,7 +4,6 @@ import { appReturnPath } from '@/lib/utils/same-origin-path'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import { openDocumentPeek, type DocumentPeekTarget } from './open-filed-document'
 import { documentFilesHref } from './document-question'
-import { isPlanCheckPath } from './peek-room'
 
 export const REVIEW_PARAM = 'review'
 export const MARK_PARAM = 'mark'
@@ -12,6 +11,8 @@ export const DOC_PARAM = 'doc'
 export const TOOL_PARAM = 'tool'
 export const BACK_PARAM = 'back'
 export const SPOT_PARAM = 'spot'
+/** The review opens with the change list: what the Fassung changed. An inbox row about a new Fassung links so. */
+export const CHANGES_PARAM = 'changes'
 
 /** A place on a sheet a link points at: "Copy link to this spot". */
 export interface ReviewSpot {
@@ -51,6 +52,7 @@ export interface ReviewParams {
   tool: ReviewLinkTool | null
   spot: ReviewSpot | null
   back: string | null
+  changes: boolean
 }
 
 export function readReviewParams(params: Pick<URLSearchParams, 'get'> | null | undefined): ReviewParams {
@@ -63,6 +65,7 @@ export function readReviewParams(params: Pick<URLSearchParams, 'get'> | null | u
     tool: open && isReviewLinkTool(tool) ? tool : null,
     spot: open ? parseSpot(params?.get(SPOT_PARAM)) : null,
     back: open ? appReturnPath(params?.get(BACK_PARAM)) : null,
+    changes: open && params?.get(CHANGES_PARAM) === '1',
   }
 }
 
@@ -72,6 +75,7 @@ export function clearReviewParams(params: URLSearchParams): URLSearchParams {
   params.delete(TOOL_PARAM)
   params.delete(SPOT_PARAM)
   params.delete(BACK_PARAM)
+  params.delete(CHANGES_PARAM)
   return params
 }
 
@@ -95,6 +99,7 @@ export function setReviewParams(
   else params.delete(TOOL_PARAM)
   if (target.spot) params.set(SPOT_PARAM, spotParam(target.spot))
   else params.delete(SPOT_PARAM)
+  params.delete(CHANGES_PARAM)
   return params
 }
 
@@ -141,8 +146,8 @@ export const isProjectChatPath = (pathname: string): boolean => /^\/app\/project
 
 export const isPersonalChatPath = (pathname: string): boolean => /^\/app\/personal\/chat\/?$/.test(pathname)
 
-const hostsDocumentBeside = (pathname: string): boolean =>
-  isProjectChatPath(pathname) || isPersonalChatPath(pathname) || isPlanCheckPath(pathname)
+export const hostsDocumentBeside = (pathname: string): boolean =>
+  isProjectChatPath(pathname) || isPersonalChatPath(pathname)
 
 export interface DocumentBesideOptions {
   projectId: string | null

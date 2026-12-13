@@ -23,12 +23,12 @@ vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
 }))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/base-knowledge/office/norm-intake', () => ({ uploadToOfficeShelf: vi.fn() }))
-vi.mock('@/lib/documents/document-dispatch', () => ({ uploadDocument: vi.fn() }))
+vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn() }))
 
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { isOfficeStandardsEnabled } from '@/lib/authz/feature-flags'
 import { uploadToOfficeShelf } from '@/lib/base-knowledge/office/norm-intake'
-import { uploadDocument } from '@/lib/documents/document-dispatch'
+import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { POST } from './route'
 
 const BATCH = '7d1f3c1e-0d3a-4d2e-9a53-6d1f9d6c2b11'
@@ -46,7 +46,7 @@ const post = (fileName: string, query: string, fields: Record<string, string> = 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(isOfficeStandardsEnabled).mockReturnValue(true)
-  const stored = { documentId: 'd1', jobId: null, status: 'uploaded' as const, filename: 'x.pdf' }
+  const stored = { documentId: 'd1', status: 'uploaded' as const, filename: 'x.pdf' }
   vi.mocked(uploadToOfficeShelf).mockResolvedValue(stored)
   vi.mocked(uploadDocument).mockResolvedValue(stored)
 })

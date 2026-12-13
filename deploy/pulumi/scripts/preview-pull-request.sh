@@ -35,6 +35,7 @@ set_if grid-oib:webImage "$(ref web)"
 set_if cmsImage "$(ref cms)"
 set_if grid-oib:codeRunnerImage "$(ref code-runner)"
 set_if grid-oib:browserRendererImage "$(ref browser-renderer)"
+set_if grid-oib:filesImage "$(ref files)"
 release="$(pulumi stack export | jq -r '[.deployment.resources[]?.outputs.spec.template.spec.containers[]?.env[]? | select(.name == "POSTHOG_RELEASE_ID") | .value] | first // empty')"
 set_if grid-oib:posthogReleaseId "$release"
 

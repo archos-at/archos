@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { executeRows } from '@/lib/db/execute-rows'
@@ -7,7 +7,6 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { DELETION_LIFECYCLE } from '@/lib/db/schema/deletion-queue'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
-import { statusesAccepting } from '@/lib/documents/reading-lifecycle'
 import { binShelfOf, shelfDocumentsOf, shelfFoldersOf, shelfOwnerUserId, shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 
@@ -173,60 +172,6 @@ export async function unbinFolders(
   return rows.map((row) => row.id)
 }
 
-export async function markDocumentsRestoring(
-  tx: DbExecutor,
-  shelf: DocumentShelf,
-  organizationId: string,
-  restoring: { folderIds: readonly string[]; jobId: string; at: Date }
-): Promise<number> {
-  if (restoring.folderIds.length === 0) return 0
-  const rows = await tx
-    .update(documents)
-    .set({
-      status: 'processing',
-      errorMessage: null,
-      metadata: sql`(coalesce(${documents.metadata}, '{}'::jsonb) - 'ingestJobId') || ${JSON.stringify({ bffJobId: restoring.jobId })}::text::jsonb`,
-      updatedAt: restoring.at,
-    })
-    .where(
-      and(
-        shelfDocumentsOf(shelf, organizationId),
-        inArray(documents.folderId, [...restoring.folderIds]),
-        inArray(documents.status, statusesAccepting('process')),
-        or(eq(documents.authoredBy, 'user'), isNotNull(documents.publishedVersionId))
-      )
-    )
-    .returning({ id: documents.id })
-  return rows.length
-}
-
-export async function listRestoringDocumentPage(
-  organizationId: string,
-  shelf: DocumentShelf,
-  jobId: string,
-  afterId: string | null,
-  limit: number
-): Promise<Document[]> {
-  const db = getDb()
-  return withTenant({ organizationId }, () =>
-    db
-      .select({ document: documents })
-      .from(documents)
-      .innerJoin(projectFolders, eq(projectFolders.id, documents.folderId))
-      .where(
-        and(
-          shelfDocumentsOf(shelf, organizationId),
-          eq(documents.status, 'processing'),
-          sql`${documents.metadata}->>'bffJobId' = ${jobId}`,
-          isNull(projectFolders.deletedAt),
-          ...(afterId ? [gt(documents.id, afterId)] : [])
-        )
-      )
-      .orderBy(asc(documents.id))
-      .limit(limit)
-  ).then((rows) => rows.map((row) => row.document))
-}
-
 export async function rehomeFolder(
   tx: DbExecutor,
   root: BinFolderRow,
@@ -274,7 +219,7 @@ export async function listDocumentsInFolders(
   }
 }
 
-export async function listDocumentPageInFolders(
+async function listDocumentPageInFolders(
   organizationId: string,
   shelf: DocumentShelf,
   folderIds: readonly string[],
@@ -296,16 +241,6 @@ export async function listDocumentPageInFolders(
       )
       .orderBy(asc(documents.id))
       .limit(limit)
-  )
-}
-
-export async function setDocumentCollection(organizationId: string, documentId: string, collectionName: string): Promise<void> {
-  const db = getDb()
-  await withTenant({ organizationId }, () =>
-    db
-      .update(documents)
-      .set({ collectionName, updatedAt: new Date() })
-      .where(and(eq(documents.id, documentId), eq(documents.organizationId, organizationId)))
   )
 }
 

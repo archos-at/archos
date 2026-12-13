@@ -1,0 +1,92 @@
+{
+ "pair": "r01-generator-index-b-to-c",
+ "project_id": "582dc6f9-2204-4d24-b5d3-025d627f1924",
+ "older_id": "a2cc123a-eb9c-4de0-923d-9e5656288493",
+ "newer_id": "bb76dab1-536a-40b8-aaf6-1850edcaf971",
+ "linked_at": "2026-12-10T12:01:55Z",
+ "compare": {
+  "1": {
+   "seconds": null,
+   "response": {
+    "regions": [
+     {
+      "page": 1,
+      "x": 0.2381,
+      "y": 0.47138,
+      "w": 0.08571,
+      "h": 0.10774,
+      "label": "\"1,20\" now \"2,30\", lines changed",
+      "triage": {
+       "kind": "dimension",
+       "sure": 0.888,
+       "matters": 0.437
+      }
+     },
+     {
+      "page": 1,
+      "x": 0.75238,
+      "y": 0.86195,
+      "w": 0.08571,
+      "h": 0.10774,
+      "label": "Title block changed: index B → C",
+      "triage": {
+       "kind": "sheet",
+       "sure": 1,
+       "matters": 0.05
+      }
+     }
+    ],
+    "moves": [
+     {
+      "page": 1,
+      "before": {
+       "x": 0.2619047961591908,
+       "y": 0.533670029405005,
+       "w": 0.020238097885028394,
+       "h": 0.02356902338066269
+      },
+      "after": {
+       "x": 0.28809527577510996,
+       "y": 0.533670029405005,
+       "w": 0.02023809788502834,
+       "h": 0.02356902338066269
+      }
+     }
+    ],
+    "method": "geometry",
+    "facts": {
+     "places": 2,
+     "anchors": 37
+    }
+   }
+  }
+ },
+ "notice_checked_at": "2026-12-10T12:12:15Z",
+ "annotations": [
+  {
+   "authorKind": "agent",
+   "kind": "change",
+   "status": "open",
+   "page": 1,
+   "x": 0.2381,
+   "y": 0.47138,
+   "w": 0.08571,
+   "h": 0.10774,
+   "title": "Um 1,1 m verschoben",
+   "change": {
+    "guard": "dimension"
+   },
+   "createdAt": "2026-12-10T12:04:20Z"
+  }
+ ],
+ "langfuse": [
+  {
+   "name": "decide.revision:triage",
+   "traceId": "f4ec7bcc46adcf28523c55c661496ac7",
+   "totalCost": 0.000117264,
+   "startTime": "2026-12-10T12:12"
+  }
+ ],
+ "langfuse_checked": true,
+ "langfuse_window": "2026-12-10T12:02:30Z/12:40:00Z: the four triage calls of these compares, no notice call"
+}

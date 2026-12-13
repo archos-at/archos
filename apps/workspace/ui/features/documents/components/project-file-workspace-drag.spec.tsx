@@ -44,8 +44,8 @@ vi.mock('@/hooks/use-is-mobile', async (importOriginal) => ({
 const media = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => media.phone }))
 
-vi.mock('@/features/bim/components/ifc-file-preview', () => ({
-  IfcFilePreview: () => <div data-testid="ifc-file-preview" />,
+vi.mock('@/features/bim/components/model-view', () => ({
+  ModelView: () => <div data-testid="model-view" />,
 }))
 
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
@@ -119,7 +119,7 @@ describe('ProjectFileWorkspace — dragging a file into a folder', () => {
               displayName: null,
               fileSize: 1024,
               contentType: 'application/pdf',
-              status: 'ready',
+              status: 'completed',
               folderId: null,
               createdAt: '2026-01-01T00:00:00Z',
               errorMessage: null,

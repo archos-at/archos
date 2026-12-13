@@ -46,6 +46,27 @@ def register(
         logger.warning("Failed to register metadata for %s: %s", filename, e)
 
 
+def adopt_document_id(store, collection: str, filename: str, document_id: str) -> bool:
+    from sqlalchemy import text
+
+    try:
+        with store._sync_engine.begin() as conn:
+            result = conn.execute(
+                # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
+                text(
+                    f"UPDATE {TABLE_NAME} SET document_id = :document_id "
+                    "WHERE collection = :collection AND filename = :filename AND document_id IS NULL "
+                    f"AND NOT EXISTS (SELECT 1 FROM {TABLE_NAME} AS keyed "
+                    "WHERE keyed.collection = :collection AND keyed.document_id = :document_id)"
+                ),
+                {"collection": collection, "filename": filename, "document_id": document_id},
+            )
+            return (result.rowcount or 0) > 0
+    except Exception as e:
+        logger.warning("Failed to adopt the document id for %s: %s", filename, e)
+        return False
+
+
 def _upsert_metadata(
     conn,
     collection: str,

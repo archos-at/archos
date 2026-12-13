@@ -18,7 +18,7 @@ const FILE: FileItem = {
   displayName: null,
   fileSize: 1_284_096,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-04-02T09:00:00.000Z',
   errorMessage: null,

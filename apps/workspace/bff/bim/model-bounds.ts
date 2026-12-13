@@ -13,28 +13,28 @@ const WRITE_BATCH = 2_000
 export interface ModelSourceRef {
   modelId: string
   organizationId: string
-  storageKey: string | null
-  storageBucket: string | null
+  fileId: string | null
 }
 
-async function boundsRead(modelId: string, organizationId: string): Promise<boolean> {
+async function boundsState(modelId: string, organizationId: string): Promise<{ boundsRead: boolean; sourceFileId: string | null }> {
   const rows = await withTenant({ organizationId }, () =>
     getDb()
-      .select({ boundsRead: bimModels.boundsRead })
+      .select({ boundsRead: bimModels.boundsRead, sourceFileId: bimModels.sourceFileId })
       .from(bimModels)
       .where(and(eq(bimModels.id, modelId), eq(bimModels.organizationId, organizationId)))
       .limit(1)
   )
-  return rows[0]?.boundsRead ?? false
+  return rows[0] ?? { boundsRead: false, sourceFileId: null }
 }
 
 /** Writes the boxes of a model read before they were stored, from its stored source; once per model. */
 export async function ensureModelBounds(model: ModelSourceRef): Promise<void> {
-  if (await boundsRead(model.modelId, model.organizationId)) return
-  if (!model.storageKey) return
+  const state = await boundsState(model.modelId, model.organizationId)
+  if (state.boundsRead) return
   const { readModelSource } = await import('./service')
   const { readElementBounds } = await import('./element-bounds')
-  const bounds = await readElementBounds(new Uint8Array(await readModelSource(model.storageKey, model.storageBucket)))
+  const source = await readModelSource({ organizationId: model.organizationId, fileId: model.fileId, sourceFileId: state.sourceFileId })
+  const bounds = await readElementBounds(new Uint8Array(source))
   await storeModelBounds(model.modelId, model.organizationId, bounds)
 }
 

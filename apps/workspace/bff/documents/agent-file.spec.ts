@@ -8,7 +8,8 @@ vi.mock('./generated', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./generated')>()),
   fileGeneratedDocument: vi.fn(),
 }))
-vi.mock('./lifecycle', () => ({ createDocumentVersion: vi.fn(), replaceVersionFile: vi.fn() }))
+vi.mock('./lifecycle', () => ({ replaceVersionFile: vi.fn() }))
+vi.mock('./version-creation', () => ({ createDocumentVersion: vi.fn() }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn() }))
 vi.mock('./version-repository', () => ({ findOpenVersion: vi.fn() }))
 
@@ -21,9 +22,9 @@ import { AgentFileRefusedError } from './agent-file-check'
 import { DOCX, ooxml, png } from './agent-file.fixtures'
 import { contentDigest } from './content-digest'
 import { fileGeneratedDocument, generatedDocumentMarking, type GeneratedRendering } from './generated'
-import { createDocumentVersion } from './lifecycle'
 import { findDocumentInOrg } from './repository'
 import { version } from './version-content.fixtures'
+import { createDocumentVersion } from './version-creation'
 
 const session = { userId: 'user_1', organizationId: 'org_1', email: 'a@example.test' } as AuthorizedSession
 

@@ -71,6 +71,7 @@ IMAGES = (
         dockerfile="apps/browser-renderer/Dockerfile",
         repo="browser-renderer",
     ),
+    Image("files", context="apps/files", dockerfile="apps/files/Dockerfile", repo="files"),
 )
 
 _INSTRUCTION = re.compile(r"^\s*(COPY|ADD)\s+(.*)$", re.IGNORECASE)

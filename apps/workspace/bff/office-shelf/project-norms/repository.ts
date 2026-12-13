@@ -27,8 +27,7 @@ const normRowColumns = {
   contentHash: documents.contentHash,
   screeningOutcome: documents.screeningOutcome,
   createdBy: documents.createdBy,
-  storageBucket: documents.storageBucket,
-  storageKey: documents.storageKey,
+  fileId: documents.fileId,
   contentType: documents.contentType,
   fileSize: documents.fileSize,
 }

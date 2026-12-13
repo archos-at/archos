@@ -140,10 +140,10 @@ async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str 
         )
     headers = _headers()
     try:
-        bucket, key = await asyncio.to_thread(
+        stored = await asyncio.to_thread(
             locate_stored_file, resolved.collection, resolved.file_name, headers, document_id=resolved.document_id
         )
-        data = await asyncio.to_thread(read_stored_file, bucket, key, min(budget, MAX_FILE_BYTES))
+        data = await asyncio.to_thread(read_stored_file, stored, min(budget, MAX_FILE_BYTES))
     except StoredFileUnavailable as exc:
         if exc.reason == "too_large":
             raise _too_large(resolved.file_name, exc.size, budget) from exc

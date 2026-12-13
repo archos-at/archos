@@ -11,11 +11,11 @@ from agent.knowledge.factory import list_ingestors
 
 @pytest.fixture(autouse=True)
 def _import_adapters():
-    import knowledge_layer.ingest.adapter  # noqa: F401
+    from knowledge_layer.catalog import KnowledgeCatalog  # noqa: F401
 
 
 def test_llamaindex_maps_to_an_ingestor_class():
-    from knowledge_layer.ingest import LlamaIndexIngestor
+    from knowledge_layer.catalog import KnowledgeCatalog
 
     assert is_ingestor_registered("llamaindex")
 
@@ -23,8 +23,8 @@ def test_llamaindex_maps_to_an_ingestor_class():
 
     assert inspect.isclass(registered), f"llamaindex is registered as {registered!r}, not a class"
     assert issubclass(registered, BaseIngestor)
-    assert registered.__qualname__ == LlamaIndexIngestor.__qualname__
-    assert Path(inspect.getfile(registered)).resolve() == Path(inspect.getfile(LlamaIndexIngestor)).resolve()
+    assert registered.__qualname__ == KnowledgeCatalog.__qualname__
+    assert Path(inspect.getfile(registered)).resolve() == Path(inspect.getfile(KnowledgeCatalog)).resolve()
 
 
 def test_every_registered_ingestor_is_an_ingestor_class():

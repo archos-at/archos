@@ -71,7 +71,7 @@ describe('CopyPickerSheet', () => {
     await waitFor(() => expect(trigger).not.toBeDisabled())
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' })
     const options = screen.getAllByRole('option').map((option) => option.textContent)
-    expect(options).toEqual(['This project', 'Kita', 'Meine Ablage'])
+    expect(options).toEqual(['This project', 'Kita', 'My files'])
     expect(screen.queryByRole('option', { name: 'Schule' })).toBeNull()
   })
 
@@ -82,7 +82,7 @@ describe('CopyPickerSheet', () => {
     await within(list).findByTestId('folder-picker-plans')
     expect(within(list).queryByTestId('folder-picker-site')).toBeNull()
     fireEvent.pointerDown(screen.getByTestId('copy-shelf-switcher'), { button: 0, ctrlKey: false, pointerType: 'mouse' })
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Kita', 'Meine Ablage'])
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Kita', 'My files'])
   })
 
   it('loads the folders of another shelf, keeps its read-only folders out of reach, and names the shelf on the pick', async () => {

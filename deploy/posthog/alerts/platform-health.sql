@@ -297,18 +297,20 @@ WITH s AS (
         minIf(m.timestamp, m.timestamp > now() - INTERVAL 15 MINUTE) < now() - INTERVAL 12 MINUTE
             AND max(m.timestamp) > now() - INTERVAL 5 MINUTE AS spans15,
         minIf(m.value, m.timestamp > now() - INTERVAL 15 MINUTE) AS lo15,
-        minIf(m.value, m.timestamp > now() - INTERVAL 30 MINUTE) AS lo30
+        minIf(m.value, m.timestamp > now() - INTERVAL 30 MINUTE) AS lo30,
+        countIf(m.timestamp > now() - INTERVAL 15 MINUTE AND m.value > 0) AS up15,
+        countIf(m.timestamp > now() - INTERVAL 15 MINUTE) AS seen15
     FROM posthog.metrics AS m
     INNER JOIN (
         SELECT series_fingerprint, any(resource_attributes) AS resource, any(attributes) AS labels
         FROM posthog.metric_series
         WHERE time_bucket >= toStartOfHour(now() - INTERVAL 2 HOUR)
             AND resource_attributes['deployment.environment.name'] = 'prod'
-            AND metric_name IN ('grid.queue.oldest_age_seconds', 'grid.queue.dead_total', 'k8s.hpa.current_replicas', 'k8s.hpa.max_replicas', 'keda_scaled_object_errors_total', 'keda_scaled_object_errors')
+            AND metric_name IN ('grid.queue.oldest_age_seconds', 'grid.queue.dead_total', 'k8s.hpa.current_replicas', 'k8s.hpa.max_replicas', 'keda_scaled_object_errors_total', 'keda_scaled_object_errors', 'files_queue_oldest_seconds', 'files_breakers_open')
         GROUP BY series_fingerprint
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
     WHERE m.timestamp > now() - INTERVAL 1 HOUR
-        AND m.metric_name IN ('grid.queue.oldest_age_seconds', 'grid.queue.dead_total', 'k8s.hpa.current_replicas', 'k8s.hpa.max_replicas', 'keda_scaled_object_errors_total', 'keda_scaled_object_errors')
+        AND m.metric_name IN ('grid.queue.oldest_age_seconds', 'grid.queue.dead_total', 'k8s.hpa.current_replicas', 'k8s.hpa.max_replicas', 'keda_scaled_object_errors_total', 'keda_scaled_object_errors', 'files_queue_oldest_seconds', 'files_breakers_open')
     GROUP BY fp
 ),
 hpas AS (
@@ -338,6 +340,16 @@ SELECT
     concat('Autoscaler pinned at its ceiling for 30 min: ', arrayStringConcat(groupArrayIf(name, ceiling > 0 AND floor30 >= ceiling), ', ')),
     toFloat(countIf(ceiling > 0 AND floor30 >= ceiling))
 FROM hpas
+UNION ALL
+SELECT
+    concat('File service reads stuck (oldest queued document waiting 30+ min for 15 min): ', arrayStringConcat(groupArrayIf(attrs['k8s_pod_name'], spans15 AND lo15 > 1800), ', ')),
+    toFloat(countIf(spans15 AND lo15 > 1800))
+FROM s WHERE metric = 'files_queue_oldest_seconds'
+UNION ALL
+SELECT
+    concat('File service stopped asking an outside dependency for 15 min (breaker open in half the samples): ', arrayStringConcat(arrayDistinct(groupArrayIf(attrs['dependency'], spans15 AND up15 > 0 AND up15 * 2 >= seen15)), ', ')),
+    toFloat(countIf(spans15 AND up15 > 0 AND up15 * 2 >= seen15))
+FROM s WHERE metric = 'files_breakers_open'
 )
 UNION ALL
 SELECT concat('[Anwendung] ', rule) AS rule, breach FROM (

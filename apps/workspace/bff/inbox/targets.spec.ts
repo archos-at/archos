@@ -212,6 +212,15 @@ describe('where an anchor lands (marks, proposals and Fassungen anchor rows too)
     })
   })
 
+  it.each(['document.new_revision', 'document.fire_rating_changed'] as const)('opens the new Fassung with its change list for %s', async (itemType) => {
+    expect(await linkFor('document', { itemType, anchorId: 'older-1' })).toEqual({
+      anchorId: 'older-1',
+      markId: undefined,
+      changes: true,
+      projectId: 'proj_1',
+    })
+  })
+
   it('does not read a proposal id as a message of the chat it was made in', async () => {
     expect(await linkFor('conversation', { itemType: 'agent.proposal_waiting', anchorId: 'prop-1' })).toEqual({
       anchorId: undefined,

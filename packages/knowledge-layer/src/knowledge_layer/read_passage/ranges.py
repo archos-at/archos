@@ -185,9 +185,12 @@ def _page_range_text(first: int, last: int) -> str:
     return str(first) if first == last else f"{first}\u2013{last}"
 
 
-def _clause_spellings(clause: str) -> list[str]:
-    from knowledge_layer.ingest import normalise_locator
+def normalise_locator(number: str) -> str:
+    spaced = re.sub(r"^(§|Art\.)\s*(?=\d)", r"\1 ", number.strip())
+    return re.sub(r"\s+", " ", spaced)
 
+
+def _clause_spellings(clause: str) -> list[str]:
     return sorted({clause, normalise_locator(clause)})
 
 

@@ -11,11 +11,11 @@ export const releaseNotesOperations = [
     domain: 'organization',
     summary: 'List what changed in the product, week by week',
     description:
-      'The release notes members read under What’s new: every change to the product, newest week first, each with ' +
-      'its section (features, improvements, fixes, deprecations, upgrade, other), its product area and its text in ' +
-      'English and German, plus the week’s summary once written. Page by weeks with `limit` and `nextCursor`; narrow ' +
-      'to one area with `area`, and `areas` in the answer counts the changes per area. The same for every ' +
-      'organization. Use it to answer whether the product can do something now, or what changed since a date.',
+      'The release notes members read under What’s new, newest week first: each change with its section (features, ' +
+      'improvements, fixes, deprecations, upgrade, other), product area and text in English and German, plus the ' +
+      'week’s summary. Page with `limit` and `nextCursor`; narrow with `area`; `areas` counts changes per area. The' +
+      ' same for every organization. Use it to say whether the product can do something now, or what changed since ' +
+      'a date.',
     method: 'GET',
     path: '/api/release-notes',
     query: releaseNoteListQuerySchema,

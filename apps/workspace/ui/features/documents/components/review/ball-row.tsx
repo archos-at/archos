@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 import { formatRounded } from '../../lib/tape-format'
 import { foundByAgent, hasNoted, isChange, looksFixedOnPhoto, raisedBy, raiserOf, waitsOn } from '../../lib/review-balls'
 import { titleOf } from '../../lib/item-title'
+import { markWordKey } from '../../lib/mark-word'
 import { MarkBody } from './mark-body'
 import { useAgentByline } from './agent-attribution'
 import { markInk, pinLabel } from './review-page-layer'
@@ -166,7 +167,7 @@ function RowMeta({
       </span>
     )
   }
-  const kind = t(`annotations.kinds.${annotation.kind}`)
+  const kind = t(markWordKey(annotation))
   const raiser = raisedBy(annotation)
   const from =
     raiser === null

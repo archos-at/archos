@@ -55,7 +55,7 @@ function stubApi(items: unknown[] = ITEMS, override: Responder = () => undefined
       if (custom) return custom
       if (url === '/api/quarantine') return Response.json({ items })
       if (url === '/api/projects') return Response.json([{ id: 'proj_1', name: 'Wohnbau Nord' }])
-      if (url.endsWith('/quarantine/release')) return Response.json({ id: 'doc-1', status: 'pending', jobId: 'j1' })
+      if (url.endsWith('/quarantine/release')) return Response.json({ id: 'doc-1', status: 'pending' })
       if (init?.method === 'DELETE') return new Response(null, { status: 204 })
       return new Response(null, { status: 404 })
     })

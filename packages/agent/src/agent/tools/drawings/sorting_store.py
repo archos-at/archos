@@ -4,6 +4,7 @@ import logging
 
 from agent import project_context
 from agent.common import bff_http
+from agent.common.backend_tools import writes_refused
 from agent.drawings import kept_sorting
 
 from .sheet_source import LoadedSheet
@@ -16,7 +17,7 @@ TIMEOUT_S = 10.0
 
 def keep(loaded: LoadedSheet) -> None:
     plain = kept_sorting.unsaved(loaded.sheet)
-    if plain is None or not loaded.document_id or not loaded.version_id:
+    if plain is None or writes_refused() or not loaded.document_id or not loaded.version_id:
         return
     header, signature = project_context.get_request_envelope_from_context()
     if not (header and signature):

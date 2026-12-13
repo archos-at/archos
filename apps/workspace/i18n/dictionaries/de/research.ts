@@ -213,7 +213,6 @@ export const research: typeof en.research = {
     availableFiles: 'Verfügbare Dateien',
     uploadNotAvailable: 'Datei-Upload nicht verfügbar',
     attachFiles: 'Dateien anhängen',
-    uploadDisabledBusy: 'Datei-Upload während aktiver Vorgänge deaktiviert',
     dropRefusedReadOnly: 'Sie können diesen Chat lesen, aber keine Dateien hinzufügen.',
     dropRefusedAnswering: '{productName} antwortet gerade. Dateien können Sie anhängen, sobald die Antwort fertig ist.',
     dropRefusedQuestion: 'Beantworten Sie zuerst die Rückfrage von {productName}, dann können Sie Dateien anhängen.',
