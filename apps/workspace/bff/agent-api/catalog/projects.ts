@@ -409,8 +409,8 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Change the project’s buildings',
     description:
-      'One change to the project’s buildings: `add` (the server picks the id), `rename`, `remove` (drops its values; 409 for the last), ' +
-      'or, only on the person’s yes, `confirm` or `dismiss` a proposed one. Ids: `buildings`, `proposedBuildings` in project-intake-get.',
+      'One building change: `add` (server picks the id), `rename`, `remove` (drops its values; 409 for the last), ' +
+      'or, only on the person’s yes, `confirm` or `dismiss` a proposal. Ids: `buildings`, `proposedBuildings` in project-intake-get.',
     method: 'POST',
     path: '/api/projects/[id]/intake/buildings',
     params: projectParams,
