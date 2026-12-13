@@ -158,6 +158,7 @@ function threeMessages(): MailThreadEntryView[] {
       senderDomain: 'statik-weber.at',
       sentAt: '2026-10-09T09:05:00.000Z',
       receivedAt: '2026-10-09T09:07:00.000Z',
+      topics: [{ id: fixtureId('topic:lastannahme'), name: 'Träger DG – Lastannahme' }],
       attachments: [
         attachment({ position: 1, filename: 'S-101_B.pdf', disposition: 'filed', folderPath: 'Tragwerk/Statik' }),
         attachment({ position: 2, filename: 'Lastannahmen.xlsx', disposition: 'already_present', folderPath: 'Tragwerk/Statik/Berechnungen' }),

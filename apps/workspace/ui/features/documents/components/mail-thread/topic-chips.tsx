@@ -125,7 +125,7 @@ export function TopicChips({ projectId, topics, target, canEdit, onChanged, clie
           {canEdit && (
             <button
               type="button"
-              className="text-muted-foreground hover:text-foreground -mr-1 rounded-full"
+              className="text-muted-foreground hover:text-foreground touch-target -mr-1 rounded-full"
               aria-label={t('chips.remove', { name: topic.name })}
               onClick={() => void remove(topic)}
               data-testid="topic-chip-remove"
@@ -143,7 +143,7 @@ export function TopicChips({ projectId, topics, target, canEdit, onChanged, clie
               type="button"
               size="sm"
               variant="secondary"
-              className="h-5 gap-0.5 rounded-full px-2 text-[11px]"
+              className="touch-target h-5 gap-0.5 rounded-full px-2 text-[11px]"
               aria-label={target.kind === 'thread' ? t('chips.addThread') : t('chips.addFor')}
               data-testid="topic-chips-add"
               data-attr="topic-chips-add"
