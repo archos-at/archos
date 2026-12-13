@@ -63,8 +63,8 @@ All schemas are in `apps/workspace/bff/db/schema/` and barrel-exported from `ind
 | `bff-job-queue.ts` | `bff_job_queue` — the record of each BFF job (migration 0104, ADR-0079, ADR-0150). `bff_job_lane_turns`, the claim queue's lane order, has no reader on this tree since ADR-0150 and stays for now: production's running release is from before the move and claims through it ([below](#bff_job_queue-migration-0104-adr-0079-each-bff-jobs-record-adr-0150)) |
 | `inbound-mail.ts` | `inbound_mail_addresses`, `inbound_mails`, `inbound_mail_parts`, `inbound_mail_decisions` — project mail held until a person files it (migration 0196, ADR-0137) |
 | `mail-thread.ts` | `mail_threads`, `mail_thread_entries`, `mail_thread_entry_attachments`, `mail_thread_message_ids`, `mail_thread_follows` — the E-Mail-Verläufe (migration 0196, ADR-0137) |
-| `project-parties.ts` | `party_roles`, `project_parties`, `project_party_addresses` — who the office mails with on a project, in which role, and which sender is whose ([below](#project-parties-migration-0322)) |
-| `project-topics.ts` | `project_topics`, `mail_thread_topics`, `mail_entry_topics` — the matters a project's mail is about, and which thread or mail is under which ([below](#project-topics-migration-0323)) |
+| `project-parties.ts` | `party_roles`, `project_parties`, `project_party_addresses` — who the office mails with on a project, in which role, and which sender is whose ([below](#project-parties-migration-0323)) |
+| `project-topics.ts` | `project_topics`, `mail_thread_topics`, `mail_entry_topics` — the matters a project's mail is about, and which thread or mail is under which ([below](#project-topics-migration-0324)) |
 | `mail-imports.ts` | `mail_imports` — the Outlook archive import ([`mail-import.md`](../architecture/mail-import.md); its Verlauf counts below) |
 
 Two things drizzle's schema builder cannot declare live only in the migration
@@ -149,7 +149,7 @@ The down migration drops the table and its rows.
 
 ---
 
-## Project parties (migration 0322)
+## Project parties (migration 0323)
 
 Who the office mails with on a project (Parteien), each in one role, and the
 rules that say which sender belongs to which party (KAN-34;
@@ -201,7 +201,7 @@ Never deleted from the app.
 Unique `(organization_id, project_id, kind, value)`: one sender, one party.
 Index on `party_id`. The down migration drops the three tables and their rows.
 
-## Project topics (migration 0323)
+## Project topics (migration 0324)
 
 The matters a project's mail is about (Themen), each something that can be
 agreed, and which mail thread or single mail people put under which (KAN-34;
@@ -276,7 +276,7 @@ export const conversations = pgTable('conversations', {
 | `job_id` | `uuid` | FK → `task_definitions.id` ON DELETE SET NULL (repointed by migration `0086`; was `jobs.id`, and the definition ids for job-backed rows are the same uuids) | **Provenance, not ownership**: the definition whose `output='chat'` run was materialised into this thread, or NULL when a person started it (every row before 0044, and the great majority after). `created_by` on a job conversation is still the JOB'S OWNER — a real user id, because the sharing roster, the last-owner invariant, `attributeLegacyAuthor` and audit all read that column as a person — so this column is the only thing that says "nobody typed this". Two behaviours hang off it: rendering the thread with the job's name and a job glyph instead of the owner's face, and filtering it out of the owner's personal sessions list (a weekly job is 52 threads a year) while it stays openable by URL and from the job's run history. `SET NULL`, because deleting a definition must never delete its output. **From PR 1 (ADR-0062) a standing definition owns exactly ONE thread**, and each fire appends its run message to it rather than minting a conversation per fire. The invariant is held by the thread's ID, which is derived from the definition's (`lib/tasks/task-thread.ts`, uuid5) so the primary key plus `ON CONFLICT DO NOTHING` makes „ensure the thread“ idempotent: **this column is NOT unique and cannot become unique**, because every fire before that change stamped its own conversation with the same value, and clearing the duplicates would delete the provenance the column exists for (migration `0091`'s header carries the record). That derived id is also how a reader tells the two apart: the standing thread is shown in the sessions list, the per-fire conversations stay hidden. |
 | `audience_version` | `integer` | NOT NULL, default `0` (migration 0261, ADR-0194) | Counts the changes of who may read the chat. Bumped by the database, never the app: trigger `conversations_audience_version` on a change of `visibility`, `created_by` or `project_id` (a hand-set value other than the next number is ignored), and `resource_shares_conversation_audience` on an insert, update or delete of a conversation grant. A bump that would be lost (a grant naming another organization's chat, or none) raises; only the delete of an orphaned grant passes. The BFF decides a turn under the version it read and compares it under the audience lock (`decidedUnder`, `bff/conversation-context/audience.ts`); a chat with no row yet is `null` there, never `0` |
 | `personal_shelf_used_at` | `timestamptz` | NULL (migration 0265, ADR-0193) | When a turn of this solo chat without a project first read from its owner's own shelf („Meine Ablage“). Written under the audience lock by the admission (`admitPersonalShelf`, `bff/conversations/personal-shelf-use.ts`); sharing a chat that has it asks its owner first |
-| `visibility` | `text` | NOT NULL, default `'private'` | `private` \| `project` \| `organization` (ADR-0032). Read on the hot path with the row, so access resolution costs no join. **Migration 0027 backfilled pre-existing rows with a `project_id` to `'project'`** — conversations used to be resolved org-scoped only, so any org member with an id could read any thread; `'project'` keeps access for everyone inside the project and withdraws the accidental org-wide read. Rows with a NULL `project_id` stayed `'private'` (no project membership could describe their audience). A chat without a project is read only by its creator, its grantees and a named system reader whatever this says (migration 0269, [row-level security](row-level-security.md#rows-one-person-reads)). |
+| `visibility` | `text` | NOT NULL, default `'private'` | `private` \| `project` \| `organization` (ADR-0032). Read on the hot path with the row, so access resolution costs no join. **Migration 0027 backfilled pre-existing rows with a `project_id` to `'project'`** — conversations used to be resolved org-scoped only, so any org member with an id could read any thread; `'project'` keeps access for everyone inside the project and withdraws the accidental org-wide read. Rows with a NULL `project_id` stayed `'private'` (no project membership could describe their audience). A chat without a project is read only by its creator, its grantees and a named system reader whatever this says (migration 0269), and so is a `private` chat in a project (migration 0322, [row-level security](row-level-security.md#rows-one-person-reads)). |
 | `created_at` | `timestamptz` | NOT NULL, `defaultNow()` | |
 | `updated_at` | `timestamptz` | NOT NULL, `defaultNow()` | Updated on message activity |
 

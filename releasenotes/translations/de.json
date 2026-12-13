@@ -648,6 +648,10 @@
     "de": "Wenn sich eine Datei {productName} nach dem Ablegen geändert hat, können Sie jetzt das Projektdokument mit einem Klick aktualisieren. Die Karte warnt Sie vorher, wenn jemand anderes das Dokument geändert hat."
   },
   {
+    "en": "A file {productName} made and you updated in the project no longer shows \"Changed since it was filed\" again after the page reloads, and a cited page of a document shows its newest version right away.",
+    "de": "Eine im Projekt erstellte und von Ihnen aktualisierte Datei {productName} wird nach dem Neuladen der Seite nicht mehr erneut als „Seit der Ablage geändert“ angezeigt, und eine zitierte Dokumentseite zeigt sofort ihre neueste Version."
+  },
+  {
     "en": "A file's menu has „Link kopieren“ and „In neuem Tab öffnen“. The link opens the file in its folder.",
     "de": "Im Menü einer Datei finden Sie „Link kopieren“ und „In neuem Tab öffnen“. Der Link öffnet die Datei in ihrem Ordner."
   },
@@ -5678,6 +5682,10 @@
   {
     "en": "The Steckbrief shows the Gebäudeklasse with how it was worked out, which OIB-Richtlinien apply, and the values Piloti found in one table. Pointing at a source shows the passage on its page.",
     "de": "Der Steckbrief zeigt in einer Tabelle die Gebäudeklasse samt Herleitung, die geltenden OIB-Richtlinien und die von Piloti ermittelten Werte. Wenn Sie mit der Maus auf eine Quelle zeigen, wird die Passage auf der entsprechenden Seite angezeigt."
+  },
+  {
+    "en": "The Steckbrief, the last step of the project setup, now shows the project's mail address, copied with one click, and says that mail sent there lands in the project's documents.",
+    "de": "Der Steckbrief, der letzte Schritt der Projekteinrichtung, zeigt jetzt die E-Mail-Adresse des Projekts, die Sie mit einem Klick kopieren können, und weist darauf hin, dass dorthin gesendete E-Mails in den Projektdokumenten landen."
   },
   {
     "en": "The Subprocessors page is corrected after a full review: the hosting provider appears under its current company name, sign-in is shown to also send invitation e-mails and to keep an office's own AI keys, and address search is marked optional. Session recording is no longer called sampled.",
