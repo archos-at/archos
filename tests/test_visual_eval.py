@@ -521,31 +521,50 @@ class TestTheSuiteWiring:
     def test_the_rows_load_through_the_suite(self):
         assert [q["id"] for q in suite.set_questions("visual")] == [r["id"] for r in ROWS]
 
-    def test_the_fixture_bff_serves_the_lookup_and_the_bytes(self, tmp_path):
+    def test_the_fixture_bff_serves_the_lookup_and_stands_in_for_the_file_service(self, tmp_path):
         import http.client
+        import io
         import json
         import urllib.parse
         import urllib.request
 
+        import pypdfium2 as pdfium
         from fixture_bff import FixtureBFF
+        from PIL import Image
 
-        workspace = fixture_visual.VisualWorkspace({"EP-02_Schnitt_A-A.pdf": b"%PDF-fixture"})
+        document = pdfium.PdfDocument.new()
+        document.new_page(842, 595)
+        held = io.BytesIO()
+        document.save(held)
+        name = "EP-02_Schnitt_A-A.pdf"
+        workspace = fixture_visual.VisualWorkspace({name: held.getvalue()})
         bff = FixtureBFF("t0ken", tmp_path / "requests.jsonl", workspace=workspace).start()
+
+        def get(path: str, token: str = "t0ken") -> bytes:
+            request = urllib.request.Request(f"{bff.url}{path}", headers={"X-Internal-Token": token})
+            return urllib.request.urlopen(request).read()  # noqa: S310 - loopback
+
         try:
-            query = urllib.parse.urlencode(
-                {"collection": fixture_visual.COLLECTION, "filename": "EP-02_Schnitt_A-A.pdf"}
-            )
-            request = urllib.request.Request(
-                f"{bff.url}/api/internal/document-file?{query}", headers={"X-Internal-Token": "t0ken"}
-            )
-            located = json.loads(urllib.request.urlopen(request).read())  # noqa: S310 - loopback
-            assert located["storageBucket"] == fixture_visual.BUCKET
-            body = urllib.request.urlopen(f"{bff.url}/{located['storageBucket']}/{located['storageKey']}").read()  # noqa: S310
-            assert body == b"%PDF-fixture"
-            with pytest.raises((OSError, http.client.HTTPException)):
-                urllib.request.urlopen(f"{bff.url}/{fixture_visual.BUCKET}/drawings/missing.pdf")  # noqa: S310
+            query = urllib.parse.urlencode({"collection": fixture_visual.COLLECTION, "filename": name})
+            located = json.loads(get(f"/api/internal/document-file?{query}"))
+            assert "storageKey" not in located and "storageBucket" not in located
+            file = f"/v1/files/{located['fileId']}"
+            assert get(f"{file}/bytes") == held.getvalue()
+            texts = workspace.texts[name]
+            assert json.loads(get(file))["pages"] == len(texts)
+            assert [page["text"] for page in json.loads(get(f"{file}/pages"))["pages"]] == list(texts)
+            assert Image.open(io.BytesIO(get(f"{file}/pages/1/picture?long_side=400"))).size == (400, 283)
+            for refused in (lambda: get(f"{file}/bytes", token="other"), lambda: get(f"{file}/pages/9/picture")):
+                with pytest.raises((OSError, http.client.HTTPException)):
+                    refused()
         finally:
             bff.stop()
+
+    def test_the_agent_is_pointed_at_the_stand_in_file_service(self):
+        workspace = fixture_visual.VisualWorkspace({})
+        env = workspace.env("http://x", look=True)
+        assert env["FILES_URL"] == "http://x"
+        assert not [name for name in env if name.startswith("SEAWEED_")]
 
     def test_look_off_sets_the_env_the_tool_reads(self):
         workspace = fixture_visual.VisualWorkspace({})

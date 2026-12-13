@@ -1,0 +1,9 @@
+---
+# area: building-law
+# date: 2026-12-08
+fixes:
+  - >
+    Questions on a regulation whose paragraphs have no headings, such as the
+    Wiener Bautechnikverordnung, can now be answered from the paragraph that
+    says it, with its source. Before, the law lookup saw only bare paragraph
+    numbers and came back without a source.

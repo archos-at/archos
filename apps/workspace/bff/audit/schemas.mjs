@@ -466,6 +466,10 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
       proposalCount: 'number',
     },
   },
+  'document.rooms.exported': {
+    targets: [{ type: 'document' }],
+    metadata: { format: 'string', pages: 'number', rooms: 'number' },
+  },
   'project.annotations.exported': {
     targets: [{ type: 'project' }],
     metadata: {

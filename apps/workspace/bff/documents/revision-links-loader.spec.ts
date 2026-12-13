@@ -8,12 +8,12 @@ import type { RevisionLinkNames } from './revision-links'
 import type { RevisionLinksSubject } from './revision-links-loader'
 
 vi.mock('@/lib/authz/folder-access', () => ({ getHiddenFolderIds: vi.fn() }))
-vi.mock('./reconcile-status', () => ({ readRevisionLinkNames: vi.fn(), refreshCollectionFiles: vi.fn() }))
+vi.mock('./revision-link-names', () => ({ readRevisionLinkNames: vi.fn(), refreshRevisionLinkNames: vi.fn() }))
 vi.mock('./repository', () => ({ findRevisionCounterparts: vi.fn() }))
 
 import { getHiddenFolderIds } from '@/lib/authz/folder-access'
 import { loadRevisionLinks } from './revision-links-loader'
-import { readRevisionLinkNames, refreshCollectionFiles } from './reconcile-status'
+import { readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
 import { findRevisionCounterparts } from './repository'
 
 const session = { userId: 'user-1', organizationId: 'org-1' } as AuthorizedSession
@@ -198,8 +198,8 @@ describe('loadRevisionLinks', () => {
       fresh: true,
     })
 
-    expect(refreshCollectionFiles).toHaveBeenCalledTimes(1)
-    expect(refreshCollectionFiles).toHaveBeenCalledWith('proj_abc')
+    expect(refreshRevisionLinkNames).toHaveBeenCalledTimes(1)
+    expect(refreshRevisionLinkNames).toHaveBeenCalledWith('proj_abc')
   })
 
   describe('the history', () => {

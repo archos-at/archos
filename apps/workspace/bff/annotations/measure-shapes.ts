@@ -22,6 +22,9 @@ const share = z.number().finite().min(0).max(1)
 export const pagePointSchema = z.tuple([share, share])
 export type PagePoint = z.infer<typeof pagePointSchema>
 
+export const isKeptMeasure = (mark: { shape: string; points?: readonly PagePoint[] | null }): boolean =>
+  isMeasureShape(mark.shape) && (mark.points?.length ?? 0) >= 2
+
 export const measurePointsSchema = z.array(pagePointSchema).min(2).max(MAX_MEASURE_POINTS)
 
 export function pointsProblem(shape: string, points: readonly PagePoint[] | null | undefined): string | null {
@@ -64,6 +67,27 @@ export const keptReadingSchema = z
     message: 'the interval holds the value',
   })
 export type KeptReading = z.infer<typeof keptReadingSchema>
+
+const ON_ONE_LINE = 1e-12
+
+export function spansAnArea(points: readonly PagePoint[]): boolean {
+  const [origin] = points
+  const far = points.find(([x, y]) => x !== origin[0] || y !== origin[1])
+  if (!far) return false
+  const [dx, dy] = [far[0] - origin[0], far[1] - origin[1]]
+  return points.some(([x, y]) => Math.abs(dx * (y - origin[1]) - dy * (x - origin[0])) > ON_ONE_LINE)
+}
+
+export function cornersOfBox(x: number, y: number, w: number, h: number): PagePoint[] {
+  const onPage = (value: number) => Math.min(Math.max(value, 0), 1)
+  const [left, top, right, bottom] = [onPage(x), onPage(y), onPage(x + w), onPage(y + h)]
+  return [
+    [left, top],
+    [right, top],
+    [right, bottom],
+    [left, bottom],
+  ]
+}
 
 export function boxOfPoints(points: readonly PagePoint[]): [number, number, number, number] {
   const xs = points.map(([x]) => x)

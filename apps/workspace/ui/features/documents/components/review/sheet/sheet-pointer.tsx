@@ -31,7 +31,6 @@ export interface SheetPointerView {
   picking: boolean
   trace: Trace | null
   value: string | null
-  differences: ReadonlyArray<{ number: number; box: ShareBox; active: boolean }>
 }
 
 const share = (element: HTMLElement, event: { clientX: number; clientY: number }): PagePoint | null => {
@@ -170,19 +169,19 @@ export function SheetPointer({
           const lit = hit.index === view.focusHit
           return (
             <g key={hit.index} data-testid={hit.sure ? 'sheet-count-hit' : 'sheet-count-hit-unsure'} data-lit={lit || undefined} data-accepted={hit.accepted || undefined}>
-              {lit && <rect x={x - 4} y={y - 4} width={w + 8} height={h + 8} rx={3} fill="none" stroke="var(--paper-ink)" strokeOpacity={0.45} strokeWidth={1} vectorEffect="non-scaling-stroke" />}
+              {lit && <rect x={x - 4} y={y - 4} width={w + 8} height={h + 8} rx={3} fill="none" stroke="var(--evidence-ink)" strokeOpacity={0.45} strokeWidth={1} vectorEffect="non-scaling-stroke" />}
               <rect
                 x={x}
                 y={y}
                 width={w}
                 height={h}
                 rx={1.5}
-                fill="var(--paper-ink)"
+                fill="var(--evidence-ink)"
                 fillOpacity={hit.sure ? 0.16 : 0.04}
                 style={{ mixBlendMode: 'multiply' }}
-                stroke="var(--paper-ink)"
+                stroke="var(--evidence-ink)"
                 strokeOpacity={hit.sure || lit ? 1 : 0.85}
-                strokeWidth={lit ? 2 : hit.sure ? 1.5 : 1.25}
+                strokeWidth={hit.sure || lit ? 2 : 1.5}
                 strokeDasharray={hit.sure || lit ? undefined : '3 2.5'}
                 vectorEffect="non-scaling-stroke"
               />
@@ -217,22 +216,6 @@ export function SheetPointer({
           </span>
         )
       })}
-      {view.differences.map(({ number, box, active }) => (
-        <span
-          key={number}
-          aria-hidden
-          data-testid="sheet-difference"
-          className={cn(
-            'border-paper-ink pointer-events-none absolute z-20 rounded-[2px] border-2 border-dashed',
-            active && 'border-solid'
-          )}
-          style={{ left: box[0] * size.width - 4, top: box[1] * size.height - 4, width: box[2] * size.width + 8, height: box[3] * size.height + 8 }}
-        >
-          <span className="bg-paper-ink text-paper-ink-foreground text-meta absolute -top-2.5 -left-2.5 flex size-5 items-center justify-center rounded-full font-medium tabular-nums">
-            {number}
-          </span>
-        </span>
-      ))}
       {traced && view.value && (
         <MeasureLabel x={lx} y={ly} surface="paper" className="z-30" data-testid="sheet-trace-value">
           {view.value}

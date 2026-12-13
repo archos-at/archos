@@ -120,6 +120,13 @@ describe('MentionPicker — states', () => {
   })
 })
 
+describe('MentionPicker — the key hints', () => {
+  test('are for a keyboard: only a fine pointer shows ↑ ↓ ↵ Esc, never a touch screen', () => {
+    renderPicker()
+    expect(screen.getByLabelText('↑↓ to choose · ↵ to insert · Esc to close')).toHaveClass('hidden', 'pointer-fine:flex')
+  })
+})
+
 describe('MentionPicker — selection', () => {
   test('the first selectable row is selected on open', () => {
     renderPicker()

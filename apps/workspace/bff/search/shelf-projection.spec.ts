@@ -14,14 +14,12 @@ vi.mock('./facets-repository', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./facets-repository')>()),
   ...repository,
 }))
-vi.mock('@/lib/documents/reconcile-status', () => ({ readCollectionReadings: vi.fn() }))
-vi.mock('./facets-projector', () => ({ projectReadings: vi.fn().mockResolvedValue(1) }))
+vi.mock('./refresh-rows', () => ({ projectDocuments: vi.fn() }))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn().mockResolvedValue({ jobId: 'j' }) }))
 
-import { readCollectionReadings } from '@/lib/documents/reconcile-status'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
-import { projectReadings } from './facets-projector'
 import { PROJECTION_PAGE_SIZE } from './facets-repository'
+import { projectDocuments } from './refresh-rows'
 import { isStale, refreshStaleShelves, runSearchFacetsSyncSlice, SHELF_SYNC_MAX_AGE_MS } from './shelf-projection'
 
 const PROJECT = '11111111-1111-4111-8111-111111111111'
@@ -37,17 +35,13 @@ const payload = { shelfKey: `project:${PROJECT}`, afterId: null, sourceFingerpri
 beforeEach(() => vi.clearAllMocks())
 
 describe('runSearchFacetsSyncSlice', () => {
-  it('writes the rows the listing knows and marks the shelf synced on its last page', async () => {
+  it('projects the page of the shelf’s documents and marks the shelf synced on its last page', async () => {
     repository.listShelfDocumentsForProjection.mockResolvedValue([doc(1), doc(2)])
-    vi.mocked(readCollectionReadings).mockImplementation(async (_collectionName, refs) =>
-      new Map(refs.filter((ref) => ref.documentId === doc(1).id).map((ref) => [ref, { metadata: { summary: 's' }, superseded: false }]))
-    )
+    vi.mocked(projectDocuments).mockResolvedValue(1)
 
     const result = await runSearchFacetsSyncSlice('org-1', payload)
 
-    expect(projectReadings).toHaveBeenCalledWith('org-1', [
-      { documentId: doc(1).id, metadata: { summary: 's' }, superseded: false },
-    ])
+    expect(projectDocuments).toHaveBeenCalledWith('org-1', [doc(1), doc(2)])
     expect(repository.markShelfSynced).toHaveBeenCalledWith('org-1', { kind: 'project', projectId: PROJECT }, '3@x')
     expect(result).toEqual({ done: true, payload: { ...payload, written: 1 } })
   })
@@ -55,7 +49,7 @@ describe('runSearchFacetsSyncSlice', () => {
   it('continues after the last id of a full page and does not mark the shelf yet', async () => {
     const page = Array.from({ length: PROJECTION_PAGE_SIZE }, (_, i) => doc(i + 1))
     repository.listShelfDocumentsForProjection.mockResolvedValue(page)
-    vi.mocked(readCollectionReadings).mockResolvedValue(new Map())
+    vi.mocked(projectDocuments).mockResolvedValue(0)
 
     const result = await runSearchFacetsSyncSlice('org-1', payload)
 
@@ -64,11 +58,11 @@ describe('runSearchFacetsSyncSlice', () => {
     expect(repository.markShelfSynced).not.toHaveBeenCalled()
   })
 
-  it('throws on an unreadable listing, so the queue retries instead of recording nothing as the truth', async () => {
+  it('throws when the file service cannot be asked, so the queue retries instead of recording nothing as the truth', async () => {
     repository.listShelfDocumentsForProjection.mockResolvedValue([doc(1)])
-    vi.mocked(readCollectionReadings).mockResolvedValue(null)
+    vi.mocked(projectDocuments).mockRejectedValue(new Error('the file service is unreachable'))
 
-    await expect(runSearchFacetsSyncSlice('org-1', payload)).rejects.toThrow('unreadable')
+    await expect(runSearchFacetsSyncSlice('org-1', payload)).rejects.toThrow('unreachable')
     expect(repository.markShelfSynced).not.toHaveBeenCalled()
   })
 })

@@ -12,7 +12,6 @@
  * is the office's own and no other office reads it.
  */
 
-import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -46,8 +45,8 @@ describe.skipIf(!url)('norms in office shelf folders against Postgres', () => {
   async function file(filename: string, folderId: string | null, organizationId = ORG): Promise<string> {
     const [row] = await as(organizationId, () =>
       db.execute<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, folder_id)
-        VALUES (${organizationId}, 'user_norms', ${filename}, ${`k/${randomUUID()}`}, ${`archiv_${organizationId}`},
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, folder_id)
+        VALUES (${organizationId}, 'user_norms', ${filename}, gen_random_uuid(), ${`archiv_${organizationId}`},
                 'completed', 'office_shelf', ${folderId})
         RETURNING id`)
     )

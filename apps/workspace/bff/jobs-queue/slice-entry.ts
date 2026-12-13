@@ -27,3 +27,4 @@ export async function startJobWorker(name: string) {
 
 export { rederiveBuildingClasses } from '@/lib/project-intake/rederive'
 export { frameCameraLessViews } from '@/lib/annotations/view-backfill'
+export { narrowAnnotations } from '@/lib/annotations/narrowing-backfill'

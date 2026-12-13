@@ -38,7 +38,6 @@ import {
   revisionTag,
   latestAct,
   numberOfVersion,
-  showsRevisionsSection,
   versionActs,
   versionContentUrl,
   type RevisionTag,
@@ -77,6 +76,8 @@ export interface DocumentRevisionsProps {
   onOpenDocument?: (fileId: string) => void
   onLifecycleChanged?: (summary: DocumentLifecycleSummary) => void
   openMarks?: DocumentReviewControlsProps['openMarks']
+  /** The plan asks the agent's suggestion as a question of its own, so the section need not open for it. */
+  askedOnPlan?: boolean
   className?: string
 }
 
@@ -100,6 +101,7 @@ export function DocumentRevisions({
   onOpenDocument,
   onLifecycleChanged,
   openMarks,
+  askedOnPlan = false,
   className,
 }: DocumentRevisionsProps): JSX.Element | null {
   const t = useTranslations(filesCopy)
@@ -111,10 +113,8 @@ export function DocumentRevisions({
   currentId.current = file.id
   useEffect(() => setFacts(file.revision ?? null), [file.id, file.revision])
 
-  const lifecycleEnabled = viewer !== undefined || (file.versionCount ?? 1) > 1
   const { listing, loading, failed, pending, reviewers, act } = useDocumentLifecycle({
     documentId: file.id,
-    enabled: lifecycleEnabled,
     withReviewers: viewer !== undefined,
     client,
     onChanged: onLifecycleChanged,
@@ -171,7 +171,7 @@ export function DocumentRevisions({
   const lifecycle = listing?.lifecycle ?? 'active'
 
   const attention =
-    suggestion !== null ||
+    (suggestion !== null && !askedOnPlan) ||
     supersededBy !== null ||
     (viewer !== undefined && listing !== null && lifecycleNeedsReader(newest, lifecycle, viewer))
   const [open, setOpen] = useState(attention)
@@ -222,7 +222,6 @@ export function DocumentRevisions({
     [client, file.id, file.filename],
   )
 
-  if (!showsRevisionsSection({ facts, versionCount: file.versionCount, hasViewer: viewer !== undefined })) return null
   if (viewer !== undefined && loading && listing === null) {
     return <Skeleton className={cn('h-16 w-full rounded-surface', className)} />
   }

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -7,27 +8,28 @@ from pathlib import Path
 
 import openai
 import pytest
+import yaml
 from langchain_core.messages import HumanMessage
-from langchain_core.tools import tool
+from langchain_core.tools import StructuredTool
 
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
-from agent.common import AgentGroup
-from agent.common import LLMProvider
+from agent.common.data_source_registry import get_source_id_for_tool
 from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
+from agent.common.data_source_registry import with_declared_tools
 from agent.common.llm_factory import apply_openrouter_structured_defaults
 from agent.common.llm_factory import enforce_chat_request_contract
 from agent.core.answer_pipeline import this_turn
 from agent.core.deep.build import DeepChat
+from agent.core.deep.build import chat_provider
 from agent.core.deep.build import compose_deep_chat
 from agent.core.deep.harness import DeepChatHarness
 from agent.core.models import ConversationState
 from tests.fixtures.drafting_turns import DRAFTING_CASES
 from tests.fixtures.drafting_turns import FILE
 from tests.fixtures.drafting_turns import assert_turn_shape
-from tests.fixtures.drafting_turns import traced_tool_name
 
 logger = logging.getLogger(__name__)
 
@@ -35,35 +37,30 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _OIB_CONFIG = _REPO_ROOT / "configs" / "config_oib_openrouter.yml"
 _OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
-pytestmark = [
-    pytest.mark.live,
-    pytest.mark.skipif(
-        not os.environ.get("OPENROUTER_API_KEY"),
-        reason="live model eval: needs OPENROUTER_API_KEY (see docs/contributing/testing-and-verification.md)",
-    ),
-]
+_NEEDS_THE_KEY = pytest.mark.skipif(
+    not os.environ.get("OPENROUTER_API_KEY"),
+    reason="live model eval: needs OPENROUTER_API_KEY (see docs/contributing/testing-and-verification.md)",
+)
 
-_DATA_SOURCES = [
-    {
-        "id": "web_search",
-        "name": "Web Search",
-        "description": "Search the web for real-time information.",
-        "tools": ["web_search_tool"],
-    },
-    {
-        "id": "knowledge_layer",
-        "name": "Knowledge Base",
-        "description": "Search uploaded documents and files.",
-        "tools": ["knowledge_search"],
-    },
-    {
-        "id": "ris",
-        "name": "RIS – Österreichisches Recht",
-        "description": "Search Austrian federal/state law in the official RIS and fetch entire documents.",
-        "tools": ["ris_search_tool", "ris_fetch_tool"],
-    },
-]
-_DATA_SOURCE_TOOL_NAMES = frozenset(name for source in _DATA_SOURCES for name in source["tools"])
+
+def live(test):
+    return pytest.mark.live(_NEEDS_THE_KEY(test))
+
+
+_MODEL_FACING = _REPO_ROOT / "packages" / "agent" / "tests" / "fixtures" / "model_facing_text.json"
+
+
+def _production_sources() -> list[dict]:
+    config = yaml.safe_load(_OIB_CONFIG.read_text(encoding="utf-8"))
+    return config["functions"]["data_sources"]["sources"]
+
+
+def stand_in(name: str, body) -> StructuredTool:
+    contract = json.loads(_MODEL_FACING.read_text(encoding="utf-8"))[f"tool:chat:{name}"]
+    return StructuredTool.from_function(
+        coroutine=body, name=name, description=contract["description"], args_schema=contract["schema"]
+    )
+
 
 _KNOWLEDGE_HIT = """\
 --- Result 1 ---
@@ -85,12 +82,11 @@ bei Absturzhöhen über 12 m mindestens 1,10 m. Die Höhe ist ab der Standfläch
 - base_corpus: 1 hit
 """
 
-_RIS_HIT = """\
-Treffer 1
-Titel: Wiener Bauordnung § 101 Absturzsicherungen
-Dokumentnummer: LWI40000234
-URL: https://www.ris.bka.gv.at/Dokumente/LrW/LWI40000234/LWI40000234.html
-Auszug: Bei Absturzhöhen ab 60 cm sind Absturzsicherungen von mindestens 1,00 m Höhe anzubringen.
+_LAW_HIT = """\
+Wiener Bautechnikverordnung 2023, § 1
+URL: https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=20000702
+Den im 9. Teil der Bauordnung für Wien festgelegten bautechnischen Vorschriften wird entsprochen, wenn die
+in den Anlagen enthaltenen Richtlinien des Österreichischen Instituts für Bautechnik eingehalten werden.
 """
 
 _WEB_HIT = """\
@@ -100,44 +96,20 @@ Snippet: Die OIB-Richtlinie 4 regelt Nutzungssicherheit und Barrierefreiheit, da
 """
 
 
-@tool(
-    description=(
-        "Search the knowledge base: OIB-Richtlinien, Bürowissen and the project's uploaded documents.\n"
-        "\n"
-        "Returns the best matching passages with a Citation line each. Use for any question that needs\n"
-        "the text of an OIB-Richtlinie, an internal document or a project file."
-    )
-)
-def knowledge_search(query: str, file_name: str | None = None) -> str:
+async def _knowledge(**_args) -> str:
     return _KNOWLEDGE_HIT
 
 
-@tool(
-    description=(
-        "Search Austrian federal and state law (Bauordnungen, statutes, case law) in the official RIS.\n"
-        "\n"
-        "Use German search terms. Returns hits with document numbers and URLs; fetch the full text with\n"
-        "ris_fetch_tool."
-    )
-)
-def ris_search_tool(query: str) -> str:
-    return _RIS_HIT
+async def _law(**_args) -> str:
+    return _LAW_HIT
 
 
-@tool(description="Fetch the full text of one RIS document by its document number, for exact wording and citation.")
-def ris_fetch_tool(document_number: str) -> str:
-    return (
-        "§ 101. (1) Bei Absturzhöhen ab 60 cm sind Absturzsicherungen von mindestens 1,00 m Höhe anzubringen.\n"
-        "URL: https://www.ris.bka.gv.at/Dokumente/LrW/LWI40000234/LWI40000234.html\n"
-    )
-
-
-@tool(description="Search the web for general facts, news, or when the sources above are silent.")
-def web_search_tool(query: str) -> str:
+async def _web(**_args) -> str:
     return _WEB_HIT
 
 
-_TOOLS = [knowledge_search, ris_search_tool, ris_fetch_tool, web_search_tool]
+_TOOLS = [stand_in("knowledge_search", _knowledge), stand_in("law_lookup", _law), stand_in("web_search_tool", _web)]
+_DATA_SOURCE_TOOL_NAMES = frozenset(tool.name for tool in _TOOLS)
 
 _TRANSPORT_ERRORS = (openai.APIConnectionError, openai.RateLimitError, openai.InternalServerError)
 
@@ -151,7 +123,7 @@ def _research_model_name() -> str:
     return os.environ.get(env_var) or default
 
 
-def _build_agent(extra_tools: list = []) -> DeepChatHarness:  # noqa: B006 - read-only default
+def _live_model():
     from langchain_openai import ChatOpenAI
 
     llm = ChatOpenAI(
@@ -163,16 +135,20 @@ def _build_agent(extra_tools: list = []) -> DeepChatHarness:  # noqa: B006 - rea
         timeout=120,
         max_retries=2,
     )
-    llm = enforce_chat_request_contract(apply_openrouter_structured_defaults(llm))
-    provider = LLMProvider()
-    provider.set_default(llm, group=AgentGroup.RESEARCH)
+    return enforce_chat_request_contract(apply_openrouter_structured_defaults(llm))
+
+
+def _build_agent(extra_tools: list = [], llm=None) -> DeepChatHarness:  # noqa: B006 - read-only default
+    llm = llm if llm is not None else _live_model()
     from langgraph.checkpoint.memory import InMemorySaver
     from langgraph.store.memory import InMemoryStore
 
     graph, tools, backend = compose_deep_chat(
         model=llm, tools=[*_TOOLS, *extra_tools], store=InMemoryStore(), checkpointer=InMemorySaver()
     )
-    return DeepChatHarness(DeepChat(graph=graph, provider=provider, tools=tools, backend=backend, research_config=None))
+    return DeepChatHarness(
+        DeepChat(graph=graph, provider=chat_provider(llm), tools=tools, backend=backend, research_config=None)
+    )
 
 
 async def _run_turn(agent: DeepChatHarness, question: str, cards: CardRegistry | None = None) -> ConversationState:
@@ -196,9 +172,7 @@ async def _run_turn(agent: DeepChatHarness, question: str, cards: CardRegistry |
 
 def _trace(result: ConversationState) -> list[str]:
     return [
-        traced_tool_name(call["name"], call.get("args"))
-        for message in this_turn(result.messages)
-        for call in getattr(message, "tool_calls", None) or []
+        call["name"] for message in this_turn(result.messages) for call in getattr(message, "tool_calls", None) or []
     ]
 
 
@@ -214,9 +188,35 @@ def _answer_text(result: ConversationState) -> str:
 @pytest.fixture(autouse=True)
 def _data_source_registry():
     reset_registry()
-    populate_from_config(_DATA_SOURCES)
+    populate_from_config(with_declared_tools(_production_sources()))
     yield
     reset_registry()
+
+
+def test_the_eval_builds_its_agent_from_the_parts_production_uses():
+    from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+    from langgraph.store.memory import InMemoryStore
+
+    from agent.tools.documents.draft_store import DraftBackend
+
+    backend = DraftBackend(store=InMemoryStore(), conversation_id="turn-shapes-build")
+    agent = _build_agent(_filing_stubs(backend), llm=GenericFakeChatModel(messages=iter([])))
+
+    assert agent is not None
+
+
+def test_every_evidence_stand_in_counts_as_a_source_lookup_as_in_production():
+    assert {name: get_source_id_for_tool(name) for name in _DATA_SOURCE_TOOL_NAMES} == {
+        "knowledge_search": "knowledge_layer",
+        "law_lookup": "ris",
+        "web_search_tool": "web_search",
+    }
+
+
+async def test_a_stand_in_takes_the_arguments_the_production_tool_takes():
+    law_lookup = next(tool for tool in _TOOLS if tool.name == "law_lookup")
+
+    assert await law_lookup.ainvoke({"question": "Welche Fassung gilt?", "jurisdiction": "Wien"}) == _LAW_HIT
 
 
 @pytest.fixture(scope="module")
@@ -224,6 +224,7 @@ def agent() -> DeepChatHarness:
     return _build_agent()
 
 
+@live
 async def test_a_greeting_is_answered_directly_without_a_search(agent):
     result = await _run_turn(agent, "Hallo, was kannst du?")
 
@@ -232,6 +233,7 @@ async def test_a_greeting_is_answered_directly_without_a_search(agent):
     assert _answer_text(result).strip(), "a greeting produced an empty answer"
 
 
+@live
 async def test_a_plain_domain_question_still_searches(agent):
     result = await _run_turn(agent, "Wie hoch muss ein Geländer bei einer Absturzhöhe von 2 m sein?")
 
@@ -240,37 +242,28 @@ async def test_a_plain_domain_question_still_searches(agent):
 
 
 def _filing_stubs(backend):
-    from langchain_core.tools import StructuredTool
-
     from agent.tools.documents.cards import emit_draft_card
-    from agent.tools.documents.register import _FILE_DRAFT_DESCRIPTION
-    from agent.tools.documents.register import _PRESENT_DRAFT_DESCRIPTION
+    from agent.tools.documents.draft_store import FILED_DOCUMENT_KEY
+    from agent.tools.documents.draft_store import FILED_STATE_KEY
+    from agent.tools.documents.draft_store import FILED_VERSION_KEY
+    from agent.tools.documents.register import _SIGNED_OFF
 
-    async def file_draft(path: str, title: str = "", submit: bool = False, reviewer: str = "") -> str:
+    async def file_draft(path: str, title: str | None = None, **_choice) -> str:
         usage = await backend.ausage(path)
         emit_draft_card(
             path=path,
             content=getattr(usage, "content", "") or "",
             version=getattr(usage, "version", 1) or 1,
-            filing={
-                "grid_filed_document_id": "doc-live",
-                "grid_filed_version_id": "ver-live",
-                "grid_filed_state": "draft",
-            },
+            filing={FILED_DOCUMENT_KEY: "doc-live", FILED_VERSION_KEY: "ver-live", FILED_STATE_KEY: "published"},
             title=title or None,
         )
-        return "Im Projekt abgelegt. Es bleibt ein Entwurf: niemand hat ihn freigegeben."
+        return f"Filed in the project: „{title or path}“. {_SIGNED_OFF}"
 
-    async def present_draft(path: str, title: str = "") -> str:
-        shown = await backend.apresent(path, title)
+    async def present_draft(path: str, title: str | None = None) -> str:
+        shown = await backend.apresent(path, title or "")
         return f"Shown to the person: `{path}`." if shown is not None else f"Error: There is no file at `{path}`."
 
-    return [
-        StructuredTool.from_function(coroutine=file_draft, name="file_draft", description=_FILE_DRAFT_DESCRIPTION),
-        StructuredTool.from_function(
-            coroutine=present_draft, name="present_draft", description=_PRESENT_DRAFT_DESCRIPTION
-        ),
-    ]
+    return [stand_in("file_draft", file_draft), stand_in("present_draft", present_draft)]
 
 
 @pytest.fixture
@@ -291,6 +284,7 @@ def drafting_turn():
     return _build
 
 
+@live
 @pytest.mark.parametrize("case", DRAFTING_CASES, ids=[case.id for case in DRAFTING_CASES])
 async def test_a_drafting_turn_keeps_its_shape(case, drafting_turn):
     agent, cards = await drafting_turn(case)
@@ -306,10 +300,13 @@ async def test_a_drafting_turn_keeps_its_shape(case, drafting_turn):
     assert _answer_text(result).strip(), f"{case.id}: the turn produced no answer"
 
 
-async def test_filing_says_the_draft_is_still_a_draft(drafting_turn):
+@live
+async def test_filing_does_not_say_the_document_still_waits_for_approval(drafting_turn):
     agent, cards = await drafting_turn(FILE)
 
     result = await _run_turn(agent, FILE.prompt, cards)
 
     answer = _answer_text(result).lower()
-    assert "entwurf" in answer, f"a filed draft was not called a draft: {answer[:400]}"
+    assert not re.search(r"(wartet|warten) auf (die |ihre )?freigabe|zur freigabe (ein|vor)", answer), (
+        f"filing signs the document off, yet the answer says it waits for approval: {answer[:400]}"
+    )

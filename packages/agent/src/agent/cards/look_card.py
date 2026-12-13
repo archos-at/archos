@@ -9,6 +9,8 @@ from pydantic import model_validator
 from agent.cards.card_model import CardModel
 
 MAX_LOOK_ITEMS = 12
+MAX_LOOK_COUNTS = 4
+MAX_COUNT_RINGS = 400
 
 
 UUID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
@@ -57,14 +59,27 @@ class LookItem(CardModel):
         regex_engine="python-re",
         json_schema_extra={
             "description": (
-                "One place on the document: a look the agent took, or a box or pointer it showed the room "
-                "(`reference`)."
+                "One place on the document: a look the agent took, a box or pointer it showed the room "
+                "(`reference`), or a place the answer is about (`answer`): named by its letter, or, without one, "
+                "the place the question framed."
             )
         },
     )
 
-    origin: Literal["look", "reference"] = Field(
-        default="look", description="`look`: the agent looked here; `reference`: the agent pointed the room here"
+    origin: Literal["look", "reference", "answer"] = Field(
+        default="look",
+        description=(
+            "`look`: the agent looked here; `reference`: the agent pointed the room here; `answer`: the answer names "
+            "this place by its `letter`, or, without one, it is the place the question framed"
+        ),
+    )
+    letter: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]$",
+        description=(
+            "The letter the answer names an `answer` place by, A, B, … in this message only; absent on the place "
+            "the question framed"
+        ),
     )
     page: int = Field(ge=1, description="The page, from 1")
     frame: Literal["page", "image"] = Field(
@@ -115,7 +130,54 @@ class LookItem(CardModel):
             raise ValueError("a `point` item names its point")
         if self.frame == "image" and self.image_index is None:
             raise ValueError("an `image` frame names its `image_index`")
+        if self.letter is not None and self.origin != "answer":
+            raise ValueError("only an `answer` place carries a letter")
         return self
+
+
+class LookRing(CardModel):
+    model_config = ConfigDict(
+        json_schema_extra={"description": "One place a count found: a ring around it on the page, without a number."}
+    )
+
+    region: list[Share] = Field(
+        min_length=4, max_length=4, description="[x, y, w, h] of the symbol as shares of the page, origin top left"
+    )
+    unsure: bool = Field(default=False, description="A place that may be one but was not clearly so: drawn dashed")
+
+
+class LookCount(CardModel):
+    model_config = ConfigDict(
+        regex_engine="python-re",
+        json_schema_extra={"description": "A count the answer states, with a ring for every place it found."},
+    )
+
+    page: int = Field(ge=1, description="The page counted, from 1")
+    what: str | None = Field(
+        default=None, max_length=80, pattern=NOT_A_DATA_URL, description="What was counted, as it was asked"
+    )
+    within: list[Share] | None = Field(
+        default=None,
+        min_length=4,
+        max_length=4,
+        description="[x, y, w, h] of the area counted, as shares of the page; absent for the whole page",
+    )
+    revision_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9_.-]+$",
+        description="The Fassung counted; absent means the Fassung current when the answer was given",
+    )
+    total: int = Field(ge=0, description="The places found for sure")
+    unsure: int = Field(default=0, ge=0, description="The places to check: they may be one, but were not clearly so")
+    rings: list[LookRing] = Field(
+        max_length=MAX_COUNT_RINGS,
+        description=(
+            "A ring per place found, sure ones first, in reading order; fewer than `total` and `unsure` together "
+            "when the count listed fewer places than it found"
+        ),
+    )
 
 
 class LookCard(CardModel):
@@ -133,8 +195,19 @@ class LookCard(CardModel):
     type: Literal["look"] = "look"
     document: LookDocument
     items: list[LookItem] = Field(
-        min_length=1, max_length=MAX_LOOK_ITEMS, description="The places, in the order the agent reached them"
+        max_length=MAX_LOOK_ITEMS, description="The places, in the order the agent reached them"
     )
+    counts: list[LookCount] | None = Field(
+        default=None,
+        max_length=MAX_LOOK_COUNTS,
+        description="The counts the answer states on this document, each with its places ringed",
+    )
+
+    @model_validator(mode="after")
+    def _something_on_it(self) -> LookCard:
+        if not self.items and not self.counts:
+            raise ValueError("a look card holds a place or a count")
+        return self
 
     @model_validator(mode="before")
     @classmethod

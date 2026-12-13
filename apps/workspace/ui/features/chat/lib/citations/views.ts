@@ -4,6 +4,7 @@ import {
   citationNumbers,
   citedLoci,
   isCited,
+  locusNumbers,
   type CitationLocus,
   type CitedDocument,
 } from './model'
@@ -14,12 +15,13 @@ export const referencesByNumber = (
   const byNumber = new Map<number, { document: CitedDocument; locus?: CitationLocus }>()
   for (const document of docs) {
     for (const locus of document.loci) {
-      if (typeof locus.number !== 'number') continue
-      const held = byNumber.get(locus.number)
-      if (held && (held.document !== document || held.locus?.page != null || locus.page == null)) {
-        continue
+      for (const number of locusNumbers(locus)) {
+        const held = byNumber.get(number)
+        if (held && (held.document !== document || held.locus?.page != null || locus.page == null)) {
+          continue
+        }
+        byNumber.set(number, { document, locus })
       }
-      byNumber.set(locus.number, { document, locus })
     }
     for (const number of citationNumbers(document)) {
       if (!byNumber.has(number)) byNumber.set(number, { document })
@@ -51,8 +53,7 @@ export const bibliographyRows = (docs: CitedDocument[]): BibliographyRow[] => {
   const rows: BibliographyRow[] = []
   for (const doc of docs) {
     for (const locus of citedLoci(doc)) {
-      if (typeof locus.number === 'number')
-        rows.push({ number: locus.number, document: doc, locus })
+      for (const number of locusNumbers(locus)) rows.push({ number, document: doc, locus })
     }
   }
   return rows.sort((a, b) => a.number - b.number)

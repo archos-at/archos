@@ -65,7 +65,7 @@ function step(files: Running[], clean: boolean): Running[] {
     if (file.status === 'uploading') {
       const bytesUploaded = Math.min(file.fileSize, (file.bytesUploaded ?? 0) + BYTES_PER_TICK)
       if (bytesUploaded < file.fileSize) return { ...file, bytesUploaded }
-      return { ...file, bytesUploaded, status: 'ingesting', serverFileId: `doc-${file.id}`, jobId: 'job-1' }
+      return { ...file, bytesUploaded, status: 'ingesting', serverFileId: `doc-${file.id}` }
     }
     if (file.status === 'ingesting') {
       if (file.readLeft > 1) return { ...file, readLeft: file.readLeft - 1 }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { FileDraftCard } from './FileDraftCard'
-import { filingBody, fileThroughDialog, openSaveDialog, stubFetch } from './draft-filing.fixtures'
+import { filingBody, filingCalls, fileThroughDialog, openSaveDialog, stubFetch } from './draft-filing.fixtures'
 
 const setCardDecision = vi.fn()
 const setComposerPrefill = vi.fn()
@@ -128,16 +128,16 @@ describe('FileDraftCard — filing', () => {
     const user = userEvent.setup()
     render(<FileDraftCard {...XLSX} />)
 
-    await user.click(screen.getByRole('button', { name: 'Save to Meine Ablage' }))
-    await screen.findByRole('heading', { name: 'Save to Meine Ablage' })
+    await user.click(screen.getByRole('button', { name: 'Save to My files' }))
+    await screen.findByRole('heading', { name: 'Save to My files' })
     expect(fetch).toHaveBeenCalledWith('/api/personal-shelf/folders')
     await user.click(await screen.findByRole('button', { name: 'Open folder “Planung”' }))
     await user.click(screen.getByTestId('save-to-project-submit'))
 
-    await waitFor(() => expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Saved in Meine Ablage'))
+    await waitFor(() => expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Saved in My files'))
     expect(filingBody()).toEqual(expect.objectContaining({ path: XLSX.path, title: XLSX.title, force: false, folderId: 'f-plan' }))
-    expect(screen.getByText('In Meine Ablage')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open in Meine Ablage' })).toHaveAttribute(
+    expect(screen.getByText('In My files')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open in My files' })).toHaveAttribute(
       'href',
       '/app/personal-shelf?doc=doc-1',
     )
@@ -249,6 +249,59 @@ describe('FileDraftCard — filing', () => {
 
     const notice = await screen.findByTestId('draft-confidential-release')
     expect(notice).toHaveTextContent('Project “Schule Nord”')
+  })
+
+  it('after a reload, takes the filed version from the working directory, not from the stored card', async () => {
+    stubFetch((url) =>
+      String(url).includes('/draft?path=')
+        ? Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ path: XLSX.path, encoding: 'base64', bytes: 9412, version: 3, filedAtVersion: 3 }),
+          })
+        : Promise.reject(new Error(`unexpected ${String(url)}`)),
+    )
+    render(
+      <FileDraftCard
+        {...XLSX}
+        version={3}
+        filedDraftVersion={2}
+        documentId="00000000-0000-4000-8000-000000000001"
+        versionId="00000000-0000-4000-8000-0000000000a1"
+        versionState="published"
+      />,
+    )
+
+    await waitFor(() => expect(screen.queryByText('Changed since it was filed')).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Update in the project' })).not.toBeInTheDocument()
+    expect(filingCalls()).toHaveLength(0)
+  })
+
+  it('keeps offering the update when the working directory says the draft changed since filing', async () => {
+    stubFetch((url) =>
+      String(url).includes('/draft?path=')
+        ? Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ path: XLSX.path, encoding: 'base64', bytes: 9412, version: 3, filedAtVersion: 2 }),
+          })
+        : Promise.reject(new Error(`unexpected ${String(url)}`)),
+    )
+    render(
+      <FileDraftCard
+        {...XLSX}
+        version={3}
+        filedDraftVersion={2}
+        documentId="00000000-0000-4000-8000-000000000001"
+        versionId="00000000-0000-4000-8000-0000000000a1"
+        versionState="published"
+      />,
+    )
+
+    await waitFor(() =>
+      expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/draft?path='))).toBe(true),
+    )
+    expect(await screen.findByRole('button', { name: 'Update in the project' })).toBeInTheDocument()
   })
 
   it('files the file through the save dialog, then says where it lies and offers the project', async () => {

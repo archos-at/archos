@@ -26,7 +26,7 @@ const file = (overrides: Partial<FileItem> & { id: string }): FileItem => ({
   displayName: null,
   fileSize: 1,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   errorMessage: null,
@@ -48,17 +48,12 @@ const folder = (id: string, name: string, parentId: string | null = null): Folde
 })
 
 const EXPECTED_READ_STATE: Record<KnownDocumentStatus, ReadState> = {
-  ready: 'readable',
-  ingested: 'readable',
-  success: 'readable',
   completed: 'readable',
-  processed: 'readable',
   uploading: 'reading',
   pending: 'reading',
   processing: 'reading',
   ingesting: 'reading',
   failed: 'failed',
-  error: 'failed',
   quarantined: 'held',
   stored: 'unindexed',
   uploaded: 'unindexed',
@@ -75,7 +70,7 @@ describe('readStateOf', () => {
   })
 
   it('ignores case, because the reading surfaces always have', () => {
-    expect(readStateOf('READY')).toBe('readable')
+    expect(readStateOf('COMPLETED')).toBe('readable')
     expect(readStateOf('Failed')).toBe('failed')
     expect(readStateOf('Quarantined')).toBe('held')
     expect(readStateOf('Uploaded')).toBe('unindexed')
@@ -89,21 +84,21 @@ describe('readStateOf', () => {
 
 describe('isUnplaced', () => {
   it('is true for a readable document in no document type', () => {
-    expect(isUnplaced({ status: 'ready', tags: null })).toBe(true)
-    expect(isUnplaced({ status: 'ready', tags: [] })).toBe(true)
+    expect(isUnplaced({ status: 'completed', tags: null })).toBe(true)
+    expect(isUnplaced({ status: 'completed', tags: [] })).toBe(true)
   })
 
   it('is true for a readable document whose only tags are disciplines', () => {
-    expect(isUnplaced({ status: 'ready', tags: ['Brandschutz'] })).toBe(true)
+    expect(isUnplaced({ status: 'completed', tags: ['Brandschutz'] })).toBe(true)
   })
 
   it('is true when the only tag is outside the vocabulary', () => {
-    expect(isUnplaced({ status: 'ready', tags: ['Unbekannt'] })).toBe(true)
+    expect(isUnplaced({ status: 'completed', tags: ['Unbekannt'] })).toBe(true)
   })
 
   it('is false for a readable document with a document type', () => {
-    expect(isUnplaced({ status: 'ready', tags: ['Grundriss'] })).toBe(false)
-    expect(isUnplaced({ status: 'ready', tags: ['Brandschutz', 'Grundriss'] })).toBe(false)
+    expect(isUnplaced({ status: 'completed', tags: ['Grundriss'] })).toBe(false)
+    expect(isUnplaced({ status: 'completed', tags: ['Brandschutz', 'Grundriss'] })).toBe(false)
   })
 
   it('is false for a document that is not readable, because it is counted under its own state', () => {
@@ -117,13 +112,13 @@ describe('isUnplaced', () => {
 describe('tallyOf', () => {
   it('counts each read state, unplaced documents, pages and the newest createdAt', () => {
     const files = [
-      file({ id: 'a', status: 'ready', tags: ['Grundriss'], pageCount: 10, createdAt: '2026-01-02T00:00:00.000Z' }),
-      file({ id: 'b', status: 'ingested', tags: null, pageCount: 0, createdAt: '2026-01-05T00:00:00.000Z' }),
+      file({ id: 'a', status: 'completed', tags: ['Grundriss'], pageCount: 10, createdAt: '2026-01-02T00:00:00.000Z' }),
+      file({ id: 'b', status: 'completed', tags: null, pageCount: 0, createdAt: '2026-01-05T00:00:00.000Z' }),
       file({ id: 'c', status: 'completed', tags: ['Brandschutz'], pageCount: null, createdAt: '2026-01-03T00:00:00.000Z' }),
       file({ id: 'd', status: 'processing', createdAt: '2026-01-04T00:00:00.000Z' }),
       file({ id: 'e', status: 'pending', createdAt: '2026-01-01T00:00:00.000Z' }),
       file({ id: 'f', status: 'failed', pageCount: 99, createdAt: '2026-01-06T00:00:00.000Z' }),
-      file({ id: 'g', status: 'error', createdAt: '2026-01-02T12:00:00.000Z' }),
+      file({ id: 'g', status: 'failed', createdAt: '2026-01-02T12:00:00.000Z' }),
       file({ id: 'h', status: 'quarantined', pageCount: 7, createdAt: '2026-01-07T00:00:00.000Z' }),
       file({ id: 'i', status: 'stored', pageCount: 5, createdAt: '2025-12-31T00:00:00.000Z' }),
       file({ id: 'j', status: 'uploaded', createdAt: '2026-01-01T06:00:00.000Z' }),
@@ -143,16 +138,16 @@ describe('tallyOf', () => {
   })
 
   it('counts a readable document with a null or zero pageCount as zero pages', () => {
-    expect(tallyOf([file({ id: 'a', status: 'ready', pageCount: null })]).pages).toBe(0)
-    expect(tallyOf([file({ id: 'a', status: 'ready', pageCount: 0 })]).pages).toBe(0)
+    expect(tallyOf([file({ id: 'a', status: 'completed', pageCount: null })]).pages).toBe(0)
+    expect(tallyOf([file({ id: 'a', status: 'completed', pageCount: 0 })]).pages).toBe(0)
   })
 })
 
 describe('readShare', () => {
   it('is the share of readable documents among those meant to be read, leaving out unindexed', () => {
     const tally = tallyOf([
-      file({ id: 'a', status: 'ready' }),
-      file({ id: 'b', status: 'ready' }),
+      file({ id: 'a', status: 'completed' }),
+      file({ id: 'b', status: 'completed' }),
       file({ id: 'c', status: 'processing' }),
       file({ id: 'd', status: 'stored' }),
       file({ id: 'e', status: 'uploaded' }),
@@ -162,8 +157,8 @@ describe('readShare', () => {
   })
 
   it('counts failed and held documents in the denominator', () => {
-    expect(readShare(tallyOf([file({ id: 'a', status: 'ready' }), file({ id: 'b', status: 'failed' })]))).toBe(0.5)
-    expect(readShare(tallyOf([file({ id: 'a', status: 'ready' }), file({ id: 'b', status: 'quarantined' })]))).toBe(0.5)
+    expect(readShare(tallyOf([file({ id: 'a', status: 'completed' }), file({ id: 'b', status: 'failed' })]))).toBe(0.5)
+    expect(readShare(tallyOf([file({ id: 'a', status: 'completed' }), file({ id: 'b', status: 'quarantined' })]))).toBe(0.5)
   })
 
   it('is null when there is nothing to read: an empty tally', () => {
@@ -174,10 +169,10 @@ describe('readShare', () => {
 const TREE = [folder('A', 'A'), folder('B', 'B', 'A'), folder('C', 'C', 'B'), folder('D', 'D')]
 
 describe('subtreeTallies', () => {
-  const fa = file({ id: 'fa', folderId: 'A', status: 'ready', tags: ['Grundriss'], pageCount: 2, createdAt: '2026-01-01T00:00:00.000Z' })
+  const fa = file({ id: 'fa', folderId: 'A', status: 'completed', tags: ['Grundriss'], pageCount: 2, createdAt: '2026-01-01T00:00:00.000Z' })
   const fb = file({ id: 'fb', folderId: 'B', status: 'failed', createdAt: '2026-01-03T00:00:00.000Z' })
   const fc = file({ id: 'fc', folderId: 'C', status: 'processing', createdAt: '2026-01-02T00:00:00.000Z' })
-  const fd = file({ id: 'fd', folderId: 'D', status: 'ready', tags: null, createdAt: '2026-01-04T00:00:00.000Z' })
+  const fd = file({ id: 'fd', folderId: 'D', status: 'completed', tags: null, createdAt: '2026-01-04T00:00:00.000Z' })
   const orphan = file({ id: 'orphan', folderId: null, status: 'failed', createdAt: '2026-02-01T00:00:00.000Z' })
 
   it('gives a leaf folder the tally of its own documents', () => {
@@ -215,7 +210,7 @@ describe('subtreeTallies', () => {
     const y = folder('Y', 'Y', 'X')
     const files = [
       file({ id: 'fx', folderId: 'X', status: 'failed' }),
-      file({ id: 'fy', folderId: 'Y', status: 'ready' }),
+      file({ id: 'fy', folderId: 'Y', status: 'completed' }),
     ]
     let tallies: ReturnType<typeof subtreeTallies> | undefined
     expect(() => {
@@ -256,14 +251,14 @@ describe('buildFolderBrief', () => {
   const r1 = file({
     id: 'r1',
     folderId: 'A',
-    status: 'ready',
+    status: 'completed',
     tags: ['Grundriss', 'Brandschutz'],
     contentTypes: ['text', 'table'],
   })
   const r2 = file({
     id: 'r2',
     folderId: 'B',
-    status: 'ingested',
+    status: 'completed',
     tags: ['Grundriss', 'Schallschutz', 'Brandschutz'],
     contentTypes: ['text', 'text', 'image'],
   })
@@ -274,7 +269,7 @@ describe('buildFolderBrief', () => {
     tags: ['Schnitt', 'Brandschutz', 'Brandschutz'],
     contentTypes: ['chart'],
   })
-  const u1 = file({ id: 'u1', folderId: 'A', status: 'ready', tags: ['Brandschutz', 'Frei erfunden'] })
+  const u1 = file({ id: 'u1', folderId: 'A', status: 'completed', tags: ['Brandschutz', 'Frei erfunden'] })
   const q1 = file({
     id: 'q1',
     folderId: 'A',
@@ -321,7 +316,7 @@ describe('buildFolderBrief', () => {
   })
 
   it('counts a document type once per document even when the tag is listed twice', () => {
-    const doubled = file({ id: 'dbl', folderId: 'A', status: 'ready', tags: ['Foto', 'Foto'] })
+    const doubled = file({ id: 'dbl', folderId: 'A', status: 'completed', tags: ['Foto', 'Foto'] })
     expect(buildFolderBrief([doubled], TREE, 'A').documentTypes).toEqual([{ label: 'Foto', count: 1 }])
   })
 
@@ -396,7 +391,7 @@ describe('buildFolderBrief hotspots', () => {
 
   it('does not list a folder whose documents are all settled, readable or unindexed', () => {
     const settled = [
-      file({ id: 'ok', folderId: 'B', status: 'ready', tags: ['Schnitt'] }),
+      file({ id: 'ok', folderId: 'B', status: 'completed', tags: ['Schnitt'] }),
       file({ id: 'rest', folderId: 'C', status: 'stored' }),
     ]
     expect(buildFolderBrief(settled, H_TREE, null).hotspots).toEqual([])
@@ -404,7 +399,7 @@ describe('buildFolderBrief hotspots', () => {
 
   it('ranks failed above held above reading above unplaced', () => {
     const files = [
-      file({ id: 'unplaced', folderId: 'E', status: 'ready', tags: null }),
+      file({ id: 'unplaced', folderId: 'E', status: 'completed', tags: null }),
       file({ id: 'reading', folderId: 'D', status: 'processing' }),
       file({ id: 'held', folderId: 'B', status: 'quarantined' }),
       file({ id: 'failed', folderId: 'C', status: 'failed' }),
@@ -441,7 +436,7 @@ describe('hotspot ordering holds at large counts', () => {
 
   it('ranks one document being read above a folder with 101 unplaced documents', () => {
     const files = [
-      ...Array.from({ length: 101 }, (_, i) => file({ id: `u${i}`, folderId: 'Alpha', status: 'ready', tags: null })),
+      ...Array.from({ length: 101 }, (_, i) => file({ id: `u${i}`, folderId: 'Alpha', status: 'completed', tags: null })),
       file({ id: 'r', folderId: 'Zeta', status: 'processing' }),
     ]
     const hotspots = buildFolderBrief(files, [folder('Alpha', 'Alpha'), folder('Zeta', 'Zeta')], null).hotspots
@@ -454,12 +449,12 @@ describe('selectInBrief', () => {
   const typed = file({
     id: 'typed',
     folderId: 'A',
-    status: 'ready',
+    status: 'completed',
     tags: ['Grundriss', 'Brandschutz'],
     topics: ['Attika'],
     capture: { capturedAt: '2026-05-02T08:00:00Z' },
   })
-  const untyped = file({ id: 'untyped', folderId: 'A', status: 'ready', tags: ['Brandschutz'], topics: ['Attika', 'Lift'] })
+  const untyped = file({ id: 'untyped', folderId: 'A', status: 'completed', tags: ['Brandschutz'], topics: ['Attika', 'Lift'] })
   const failed = file({ id: 'failed', folderId: 'A', status: 'failed', tags: ['Brandschutz'], topics: ['Attika'] })
   const held = file({ id: 'held', folderId: 'A', status: 'quarantined', tags: ['Grundriss'] })
   const reading = file({
@@ -468,7 +463,7 @@ describe('selectInBrief', () => {
     status: 'processing',
     capture: { capturedAt: '2026-05-03T08:00:00Z' },
   })
-  const outside = file({ id: 'outside', folderId: 'D', status: 'ready', tags: ['Brandschutz'], topics: ['Attika'] })
+  const outside = file({ id: 'outside', folderId: 'D', status: 'completed', tags: ['Brandschutz'], topics: ['Attika'] })
   const brief = buildFolderBrief([typed, untyped, failed, held, reading, outside], FOLDERS, 'A')
   const ids = (selection: Parameters<typeof selectInBrief>[1]) => selectInBrief(brief, selection).map((f) => f.id)
 
@@ -507,7 +502,7 @@ describe('buildFolderBrief over Fassungen', () => {
   const indexC = file({
     id: 'c',
     folderId: 'P',
-    status: 'ready',
+    status: 'completed',
     pageCount: 4,
     tags: ['Grundriss'],
     topics: ['Fluchtweg'],
@@ -517,13 +512,13 @@ describe('buildFolderBrief over Fassungen', () => {
   const indexA = file({
     id: 'a',
     folderId: 'ALT',
-    status: 'ready',
+    status: 'completed',
     pageCount: 30,
     tags: ['Grundriss'],
     topics: ['Fluchtweg'],
     revision: revision({ supersededBy: ref('b') }),
   })
-  const section = file({ id: 's', folderId: 'P', status: 'ready', pageCount: 2, tags: ['Schnitt'] })
+  const section = file({ id: 's', folderId: 'P', status: 'completed', pageCount: 2, tags: ['Schnitt'] })
   const corpus = [indexC, indexB, indexA, section]
 
   it('counts the current Fassung only, in the tally and the pages', () => {
@@ -565,8 +560,8 @@ describe('buildFolderBrief over Fassungen', () => {
 describe('the brief and the tiles from the shelf summary', () => {
   const S_TREE = [folder('A', 'A'), folder('B', 'B', 'A'), folder('C', 'C', 'B'), folder('D', 'D')]
   const corpus = [
-    file({ id: 'r1', folderId: null, status: 'ready', tags: ['Grundriss'], createdAt: '2026-01-01T00:00:00.000Z' }),
-    file({ id: 'a1', folderId: 'A', status: 'ready', tags: ['Grundriss'], createdAt: '2026-02-01T00:00:00.000Z' }),
+    file({ id: 'r1', folderId: null, status: 'completed', tags: ['Grundriss'], createdAt: '2026-01-01T00:00:00.000Z' }),
+    file({ id: 'a1', folderId: 'A', status: 'completed', tags: ['Grundriss'], createdAt: '2026-02-01T00:00:00.000Z' }),
     file({ id: 'b1', folderId: 'B', status: 'failed', createdAt: '2026-03-01T00:00:00.000Z' }),
     file({ id: 'c1', folderId: 'C', status: 'pending', createdAt: '2026-04-01T00:00:00.000Z' }),
     file({ id: 'c2', folderId: 'C', status: 'quarantined', createdAt: '2026-01-15T00:00:00.000Z' }),

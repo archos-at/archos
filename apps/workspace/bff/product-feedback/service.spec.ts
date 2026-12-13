@@ -36,8 +36,10 @@ vi.mock('@/lib/posthog-support/media', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/posthog-support/media')>()),
   readSupportImage: vi.fn(),
 }))
-vi.mock('@/lib/s3', () => ({ s3Client: { send: vi.fn() }, bucketAdminS3Client: {} }))
-vi.mock('@/lib/storage/bucket', () => ({ ensureTenantBucketChecked: vi.fn(async () => 'grid-org-tenant') }))
+vi.mock('@/lib/files/client', async (original) => ({
+  ...(await original<typeof import('@/lib/files/client')>()),
+  files: { upload: vi.fn(), bytes: vi.fn(), forgetFile: vi.fn() },
+}))
 vi.mock('./image-repository', () => ({
   insertFeedbackImage: vi.fn(),
   getOrganizationFeedbackImage: vi.fn(),
@@ -87,7 +89,7 @@ import {
   type SupportTicket,
 } from '@/lib/posthog-support/types'
 import { hasPlatformPermission } from '@/lib/authz/platform'
-import { s3Client } from '@/lib/s3'
+import { FilesRefusal, files } from '@/lib/files/client'
 import * as images from './image-repository'
 import { maskChatText } from '@/lib/upload-screening/service'
 import { announceProductFeedback } from './announce'
@@ -266,14 +268,14 @@ describe('submitProductFeedback', () => {
   describe('an image in feedback', () => {
     const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52])
     const IMAGE = '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70'
+    const FILE = '0199d7f2-5b3a-4c4e-9a1d-3e8f2b6c5d71'
     const stored = (overrides: Record<string, unknown> = {}) =>
       ({
         id: IMAGE,
         organizationId: 'org_tenant',
         userId: 'user_reporter',
         reportId: REPORT_ID,
-        bucket: 'grid-org-tenant',
-        storageKey: `org/org_tenant/product-feedback/${IMAGE}.png`,
+        fileId: FILE,
         contentType: 'image/png',
         bytes: PNG.byteLength,
         createdAt: at,
@@ -281,18 +283,38 @@ describe('submitProductFeedback', () => {
       }) as never
 
     beforeEach(() => {
-      vi.mocked(s3Client.send).mockResolvedValue({ Body: { transformToByteArray: async () => PNG } } as never)
+      vi.mocked(files.bytes).mockImplementation(async () => new Response(PNG))
     })
 
-    it('is stored in the uploader’s office, typed by its bytes, and named by the BFF path', async () => {
+    it('is stored as a file of the uploader’s office, typed by its bytes, and named by the BFF path', async () => {
       const uploaded = await uploadFeedbackImage(session, new File([PNG], 'Grundriss Müller.txt', { type: 'text/plain' }))
 
       expect(uploaded.src).toBe(`/api/feedback/images/${uploaded.id}`)
+      const [organization, fileId, sent] = vi.mocked(files.upload).mock.calls[0]
+      expect(organization).toBe('org_tenant')
+      expect(sent).toMatchObject({ home: 'feedback', contentType: 'image/png', length: PNG.byteLength })
       expect(images.insertFeedbackImage).toHaveBeenCalledWith(
-        expect.objectContaining({ organizationId: 'org_tenant', userId: 'user_reporter', contentType: 'image/png', bucket: 'grid-org-tenant' })
+        expect.objectContaining({ organizationId: 'org_tenant', userId: 'user_reporter', contentType: 'image/png', fileId })
       )
-      const put = vi.mocked(s3Client.send).mock.calls[0]?.[0] as unknown as { input: { Key: string } }
-      expect(put.input.Key).toBe(`org/org_tenant/product-feedback/${uploaded.id}.png`)
+    })
+
+    it('is taken back out of the file service when its row could not be written', async () => {
+      vi.mocked(images.insertFeedbackImage).mockRejectedValueOnce(new Error('the database is away'))
+
+      await expect(uploadFeedbackImage(session, new File([PNG], 'a.png'))).rejects.toThrow('the database is away')
+
+      expect(files.forgetFile).toHaveBeenCalledWith('org_tenant', vi.mocked(files.upload).mock.calls[0][1])
+    })
+
+    it('is read from the office that holds it, and is unknown once the service no longer holds the file', async () => {
+      vi.mocked(images.getOrganizationFeedbackImage).mockResolvedValue(stored({ reportId: null }))
+
+      const response = await feedbackImageResponse(session, IMAGE)
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+      expect(files.bytes).toHaveBeenCalledWith('org_tenant', FILE)
+
+      vi.mocked(files.bytes).mockRejectedValueOnce(new FilesRefusal('bytes', 404, { error: 'no_such_file', message: 'gone' }))
+      await expect(feedbackImageResponse(session, IMAGE)).rejects.toMatchObject({ status: 404 })
     })
 
     it('refuses an SVG and anything over 10 MB', async () => {

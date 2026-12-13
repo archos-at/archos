@@ -63,7 +63,7 @@ const viewRow = (id: string, annotationId: string, camera: AnnotationViewpointRo
     exceptionIds: [],
     coloring: [],
     pin: null,
-    snapshotKey: null,
+    snapshotFileId: null,
     snapshotType: null,
     createdAt: new Date('2026-12-06T10:00:00Z'),
   }) as unknown as AnnotationViewpointRow
@@ -72,7 +72,7 @@ const FRAMED = '7d0c1f4e-2a3b-4c5d-8e6f-000000000001'
 const OLDER = '7d0c1f4e-2a3b-4c5d-8e6f-000000000002'
 
 beforeEach(() => {
-  vi.mocked(getAccessibleDocument).mockResolvedValue({ id: 'doc-1', filename: 'house.ifc', projectId: null, storageKey: 'k', storageBucket: null } as Document)
+  vi.mocked(getAccessibleDocument).mockResolvedValue({ id: 'doc-1', filename: 'house.ifc', projectId: null, fileId: 'file-1' } as Document)
   vi.mocked(findBimModelByDocument).mockResolvedValue({ id: 'model-1', summary: null, updatedAt: new Date('2026-12-06T09:00:00Z') } as never)
   vi.mocked(selectionBox).mockResolvedValue(NORTH_WALL_BOX)
   vi.mocked(listDocumentAnnotations).mockResolvedValue([mark(FRAMED, 1), mark(OLDER, 2)])

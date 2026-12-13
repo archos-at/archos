@@ -12,8 +12,8 @@
  * completes ONCE however often it is settled (the inbox item it triggers must
  * go out once), another organization cannot see it, and a release takes only
  * for the exact bytes the reviewer saw. And the content gate's decisions
- * (migration 0119): a status write lands only on the dispatch it resolved,
- * records one decision per dispatch, and the decision stays owed to the audit
+ * (migration 0119): a hold the file service tells is written once per
+ * revision, records one decision per hold, and the decision stays owed to the audit
  * trail, outliving its document, until it is marked once; then the retention
  * sweep, and only it, deletes it. And the batch's effects (migration 0195):
  * a person's upload by default, quieter only where a caller said so.
@@ -24,6 +24,8 @@ import type { Document } from '@/lib/db/schema/documents'
 import type { QuarantineCursor } from '@/lib/documents/repository'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { REVIEWER_READER, internalRead } from '@/lib/documents/document-reader'
+import type { FilesFound } from '@/lib/files-contract/types.generated'
+import { FILE_ID, filesDocument, held } from '@/lib/files/files-document.fixtures'
 
 
 const url = process.env.TEST_DATABASE_URL
@@ -38,6 +40,7 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
   let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
   let repo: typeof import('./repository')
   let documentsRepo: typeof import('@/lib/documents/repository')
+  let changeOf: typeof import('@/lib/files/state-mapping').changeOf
   let decisionsRepo: typeof import('@/lib/upload-screening/repository')
   let projectId: string
 
@@ -47,21 +50,32 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
   async function insertDocument(
     filename: string,
     status: string,
-    extra: { hash?: string; batch?: string; folderId?: string | null; jobId?: string } = {}
+    extra: { hash?: string; batch?: string; folderId?: string | null } = {}
   ): Promise<string> {
-    const metadata = extra.jobId ? JSON.stringify({ ingestJobId: extra.jobId }) : null
+    const metadata = JSON.stringify({ filesFile: FILE_ID, filesRound: 0 })
     const rows = await inTenant(ORG, () =>
       db.execute<{ id: string }>(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id,
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
            upload_batch_id, content_hash, folder_id, metadata)
         VALUES
-          (${ORG}, ${USER}, ${filename}, ${`k/${filename}`}, 'coll_uploads', ${status}, 'project', ${projectId}::uuid,
+          (${ORG}, ${USER}, ${filename}, ${FILE_ID}::uuid, 'coll_uploads', ${status}, 'project', ${projectId}::uuid,
            ${extra.batch ?? BATCH}::uuid, ${extra.hash ?? null}, ${extra.folderId ?? null}::uuid, ${metadata}::jsonb)
         RETURNING id
       `)
     )
     return String(Array.from(rows)[0]?.id)
+  }
+
+  async function hold(id: string, revision: number, found: FilesFound = 'term'): Promise<boolean> {
+    const told = held()
+    if (told.state !== 'held') throw new Error('the fixture is no hold')
+    const verdict =
+      found === 'term'
+        ? told.verdict
+        : { ...told.verdict, reasons: [{ kind: found, count: 1, pages: [1], pages_truncated: false, sample: null }] }
+    const document = filesDocument(id, { state: 'held', verdict }, { revision })
+    return (await documentsRepo.applyFilesState(ORG, id, revision, (row) => changeOf(row, document))) !== null
   }
 
   beforeAll(async () => {
@@ -72,6 +86,7 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     db = (await import('@/lib/db')).getDb()
     repo = await import('./repository')
     documentsRepo = await import('@/lib/documents/repository')
+    changeOf = (await import('@/lib/files/state-mapping')).changeOf
     decisionsRepo = await import('@/lib/upload-screening/repository')
     const rows = await inTenant(ORG, () =>
       db.execute<{ id: string }>(sql`
@@ -116,10 +131,8 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     expect(await repo.sealUploadBatch(ORG, BATCH, USER, { unchanged: 1, failed: 0 }, new Date())).toBe(false)
     expect(await repo.completeSettledBatches(ORG, [BATCH], new Date())).toEqual([])
 
-    const quarantine = { status: 'quarantined' as const, errorMessage: 'quarantined:{}' }
-    const seen = { status: 'pending' as const, jobId: null }
-    expect(await documentsRepo.setDocumentReconciledStatus(reading, ORG, quarantine, seen)).toBe(true)
-    expect(await documentsRepo.setDocumentReconciledStatus(reading, ORG, quarantine, seen)).toBe(false)
+    expect(await hold(reading, 1)).toBe(true)
+    expect(await hold(reading, 1)).toBe(false)
     const completed = await repo.completeSettledBatches(ORG, [BATCH], new Date())
     expect(completed.map((batch) => batch.id)).toEqual([BATCH])
     expect(completed[0]?.excluded).toEqual([{ term: 'Rechnung', count: 1 }])
@@ -128,12 +141,8 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     expect(await repo.batchIdsOfDocuments(ORG, [reading])).toEqual([BATCH])
   })
 
-  it('settles a quarantine only on the dispatch it resolved, and records one decision per dispatch', async () => {
-    const verdict = 'quarantined:' + JSON.stringify({ reasons: [{ kind: 'term', term: 'Lohnzettel' }], checked: 'full' })
-    const quarantine = { status: 'quarantined' as const, errorMessage: verdict, screeningOutcome: 'quarantined' as const }
-    const id = await insertDocument('lohn.pdf', 'pending', { jobId: 'job-1' })
-    const settle = (jobId: string) =>
-      documentsRepo.setDocumentReconciledStatus(id, ORG, quarantine, { status: 'pending' as const, jobId })
+  it('writes a hold once per revision, and records one decision per hold', async () => {
+    const id = await insertDocument('lohn.pdf', 'pending')
     const decisions = async () =>
       Array.from(
         await inTenant(ORG, () =>
@@ -151,10 +160,10 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
         )
       )
 
-    expect(await settle('job-0')).toBe(false)
-    expect(await settle('job-1')).toBe(true)
+    expect(await hold(id, 1)).toBe(true)
+    expect(await hold(id, 1)).toBe(false)
     expect(await decisions()).toEqual([
-      { job_id: 'job-1', reasons: 'term:Lohnzettel', checked: 'full', filename: 'lohn.pdf', uploaded_by: USER, folder_id: null },
+      { job_id: 'files:1', reasons: 'term:Lohnzettel', checked: 'full', filename: 'lohn.pdf', uploaded_by: USER, folder_id: null },
     ])
 
     await inTenant(ORG, () => db.execute(sql`UPDATE documents SET content_hash = 'sha256:lohn' WHERE id = ${id}::uuid`))
@@ -165,57 +174,19 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
         releasedAt: new Date(),
       })
     ).toBe(true)
-    expect(await documentsRepo.setDocumentIngestJob(id, ORG, 'job-2')).toBe(true)
-    expect(await settle('job-1')).toBe(false)
+    expect(await hold(id, 1)).toBe(false)
     expect(await decisions()).toHaveLength(1)
 
-    expect(await settle('job-2')).toBe(true)
-    expect((await decisions()).map((row) => row.job_id)).toEqual(['job-1', 'job-2'])
-  })
-
-  it("keeps the dispatch's filing choice through a quarantine, and drops it with the next dispatch that carries none", async () => {
-    const { storedFilingChoice } = await import('@/lib/documents/filing-choice')
-    const { DOCUMENT_TYPE_TAGS } = await import('@/lib/documents/tag-vocabulary')
-    const choice = { documentType: DOCUMENT_TYPE_TAGS[0], revisionOfId: '0b6c8a52-3f1e-4c7a-9d2b-5e8f1a2b3c4d' }
-    const id = await insertDocument('index_c.pdf', 'uploaded', { hash: 'sha256:filed' })
-    const row = async () => {
-      const found = await documentsRepo.findDocumentInOrg(id, ORG, internalRead('quarantine-review'))
-      if (!found) throw new Error('the row is gone')
-      return found
-    }
-
-    expect(await documentsRepo.setDocumentIngestJob(id, ORG, 'job-filed', choice)).toBe(true)
-    expect((await row()).metadata).toEqual({ ingestJobId: 'job-filed', ingestContentHash: 'sha256:filed', filingChoice: choice })
-    const verdict = 'quarantined:' + JSON.stringify({ reasons: [{ kind: 'iban' }] })
-    expect(
-      await documentsRepo.setDocumentReconciledStatus(
-        id,
-        ORG,
-        { status: 'quarantined' as const, errorMessage: verdict, screeningOutcome: 'quarantined' as const },
-        { status: 'pending' as const, jobId: 'job-filed' }
-      )
-    ).toBe(true)
-    expect(storedFilingChoice(await row())).toEqual(choice)
-
-    expect(
-      await documentsRepo.markScreeningReleased(id, ORG, {
-        contentHash: 'sha256:filed',
-        releasedBy: USER,
-        releasedAt: new Date(),
-      })
-    ).toBe(true)
-    expect(await documentsRepo.setDocumentIngestJob(id, ORG, 'job-plain')).toBe(true)
-    expect((await row()).metadata).toEqual({ ingestJobId: 'job-plain', ingestContentHash: 'sha256:filed' })
+    expect(await hold(id, 2)).toBe(true)
+    expect((await decisions()).map((row) => row.job_id)).toEqual(['files:1', 'files:2'])
   })
 
   it('keeps a decision owed until it is marked audited, once, and never rewritten', async () => {
-    const verdict = 'quarantined:' + JSON.stringify({ reasons: [{ kind: 'iban' }] })
-    const id = await insertDocument('konto.pdf', 'pending', { jobId: 'job-owed' })
-    const resolution = { status: 'quarantined' as const, errorMessage: verdict }
-    await documentsRepo.setDocumentReconciledStatus(id, ORG, resolution, { status: 'pending' as const, jobId: 'job-owed' })
+    const id = await insertDocument('konto.pdf', 'pending')
+    expect(await hold(id, 1, 'iban')).toBe(true)
 
     const [owed] = await decisionsRepo.listOwedQuarantineDecisions(ORG, [id])
-    expect(owed).toMatchObject({ documentId: id, jobId: 'job-owed', reasons: 'iban', auditedAt: null })
+    expect(owed).toMatchObject({ documentId: id, jobId: 'files:1', reasons: 'iban', auditedAt: null })
     expect(await decisionsRepo.listOwedQuarantineDecisions(OTHER_ORG, [id])).toEqual([])
     const found = await withPlatformAccess('test: the quarantine audit sweep', () =>
       decisionsRepo.listOwedQuarantineDecisionsBetween(new Date(Date.now() - 60_000), new Date(Date.now() + 60_000), 50)
@@ -310,12 +281,12 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     await inTenant(ORG, () =>
       db.execute(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id,
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
            upload_batch_id, created_at)
         VALUES
-          (${ORG}, ${USER}, 'mail-1.md', 'k/mail-1.md', 'coll_uploads', 'pending', 'project', ${projectId}::uuid,
+          (${ORG}, ${USER}, 'mail-1.md', gen_random_uuid(), 'coll_uploads', 'pending', 'project', ${projectId}::uuid,
            ${JOB_BATCH}::uuid, '2026-10-01T10:00:00Z'),
-          (${ORG}, ${USER}, 'mail-2.md', 'k/mail-2.md', 'coll_uploads', 'pending', 'project', ${projectId}::uuid,
+          (${ORG}, ${USER}, 'mail-2.md', gen_random_uuid(), 'coll_uploads', 'pending', 'project', ${projectId}::uuid,
            ${JOB_BATCH}::uuid, '2026-10-01T11:00:00Z')
       `)
     )
@@ -381,7 +352,6 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
       reviewsFiling: true,
       startsIntake: true,
       revisionNotice: 'all',
-      runsDocumentCheck: true,
     })
     const quiet = '7c1f0f8e-0b6a-4f41-9d3b-5a0b2f9e1a83'
     await repo.insertUploadBatch({
@@ -395,19 +365,17 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
       reviewsFiling: false,
       startsIntake: false,
       revisionNotice: 'marks_only',
-      runsDocumentCheck: false,
     })
     expect(await repo.findUploadBatch(ORG, quiet)).toMatchObject({
       announcesCompletion: false,
       reviewsFiling: false,
       startsIntake: false,
       revisionNotice: 'marks_only',
-      runsDocumentCheck: false,
     })
     expect(await repo.findBatchSettleEffects(ORG, [BATCH, quiet])).toEqual(
       new Map([
-        [BATCH, { revisionNotice: 'all', runsDocumentCheck: true }],
-        [quiet, { revisionNotice: 'marks_only', runsDocumentCheck: false }],
+        [BATCH, { revisionNotice: 'all' }],
+        [quiet, { revisionNotice: 'marks_only' }],
       ])
     )
     expect(await repo.findBatchSettleEffects(OTHER_ORG, [quiet])).toEqual(new Map())
@@ -486,10 +454,9 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
       `)
     )
     const folderId = String(Array.from(folders)[0]?.id)
-    const id = await insertDocument('gehalt.pdf', 'pending', { jobId: 'job-f', folderId })
+    const id = await insertDocument('gehalt.pdf', 'pending', { folderId })
 
-    const quarantine = { status: 'quarantined' as const, errorMessage: 'quarantined:{}' }
-    expect(await documentsRepo.setDocumentReconciledStatus(id, ORG, quarantine, { status: 'pending' as const, jobId: 'job-f' })).toBe(true)
+    expect(await hold(id, 1)).toBe(true)
 
     const rows = await inTenant(ORG, () =>
       db.execute<{ folder_id: string | null }>(sql`

@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-10
+features:
+  - |
+    The rooms read on a plan export as an Excel room list: storey, number,
+    name, area and its range, the printed stamp and whether the area agrees
+    with it, scale and plan version. Balconies, loggias and terraces get a
+    total of their own, and rooms on a page whose scale changed since the
+    reading are marked and left out of the totals.

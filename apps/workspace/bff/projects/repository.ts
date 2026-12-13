@@ -9,7 +9,7 @@ import { DELETION_LIFECYCLE, deletionQueue } from '@/lib/db/schema/deletion-queu
 import { projectIntakes } from '@/lib/db/schema/project-intakes'
 import { projects, type Project } from '@/lib/db/schema/projects'
 import type { GeocodeResult } from '@/lib/geocoding/types'
-import type { DbTransaction } from '@/lib/storage/repository'
+import type { DbTransaction } from '@/lib/db/executor'
 import { publishProjectChanged, publishProjectListChanged } from '@/lib/realtime/door-events'
 import type { ProjectOutcome, ProjectStatus } from './project-status'
 

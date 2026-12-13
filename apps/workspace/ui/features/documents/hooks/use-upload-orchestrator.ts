@@ -20,9 +20,8 @@ export function useUploadOrchestrator({
   officeShelf = false,
   personalShelf,
   onComplete,
-  onError,
 }: UploadOrchestratorBinding): void {
-  useEffect(() => UploadOrchestrator.subscribe({ onComplete, onError }), [onComplete, onError])
+  useEffect(() => UploadOrchestrator.subscribe({ onComplete }), [onComplete])
 
   const session = !officeShelf && !personalShelf && !projectId
   const previousCollection = useRef<string | undefined>(undefined)
@@ -48,8 +47,6 @@ export function useUploadOrchestrator({
             : null,
     [officeShelf, personalShelf, projectId]
   )
-  const reading = useDocumentsStore(
-    (state) => state.isPolling || state.trackedFiles.some((file) => file.status === 'ingesting')
-  )
+  const reading = useDocumentsStore((state) => state.trackedFiles.some((file) => file.status === 'ingesting'))
   useShelfLive(shelf, () => UploadOrchestrator.askNow(), { enabled: reading })
 }

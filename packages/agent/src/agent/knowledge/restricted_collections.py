@@ -3,9 +3,13 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
+from agent.common.source_kinds import PERSONAL_SHELF_COLLECTION_PREFIX
+
 _RESTRICTED_NAME = re.compile(r"^(?P<base>.+)_r[0-9a-f]{12}$", re.IGNORECASE)
 
-PERSONAL_SHELF_COLLECTION = re.compile(r"personal_org_[A-Za-z0-9-]+__user_[A-Za-z0-9_-]+")
+PERSONAL_SHELF_COLLECTION = re.compile(
+    re.escape(PERSONAL_SHELF_COLLECTION_PREFIX) + r"org_[A-Za-z0-9-]+__user_[A-Za-z0-9_-]+"
+)
 
 
 def is_personal_shelf_collection(name: str | None) -> bool:

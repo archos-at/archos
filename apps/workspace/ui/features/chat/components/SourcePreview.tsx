@@ -8,6 +8,7 @@ import { isPrecedent } from '../lib/precedent'
 import {
   citationNumbers,
   citedFileName,
+  locusNumbers,
   resolveCitationTarget,
   type CitationRef,
   type CitationTarget,
@@ -80,9 +81,7 @@ export const SourcePreviewChip: FC<SourcePreviewChipProps> = ({
 
   const label = labelOverride ?? citationLabel(doc)
   const precedent = isPrecedent(doc, projectId)
-  const numbers = locus
-    ? [locus.number].filter((n): n is number => n != null)
-    : citationNumbers(doc)
+  const numbers = locus ? locusNumbers(locus) : citationNumbers(doc)
   const index = numbers.length > 0 ? numbers.join(', ') : undefined
   const shared = {
     signal: doc.tint,

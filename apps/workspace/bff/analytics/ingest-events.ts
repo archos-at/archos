@@ -1,13 +1,16 @@
-import { INGEST_STAGES, type IngestReading, type IngestTiming } from '@/lib/documents/ingest-timing'
+import { readingFailureOf } from '@/lib/documents/reading-failure'
+import type { Document } from '@/lib/db/schema/documents'
 import { SCREENING_DETECTORS } from '@/lib/upload-screening/policy'
 import { captureServer, getPosthogServer } from './posthog-server'
 
-export type SettledBy = 'push' | 'read' | 'sweep'
+export type FailedBy = 'declaration' | 'extraction' | 'sweep' | 'copy_job'
+
+export type SettledBy = 'push' | 'read' | FailedBy
 
 export interface FinishedIngest {
   documentId: string
   filename: string
-  updatedAt?: Date | string | null
+  declaredAt?: string | null
   status: 'completed' | 'failed' | 'quarantined'
   screening?: string
   pageCount?: number
@@ -15,68 +18,14 @@ export interface FinishedIngest {
   attempt?: number | null
   uploadId?: string | null
   fileBytes?: number | null
-  queueWaitMs?: number | null
-  processingMs?: number | null
-  stageSeconds?: IngestTiming['stageSeconds']
-  reading?: IngestReading
   errorMessage?: string | null
   failureCategory?: string | null
-  failureReason?: string | null
   retryable?: boolean | null
   quarantine?: { reasons: ReadonlyArray<{ kind: string }> } | null
 }
 
-export const finishedIngestOf = (
-  row: { id: string; filename: string; updatedAt?: Date | string | null },
-  resolution: {
-    status: FinishedIngest['status'] | 'pending' | 'cancelled'
-    errorMessage: string | null
-    screeningOutcome?: string
-    failure?: { category: string | null; retryable: boolean | null; reason?: string | null }
-    timing?: Partial<IngestTiming>
-    quarantine?: FinishedIngest['quarantine']
-  },
-  meta?: { pageCount?: number; chunkCount?: number }
-): FinishedIngest => ({
-  documentId: row.id,
-  filename: row.filename,
-  updatedAt: row.updatedAt,
-  status: resolution.status as FinishedIngest['status'],
-  screening: resolution.screeningOutcome,
-  pageCount: meta?.pageCount,
-  chunkCount: meta?.chunkCount,
-  errorMessage: resolution.errorMessage,
-  failureCategory: resolution.failure?.category,
-  failureReason: resolution.failure?.reason,
-  retryable: resolution.failure?.retryable,
-  queueWaitMs: resolution.timing?.queueWaitMs,
-  processingMs: resolution.timing?.processingMs,
-  stageSeconds: resolution.timing?.stageSeconds,
-  reading: resolution.timing?.reading,
-  quarantine: resolution.quarantine,
-})
-
-const stageProperties = (stageSeconds: IngestTiming['stageSeconds']): Record<string, number> =>
-  Object.fromEntries(
-    INGEST_STAGES.flatMap((stage) => {
-      const seconds = stageSeconds?.[stage]
-      return seconds === undefined ? [] : [[`${stage}_s`, seconds]]
-    })
-  )
-
-const REASON = /^([a-z][a-z0-9_]{1,40}):/
-const REASON_SLUG = /^[a-z][a-z0-9_]{1,40}$/
-
-export const errorReasonOf = (message: string | null | undefined): string | undefined => {
-  if (!message) return undefined
-  return REASON.exec(message)?.[1] ?? 'unknown'
-}
-
-export const failureReasonOf = (ingest: Pick<FinishedIngest, 'errorMessage' | 'failureReason'>): string | undefined => {
-  const named = ingest.failureReason
-  if (named && named !== 'unknown' && REASON_SLUG.test(named)) return named
-  return errorReasonOf(ingest.errorMessage)
-}
+export const failureReasonOf = (ingest: Pick<FinishedIngest, 'status' | 'errorMessage'>): string | undefined =>
+  ingest.status === 'failed' ? (readingFailureOf(ingest.errorMessage) ?? 'unknown') : undefined
 
 export const SCREENING_NOT_RUN = 'not_run'
 
@@ -96,10 +45,10 @@ export const fileTypeOf = (filename: string): string => {
   return EXTENSION.test(extension) ? extension : 'other'
 }
 
-const durationSince = (updatedAt: Date | string | null | undefined, now: number): number | undefined => {
-  if (!updatedAt) return undefined
-  const written = new Date(updatedAt).getTime()
-  return Number.isFinite(written) ? Math.max(0, now - written) : undefined
+const durationSince = (declaredAt: string | null | undefined, now: number): number | undefined => {
+  if (!declaredAt) return undefined
+  const declared = Date.parse(declaredAt)
+  return Number.isFinite(declared) ? Math.max(0, now - declared) : undefined
 }
 
 const FAILURE_CAPTURE_BURST = 5
@@ -114,10 +63,13 @@ class IngestFailedError extends Error {
   override name = 'IngestFailedError'
 }
 
-const captureIngestFailure = (organizationId: string, ingest: FinishedIngest, now: number): void => {
+const NOT_A_FAULT: ReadonlySet<string> = new Set(['allowance_spent'])
+
+const captureIngestFailure = (organizationId: string, ingest: FinishedIngest, settledBy: SettledBy, now: number): void => {
   const posthog = getPosthogServer()
   if (!posthog) return
   const reason = failureReasonOf(ingest) ?? 'unknown'
+  if (NOT_A_FAULT.has(reason)) return
   const window = failureWindows.get(reason)
   if (!window || now - window.startedAt >= FAILURE_CAPTURE_WINDOW_MS) failureWindows.set(reason, { startedAt: now, count: 1 })
   else if (++window.count > FAILURE_CAPTURE_BURST) return
@@ -131,6 +83,7 @@ const captureIngestFailure = (organizationId: string, ingest: FinishedIngest, no
       retryable: ingest.retryable ?? undefined,
       attempt: ingest.attempt ?? undefined,
       file_type: fileTypeOf(ingest.filename),
+      settled_by: settledBy,
     })
   } catch (failure) {
     console.debug('[posthog] could not queue an ingest failure', failure)
@@ -139,7 +92,7 @@ const captureIngestFailure = (organizationId: string, ingest: FinishedIngest, no
 
 export function announceIngestStarted(
   organizationId: string,
-  started: { documentId: string; filename: string; attempt: number | null; jobId: string }
+  started: { documentId: string; filename: string; attempt: number | null; round: number }
 ): void {
   captureServer({
     event: 'document_ingest_started',
@@ -147,7 +100,7 @@ export function announceIngestStarted(
     organizationId,
     properties: {
       document_id: started.documentId,
-      job_id: started.jobId,
+      round: started.round,
       file_type: fileTypeOf(started.filename),
       attempt: started.attempt ?? undefined,
     },
@@ -177,21 +130,41 @@ export function announceIngestsFinished(
         error_category: ingest.status === 'failed' ? (ingest.failureCategory ?? undefined) : undefined,
         retryable: ingest.retryable ?? undefined,
         file_type: fileTypeOf(ingest.filename),
-        page_count: ingest.pageCount ?? ingest.reading?.pages,
+        page_count: ingest.pageCount,
         chunk_count: ingest.chunkCount,
-        duration_ms: durationSince(ingest.updatedAt, now),
-        queue_wait_ms: ingest.queueWaitMs ?? undefined,
-        processing_ms: ingest.processingMs ?? undefined,
-        ...stageProperties(ingest.stageSeconds),
-        pages_fully_read: ingest.reading?.pagesFullyRead,
-        pages_not_read: ingest.reading?.pagesNotRead,
-        pages_over_render_cap: ingest.reading?.pagesOverRenderCap,
-        rasters_over_cap: ingest.reading?.rastersOverCap,
+        duration_ms: durationSince(ingest.declaredAt, now),
         settled_by: settledBy,
       },
     })
-    if (ingest.status === 'failed') captureIngestFailure(organizationId, ingest, now)
+    if (ingest.status === 'failed') captureIngestFailure(organizationId, ingest, settledBy, now)
   }
+}
+
+export type FailedDocument = Pick<
+  Document,
+  'id' | 'filename' | 'errorMessage' | 'ingestFailureCategory' | 'ingestRetryable' | 'ingestAttempts' | 'uploadBatchId' | 'fileSize'
+>
+
+const countOf = (value: number | null | undefined): number | null => (value === null || value === undefined ? null : Number(value))
+
+export function announceIngestFailed(organizationId: string, failed: FailedDocument, failedBy: FailedBy): void {
+  announceIngestsFinished(
+    organizationId,
+    [
+      {
+        documentId: failed.id,
+        filename: failed.filename,
+        status: 'failed',
+        errorMessage: failed.errorMessage,
+        failureCategory: failed.ingestFailureCategory,
+        retryable: failed.ingestRetryable,
+        attempt: countOf(failed.ingestAttempts),
+        uploadId: failed.uploadBatchId,
+        fileBytes: countOf(failed.fileSize),
+      },
+    ],
+    failedBy
+  )
 }
 
 export type UploadSource = 'web' | 'mail' | 'chat' | 'agent'

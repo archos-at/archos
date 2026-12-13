@@ -70,8 +70,8 @@ async function envValue(env: EnvVar[], name: string): Promise<string | undefined
 }
 
 describe("code-runner", () => {
-  const env: Record<"chat" | "worker" | "api" | "ingest" | "chatOff", EnvVar[]> = {
-    chat: [], worker: [], api: [], ingest: [], chatOff: [],
+  const env: Record<"chat" | "worker" | "api" | "folderCards" | "chatOff", EnvVar[]> = {
+    chat: [], worker: [], api: [], folderCards: [], chatOff: [],
   };
   let defaults: Awaited<ReturnType<typeof import("../config")["loadConfig"]>> = undefined as never;
 
@@ -84,7 +84,7 @@ describe("code-runner", () => {
     const { loadConfig } = await import("../config");
     const { installCodeRunner, installCodeRunnerScaling } = await import("./code-runner");
     const { installNetworkPolicies } = await import("../platform/network-policies");
-    const { chatEnv, workerEnv, apiEnv, ingestWorkerEnv } = await import("./config");
+    const { chatEnv, workerEnv, apiEnv, folderCardsWorkerEnv } = await import("./config");
     const cfg = loadConfig();
     defaults = cfg;
     const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
@@ -106,7 +106,7 @@ describe("code-runner", () => {
     env.chat = chatEnv(on);
     env.worker = workerEnv(on);
     env.api = apiEnv(on);
-    env.ingest = ingestWorkerEnv(on, "/tmp/alive");
+    env.folderCards = folderCardsWorkerEnv(on, "/tmp/alive");
     env.chatOff = chatEnv(wiring);
     await new Promise((done) => runner.service.id.apply(done));
   });
@@ -235,7 +235,7 @@ describe("code-runner", () => {
     expect(await envValue(env.chat, "CODE_RUNNER_URL")).toBe("http://code-runner:8080");
     expect(await envValue(env.worker, "CODE_RUNNER_URL")).toBe("http://code-runner:8080");
     expect(await envValue(env.api, "CODE_RUNNER_URL")).toBeUndefined();
-    expect(await envValue(env.ingest, "CODE_RUNNER_URL")).toBeUndefined();
+    expect(await envValue(env.folderCards, "CODE_RUNNER_URL")).toBeUndefined();
     expect(await envValue(env.chatOff, "CODE_RUNNER_URL")).toBeUndefined();
   });
 });

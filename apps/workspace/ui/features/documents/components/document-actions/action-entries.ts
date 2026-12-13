@@ -141,10 +141,11 @@ export function offersKeyedAction(
 }
 
 export function reingestOffer(
-  document: Pick<ActionableDocument, 'status' | 'authoredBy'>
+  document: Pick<ActionableDocument, 'status' | 'authoredBy' | 'retryable'>
 ): ReingestOffer | null {
   const status = document.status
-  if (isFailedStatus(status) || status === 'uploaded') return 'retry'
+  if (isFailedStatus(status)) return document.retryable === false ? null : 'retry'
+  if (status === 'uploaded') return 'retry'
   if (isSettlingStatus(status)) return status === 'uploading' ? null : 'retry'
   if (isCitableStatus(status) && (document.authoredBy ?? 'user') === 'user') return 'reread'
   return null

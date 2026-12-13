@@ -269,6 +269,28 @@ describe('toQuoteList', () => {
     expect(text).toContain('S. 18')
   })
 
+  test('a value read off a drawing is never quoted as the plan’s words', () => {
+    const plan = refFor({
+      id: 'c4',
+      content: 'Raumhöhe 2,60 m',
+      timestamp: NOW,
+      title: 'Grundriss EG',
+      fileName: 'Grundriss_EG.pdf',
+      citationKey: 'Grundriss_EG.pdf, p.1',
+      collection: 'proj_abc',
+      kind: 'project',
+      lane: 'project',
+      origin: 'kb',
+      page: 1,
+      number: 1,
+      isCited: true,
+    })
+    const reading: CitationRef = { ...plan, locus: { ...plan.locus!, reading: true } }
+    const text = toQuoteList([reading], NOW)
+    expect(text).toBe(toTechnicalText(reading, NOW))
+    expect(text).not.toContain('Raumhöhe 2,60 m')
+  })
+
   test('falls back to Fachtext when no passage was retrieved', () => {
     expect(toQuoteList([oib], NOW)).toBe(toTechnicalTextList([oib], NOW))
   })

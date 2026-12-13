@@ -10,6 +10,7 @@ import {
   type IntakeFixtureName,
 } from '@/app/dev/_fixtures/project-intake'
 import { installFixtureDocuments } from './fixture-documents'
+import { installFixtureMailAddress } from './fixture-mail-address'
 import { IntakeSetupView } from '@/features/project-intake/components/intake-setup-view'
 import {
   createFixtureParticipantsClient,
@@ -25,6 +26,7 @@ import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-sugg
 import type { BuildingOperation, IntakeDecision } from '@/lib/project-intake/types'
 
 installFixtureDocuments(INTAKE_FIXTURES.ready)
+installFixtureMailAddress()
 
 const FIXTURE_PROJECT_NAME = 'Aufstockung Lacknergasse'
 

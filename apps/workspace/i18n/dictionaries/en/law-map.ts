@@ -116,7 +116,7 @@ export const lawMap = {
   add: 'Add',
   addActTo: 'Add an act to {region}',
   addEditionOf: 'Add an edition of {designation}',
-  otherRequest: 'Also open: „{title}“ →',
+  otherRequest: 'Also open: “{title}” →',
   field: {
     kind: 'What it is',
     ordinance: 'An ordinance',

@@ -134,7 +134,7 @@ async def list_agents() -> AgentListResponse:
 
 async def list_data_sources() -> DataSourcesResponse:
     try:
-        from knowledge_layer.ingest import vlm_configured
+        from knowledge_layer.vision_credentials import vlm_configured
 
         vlm_available = vlm_configured()
     except Exception:  # noqa: BLE001 — capability probe must never break the listing

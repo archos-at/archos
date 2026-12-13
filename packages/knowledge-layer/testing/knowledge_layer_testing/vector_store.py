@@ -201,21 +201,6 @@ def few_payload_indexes(monkeypatch) -> None:
     monkeypatch.setattr(schema, "INDEXED_FIELDS", FEW_INDEXES)
 
 
-def capture_indexed_documents(monkeypatch, into: list[list[Any]] | None = None) -> list[list[Any]]:
-    from knowledge_layer.ingest import LlamaIndexIngestor
-
-    calls: list[list[Any]] = into if into is not None else []
-    calls.clear()
-    real = LlamaIndexIngestor._embedded_records
-
-    def recording(self: Any, documents: list[Any], **kwargs: Any) -> list[ChunkRecord]:
-        calls.append(list(documents))
-        return real(self, documents, **kwargs)
-
-    monkeypatch.setattr(LlamaIndexIngestor, "_embedded_records", recording)
-    return calls
-
-
 TEST_OFFICE = "org_test"
 
 

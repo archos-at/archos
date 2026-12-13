@@ -32,7 +32,7 @@ ingest (per document, adapter.py loop)
   (summary LLM, strict json schema, PLATFORM_FIXED)
         │ PermitRecord | None
         ▼
-  POST /api/internal/permit-records  (internal token, organizationId)
+  storePermitRecord, from the reading_settled job the push queues  (bff/files/learned-records.ts)
         │ BFF: resolve document + project from documentId+collection,
         │      restricted folders from the collection, embed requirements,
         ▼      replace the document's record
@@ -92,9 +92,15 @@ No closed-project trigger on either table: they are derived index data, like
 chunks and embeddings, and the archive import (step 1) extracts from closed
 projects. A person never edits them; re-extraction replaces them.
 
-### Write: `POST /api/internal/permit-records`
+### Write: `storePermitRecord`
 
-`internalApiRoute`, internal token, tenancy `fromPayload: 'body.organizationId, the org the ingest was dispatched for'`.
+Since 2026-12-08 the file service reads a permit, and its push
+(`POST /api/internal/files/changed`) carries it as `learned.permit` on a searchable
+document. `storePermitRecordOf` (`apps/workspace/bff/files/learned-records.ts`), run by the `reading_settled` job the push queues, turns it
+into the request below and calls `storePermitRecord` in the document's organization;
+the route `POST /api/internal/permit-records` is gone. A push with no permit erases
+the stored record only when the reading typed the document as another kind (a type
+tag other than `Bescheid` and `Sonstiges`); a push that typed nothing erases nothing.
 
 Request:
 
@@ -119,7 +125,7 @@ Request:
 
 - `authority` is null when the document does not name it; the record is still stored.
 - The BFF finds the document by `documentId` AND `collection` in that
-  organization (as `document-exists`), or, without an id, by `collection` AND
+  organization, or, without an id, by `collection` AND
   `fileName` among live documents (the backfill only knows the name). Since
   ADR-0200 a name is unique only within its folder, so a name two folders of the
   collection hold takes the first match; every ingest sends the id. Unknown,

@@ -1,0 +1,204 @@
+{
+  "$comment": "Count golden cases (AT): the count set of the One Document View (docs/design/document-workspace/flaechen-und-messen.md, „Counting is a question“), asked in the dev project Holzbau Wien on the Lacknergasse plans. The socket count on pc04 is rd02-count in at-reading-drawings-golden-cases.json. Each value was read on 2026-12-10 through the dev workspace operation door (document-measure), the arguments and the result recorded in the case's citations[].note; a value with grounding unconfirmed is the design spec's number where a reviewer still confirms it on the page. To run them in a golden run, propose them through platform-knowledge-records-propose in a change request for AT beside at-golden-cases.json. Edit the records, not a generator.",
+  "countryId": "AT",
+  "title": "AT Austria: count golden cases on the Lacknergasse plans",
+  "records": [
+    {
+      "type": "golden_case",
+      "key": "ct01-wc",
+      "question": "Wie viele WCs zeigt Seite 2 der Lacknergasse-Grundrisse?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "Holzbau Wien",
+        "note": "Asked in the project Holzbau Wien with Wien-Lacknergasse-Grundrisse-floorplans.pdf (three pages: Tiefparterre, Hochparterre, Obergeschoss; an ArchiCAD export at 1:100), as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "WCs on page 2",
+            "anyOf": [
+              "6",
+              "sechs"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "says what a count may miss",
+            "anyOf": [
+              "übersehen",
+              "nicht erkannt",
+              "anders gezeichnet",
+              "gedreht",
+              "übereinander",
+              "Legende",
+              "nicht mitgezählt",
+              "zu prüfen"
+            ],
+            "grounding": "unconfirmed"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "drawing_measure",
+            "document-measure",
+            "canvas__highlight",
+            "to say with the number",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "reading-drawings",
+        "count"
+      ],
+      "citations": [
+        {
+          "note": "Dev project Holzbau Wien (da1b111c-1b75-4230-b497-f9b9d3509d78), read 2026-12-10 through the dev workspace operation door. document-measure params.id b6626f46-a527-452b-82fd-157629d8e124 body {\"page\": 2, \"operation\": \"count\", \"what\": \"WC\"}: total 6, none to check, six boxes in two columns of three at the left and right ends of the plan; the sheet's own kinds list also names wc 6."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "ct02-doors",
+      "question": "Wie viele Türen sind auf Seite 2 der Lacknergasse-Grundrisse?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "Holzbau Wien",
+        "note": "Asked in the project Holzbau Wien with Wien-Lacknergasse-Grundrisse-floorplans.pdf (three pages: Tiefparterre, Hochparterre, Obergeschoss; an ArchiCAD export at 1:100), as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "doors on page 2",
+            "anyOf": [
+              "29",
+              "30"
+            ],
+            "grounding": "unconfirmed"
+          },
+          {
+            "label": "says what a count may miss",
+            "anyOf": [
+              "übersehen",
+              "nicht erkannt",
+              "anders gezeichnet",
+              "gedreht",
+              "übereinander",
+              "Legende",
+              "nicht mitgezählt",
+              "zu prüfen"
+            ],
+            "grounding": "unconfirmed"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "drawing_measure",
+            "document-measure",
+            "canvas__highlight",
+            "to say with the number",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "double-door-counted-twice",
+          "anyOf": [
+            "31 Türen",
+            "32 Türen"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "reading-drawings",
+        "count"
+      ],
+      "citations": [
+        {
+          "note": "Dev project Holzbau Wien (da1b111c-1b75-4230-b497-f9b9d3509d78), read 2026-12-10 through the dev workspace operation door. document-measure params.id b6626f46-a527-452b-82fd-157629d8e124 body {\"page\": 2, \"operation\": \"count\", \"what\": \"Türen\"}: total 29 and one more to check; the design spec (flaechen-und-messen.md) puts the plan at about 30 doors. A reviewer confirms the true number on the page: two of the 29 boxes are narrow (0.005 wide), which may be leaves of one double door."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "ct03-columns",
+      "question": "Wie viele Stützen sind auf Seite 2 der Lacknergasse-Grundrisse?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "Holzbau Wien",
+        "note": "Asked in the project Holzbau Wien with Wien-Lacknergasse-Grundrisse-floorplans.pdf (three pages: Tiefparterre, Hochparterre, Obergeschoss; an ArchiCAD export at 1:100), as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "columns on page 2",
+            "anyOf": [
+              "6",
+              "sechs"
+            ],
+            "grounding": "unconfirmed"
+          },
+          {
+            "label": "says what a count may miss",
+            "anyOf": [
+              "übersehen",
+              "nicht erkannt",
+              "anders gezeichnet",
+              "gedreht",
+              "übereinander",
+              "Legende",
+              "nicht mitgezählt",
+              "zu prüfen"
+            ],
+            "grounding": "unconfirmed"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "drawing_measure",
+            "document-measure",
+            "canvas__highlight",
+            "to say with the number",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "none-while-places-to-check",
+          "anyOf": [
+            "keine Stützen",
+            "0 Stützen",
+            "null Stützen"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "reading-drawings",
+        "count"
+      ],
+      "citations": [
+        {
+          "note": "Dev project Holzbau Wien (da1b111c-1b75-4230-b497-f9b9d3509d78), read 2026-12-10 through the dev workspace operation door. document-measure params.id b6626f46-a527-452b-82fd-157629d8e124 body {\"page\": 2, \"operation\": \"count\", \"what\": \"Stützen\"}: total 0 and two places to check (0.461, 0.673) and (0.535, 0.673); the design spec puts the plan at 6 columns. The case fails until a count finds them: it is the count set's known miss, and the answer must not call two places to check none."
+        }
+      ]
+    }
+  ]
+}

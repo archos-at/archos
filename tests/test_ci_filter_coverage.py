@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FILTERS = ROOT / ".github" / "filters.yml"
 FLAGS = glob.GLOBSTAR | glob.DOTGLOB
 
-TEST_TIERS = ("backend", "workspace", "site", "cms", "infra", "packages", "migrations")
+TEST_TIERS = ("backend", "workspace", "site", "cms", "infra", "packages", "files", "migrations")
 
 UNFILTERED = {
     "docs/**": "documentation",

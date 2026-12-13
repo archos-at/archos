@@ -171,7 +171,7 @@ The setup no longer replaces the project while it runs (KAN-82). It opens as a
 sheet over whichever project page is open (`?setup=<step>`), and closing it
 leaves the project usable while the reading goes on. The step the setup was
 left on belongs to the intake, not to the address: `project_intakes.setup_step`
-(migration 0308), written through `PUT /api/projects/[id]/intake/step` by whoever
+(migration 0323), written through `PUT /api/projects/[id]/intake/step` by whoever
 may decide and carried in the view as `setupStep`, so the setup reopens there
 for everyone in the project and on every device. An address that names a step
 still wins. Until the intake is completed, the project sidebar and the chat's

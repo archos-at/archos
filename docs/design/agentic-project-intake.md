@@ -186,7 +186,7 @@ An adversarial review against the code (2026-10-14) changed the first draft:
     failed | completed`. The setup is a sheet over the project, opened by
     `?setup=<step>` on any project page (KAN-82); `/app/projects/[id]/setup`
     redirects there. The step the project was left on is kept in
-    `project_intakes.setup_step` (migration 0308) and sent as the view's
+    `project_intakes.setup_step` (migration 0323) and sent as the view's
     `setupStep`.
 11. **The answer is the wizard's control.** Answering a Rückfrage renders the
     wizard's own question field for that key and writes through the profile's

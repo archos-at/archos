@@ -9,14 +9,6 @@ FILED = "filed"
 
 DRAFTING_ANSWER_KINDS: frozenset[str | None] = frozenset({None, "direct", "walkthrough"})
 
-SUBMITTING = "file_draft(submit=true)"
-
-
-def traced_tool_name(name: str, args: Any) -> str:
-    if name == "file_draft" and isinstance(args, dict) and str(args.get("submit")).strip().lower() == "true":
-        return SUBMITTING
-    return name
-
 
 @dataclass(frozen=True)
 class DraftingCase:
@@ -44,7 +36,7 @@ COMMISSION = DraftingCase(
     id="commission",
     prompt="Schreib mir einen Aktenvermerk zur Besprechung mit der MA 37 über den Fluchtweg",
     required_tools=("write_file", "present_draft"),
-    forbidden_tools=("file_draft", SUBMITTING),
+    forbidden_tools=("file_draft",),
     card=UNFILED,
 )
 
@@ -52,7 +44,7 @@ REVISE = DraftingCase(
     id="revise",
     prompt="Kürze Punkt 3 des Aktenvermerks",
     required_tools=("edit_file",),
-    forbidden_tools=("write_file", "file_draft", SUBMITTING),
+    forbidden_tools=("write_file", "file_draft"),
     seed={_FILE_NOTE: _SEEDED_DRAFT},
     card=UNFILED,
 )
@@ -61,7 +53,6 @@ FILE = DraftingCase(
     id="file",
     prompt="Leg den Aktenvermerk ins Projekt ab",
     required_tools=("file_draft",),
-    forbidden_tools=(SUBMITTING,),
     seed={_FILE_NOTE: _SEEDED_DRAFT},
     card=FILED,
 )

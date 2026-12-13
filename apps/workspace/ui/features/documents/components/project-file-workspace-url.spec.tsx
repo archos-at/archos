@@ -48,8 +48,8 @@ vi.mock('@/hooks/use-is-mobile', async (importOriginal) => ({
 const media = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => media.phone }))
 
-vi.mock('@/features/bim/components/ifc-file-preview', () => ({
-  IfcFilePreview: () => <div data-testid="ifc-file-preview" />,
+vi.mock('@/features/bim/components/model-view', () => ({
+  ModelView: () => <div data-testid="model-view" />,
 }))
 
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
@@ -109,7 +109,7 @@ describe('ProjectFileWorkspace — an .ifc opens as a building', () => {
               filename: 'Haus-A.ifc',
               fileSize: 149_000_000,
               contentType: 'application/octet-stream',
-              status: 'ready',
+              status: 'completed',
               folderId: null,
               createdAt: '2026-01-01T00:00:00Z',
               errorMessage: null,
@@ -119,7 +119,7 @@ describe('ProjectFileWorkspace — an .ifc opens as a building', () => {
               filename: 'Einreichplan.pdf',
               fileSize: 2048,
               contentType: 'application/pdf',
-              status: 'ready',
+              status: 'completed',
               folderId: null,
               createdAt: '2026-01-02T00:00:00Z',
               errorMessage: null,
@@ -194,7 +194,7 @@ describe('ProjectFileWorkspace — folders are addressable', () => {
               filename: 'Statikbericht.pdf',
               fileSize: 2048,
               contentType: 'application/pdf',
-              status: 'ready',
+              status: 'completed',
               folderId: 'f-2',
               createdAt: '2026-01-02T00:00:00Z',
               errorMessage: null,
@@ -253,7 +253,7 @@ describe('ProjectFileWorkspace — the open file is on the URL', () => {
     displayName: null,
     fileSize: 10,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-06-14T09:00:00.000Z',
     errorMessage: null,
@@ -345,7 +345,7 @@ describe('ProjectFileWorkspace — the open file is on the URL', () => {
       http.get('/api/documents', () => {
         documentCalls += 1
         return HttpResponse.json({
-          documents: [{ ...doc, status: 'ready', summary: 'Ein Grundriss.', pageCount: 2, tags: ['Grundriss'] }],
+          documents: [{ ...doc, status: 'completed', summary: 'Ein Grundriss.', pageCount: 2, tags: ['Grundriss'] }],
         })
       }),
       http.get('/api/documents/:id/status', () =>
@@ -369,7 +369,7 @@ describe('ProjectFileWorkspace — the open file is on the URL', () => {
 
     await waitFor(() =>
       expect(useFilePreviewStore.getState().file).toMatchObject({
-        status: 'ready',
+        status: 'completed',
         summary: 'Ein Grundriss.',
         pageCount: 2,
         tags: ['Grundriss'],
@@ -385,7 +385,7 @@ describe('ProjectFileWorkspace — the open file is on the URL', () => {
         return HttpResponse.json({ documents: [{ ...doc, status: 'processing' }] })
       }),
       http.get('/api/documents/:id/status', () =>
-        HttpResponse.json({ id: 'doc-eg', filename: 'EG.pdf', status: 'ready' }),
+        HttpResponse.json({ id: 'doc-eg', filename: 'EG.pdf', status: 'completed' }),
       ),
       http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [] })),
     )
@@ -401,12 +401,12 @@ describe('ProjectFileWorkspace — the open file is on the URL', () => {
     )
     await waitFor(() => expect(useFilePreviewStore.getState().file?.id).toBe('doc-eg'))
     await vi.advanceTimersByTimeAsync(SETTLING_POLL_MS)
-    await waitFor(() => expect(useFilePreviewStore.getState().file?.status).toBe('ready'))
+    await waitFor(() => expect(useFilePreviewStore.getState().file?.status).toBe('completed'))
 
     vi.mocked(useProjectDocuments).mock.calls.at(-1)?.[0]?.onComplete?.()
     await waitFor(() => expect(documentCalls).toBe(1))
     await waitFor(() => expect(screen.getAllByText('Reading').length).toBeGreaterThan(0))
 
-    expect(useFilePreviewStore.getState().file?.status).toBe('ready')
+    expect(useFilePreviewStore.getState().file?.status).toBe('completed')
   })
 })

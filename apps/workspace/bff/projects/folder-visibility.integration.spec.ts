@@ -56,9 +56,9 @@ describe.skipIf(!url)('restricted folders in the overview and the role bindings'
       await inTenant(() =>
         db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id, file_size)
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id, file_size)
           VALUES
-            (${ORG}, ${USER}, ${filename}, ${`k/${filename}`}, ${COLLECTION}, 'completed', 'project',
+            (${ORG}, ${USER}, ${filename}, gen_random_uuid(), ${COLLECTION}, 'completed', 'project',
              ${projectId}::uuid, ${folderId}::uuid, ${size})
           RETURNING id
         `)

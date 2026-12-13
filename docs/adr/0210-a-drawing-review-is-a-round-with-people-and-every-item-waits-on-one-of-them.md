@@ -8,6 +8,8 @@ informed: everyone working in this repo
 
 # A drawing review is a round with people, and every item on the sheet waits on one of them
 
+**Amended by [ADR-0218](0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md) (2026-12-10):** a change is no longer an item. It is a row of `revision_changes`, drawn as a change mark, with no holder, no number and no „Gesehen“, so the row „a change (`kind = 'change'`)“ below and `annotation_notes` go. The round, its people, guests and the handshake stay.
+
 ## Context and Problem Statement
 
 The drawing review had annotations and nothing around them. An annotation went

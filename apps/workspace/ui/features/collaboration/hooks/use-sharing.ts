@@ -25,10 +25,15 @@ import {
   type ShareCandidatesResponse,
 } from '@/adapters/api/sharing-client'
 import { getAwaitingState, getMentionCandidates, releaseMention } from '@/adapters/api/mentions-client'
+import { useChatStore } from '@/features/chat/store'
 
 export type { SharingFailure } from '@/adapters/api/sharing-client'
 
 const RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000]
+
+const noteChatShared = ({ resourceType, resourceId, shared }: ResourceSharingState): void => {
+  if (resourceType === 'conversation') useChatStore.getState().markConversationShared(resourceId, shared)
+}
 
 export interface UseSharingResult {
   state: ResourceSharingState | null
@@ -82,6 +87,7 @@ export function useSharing(
       const data = await getResourceSharing(resourceType, resourceId)
       if (current !== seq.current) return
       setState(data)
+      noteChatShared(data)
       setLoadError(false)
       retry.reset()
       setLoading(false)
@@ -139,6 +145,7 @@ export function useSharing(
         seq.current += 1
         retry.reset()
         setState(data)
+        noteChatShared(data)
         setLoadError(false)
         setLoading(false)
         return true

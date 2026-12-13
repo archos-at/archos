@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { COST_SOURCES, USAGE_ACTIVITIES } from '@/lib/db/schema/budgets'
 import { internalApiRoute, parseJsonBody } from '@/lib/api/handler'
+import { FILES_CALLBACK_TOKENS } from '@/lib/internal-auth'
 import { withTenant } from '@/lib/db/tenant-context'
 import { recordUsageEvents } from '@/lib/budgets/service'
 import { announceBudgetThresholds } from '@/lib/budgets/budget-events'
@@ -46,39 +47,42 @@ export const POST = internalApiRoute(
       return { recorded: 0, skipped: batch.events.length }
     }
 
-    const recorded = await withTenant({ organizationId: batch.organizationId }, () =>
+    const organizationId = batch.organizationId
+    const recorded = await withTenant({ organizationId }, () =>
       recordUsageEvents(
-      batch.events.map((event) => ({
-        organizationId: batch.organizationId as string,
-        userId: batch.userId ?? null,
-        projectId: batch.projectId ?? null,
-        conversationId: batch.conversationId ?? null,
-        jobId: batch.jobId ?? null,
-        messageId: batch.messageId ?? null,
-        activity: batch.activity ?? null,
-        agentGroup: event.role ?? null,
-        requestedModel: event.requestedModel ?? null,
-        model: event.model ?? null,
-        generationId: event.generationId ?? null,
-        promptTokens: event.promptTokens,
-        completionTokens: event.completionTokens,
-        totalTokens: event.totalTokens,
-        cachedTokens: event.cachedTokens,
-        cacheWriteTokens: event.cacheWriteTokens,
-        reasoningTokens: event.reasoningTokens,
-        costUsd: event.costUsd.toFixed(8),
-        costSource: event.costSource,
-        isByok: event.isByok ?? null,
-        audioSeconds: event.audioSeconds == null ? null : event.audioSeconds.toFixed(2),
-      }))
+        batch.events.map((event) => ({
+          organizationId,
+          userId: batch.userId ?? null,
+          projectId: batch.projectId ?? null,
+          conversationId: batch.conversationId ?? null,
+          jobId: batch.jobId ?? null,
+          messageId: batch.messageId ?? null,
+          activity: batch.activity ?? null,
+          agentGroup: event.role ?? null,
+          requestedModel: event.requestedModel ?? null,
+          model: event.model ?? null,
+          generationId: event.generationId ?? null,
+          promptTokens: event.promptTokens,
+          completionTokens: event.completionTokens,
+          totalTokens: event.totalTokens,
+          cachedTokens: event.cachedTokens,
+          cacheWriteTokens: event.cacheWriteTokens,
+          reasoningTokens: event.reasoningTokens,
+          costUsd: event.costUsd.toFixed(8),
+          costSource: event.costSource,
+          isByok: event.isByok ?? null,
+          audioSeconds: event.audioSeconds == null ? null : event.audioSeconds.toFixed(2),
+        }))
       )
     )
+    const skipped = batch.events.length - recorded
+    if (recorded === 0) return { recorded, skipped }
     void announceBudgetThresholds({
-      organizationId: batch.organizationId,
+      organizationId,
       userId: batch.userId ?? null,
       projectId: batch.projectId ?? null,
     })
-    return { recorded }
+    return skipped > 0 ? { recorded, skipped } : { recorded }
   },
-  { status: 202, tenancy: { fromPayload: 'body.organizationId' } }
+  { status: 202, tokenEnv: FILES_CALLBACK_TOKENS, tenancy: { fromPayload: 'body.organizationId' } }
 )

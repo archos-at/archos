@@ -14,7 +14,7 @@ import {
 } from "../platform/rollout";
 import { withLangfuseKeysChecksum } from "../platform/langfuse";
 import { AppSecrets, AppWiring, workerEnv } from "./config";
-import { installQueueScaledObject } from "./keda-scaling";
+import { hatchetBacklog, installQueueScaledObject } from "./keda-scaling";
 import { UID } from "../constants";
 
 export const WORKFLOW = "research-run";
@@ -105,7 +105,7 @@ export function installAgentWorker(
     minReplicas: cfg.agentWorker.minReplicas,
     maxReplicas: cfg.agentWorker.maxReplicas,
     concurrency: cfg.agentWorker.concurrency,
-    workflow: WORKFLOW,
+    backlog: hatchetBacklog(WORKFLOW),
     adoptHpa: "agent-worker",
     dependsOn,
   });

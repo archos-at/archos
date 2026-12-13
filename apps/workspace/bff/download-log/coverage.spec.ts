@@ -17,10 +17,10 @@ import {
 const functionsIn = (rel: string, text: string) => functionsInSource(parseSourceText(text, rel))
 
 const PINNED_HELPERS: Record<string, { callers: readonly string[]; reason: string }> = {
-  'lib/documents/version-content.ts::readObjectText': {
-    callers: ['fetchVersionText', 'readVersionForService'],
+  'lib/documents/version-content.ts::storedBytes': {
+    callers: ['fetchVersionText', 'readVersionForService', 'streamVersionFile'],
     reason:
-      'fetchVersionText is wrapped by readVersionContent (records) and readVersionTextForTask (the revision task: the text goes to the model, not to the reviewer); readVersionForService serves the agent.',
+      'fetchVersionText is wrapped by readVersionContent (records) and readVersionTextForTask (the revision task: the text goes to the model, not to the reviewer); streamVersionFile records before the bytes leave; readVersionForService serves the agent.',
   },
   'lib/documents/version-content.ts::fetchVersionText': {
     callers: ['readVersionContent', 'readVersionTextForTask'],
@@ -89,11 +89,11 @@ describe('download log coverage: object readers', () => {
       `
       import { getAccessibleDocument } from '@/lib/documents/access'
       import { recordDocumentAccess } from '@/lib/download-log/service'
-      import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+      import { files } from '@/lib/files/client'
       async function load(session, id) { return getAccessibleDocument(session, id) }
       export async function viaHelper(session, id) { const doc = await load(session, id); await recordDocumentAccess(session, doc, 'download') }
-      export async function direct(session, id) { const doc = await getAccessibleDocument(session, id); await getSignedUrl(s3, new GetObjectCommand({ Key: doc.storageKey })) }
-      export async function late(session, id) { const url = await getSignedUrl(s3, new GetObjectCommand({})); await getAccessibleDocument(session, id); return url }
+      export async function direct(session, id) { const doc = await getAccessibleDocument(session, id); await files.link(doc.organizationId, doc.fileId, { name: 'a', seconds: 60 }) }
+      export async function late(session, id) { const url = await files.link(org, id, { name: 'a', seconds: 60 }); await getAccessibleDocument(session, id); return url }
       export async function elsewhere(session, id) { await getAccessibleModel(session, id); await recordDocumentAccess(session, null, 'model') }
       export async function nested(session, id) { await recordDocumentAccess(session, await getAccessibleDocument(session, id), 'pdf') }
       export async function inCondition(session, id) { if (!(await getAccessibleDocument(session, id))) throw new Error(); await recordDocumentAccess(session, null, 'pdf') }
@@ -103,6 +103,37 @@ describe('download log coverage: object readers', () => {
     const key = (name: string) => `lib/example.ts::${name}`
     expect(['load', 'viaHelper', 'direct', 'nested', 'inCondition'].filter((name) => !checked.has(key(name)))).toEqual([])
     expect(['late', 'elsewhere'].filter((name) => checked.has(key(name)))).toEqual([])
+  })
+
+  it('counts a call that has the file service hand out bytes or a link as an object read, and holds it to the access check', () => {
+    const functions = functionsIn(
+      'lib/example.ts',
+      `
+      import { getAccessibleDocument } from '@/lib/documents/access'
+      import { files } from '@/lib/files/client'
+      export async function bytes(session, id) { return files.bytes(session.organizationId, id) }
+      export async function link(session, id) { return files.link(session.organizationId, id, { name: 'a', seconds: 60 }) }
+      export async function thumbnail(session, id) { return files.thumbnail(session.organizationId, id) }
+      export async function picture(session, id) { return files.picture(session.organizationId, id, 1) }
+      export async function zip(session, entries) { return files.zip(session.organizationId, { entries }) }
+      export async function facts(session, id) { return files.file(session.organizationId, id) }
+      export async function otherStore(session, id) { return store.bytes(id) }
+      export async function checkedFirst(session, id) { const doc = await getAccessibleDocument(session, id); return files.bytes(doc.organizationId, doc.fileId) }
+      export async function checkedLate(session, id) { const out = await files.bytes(session.organizationId, id); await getAccessibleDocument(session, id); return out }
+      `
+    )
+    expect(functions.filter((fn) => fn.buildsObjectRead).map((fn) => fn.name)).toEqual([
+      'bytes',
+      'link',
+      'thumbnail',
+      'picture',
+      'zip',
+      'checkedFirst',
+      'checkedLate',
+    ])
+    const checked = accessCheckedFirst(functions)
+    expect(checked.has('lib/example.ts::checkedFirst')).toBe(true)
+    expect(checked.has('lib/example.ts::checkedLate')).toBe(false)
   })
 
   it('resolves a call to the function it names, so a same-named check elsewhere in src or a method on another object does not count', () => {
@@ -263,16 +294,16 @@ describe('download log coverage: object readers', () => {
       `
       import { getAccessibleDocument } from '@/lib/documents/access'
       import { recordDocumentAccess } from '@/lib/download-log/service'
-      import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+      import { files } from '@/lib/files/client'
       export class Reader {
         async load(session, id) { return getAccessibleDocument(session, id) }
         async checked(session, id) { const doc = await this.load(session, id); await recordDocumentAccess(session, doc, 'pdf') }
         async unchecked(session, doc) { await recordDocumentAccess(session, doc, 'preview') }
-        presign = async () => getSignedUrl(s3, new GetObjectCommand({}))
-        static { getSignedUrl(s3, new GetObjectCommand({})) }
+        presign = async () => files.link(org, id, { name: 'a', seconds: 60 })
+        static { files.link(org, id, { name: 'a', seconds: 60 }) }
       }
       export default async function (session, doc) { await recordDocumentAccess(session, doc, 'download') }
-      void getSignedUrl(s3, new GetObjectCommand({}))
+      void files.link(org, id, { name: 'a', seconds: 60 })
       `
     )
     const byKey = new Map(functions.map((fn) => [fn.key.replace('lib/example.ts::', ''), fn]))

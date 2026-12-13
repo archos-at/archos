@@ -49,7 +49,7 @@ vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   isReviewMeetingsEnabled: () => flags.meetings,
 }))
 
-import { recordItem } from './service'
+import { changeMeeting, recordItem } from './service'
 
 const session = { organizationId: 'org-1', userId: 'user_miriam', name: 'Miriam Hofer', email: 'miriam@example.test' } as AuthorizedSession
 
@@ -183,5 +183,22 @@ describe('recordItem', () => {
     const stale = { ...meeting(), startedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) }
     meetings.findRunningMeeting.mockResolvedValueOnce(stale)
     await expect(recordItem(session, DOC.id, { annotationId: ITEM_ID, decision: 'x' })).rejects.toBeInstanceOf(NotFoundError)
+  })
+})
+
+describe('changeMeeting', () => {
+  it('tells every sheet the meeting walks, so a screen on another of its sheets follows a guest marked present', async () => {
+    const walking = { ...meeting([person('user_miriam', false), person('guest_jakob', true, false)]), documentIds: [DOC.id, 'doc-a103'] }
+    meetings.findRunningMeeting.mockResolvedValueOnce(walking)
+    meetings.updateMeeting.mockResolvedValueOnce(true)
+    meetings.findMeeting.mockResolvedValueOnce({ ...walking, people: [person('user_miriam', false), person('guest_jakob', true)] })
+    annotations.listDocumentAnnotations.mockResolvedValue([])
+
+    await changeMeeting(session, DOC.id, { present: ['user_miriam', 'guest_jakob'] })
+
+    expect(events.announce.mock.calls.map(([, documentId, ids]) => [documentId, ids])).toEqual([
+      [DOC.id, []],
+      ['doc-a103', []],
+    ])
   })
 })

@@ -11,7 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./read-client', async (importOriginal) => ({ ...(await importOriginal<typeof import('./read-client')>()), readMail: vi.fn() }))
-vi.mock('./staging', () => ({ putStagedObject: vi.fn(async () => undefined), stagedObjectUrlForBackend: vi.fn(async () => 'http://store.test/raw') }))
+vi.mock('./staging', () => ({ putStagedObject: vi.fn(async () => undefined), eraseStagedObjects: vi.fn(async () => []) }))
 vi.mock('./sweep-repository', () => ({ recordReread: vi.fn(async () => true) }))
 vi.mock('./repository', () => ({ findAddressToken: vi.fn(async () => 'abcdefgh2345') }))
 vi.mock('./receive-sender', () => ({ queueSenderFiling: vi.fn(async () => undefined) }))
@@ -21,7 +21,7 @@ vi.mock('@/lib/realtime/door-events', () => ({ publishProjectChanged: vi.fn() })
 import { MailReadRefusedError, readMail, unreadableRead, type MailRead } from './read-client'
 import { queueSenderFiling } from './receive-sender'
 import { rereadHeldText } from './receive-reread'
-import { putStagedObject } from './staging'
+import { eraseStagedObjects, putStagedObject } from './staging'
 import { recordReread, type UnreadText } from './sweep-repository'
 
 const LEFT_MS = 30_000
@@ -30,8 +30,8 @@ const MAIL: UnreadText = {
   organizationId: 'org_01REREAD',
   projectId: '0e5b4f2e-1d7c-4c3a-9a51-2f0d8c6b7a10',
   addressId: '7a1f5c3e-8b2d-4e6f-9a0b-1c2d3e4f5a6b',
-  stagingBucket: 'org-test-bucket',
-  rawStorageKey: 'org/x/raw.eml',
+  rawFileId: 'raw-file-1',
+  readFileId: 'read-file-old',
   readerFaultAt: new Date('2026-11-03T06:00:00Z'),
   senderClass: 'verified_writer',
 }
@@ -58,12 +58,20 @@ describe('a text the reader did not answer for', () => {
   it('is read again: its read.json and text part written, redacted and checked, and its sender’s filing queued again', async () => {
     expect(await rereadHeldText(MAIL, LEFT_MS)).toBe('read')
 
-    const [, key, body] = vi.mocked(putStagedObject).mock.calls[0]!
-    expect(key).toBe(`org/${MAIL.organizationId}/project/${MAIL.projectId}/_inbound-mail/${MAIL.id}/read.json`)
+    const [staged, body] = vi.mocked(putStagedObject).mock.calls[0]!
+    expect(staged).toMatchObject({ organizationId: MAIL.organizationId, projectId: MAIL.projectId })
+    expect(staged.fileId).not.toBe(MAIL.readFileId)
     expect(Buffer.from(body).toString()).not.toContain('zzzzzzzzzzzz')
-    expect(recordReread).toHaveBeenCalledWith(MAIL, expect.objectContaining({ readStorageKey: key, riskFlags: [], contentFindings: ['iban'] }))
+    expect(recordReread).toHaveBeenCalledWith(MAIL, expect.objectContaining({ readFileId: staged.fileId, riskFlags: [], contentFindings: ['iban'] }))
     expect(queueSenderFiling).toHaveBeenCalledWith(MAIL)
-    expect(readMail).toHaveBeenCalledWith('http://store.test/raw', LEFT_MS)
+    expect(readMail).toHaveBeenCalledWith({ organizationId: MAIL.organizationId, fileId: 'raw-file-1' }, LEFT_MS)
+  })
+
+  it('forgets the read it replaces, once the mail names the new one', async () => {
+    await rereadHeldText(MAIL, LEFT_MS)
+
+    expect(eraseStagedObjects).toHaveBeenCalledWith(MAIL.organizationId, ['read-file-old'])
+    expect(vi.mocked(recordReread).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(eraseStagedObjects).mock.invocationCallOrder[0]!)
   })
 
   it('waits again while the reader is still down, writing nothing', async () => {

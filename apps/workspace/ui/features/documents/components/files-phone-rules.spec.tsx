@@ -29,7 +29,7 @@ const file = (overrides: Partial<FileItem>): FileItem => ({
   displayName: null,
   fileSize: 1,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: 'P',
   createdAt: '2026-01-01T00:00:00.000Z',
   errorMessage: null,
@@ -110,8 +110,8 @@ vi.mock('../hooks/use-office-shelf-documents', () => ({
   })),
 }))
 
-vi.mock('@/features/bim/components/ifc-file-preview', () => ({
-  IfcFilePreview: () => <div data-testid="ifc-file-preview" />,
+vi.mock('@/features/bim/components/model-view', () => ({
+  ModelView: () => <div data-testid="model-view" />,
 }))
 
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({

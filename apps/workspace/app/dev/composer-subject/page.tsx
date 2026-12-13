@@ -22,7 +22,7 @@ export default function ComposerSubjectPreviewPage(): JSX.Element {
             onResolved={() => undefined}
           />
           <div className="text-muted-foreground rounded-lg border border-dashed px-3 py-6 text-[13px]">
-            Frage zu Brandschutzplan_EG.pdf…
+            Frage stellen …
           </div>
         </div>
       </div>

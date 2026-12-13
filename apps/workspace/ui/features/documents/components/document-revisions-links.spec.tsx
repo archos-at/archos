@@ -76,12 +76,12 @@ describe('DocumentRevisions — links between documents', () => {
     expect(screen.queryByTestId('revision-unlink')).toBeNull()
   })
 
-  it('reports the facts of BOTH documents after an unlink, and goes quiet when nothing is left', async () => {
+  it('reports the facts of BOTH documents after an unlink, and keeps only the document’s own Fassung', async () => {
     const user = userEvent.setup()
     const onRevisionChanged = vi.fn()
     const olderFacts = facts({ supersededBy: null })
     vi.mocked(requestRevisionLink).mockResolvedValueOnce(answer(EMPTY_REVISION_LINKS, olderFacts))
-    const { container } = await renderOpen({
+    await renderOpen({
       file: fileFixture({ revision: facts({ supersedes: [ref('doc_0', 'Grundriss_A.pdf')] }) }),
       canManage: true,
       onRevisionChanged,
@@ -92,7 +92,7 @@ describe('DocumentRevisions — links between documents', () => {
 
     await waitFor(() => expect(onRevisionChanged).toHaveBeenCalledWith('doc_1', EMPTY_REVISION_LINKS))
     expect(onRevisionChanged).toHaveBeenCalledWith('doc_0', olderFacts)
-    await waitFor(() => expect(container).toBeEmptyDOMElement())
+    await waitFor(() => expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Grundriss_A.pdf'))
   })
 
   it('drops a decision that answers after the rail moved to another file', async () => {

@@ -81,8 +81,8 @@ Start here; each row names the code and the page that owns its detail.
 
 **What a document read leaves behind.** A named document is located through
 `GET /api/internal/document-file` (`common/stored_file.py`), which checks the envelope's collection
-scope and restricted-use clearance and answers only where the object is; the agent reads the bytes
-from the object store itself. That read is **not** in the download log: the route is exempt in
+scope and restricted-use clearance and answers only which file it is; the agent reads the bytes
+from the file service (`common/file_service.py`, `GET /v1/files/{id}/bytes`) as the turn's organisation. That read is **not** in the download log: the route is exempt in
 `download-log/coverage-routes.spec.ts`, as every read the agent makes while answering is
 ([`download-log.md`](../user-guides/download-log.md), "Not recorded"). What it leaves is the
 restricted-use record (`note_collections_read`, the collection only) and the `execute.run` step

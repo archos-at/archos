@@ -15,7 +15,7 @@ CONSTANTS = "packages/agent/src/agent/knowledge/document_metadata_constants.py"
 BACKEND_TABLES = {
     "document_metadata": CONSTANTS,
     "document_revision_retained": CONSTANTS,
-    "ingest_jobs": "packages/agent/src/agent/knowledge/ingest_status_store.py",
+    "document_learned_revisions": "packages/agent/src/agent/knowledge/learned_revisions.py",
     "research_orchestrator_runs": "apps/agent-host/src/agent_host/jobs/orchestrator_runs.py",
 }
 

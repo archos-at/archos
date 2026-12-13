@@ -1,0 +1,56 @@
+{
+ "name": "g06-door-swing-removed",
+ "source": "generator",
+ "labelled": "written",
+ "pages": 1,
+ "null": false,
+ "what": "The Abstellraum door lost its leaf and swing",
+ "changes": [
+  {
+   "id": "c1",
+   "page": 1,
+   "kind": "removed",
+   "guard": null,
+   "what": "Türblatt Abstellraum entfernt",
+   "before": [
+    0.34499,
+    0.52826,
+    0.01955,
+    0.02765
+   ],
+   "after": null,
+   "title_block": false
+  }
+ ],
+ "marks": [
+  {
+   "id": "a1",
+   "page": 1,
+   "box": [
+    0.34099,
+    0.52426,
+    0.02755,
+    0.03565
+   ],
+   "text": "Abstellraum ohne Tür, nur Öffnung",
+   "verdict": "done"
+  },
+  {
+   "id": "a2",
+   "page": 1,
+   "box": [
+    0.2881,
+    0.3805,
+    0.05,
+    0.0303
+   ],
+   "text": "Wohnen: Bodenbelag angeben",
+   "verdict": "not_done"
+  }
+ ],
+ "page_mm": [
+  420.0,
+  297.0
+ ],
+ "notes": []
+}

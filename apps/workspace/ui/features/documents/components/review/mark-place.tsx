@@ -1,7 +1,8 @@
 'use client'
 
 import type { JSX } from 'react'
-import { markRegion, type AnnotationView } from '@/lib/annotations/types'
+import { markRegion } from '@/lib/annotations/region'
+import type { AnnotationView } from '@/lib/annotations/types'
 import { PageRegionThumbnail, type PagePlace } from '@/features/knowledge'
 
 export { markRegion }

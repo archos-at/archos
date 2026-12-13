@@ -26,10 +26,15 @@ describe('isForReader', () => {
   it('counts a kept measurement neither open nor proposed, though it stays live', () => {
     for (const shape of ['line', 'path', 'polygon'] as const) {
       expect(isLive({ status: 'open' })).toBe(true)
-      expect(isOpenItem({ status: 'open', shape })).toBe(false)
-      expect(isProposedItem({ status: 'proposed', shape })).toBe(false)
+      expect(isOpenItem({ status: 'open', shape, kind: 'defect' })).toBe(false)
+      expect(isProposedItem({ status: 'proposed', shape, kind: 'defect' })).toBe(false)
     }
-    expect(isOpenItem({ status: 'open', shape: 'region' })).toBe(true)
-    expect(isProposedItem({ status: 'proposed', shape: 'point' })).toBe(true)
+    expect(isOpenItem({ status: 'open', shape: 'region', kind: 'defect' })).toBe(true)
+    expect(isProposedItem({ status: 'proposed', shape: 'point', kind: 'hint' })).toBe(true)
+  })
+
+  it('counts a change a comparison wrote neither open nor proposed: it is no Anmerkung', () => {
+    expect(isOpenItem({ status: 'open', shape: 'region', kind: 'change' })).toBe(false)
+    expect(isProposedItem({ status: 'proposed', shape: 'region', kind: 'change' })).toBe(false)
   })
 })

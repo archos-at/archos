@@ -27,7 +27,7 @@ vi.mock('@/lib/document-roles/repository', () => ({
 }))
 
 vi.mock('@/lib/cross-project/project-facts-mirror', () => ({
-  syncProjectFacts: vi.fn().mockResolvedValue('pushed'),
+  syncProjectFacts: vi.fn().mockResolvedValue(true),
 }))
 
 import { requireProjectAccess } from '@/lib/authz/projects'

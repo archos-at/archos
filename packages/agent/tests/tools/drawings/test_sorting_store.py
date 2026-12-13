@@ -5,6 +5,7 @@ from agent_testing.sheets import plan_sheet
 from knowledge_layer_testing.drawing_sheets import NumberedPlan
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
+from agent.common.backend_tools import reading_only
 from agent.drawings import kept_sorting
 from agent.drawings import sheet_count
 from agent.drawings.sheet_measure import Request
@@ -58,3 +59,13 @@ def test_a_sorting_the_service_did_not_take_is_sent_again_next_time(monkeypatch)
     sorting_store.keep(loaded)
 
     assert kept_sorting.unsaved(loaded.sheet) is not None
+
+
+def test_a_call_through_the_read_door_keeps_nothing(monkeypatch):
+    monkeypatch.setattr(sorting_store.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
+    loaded, sent = _counted(monkeypatch)
+
+    with reading_only():
+        sorting_store.keep(loaded)
+
+    assert sent == [] and kept_sorting.unsaved(loaded.sheet) is not None

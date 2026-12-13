@@ -115,7 +115,6 @@ export const SURFACE_EXCLUDED_LEAVES: ReadonlySet<string> = new Set([
   'canvas_activity',
   'look',
   'revision_compare',
-  'plan_check',
 ])
 
 export function preflight(components: Record<string, unknown>[], { surface = true } = {}): string | null {

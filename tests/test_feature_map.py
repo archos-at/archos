@@ -63,7 +63,9 @@ def test_every_click_label_is_on_a_control_in_the_ui() -> None:
     labels = {label for feature in FEATURES for label in feature.get("clicks") or []}
     found = gen.ui_click_labels()
     missing = sorted(label for label in labels if not gen.labelled_in_ui(label, found))
-    assert missing == [], f"no data-attr or data-testid carries these labels in apps/workspace/ui or app: {missing}"
+    assert missing == [], (
+        f"no data-attr or data-testid carries these labels in apps/workspace/ui, app or shared: {missing}"
+    )
 
 
 def test_the_registry_names_only_routes_that_exist() -> None:

@@ -3,21 +3,19 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('./repository', () => ({ aggregateStorageUsageByOrganization: vi.fn() }))
+vi.mock('./repository', () => ({ countDocumentsByOrganization: vi.fn(), sumStorageBytes: vi.fn() }))
 vi.mock('@/lib/organizations/repository', () => ({ findOrganizations: vi.fn(), ORGANIZATION_PAGE_MAX: 500 }))
 vi.mock('@/lib/organizations/display-names', () => ({ getOrganizationDisplayNames: vi.fn() }))
 
-import { aggregateStorageUsageByOrganization } from './repository'
+import { countDocumentsByOrganization, sumStorageBytes } from './repository'
 import { findOrganizations } from '@/lib/organizations/repository'
 import { getOrganizationDisplayNames } from '@/lib/organizations/display-names'
 import { getPlatformStorageOverview } from './platform-service'
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(aggregateStorageUsageByOrganization).mockResolvedValue(new Map([
-    ['org_local', { bytes: 200, documents: 2 }],
-    ['org_prod', { bytes: 100, documents: 1 }],
-  ]) as never)
+  vi.mocked(countDocumentsByOrganization).mockResolvedValue(new Map([['org_local', 2], ['org_prod', 1]]))
+  vi.mocked(sumStorageBytes).mockImplementation(async (organizationId) => (organizationId === 'org_local' ? 200 : 100))
   vi.mocked(findOrganizations).mockResolvedValue({
     organizations: [{ workosOrganizationId: 'org_local', displayName: 'Büro Nord', settings: {} }],
     truncated: false,

@@ -4,8 +4,10 @@ export type { InboxEmission } from './inbox-emission'
 export { emitInboxItems, upsertWaves } from './inbox-emission'
 export {
   markInboxItemsInertAnchoredOn,
+  markInboxItemsInertWithin,
   markItemsInertForDeletedResource,
   markItemsInertForSubject,
+  nudgeInbox,
   openRecipientsOf,
   resolveInboxItemsAnchoredOn,
   resolveInboxItemsFor,
@@ -27,6 +29,7 @@ export {
   markMarksSetReadFor,
   markRead,
   markResourceItemsReadFor,
+  markRevisionReadFor,
   markUnread,
   unarchiveAll,
   unarchiveItem,

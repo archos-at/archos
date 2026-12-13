@@ -290,20 +290,6 @@ def diff_revisions(
     )
 
 
-def changed_pages(diff: RevisionDiff) -> tuple[int, ...]:
-    numbers: set[int] = set()
-    for change in diff.pages:
-        if change.kind == "removed" or not change.newer_page:
-            continue
-        try:
-            number = int(change.newer_page)
-        except ValueError:
-            continue
-        if number >= 1:
-            numbers.add(number)
-    return tuple(sorted(numbers))
-
-
 def chunk_from_store(text: str | None, metadata: Mapping[str, Any] | None) -> RevisionChunk | None:
     metadata = metadata or {}
     content_type = str(metadata.get("content_type") or "text")

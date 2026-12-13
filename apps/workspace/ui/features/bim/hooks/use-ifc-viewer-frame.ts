@@ -11,6 +11,7 @@ import {
   viewerEnhancement,
   viewerEnhancementCompact,
   viewerEnvironment,
+  viewerOverlayTheme,
 } from '../lib/viewer-scene'
 import { type RendererLike, modelBoundsMetres } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerState } from './use-ifc-viewer-state'
@@ -22,6 +23,7 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     hiddenRef,
     interactingRef,
     isolatedRef,
+    overlayBaseRef,
     overlayRef,
     rendererRef,
     sectionRef,
@@ -111,6 +113,8 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     () =>
       observeViewerTheme((theme) => {
         themeRef.current = theme
+        const base = overlayBaseRef.current
+        if (base) rendererRef.current?.setOverlayTheme(viewerOverlayTheme(base, theme))
         requestFrame()
       }),
     [requestFrame]

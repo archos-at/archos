@@ -20,12 +20,6 @@
  * can. It used to be three copies, and they had already drifted: the log
  * bridge's regex lacked `EPIPE`. `database-unavailable.spec.mjs` fails when a
  * code is spelled anywhere else.
- *
- * Drizzle wraps every driver failure as `Failed query: … params: …` and hangs
- * the real reason on `cause`: a SQLSTATE from the server, a Node errno from the
- * socket, or a postgres.js connection code. A worker's postgres.js error
- * carries the code itself; `fetch` puts the socket's on `cause`. The walk below
- * reads all of them the same way.
  */
 
 /** SQLSTATEs that mean "no session", not "bad statement": class 08, and the three shutdown codes. */
@@ -63,6 +57,12 @@ const UNAVAILABLE_CODE_PATTERN = [
 
 const UNAVAILABLE_CODE = new RegExp(`^(${UNAVAILABLE_CODE_PATTERN})$`)
 
+const DATABASE_ONLY_CODE = new RegExp(`^(${[UNAVAILABLE_SQLSTATE_PATTERN, ...UNAVAILABLE_DRIVER_CODES].join('|')})$`)
+
+const DATABASE_ERROR_NAMES = new Set(['PostgresError', 'TransactionFailed'])
+
+const DRIZZLE_QUERY_PREFIX = 'Failed query: '
+
 /** How deep `cause` is followed; Drizzle → driver → socket is three. */
 const MAX_CAUSE_DEPTH = 5
 
@@ -94,6 +94,37 @@ function isDatabaseUnavailableCode(code) {
   return UNAVAILABLE_CODE.test(code)
 }
 
+class TransactionFailed extends Error {
+  /**
+   * @param {boolean} began
+   * @param {unknown} cause
+   */
+  constructor(began, cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause)
+    super(began ? `A transaction failed outside its body: ${reason}` : `Failed to begin a transaction: ${reason}`, { cause })
+    this.name = 'TransactionFailed'
+  }
+}
+
+/**
+ * @param {unknown} error
+ * @returns {boolean}
+ */
+function isDatabaseError(error) {
+  if (!(error instanceof Error)) return false
+  if (DATABASE_ERROR_NAMES.has(error.name) || error.message.startsWith(DRIZZLE_QUERY_PREFIX)) return true
+  return Object.hasOwn(error, 'query') && (Object.hasOwn(error, 'parameters') || Object.hasOwn(error, 'params'))
+}
+
+/**
+ * @param {unknown} error
+ * @returns {string | undefined}
+ */
+function ownCode(error) {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined
+  return typeof error.code === 'string' ? error.code : undefined
+}
+
 /**
  * The first `code` on the error or its causes that says the database is
  * unreachable, or undefined.
@@ -102,15 +133,59 @@ function isDatabaseUnavailableCode(code) {
  * @returns {string | undefined}
  */
 function databaseUnavailableCode(error) {
-  return findCauseCode(error, isDatabaseUnavailableCode)
+  let fromDatabase = false
+  let current = error
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current; depth += 1) {
+    fromDatabase ||= isDatabaseError(current)
+    const code = ownCode(current)
+    if (code && (DATABASE_ONLY_CODE.test(code) || (fromDatabase && UNAVAILABLE_ERRNOS.includes(code)))) return code
+    current = current instanceof Error ? current.cause : undefined
+  }
+  return undefined
+}
+
+/**
+ * @template {{ begin: Function }} Sql
+ * @param {Sql} sql
+ * @returns {Sql}
+ */
+function namingTransactionFailures(sql) {
+  return new Proxy(sql, {
+    get(target, property, receiver) {
+      if (property !== 'begin') return Reflect.get(target, property, receiver)
+      return async (/** @type {unknown[]} */ ...args) => {
+        const body = /** @type {(tx: unknown) => unknown} */ (args[args.length - 1])
+        let began = false
+        /** @type {{ error: unknown } | undefined} */
+        let thrownByBody
+        try {
+          return await target.begin(...args.slice(0, -1), async (/** @type {unknown} */ tx) => {
+            began = true
+            try {
+              const result = body(tx)
+              return await (Array.isArray(result) ? Promise.all(result) : result)
+            } catch (error) {
+              thrownByBody = { error }
+              throw error
+            }
+          })
+        } catch (error) {
+          if (thrownByBody?.error === error || isDatabaseError(error)) throw error
+          throw new TransactionFailed(began, error)
+        }
+      }
+    },
+  })
 }
 
 module.exports = {
   MAX_CAUSE_DEPTH,
+  TransactionFailed,
   UNAVAILABLE_CODE_PATTERN,
   UNAVAILABLE_DRIVER_CODES,
   UNAVAILABLE_ERRNOS,
   databaseUnavailableCode,
   findCauseCode,
   isDatabaseUnavailableCode,
+  namingTransactionFailures,
 }

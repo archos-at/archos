@@ -1,7 +1,8 @@
-import { unzipSync, type UnzipFileInfo } from 'fflate'
+import type { UnzipFileInfo } from 'fflate'
 import { formatBytes } from '@/lib/format'
 import { mimeTypeForFileName } from '@/shared/config/file-upload'
 import { stampRelativePath } from './dropped-entries'
+import { unzipNamed, type ZipMember } from './unzip-named'
 import { isZipArchive } from './zip-types'
 
 export const MAX_ZIP_ENTRIES = 2000
@@ -77,17 +78,17 @@ const refusal = (zip: File, reason: ZipRefusal): ZipExpansion => ({
 
 async function expandZip(zip: File): Promise<ZipExpansion> {
   const gate = admission()
-  let archive: Record<string, Uint8Array>
+  let archive: ZipMember[]
   try {
-    archive = unzipSync(new Uint8Array(await zip.arrayBuffer()), { filter: gate.admit })
+    archive = unzipNamed(new Uint8Array(await zip.arrayBuffer()), gate.admit)
   } catch {
     return refusal(zip, 'unreadable')
   }
   if (gate.entries() > MAX_ZIP_ENTRIES) return refusal(zip, 'tooManyFiles')
   if (gate.unpackedBytes() > MAX_ZIP_UNPACKED_BYTES) return refusal(zip, 'tooLarge')
 
-  const members = Object.entries(archive)
-    .map(([name, bytes]) => ({ segments: safeSegments(name) ?? [], bytes }))
+  const members = archive
+    .map(({ name, bytes }) => ({ segments: safeSegments(name) ?? [], bytes }))
     .sort((a, b) => a.segments.join('/').localeCompare(b.segments.join('/')))
   if (members.length === 0) return refusal(zip, 'empty')
 

@@ -187,6 +187,20 @@ describe("clamav", () => {
     expect(clamd.startupProbe.exec.command).toEqual(["sh", "-c", livenessScript()]);
   });
 
+  it("restarts a freshclam that stopped checking, not one whose mirror is down", async () => {
+    const { freshclamLivenessScript, freshclamMaxSilenceSeconds, clamavConfigFiles } = await import("./clamav");
+    const fresh = directives(clamavConfigFiles()["freshclam.conf"]);
+    const spec = await resolve(find("kubernetes:apps/v1:Deployment", "clamav").inputs.spec);
+    const freshclam = spec.template.spec.containers[1];
+    expect(freshclam.livenessProbe.exec.command).toEqual(["sh", "-c", freshclamLivenessScript()]);
+    expect(fresh.get("UpdateLogFile")?.startsWith(`${mountPathOf(await clamdMounts(), "database")}/`)).toBe(true);
+    expect(fresh.get("LogFileMaxSize")).toBe("0");
+    expect(freshclamLivenessScript()).toContain(`stat -c %Y ${fresh.get("UpdateLogFile")}`);
+    const checkEverySeconds = (24 * 3600) / Number(fresh.get("Checks"));
+    expect(freshclamMaxSilenceSeconds()).toBeGreaterThan(2 * checkEverySeconds);
+    expect(freshclamMaxSilenceSeconds()).toBeLessThan(48 * 3600);
+  });
+
   it("lets pulumi up go on without waiting for fresh signatures", async () => {
     const metadata = await resolve(find("kubernetes:apps/v1:Deployment", "clamav").inputs.metadata);
     expect(metadata.annotations).toEqual({ "pulumi.com/skipAwait": "true" });

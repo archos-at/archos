@@ -1,0 +1,27 @@
+{
+ "pair": "n03-shifted",
+ "project_id": "1c165964-c980-45a6-8302-aa97e24dd04d",
+ "older_id": "f6ef775b-6574-4cc5-be93-8608b0882390",
+ "newer_id": "a9cc93a6-de88-4b98-a2d3-5c01a5dcaf0a",
+ "linked_at": "2026-12-10T12:01:55Z",
+ "compare": {
+  "1": {
+   "seconds": null,
+   "response": {
+    "regions": [],
+    "moves": [],
+    "method": "geometry",
+    "facts": {
+     "places": 0,
+     "anchors": 47,
+     "shifted": true
+    }
+   }
+  }
+ },
+ "notice_checked_at": "2026-12-10T12:12:15Z",
+ "annotations": [],
+ "langfuse": [],
+ "langfuse_checked": true,
+ "langfuse_window": "2026-12-10T12:02:30Z/12:40:00Z: the four triage calls of these compares, no notice call"
+}

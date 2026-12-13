@@ -15,7 +15,6 @@ from agent.knowledge.factory import clear_active_retriever
 from agent.knowledge.factory import set_active_retriever
 from agent.project_context import ORGANIZATION_ID_HEADER
 from agent_host.routes.document_search import add_document_search_routes
-from agent_host.routes.project_facts import add_project_facts_routes
 
 DIM = 8
 
@@ -67,7 +66,6 @@ def stack(monkeypatch):
     app = FastAPI()
     router = APIRouter()
     add_document_search_routes(router)
-    add_project_facts_routes(router)
     app.include_router(router)
     store = get_store(retriever._identity())
     yield app, store
@@ -79,13 +77,13 @@ def stack(monkeypatch):
     reset_store()
 
 
-def _put(store, scope: str, *files: tuple[str, float]) -> None:
+def _put(store, scope: str, *files: tuple[str, float], **payload) -> None:
     from knowledge_layer.vector_store import ChunkRecord
 
     store.upsert(
         scope,
         [
-            ChunkRecord(str(uuid.uuid4()), "", _at(QUERY, cosine, f"{scope}/{name}"), {"file_name": name})
+            ChunkRecord(str(uuid.uuid4()), "", _at(QUERY, cosine, f"{scope}/{name}"), {"file_name": name, **payload})
             for name, cosine in files
         ],
     )
@@ -119,18 +117,19 @@ async def test_documents_interleave_across_projects_in_the_real_answer(stack):
     assert {hit["collection"] for hit in hits} <= set(collections)
 
 
-async def test_facts_put_then_filter_and_lift_through_the_routes(stack):
+async def test_declared_project_facts_filter_the_grouped_search(stack):
+    from knowledge_layer.vector_store import project_payload
+
+    from agent_host.models.document_search import ProjectFacts
+
+    def declared(method: str) -> dict:
+        return project_payload(ProjectFacts(construction_method=[method]).to_store(), "closed")
+
     app, store = stack
-    _put(store, "proj_a", ("a.pdf", 0.80))
-    _put(store, "proj_b", ("b.pdf", 0.70))
+    _put(store, "proj_a", ("a.pdf", 0.80), **declared("stahlbeton"))
+    _put(store, "proj_b", ("b.pdf", 0.70), **declared("holzbau"))
 
     async with _client(app) as client:
-        for scope, facts in (
-            ("proj_a", {"construction_method": ["stahlbeton"]}),
-            ("proj_b", {"construction_method": ["holzbau"]}),
-        ):
-            put = await client.put(f"/v1/collections/{scope}/project-facts", json={"facts": facts, "status": "closed"})
-            assert put.status_code == 200 and put.json() == {"collection": scope, "applied": True}
         filtered = await client.post(
             "/v1/collections/search",
             json={
@@ -139,17 +138,15 @@ async def test_facts_put_then_filter_and_lift_through_the_routes(stack):
                 "filters": {"project_facts": {"construction_method": ["holzbau"]}},
             },
         )
-        missing = await client.put("/v1/collections/proj_new/project-facts", json={"facts": {}, "status": "active"})
 
     assert [hit["collection"] for hit in filtered.json()["hits"]] == ["proj_b"]
-    assert missing.json() == {"collection": "proj_new", "applied": False}
 
 
 async def test_a_superseded_revision_stays_out_of_the_grouped_search(stack):
     app, store = stack
-    _put(store, "proj_a", ("plan_index_b.pdf", 0.90), ("plan_index_c.pdf", 0.80))
+    _put(store, "proj_a", ("plan_index_b.pdf", 0.90), superseded=True)
+    _put(store, "proj_a", ("plan_index_c.pdf", 0.80))
     _put(store, "proj_b", ("detail.pdf", 0.70))
-    store.set_file_payloads("proj_a", {"plan_index_b.pdf": {"superseded": True}})
 
     async with _client(app) as client:
         plain = await client.post("/v1/collections/search", json={"query": "q", "collections": ["proj_a", "proj_b"]})

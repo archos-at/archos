@@ -1,0 +1,159 @@
+version: '3'
+
+vars:
+  FILE_SERVICE: apps/files
+  NO_RUST: >-
+    apps/files is Rust and no cargo is on PATH. Install rustup (https://rustup.rs), then run: task files:install
+    (cargo takes the pinned toolchain from apps/files/rust-toolchain.toml)
+
+tasks:
+  files:toolchain:
+    internal: true
+    preconditions:
+      - sh: command -v cargo
+        msg: '{{.NO_RUST}}'
+
+  files:install:
+    desc: 'apps/files: install the pinned Rust toolchain and fetch the locked crates'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    cmds:
+      - 'if command -v rustup >/dev/null; then rustup toolchain install --no-self-update; fi'
+      - cargo fetch --locked
+
+  files:install:if-rust:
+    desc: 'apps/files: files:install where cargo is installed, a notice where it is not (task setup runs this)'
+    cmds:
+      - 'if command -v cargo >/dev/null; then "{{.TASK_EXE}}" files:install; else echo "files:install skipped. {{.NO_RUST}}"; fi'
+
+  files:format:
+    desc: 'apps/files: apply rustfmt'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    cmds:
+      - cargo fmt --all
+
+  files:lint:
+    desc: 'apps/files: rustfmt check, then clippy on every target with warnings as errors'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    cmds:
+      - cargo fmt --all --check
+      - cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  files:deny:
+    desc: 'apps/files: refuse a crate with a security advisory, a license outside deny.toml, or a source other than crates.io (needs cargo-deny; CI pins its version)'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    preconditions:
+      - sh: command -v cargo-deny
+        msg: 'cargo-deny is not on PATH. Install it: cargo install --locked cargo-deny@0.22.1'
+    cmds:
+      - cargo deny --locked check advisories bans licenses sources
+
+  files:test:
+    desc: 'apps/files: the tests that need no store (the reader, the passages, the screening and the memory room, with the peak memory they measured; the service''s unit tests but those against_stores)'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    cmds:
+      - cargo test --locked -p reader -p passages -p screening -p memory -- --show-output
+      - cargo test --locked -p service --lib --bins -- --skip against_stores
+
+  files:contract:
+    desc: 'apps/files: rewrite what the routes and their types are written into (apps/files/openapi.json, the fixture both sides read), then the clients generated from it'
+    deps: [files:toolchain]
+    cmds:
+      - 'cd {{.FILE_SERVICE}} && FILES_WRITE_CONTRACT=1 cargo test --locked -p service --lib api::tests'
+      - task: files:clients
+
+  files:contract:from-ci:
+    desc: 'apps/files: put in place the contract and fixture a CI run wrote because the committed ones differ (the artifact files-contract), then the clients: task files:contract:from-ci -- <run-id>'
+    vars:
+      FETCHED: '{{.FILE_SERVICE}}/target/contract-from-ci'
+    preconditions:
+      - sh: test -n "{{.CLI_ARGS}}"
+        msg: 'name the run: task files:contract:from-ci -- <run-id>'
+    cmds:
+      - rm -rf {{.FETCHED}}
+      - gh run download {{.CLI_ARGS}} -n files-contract -D {{.FETCHED}}
+      - cp -R {{.FETCHED}}/. .
+      - task: files:clients
+
+  files:clients:
+    desc: 'apps/files: generate the clients from apps/files/openapi.json: the agent''s pydantic models (datamodel-code-generator, [tool.datamodel-codegen] in pyproject.toml) and the BFF''s types and zod schemas (@hey-api/openapi-ts, apps/files/clients)'
+    cmds:
+      - '{{.PY}} scripts/generate_files_contract.py'
+
+  files:clients:typescript:
+    desc: 'apps/files: generate the BFF''s types and zod schemas (apps/workspace/bff/files-contract/) from apps/files/openapi.json'
+    dir: '{{.FILE_SERVICE}}/clients'
+    cmds:
+      - bun install --frozen-lockfile
+      - bun run generate
+
+  files:clients:check:
+    desc: 'apps/files: the committed BFF types and zod schemas still match apps/files/openapi.json (the files-contract hook checks the agent''s models)'
+    cmds:
+      - task: files:clients:typescript
+      - cmd: |
+          stale="$(git status --porcelain -- apps/workspace/bff/files-contract)"
+          if [ -n "$stale" ]; then
+            echo "$stale"
+            echo "the file service's TypeScript clients are stale: run task generate and commit what it lists"
+            exit 1
+          fi
+
+  files:stores:up:
+    desc: 'apps/files: start the stores the index and flow tests run against (vector store, cache, Postgres, object store), in production''s versions, on local ports (needs Docker)'
+    cmds:
+      - docker compose -f apps/files/test-stores.yaml up -d --wait
+
+  files:stores:down:
+    desc: 'apps/files: stop the test stores and drop what they hold'
+    cmds:
+      - docker compose -f apps/files/test-stores.yaml down -v
+
+  files:test:index:
+    desc: 'apps/files: the search index, and a file''s whole life through the running service, against real stores (NEEDS task files:stores:up)'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    env:
+      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:57334"}}'
+      FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:57379"}}'
+      FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:57432/files"}}'
+      FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:57833"}}'
+    cmds:
+      - cargo test --locked -p service --test 'flow*' {{.CLI_ARGS}}
+      - cargo test --locked -p service --lib against_stores {{.CLI_ARGS}}
+
+  files:test:contract:
+    desc: 'apps/files: Schemathesis property-tests every operation of apps/files/openapi.json against the running binary on the test stores and fails on any answer the contract does not allow, a 5xx included (NEEDS task files:stores:up, uv)'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    env:
+      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:57334"}}'
+      FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:57379"}}'
+      FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:57432/files"}}'
+      FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:57833"}}'
+    cmds:
+      - service/tests/contract.sh {{.CLI_ARGS}}
+
+  files:test:proof:
+    desc: 'apps/files: the failure proof against a real Postgres, object store, vector store and cache, which the script starts and removes (NEEDS Docker; up to an hour). It reads the real PDFs from FILES_PROOF_PDFS (<name>/doc.pdf, the names: PAGES in apps/files/service/tests/proof/world.rs), which the repository does not carry, and makes PDFs of the same names and page counts without it'
+    deps: [files:toolchain]
+    preconditions:
+      - sh: '[ -z "${FILES_PROOF_PDFS:-}" ] || [ -d "$FILES_PROOF_PDFS" ]'
+        msg: 'FILES_PROOF_PDFS names no folder. Set it to the folder that holds the test PDFs as <name>/doc.pdf, or unset it for the PDFs the proof makes.'
+    cmds:
+      - '{{.FILE_SERVICE}}/service/tests/proof.sh {{.CLI_ARGS}}'
+
+  files:verify:
+    desc: 'apps/files: what verify runs for the file service (lint, then the tests that need no store)'
+    cmds:
+      - task: files:lint
+      - task: files:test
+
+  files:verify:if-rust:
+    desc: 'apps/files: files:verify where cargo is installed, a notice where it is not (the full task verify runs this)'
+    cmds:
+      - 'if command -v cargo >/dev/null; then "{{.TASK_EXE}}" files:verify; else echo "files:verify skipped; the Files job in CI runs it. {{.NO_RUST}}"; fi'

@@ -21,17 +21,13 @@ ALLOWED: dict[str, dict[str, int]] = {
     "base_url": {
         "packages/agent/src/agent/common/llm_credentials.py": 1,
         "packages/agent/src/agent/common/reasoning_settings.py": 1,
-        "packages/agent/src/agent/corpus_store.py": 4,
         "packages/agent/src/agent/knowledge/permit_records_client.py": 3,
-        "packages/knowledge-layer/src/knowledge_layer/ingest/image_store.py": 3,
-        "packages/knowledge-layer/src/knowledge_layer/ingest/document_presence.py": 3,
-        "packages/knowledge-layer/src/knowledge_layer/ingest/page_text_store.py": 3,
         "apps/agent-host/src/agent_host/internal_api.py": 2,
     },
     "token_header": {
+        "packages/agent/src/agent/common/file_service.py": 1,
         "packages/agent/src/agent/common/llm_credentials.py": 1,
         "packages/agent/src/agent/common/reasoning_settings.py": 1,
-        "packages/agent/src/agent/corpus_store.py": 1,
         "packages/agent/src/agent/knowledge/permit_records_client.py": 1,
     },
     "redirect_guard": {},
