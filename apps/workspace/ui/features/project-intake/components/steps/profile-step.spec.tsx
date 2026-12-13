@@ -187,6 +187,25 @@ describe('ProfileStep', () => {
       expect(screen.getByTestId('profile-rules-basis')).toHaveTextContent('Not legal advice.')
     })
 
+    it('says the day the law is read on, and that it comes from the filing', () => {
+      setup(PROFILE_REVIEW)
+      const line = screen.getByTestId('profile-rules-as-of')
+      expect(line).toHaveAttribute('data-basis', 'filed_on')
+      expect(line).toHaveTextContent('As of Nov 14, 2024 · from the filing date; the law in force that day applies')
+    })
+
+    it('says so when no filing date is known and the law is read on today', () => {
+      setup(PROFILE_UNCURATED)
+      const line = screen.getByTestId('profile-rules-as-of')
+      expect(line).toHaveAttribute('data-basis', 'today')
+      expect(line).toHaveTextContent('As of today, Dec 8, 2026 · no filing date known')
+    })
+
+    it('says no day where the gate names no law', () => {
+      setup(PROFILE_SITE_UNKNOWN)
+      expect(screen.queryByTestId('profile-rules-as-of')).toBeNull()
+    })
+
     it('peeks an edition’s role, with a question to the agent about it', async () => {
       setup(PROFILE_REVIEW)
       screen.getByRole('button', { name: 'ÖNORM B 1600 2017, guideline, not binding' }).focus()
