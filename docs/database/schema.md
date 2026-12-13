@@ -64,6 +64,7 @@ All schemas are in `apps/workspace/bff/db/schema/` and barrel-exported from `ind
 | `inbound-mail.ts` | `inbound_mail_addresses`, `inbound_mails`, `inbound_mail_parts`, `inbound_mail_decisions` — project mail held until a person files it (migration 0196, ADR-0137) |
 | `mail-thread.ts` | `mail_threads`, `mail_thread_entries`, `mail_thread_entry_attachments`, `mail_thread_message_ids`, `mail_thread_follows` — the E-Mail-Verläufe (migration 0196, ADR-0137) |
 | `project-parties.ts` | `party_roles`, `project_parties`, `project_party_addresses` — who the office mails with on a project, in which role, and which sender is whose ([below](#project-parties-migration-0322)) |
+| `project-topics.ts` | `project_topics`, `mail_thread_topics`, `mail_entry_topics` — the matters a project's mail is about, and which thread or mail is under which ([below](#project-topics-migration-0323)) |
 | `mail-imports.ts` | `mail_imports` — the Outlook archive import ([`mail-import.md`](../architecture/mail-import.md); its Verlauf counts below) |
 
 Two things drizzle's schema builder cannot declare live only in the migration
@@ -199,6 +200,51 @@ Never deleted from the app.
 
 Unique `(organization_id, project_id, kind, value)`: one sender, one party.
 Index on `party_id`. The down migration drops the three tables and their rows.
+
+## Project topics (migration 0323)
+
+The matters a project's mail is about (Themen), each something that can be
+agreed, and which mail thread or single mail people put under which (KAN-34;
+[`inbound-mail.md`](../user-guides/inbound-mail.md#themen)). Set by people only;
+no model writes here. A thread under a topic carries all its mails, its later
+ones included; a mail may also be under a topic by itself. Merging and
+splitting move links in one transaction (`bff/project-topics/repository.ts`).
+Never read into the agent's prompt.
+
+### project_topics
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `uuid` | PK; unique `(id, project_id, organization_id)` | |
+| `organization_id` | `text` | NOT NULL | RLS `organization_id = current_org()` |
+| `project_id` | `uuid` | NOT NULL, FK `(project_id, organization_id)` → `projects` ON DELETE CASCADE | |
+| `name` | `text` | NOT NULL, 1–120 after trimming; unique per project ignoring case | |
+| `definition` | `text` | null, or 1–300 characters | one sentence: what belongs to the topic |
+| `tags` | `text[]` | NOT NULL, at most 20 | plan numbers or building parts, once each ignoring case (the service) |
+| `created_by`, `created_at`, `updated_at` | | NOT NULL | |
+
+### mail_thread_topics
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id`, `organization_id`, `project_id` | | | RLS `organization_id = current_org()` |
+| `topic_id` | `uuid` | NOT NULL, FK `(topic_id, project_id, organization_id)` → `project_topics` ON DELETE CASCADE | |
+| `thread_id` | `uuid` | NOT NULL, FK `(thread_id, project_id, organization_id)` → `mail_threads` ON DELETE CASCADE | |
+| `created_by`, `created_at` | | NOT NULL | the oldest link is the thread's first topic, which names it |
+
+Unique `(topic_id, thread_id)`; index on `thread_id`.
+
+### mail_entry_topics
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id`, `organization_id`, `project_id` | | | RLS `organization_id = current_org()` |
+| `topic_id` | `uuid` | NOT NULL, FK `(topic_id, project_id, organization_id)` → `project_topics` ON DELETE CASCADE | |
+| `entry_id` | `uuid` | NOT NULL, FK `(entry_id, project_id, organization_id)` → `mail_thread_entries` ON DELETE CASCADE | survives a detach: the mail keeps its own topics in its new thread |
+| `created_by`, `created_at` | | NOT NULL | |
+
+Unique `(topic_id, entry_id)`; index on `entry_id`. The down migration drops
+the three tables and their rows.
 
 ---
 

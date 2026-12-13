@@ -448,10 +448,11 @@ from it and cites one e-mail: „laut E-Mail von … vom …“.
 In its „E-Mails“ tab each e-mail names the party of its writer
 („Tragwerksplanung · IB Keller“), and the Verlauf carries one uniform name
 above its e-mails: the party on the other side, the day of the first e-mail
-and the Verlauf's name, „Statik – 14.10.2026 – Träger DG Lastannahme“. When two
-parties of the project share a role, the party's own name stands in for the
-role. The name is derived each time, never stored; until an outside party of
-the Verlauf is known ([„Wer ist das?“](#wer-ist-das)) there is none.
+and the Verlauf's [Thema](#themen) („Statik – 14.10.2026 – Träger DG
+Lastannahme“), or its name while it has none. When two parties of the project
+share a role, the party's own name stands in for the role. The name is derived
+each time, never stored; until an outside party of the Verlauf is known
+([„Wer ist das?“](#wer-ist-das)) there is none.
 
 In the Ablage a Verlauf is listed as what it is: an envelope instead of a page,
 its name without „.md“, „3 E-Mails · zuletzt 14.10.2026“ under it and
@@ -488,6 +489,38 @@ came with: „Kam mit der E-Mail von DI Petra Weber am 09.10.2026 · Domain
 bestätigt: statik-weber.at · Im E-Mail-Verlauf ansehen“. The link opens the
 Verlauf with that e-mail marked in its E-Mails tab. Each Fassung under
 „Fassungen und Freigabe“ that an e-mail brought carries the same line.
+
+## Themen
+
+A **Thema** is a matter of the project that can be agreed: „Träger DG –
+Lastannahme“, „Stellplätze Tiefgarage“, not „Statik“ or „Dachgeschoss“. It has
+a name, a one-sentence definition of what belongs to it, and Plannummern or
+Bauteile as tags („A-201“, „DG“). People set them; ARCHOS does not yet propose
+or assign a Thema by itself.
+
+In a Verlauf's „E-Mails“ tab, **+ Thema** above the e-mails puts the whole
+Verlauf under a Thema: every e-mail of it belongs there, the later ones too.
+**+ Thema** under one e-mail puts only that e-mail under a Thema, for the reply
+that is about something else; an e-mail may be under several. Type to find a
+Thema by its name or a tag, or to name a new one. The × on a Thema takes the
+Verlauf or the e-mail out of it again. Anyone who may file the project's mail
+may do this.
+
+The Verlauf's first Thema is the last part of its uniform name
+(„Statik – 14.10.2026 – Träger DG Lastannahme“).
+
+A Thema's page (a click on it) lists every e-mail under it across all
+Verläufe in the order they were sent, each with its writer's party, the
+Verlauf it is in, and whether it is there through its Verlauf („ganzer
+Verlauf“) or by itself („diese E-Mail“). „Alle Themen“ lists the project's
+Themen, where each can be renamed, its definition and tags changed,
+**zusammengeführt** with another (its e-mails move there, it is gone) or
+deleted (the e-mails stay). To **split** a Thema, tick the e-mails on its page
+that are a matter of their own and name the new Thema; ticking one e-mail of a
+Verlauf under the Thema ticks the whole Verlauf, which moves with it.
+
+A Thema is only what people put under it: search results never join it by
+themselves.
 
 ## The original (.eml)
 

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { PartyLabelView } from '@/lib/project-parties/project-parties-wire'
 import { TOPIC_DEFINITION_MAX, TOPIC_NAME_MAX, TOPIC_SPLIT_LINKS_MAX, TOPIC_TAG_MAX, TOPIC_TAGS_MAX } from './topic-vocabulary'
 
-const name = z.string().trim().min(1).max(TOPIC_NAME_MAX).describe('Something the parties can agree on, e.g. „Träger DG – Lastannahme“.')
+const name = z.string().trim().min(1).max(TOPIC_NAME_MAX).describe('Something the parties can agree on, e.g. a beam’s load assumption.')
 const definition = z
   .string()
   .trim()
@@ -13,7 +13,7 @@ const definition = z
 const tags = z
   .array(z.string().trim().min(1).max(TOPIC_TAG_MAX))
   .max(TOPIC_TAGS_MAX)
-  .describe('Plan numbers or building parts, e.g. „A-201“, „Dachgeschoss“.')
+  .describe('Drawing numbers or building parts the topic concerns.')
 
 export const projectTopicCreateSchema = z
   .object({ name, definition: definition.optional(), tags: tags.default([]) })

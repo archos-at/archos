@@ -551,6 +551,18 @@ _Avoid_: „Beteiligte“ (the project record's people, ADR-0091), „Kontakt“
 _Code_: `party` (`lib/project-parties`, `project_parties`,
 `project_party_addresses` for the rules, `party_roles` for the office's roles).
 
+**Project topic** („Thema“ of the project's mail):
+A matter of one project that can be agreed, such as „Träger DG – Lastannahme“,
+with a one-sentence definition and plan numbers or building parts as tags.
+People put a whole **Mail thread** under it, and with it every later e-mail of
+that thread, or one e-mail by itself; an e-mail may be under several. A thread's
+first project topic is the last part of its uniform name. Merged, split and
+renamed by people; no model assigns one yet, and a search hit never joins one.
+_Ours_: a project's mail sorted by the matter it settles, not by sender or folder.
+_Avoid_: the **Topic** of memory notes, „Kategorie“, „Schlagwort“ (a tag).
+_Code_: `project topic` (`lib/project-topics`, `project_topics`;
+`mail_thread_topics` and `mail_entry_topics` for what is under it).
+
 **Inbox** (Postfach):
 Where a person's notifications wait: requests, notices, warnings. Not a
 mailbox; no e-mail is in it, and no issue waits in it: an issue waits in

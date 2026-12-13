@@ -59,7 +59,7 @@ export function TopicForm({ initial, submitLabel, busy, onSubmit, onCancel, test
           {submitLabel}
         </Button>
         {onCancel && (
-          <Button type="button" size="sm" variant="secondary" onClick={onCancel}>
+          <Button type="button" size="sm" variant="secondary" onClick={onCancel} data-testid="topic-form-cancel">
             {t('cancel')}
           </Button>
         )}
