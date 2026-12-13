@@ -37,7 +37,7 @@ const MAIL_TEXTS: Record<string, string> = {
 
 const mailOf = (index: number): TopicAgreementView['mail'] => {
   const { via: _via, ...mail } = MAILS[index]!
-  return mail
+  return { ...mail, removed: false }
 }
 const at = (iso: string) => ({ at: iso })
 

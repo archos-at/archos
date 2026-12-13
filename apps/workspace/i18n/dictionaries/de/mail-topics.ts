@@ -63,6 +63,7 @@ export const mailTopics: typeof en.mailTopics = {
     kept: 'Vereinbarter Stand festgehalten',
     proposed: 'Vorgeschlagen; ein Projektmitglied bestätigt ihn',
     notInMail: 'Diese Stelle steht nicht in der E-Mail. Markieren Sie sie im E-Mail-Text.',
+    mailRemoved: 'E-Mail gelöscht; das Zitat bleibt',
     openMail: 'E-Mail-Verlauf öffnen',
     hasAgreedState: 'Das Thema hat einen vereinbarten Stand. Führen Sie es mit einem anderen Thema zusammen oder lassen Sie den Stand zuerst von der Projektleitung zurücknehmen.',
   },

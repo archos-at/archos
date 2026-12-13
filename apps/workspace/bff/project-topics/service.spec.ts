@@ -58,9 +58,9 @@ const { MAIL_ROW } = vi.hoisted(() => ({
 }))
 vi.mock('./agreements-repository', () => ({
   findTopicMail: vi.fn(async (_scope: unknown, _hidden: unknown, entryId: string) => (entryId === 'entry-statik' ? MAIL_ROW : null)),
-  insertAgreement: vi.fn(async (_scope: unknown, entryId: string, quote: string, userId: string, confirm: boolean) => ({
+  insertAgreement: vi.fn(async (_scope: unknown, mail: { entryId: string }, _sender: string | null, quote: string, userId: string, confirm: boolean) => ({
     id: 'agreement-new',
-    entryId,
+    entryId: mail.entryId,
     quote,
     markedBy: userId,
     confirmedAt: confirm ? new Date() : null,
@@ -79,7 +79,7 @@ vi.mock('./agreements-repository', () => ({
   })),
   listAgreements: vi.fn(async () => [
     {
-      ...MAIL_ROW,
+      mail: MAIL_ROW,
       agreement: {
         id: 'agreed-1',
         quote: 'wir bestätigen die Lastannahme von 5,0 kN/m² für den Träger DG.',
@@ -93,7 +93,6 @@ vi.mock('./agreements-repository', () => ({
       },
     },
   ]),
-  topicHasAgreedState: vi.fn(async () => state.agreedState),
 }))
 vi.mock('./repository', () => ({
   loadTopics: vi.fn(async () => state.topics),
@@ -105,7 +104,7 @@ vi.mock('./repository', () => ({
     return row
   }),
   updateTopic: vi.fn(),
-  deleteTopic: vi.fn(async () => true),
+  deleteTopic: vi.fn(async () => (state.agreedState ? 'agreed' : 'deleted')),
   mergeTopics: vi.fn(async () => null),
   splitTopic: vi.fn(async () => 'links-missing'),
   linkThread: vi.fn(async () => undefined),
@@ -256,7 +255,14 @@ describe('the agreed state of a topic', () => {
   it('keeps a quote the mail contains, folded, and refuses one it does not', async () => {
     const kept = await markTopicAgreement(SESSION, PROJECT, 'traeger', { entryId: 'entry-statik', quote: 'die Lastannahme  von 5,0 kN/m²', confirm: true })
     expect(kept).toEqual({ id: 'agreement-new', status: 'agreed' })
-    expect(insertAgreement).toHaveBeenCalledWith(expect.objectContaining({ topicId: 'traeger' }), 'entry-statik', 'die Lastannahme von 5,0 kN/m²', 'user-1', true)
+    expect(insertAgreement).toHaveBeenCalledWith(
+      expect.objectContaining({ topicId: 'traeger' }),
+      expect.objectContaining({ entryId: 'entry-statik' }),
+      'Thomas Keller',
+      'die Lastannahme von 5,0 kN/m²',
+      'user-1',
+      true,
+    )
     expect(auditActions()).toEqual([
       ['project.topic.agreement_marked', { topicId: 'traeger', agreementId: 'agreement-new', entryId: 'entry-statik', confirmed: true }],
     ])
@@ -298,13 +304,20 @@ describe('the agreed state of a topic', () => {
     ])
   })
 
+  it('audits what the revoke ended, read from the row it changed', async () => {
+    state.lead = true
+    vi.mocked(revokeAgreement).mockResolvedValueOnce({ id: 'proposal', entryId: 'entry-statik', confirmedAt: new Date(), revokedAt: new Date() } as never)
+    await revokeTopicAgreement(SESSION, PROJECT, 'traeger', 'proposal', { reason: null })
+    expect(auditActions()).toEqual([['project.topic.agreement_revoked', { topicId: 'traeger', agreementId: 'proposal', entryId: 'entry-statik', wasAgreed: true }]])
+  })
+
   it('shows the agreed state on the topic page with who confirmed it', async () => {
     const page = await getProjectTopic(SESSION, PROJECT, 'traeger')
     expect(page.agreements.current).toMatchObject({
       id: 'agreed-1',
       status: 'agreed',
       confirmed: { userId: 'user-1', name: 'Anna Hartmann' },
-      mail: { entryId: 'entry-statik', party: { name: 'IB Keller' } },
+      mail: { removed: false, entryId: 'entry-statik', party: { name: 'IB Keller' } },
     })
     expect(page.agreements.canRevokeAgreed).toBe(false)
   })

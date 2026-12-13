@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, isNull, or, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documents } from '@/lib/db/schema/documents'
@@ -29,13 +29,19 @@ export interface AgreementMailRow {
   authorAddress: string | null
   senderTrust: SenderTrust
   sentAt: Date
+  folderId: string | null
   ownText: string
   maskedSpans: MailThreadMaskedSpan[] | null
 }
 
-export interface AgreementListRow extends Omit<AgreementMailRow, 'ownText' | 'maskedSpans'> {
+export type AgreementLiveMail = Omit<AgreementMailRow, 'ownText' | 'maskedSpans' | 'folderId'>
+
+export interface AgreementListRow {
   agreement: TopicAgreementRow
+  mail: AgreementLiveMail | null
 }
+
+type NonNullableFields<T, K extends keyof T> = Omit<T, K> & { [P in K]: NonNullable<T[P]> }
 
 const underTopic = (topicId: string) =>
   or(
@@ -68,7 +74,7 @@ const mailOf = <T extends { filename: string; displayName: string | null; sentAt
 export async function findTopicMail(scope: AgreementScope, hiddenFolders: readonly string[], entryId: string): Promise<AgreementMailRow | null> {
   const [row] = await withTenant({ organizationId: scope.organizationId }, () =>
     getDb()
-      .select({ ...mailColumns, ownText: mailThreadEntries.ownText, maskedSpans: mailThreadEntries.maskedSpans })
+      .select({ ...mailColumns, folderId: documents.folderId, ownText: mailThreadEntries.ownText, maskedSpans: mailThreadEntries.maskedSpans })
       .from(mailThreadEntries)
       .innerJoin(mailThreads, eq(mailThreads.id, mailThreadEntries.threadId))
       .innerJoin(documents, and(eq(documents.id, mailThreads.documentId), eq(documents.projectId, mailThreads.projectId)))
@@ -86,14 +92,18 @@ export async function findTopicMail(scope: AgreementScope, hiddenFolders: readon
   return row ? mailOf(row) : null
 }
 
-export async function insertAgreement(scope: AgreementScope, entryId: string, quote: string, userId: string, confirm: boolean): Promise<TopicAgreementRow> {
+export async function insertAgreement(scope: AgreementScope, mail: AgreementMailRow, sender: string | null, quote: string, userId: string, confirm: boolean): Promise<TopicAgreementRow> {
   const now = new Date()
   const [row] = await withTenant({ organizationId: scope.organizationId }, () =>
     getDb()
       .insert(topicAgreements)
       .values({
         ...scope,
-        entryId,
+        entryId: mail.entryId,
+        mailSentAt: mail.sentAt,
+        mailHeading: mail.heading,
+        mailSender: sender,
+        mailFolderId: mail.folderId,
         quote,
         markedBy: userId,
         markedAt: now,
@@ -112,20 +122,28 @@ const ofScope = (scope: AgreementScope) =>
     eq(topicAgreements.topicId, scope.topicId),
   )
 
+/** A removed mail's agreement is kept, and shown only when the folder its mail was in is not hidden from the reader. */
 export async function listAgreements(scope: AgreementScope, hiddenFolders: readonly string[], limit: number): Promise<AgreementListRow[]> {
+  const removedVisible = and(
+    isNull(topicAgreements.entryId),
+    hiddenFolders.length ? or(isNull(topicAgreements.mailFolderId), notInArray(topicAgreements.mailFolderId, [...hiddenFolders])) : undefined,
+  )
   const rows = await withTenant({ organizationId: scope.organizationId }, () =>
     getDb()
       .select({ ...mailColumns, agreement: topicAgreements })
       .from(topicAgreements)
-      .innerJoin(mailThreadEntries, eq(mailThreadEntries.id, topicAgreements.entryId))
-      .innerJoin(mailThreads, eq(mailThreads.id, mailThreadEntries.threadId))
-      .innerJoin(documents, and(eq(documents.id, mailThreads.documentId), eq(documents.projectId, mailThreads.projectId)))
+      .leftJoin(mailThreadEntries, eq(mailThreadEntries.id, topicAgreements.entryId))
+      .leftJoin(mailThreads, eq(mailThreads.id, mailThreadEntries.threadId))
+      .leftJoin(documents, and(eq(documents.id, mailThreads.documentId), eq(documents.projectId, mailThreads.projectId)))
       .leftJoin(projectFolders, eq(projectFolders.id, documents.folderId))
-      .where(and(ofScope(scope), visibleThreads(scope.projectId, hiddenFolders)))
-      .orderBy(desc(mailThreadEntries.sentAt), desc(topicAgreements.markedAt), desc(topicAgreements.id))
+      .where(and(ofScope(scope), or(and(isNotNull(topicAgreements.entryId), visibleThreads(scope.projectId, hiddenFolders)), removedVisible)))
+      .orderBy(desc(topicAgreements.mailSentAt), desc(topicAgreements.markedAt), desc(topicAgreements.id))
       .limit(limit),
   )
-  return rows.map(mailOf)
+  type Joined = (typeof rows)[number]
+  const live = (mail: Omit<Joined, 'agreement'>): mail is NonNullableFields<Omit<Joined, 'agreement'>, 'entryId' | 'threadId' | 'documentId' | 'filename' | 'heading' | 'senderTrust' | 'sentAt'> =>
+    Boolean(mail.entryId && mail.threadId && mail.documentId && mail.filename !== null && mail.heading !== null && mail.senderTrust && mail.sentAt)
+  return rows.map(({ agreement, ...mail }) => ({ agreement, mail: live(mail) ? mailOf(mail) : null }))
 }
 
 export async function findAgreement(scope: AgreementScope, agreementId: string): Promise<TopicAgreementRow | null> {
@@ -139,7 +157,6 @@ export async function findAgreement(scope: AgreementScope, agreementId: string):
   return row ?? null
 }
 
-/** Confirms a proposal; null when it is gone, already confirmed or revoked. */
 export async function confirmAgreement(scope: AgreementScope, agreementId: string, userId: string): Promise<TopicAgreementRow | null> {
   const [row] = await withTenant({ organizationId: scope.organizationId }, () =>
     getDb()
@@ -174,15 +191,4 @@ export async function revokeAgreement(
       .returning(),
   )
   return row ?? null
-}
-
-export async function topicHasAgreedState(scope: AgreementScope): Promise<boolean> {
-  const [row] = await withTenant({ organizationId: scope.organizationId }, () =>
-    getDb()
-      .select({ id: topicAgreements.id })
-      .from(topicAgreements)
-      .where(and(ofScope(scope), sql`${topicAgreements.confirmedAt} IS NOT NULL`, isNull(topicAgreements.revokedAt)))
-      .limit(1),
-  )
-  return Boolean(row)
 }

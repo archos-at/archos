@@ -38,8 +38,8 @@ import {
   type TopicMailRow,
 } from './repository'
 import { TOPIC_AGREEMENTS_LIMIT, TOPIC_MAILS_LIMIT, topicTags } from './topic-vocabulary'
-import { agreementsView } from './agreement-view'
-import { listAgreements, topicHasAgreedState } from './agreements-repository'
+import { agreementsView, removedMail } from './agreement-view'
+import { listAgreements } from './agreements-repository'
 
 export const TOPIC_WRITE_PERMISSIONS = DOCUMENT_WRITE_PERMISSIONS
 
@@ -147,10 +147,11 @@ export async function changeProjectTopic(
 
 export async function removeProjectTopic(session: AuthorizedSession, projectId: string, topicId: string, request?: Request): Promise<void> {
   await requireWriter(session, projectId)
-  if (await topicHasAgreedState({ organizationId: session.organizationId, projectId, topicId })) {
+  const deleted = await deleteTopic(session.organizationId, projectId, topicId)
+  if (deleted === 'agreed') {
     throw new ConflictError('The topic holds an agreed state; merge it or revoke the agreed state first', { reason: 'topic-has-agreed-state' })
   }
-  if (!(await deleteTopic(session.organizationId, projectId, topicId))) throw topicGone()
+  if (!deleted) throw topicGone()
   await audit(session, projectId, 'project.topic.deleted', { topicId }, request)
 }
 
@@ -289,7 +290,7 @@ export async function getProjectTopic(session: AuthorizedSession, projectId: str
   ])
   const names = agreed.length ? await loadOrganizationDirectory(session.organizationId) : new Map<string, { name: string | null }>()
   const agreements = agreementsView(
-    agreed.map(({ agreement, ...mail }) => ({ agreement, mail: mailParts(mail, book) })),
+    agreed.map(({ agreement, mail }) => ({ agreement, mail: mail ? { ...mailParts(mail, book), removed: false } : removedMail(agreement) })),
     (userId) => names.get(userId)?.name ?? null,
     canRevokeAgreed,
   )

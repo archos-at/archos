@@ -7,7 +7,7 @@ const agreement = (id: string, status: TopicAgreementView['status'], superseded 
   quote: id,
   status,
   superseded,
-  mail: { entryId: id, threadId: 't', documentId: 'd', threadName: 'Träger DG', heading: '', sender: null, party: null, sentAt: '2026-10-14T07:12:00.000Z' },
+  mail: { entryId: id, threadId: 't', documentId: 'd', threadName: 'Träger DG', heading: '', sender: null, party: null, sentAt: '2026-10-14T07:12:00.000Z', removed: false },
   marked: { userId: 'u', name: null, at: '2026-10-14T07:12:00.000Z' },
   confirmed: null,
   revoked: null,

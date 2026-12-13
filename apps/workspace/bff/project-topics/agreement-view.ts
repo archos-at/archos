@@ -1,12 +1,17 @@
 import type { TopicAgreementRow } from '@/lib/db/schema/project-topics'
-import type { AgreementPersonView, TopicAgreementsView, TopicAgreementView } from './project-topics-wire'
-
-export type AgreementMail = TopicAgreementView['mail']
+import type { AgreementMailView, AgreementPersonView, TopicAgreementsView, TopicAgreementView } from './project-topics-wire'
 
 export interface AgreementSource {
   agreement: TopicAgreementRow
-  mail: AgreementMail
+  mail: AgreementMailView
 }
+
+export const removedMail = (row: TopicAgreementRow): AgreementMailView => ({
+  removed: true,
+  heading: row.mailHeading,
+  sender: row.mailSender,
+  sentAt: row.mailSentAt.toISOString(),
+})
 
 type NameOf = (userId: string) => string | null
 

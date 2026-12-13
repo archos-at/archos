@@ -261,8 +261,11 @@ model writes here.
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
 | `id`, `organization_id`, `project_id` | | | RLS `organization_id = current_org()` |
-| `topic_id` | `uuid` | NOT NULL, FK `(topic_id, project_id, organization_id)` → `project_topics` ON DELETE CASCADE | the service refuses to delete a topic holding an agreed state |
-| `entry_id` | `uuid` | NOT NULL, FK `(entry_id, project_id, organization_id)` → `mail_thread_entries` ON DELETE CASCADE | the mail quoted |
+| `topic_id` | `uuid` | NOT NULL, FK `(topic_id, project_id, organization_id)` → `project_topics` ON DELETE CASCADE | a topic holding an agreed state is not deleted: `deleteTopic` locks the topic and its agreements and checks in one transaction |
+| `entry_id` | `uuid` | null; FK `(entry_id, project_id, organization_id)` → `mail_thread_entries` ON DELETE SET NULL (`entry_id`) | the mail quoted; null once it is deleted, the row stays |
+| `mail_sent_at`, `mail_heading` | | NOT NULL | the mail's send time and heading when quoted; orders the agreements and stands in for a deleted mail |
+| `mail_sender` | `text` | | the mail's writer as shown when quoted |
+| `mail_folder_id` | `uuid` | | the folder its thread was in when quoted: a deleted mail's agreement is shown only to readers who see that folder |
 | `quote` | `text` | NOT NULL, 1–2000 after trimming | whitespace folded; the service checks it stands in the mail's own text as a reader sees it |
 | `marked_by`, `marked_at` | | NOT NULL | who quoted it |
 | `confirmed_by`, `confirmed_at` | | both null or both set | a project writer; set at once when the quoting person confirms |

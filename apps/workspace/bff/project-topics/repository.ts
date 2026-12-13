@@ -74,14 +74,26 @@ export async function updateTopic(
   }
 }
 
-export async function deleteTopic(organizationId: string, projectId: string, topicId: string): Promise<boolean> {
-  const rows = await withTenant({ organizationId }, () =>
-    getDb()
-      .delete(projectTopics)
-      .where(and(ofProject(organizationId, projectId), eq(projectTopics.id, topicId)))
-      .returning({ id: projectTopics.id }),
+/** Deletes a topic unless it holds a confirmed, unrevoked agreement; its agreements are locked first, so a confirm in flight is seen. */
+export async function deleteTopic(organizationId: string, projectId: string, topicId: string): Promise<'deleted' | 'agreed' | null> {
+  return withTenant({ organizationId }, () =>
+    getDb().transaction(async (tx) => {
+      const [topic] = await tx
+        .select({ id: projectTopics.id })
+        .from(projectTopics)
+        .where(and(ofProject(organizationId, projectId), eq(projectTopics.id, topicId)))
+        .for('update')
+      if (!topic) return null
+      const agreements = await tx
+        .select({ confirmedAt: topicAgreements.confirmedAt, revokedAt: topicAgreements.revokedAt })
+        .from(topicAgreements)
+        .where(eq(topicAgreements.topicId, topicId))
+        .for('update')
+      if (agreements.some((row) => row.confirmedAt && !row.revokedAt)) return 'agreed'
+      await tx.delete(projectTopics).where(eq(projectTopics.id, topicId))
+      return 'deleted'
+    }),
   )
-  return rows.length > 0
 }
 
 export interface LinkTarget {
@@ -204,7 +216,6 @@ export interface TopicMailRow {
   viaThread: boolean
 }
 
-/** The mails of a topic the reader may see, newest first: every mail of a thread under it, and every mail under it by itself. */
 export async function findTopicMails(
   organizationId: string,
   projectId: string,

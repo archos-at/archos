@@ -209,7 +209,8 @@ function AgreementCard({ projectId, agreement, testId, muted = false, children }
   const { locale } = useLocale()
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
   const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
-  const who = agreement.mail.party ? partyLabel(agreement.mail.party, locale) : (agreement.mail.sender ?? '')
+  const mail = agreement.mail
+  const who = !mail.removed && mail.party ? partyLabel(mail.party, locale) : (mail.sender ?? '')
   const nameOf = (name: string | null) => name ?? t('agreements.someone')
   const status =
     agreement.status === 'revoked' && agreement.revoked
@@ -235,10 +236,16 @@ function AgreementCard({ projectId, agreement, testId, muted = false, children }
             {t('agreements.revoked')}
           </Chip>
         )}
-        <span>{t('agreements.from', { date: dateTime.format(new Date(agreement.mail.sentAt)), who })}</span>
-        <Link href={documentFilesHref(projectId, agreement.mail.documentId)} className="hover:underline [overflow-wrap:anywhere]" data-attr="topic-agreement-open-thread">
-          {agreement.mail.threadName}
-        </Link>
+        <span>{t('agreements.from', { date: dateTime.format(new Date(mail.sentAt)), who })}</span>
+        {mail.removed ? (
+          <Chip variant="muted" size="sm" data-testid="topic-agreement-mail-removed">
+            {t('agreements.mailRemoved')}
+          </Chip>
+        ) : (
+          <Link href={documentFilesHref(projectId, mail.documentId)} className="hover:underline [overflow-wrap:anywhere]" data-attr="topic-agreement-open-thread">
+            {mail.threadName}
+          </Link>
+        )}
       </div>
       <p className="text-muted-foreground text-xs">
         {status}

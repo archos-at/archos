@@ -121,6 +121,10 @@ export interface ProjectTopicPageView {
   agreements: TopicAgreementsView
 }
 
+export type AgreementMailView =
+  | (Pick<TopicMailView, 'entryId' | 'threadId' | 'documentId' | 'threadName' | 'heading' | 'sender' | 'party' | 'sentAt'> & { removed: false })
+  | { removed: true; heading: string; sender: string | null; sentAt: string }
+
 export interface AgreementPersonView {
   userId: string
   name: string | null
@@ -132,7 +136,7 @@ export interface TopicAgreementView {
   quote: string
   status: 'proposed' | 'agreed' | 'revoked'
   superseded: boolean
-  mail: Pick<TopicMailView, 'entryId' | 'threadId' | 'documentId' | 'threadName' | 'heading' | 'sender' | 'party' | 'sentAt'>
+  mail: AgreementMailView
   marked: AgreementPersonView
   confirmed: AgreementPersonView | null
   revoked: (AgreementPersonView & { reason: string | null }) | null

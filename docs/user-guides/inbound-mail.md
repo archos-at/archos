@@ -539,14 +539,19 @@ until a project member clicks **Bestätigen** (or **Verwerfen**).
 
 - Anyone who may file the project's mail may quote, confirm and discard.
 - Only the project lead (who may manage the project) may **Zurücknehmen** an
-  agreed state, with a reason if they like. Nothing is deleted: the quote, the
-  e-mail and who confirmed and took it back stay on record.
+  agreed state, with a reason if they like. Nothing is deleted: the quote and
+  who confirmed and took it back stay on record.
+- If the e-mail itself is deleted later (its E-Mail-Verlauf deleted), the
+  agreed state stays with the e-mail's date and writer, marked „E-Mail
+  gelöscht“; whoever could not see the folder it was in does not see it.
 - The agreed state is the confirmed quote from the **latest e-mail**; an
   earlier one shows as „überholt“. Taking back the latest brings the one
   before it back.
 - Merging a Thema takes its agreed states along; splitting moves those whose
   e-mail moves. A Thema that holds an agreed state cannot be deleted: merge it,
   or have the lead take the state back first.
+- Taking a Verlauf or an e-mail out of the Thema leaves its agreed states
+  standing; take them back if they no longer belong.
 - ARCHOS does not yet propose an agreed state by itself; an agent may propose
   one, but only a person confirms it.
 

@@ -76,9 +76,12 @@ describe.skipIf(!url)('topic agreements against Postgres', () => {
   })
 
   it('lists the agreed states newest mail first, confirms a proposal once, and keeps a revoked one', async () => {
-    const early = await repo.insertAgreement(scope(), entries[0]!, 'Wir setzen 3,5 kN/m² an.', USER, true)
-    const late = await repo.insertAgreement(scope(), entries[1]!, 'die Erhöhung auf 5,0 kN/m²', USER, false)
-    expect(early.confirmedBy).toBe(USER)
+    const first = (await repo.findTopicMail(scope(), [], entries[0]!))!
+    const second = (await repo.findTopicMail(scope(), [], entries[1]!))!
+    const early = await repo.insertAgreement(scope(), first, 'IB Keller', 'Wir setzen 3,5 kN/m² an.', USER, true)
+    const late = await repo.insertAgreement(scope(), second, 'IB Keller', 'die Erhöhung auf 5,0 kN/m²', USER, false)
+    expect(early).toMatchObject({ confirmedBy: USER, mailHeading: 'Mail 0', mailSender: 'IB Keller', mailFolderId: null })
+    expect(early.mailSentAt.toISOString()).toBe(first.sentAt.toISOString())
     expect(late.confirmedAt).toBeNull()
 
     expect((await repo.confirmAgreement(scope(), late.id, USER))?.confirmedBy).toBe(USER)
@@ -88,18 +91,20 @@ describe.skipIf(!url)('topic agreements against Postgres', () => {
     expect(await repo.revokeAgreement(scope(), late.id, LEAD, null, true)).toBeNull()
 
     const listed = await repo.listAgreements(scope(), [], 10)
-    expect(listed.map((row) => [row.entryId, row.agreement.revokedBy])).toEqual([
+    expect(listed.map((row) => [row.mail?.entryId, row.agreement.revokedBy])).toEqual([
       [entries[1], LEAD],
       [entries[0], null],
     ])
-    expect(await repo.topicHasAgreedState(scope())).toBe(true)
+    expect(await topics.deleteTopic(ORG, projectId, beamTopic)).toBe('agreed')
+    expect(await topics.findTopic(ORG, projectId, beamTopic)).not.toBeNull()
   })
 
   it('keeps the agreements inside the tenant', async () => {
     const seenByOther = await inTenant(() => db.execute(sql`SELECT id FROM topic_agreements WHERE topic_id = ${beamTopic}::uuid`), OTHER_ORG)
     expect(Array.from(seenByOther)).toHaveLength(0)
     expect(await repo.listAgreements(scope(beamTopic, OTHER_ORG), [], 10)).toHaveLength(0)
-    await expect(repo.insertAgreement(scope(beamTopic, OTHER_ORG), entries[0]!, 'fremd', USER, true)).rejects.toThrow()
+    const mail = (await repo.findTopicMail(scope(), [], entries[0]!))!
+    await expect(repo.insertAgreement(scope(beamTopic, OTHER_ORG), mail, null, 'fremd', USER, true)).rejects.toThrow()
   })
 
   it('moves the agreements with the mails they quote when the topic is split, and all of them on a merge', async () => {
@@ -108,11 +113,11 @@ describe.skipIf(!url)('topic agreements against Postgres', () => {
       entryIds: [entries[1]!],
     })
     const profile = (split as { id: string }).id
-    expect((await repo.listAgreements(scope(profile), [], 10)).map((row) => row.entryId)).toEqual([entries[1]])
-    expect((await repo.listAgreements(scope(), [], 10)).map((row) => row.entryId)).toEqual([entries[0]])
+    expect((await repo.listAgreements(scope(profile), [], 10)).map((row) => row.agreement.entryId)).toEqual([entries[1]])
+    expect((await repo.listAgreements(scope(), [], 10)).map((row) => row.agreement.entryId)).toEqual([entries[0]])
 
     await topics.mergeTopics(ORG, projectId, profile, beamTopic)
-    expect((await repo.listAgreements(scope(), [], 10)).map((row) => row.entryId)).toEqual([entries[1], entries[0]])
+    expect((await repo.listAgreements(scope(), [], 10)).map((row) => row.agreement.entryId)).toEqual([entries[1], entries[0]])
   })
 
   it('goes with its project', async () => {

@@ -27,6 +27,8 @@ const changeOf = (row: TopicAgreementRow): AgreementChange => ({
   status: row.revokedAt ? 'revoked' : row.confirmedAt ? 'agreed' : 'proposed',
 })
 
+const entryOf = (row: TopicAgreementRow): { entryId: string } => ({ entryId: row.entryId ?? '' })
+
 const readableText = (mail: AgreementMailRow): string => masked(mail.ownText, mail.maskedSpans)
 
 async function topicMail(session: AuthorizedSession, scope: AgreementScope, entryId: string): Promise<AgreementMailRow> {
@@ -63,8 +65,9 @@ export async function markTopicAgreement(
   if (!quoteOccursIn(readableText(mail), body.quote)) {
     throw new BadRequestError('The quote is not in the mail’s own text', { reason: 'quote-not-in-mail' })
   }
-  const row = await insertAgreement(scope, mail.entryId, agreementQuote(body.quote), session.userId, body.confirm)
-  await audit(session, projectId, 'project.topic.agreement_marked', { topicId, agreementId: row.id, entryId: row.entryId, confirmed: body.confirm }, request)
+  const sender = mail.authorName ?? mail.senderName ?? mail.authorAddress ?? mail.senderAddress
+  const row = await insertAgreement(scope, mail, sender, agreementQuote(body.quote), session.userId, body.confirm)
+  await audit(session, projectId, 'project.topic.agreement_marked', { topicId, agreementId: row.id, entryId: mail.entryId, confirmed: body.confirm }, request)
   return changeOf(row)
 }
 
@@ -88,7 +91,7 @@ export async function confirmTopicAgreement(
   if (row.confirmedAt) throw new ConflictError('The agreement is confirmed already', { reason: 'agreement-confirmed' })
   const confirmed = await confirmAgreement(scope, agreementId, session.userId)
   if (!confirmed) throw new ConflictError('The agreement changed meanwhile', { reason: 'agreement-changed' })
-  await audit(session, projectId, 'project.topic.agreement_confirmed', { topicId, agreementId, entryId: confirmed.entryId }, request)
+  await audit(session, projectId, 'project.topic.agreement_confirmed', { topicId, agreementId, ...entryOf(confirmed) }, request)
   return changeOf(confirmed)
 }
 
@@ -102,13 +105,13 @@ export async function revokeTopicAgreement(
 ): Promise<AgreementChange> {
   const scope = scopeOf(session, projectId, topicId)
   const row = await standing(session, scope, agreementId)
-  const wasAgreed = row.confirmedAt !== null
   const lead = await mayRevokeAgreed(session, projectId)
-  if (wasAgreed && !lead) {
+  if (row.confirmedAt && !lead) {
     throw new ForbiddenError('Only the project lead revokes an agreed state', { reason: 'agreement-revoke-lead-only' })
   }
   const revoked = await revokeAgreement(scope, agreementId, session.userId, body.reason, lead)
   if (!revoked) throw new ConflictError('The agreement changed meanwhile', { reason: 'agreement-changed' })
-  await audit(session, projectId, 'project.topic.agreement_revoked', { topicId, agreementId, entryId: revoked.entryId, wasAgreed }, request)
+  const wasAgreed = revoked.confirmedAt !== null
+  await audit(session, projectId, 'project.topic.agreement_revoked', { topicId, agreementId, ...entryOf(revoked), wasAgreed }, request)
   return changeOf(revoked)
 }

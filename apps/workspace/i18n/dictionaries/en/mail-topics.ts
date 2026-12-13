@@ -61,6 +61,7 @@ export const mailTopics = {
     kept: 'Agreed state kept',
     proposed: 'Proposed; a project member confirms it',
     notInMail: 'This passage is not in the mail. Select it in the mail text.',
+    mailRemoved: 'e-mail deleted; the quote is kept',
     openMail: 'Open the mail thread',
     hasAgreedState: 'The topic holds an agreed state. Merge it into another topic, or have the project lead revoke the agreed state first.',
   },
