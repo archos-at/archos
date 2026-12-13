@@ -629,11 +629,11 @@ retry with it, so no later message becomes an earlier Fassung.
 Each run opens one quiet upload batch per kind (`quiet-batch.ts`), with the
 effects of `batch-effects.ts`:
 
-| Upload | Completion | Re-judgement | Intake | Revision notice | Document check |
-|---|---|---|---|---|---|
-| Inbound attachments | no | no | yes | all | yes |
-| Inbound Verlauf append (person or follow) | no | no | no | marks only | no |
-| Archive Verlauf render | yes | no | no | marks only | no |
+| Upload | Completion | Re-judgement | Intake | Revision notice |
+|---|---|---|---|---|
+| Inbound attachments | no | no | yes | all |
+| Inbound Verlauf append (person or follow) | no | no | no | marks only |
+| Archive Verlauf render | yes | no | no | marks only |
 
 ### The E-Mail-Verlauf
 

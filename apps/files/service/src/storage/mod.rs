@@ -1,5 +1,5 @@
-pub mod db;
-pub mod erase;
-pub mod link;
+pub(crate) mod db;
+pub(crate) mod erase;
+pub(crate) mod link;
 pub(crate) mod outbox;
-pub mod store;
+pub(crate) mod store;

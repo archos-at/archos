@@ -74,6 +74,7 @@ config:
   grid-oib:bffJobsConcurrency: "2"
   grid-oib:bffJobsDrainSeconds: "60"
   grid-oib:pgPoolerInstances: "1"
+  grid-oib:filesBulkMaxReplicas: "2"
   grid-oib:apiMinReplicas: "1"
   grid-oib:apiMaxReplicas: "2"
   grid-oib:posthogHost: https://eu.i.posthog.com

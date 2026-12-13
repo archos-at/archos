@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import type { DbExecutor } from '@/lib/db/executor'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documents, type NewDocument } from '@/lib/db/schema/documents'
 import { statusesAccepting, type DocumentReadingEvent } from '../reading-lifecycle'
@@ -86,11 +87,15 @@ export async function deleteShelfDocumentRow(
   documentId: string,
   organizationId: string,
   shelf: DocumentShelf,
-): Promise<void> {
-  const db = getDb()
-  await withTenant({ organizationId }, () =>
-    db.delete(documents).where(and(eq(documents.id, documentId), shelfDocumentsOf(shelf, organizationId))),
+  db: DbExecutor = getDb(),
+): Promise<number> {
+  const deleted = await withTenant({ organizationId }, () =>
+    db
+      .delete(documents)
+      .where(and(eq(documents.id, documentId), shelfDocumentsOf(shelf, organizationId)))
+      .returning({ id: documents.id }),
   )
+  return deleted.length
 }
 
 export async function setDocumentDisplayNameInFolder(

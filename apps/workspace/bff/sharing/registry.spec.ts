@@ -43,6 +43,13 @@ describe('a document deep link to a mark', () => {
     )
   })
 
+  it('opens a new Fassung with its change list, and a mark ahead of the list', () => {
+    expect(link('doc-1', { projectId: 'p1', changes: true })).toBe('/app/projects/p1/files?doc=doc-1&review=1&changes=1')
+    expect(link('doc-1', { projectId: 'p1', markId: 'ann-1', changes: true })).toBe(
+      '/app/projects/p1/files?doc=doc-1&review=1&mark=ann-1',
+    )
+  })
+
   it('opens a Meine Ablage document on Meine Ablage', () => {
     expect(link('doc-1', { collectionName: 'personal_org_1__user_1', markId: 'ann-1' })).toBe(
       '/app/personal-shelf?doc=doc-1&review=1&mark=ann-1',

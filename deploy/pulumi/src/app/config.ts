@@ -258,6 +258,7 @@ export function folderCardsWorkerEnv(w: AppWiring, livenessFile: string): EnvVar
     ...backendEnv(w, "grid-folder-cards-worker", "ingest").filter(
       (e) => !(typeof e.name === "string" && SCORE_KEYS_ENV.has(e.name)),
     ),
+    ...filesCallerEnv("agent"),
     { name: "PROCESS_ROLE", value: "folder-cards-worker" },
     { name: "FOLDER_CARDS_WORKER_SLOTS", value: String(w.cfg.folderCardsWorker.concurrency) },
     { name: "WORKER_LIVENESS_FILE", value: livenessFile },

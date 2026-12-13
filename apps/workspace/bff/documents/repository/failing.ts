@@ -6,7 +6,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { documentShelf } from '../shelf'
 import { publishShelfChanged } from '../shelf-live'
-import type { ReadingFailure } from '../reading-failure'
+import { readingFailureFactsOf, type ReadingFailure } from '../reading-failure'
 import { statusAccepts } from './mutations'
 
 const BACKGROUND_JOB = sql`${documents.metadata} ->> 'bffJobId'`
@@ -22,7 +22,8 @@ export function markDocumentIngestFailed(
   failedBy: FailedBy,
   from?: BackgroundWork,
 ): Promise<boolean> {
-  return markFailed(documentId, organizationId, { errorMessage: reason, ingestFailureCategory: null, ingestRetryable: null }, failedBy, from)
+  const { category, retryable } = readingFailureFactsOf(reason)
+  return markFailed(documentId, organizationId, { errorMessage: reason, ingestFailureCategory: category, ingestRetryable: retryable }, failedBy, from)
 }
 
 export function markDocumentWithoutFile(documentId: string, organizationId: string, failedBy: FailedBy): Promise<boolean> {

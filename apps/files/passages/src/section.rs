@@ -1,10 +1,10 @@
-use super::leaf::{Leaf, Line, chars, joined, matches};
-use super::{Draft, Heading, PATH_SEPARATOR, Pages, Place, split, table};
+use super::leaf::{Flow, Leaf, Line, chars, matches};
+use super::split::Budget;
+use super::{Draft, Heading, PATH_SEPARATOR, Pages, Place, table};
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use std::collections::{HashMap, HashSet};
 
-const PART_TOKENS: usize = 640;
-const OVERLAP_TOKENS: usize = 96;
+const PART: Budget = Budget { capacity: 640, overlap: 96 };
 const MIN_HEADINGS: usize = 3;
 const MIN_COVERAGE: f64 = 0.5;
 const MAX_HEADING_LINE_SHARE: f64 = 0.3;
@@ -31,7 +31,6 @@ static DOT_LEADER: Lazy<Regex> = lazy_regex!(r"\.{4,}");
 static LETTER: Lazy<Regex> = lazy_regex!(r"[A-Za-zÄÖÜäöüß]");
 static TRAILING_PAGE_NUMBER: Lazy<Regex> = lazy_regex!(r"[A-Za-zÄÖÜäöüß]\S*\s+[0-9]{1,3}$");
 static LOCATOR_GAP: Lazy<Regex> = lazy_regex!(r"^(§|Art\.)\s*([0-9])");
-static SENTENCE_END: Lazy<Regex> = lazy_regex!(r"[.!?:;]\s*$");
 static DIGITS: Lazy<Regex> = lazy_regex!(r"\d+");
 
 #[derive(Debug)]
@@ -305,55 +304,33 @@ fn usable(lines: &[Line<'_>], sections: &[Section<'_>]) -> bool {
         && headed.len() as f64 / lines.len() as f64 <= MAX_HEADING_LINE_SHARE
 }
 
-#[derive(Debug, Clone, Copy)]
-struct Part {
-    start: usize,
-    end: usize,
-    carried: usize,
-}
-
-fn packed(lines: &[Line<'_>]) -> Vec<Part> {
-    let costs: Vec<usize> = lines.iter().map(|line| split::tokens(line.text) + 1).collect();
-    let cost = |range: std::ops::Range<usize>| costs.get(range).unwrap_or_default().iter().sum::<usize>();
-    let mut parts = Vec::new();
-    let (mut start, mut carried, mut used) = (0, 0, 0);
-    for (at, own) in costs.iter().enumerate() {
-        if at - start > carried && used + own > PART_TOKENS {
-            let floor = (start + carried).max(start + (at - start) / 2);
-            let ends_sentence = |line: usize| lines.get(line).is_some_and(|line| matches(&SENTENCE_END, line.text));
-            let end = (floor..at).rev().find(|line| ends_sentence(*line)).map_or(at, |line| line + 1);
-            parts.push(Part { start, end, carried });
-            let mut tail = end;
-            while tail > start + 1 && end - tail + 1 < end - start && cost(tail - 1..end) <= OVERLAP_TOKENS {
-                tail -= 1;
-            }
-            (start, carried) = (tail, end - tail);
-            used = cost(start..at);
-        }
-        used += own;
-    }
-    if lines.len() - start > carried {
-        parts.push(Part { start, end: lines.len(), carried });
-    }
-    parts
-}
-
 fn section_drafts(section: &Section<'_>, order: u32) -> Vec<Draft> {
-    let mut drafts = Vec::new();
-    for (nth, part) in packed(section.lines).into_iter().enumerate() {
-        let lines = section.lines.get(part.start..part.end).unwrap_or_default();
-        let first = lines.get(part.carried).or(lines.first()).map_or(0, |line| line.page);
-        let last = lines.last().map_or(first, |line| line.page);
-        let text = match &section.head {
-            None => joined(lines.iter().map(|line| line.text)),
-            Some((head, heading)) => {
-                let body = joined(lines.iter().enumerate().filter(|(at, _)| part.start + at >= head.span).map(|(_, line)| line.text));
-                format!("{}\n\n{body}", heading.path).trim_end().to_owned()
-            }
-        };
-        let heading = section.head.as_ref().map(|(_, heading)| heading.clone());
-        let place = Place::Section { pages: Pages { first, last }, order, part: u32::try_from(nth + 1).unwrap_or(u32::MAX), heading };
-        drafts.push(Draft { text, place });
+    let heading = section.head.as_ref().map(|(_, heading)| heading);
+    let body = Flow::of(section.lines.get(section.head.as_ref().map_or(0, |(head, _)| head.span)..).unwrap_or_default());
+    let opening = section.lines.first().map_or(0, |line| line.page);
+    let closing = section.lines.last().map_or(opening, |line| line.page);
+    let draft = |text: String, pages: Pages, part: usize| Draft {
+        text,
+        place: Place::Section { pages, order, part: u32::try_from(part + 1).unwrap_or(u32::MAX), heading: heading.cloned() },
+    };
+    let spans = PART.spans(&body.text);
+    if spans.is_empty() {
+        return vec![draft(headed(heading, ""), Pages { first: opening, last: closing }, 0)];
+    }
+    let mut drafts = Vec::with_capacity(spans.len());
+    let mut seen = 0;
+    for (nth, span) in spans.into_iter().enumerate() {
+        let first = if nth == 0 { opening } else { body.page_from(span.start.max(seen)).unwrap_or(opening) };
+        let last = body.page_from(span.end.saturating_sub(1)).unwrap_or(first);
+        seen = span.end;
+        drafts.push(draft(headed(heading, body.text.get(span).unwrap_or_default()), Pages { first, last }, nth));
     }
     drafts
+}
+
+fn headed(heading: Option<&Heading>, body: &str) -> String {
+    match heading {
+        None => body.to_owned(),
+        Some(heading) => format!("{}\n\n{body}", heading.path).trim_end().to_owned(),
+    }
 }

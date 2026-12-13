@@ -19,11 +19,11 @@ tokio::task_local! {
 }
 
 #[derive(Clone)]
-pub struct Allowances {
+pub(crate) struct Allowances {
     http: Client,
     route: Url,
     token: Secret,
-    pub known_for: Duration,
+    pub(crate) known_for: Duration,
     known: Cache<Org, Known>,
 }
 
@@ -54,12 +54,12 @@ struct Answer {
 }
 
 impl Allowances {
-    pub fn new(route: Url, token: Secret) -> Result<Self, reqwest::Error> {
+    pub(crate) fn new(route: Url, token: Secret) -> Result<Self, reqwest::Error> {
         let known = Cache::builder().max_capacity(MOST_KNOWN).expire_after(AsLongAsItLasts).build();
         Ok(Self { http: Client::builder().timeout(ANSWER_WITHIN).build()?, route, token, known_for: KNOWN_FOR, known })
     }
 
-    pub async fn spent(&self, org: &Org) -> bool {
+    pub(crate) async fn spent(&self, org: &Org) -> bool {
         self.known.get_with_by_ref(org, self.known_now(org)).await.spent
     }
 
@@ -90,11 +90,11 @@ impl Allowances {
     }
 }
 
-pub async fn watched<T>(allowances: Option<&Allowances>, org: &Org, reading: impl Future<Output = T>) -> T {
+pub(crate) async fn watched<T>(allowances: Option<&Allowances>, org: &Org, reading: impl Future<Output = T>) -> T {
     READ.scope(allowances.map(|allowances| (allowances.clone(), org.clone())), reading).await
 }
 
-pub async fn spent() -> bool {
+pub(crate) async fn spent() -> bool {
     match READ.try_with(Clone::clone) {
         Ok(Some((allowances, org))) => allowances.spent(&org).await,
         Ok(None) | Err(_) => false,

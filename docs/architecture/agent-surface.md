@@ -103,7 +103,7 @@ is how old the answers about the person may be:
 | Client | A read | A write |
 |---|---|---|
 | External agent | Runs | The client asks its user, driven by the tool annotations. On a 2026-07-28 request from a client that declares form elicitation, the door asks the person itself before a destructive write, and before deciding a proposal (`proposal-apply`, `proposal-dismiss`: `personDecides`), whatever the proposal changes (below). An operation marked `requiresPersonConfirmation` runs only on that yes, and is refused with a link for every client that cannot give it (below) |
-| The agent in-product, in a conversation that is the person's alone | Runs if what it names lies in a project the person may chat in, after what it may carry is recorded on the conversation (below) | Becomes an `operation` proposal. The person accepts it (it runs as them) or dismisses it (ADR-0105). The one exception is an operation marked `agentRecordsOwnWork`: it records the agent's own work on something the person asked for or confirmed, and runs; only the plan check's draft, outcomes, findings and finish carry it, and their routes refuse them outside a check the person started ([plan-checks.md](plan-checks.md#the-operations)) |
+| The agent in-product, in a conversation that is the person's alone | Runs if what it names lies in a project the person may chat in, after what it may carry is recorded on the conversation (below) | Becomes an `operation` proposal. The person accepts it (it runs as them) or dismisses it (ADR-0105). |
 | The agent in-product, in a shared conversation | Runs only a document's content or a project's facts (`AUDIENCE_READS`), of the conversation's own project or one every reader may open, never of a restricted folder, recorded first; every other read is refused with a sentence the model relays | As above, refused when it names a project outside the audience's reach |
 
 #### The person confirms in their own chat
@@ -1179,8 +1179,9 @@ organization does not hold the flag is not offered the operation; naming it in
 (`feature_disabled`, 403, `featureDisabledProblem`), never the route itself
 (`withheldFeature`). The flag is no reason to shut a door: an operation behind
 one is `external: true` like any other. `feature-gate.spec.ts` holds this for the
-drawing operations, `document-measure`, `document-rooms-keep` and
-`drawing-measure` (the `drawing-measure` entitlement, ADR-0190).
+drawing operations, `document-measure`, the rooms operations (`document-rooms-list`,
+`document-rooms-read`, `document-rooms-export`, `document-room-update`, `document-room-correction-revert`,
+`document-rooms-keep`) and `drawing-measure` (the `drawing-measure` entitlement, ADR-0190).
 
 A backend operation that needs the turn to state a file kind names it in
 `statedKinds`: `drawing-measure` sends `stated_kinds: ["pdf"]` with the call, and
@@ -1381,6 +1382,16 @@ away makes one call per 40 seconds of answer rather than one per second; on
 prod in November 2026 a claude.ai chat made up to nine reads an ask when the
 read returned at once. The organization's `piloti-ask` switch
 gates it, and the turn's budget pays for it.
+An ask may name what it is about with `focus`: a document (`documentId`) and,
+optionally, a place on one of its pages (`region`: `page` and an outline of
+`points`, the shape a question framed in the app sends). The BFF reads the
+document with the person's own rights (`bff/agent-asks/ask-focus.ts`), runs a
+new conversation in the document's project when the ask names none, and refuses
+with 409 a document the conversation cannot read: another project's, an own
+document outside the personal side, another conversation's attachment. The turn
+gets the document as its focus and the place as `focus_region`, so it sees the
+place cropped in its first call as a question framed in the app does; a server
+that would drop the region is refused, never asked without it.
 A completed answer carries `answer.sources` (`documentId`, `name`, `page`, and a
 `url` that opens the cited page in the agent for the asker) and `answer.confidence`,
 both as the answer's message stored them and absent where it stored none: an

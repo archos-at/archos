@@ -1,7 +1,8 @@
 import 'server-only'
 import type { InboundMailRow } from '@/lib/db/schema/inbound-mail'
 import { databaseUnavailableCode } from '@/lib/db/errors'
-import { FilesRefusal } from '@/lib/files/client'
+import { FilesRefusal, FilesUnreachable } from '@/lib/files/client'
+import { filesUnreachable } from '@/lib/files/refusal'
 import { loadOrganizationDirectoryStrict } from '@/lib/sharing/directory'
 import { asciiLower } from './address'
 import { MailReadRefusedError, readMail, unreadableRead, type MailRead } from './read-client'
@@ -50,6 +51,7 @@ export function nextFaultTry<T extends FaultCounts>(
 
 export function dependencyOf(error: unknown): ReceiveDependency | null {
   if (error instanceof DependencyFaultError) return error.dependency
+  if (filesUnreachable(error)) return 'file_service'
   return databaseUnavailableCode(error) ? 'database' : null
 }
 
@@ -86,6 +88,7 @@ const TIMEOUT_ERROR_NAMES = new Set(['TimeoutError', 'RequestTimeout', 'RequestT
 export function isFileServiceFault(error: unknown): boolean {
   let current: unknown = error
   for (let depth = 0; depth < 4 && typeof current === 'object' && current !== null; depth += 1) {
+    if (current instanceof FilesUnreachable) return true
     if (current instanceof FilesRefusal) return current.status >= 500 || current.status === 408 || current.status === 429
     const candidate = current as { name?: unknown; code?: unknown; cause?: unknown }
     if (typeof candidate.code === 'string' && NETWORK_ERROR_CODES.has(candidate.code)) return true

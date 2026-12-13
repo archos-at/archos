@@ -27,6 +27,8 @@ list here. A cleanup shrinks the ratchet's baseline
 |---|---|---|
 | Fassung | `revision` (`lib/documents/revision-*`, `DocumentRevisions`, `revision_diff.py`) | `version`, which is the approval states |
 | the links between Fassungen | `RevisionLinks` (`revision-links.ts`) | `RevisionFacts`, the Index and Rev printed in a title block |
+| Änderung, one change between two Fassungen, drawn as a change mark | `RevisionChange` (`revision_changes`, ADR-0218) | an annotation of kind `change` (ADR-0215, retired) |
+| the Index chip | `IndexChip` | `badge`, which holds no action |
 | Bürobibliothek (formerly Büroablage, before that Archiv) | `officeShelf` (`OFFICE_SHELF`, `lib/office-shelf`, `canManageOfficeShelf`) | `archive`, which already means soft-archived |
 | Ablage (a project's documents; its first place is „Dateien“) | `files` (`/app/projects/[id]/files`, `sections.files`) | |
 | Steckbrief | `projectRecord` (`ProjectRecordView`, `project-record-types.ts`, `/api/projects/{id}/project-record`) | |
@@ -58,7 +60,7 @@ list here. A cleanup shrinks the ratchet's baseline
 | Spatial result keys (`warum`, `abhilfe`, `lage`, `trennend`, `gemeinsam`, `oeffnungen` …) | `why`, `remedy`, `position`, `separating`, `shared`, `openings` … (`ifc-spatial`, `ifc-spatial-py`) | |
 | Befund, Befundmatrix | `finding`, `findingsMatrix` | |
 | Postfach (what needs a person's attention) | `inbox` (`lib/inbox/`, the `inbox-*` operations in `catalog/collaboration.ts`) | the mail import (`lib/mail-import/`), which is not a mail inbox |
-| Projekterfassung | `project-intake` (`lib/project-intake/`, the page `/app/projects/[id]/setup`, ADR-0111) | `inbox` |
+| Projekterfassung | `project-intake` (`lib/project-intake/`, the setup sheet opened by `?setup=<step>` over a project page, ADR-0111) | `inbox` |
 | Verlauf | `conversation` for a chat; an annotation's replies are its `thread` (`lib/annotations/`). `POST /api/documents/[id]/thread` is the exception: it answers a chat `conversationId` (ADR-0106) | bare `thread` for a chat |
 | erfüllt, nicht erfüllt, offen, nicht anwendbar | `met`, `notMet`, `open`, `notApplicable` | |
 | Laufblock | `RunBlock`; states `running`, `waiting`, `done`, `cancelled`, `interrupted` | |

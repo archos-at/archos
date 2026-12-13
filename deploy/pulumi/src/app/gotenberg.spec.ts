@@ -124,13 +124,16 @@ describe("gotenberg", () => {
     expect(envDisabled.some((e) => e.name === "GOTENBERG_URL" || e.name === "FILES_CONVERTING_AT_ONCE")).toBe(false);
   });
 
-  it("admits the file service alone, and denies every egress", async () => {
+  it("admits the file service's pods alone, interactive and bulk, and denies every egress", async () => {
     const pol = await resolve(find(NETPOL, "gotenberg-files-only").inputs.spec);
     expect(pol.policyTypes).toEqual(["Ingress", "Egress"]);
     expect(pol.egress).toEqual([]);
     expect(pol.ingress).toEqual([
       {
-        from: [{ podSelector: { matchLabels: { "app.kubernetes.io/name": "files" } } }],
+        from: [
+          { podSelector: { matchLabels: { "app.kubernetes.io/name": "files" } } },
+          { podSelector: { matchLabels: { "app.kubernetes.io/name": "files-bulk" } } },
+        ],
         ports: [{ protocol: "TCP", port: 3000 }],
       },
     ]);
@@ -154,20 +157,27 @@ describe("gotenberg", () => {
     };
 
     it.each(["dev", "prod"] as const)("in the %s stack", async (stack) => {
-      const { renditionCeiling, gotenbergCapacity } = await import("../config");
-      const files = { replicas: Math.max(1, stackKnob(stack, "filesReplicas", defaults.files.replicas)) };
-      const gotenberg = { replicas: Math.max(1, stackKnob(stack, "gotenbergReplicas", defaults.gotenberg.replicas)) };
+      const { renditionCeiling, gotenbergCapacity, GOTENBERG_SLOTS_PER_REPLICA } = await import("../config");
+      const files = {
+        replicas: Math.max(1, stackKnob(stack, "filesReplicas", defaults.files.replicas)),
+        bulkMaxReplicas: stackKnob(stack, "filesBulkMaxReplicas", defaults.files.bulkMaxReplicas),
+      };
+      const derived = Math.ceil(renditionCeiling({ files }) / GOTENBERG_SLOTS_PER_REPLICA);
+      const gotenberg = { replicas: Math.max(1, stackKnob(stack, "gotenbergReplicas", derived)) };
 
       expect(renditionCeiling({ files })).toBeLessThanOrEqual(gotenbergCapacity({ gotenberg }));
     });
 
-    it("counts every file-service pod's conversions, and fails a service that outgrows the converter", async () => {
+    it("counts every file-service pod's conversions, the bulk pool's at its ceiling, and fails a service that outgrows the converter", async () => {
       const { renditionCeiling, gotenbergCapacity, GOTENBERG_SLOTS_PER_REPLICA } = await import("../config");
-      const { FILES_CONVERTING_AT_ONCE } = await import("../config/files");
+      const { FILES_BULK_CONVERTING_AT_ONCE, FILES_CONVERTING_AT_ONCE } = await import("../config/files");
 
-      expect(renditionCeiling({ files: { replicas: 4 } })).toBe(4 * FILES_CONVERTING_AT_ONCE);
+      expect(renditionCeiling({ files: { replicas: 4, bulkMaxReplicas: 0 } })).toBe(4 * FILES_CONVERTING_AT_ONCE);
+      expect(renditionCeiling({ files: { replicas: 2, bulkMaxReplicas: 6 } })).toBe(
+        2 * FILES_CONVERTING_AT_ONCE + 6 * FILES_BULK_CONVERTING_AT_ONCE,
+      );
       expect(gotenbergCapacity({ gotenberg: { replicas: 2 } })).toBe(2 * GOTENBERG_SLOTS_PER_REPLICA);
-      expect(renditionCeiling({ files: { replicas: 4 } })).toBeGreaterThan(gotenbergCapacity({ gotenberg: { replicas: 1 } }));
+      expect(renditionCeiling({ files: { replicas: 4, bulkMaxReplicas: 0 } })).toBeGreaterThan(gotenbergCapacity({ gotenberg: { replicas: 1 } }));
     });
 
     it("follows the file service when the stack leaves the converter unset", async () => {
@@ -175,7 +185,7 @@ describe("gotenberg", () => {
       const { GOTENBERG_SLOTS_PER_REPLICA } = await import("../config");
       const { FILES_CONVERTING_AT_ONCE } = await import("../config/files");
 
-      const { gotenberg } = loadWorkers(new pulumi.Config("grid-oib"), { replicas: 5 });
+      const { gotenberg } = loadWorkers(new pulumi.Config("grid-oib"), { replicas: 5, bulkMaxReplicas: 0 });
       expect(gotenberg.replicas).toBe(Math.ceil((5 * FILES_CONVERTING_AT_ONCE) / GOTENBERG_SLOTS_PER_REPLICA));
     });
   });

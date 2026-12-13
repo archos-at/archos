@@ -1,11 +1,11 @@
 import 'server-only'
 import { and, eq, inArray, ne } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import type { DbExecutor } from '@/lib/db/executor'
 import { documents } from '@/lib/db/schema/documents'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 
-export async function listFileIdsOnlyOf(documentId: string, organizationId: string): Promise<string[]> {
-  const db = getDb()
+export async function listFileIdsOnlyOf(documentId: string, organizationId: string, db: DbExecutor = getDb()): Promise<string[]> {
   const [current, versions] = await Promise.all([
     db
       .select({ fileId: documents.fileId })

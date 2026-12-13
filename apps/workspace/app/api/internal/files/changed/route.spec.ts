@@ -106,7 +106,10 @@ describe('POST /api/internal/files/changed', () => {
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ documents: 4, applied: 3, refused: [] })
-    expect(organizationsOfDocuments).toHaveBeenCalledWith(['aaaaaaaa-0000-4000-8000-000000000000', 'bbbbbbbb-0000-4000-8000-000000000000', 'cccccccc-0000-4000-8000-000000000000', 'dddddddd-0000-4000-8000-000000000000'])
+    expect(organizationsOfDocuments).toHaveBeenCalledWith(
+      ['aaaaaaaa-0000-4000-8000-000000000000', 'bbbbbbbb-0000-4000-8000-000000000000', 'cccccccc-0000-4000-8000-000000000000', 'dddddddd-0000-4000-8000-000000000000'],
+      expect.any(String),
+    )
     expect(seen.map(({ organizationId, ids }) => ({ organizationId, ids }))).toEqual([
       { organizationId: 'org-1', ids: ['aaaaaaaa-0000-4000-8000-000000000000', 'cccccccc-0000-4000-8000-000000000000'] },
       { organizationId: 'org-2', ids: ['bbbbbbbb-0000-4000-8000-000000000000'] },

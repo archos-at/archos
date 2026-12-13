@@ -3306,7 +3306,8 @@
         "type": "object",
         "required": [
           "page",
-          "title_block"
+          "title_block",
+          "versions"
         ],
         "properties": {
           "depiction": {
@@ -3362,6 +3363,34 @@
               "string",
               "null"
             ]
+          },
+          "versions": {
+            "$ref": "#/components/schemas/PageReadVersions"
+          }
+        }
+      },
+      "PageReadVersions": {
+        "type": "object",
+        "required": [
+          "look",
+          "transcript",
+          "depiction"
+        ],
+        "properties": {
+          "depiction": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "look": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "transcript": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },

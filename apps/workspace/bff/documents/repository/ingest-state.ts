@@ -9,10 +9,10 @@ import { documents, type Document } from '@/lib/db/schema/documents'
 const BACKGROUND_JOB = sql`${documents.metadata} ->> 'bffJobId'`
 const IN_THE_BIN = sql<boolean>`EXISTS (SELECT 1 FROM project_folders f WHERE f.id = ${documents.folderId} AND f.deleted_at IS NOT NULL)`
 
-export async function organizationsOfDocuments(documentIds: readonly string[]): Promise<Map<string, string>> {
+export async function organizationsOfDocuments(documentIds: readonly string[], why: string): Promise<Map<string, string>> {
   if (documentIds.length === 0) return new Map()
   const db = getDb()
-  const rows = await withPlatformAccess('file service push: finding the organization of each document it told about', () =>
+  const rows = await withPlatformAccess(why, () =>
     db
       .select({ id: documents.id, organizationId: documents.organizationId })
       .from(documents)

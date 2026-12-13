@@ -108,11 +108,46 @@ fn caption_above(lines: &[&reader::Line], top: f32) -> Option<(String, String)> 
     Some((format!("Tabelle {}", found.name("id").map_or("", |id| id.as_str())), title.trim().to_owned()))
 }
 
-static HYPHEN_BREAK: Lazy<Regex> = lazy_regex!(r"(\w)-\n([a-zäöüß])");
+#[derive(Debug, Default)]
+pub(super) struct Flow {
+    pub(super) text: String,
+    starts: Vec<(usize, u32)>,
+}
+
+impl Flow {
+    pub(super) fn of(lines: &[Line<'_>]) -> Self {
+        let mut flow = Self::default();
+        for line in lines {
+            let start = append(&mut flow.text, line.text);
+            flow.starts.push((start, line.page));
+        }
+        flow
+    }
+
+    pub(super) fn page_from(&self, at: usize) -> Option<u32> {
+        let written = self.text.get(at..).map_or(at, |rest| at + rest.len() - rest.trim_start().len());
+        let after = self.starts.partition_point(|(start, _)| *start <= written);
+        self.starts.get(after.checked_sub(1)?).map(|(_, page)| *page)
+    }
+}
 
 pub(super) fn joined<'a>(lines: impl IntoIterator<Item = &'a str>) -> String {
-    let text = lines.into_iter().collect::<Vec<_>>().join("\n");
-    HYPHEN_BREAK.replace_all(&text, "${1}${2}").into_owned()
+    lines.into_iter().fold(String::new(), |mut text, line| {
+        append(&mut text, line);
+        text
+    })
+}
+
+fn append(text: &mut String, line: &str) -> usize {
+    let broken_word = text.strip_suffix('-').and_then(|rest| rest.chars().next_back()).is_some_and(|last| last.is_alphanumeric() || last == '_');
+    if broken_word && line.starts_with(|first: char| first.is_ascii_lowercase() || matches!(first, 'ä' | 'ö' | 'ü' | 'ß')) {
+        text.pop();
+    } else if !text.is_empty() {
+        text.push('\n');
+    }
+    let start = text.len();
+    text.push_str(line);
+    start
 }
 
 pub(super) fn chars(text: &str) -> usize {

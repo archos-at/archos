@@ -14,10 +14,11 @@ export interface RoomCompany {
   piloti: { forName: string | null; working: boolean; label: string | null } | null
 }
 
-export function roomCompanyOf(peers: readonly RoomPeerState[]): RoomCompany {
+/** Who else is here: the agent, and every other person once, never the reader in another tab. */
+export function roomCompanyOf(peers: readonly RoomPeerState[], selfUserId: string | null = null): RoomCompany {
   const agent = peers.find((state) => isAgentKind(state.peer.kind)) ?? null
   return {
-    people: people(peers).map((state) => ({
+    people: people(peers.filter((state) => state.peer.userId !== selfUserId)).map((state) => ({
       peerId: state.peer.peerId,
       userId: state.peer.userId,
       name: state.peer.name,

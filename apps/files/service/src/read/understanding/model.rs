@@ -12,9 +12,9 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use std::time::Duration;
 
-pub const DEFAULT_DECISIONS_URL: &str = "https://openrouter.ai/api/alpha/decisions";
-pub const DEFAULT_DECISION_MODEL: &str = "liquid/d1.3-ultra";
-pub const DEFAULT_READING_MODEL: &str = "openai/gpt-6-luna";
+pub(crate) const DEFAULT_DECISIONS_URL: &str = "https://openrouter.ai/api/alpha/decisions";
+pub(crate) const DEFAULT_DECISION_MODEL: &str = "liquid/d1.3-ultra";
+pub(crate) const DEFAULT_READING_MODEL: &str = "openai/gpt-6-luna";
 const DECISION_TIMEOUT: Duration = Duration::from_secs(20);
 const VISION_TIMEOUT: Duration = Duration::from_secs(180);
 const TEXT_TIMEOUT: Duration = Duration::from_secs(90);
@@ -22,16 +22,16 @@ const CUT_OFF: &str = "length";
 const FILTERED: &str = "content_filter";
 
 #[derive(Debug, Clone)]
-pub struct Models {
-    pub decides: bool,
-    pub decision: Endpoint,
-    pub transcription: Endpoint,
-    pub vision: Endpoint,
-    pub text: Endpoint,
+pub(crate) struct Models {
+    pub(crate) decides: bool,
+    pub(crate) decision: Endpoint,
+    pub(crate) transcription: Endpoint,
+    pub(crate) vision: Endpoint,
+    pub(crate) text: Endpoint,
 }
 
 impl Models {
-    pub fn openrouter(key: &str) -> Self {
+    pub(crate) fn openrouter(key: &str) -> Self {
         let endpoint = |url: String, model: &str, routing, timeout| Endpoint {
             url,
             model: model.to_owned(),
@@ -73,13 +73,13 @@ fn not_the_shape(error: &serde_json::Error) -> Unusable {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Asked<T> {
-    pub outcome: Result<T, AskError>,
-    pub observed: Vec<Observation>,
+pub(crate) struct Asked<T> {
+    pub(crate) outcome: Result<T, AskError>,
+    pub(crate) observed: Vec<Observation>,
 }
 
 impl<T> Asked<T> {
-    pub fn then<U>(self, turn: impl FnOnce(T) -> Result<U, Unusable>) -> Asked<U> {
+    pub(crate) fn then<U>(self, turn: impl FnOnce(T) -> Result<U, Unusable>) -> Asked<U> {
         let Self { outcome, mut observed } = self;
         let outcome = outcome.and_then(|answer| turn(answer).map_err(AskError::Unusable));
         if let (Err(error), Some(last)) = (&outcome, observed.last_mut()) {
@@ -90,7 +90,7 @@ impl<T> Asked<T> {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Part {
+pub(crate) enum Part {
     Text(String),
     Jpeg(Vec<u8>),
 }
@@ -112,23 +112,23 @@ impl Part {
 }
 
 #[derive(Debug, Clone)]
-pub struct Ask<'a> {
-    pub step: Step,
-    pub endpoint: &'a Endpoint,
-    pub instructions: &'a str,
-    pub parts: Vec<Part>,
-    pub max_tokens: u32,
+pub(crate) struct Ask<'a> {
+    pub(crate) step: Step,
+    pub(crate) endpoint: &'a Endpoint,
+    pub(crate) instructions: &'a str,
+    pub(crate) parts: Vec<Part>,
+    pub(crate) max_tokens: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Decided(Map<String, Value>);
+pub(crate) struct Decided(Map<String, Value>);
 
 impl Decided {
-    pub fn likelihood(&self, question: &str) -> Option<f64> {
+    pub(crate) fn likelihood(&self, question: &str) -> Option<f64> {
         self.0.get(question)?.get("noul")?.as_f64().filter(|share| (0.0..=1.0).contains(share))
     }
 
-    pub fn chosen<T: DeserializeOwned>(&self, question: &str, at_least: f64) -> Option<T> {
+    pub(crate) fn chosen<T: DeserializeOwned>(&self, question: &str, at_least: f64) -> Option<T> {
         let answer = self.0.get(question)?;
         let choice = answer.get("choice")?.as_str()?;
         let share = answer.get("probabilities")?.get(choice)?.as_f64()?;
@@ -139,16 +139,16 @@ impl Decided {
     }
 }
 
-pub fn choice(instructions: &str, criteria: &[(&str, &str)]) -> Value {
+pub(crate) fn choice(instructions: &str, criteria: &[(&str, &str)]) -> Value {
     let criteria: Map<String, Value> = criteria.iter().map(|(key, meaning)| ((*key).to_owned(), json!(meaning))).collect();
     json!({ "type": "choice", "instructions": instructions, "criteria": criteria })
 }
 
-pub fn yes_or_no(instructions: &str, yes: &str, no: &str) -> Value {
+pub(crate) fn yes_or_no(instructions: &str, yes: &str, no: &str) -> Value {
     json!({ "type": "noul", "instructions": instructions, "criteria": { "true": yes, "false": no } })
 }
 
-pub fn shape_of<T: JsonSchema>() -> Value {
+pub(crate) fn shape_of<T: JsonSchema>() -> Value {
     let shape = SchemaSettings::draft2020_12().with_transform(Strict).into_generator().into_root_schema_for::<T>();
     serde_json::to_value(shape).unwrap_or(Value::Null)
 }
@@ -171,7 +171,7 @@ impl Transform for Strict {
 }
 
 impl Provider {
-    pub async fn decide(&self, step: Step, endpoint: &Endpoint, state: &[Part], questions: &Value) -> Asked<Decided> {
+    pub(crate) async fn decide(&self, step: Step, endpoint: &Endpoint, state: &[Part], questions: &Value) -> Asked<Decided> {
         let mut body = json!({ "model": endpoint.model, "state": state.iter().map(Part::on_the_wire).collect::<Vec<_>>(), "questions": questions });
         endpoint.routed(&mut body);
         let shows_images = state.iter().any(|part| matches!(part, Part::Jpeg(_)));
@@ -199,7 +199,7 @@ impl Provider {
         }
     }
 
-    pub async fn answer<T: DeserializeOwned + JsonSchema>(&self, ask: Ask<'_>, shape: &str) -> Asked<T> {
+    pub(crate) async fn answer<T: DeserializeOwned + JsonSchema>(&self, ask: Ask<'_>, shape: &str) -> Asked<T> {
         let format = json!({ "type": "json_schema", "json_schema": { "name": shape, "strict": true, "schema": shape_of::<T>() } });
         self.complete(ask, Some(format), |text| {
             let first = serde_json::Deserializer::from_str(unfenced(text)).into_iter::<T>().next();
@@ -208,7 +208,7 @@ impl Provider {
         .await
     }
 
-    pub async fn write(&self, ask: Ask<'_>) -> Asked<String> {
+    pub(crate) async fn write(&self, ask: Ask<'_>) -> Asked<String> {
         self.complete(ask, None, |text| Ok(text.to_owned())).await
     }
 
@@ -269,7 +269,7 @@ fn unfenced(text: &str) -> &str {
     text.strip_prefix("```json").or_else(|| text.strip_prefix("```")).and_then(|rest| rest.strip_suffix("```")).map_or(text, str::trim)
 }
 
-pub fn chat_body(ask: &Ask<'_>, max_tokens: u32, format: Option<&Value>) -> Value {
+pub(crate) fn chat_body(ask: &Ask<'_>, max_tokens: u32, format: Option<&Value>) -> Value {
     let mut body = json!({
         "model": ask.endpoint.model,
         "messages": [

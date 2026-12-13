@@ -19,11 +19,11 @@ use time::OffsetDateTime;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tracing::info;
 
-pub const DEFAULT_BASE_URL: &str = "https://openrouter.ai/api/v1";
-pub const DEFAULT_PREFERRED_PROVIDERS: [&str; 6] =
+pub(crate) const DEFAULT_BASE_URL: &str = "https://openrouter.ai/api/v1";
+pub(crate) const DEFAULT_PREFERRED_PROVIDERS: [&str; 6] =
     ["azure/eu", "google-vertex/europe", "google-vertex/eu", "amazon-bedrock/eu-west-1", "mistral/eu", "azure/swedencentral"];
-pub const DEFAULT_CALLS_AT_ONCE: usize = 64;
-pub const DEFAULT_CALLS_PER_KEY: usize = 32;
+pub(crate) const DEFAULT_CALLS_AT_ONCE: usize = 64;
+pub(crate) const DEFAULT_CALLS_PER_KEY: usize = 32;
 const OPENROUTER_HOST: &str = "openrouter.ai";
 const PLACED: [(&str, &str, &str); 2] = [("openrouter.ai", "openrouter", "US"), ("eu.openrouter.ai", "openrouter", "EU")];
 const UNPLACED: &str = "unknown";
@@ -36,7 +36,7 @@ const SHOWN_REFUSAL_CHARS: usize = 300;
 const MOST_KEYS_REMEMBERED: usize = 512;
 
 #[derive(Clone)]
-pub struct Secret(SecretString);
+pub(crate) struct Secret(SecretString);
 
 impl fmt::Debug for Secret {
     fn fmt(&self, shown: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -73,15 +73,15 @@ impl TryFrom<&Secret> for HeaderValue {
 }
 
 impl Secret {
-    pub fn exposed(&self) -> &str {
+    pub(crate) fn exposed(&self) -> &str {
         self.0.expose_secret()
     }
 
-    pub fn is(&self, shown: &[u8]) -> bool {
+    pub(crate) fn is(&self, shown: &[u8]) -> bool {
         self.exposed().as_bytes().ct_eq(shown).into()
     }
 
-    pub fn hidden_in(&self, text: &str) -> String {
+    pub(crate) fn hidden_in(&self, text: &str) -> String {
         let secret = self.exposed();
         let hidden = if secret.is_empty() { text.to_owned() } else { text.replace(secret, "[key]") };
         hidden.chars().take(SHOWN_REFUSAL_CHARS).collect()
@@ -93,28 +93,30 @@ impl Secret {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Routing {
+pub(crate) enum Routing {
     ZeroRetention,
     ZeroRetentionPinned,
+    #[cfg(test)]
     Unrestricted,
 }
 
 #[derive(Debug, Clone)]
-pub struct Endpoint {
-    pub url: String,
-    pub model: String,
-    pub key: Secret,
-    pub routing: Routing,
-    pub own_key: bool,
-    pub preferred_providers: Vec<String>,
-    pub timeout: Duration,
+pub(crate) struct Endpoint {
+    pub(crate) url: String,
+    pub(crate) model: String,
+    pub(crate) key: Secret,
+    pub(crate) routing: Routing,
+    pub(crate) own_key: bool,
+    pub(crate) preferred_providers: Vec<String>,
+    pub(crate) timeout: Duration,
 }
 
 impl Endpoint {
-    pub fn routed(&self, body: &mut Value) -> bool {
+    pub(crate) fn routed(&self, body: &mut Value) -> bool {
         let Some(fields) = body.as_object_mut().filter(|_| on_openrouter(&self.url)) else { return false };
         let preferred = &self.preferred_providers;
         let provider = match self.routing {
+            #[cfg(test)]
             Routing::Unrestricted => return true,
             Routing::ZeroRetention => json!({ "zdr": true, "data_collection": "deny", "order": preferred, "allow_fallbacks": true }),
             Routing::ZeroRetentionPinned => json!({ "zdr": true, "data_collection": "deny", "only": preferred, "allow_fallbacks": false }),
@@ -128,19 +130,19 @@ fn host_of(url: &str) -> String {
     Url::parse(url).ok().and_then(|url| url.host_str().map(str::to_lowercase)).unwrap_or_default()
 }
 
-pub fn on_openrouter(url: &str) -> bool {
+pub(crate) fn on_openrouter(url: &str) -> bool {
     let host = host_of(url);
     host == OPENROUTER_HOST || host.ends_with(&format!(".{OPENROUTER_HOST}"))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Placement {
-    pub subprocessor: String,
-    pub processing_location: String,
-    pub compliant: bool,
+pub(crate) struct Placement {
+    pub(crate) subprocessor: String,
+    pub(crate) processing_location: String,
+    pub(crate) compliant: bool,
 }
 
-pub fn placed(url: &str) -> Placement {
+pub(crate) fn placed(url: &str) -> Placement {
     let host = host_of(url);
     let known = PLACED.iter().find(|(placed, _, _)| *placed == host);
     let (subprocessor, processing_location) = known.map_or((UNPLACED, UNPLACED), |(_, subprocessor, location)| (*subprocessor, *location));
@@ -149,24 +151,26 @@ pub fn placed(url: &str) -> Placement {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Step {
+pub(crate) enum Step {
     Look,
     Transcribe,
     Describe,
     Understand,
     Permit,
+    #[cfg(test)]
     Relate,
     Embed,
 }
 
 impl Step {
-    pub fn role(self) -> &'static str {
+    pub(crate) fn role(self) -> &'static str {
         match self {
             Self::Look => "look",
             Self::Transcribe => "transcribe",
             Self::Describe => "describe",
             Self::Understand => "understand",
             Self::Permit => "permit",
+            #[cfg(test)]
             Self::Relate => "relate",
             Self::Embed => "embed",
         }
@@ -174,34 +178,34 @@ impl Step {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Call {
-    pub step: Step,
-    pub requested_model: String,
-    pub model: String,
-    pub generation: Option<String>,
-    pub input_tokens: u64,
-    pub cached_tokens: u64,
-    pub output_tokens: u64,
-    pub cost_usd: Option<f64>,
-    pub own_key: bool,
+pub(crate) struct Call {
+    pub(crate) step: Step,
+    pub(crate) requested_model: String,
+    pub(crate) model: String,
+    pub(crate) generation: Option<String>,
+    pub(crate) input_tokens: u64,
+    pub(crate) cached_tokens: u64,
+    pub(crate) output_tokens: u64,
+    pub(crate) cost_usd: Option<f64>,
+    pub(crate) own_key: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Observation {
-    pub step: Step,
-    pub requested_model: String,
-    pub placed: Placement,
-    pub input: String,
-    pub output: String,
-    pub call: Option<Call>,
-    pub error: Option<Failed>,
+pub(crate) struct Observation {
+    pub(crate) step: Step,
+    pub(crate) requested_model: String,
+    pub(crate) placed: Placement,
+    pub(crate) input: String,
+    pub(crate) output: String,
+    pub(crate) call: Option<Call>,
+    pub(crate) error: Option<Failed>,
     #[serde(with = "time::serde::rfc3339")]
-    pub asked: OffsetDateTime,
-    pub millis: u64,
+    pub(crate) asked: OffsetDateTime,
+    pub(crate) millis: u64,
 }
 
 impl Observation {
-    pub fn without_text(mut self) -> Self {
+    pub(crate) fn without_text(mut self) -> Self {
         self.input = fingerprint(self.input.as_bytes(), "text");
         self.output = fingerprint(self.output.as_bytes(), "text");
         self
@@ -210,7 +214,7 @@ impl Observation {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ErrorCode {
+pub(crate) enum ErrorCode {
     Busy,
     RefusedPayment,
     Rejected,
@@ -224,7 +228,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Busy => "busy",
             Self::RefusedPayment => "refused_payment",
@@ -241,13 +245,13 @@ impl ErrorCode {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Failed {
-    pub code: ErrorCode,
-    pub said: String,
+pub(crate) struct Failed {
+    pub(crate) code: ErrorCode,
+    pub(crate) said: String,
 }
 
 impl Failed {
-    pub fn asked_again() -> Self {
+    pub(crate) fn asked_again() -> Self {
         Self { code: ErrorCode::CutOffAskedAgain, said: "cut off at the output limit; asked once more with twice the limit".to_owned() }
     }
 }
@@ -264,13 +268,13 @@ impl fmt::Display for Failed {
     }
 }
 
-pub fn fingerprint(bytes: &[u8], what: &str) -> String {
+pub(crate) fn fingerprint(bytes: &[u8], what: &str) -> String {
     let digest = hex::encode(Sha256::digest(bytes));
     format!("[{what}, {} bytes, sha256:{}]", bytes.len(), digest.chars().take(8).collect::<String>())
 }
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
-pub enum Unusable {
+pub(crate) enum Unusable {
     #[error("it was cut off at the output limit, twice")]
     CutOff,
     #[error("the provider's content filter withheld it")]
@@ -282,7 +286,7 @@ pub enum Unusable {
 }
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
-pub enum AskError {
+pub(crate) enum AskError {
     #[error("the model provider is busy or limits the rate: {0}")]
     Busy(String),
     #[error("the model provider refuses for payment reasons: {0}")]
@@ -298,7 +302,7 @@ pub enum AskError {
 }
 
 impl AskError {
-    pub fn code(&self) -> ErrorCode {
+    pub(crate) fn code(&self) -> ErrorCode {
         match self {
             Self::Busy(_) => ErrorCode::Busy,
             Self::RefusedPayment(_) => ErrorCode::RefusedPayment,
@@ -312,7 +316,7 @@ impl AskError {
         }
     }
 
-    pub fn worth_asking_again_later(&self) -> bool {
+    pub(crate) fn worth_asking_again_later(&self) -> bool {
         matches!(self, Self::Busy(_) | Self::RefusedPayment(_) | Self::Unreachable(_) | Self::AllowanceSpent)
     }
 
@@ -322,9 +326,9 @@ impl AskError {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AtOnce {
-    pub all: usize,
-    pub per_key: usize,
+pub(crate) struct AtOnce {
+    pub(crate) all: usize,
+    pub(crate) per_key: usize,
 }
 
 impl Default for AtOnce {
@@ -334,24 +338,24 @@ impl Default for AtOnce {
 }
 
 #[derive(Debug, Clone)]
-pub struct Gate {
+pub(crate) struct Gate {
     all: Arc<Semaphore>,
     per_key: usize,
     keys: Arc<Mutex<HashMap<[u8; 32], Arc<Semaphore>>>>,
 }
 
 #[derive(Debug)]
-pub struct Turn {
+pub(crate) struct Turn {
     _on_the_key: Option<OwnedSemaphorePermit>,
     _among_all: Option<OwnedSemaphorePermit>,
 }
 
 impl Gate {
-    pub fn new(at_once: AtOnce) -> Self {
+    pub(crate) fn new(at_once: AtOnce) -> Self {
         Self { all: Arc::new(Semaphore::new(at_once.all.max(1))), per_key: at_once.per_key.max(1), keys: Arc::default() }
     }
 
-    pub async fn enter(&self, key: &Secret) -> Turn {
+    pub(crate) async fn enter(&self, key: &Secret) -> Turn {
         let on_the_key = Arc::clone(&self.lane(key)).acquire_owned().await.ok();
         let among_all = Arc::clone(&self.all).acquire_owned().await.ok();
         Turn { _on_the_key: on_the_key, _among_all: among_all }
@@ -387,38 +391,38 @@ fn refusal(status: u16, message: String) -> AskError {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Sent<'a> {
-    pub endpoint: &'a Endpoint,
-    pub body: &'a Value,
-    pub shows_images: bool,
+pub(crate) struct Sent<'a> {
+    pub(crate) endpoint: &'a Endpoint,
+    pub(crate) body: &'a Value,
+    pub(crate) shows_images: bool,
 }
 
 #[derive(Debug, Clone)]
-pub struct Provider {
+pub(crate) struct Provider {
     http: Client,
     office: Client,
     reach: Reach,
     gate: Gate,
-    pub first_pause: Duration,
-    pub longest_pause: Duration,
+    pub(crate) first_pause: Duration,
+    pub(crate) longest_pause: Duration,
 }
 
 impl Provider {
-    pub fn new(at_once: AtOnce) -> Result<Self, AskError> {
+    pub(crate) fn new(at_once: AtOnce) -> Result<Self, AskError> {
         let (http, office) = (client(Reach::Anywhere)?, client(Reach::Public)?);
         Ok(Self { http, office, reach: Reach::Public, gate: Gate::new(at_once), first_pause: FIRST_PAUSE, longest_pause: LONGEST_PAUSE })
     }
 
-    pub fn reaching(self, reach: Reach) -> Result<Self, AskError> {
+    pub(crate) fn reaching(self, reach: Reach) -> Result<Self, AskError> {
         Ok(Self { office: client(reach)?, reach, ..self })
     }
 
     #[must_use]
-    pub fn patient(self, patience: Patience) -> Self {
+    pub(crate) fn patient(self, patience: Patience) -> Self {
         Self { first_pause: patience.waited(FIRST_PAUSE), longest_pause: patience.waited(LONGEST_PAUSE), ..self }
     }
 
-    pub async fn send<T>(&self, sent: Sent<'_>, read: impl Fn(Value) -> Result<T, AskError>) -> Result<T, AskError> {
+    pub(crate) async fn send<T>(&self, sent: Sent<'_>, read: impl Fn(Value) -> Result<T, AskError>) -> Result<T, AskError> {
         if allowance::spent().await {
             return Err(AskError::AllowanceSpent);
         }
@@ -496,7 +500,7 @@ fn retry_after(said: &str, now: SystemTime) -> Option<Duration> {
 }
 
 #[derive(Debug)]
-pub struct Watch {
+pub(crate) struct Watch {
     step: Step,
     requested_model: String,
     placed: Placement,
@@ -506,11 +510,11 @@ pub struct Watch {
 }
 
 impl Watch {
-    pub fn start(step: Step, endpoint: &Endpoint, input: String) -> Self {
+    pub(crate) fn start(step: Step, endpoint: &Endpoint, input: String) -> Self {
         Self { step, requested_model: endpoint.model.clone(), placed: placed(&endpoint.url), input, asked: OffsetDateTime::now_utc(), started: Instant::now() }
     }
 
-    pub fn seen(self, output: String, call: Option<Call>, error: Option<Failed>) -> Observation {
+    pub(crate) fn seen(self, output: String, call: Option<Call>, error: Option<Failed>) -> Observation {
         let millis = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
         let observation = Observation {
             step: self.step,

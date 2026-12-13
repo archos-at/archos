@@ -11,6 +11,8 @@ use serde::{Serialize, Serializer};
 
 const PATH_SEPARATOR: &str = " › ";
 
+pub const CUT_VERSION: u16 = 2;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
     Law,

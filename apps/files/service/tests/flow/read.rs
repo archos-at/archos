@@ -160,6 +160,38 @@ async fn flow_declaring_again_a_document_whose_reading_no_longer_decodes_reads_i
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn flow_reading_again_asks_only_what_older_rules_answered_and_embeds_only_what_changed() -> Fallible<()> {
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let world = World::open().await?;
+    let scope = format!("proj_{}", Uuid::new_v4().simple());
+    let (file, document) = (world.stored("application/pdf", plans(2, "Grundriss")).await?, Uuid::new_v4());
+    let in_round = |round: u32| json!({ "file": file, "scope": scope, "name": "Plaene.pdf", "wanted": "searchable", "round": round, "reading": { "screening": { "check": "off" } } });
+    world.declare(document, in_round(0)).await?;
+    let first = world.settled(document, "searchable").await?;
+    let (passages, embedded) = (number_of(&first, "passages"), world.outside.embedded.load(Ordering::SeqCst));
+    assert_eq!(world.asked(), (2, 2, 1), "each plan is looked at and described, the document read once");
+
+    let database = PgPool::connect(&world.database).await?;
+    let stored_before_versions = "UPDATE files.page SET read = read - 'versions' WHERE file = (SELECT file FROM files.document WHERE id = $1) AND number = 1";
+    sqlx::query(stored_before_versions).bind(document).execute(&database).await?;
+    database.close().await;
+    world.declare(document, in_round(1)).await?;
+    let again = world.settled(document, "searchable").await?;
+    assert_eq!(
+        world.asked(),
+        (3, 2, 2),
+        "the plan stored before looks had a version is looked at again; its description is current, the other plan asks nothing"
+    );
+    assert_eq!(world.outside.embedded.load(Ordering::SeqCst), embedded, "no passage changed, so none is embedded again");
+    assert_eq!((number_of(&again, "passages"), world.points(&scope, document).await?), (passages, passages as u64), "{again}");
+
+    world.declare(document, in_round(2)).await?;
+    world.settled(document, "searchable").await?;
+    assert_eq!(world.asked(), (3, 2, 3), "pages answered under the current rules ask nothing again");
+    world.closed().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn flow_a_stopped_service_keeps_each_page_a_model_answered_and_gives_back_the_read() -> Fallible<()> {
     let _turn = ONE_AT_A_TIME.lock().await;
     let outside = Outside::default();

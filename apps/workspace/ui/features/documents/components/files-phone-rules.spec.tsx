@@ -110,8 +110,8 @@ vi.mock('../hooks/use-office-shelf-documents', () => ({
   })),
 }))
 
-vi.mock('@/features/bim/components/ifc-file-preview', () => ({
-  IfcFilePreview: () => <div data-testid="ifc-file-preview" />,
+vi.mock('@/features/bim/components/model-view', () => ({
+  ModelView: () => <div data-testid="model-view" />,
 }))
 
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({

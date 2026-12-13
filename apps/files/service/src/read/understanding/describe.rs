@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use utoipa::ToSchema;
 
-pub const DRAWING_DATA_VERSION: u32 = 6;
+pub(crate) const VERSION: u32 = 0;
+pub(crate) const DRAWING_DATA_VERSION: u32 = 6;
 const MOST_TOKENS: u32 = 1500;
 const MOST_ANNOTATIONS: usize = 60;
 const MOST_REGIONS: usize = 12;
@@ -32,7 +33,7 @@ title_block null when the page has none.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum RegionKind {
+pub(crate) enum RegionKind {
     FloorPlan,
     Section,
     Elevation,
@@ -50,39 +51,39 @@ pub enum RegionKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum ReadFrom {
+pub(crate) enum ReadFrom {
     Text,
     Visual,
     Inferred,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub struct Quantity {
+pub(crate) struct Quantity {
     #[schemars(description = "what the figure is about")]
-    pub object: String,
+    pub(crate) object: String,
     #[schemars(description = "which property of it, e.g. area, height, share")]
-    pub property: String,
-    pub value: String,
-    pub unit: Option<String>,
-    pub read_from: ReadFrom,
+    pub(crate) property: String,
+    pub(crate) value: String,
+    pub(crate) unit: Option<String>,
+    pub(crate) read_from: ReadFrom,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub struct Region {
-    pub kind: RegionKind,
-    pub title: Option<String>,
-    pub scale: Option<String>,
+pub(crate) struct Region {
+    pub(crate) kind: RegionKind,
+    pub(crate) title: Option<String>,
+    pub(crate) scale: Option<String>,
     #[serde(rename = "box")]
-    pub frame: Frame,
-    pub quantities: Vec<Quantity>,
-    pub annotations: Vec<String>,
+    pub(crate) frame: Frame,
+    pub(crate) quantities: Vec<Quantity>,
+    pub(crate) annotations: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub struct Depiction {
-    pub words: String,
-    pub regions: Vec<Region>,
-    pub title_block: Option<TitleBlock>,
+pub(crate) struct Depiction {
+    pub(crate) words: String,
+    pub(crate) regions: Vec<Region>,
+    pub(crate) title_block: Option<TitleBlock>,
 }
 
 impl Depiction {
@@ -100,7 +101,7 @@ impl Depiction {
         self
     }
 
-    pub fn passages(&self) -> Vec<DrawingPassage> {
+    pub(crate) fn passages(&self) -> Vec<DrawingPassage> {
         let whole = Region {
             kind: RegionKind::Other,
             title: None,
@@ -141,11 +142,11 @@ impl Depiction {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct DrawingPassage {
-    pub text: String,
-    pub drawing_type: String,
-    pub drawing_scale: Option<String>,
-    pub drawing_data: Value,
+pub(crate) struct DrawingPassage {
+    pub(crate) text: String,
+    pub(crate) drawing_type: String,
+    pub(crate) drawing_scale: Option<String>,
+    pub(crate) drawing_data: Value,
 }
 
 fn lettering_within(page: &Page, frame: Frame) -> Vec<String> {
@@ -156,7 +157,7 @@ fn lettering_within(page: &Page, frame: Frame) -> Vec<String> {
     lines.filter(|line| !line.trim().is_empty()).take(MOST_ANNOTATIONS).collect()
 }
 
-pub async fn describe(asker: &Provider, endpoint: &Endpoint, page: &Page, lettered: bool, picture: Vec<u8>) -> Asked<Depiction> {
+pub(crate) async fn describe(asker: &Provider, endpoint: &Endpoint, page: &Page, lettered: bool, picture: Vec<u8>) -> Asked<Depiction> {
     let note = if lettered { LETTERED } else { UNLETTERED };
     let ask = Ask {
         step: Step::Describe,
@@ -171,6 +172,9 @@ pub async fn describe(asker: &Provider, endpoint: &Endpoint, page: &Page, letter
 #[cfg(test)]
 mod understand_describe {
     use super::*;
+    use crate::read::understanding::model::shape_of;
+    use crate::read::understanding::transcribe::{READ_JPEG_QUALITY, READ_LONG_SIDE};
+    use crate::read::understanding::{RAISE_THE_VERSION, pinned};
     use reader::{Ink, Line, Rect, TextBlock};
 
     fn sheet() -> Page {
@@ -221,5 +225,16 @@ mod understand_describe {
         assert_eq!(data.pointer("/segment/quantities/0/source"), Some(&json!("text")));
         assert_eq!(data.pointer("/segment/annotations/1"), Some(&json!("48,20 m²")));
         assert!(passage.is_some_and(|passage| passage.text.contains("Hort") && passage.text.contains("Gruppenraum 1 Fläche: 48,20 m²")));
+    }
+
+    #[test]
+    fn the_prompt_and_the_shape_it_asks_for_are_pinned_with_the_version_a_read_again_compares() {
+        let shape = shape_of::<Depiction>().to_string();
+        let kept = format!("{READ_LONG_SIDE} {READ_JPEG_QUALITY} {MOST_REGIONS} {MOST_ANNOTATIONS}");
+        assert_eq!(
+            pinned(VERSION, &[INSTRUCTIONS, LETTERED, UNLETTERED, shape.as_str(), kept.as_str()]),
+            (0, "b07ed7bb995997b340e5c75aae613f1469052d22f02d2dcf9f263b9d10e8b506".to_owned()),
+            "{RAISE_THE_VERSION}"
+        );
     }
 }

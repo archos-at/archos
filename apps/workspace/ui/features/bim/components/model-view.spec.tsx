@@ -1,0 +1,555 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useEffect, type JSX } from 'react'
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
+import type { AnnotationView } from '@/lib/annotations/types'
+import { EMPTY_COMPONENTS } from '@/lib/annotations/viewpoint-wire'
+import type { BimViewerElement } from '../lib/model-index'
+import { dropModelView, handModelView } from '../lib/model-view-handoff'
+import type { ViewerHover } from './ifc-viewer-canvas-contract'
+import { ModelDetailsRows } from './model-details-rows'
+import { ModelView } from './model-view'
+import { model, modelsReload, setWebGpu, sourceReload, state } from './model-view.fixtures'
+import { useModelViewController, type ModelLinkRoute, type ModelViewController } from './use-model-view-controller'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => '/app/projects/p1/files',
+  useSearchParams: () => new URLSearchParams(),
+}))
+
+const WALL = {
+  globalId: 'g-w1',
+  expressId: 21,
+  ifcType: 'IfcWall',
+  name: 'AW 38',
+  storeyName: 'Erdgeschoss',
+} as BimViewerElement
+
+vi.mock('./ifc-viewer-canvas', () => ({
+  IfcViewerCanvas: (props: {
+    onStatus?: (status: unknown) => void
+    onBounds?: (bounds: { minMetres: number; maxMetres: number } | null) => void
+    onSelect?: (element: BimViewerElement | null) => void
+    onHover?: (hover: ViewerHover | null) => void
+  }) => {
+    const { onStatus, onBounds } = props
+    useEffect(() => {
+      const reported = setTimeout(() => onBounds?.({ minMetres: -3, maxMetres: 9 }), 0)
+      return () => clearTimeout(reported)
+    }, [onBounds])
+    useEffect(() => {
+      onStatus?.({ phase: 'ready', percent: 100, meshCount: 12 })
+    }, [onStatus])
+    return (
+      <>
+        <canvas data-testid="ifc-canvas" tabIndex={0} />
+        <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
+        <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
+        <button type="button" data-testid="click-wall" onClick={() => props.onSelect?.(WALL)} />
+      </>
+    )
+  },
+}))
+
+vi.mock('./model-advanced-sheet', () => ({
+  ModelAdvancedSheet: ({
+    tab,
+    onClose,
+    onOpenModel,
+  }: {
+    tab: string
+    onClose: () => void
+    onOpenModel: (filename: string) => void
+  }) => (
+    <div data-testid="model-tool-panel" data-tab={tab}>
+      <button type="button" onClick={onClose}>
+        close tool
+      </button>
+      <button type="button" onClick={() => onOpenModel('Nebengebäude.ifc')}>
+        open the other revision
+      </button>
+    </div>
+  ),
+}))
+
+vi.mock('../hooks/use-bim-model', () => ({
+  useProjectBimModels: (projectId: string | null) => ({
+    data: projectId ? state.models : null,
+    isLoading: false,
+    error: null,
+    reload: modelsReload,
+  }),
+  useDocumentBimModel: (documentId: string | null) => ({
+    data: documentId ? (state.models[0] ?? null) : null,
+    isLoading: false,
+    error: null,
+    reload: () => {},
+  }),
+  useBimElements: (modelId: string | null) => ({
+    data: modelId ? state.elements : null,
+    isLoading: false,
+    error: null,
+    reload: () => {},
+  }),
+  useBimElementDetail: () => ({ data: state.detail, isLoading: false, error: null }),
+  useBimModelSource: (modelId: string | null) => ({
+    data: modelId ? state.sourceUrl : null,
+    isLoading: false,
+    error: state.sourceError,
+    reload: sourceReload,
+  }),
+}))
+
+interface HarnessProps {
+  documentId?: string
+  projectId?: string | null
+  linkRoute?: ModelLinkRoute
+  narrow?: boolean
+  measures?: boolean
+}
+
+let controller: ModelViewController
+const openModel = vi.fn()
+
+function Harness({
+  documentId = 'doc-1',
+  projectId = 'p1',
+  linkRoute = { projectId: 'p1' },
+  narrow = false,
+  measures = true,
+}: HarnessProps): JSX.Element {
+  controller = useModelViewController({
+    enabled: true,
+    documentId,
+    filename: 'Haus-A.ifc',
+    projectId,
+    linkRoute,
+    canCollaborate: true,
+    touch: false,
+    measures,
+    openModel,
+  })
+  return (
+    <>
+      <ModelView model={controller} narrow={narrow} />
+      <ModelDetailsRows model={controller} onOpen={controller.openTool} />
+    </>
+  )
+}
+
+const MARK = {
+  id: 'ann-1',
+  documentId: 'doc-1',
+  number: 1,
+  page: 1,
+  shape: 'point',
+  x: 0.5,
+  y: 0.5,
+  w: null,
+  h: null,
+  kind: 'defect',
+  body: 'Brandschutztür fehlt',
+  basis: null,
+  authorKind: 'person',
+  status: 'open',
+  assigneeUserId: null,
+  assigneeName: null,
+  dueOn: null,
+  revisionNumber: 1,
+  onCurrentRevision: true,
+  createdBy: 'user_anna',
+  createdByName: 'Anna Berger',
+  createdAt: '2026-10-01T08:00:00.000Z',
+  updatedAt: '2026-10-01T08:00:00.000Z',
+  acceptedBy: null,
+  acceptedByName: null,
+  closedBy: null,
+  closedByName: null,
+  closedAt: null,
+  delegatedBy: null,
+  delegatedByName: null,
+  delegatedAt: null,
+  replies: [],
+  canEdit: true,
+  canDelete: true,
+  anchor: 'view',
+  viewpoint: { id: 'vp-1', versionId: null, selectionCount: 1, hasSection: false, hasSnapshot: false },
+} as AnnotationView
+
+function serveMarks(marks: AnnotationView[]): void {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const found = url.endsWith('/api/documents/doc-1/annotations')
+    const body = found ? { annotations: marks, canAnnotate: true } : {}
+    return { ok: found, status: found ? 200 : 404, json: async () => body } as Response
+  })
+}
+
+const stepBack = (): void => {
+  act(() => {
+    controller.stepBack()
+  })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  dropModelView('doc-1')
+  dropModelView('doc-2')
+  state.models = [model()]
+  state.elements = [WALL]
+  state.detail = {
+    globalId: 'g-w1',
+    ifcType: 'IfcWall',
+    name: 'AW 38',
+    description: null,
+    predefinedType: null,
+    objectType: null,
+    tag: null,
+    typeName: null,
+    storeyName: 'Erdgeschoss',
+    materials: ['Stahlbeton'],
+    classifications: [],
+    properties: {},
+    quantities: {},
+  }
+  state.sourceUrl = 'https://example.test/haus-a.ifc'
+  state.sourceError = null
+  setWebGpu(true)
+})
+
+afterEach(() => {
+  setWebGpu(false)
+  vi.restoreAllMocks()
+})
+
+describe('ModelView — the bar', () => {
+  it('carries Measure and Section as words, and no rail of storeys', async () => {
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    const bar = screen.getByTestId('model-tools')
+    expect(within(bar).getByTestId('model-tool-measure')).toHaveTextContent('Measure')
+    expect(within(bar).getByTestId('model-tool-section')).toHaveTextContent('Section')
+    expect(screen.queryByRole('region', { name: 'Storeys' })).not.toBeInTheDocument()
+  })
+
+  it('leaves Measure off where measuring is not offered, as on a phone', async () => {
+    render(<Harness measures={false} />)
+    await screen.findByTestId('ifc-canvas')
+    expect(screen.queryByTestId('model-tool-measure')).not.toBeInTheDocument()
+    expect(screen.getByTestId('model-tool-section')).toBeInTheDocument()
+  })
+
+  it('turns measuring on with the word and on M, and a step back lays it down', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    const measure = screen.getByTestId('model-tool-measure')
+    expect(measure).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(measure)
+    expect(measure).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Click the first point')).toBeInTheDocument()
+
+    stepBack()
+    expect(measure).toHaveAttribute('aria-pressed', 'false')
+
+    act(() => void controller.measureKey('m'))
+    expect(measure).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('cuts the building with Section and lifts the cut again', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    const section = screen.getByTestId('model-tool-section')
+
+    await user.click(section)
+    expect(section).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('slider')).toBeInTheDocument()
+
+    await user.click(section)
+    expect(section).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+  })
+})
+
+describe('ModelView — an element', () => {
+  it('says what the pointer rests on, with its storey when there is room', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('rest-on-wall'))
+    expect(screen.getByTestId('model-element-name')).toHaveTextContent('AW 38 · Erdgeschoss')
+
+    await user.click(screen.getByTestId('leave-canvas'))
+    expect(screen.queryByTestId('model-element-name')).not.toBeInTheDocument()
+  })
+
+  it('names only the element at 320 px', async () => {
+    const user = userEvent.setup()
+    render(<Harness narrow />)
+    await user.click(await screen.findByTestId('rest-on-wall'))
+    expect(screen.getByTestId('model-element-name')).toHaveTextContent(/^AW 38$/)
+  })
+
+  it('names a clicked element and offers its Properties, which open beside it', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+
+    const offer = screen.getByTestId('model-element-offer')
+    expect(offer).toHaveTextContent('AW 38')
+    await user.click(within(offer).getByRole('button', { name: 'Properties' }))
+
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'AW 38' })).toBeInTheDocument()
+  })
+
+  it('steps back one layer at a time: Properties, then the selection', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(within(screen.getByTestId('model-element-offer')).getByRole('button', { name: 'Properties' }))
+
+    stepBack()
+    expect(screen.queryByRole('complementary', { name: 'AW 38' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('model-element-offer')).toBeInTheDocument()
+
+    stepBack()
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+  })
+
+  it('undoes a selection with the back button', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(screen.getByRole('button', { name: 'Undo the last change' }))
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+  })
+
+  it('opens at the view a chat card handed over, the element already named', async () => {
+    handModelView('doc-1', { element: 'g-w1' })
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    expect(screen.getByTestId('model-element-offer')).toHaveTextContent('AW 38')
+  })
+})
+
+describe('ModelView — the rare tools in Details', () => {
+  it('lists Structure and Tables, and Check model in a project', async () => {
+    render(<Harness />)
+    const rows = await screen.findByTestId('model-details-rows')
+    expect(within(rows).getByTestId('model-details-structure')).toHaveTextContent('Structure')
+    expect(within(rows).getByTestId('model-details-tables')).toHaveTextContent('Tables')
+    expect(within(rows).getByTestId('model-details-check')).toHaveTextContent('Check model')
+  })
+
+  it('offers BCF where marks can be set on the model', async () => {
+    serveMarks([])
+    render(<Harness />)
+    const rows = await screen.findByTestId('model-details-rows')
+    expect(await within(rows).findByTestId('model-details-bcf')).toBeInTheDocument()
+  })
+
+  it('leaves Check model out on the office shelf, which has no project rules', async () => {
+    render(<Harness projectId={null} />)
+    const rows = await screen.findByTestId('model-details-rows')
+    expect(within(rows).queryByTestId('model-details-check')).not.toBeInTheDocument()
+  })
+
+  it('opens a tool over the model and closes it on a step back, in the same view', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('model-details-tables'))
+    expect(screen.getByTestId('model-tool-panel')).toHaveAttribute('data-tab', 'quantities')
+    expect(screen.getByTestId('model-view')).toBeInTheDocument()
+
+    stepBack()
+    expect(screen.queryByTestId('model-tool-panel')).not.toBeInTheDocument()
+  })
+})
+
+describe('ModelView — marks', () => {
+  it('keeps Anmerkungen open when a mark in it is chosen', async () => {
+    const user = userEvent.setup()
+    serveMarks([MARK])
+    render(<Harness />)
+    await user.click(await screen.findByTestId('model-details-marks'))
+    await user.click(await screen.findByTestId('mark-row'))
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(screen.getByTestId('model-marks-panel')).toBeInTheDocument()
+    expect(controller.marks.review.selectedId).toBe('ann-1')
+  })
+
+  it('keeps a mark being drafted while the review answers', async () => {
+    serveMarks([MARK])
+    render(<Harness />)
+    await screen.findByTestId('model-details-marks')
+    act(() => controller.marks.startMark())
+    act(() =>
+      controller.marks.bridge?.onViewpoint({
+        viewpoint: { camera: null, clippingPlanes: [], components: { ...EMPTY_COMPONENTS, selection: ['g-w1'] } },
+        snapshot: null,
+        place: { x: 0.5, y: 0.5 },
+        notices: { selectionCut: false, visibilityDropped: false, noSnapshot: false },
+      })
+    )
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(controller.marks.draft).not.toBeNull()
+    expect(screen.getByTestId('model-marks-panel')).toBeInTheDocument()
+  })
+})
+
+describe('ModelView — one document at a time', () => {
+  it('applies a view handed over while the model is already open', async () => {
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+
+    act(() => handModelView('doc-1', { element: 'g-w1' }))
+    expect(screen.getByTestId('model-element-offer')).toHaveTextContent('AW 38')
+    const steps = controller.history.length
+    act(() => handModelView('doc-1', { element: 'g-w1' }))
+    expect(controller.history).toHaveLength(steps)
+    await userEvent.click(screen.getByRole('button', { name: 'Undo the last change' }))
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+  })
+
+  it('leaves a hand-over for another document waiting until that document opens', async () => {
+    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
+    const { rerender } = render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    act(() => handModelView('doc-2', { element: 'g-w1' }))
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+
+    rerender(<Harness documentId="doc-2" />)
+    expect(await screen.findByTestId('model-element-offer')).toHaveTextContent('AW 38')
+  })
+
+  it('starts the next document with nothing open from the last', async () => {
+    const user = userEvent.setup()
+    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
+    const { rerender } = render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(within(screen.getByTestId('model-element-offer')).getByRole('button', { name: 'Properties' }))
+    await user.click(screen.getByTestId('rest-on-wall'))
+    expect(screen.getByRole('complementary', { name: 'AW 38' })).toBeInTheDocument()
+
+    rerender(<Harness documentId="doc-2" />)
+    expect(screen.queryByRole('complementary', { name: 'AW 38' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('model-element-name')).not.toBeInTheDocument()
+  })
+
+  it('starts the next document with no mark open, drafted or filtered from the last', async () => {
+    serveMarks([MARK])
+    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
+    const { rerender } = render(<Harness />)
+    await screen.findByTestId('model-details-marks')
+    act(() => controller.marks.setOpen(true))
+    act(() => controller.marks.setFilter('closed'))
+    act(() => controller.marks.startMark())
+    act(() =>
+      controller.marks.bridge?.onViewpoint({
+        viewpoint: { camera: null, clippingPlanes: [], components: { ...EMPTY_COMPONENTS, selection: ['g-w1'] } },
+        snapshot: null,
+        place: { x: 0.5, y: 0.5 },
+        notices: { selectionCut: true, visibilityDropped: false, noSnapshot: false },
+      })
+    )
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(controller.marks.draft).not.toBeNull()
+    expect(controller.marks.notice).toEqual(expect.objectContaining({ kind: 'cut' }))
+
+    rerender(<Harness documentId="doc-2" />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(controller.marks.open).toBe(false)
+    expect(controller.marks.draft).toBeNull()
+    expect(controller.marks.filter).toBe('open')
+    expect(controller.marks.notice).toBeNull()
+    expect(screen.queryByTestId('model-marks-panel')).not.toBeInTheDocument()
+  })
+
+  it('opens a linked mark again, on Erledigt when resolved, and moves the camera to it, after another model was open', async () => {
+    let lists = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (!url.endsWith('/api/documents/doc-1/annotations')) return { ok: false, status: 404, json: async () => ({}) } as Response
+      lists += 1
+      if (lists > 1) return new Promise<Response>(() => {})
+      return { ok: true, status: 200, json: async () => ({ annotations: [{ ...MARK, status: 'resolved' }], canAnnotate: true }) } as Response
+    })
+    const viewpointReads = () =>
+      vi.mocked(fetch).mock.calls.filter(([input]) => String(input).includes('/annotations/ann-1/viewpoint')).length
+    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
+    handModelView('doc-1', { mark: 'ann-1' })
+    const { rerender } = render(<Harness />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(controller.marks.open).toBe(true)
+    expect(controller.marks.filter).toBe('closed')
+    expect(viewpointReads()).toBe(1)
+
+    rerender(<Harness documentId="doc-2" />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(controller.marks.open).toBe(false)
+
+    handModelView('doc-1', { mark: 'ann-1' })
+    rerender(<Harness documentId="doc-1" />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(controller.marks.open).toBe(true)
+    expect(controller.marks.filter).toBe('closed')
+    expect(controller.marks.review.selectedId).toBe('ann-1')
+    expect(viewpointReads()).toBe(2)
+  })
+
+  it('opens another revision as its own document instead of swapping the model in this one', async () => {
+    const user = userEvent.setup()
+    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
+    render(<Harness />)
+    await user.click(await screen.findByTestId('model-details-tables'))
+    await user.click(screen.getByRole('button', { name: 'open the other revision' }))
+    expect(openModel).toHaveBeenCalledWith(expect.objectContaining({ documentId: 'doc-2' }), { tab: 'quantities' })
+    expect(controller.model?.documentId).toBe('doc-1')
+  })
+
+  it('says when a link named a model that is not this one', async () => {
+    handModelView('doc-1', { model: 'Gone.ifc' })
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    expect(screen.getAllByText(/This link names “Gone.ifc”/).length).toBeGreaterThan(0)
+  })
+})
+
+describe('ModelView — a link to the view', () => {
+  it('copies a link into the project files', async () => {
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    expect(controller.copyViewLink).not.toBeNull()
+  })
+
+  it('offers no link where no route opens the model again', async () => {
+    render(<Harness projectId={null} linkRoute={null} />)
+    await screen.findByTestId('ifc-canvas')
+    expect(controller.copyViewLink).toBeNull()
+    expect(controller.marks.copyLink).toBeUndefined()
+  })
+})
+
+describe('ModelView — nothing to show', () => {
+  it('says there is no model rather than rendering an empty canvas', () => {
+    state.models = []
+    render(<Harness />)
+    expect(screen.queryByTestId('ifc-canvas')).not.toBeInTheDocument()
+    expect(screen.getByText('No IFC model yet')).toBeInTheDocument()
+    expect(screen.queryByTestId('model-details-rows')).not.toBeInTheDocument()
+  })
+
+  it('says when the building has arrived', async () => {
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('The model is on screen')
+  })
+})

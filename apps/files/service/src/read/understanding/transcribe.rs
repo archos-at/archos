@@ -2,8 +2,9 @@ use crate::outside::provider::{Endpoint, Provider, Step};
 use crate::read::understanding::model::{Ask, Asked, Part};
 use reader::{Block, Line, Page, Rect, Table, TextBlock};
 
-pub const READ_LONG_SIDE: u32 = 2048;
-pub const READ_JPEG_QUALITY: u8 = 85;
+pub(crate) const VERSION: u32 = 0;
+pub(crate) const READ_LONG_SIDE: u32 = 2048;
+pub(crate) const READ_JPEG_QUALITY: u8 = 85;
 const MOST_TOKENS: u32 = 4096;
 const NO_TEXT: &str = "[KEIN TEXT]";
 const BODY: f32 = 10.0;
@@ -28,12 +29,12 @@ Regeln:
 
 Ist die Seite leer oder enthält sie keinen lesbaren Text, antwortest du NUR mit: [KEIN TEXT]";
 
-pub async fn transcribe(asker: &Provider, endpoint: &Endpoint, picture: Vec<u8>) -> Asked<Option<String>> {
+pub(crate) async fn transcribe(asker: &Provider, endpoint: &Endpoint, picture: Vec<u8>) -> Asked<Option<String>> {
     let ask = Ask { step: Step::Transcribe, endpoint, instructions: INSTRUCTIONS, parts: vec![Part::Jpeg(picture)], max_tokens: MOST_TOKENS };
     asker.write(ask).await.then(|text| Ok(Some(text.trim().to_owned()).filter(|text| text != NO_TEXT)))
 }
 
-pub fn as_page(own: &Page, transcript: &str) -> Page {
+pub(crate) fn as_page(own: &Page, transcript: &str) -> Page {
     let mut blocks: Vec<Block> = Vec::new();
     let mut top = 0.0f32;
     let lines: Vec<&str> = transcript.lines().map(str::trim).collect();
@@ -94,5 +95,21 @@ fn heading(line: &str) -> (Option<usize>, &str) {
     match line.get(level..).and_then(|rest| rest.strip_prefix(' ')) {
         Some(title) if level > 0 => (Some(level), title.trim()),
         _ => (None, line),
+    }
+}
+
+#[cfg(test)]
+mod understand_transcribe {
+    use super::*;
+    use crate::read::understanding::{RAISE_THE_VERSION, pinned};
+
+    #[test]
+    fn the_prompt_is_pinned_with_the_version_a_read_again_compares() {
+        let picture = format!("{READ_LONG_SIDE} {READ_JPEG_QUALITY}");
+        assert_eq!(
+            pinned(VERSION, &[INSTRUCTIONS, NO_TEXT, picture.as_str()]),
+            (0, "0a77a6dffae633c040f2da1d8b3f916443c42a4f3743d138da09b8359f45f53c".to_owned()),
+            "{RAISE_THE_VERSION}"
+        );
     }
 }

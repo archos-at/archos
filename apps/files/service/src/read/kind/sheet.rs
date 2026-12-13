@@ -1,8 +1,10 @@
 use super::{Rows, table_pages};
 use calamine::{Data, Reader, Sheets, open_workbook_auto_from_rs};
 use reader::Page;
+use std::borrow::Cow;
 use std::io::Cursor;
-use zip::ZipArchive;
+use zip::result::ZipResult;
+use zip::{ZipArchive, ZipWriter};
 
 const UNPACKED_AT_MOST: u64 = 128 << 20;
 
@@ -19,17 +21,32 @@ fn cell(data: &Data) -> Option<String> {
     Some(text.trim().to_owned()).filter(|text| !text.is_empty())
 }
 
-fn unpacks_within(bytes: &[u8], most: u64) -> bool {
-    let Ok(mut packed) = ZipArchive::new(Cursor::new(bytes)) else { return true };
+type Packed<'a> = ZipArchive<Cursor<&'a [u8]>>;
+
+fn unpacks_within(packed: &mut Packed<'_>, most: u64) -> bool {
     let unpacked = (0..packed.len()).try_fold(0_u64, |total, at| total.checked_add(packed.by_index_raw(at).ok()?.size()));
     unpacked.is_some_and(|unpacked| unpacked <= most)
 }
 
-pub(crate) fn sheet_pages(bytes: &[u8]) -> Option<Vec<Page>> {
-    if !unpacks_within(bytes, UNPACKED_AT_MOST) {
+fn with_local_headers_from_directory(packed: &mut Packed<'_>) -> ZipResult<Vec<u8>> {
+    let mut repacked = ZipWriter::new(Cursor::new(Vec::new()));
+    for at in 0..packed.len() {
+        repacked.raw_copy_file(packed.by_index_raw(at)?)?;
+    }
+    repacked.finish().map(Cursor::into_inner)
+}
+
+fn openable(bytes: &[u8]) -> Option<Cow<'_, [u8]>> {
+    let Ok(mut packed) = ZipArchive::new(Cursor::new(bytes)) else { return Some(Cow::Borrowed(bytes)) };
+    if !unpacks_within(&mut packed, UNPACKED_AT_MOST) {
         return None;
     }
-    let mut book: Sheets<Cursor<&[u8]>> = open_workbook_auto_from_rs(Cursor::new(bytes)).ok()?;
+    Some(with_local_headers_from_directory(&mut packed).map_or(Cow::Borrowed(bytes), Cow::Owned))
+}
+
+pub(crate) fn sheet_pages(bytes: &[u8]) -> Option<Vec<Page>> {
+    let workbook = openable(bytes)?;
+    let mut book: Sheets<Cursor<&[u8]>> = open_workbook_auto_from_rs(Cursor::new(workbook.as_ref())).ok()?;
     let mut pages = Vec::new();
     let mut next = 1;
     for name in book.sheet_names() {
@@ -44,6 +61,7 @@ pub(crate) fn sheet_pages(bytes: &[u8]) -> Option<Vec<Page>> {
 pub(crate) mod tests {
     use super::*;
     use std::io::Write;
+    use zip::ZipReadOptions;
     use zip::write::SimpleFileOptions;
 
     pub(crate) fn workbook(sheets: &[(&str, &[&[&str]])]) -> Vec<u8> {
@@ -124,13 +142,29 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_workbook_that_would_unpack_past_the_cap_is_not_opened() -> zip::result::ZipResult<()> {
+    fn a_workbook_that_would_unpack_past_the_cap_is_not_opened() -> ZipResult<()> {
         let bytes = workbook(&[("Kosten", &[&["Gewerk", "Betrag"], &["Rohbau", "125000"]])]);
         let mut packed = ZipArchive::new(Cursor::new(bytes.as_slice()))?;
-        let unpacked = (0..packed.len()).map(|at| packed.by_index_raw(at).map(|file| file.size())).sum::<zip::result::ZipResult<u64>>()?;
-        assert!(unpacks_within(&bytes, unpacked));
-        assert!(!unpacks_within(&bytes, unpacked - 1));
-        assert!(unpacks_within(b"\xD0\xCF\x11\xE0 an old xls is no zip", 0));
+        let unpacked = (0..packed.len()).map(|at| packed.by_index_raw(at).map(|file| file.size())).sum::<ZipResult<u64>>()?;
+        assert!(unpacks_within(&mut packed, unpacked));
+        assert!(!unpacks_within(&mut packed, unpacked - 1));
+        let old_xls: &[u8] = b"\xD0\xCF\x11\xE0 an old xls is no zip";
+        assert_eq!(openable(old_xls).as_deref(), Some(old_xls));
+        Ok(())
+    }
+
+    #[test]
+    fn a_part_whose_local_header_keeps_another_modified_time_than_the_directory_is_read() -> ZipResult<()> {
+        let mut bytes = workbook(&[("Raumbuch", &[&["Raum", "Fläche"], &["Büro", "24"]])]);
+        let local_header = ZipArchive::new(Cursor::new(bytes.as_slice()))?.by_name("xl/workbook.xml")?.header_start();
+        let modified = usize::try_from(local_header).unwrap_or_default() + 10;
+        if let Some(time_and_date) = bytes.get_mut(modified..modified + 4) {
+            time_and_date.copy_from_slice(&[0x6e, 0x5e, 0x1c, 0x5d]);
+        }
+        let strict = ZipReadOptions::new().enforce_header_consistency(true);
+        assert!(ZipArchive::new(Cursor::new(bytes.as_slice()))?.by_name_with_options("xl/workbook.xml", strict).is_err());
+        let texts: Vec<String> = sheet_pages(&bytes).unwrap_or_default().iter().map(Page::text).collect();
+        assert_eq!(texts, vec!["Raumbuch\n\n| Raum | Fläche |\n| --- | --- |\n| Büro | 24 |".to_owned()]);
         Ok(())
     }
 
@@ -145,7 +179,7 @@ pub(crate) mod tests {
         }
         let bomb = packed.finish().map(Cursor::into_inner).unwrap_or_default();
         assert!(bomb.len() < 1 << 20, "{} bytes packed", bomb.len());
-        assert!(!unpacks_within(&bomb, UNPACKED_AT_MOST));
+        assert!(openable(&bomb).is_none());
         assert!(sheet_pages(&bomb).is_none());
     }
 }

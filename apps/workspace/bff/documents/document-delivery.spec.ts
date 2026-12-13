@@ -209,7 +209,7 @@ describe('streamDocumentFile', () => {
   it('answers the part of the file the viewer asked for', async () => {
     bytesOf('PDF-', { 'content-range': 'bytes 1-4/8', 'content-length': '4', 'accept-ranges': 'bytes' }, 206)
 
-    const response = await streamDocumentFile(session, 'doc-1', 'bytes=1-4')
+    const response = await streamDocumentFile(session, 'doc-1', { range: 'bytes=1-4' })
 
     expect(files.bytes).toHaveBeenCalledWith('org-1', FILE, { form: 'original', range: 'bytes=1-4' })
     expect(response.status).toBe(206)
@@ -224,7 +224,7 @@ describe('streamDocumentFile', () => {
 
     holds(stored())
     vi.mocked(files.bytes).mockRejectedValue(refusal('bytes', 416, 'unavailable'))
-    await expect(streamDocumentFile(session, 'doc-1', 'bytes=99-')).rejects.toMatchObject({ status: 416 })
+    await expect(streamDocumentFile(session, 'doc-1', { range: 'bytes=99-' })).rejects.toMatchObject({ status: 416 })
   })
 })
 
@@ -386,8 +386,8 @@ describe('the download log records what leaves', () => {
   })
 
   it('records every part of a file a viewer fetches in ranges', async () => {
-    await streamDocumentFile(session, 'doc-1', 'bytes=0-3')
-    await streamDocumentFile(session, 'doc-1', 'bytes=4-7')
+    await streamDocumentFile(session, 'doc-1', { range: 'bytes=0-3' })
+    await streamDocumentFile(session, 'doc-1', { range: 'bytes=4-7' })
 
     expect(recordDocumentAccess).toHaveBeenCalledTimes(2)
   })

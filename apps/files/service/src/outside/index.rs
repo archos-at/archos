@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod against_stores;
+
 use crate::domain::{Digest, DocumentId, Org, Scope};
 use crate::outside::provider::Secret;
 use crate::read::references::references;
@@ -7,12 +10,14 @@ use caseless::default_case_fold_str;
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use passages::Passage;
 use qdrant_client::qdrant::payload_index_params::IndexParams;
+use qdrant_client::qdrant::vector_output::Vector as StoredVector;
 use qdrant_client::qdrant::vectors_config::Config;
 use qdrant_client::qdrant::{
     CollectionInfo, Condition, CreateAliasBuilder, CreateCollectionBuilder, CreateFieldIndexCollectionBuilder, DeletePayloadPointsBuilder, DeletePointsBuilder,
-    Distance, DocumentBuilder, FieldType, Filter, HnswConfigDiffBuilder, KeywordIndexParamsBuilder, Modifier, NamedVectors, PayloadSchemaType, PointStruct,
-    SetPayloadPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder, StrictModeConfigBuilder, TextIndexParamsBuilder, TokenizerType,
-    TurboQuantBitSize, TurboQuantizationBuilder, UpsertPointsBuilder, Vector, VectorParamsBuilder, VectorsConfigBuilder,
+    Distance, DocumentBuilder, FieldType, Filter, HnswConfigDiffBuilder, KeywordIndexParamsBuilder, Modifier, NamedVectors, PayloadIncludeSelector,
+    PayloadSchemaType, PointId, PointStruct, ScrollPointsBuilder, SetPayloadPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder,
+    StrictModeConfigBuilder, TextIndexParamsBuilder, TokenizerType, TurboQuantBitSize, TurboQuantizationBuilder, UpsertPointsBuilder, Vector,
+    VectorParamsBuilder, VectorsConfigBuilder, VectorsSelector,
 };
 use qdrant_client::{Payload, Qdrant, QdrantError};
 use redis::aio::{ConnectionManager, ConnectionManagerConfig};
@@ -44,6 +49,8 @@ const FIRST_VERSION: &str = "_v1";
 const TENANT_PREFIXES: [&str; 5] = ["office_shelf_", "archiv_", "proj_", "s_", "personal_"];
 const PASSAGE_NAMESPACE: Uuid = Uuid::from_u128(0x6f3f_1c0e_8a7d_5b8e_9a51_3c1d_2f7e_4b60);
 const WRITE_BATCH: usize = 64;
+const READ_PAGE: u32 = 256;
+const EMBEDDED_FROM: [&str; 9] = [TEXT_FIELD, "file_name", "doc_class", "page_label", "content_type", "chunking", "clause_id", "clause_title", "clause_path"];
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const VERSION_WITHIN: Duration = Duration::from_secs(3);
 const PAYLOAD_M: u64 = 16;
@@ -159,7 +166,7 @@ pub enum Collection {
 impl Collection {
     pub const ALL: [Self; 2] = [Self::Corpus, Self::Office];
 
-    pub fn of(scope: &str) -> Self {
+    pub(crate) fn of(scope: &str) -> Self {
         if TENANT_PREFIXES.iter().any(|prefix| scope.starts_with(prefix)) { Self::Office } else { Self::Corpus }
     }
 
@@ -177,7 +184,7 @@ impl Collection {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum Licence {
+pub(crate) enum Licence {
     PublicOpen,
     PublicRestricted,
     Licensed,
@@ -187,7 +194,7 @@ static TWO_CAPITALS: Lazy<Regex> = lazy_regex!("^[A-Z]{2}$");
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
-pub struct Country(String);
+pub(crate) struct Country(String);
 
 impl TryFrom<String> for Country {
     type Error = String;
@@ -213,7 +220,7 @@ impl ToSchema for Country {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum ProjectStatus {
+pub(crate) enum ProjectStatus {
     Active,
     Paused,
     Closed,
@@ -221,76 +228,76 @@ pub enum ProjectStatus {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
-pub struct ProjectFacts {
+pub(crate) struct ProjectFacts {
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub federal_state: Option<String>,
-    pub building_class: BTreeSet<i64>,
-    pub construction_method: Vec<String>,
-    pub uses: Vec<String>,
-    pub work_type: Vec<String>,
+    pub(crate) federal_state: Option<String>,
+    pub(crate) building_class: BTreeSet<i64>,
+    pub(crate) construction_method: Vec<String>,
+    pub(crate) uses: Vec<String>,
+    pub(crate) work_type: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Project {
+pub(crate) struct Project {
     #[serde(default)]
-    pub facts: ProjectFacts,
-    pub status: ProjectStatus,
+    pub(crate) facts: ProjectFacts,
+    pub(crate) status: ProjectStatus,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
-pub struct AgentAuthorship {
-    pub approved_by: Option<String>,
-    pub approved_at: Option<String>,
-    pub producer: Option<String>,
+pub(crate) struct AgentAuthorship {
+    pub(crate) approved_by: Option<String>,
+    pub(crate) approved_at: Option<String>,
+    pub(crate) producer: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
-pub struct Facts {
-    pub licence: Option<Licence>,
+pub(crate) struct Facts {
+    pub(crate) licence: Option<Licence>,
     #[schema(value_type = Option<u32>, minimum = 1)]
-    pub quote_limit: Option<NonZeroU32>,
-    pub ai_processing_attested: Option<bool>,
-    pub edition: Option<String>,
-    pub country: Option<Country>,
-    pub released: Option<bool>,
-    pub doc_class: Option<String>,
-    pub project: Option<Project>,
-    pub written_by_agent: Option<AgentAuthorship>,
-    pub filed_mail: bool,
-    pub tags: Option<Vec<String>>,
-    pub topics: Option<Vec<String>>,
-    pub type_tag: Option<String>,
-    pub superseded: bool,
+    pub(crate) quote_limit: Option<NonZeroU32>,
+    pub(crate) ai_processing_attested: Option<bool>,
+    pub(crate) edition: Option<String>,
+    pub(crate) country: Option<Country>,
+    pub(crate) released: Option<bool>,
+    pub(crate) doc_class: Option<String>,
+    pub(crate) project: Option<Project>,
+    pub(crate) written_by_agent: Option<AgentAuthorship>,
+    pub(crate) filed_mail: bool,
+    pub(crate) tags: Option<Vec<String>>,
+    pub(crate) topics: Option<Vec<String>>,
+    pub(crate) type_tag: Option<String>,
+    pub(crate) superseded: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Entry<'a> {
-    pub id: DocumentId,
-    pub org: &'a Org,
-    pub scope: &'a Scope,
-    pub name: &'a str,
-    pub folder: &'a str,
-    pub size: i64,
-    pub sha256: &'a Digest,
-    pub facts: &'a Facts,
-    pub learned: Option<&'a Learned>,
+pub(crate) struct Entry<'a> {
+    pub(crate) id: DocumentId,
+    pub(crate) org: &'a Org,
+    pub(crate) scope: &'a Scope,
+    pub(crate) name: &'a str,
+    pub(crate) folder: &'a str,
+    pub(crate) size: i64,
+    pub(crate) sha256: &'a Digest,
+    pub(crate) facts: &'a Facts,
+    pub(crate) learned: Option<&'a Learned>,
 }
 
 #[derive(Debug, Clone)]
-pub struct Servers {
-    pub qdrant_url: String,
-    pub qdrant_key: Option<Secret>,
-    pub redis_url: Secret,
-    pub embed_base_url: String,
-    pub embed_model: String,
-    pub office_shards: u32,
-    pub replication: u32,
+pub(crate) struct Servers {
+    pub(crate) qdrant_url: String,
+    pub(crate) qdrant_key: Option<Secret>,
+    pub(crate) redis_url: Secret,
+    pub(crate) embed_base_url: String,
+    pub(crate) embed_model: String,
+    pub(crate) office_shards: u32,
+    pub(crate) replication: u32,
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum IndexError {
+pub(crate) enum IndexError {
     #[error("the index could not be reached: {0}")]
     Unreachable(String),
     #[error("the index refused the request: {0}")]
@@ -321,13 +328,13 @@ impl From<QdrantError> for IndexError {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Others {
+pub(crate) enum Others {
     Kept,
     Removed,
 }
 
 #[derive(Clone)]
-pub struct Index {
+pub(crate) struct Index {
     qdrant: Qdrant,
     versions: ConnectionManager,
     servers: Servers,
@@ -342,7 +349,7 @@ impl fmt::Debug for Index {
 }
 
 impl Index {
-    pub fn new(servers: Servers) -> Result<Self, IndexError> {
+    pub(crate) fn new(servers: Servers) -> Result<Self, IndexError> {
         let key = servers.qdrant_key.as_ref().map(|key| key.exposed().to_owned());
         let qdrant = Qdrant::from_url(&servers.qdrant_url).api_key(key).timeout(REQUEST_TIMEOUT).skip_compatibility_check().build()?;
         let unusable = |error: redis::RedisError| IndexError::Refused(format!("the Redis address is not usable: {error}"));
@@ -353,11 +360,11 @@ impl Index {
         Ok(Self { qdrant, versions, servers, created: Arc::default(), version_floors: Arc::default() })
     }
 
-    pub async fn replace(&self, entry: Entry<'_>, passages: &[Passage], vectors: Vec<Vec<f32>>) -> Result<usize, IndexError> {
+    pub(crate) async fn replace(&self, entry: Entry<'_>, passages: &[Passage], vectors: Vec<Vec<f32>>) -> Result<usize, IndexError> {
         self.write(entry, passages, vectors, 0, Others::Removed).await
     }
 
-    pub async fn write(&self, entry: Entry<'_>, passages: &[Passage], vectors: Vec<Vec<f32>>, from: usize, others: Others) -> Result<usize, IndexError> {
+    pub(crate) async fn write(&self, entry: Entry<'_>, passages: &[Passage], vectors: Vec<Vec<f32>>, from: usize, others: Others) -> Result<usize, IndexError> {
         if passages.len() != vectors.len() {
             return Err(IndexError::Uneven { passages: passages.len(), vectors: vectors.len() });
         }
@@ -395,7 +402,40 @@ impl Index {
         Ok(passages.len())
     }
 
-    pub async fn place(&self, entry: Entry<'_>) -> Result<(), IndexError> {
+    pub(crate) async fn stored_vectors(&self, entry: Entry<'_>, passages: &[Passage]) -> Result<Vec<Option<Vec<f32>>>, IndexError> {
+        let alias = Collection::of(entry.scope.as_str()).alias();
+        let mut stored: HashMap<String, Vec<f32>> = HashMap::new();
+        let mut from: Option<PointId> = None;
+        loop {
+            let asked = ScrollPointsBuilder::new(alias)
+                .filter(of_document(entry.scope, entry.id))
+                .limit(READ_PAGE)
+                .with_vectors(VectorsSelector::from(vec![DENSE.to_owned()]))
+                .with_payload(PayloadIncludeSelector::from(EMBEDDED_FROM.map(str::to_owned).to_vec()));
+            let asked = match from.take() {
+                Some(offset) => asked.offset(offset),
+                None => asked,
+            };
+            let page = match self.qdrant.scroll(asked).await {
+                Err(QdrantError::ResponseError { status }) if status.code() == Code::NotFound => break,
+                page => page?,
+            };
+            for point in page.result {
+                if let Some(StoredVector::Dense(dense)) = point.vectors.and_then(|vectors| vectors.get_vector_by_name(DENSE)) {
+                    let payload: Map<String, Value> = point.payload.into_iter().map(|(key, value)| (key, Value::from(value))).collect();
+                    stored.insert(embedded_from(&payload), dense.data);
+                }
+            }
+            from = page.next_page_offset;
+            if from.is_none() {
+                break;
+            }
+        }
+        let shared = written(document_fields(entry, 0));
+        Ok(passages.iter().map(|passage| stored.get(&embedded_from(&embedded_fields(passage, &shared))).cloned()).collect())
+    }
+
+    pub(crate) async fn place(&self, entry: Entry<'_>) -> Result<(), IndexError> {
         let alias = Collection::of(entry.scope.as_str()).alias();
         let mut fields = document_fields(entry, 0);
         fields.remove("indexed_at");
@@ -415,7 +455,7 @@ impl Index {
         Ok(())
     }
 
-    pub async fn remove(&self, scope: &Scope, id: DocumentId) -> Result<(), IndexError> {
+    pub(crate) async fn remove(&self, scope: &Scope, id: DocumentId) -> Result<(), IndexError> {
         let alias = Collection::of(scope.as_str()).alias();
         match self.qdrant.delete_points(DeletePointsBuilder::new(alias).points(of_document(scope, id)).wait(true)).await {
             Err(QdrantError::ResponseError { status }) if status.code() == Code::NotFound => return Ok(()),
@@ -425,7 +465,8 @@ impl Index {
         Ok(())
     }
 
-    pub async fn open(&self, collection: Collection, dense_size: u64) -> Result<(), IndexError> {
+    #[cfg(test)]
+    pub(crate) async fn open(&self, collection: Collection, dense_size: u64) -> Result<(), IndexError> {
         self.opened(collection, dense_size).await.map(|_| ())
     }
 
@@ -518,17 +559,17 @@ impl Index {
     }
 }
 
-pub fn passage_id(scope: &str, document: &str, file_version: &str, ordinal: usize, text: &str) -> Uuid {
+pub(crate) fn passage_id(scope: &str, document: &str, file_version: &str, ordinal: usize, text: &str) -> Uuid {
     let text_hash = hex::encode(Sha256::digest(text.as_bytes()));
     Uuid::new_v5(&PASSAGE_NAMESPACE, [scope, document, file_version, &ordinal.to_string(), &text_hash].join("\0").as_bytes())
 }
 
-pub fn embed_fingerprint(model: &str, base_url: &str) -> String {
+pub(crate) fn embed_fingerprint(model: &str, base_url: &str) -> String {
     let identity = format!("{{\"base_url\": {}, \"model\": {}}}", json!(base_url.trim_end_matches('/')), json!(model));
     hex::encode(Sha256::digest(identity.as_bytes())).chars().take(16).collect()
 }
 
-pub fn paragraph_refs(text: &str) -> Vec<String> {
+pub(crate) fn paragraph_refs(text: &str) -> Vec<String> {
     let mut refs: Vec<String> = Vec::new();
     for found in PARAGRAPH.captures_iter(text) {
         let number = found.get(1).map_or("", |number| number.as_str());
@@ -542,7 +583,7 @@ pub fn paragraph_refs(text: &str) -> Vec<String> {
     refs
 }
 
-pub fn folder_ancestors(folder: &str) -> Vec<String> {
+pub(crate) fn folder_ancestors(folder: &str) -> Vec<String> {
     let folded = default_case_fold_str(folder.trim().trim_matches('/'));
     let parts: Vec<&str> = folded.split('/').filter(|part| !part.is_empty()).collect();
     (1..=parts.len()).map(|depth| parts.iter().take(depth).copied().collect::<Vec<_>>().join("/")).collect()
@@ -578,6 +619,10 @@ fn tags(facts: &Facts, learned: Option<&Learned>) -> Option<Vec<String>> {
     let Some(chosen) = facts.type_tag.as_deref().filter(|chosen| is_type_tag(chosen)) else { return tags };
     let others = tags.unwrap_or_default().into_iter().filter(|tag| !is_type_tag(tag) && tag != chosen);
     Some(std::iter::once(chosen.to_owned()).chain(others).take(MOST_TAGS).collect())
+}
+
+fn embedded_from(fields: &Map<String, Value>) -> String {
+    Value::from_iter(EMBEDDED_FROM.iter().map(|field| fields.get(*field).cloned().unwrap_or(Value::Null))).to_string()
 }
 
 fn written(fields: Map<String, Value>) -> Map<String, Value> {
@@ -625,13 +670,18 @@ fn document_fields(entry: Entry<'_>, now: i64) -> Map<String, Value> {
     }
 }
 
-fn passage_fields(passage: &Passage, ordinal: usize, id: Uuid, shared: &Map<String, Value>) -> Map<String, Value> {
+fn embedded_fields(passage: &Passage, shared: &Map<String, Value>) -> Map<String, Value> {
     let mut fields = match serde_json::to_value(&passage.place) {
         Ok(Value::Object(place)) => place,
         _ => Map::new(),
     };
     fields.extend(shared.clone());
-    fields.insert("text".to_owned(), json!(passage.text));
+    fields.insert(TEXT_FIELD.to_owned(), json!(passage.text));
+    fields
+}
+
+fn passage_fields(passage: &Passage, ordinal: usize, id: Uuid, shared: &Map<String, Value>) -> Map<String, Value> {
+    let mut fields = embedded_fields(passage, shared);
     fields.insert("text_stem".to_owned(), json!(passage.text));
     fields.insert("chunk_id".to_owned(), json!(id.to_string()));
     fields.insert("reading_order".to_owned(), json!(passage.page));
@@ -765,6 +815,31 @@ mod index_rules {
         let names: BTreeSet<&str> = wanted_fields().into_iter().map(|(field, _, _)| field).collect();
         assert_eq!(names.len(), 73);
         assert_eq!(wanted_fields().len(), 73);
+    }
+
+    #[test]
+    fn a_kept_vector_is_compared_on_every_field_a_passage_is_embedded_with() {
+        let heading = passages::Heading { id: "3".to_owned(), title: "Löschwasser".to_owned(), path: "3 Löschwasser".to_owned(), depth: 1 };
+        let pages = passages::Pages { first: 2, last: 3 };
+        let region = passages::Region { kind: "floor_plan".to_owned(), scale: Some("1:100".to_owned()), data: "{}".to_owned(), index: 0, of: 1 };
+        let caption = passages::Caption { id: "T1".to_owned(), title: "Räume".to_owned() };
+        let places = [
+            passages::Place::Page { page: 1 },
+            passages::Place::OutsideClauses { page: 1 },
+            passages::Place::Clause { pages, heading: heading.clone() },
+            passages::Place::Section { pages, order: 1, part: 0, heading: Some(heading) },
+            passages::Place::CaptionedTable { pages, caption, part: 0 },
+            passages::Place::Table { page: 1, index: 0, part: None },
+            passages::Place::Drawing { page: 4, region },
+        ];
+        for place in places {
+            let embedded =
+                Passage { text: "Die Löschwasserversorgung erfolgt über den Hydranten.".to_owned(), page: 1, place }.embedded("Plan.pdf", Some("plan"));
+            let header = embedded.split("\n\n").next().unwrap_or_default();
+            for field in header.lines().filter_map(|line| line.split_once(": ").map(|(field, _)| field)) {
+                assert!(EMBEDDED_FROM.contains(&field), "{field} is part of what a passage is embedded from, so a vector kept for it is compared on it");
+            }
+        }
     }
 
     #[test]

@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod against_stores;
+
 use crate::api::TOKEN;
 use crate::api::wire::{Changed, Document, Heard};
 use crate::domain::{DocumentId, Org};
@@ -14,13 +17,13 @@ use tracing::warn;
 const ORGANISATION: &str = "x-organization-id";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Listener {
+pub(crate) enum Listener {
     WebApp,
     AgentHost,
 }
 
 impl Listener {
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::WebApp => "web_app",
             Self::AgentHost => "agent_host",
@@ -47,25 +50,25 @@ impl Listener {
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct News(Arc<[Arc<Notify>]>);
+pub(crate) struct News(Arc<[Arc<Notify>]>);
 
 impl News {
-    pub fn to(listeners: &[Arc<Notify>]) -> Self {
+    pub(crate) fn to(listeners: &[Arc<Notify>]) -> Self {
         Self(listeners.into())
     }
 
-    pub fn spread(&self) {
+    pub(crate) fn spread(&self) {
         self.0.iter().for_each(|listener| listener.notify_one());
     }
 }
 
 #[derive(Debug, Clone)]
-pub struct Teller {
-    pub db: Db,
-    pub listener: Listener,
-    pub url: Url,
-    pub token: Secret,
-    pub news: Arc<Notify>,
+pub(crate) struct Teller {
+    pub(crate) db: Db,
+    pub(crate) listener: Listener,
+    pub(crate) url: Url,
+    pub(crate) token: Secret,
+    pub(crate) news: Arc<Notify>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -83,7 +86,7 @@ struct Batch {
 }
 
 impl Teller {
-    pub async fn run(self, stop: watch::Receiver<bool>) {
+    pub(crate) async fn run(self, stop: watch::Receiver<bool>) {
         let http = Client::new();
         let outbox =
             Outbox { name: self.listener.name(), at_once: self.listener.at_once() as usize, news: Some(Arc::clone(&self.news)), patience: self.db.patience() };

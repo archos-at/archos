@@ -1,0 +1,40 @@
+{
+ "name": "n02-lines-split",
+ "source": "generator",
+ "labelled": "written",
+ "pages": 1,
+ "null": true,
+ "what": "Re-exported: every straight line written as two halves",
+ "changes": [],
+ "marks": [
+  {
+   "id": "a1",
+   "page": 1,
+   "box": [
+    0.5214,
+    0.3805,
+    0.0476,
+    0.0303
+   ],
+   "text": "Schlafen: Fenster vergrößern?",
+   "verdict": "not_done"
+  },
+  {
+   "id": "a2",
+   "page": 1,
+   "box": [
+    0.2881,
+    0.537,
+    0.0238,
+    0.0118
+   ],
+   "text": "Bad-Tür EI2 30 bestätigen",
+   "verdict": "not_done"
+  }
+ ],
+ "page_mm": [
+  420.0,
+  297.0
+ ],
+ "notes": []
+}

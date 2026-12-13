@@ -313,10 +313,11 @@ async def _page(
     file_name: str,
     origin: str,
     tool: str,
+    text_region: Region | None = None,
 ) -> View | str:
     pictured, read = await asyncio.gather(
         _page_picture(stored, page_number, limits, region),
-        _page_words(stored, page_number, limits, region),
+        _page_words(stored, page_number, limits, text_region or region),
         return_exceptions=True,
     )
     if isinstance(pictured, BaseException):
@@ -346,6 +347,7 @@ async def _stored_page(
     limits: ViewLimits,
     tool: str,
     document_id: str | None,
+    text_region: Region | None = None,
 ) -> View | str:
     if not collection:
         return (
@@ -359,7 +361,8 @@ async def _stored_page(
             f"[{tool}] Could not locate the stored file for '{file_name}' "
             "(not in the document index, or the document service is unreachable)."
         )
-    result = await _page(stored, page_number, region, limits, file_name, f" from collection '{collection}'", tool)
+    origin = f" from collection '{collection}'"
+    result = await _page(stored, page_number, region, limits, file_name, origin, tool, text_region)
     if isinstance(result, View):
         note_collections_read([collection])
         return replace(result, version_id=stored.version_id)
@@ -380,7 +383,7 @@ def _spent(tool: str) -> str:
 
 
 async def _gate(
-    collection: str, file_name: str, region: object, tool: str, *, overview: bool
+    collection: str, file_name: str, region: object, tool: str, *, overview: bool, counted: bool = True
 ) -> tuple[Region | None, str | None]:
     if not _is_enabled():
         return None, f"[{tool}] Image viewing is disabled ({_VIEW_IMAGES_ENABLED_ENV} is off)."
@@ -390,7 +393,7 @@ async def _gate(
         return None, f"[{tool}] Invalid region {region!r}: {exc}."
     if collection and not _may_read(collection):
         return None, _out_of_scope(file_name)
-    if not try_consume_image_view("overview" if overview else "region"):
+    if counted and not try_consume_image_view("overview" if overview else "region"):
         return None, _spent(tool)
     try:
         from knowledge_layer.vision_credentials import vlm_configured
@@ -414,16 +417,18 @@ async def render_view(
     limits: ViewLimits | None = None,
     tool: str = "look",
     document_id: str | None = None,
+    text_region: Region | None = None,
+    counted: bool = True,
 ) -> View | str:
     limits = limits or ViewLimits()
     collection = (collection or "").strip()
-    parsed, refusal = await _gate(collection, file_name, region, tool, overview=region is None)
+    parsed, refusal = await _gate(collection, file_name, region, tool, overview=region is None, counted=counted)
     if refusal is not None:
         return refusal
     if page_number < 1:
         return f"[{tool}] Invalid page number {page_number}: pages are 1-based."
     try:
-        viewed = await _view(file_name, page_number, collection, parsed, limits, tool, document_id)
+        viewed = await _view(file_name, page_number, collection, parsed, limits, tool, document_id, text_region)
     except AmbiguousDocumentName:
         return f"[{tool}] {ambiguous_name_message(file_name)}"
     return _with_remaining(viewed)
@@ -459,10 +464,11 @@ async def _view(
     limits: ViewLimits,
     tool: str,
     document_id: str | None,
+    text_region: Region | None = None,
 ) -> View | str:
     if _is_standalone_image(file_name):
         return await _uploaded_image(file_name, collection, parsed, limits, tool, document_id)
     corpus_file = None if document_id else await asyncio.to_thread(_corpus_file, file_name)
     if corpus_file is not None:
-        return await _page(corpus_file, page_number, parsed, limits, file_name, "", tool)
-    return await _stored_page(file_name, page_number, collection, parsed, limits, tool, document_id)
+        return await _page(corpus_file, page_number, parsed, limits, file_name, "", tool, text_region)
+    return await _stored_page(file_name, page_number, collection, parsed, limits, tool, document_id, text_region)

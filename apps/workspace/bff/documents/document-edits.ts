@@ -22,7 +22,7 @@ import { RenameConflictError, nameConflictWith } from './name-conflict'
 import { refuseUnseenHolder } from './name-holder'
 import { documentDisplayName, validateDocumentName } from './display-name'
 import { findDocumentForSession, getAccessibleDocument } from './access'
-import { forgetDocumentOrKeepRow } from './forget'
+import { eraseDocument } from './forget'
 import { declareOrLeaveToReconcile } from './declare-changed'
 import { refreshSearchRows } from '@/lib/search/refresh-rows'
 import { setPersonTags } from './repository/person-facts'
@@ -139,8 +139,6 @@ export async function eraseShelfDocument(doc: Document, organizationId: string):
   const shelf = documentShelf(doc)
   if (!shelf) throw new NotFoundError()
 
-  await forgetDocumentOrKeepRow(doc.id, organizationId)
-
   await Promise.all([
     purgeResourceCollaboration('document', doc.id).catch(() => undefined),
     deleteAssignmentsForResource(organizationId, 'document', doc.id).catch(
@@ -148,7 +146,7 @@ export async function eraseShelfDocument(doc: Document, organizationId: string):
     ),
   ])
 
-  await deleteShelfDocumentRow(doc.id, organizationId, shelf)
+  await eraseDocument(doc.id, organizationId, (tx) => deleteShelfDocumentRow(doc.id, organizationId, shelf, tx))
   publishShelfChanged(organizationId, shelf)
 }
 

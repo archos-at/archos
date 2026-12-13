@@ -1,6 +1,6 @@
 use crate::api::health::Heartbeat;
 use crate::config::Patience;
-use crate::domain::{Document, Failure, Outcome};
+use crate::domain::{Claims, Document, Failure, Outcome};
 use crate::observe::meters;
 use crate::read::attempt::{self, Hands};
 use crate::storage::db::Db;
@@ -14,23 +14,24 @@ const BEATS_PER_LEASE: u32 = 3;
 const LOOK_AGAIN: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone)]
-pub struct Runner {
-    pub hands: Hands,
-    pub wake: Arc<Notify>,
-    pub at_once: usize,
-    pub lease: Duration,
-    pub deadline: Duration,
-    pub patience: Patience,
-    pub heartbeat: Heartbeat,
+pub(crate) struct Runner {
+    pub(crate) hands: Hands,
+    pub(crate) wake: Arc<Notify>,
+    pub(crate) at_once: usize,
+    pub(crate) claims: Claims,
+    pub(crate) lease: Duration,
+    pub(crate) deadline: Duration,
+    pub(crate) patience: Patience,
+    pub(crate) heartbeat: Heartbeat,
 }
 
 impl Runner {
-    pub async fn run(self, mut stop: watch::Receiver<bool>) {
+    pub(crate) async fn run(self, mut stop: watch::Receiver<bool>) {
         let free = Arc::new(Semaphore::new(self.at_once));
         while !*stop.borrow() {
             self.heartbeat.beat();
             attempt::probe(&self.hands).await;
-            let claimed = match self.hands.db.claim(free.available_permits() as i64, self.lease).await {
+            let claimed = match self.hands.db.claim(free.available_permits() as i64, self.lease, self.claims).await {
                 Ok(claimed) => claimed,
                 Err(error) => {
                     error!(%error, "work could not be claimed");

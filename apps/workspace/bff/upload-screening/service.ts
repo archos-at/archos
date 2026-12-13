@@ -163,13 +163,8 @@ export function readScreeningRelease(value: FormDataEntryValue | null): boolean 
   return value === 'name'
 }
 
-export async function filesScreeningFor(
-  organizationId: string,
-  row: { contentHash: string | null; screeningReleasedHash: string | null }
-): Promise<FilesScreening> {
-  const policy = await gatePolicy(organizationId)
-  const released = row.contentHash && row.screeningReleasedHash === row.contentHash ? row.contentHash.replace(/^sha256:/, '') : null
-  return toFilesScreening(policy, { releasedSha256: released })
+export async function filesScreeningFor(organizationId: string, releasedSha256: string | null): Promise<FilesScreening> {
+  return toFilesScreening(await gatePolicy(organizationId), { releasedSha256 })
 }
 
 export async function chatScreeningFor(organizationId: string): Promise<ChatScreening> {

@@ -2,13 +2,13 @@ import 'server-only'
 import { findDocumentInOrg } from '../documents/repository/lookup'
 import { linkChosenRevision } from '../documents/revision-service'
 import { internalRead } from '../documents/visibility'
-import type { ReadingSettledPayload } from '../jobs-queue/types'
+import type { JobAttempt, ReadingSettledPayload } from '../jobs-queue/types'
 import { projectReadings } from '../search/facets-projector'
 import { files } from './client'
 import { isSearchable, metadataOfLearned, supersededOf } from './learned'
 import { storePageMapOf, storePermitRecordOf } from './learned-records'
 
-export async function runReadingSettled(organizationId: string, payload: ReadingSettledPayload): Promise<void> {
+export async function runReadingSettled(organizationId: string, payload: ReadingSettledPayload, attempt: Pick<JobAttempt, 'last'>): Promise<void> {
   const [told] = await files.states(organizationId, [payload.documentId])
   if (!told || !isSearchable(told)) return
   const row = await findDocumentInOrg(payload.documentId, organizationId, internalRead('ingest'))
@@ -16,5 +16,5 @@ export async function runReadingSettled(organizationId: string, payload: Reading
   await projectReadings(organizationId, [{ documentId: told.id, metadata: metadataOfLearned(told), superseded: supersededOf(told) }])
   await storePageMapOf(organizationId, told)
   await storePermitRecordOf(organizationId, told)
-  await linkChosenRevision(organizationId, row)
+  await linkChosenRevision(organizationId, row, attempt)
 }

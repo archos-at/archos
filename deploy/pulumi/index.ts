@@ -32,6 +32,7 @@ import { installWebMailSecret } from "./src/app/web-mail";
 import { installGotenberg } from "./src/app/gotenberg";
 import { installBrowserRenderer, installBrowserRendererScaling } from "./src/app/browser-renderer";
 import { installFiles } from "./src/app/files";
+import { installFilesBulkPool } from "./src/app/files-bulk";
 import { installCodeRunner, installCodeRunnerScaling } from "./src/app/code-runner";
 import { installPublicSourceFetcher } from "./src/app/public-source-fetcher";
 import { installClamAV } from "./src/app/clamav";
@@ -59,6 +60,7 @@ import { installQdrantDashboard } from "./src/platform/qdrant-dashboard";
 import { installMcpGateway } from "./src/platform/mcp-gateway";
 import { LANGFUSE, QDRANT } from "./src/constants";
 import { CMS, cmsImage } from "./src/config/cms";
+import { filesBulkPool } from "./src/config/files";
 import { installCmsGatewayCredential, installWebCmsSecret } from "./src/platform/cms";
 import { installCmsTier } from "./src/platform/cms-tier";
 
@@ -230,7 +232,7 @@ const frontend = installFrontend(wiring, cfg, secrets, [
   ...afterBackfills,
 ]);
 
-installFiles(wiring, cfg, secrets, [
+const files = installFiles(wiring, cfg, secrets, [
   migrations,
   ...afterBackfills,
   ...postgres.filesStoreDeps,
@@ -251,6 +253,10 @@ const web = installWeb(cfg, provider, namespace, wiring.imagePullSecrets, [
 ]);
 
 const keda = cfg.keda.install ? installKeda(provider) : undefined;
+
+if (filesBulkPool(cfg.files)) {
+  installFilesBulkPool(wiring, cfg, secrets, files, keda ? [keda] : []);
+}
 
 if (codeRunner) {
   installCodeRunnerScaling(cfg, provider, namespace, codeRunner, keda ? [keda] : []);
@@ -316,6 +322,7 @@ installBackfills(wiring, cfg, secrets, "after-switch", [
   agentWorker.deployment,
   folderCardsWorker.deployment,
   bffJobs.deployment,
+  files.service,
 ]);
 
 if (backendAutoscaled(cfg)) {

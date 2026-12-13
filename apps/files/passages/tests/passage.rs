@@ -250,3 +250,91 @@ fn a_drawing_region_is_a_passage_the_readers_can_place() -> Fallible {
     assert_eq!(place(passages.get(2).ok_or("third region")?)?.get("segment_count"), Some(&json!(1)));
     Ok(())
 }
+
+fn one_page(lines: &[String]) -> Vec<Page> {
+    let borrowed: Vec<(&str, bool)> = lines.iter().map(|line| (line.as_str(), false)).collect();
+    vec![page(1, vec![text(20.0, &borrowed)])]
+}
+
+#[test]
+fn a_clause_longer_than_the_limit_is_cut_at_sentence_ends_and_every_part_names_the_clause() -> Fallible {
+    let sentence = |at: usize| format!("Die Brandwand {at} muss aus nichtbrennbaren\nBaustoffen bestehen und reicht bis unter die Dachhaut.");
+    let mut lines: Vec<String> = Vec::new();
+    for clause in ["1 Anwendungsbereich", "2 Begriffe", "3 Brandabschnitte", "4 Fluchtwege", "5 Löschwasser", "6 Rauchableitung"] {
+        lines.push(clause.to_owned());
+        let sentences = if clause.starts_with('3') { 0..120 } else { 0..1 };
+        lines.extend(sentences.flat_map(|at| sentence(at).lines().map(str::to_owned).collect::<Vec<_>>()));
+    }
+    let passages = cut_named(&one_page(&lines), Source::Law, Label { file_name: "Richtlinie.pdf", doc_class: None });
+    let long: Vec<&Passage> = passages.iter().filter(|passage| place(passage).is_ok_and(|place| place.get("clause_id") == Some(&json!("3")))).collect();
+    assert!(long.len() > 1, "the clause is cut into parts");
+    let first = long.first().ok_or("first part")?;
+    assert!(first.text.starts_with("Richtlinie.pdf\n\n3 Brandabschnitte\nDie Brandwand 0 muss"));
+    for part in &long {
+        assert!(part.text.ends_with("unter die Dachhaut."), "a part ends where a sentence ends: {:?}", part.text);
+        assert!(part.embedded("Richtlinie.pdf", None).contains("clause_id: 3\nclause_path: 3 Brandabschnitte"));
+    }
+    for later in long.iter().skip(1) {
+        assert!(later.text.starts_with("Die Brandwand "), "a later part opens with a whole sentence: {:?}", later.text);
+    }
+    for at in 0..120 {
+        assert!(long.iter().any(|part| part.text.contains(&sentence(at))), "sentence {at} stands whole in a part");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_table_longer_than_the_limit_is_cut_between_rows_and_every_part_repeats_its_head() -> Fallible {
+    let rows: Vec<Vec<String>> =
+        (0..60).map(|at| vec![format!("Raum 1.{at:02}"), format!("Büro mit Fenster nach Süden und einer Fläche von {at},5 m²"), "EI 30".to_owned()]).collect();
+    let borrowed: Vec<Vec<&str>> = rows.iter().map(|row| row.iter().map(String::as_str).collect()).collect();
+    let table_rows: Vec<&[&str]> = std::iter::once(&["Raum", "Nutzung", "Feuerwiderstand"][..]).chain(borrowed.iter().map(Vec::as_slice)).collect();
+    let mut pages = report();
+    pages.push(page(
+        3,
+        vec![text(60.0, &[("3 Raumbuch", true), ("Die Räume sind wie folgt genutzt.", false), ("Tabelle 4: Raumbuch", false)]), table(120.0, &table_rows)],
+    ));
+    let passages = cut_named(&pages, Source::Office, Label::default());
+    let parts: Vec<&Passage> = passages.iter().filter(|passage| passage.text.starts_with("Tabelle 4")).collect();
+    assert!(parts.len() > 1, "the table is cut into parts");
+    for (at, part) in parts.iter().enumerate() {
+        let head = format!("Tabelle 4: Raumbuch (Teil {} von {})\n\n| Raum | Nutzung | Feuerwiderstand |\n|---|---|---|\n", at + 1, parts.len());
+        assert!(part.text.starts_with(&head), "every part repeats the caption and the head: {:?}", part.text);
+        assert!(part.text.lines().skip(4).all(|line| line.starts_with("| ") && line.ends_with(" |")), "no row is cut: {:?}", part.text);
+    }
+    for row in &rows {
+        let line = format!("| {} |", row.join(" | "));
+        assert_eq!(parts.iter().filter(|part| part.text.lines().any(|own| own == line)).count(), 1, "{line} stands whole in one part");
+    }
+    Ok(())
+}
+
+#[test]
+fn german_abbreviations_are_no_sentence_ends_and_a_wrapped_sentence_stays_whole() -> Fallible {
+    let lines: Vec<String> = (0..80)
+        .flat_map(|at| ["Nach § 5 Abs. 2 BauO gilt gem. Tabelle 3 z.B.".to_owned(), format!("Wände und z. B. Decken des Bauteils Nummer {at} als tragend.")])
+        .collect();
+    let passages = cut_named(&one_page(&lines), Source::Office, Label::default());
+    assert!(passages.len() > 1);
+    for passage in &passages {
+        assert!(passage.text.starts_with("Nach § 5 Abs. 2 BauO gilt gem. Tabelle 3 z.B.\nWände"), "a part opens with a whole sentence: {:?}", passage.text);
+        assert!(passage.text.ends_with("als tragend."), "a part ends with a whole sentence: {:?}", passage.text);
+    }
+    let last = passages.last().ok_or("last passage")?;
+    assert!(last.text.ends_with("Nummer 79 als tragend."));
+    Ok(())
+}
+
+#[test]
+fn lines_without_a_sentence_end_are_cut_between_lines() -> Fallible {
+    let lines: Vec<String> = (0..300).map(|at| format!("Raum 1.{at:03} Büro Fläche {at},5 m² Fenster Süd")).collect();
+    let passages = cut_named(&one_page(&lines), Source::Office, Label::default());
+    assert!(passages.len() > 1);
+    for passage in &passages {
+        assert!(passage.text.starts_with("Raum 1."), "a part opens at a line: {:?}", passage.text);
+        assert!(passage.text.ends_with("Fenster Süd"), "a part ends at a line: {:?}", passage.text);
+    }
+    let last = passages.last().ok_or("last passage")?;
+    assert!(last.text.ends_with("Raum 1.299 Büro Fläche 299,5 m² Fenster Süd"));
+    Ok(())
+}

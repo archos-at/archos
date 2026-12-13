@@ -95,6 +95,7 @@ describe("assertPgConnectionBudget", () => {
         "pgPoolerPoolSize",
         "filesReplicas",
         "filesAtOnce",
+        "filesBulkMaxReplicas",
         "seaweedfsTopology",
         "seaweedfsFilerStore",
       ]
@@ -114,20 +115,22 @@ describe("assertPgConnectionBudget", () => {
     expect(() => assertPgConnectionBudget(cfg)).not.toThrow();
   });
 
-  it("holds production at 159 of 200: Langfuse and KEDA on, the single topology", async () => {
+  it("holds production at 187 of 200: Langfuse and KEDA on, the single topology, the file service's bulk pool at six", async () => {
     const { cfg, pgConnectionBudget } = await load({
       ...langfuseStackConfig(),
       "grid-oib:observabilityEnabled": "true",
       "grid-oib:seaweedfsTopology": "single",
       "grid-oib:pgInstances": "3",
       "grid-oib:pgPoolerInstances": "2",
+      "grid-oib:filesBulkMaxReplicas": "6",
     });
     const budget = pgConnectionBudget(cfg);
 
     expect(cfg.langfuse.enabled).toBe(true);
     expect(budget.pooled).toBe(74);
-    expect(budget.reserveTotal).toBe(85);
-    expect(budget.total).toBe(159);
+    expect(part(budget, /bulk pool/)).toBe((6 + 1) * 4);
+    expect(budget.reserveTotal).toBe(85 + 28);
+    expect(budget.total).toBe(187);
   });
 
   it("passes a fresh stack with everything on, which is the defaults' worst case", async () => {

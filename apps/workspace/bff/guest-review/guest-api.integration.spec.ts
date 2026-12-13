@@ -247,7 +247,7 @@ describe.skipIf(!url)('a guest by link against live Postgres', () => {
 
     const who = await session.GET(asGuest('/api/guest/session'))
     expect(who.status).toBe(200)
-    expect(await who.json()).toMatchObject({ guest: { id: ids.guest, name: 'Lena Gruber' }, document: { id: ids.document } })
+    expect(await who.json()).toMatchObject({ guest: { id: ids.guest, name: 'Lena Gruber' }, document: { id: ids.document, picture: false } })
   })
 
   it('refuses a session cookie whose signature was changed', async () => {

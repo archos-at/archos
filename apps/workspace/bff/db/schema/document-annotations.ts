@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm'
+import { and, ne, notInArray, sql } from 'drizzle-orm'
 import {
   boolean,
   check,
@@ -36,11 +36,15 @@ import {
 } from '@/lib/annotations/types'
 import { FINDING_STATES, type FindingState } from '@/lib/annotations/finding'
 import { SET_ASIDE_REASONS, type SetAsideReason } from '@/lib/annotations/set-aside-wire'
-import { MAX_MEASURE_POINTS, type KeptReading, type PagePoint } from '@/lib/annotations/measure-shapes'
+import { MAX_MEASURE_POINTS, MEASURE_SHAPES, type KeptReading, type PagePoint } from '@/lib/annotations/measure-shapes'
+import { CHANGE_NUMBERS_FROM } from '@/lib/annotations/anmerkung-numbers'
 import type { BcfSourceWord } from '@/lib/annotations/bcf-import-wire'
+import { CARRY_PLACES, type CarryBefore, type CarryPlace } from '@/lib/annotations/carry-wire'
 import { documentVersions } from './document-versions'
 import { documents } from './documents'
+import { floorOf } from './annotation-number-floors'
 import { bcfImports } from './bcf-imports'
+import { messages } from './messages'
 import { ANNOTATION_ANCHORS, type AnnotationAnchor } from '@/lib/annotations/viewpoint-wire'
 import { AGENT_KINDS } from '@/lib/agent-kind'
 
@@ -88,6 +92,7 @@ export const documentAnnotations = pgTable(
     delegatedBy: text('delegated_by'),
     delegatedAt: timestamp('delegated_at', { withTimezone: true }),
     carriedFromId: uuid('carried_from_id'),
+    answerMessageId: uuid('answer_message_id'),
     title: text('title'),
     sharedWith: text('shared_with').array().notNull().default(sql`'{}'::text[]`),
     doneBy: text('done_by'),
@@ -99,6 +104,10 @@ export const documentAnnotations = pgTable(
     /** The comparison a change item came from, and which of its differences: written once, whatever reruns (ADR-0215). */
     foundIn: uuid('found_in'),
     foundAt: integer('found_at'),
+    carryPlace: text('carry_place').$type<CarryPlace>(),
+    carryBefore: jsonb('carry_before').$type<CarryBefore>(),
+    carryDeclinedTo: uuid('carry_declined_to'),
+    carryUndone: boolean('carry_undone').notNull().default(false),
     anchor: text('anchor').$type<AnnotationAnchor>().notNull().default('page'),
     sourceTopicGuid: uuid('source_topic_guid'),
     importId: uuid('import_id'),
@@ -122,10 +131,18 @@ export const documentAnnotations = pgTable(
       columns: [table.carriedFromId],
       foreignColumns: [table.id],
     }).onDelete('set null'),
+    answerMessageFk: foreignKey({
+      name: 'document_annotations_answer_message_fkey',
+      columns: [table.answerMessageId],
+      foreignColumns: [messages.id],
+    }).onDelete('set null'),
+    answerOnce: uniqueIndex('uniq_document_annotations_answer_message')
+      .on(table.documentId, table.answerMessageId)
+      .where(sql`${table.answerMessageId} IS NOT NULL`),
     numberUniq: uniqueIndex('uniq_document_annotations_number').on(table.documentId, table.number),
     carriedOnce: uniqueIndex('uniq_document_annotations_carried_from')
       .on(table.carriedFromId)
-      .where(sql`${table.carriedFromId} IS NOT NULL`),
+      .where(sql`${table.carriedFromId} IS NOT NULL AND NOT ${table.carryUndone}`),
     dueIdx: index('idx_document_annotations_due')
       .on(table.dueOn)
       .where(sql`${table.status} = 'open' AND ${table.assigneeUserId} IS NOT NULL AND ${table.dueOn} IS NOT NULL`),
@@ -189,6 +206,8 @@ export const documentAnnotations = pgTable(
     ),
     sentAfterDone: check('document_annotations_sent_after_done', sql`${table.sentAt} IS NULL OR ${table.doneAt} IS NOT NULL`),
     changeShape: check('document_annotations_change_shape', sql`${table.change} IS NULL OR jsonb_typeof(${table.change}) = 'object'`),
+    carryPlaceKnown: check('document_annotations_carry_place_known', sql`${table.carryPlace} IS NULL OR ${table.carryPlace} IN (${list(CARRY_PLACES)})`),
+    carryBeforeShape: check('document_annotations_carry_before_shape', sql`${table.carryBefore} IS NULL OR jsonb_typeof(${table.carryBefore}) = 'object'`),
     closingComplete: check(
       'document_annotations_closing_complete',
       sql`(${table.status} IN ('resolved', 'dismissed')) = (${table.closedBy} IS NOT NULL) AND (${table.closedBy} IS NULL) = (${table.closedAt} IS NULL)`
@@ -273,6 +292,21 @@ export const documentAnnotations = pgTable(
 
 export type DocumentAnnotationRow = typeof documentAnnotations.$inferSelect
 export type NewDocumentAnnotationRow = typeof documentAnnotations.$inferInsert
+
+/** The rows an Anmerkungen list shows and counts: neither a measurement nor a change a comparison wrote. */
+export const anmerkungRows = () =>
+  and(ne(documentAnnotations.kind, 'change'), notInArray(documentAnnotations.shape, [...MEASURE_SHAPES]))
+
+/** The highest Anmerkung number a document gave, or keeps as its floor: numbers below it are never given again. */
+export const highestAnmerkungNumber = (documentId: string) =>
+  sql<number | string | null>`greatest(max(${documentAnnotations.number}) filter (where ${documentAnnotations.number} < ${CHANGE_NUMBERS_FROM}), (${floorOf([documentId])}))`
+
+export const numbersTakenOf = (documentId: string) => ({
+  anmerkung: highestAnmerkungNumber(documentId),
+  change: sql<number | string | null>`max(${documentAnnotations.number}) filter (where ${documentAnnotations.number} >= ${CHANGE_NUMBERS_FROM})`,
+  anmerkungen: sql<number | string>`count(*) filter (where ${documentAnnotations.kind} <> 'change')`,
+  changes: sql<number | string>`count(*) filter (where ${documentAnnotations.kind} = 'change')`,
+})
 
 export const documentAnnotationReplies = pgTable(
   'document_annotation_replies',

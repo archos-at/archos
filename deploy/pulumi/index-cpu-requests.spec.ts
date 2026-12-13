@@ -41,6 +41,10 @@ const EVERYTHING_ON = {
   ...ciRunnersStackConfig(),
 };
 const TOPOLOGIES = ["split", "single"];
+const FILER_STORE_LEAVES_NO_CONNECTIONS_FOR_THE_BULK_POOL: Record<string, Record<string, string>> = {
+  split: { "grid-oib:filesBulkMaxReplicas": "0" },
+  single: {},
+};
 
 // dev's app group, sized in the IPAX console (not in this repo): four 4 vCPU nodes, group `Node`, max 4.
 const DEV_APP_NODES = 4;
@@ -93,7 +97,12 @@ describe("CPU requests", () => {
     prod = await render(stackConfig("prod"));
     dev = await render(stackConfig("dev"));
     for (const topology of TOPOLOGIES) {
-      const everything = { ...stackConfig("prod"), ...EVERYTHING_ON, "grid-oib:seaweedfsTopology": topology };
+      const everything = {
+        ...stackConfig("prod"),
+        ...EVERYTHING_ON,
+        "grid-oib:seaweedfsTopology": topology,
+        ...FILER_STORE_LEAVES_NO_CONNECTIONS_FOR_THE_BULK_POOL[topology],
+      };
       unscaled.push(await render(everything));
       halved.push(await render({ ...everything, "grid-oib:cpuRequestScale": "0.5" }));
     }

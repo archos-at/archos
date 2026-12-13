@@ -8,7 +8,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
 }))
 
 import { errorResponse, internalApiRoute, SIGNED_INTERNAL_PREFIX } from './handler'
-import { FilesRefusal } from '@/lib/files/refusal'
+import { FilesRefusal, FilesUnreachable } from '@/lib/files/refusal'
 import { readBoundedBody } from './bounded-body'
 import { NotFoundError, UpstreamError } from './errors'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
@@ -25,6 +25,44 @@ describe('errorResponse', () => {
     expect(response.status).toBe(503)
     expect(response.headers.get('retry-after')).not.toBeNull()
     expect(await response.json()).toMatchObject({ code: 'FILES_UNAVAILABLE', details: { reason: 'files-unavailable' } })
+  })
+
+  it('answers a file service it cannot reach as 503 that names the file service, with its own log line, never as the database', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const fetchFailed = new TypeError('fetch failed', {
+        cause: Object.assign(new Error('getaddrinfo ENOTFOUND files'), { code: 'ENOTFOUND' }),
+      })
+
+      const response = errorResponse(
+        new FilesUnreachable('adoptable_object', 'ENOTFOUND', fetchFailed),
+        new Request('https://grid.test/api/internal/maintenance/adopt-stored-objects', { method: 'POST' })
+      )
+
+      expect(response.status).toBe(503)
+      expect(response.headers.get('Retry-After')).toBe('5')
+      expect(await response.json()).toMatchObject({ code: 'FILES_UNREACHABLE', details: { reason: 'files-unreachable' } })
+      expect(spy).toHaveBeenCalledOnce()
+      const line = String(spy.mock.calls[0][0])
+      expect(line).toMatch(/^\[files\] file service unreachable \(ENOTFOUND\) route=adoptable_object requestId=/)
+      expect(line).not.toContain('[db]')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it.each(['ECONNREFUSED', 'ENOTFOUND', 'ECONNRESET'])('never answers a fetch that failed with %s as the database', async (code) => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error(`connect ${code}`), { code }) })
+
+      const response = errorResponse(fetchFailed, new Request('https://grid.test/api/things'))
+
+      expect(response.status).toBe(500)
+      expect(String(spy.mock.calls[0][0])).not.toContain('database unavailable')
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('answers a switched-off feature found in a service with the one problem requireFeature gives', async () => {

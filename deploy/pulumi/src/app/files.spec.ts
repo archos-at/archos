@@ -56,7 +56,7 @@ describe("files", () => {
     const { loadConfig } = await import("../config");
     const { installFiles } = await import("./files");
     const { installNetworkPolicies } = await import("../platform/network-policies");
-    const { SECRET_NAME, chatEnv, apiEnv, workerEnv, frontendEnv, purgerEnv } = await import("./config");
+    const { SECRET_NAME, chatEnv, apiEnv, workerEnv, folderCardsWorkerEnv, frontendEnv, purgerEnv } = await import("./config");
     const { bffJobsEnv } = await import("./bff-jobs-env");
     secretName = SECRET_NAME;
     const cfg = loadConfig();
@@ -78,7 +78,8 @@ describe("files", () => {
     callerEnv = {
       chat: chatEnv(wiring) as EnvVar[],
       api: apiEnv(wiring) as EnvVar[],
-      worker: workerEnv(wiring) as EnvVar[],
+      "agent-worker": workerEnv(wiring) as EnvVar[],
+      "folder-cards-worker": folderCardsWorkerEnv(wiring, "/tmp/alive") as EnvVar[],
       frontend: frontendEnv(wiring) as EnvVar[],
       "bff-jobs": bffJobsEnv(wiring) as EnvVar[],
       purger: purgerEnv(wiring) as EnvVar[],
@@ -103,11 +104,12 @@ describe("files", () => {
       }) as never;
 
     const files = loadFiles(config({}), images);
-    expect(files).toEqual({ image: "ghcr.io/archos-at/files:sha-abc", replicas: 2, atOnce: 8 });
+    expect(files).toEqual({ image: "ghcr.io/archos-at/files:sha-abc", replicas: 2, atOnce: 8, bulkMaxReplicas: 0 });
     expect(loadFiles(config({ filesImage: "r/x@sha256:1" }), images).image).toBe("r/x@sha256:1");
     expect(filesDbConnections()).toBe(2 + 3);
     expect(filesPgConnections(files)).toBe((2 + 1) * 5);
     expect(env.find((e) => e.name === "FILES_DB_CONNECTIONS")?.value).toBe("5");
+    expect(env.find((e) => e.name === "FILES_CLAIMS")?.value).toBe("all");
   });
 
   it("migrates its schema in a Job as the owning role, which grants the pods' role its rows and nothing more", async () => {
@@ -277,13 +279,13 @@ describe("files", () => {
     expect(env.filter((e) => e.name.startsWith("LANGFUSE_"))).toEqual([]);
   });
 
-  it("is reachable from the web app's server side, the purger, the agent host and the deploy's backfills alone, on 8700, and has no public route", async () => {
+  it("is reachable from the web app's server side, the purger, the agent host, the folder-cards worker and the deploy's backfills alone, on 8700, and has no public route", async () => {
     const pol = await resolve(find(NETPOL, "files-callers-only").inputs.spec);
     expect(pol.podSelector).toEqual({ matchLabels: { "app.kubernetes.io/name": "files" } });
     expect(pol.policyTypes).toEqual(["Ingress"]);
     expect(pol.ingress).toEqual([
       {
-        from: ["frontend", "bff-jobs", "purger", "chat", "api", "agent-worker", "app-backfill"].map((name) => ({
+        from: ["frontend", "bff-jobs", "purger", "chat", "api", "agent-worker", "folder-cards-worker", "app-backfill"].map((name) => ({
           podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
         })),
         ports: [{ protocol: "TCP", port: 8700 }],
@@ -292,6 +294,13 @@ describe("files", () => {
     const intra = await resolve(find(NETPOL, "allow-same-namespace").inputs.spec);
     expect(intra.podSelector.matchExpressions[0].values).toContain("files");
     expect(RESOURCES.filter((r) => r.type === ROUTE)).toEqual([]);
+  });
+
+  it("admits every tier it hands its address to, so a tier given the address can also reach it", async () => {
+    const pol = await resolve(find(NETPOL, "files-callers-only").inputs.spec);
+    const admitted = pol.ingress[0].from.map((peer: { podSelector: { matchLabels: Record<string, string> } }) => peer.podSelector.matchLabels["app.kubernetes.io/name"]);
+    const addressed = Object.keys(callerEnv).filter((tier) => callerEnv[tier].some((e) => e.name === "FILES_URL"));
+    expect(addressed.filter((tier) => !admitted.includes(tier))).toEqual([]);
   });
 
   it("verifies its callers' tokens by the public key alone, which the tiers that sign them hold the private half of", async () => {
@@ -403,7 +412,9 @@ describe("files", () => {
     const { loadConfig } = await import("../config");
     const { CLUSTER_PRIVATE_RANGES } = await import("../platform/ci-runners");
     const pol = await resolve(find(NETPOL, "files-egress").inputs.spec);
-    expect(pol.podSelector).toEqual({ matchLabels: { "app.kubernetes.io/name": "files" } });
+    expect(pol.podSelector).toEqual({
+      matchExpressions: [{ key: "app.kubernetes.io/name", operator: "In", values: ["files", "files-bulk"] }],
+    });
     expect(pol.policyTypes).toEqual(["Egress"]);
     expect(pol.egress).toHaveLength(filesEgress(loadConfig()).length);
     const blocks = pol.egress.flatMap((rule: { to: Array<{ ipBlock?: { cidr: string; except: string[] } }> }) => rule.to).filter((peer: { ipBlock?: unknown }) => peer.ipBlock);

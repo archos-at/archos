@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { capturePosthog, capturePosthogException } from '@/lib/analytics/posthog'
 import { unwrapModelSource } from '../lib/model-source'
 import { downloadWithProgress } from '../lib/viewer-camera'
-import { readViewerTheme } from '../lib/viewer-scene'
+import { readViewerTheme, viewerOverlayTheme } from '../lib/viewer-scene'
 import { runExclusive } from '../lib/geometry-queue'
 import { noteGeometryEvent } from '../lib/render-frame'
 import { classifyLoadFailure, GpuInitError, ModelDownloadError } from '../lib/load-failure'
@@ -28,6 +28,7 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
     sourceUrl,
     streamingRef,
     themeRef,
+    overlayBaseRef,
   } = viewer
   useEffect(() => {
     let cancelled = false
@@ -77,7 +78,7 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
         report({ phase: 'parsing', percent: null, meshCount: 0 })
         const meshCount = await runExclusive(controller.signal, async () => {
           enter('building')
-          const [{ GeometryProcessor }, { Renderer }] = await Promise.all([
+          const [{ GeometryProcessor }, { Renderer, DEFAULT_OVERLAY_THEME }] = await Promise.all([
             import('@ifc-lite/geometry'),
             import('@ifc-lite/renderer'),
           ])
@@ -97,6 +98,8 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
             return null
           }
 
+          overlayBaseRef.current = DEFAULT_OVERLAY_THEME
+          renderer.setOverlayTheme(viewerOverlayTheme(DEFAULT_OVERLAY_THEME, themeRef.current))
           renderer.getScene().setLodBuildsEnabled(true)
           try {
             await renderer.enableQuantizedBatches()

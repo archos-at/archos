@@ -105,7 +105,7 @@ def find_spans(text: str, rules: ScreeningRules) -> list[Span]:
     reading = _read(text)
     spans = list(_term_spans(reading.text, rules))
     for name in rules.detectors:
-        spans.extend(_DETECTOR_SPANS[name](reading.text, reading.soft))
+        spans.extend(_DETECTOR_SPANS[name](reading))
     original = [_in_original(span, reading) for span in _outside_ibans(spans)]
     return [span for span in original if not _overlaps_any(span, protected)]
 

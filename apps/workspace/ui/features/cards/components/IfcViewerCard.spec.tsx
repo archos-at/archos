@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { readModelView } from '@/features/bim/lib/model-view-handoff'
+import { openFilePeek } from '@/features/documents/lib/open-file-peek'
 import { IfcViewerCard } from './IfcViewerCard'
+
+vi.mock('@/features/documents/lib/open-file-peek', () => ({ openFilePeek: vi.fn() }))
 
 vi.mock('@/features/bim/components/ifc-model-viewer', () => ({
   IfcModelViewer: ({ onRetry }: { onRetry?: () => void }) => (
@@ -231,5 +235,16 @@ describe('IfcViewerCard — what it says about the answer it illustrates', () =>
     expect(href).toContain('model=haus-a.ifc')
     expect(href).toContain('storey=EG')
     expect(href).toContain('xray=1')
+  })
+
+  it('opens the model beside the chat, at the view the card shows', async () => {
+    stubFetch({ models: MODELS, query: ELEMENTS, source: { url: 'https://example.test/m.ifc' } })
+    card({ storey: 'EG' })
+    fireEvent.click(await screen.findByRole('link', { name: /open model/i }))
+
+    expect(vi.mocked(openFilePeek)).toHaveBeenCalledWith(
+      expect.objectContaining({ file: expect.objectContaining({ id: 'doc-1', filename: 'haus-a.ifc' }), source: 'project' })
+    )
+    expect(readModelView('doc-1')).toMatchObject({ storey: 'EG' })
   })
 })

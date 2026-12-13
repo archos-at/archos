@@ -37,6 +37,7 @@ The one live backlog is the
 | [`qdrant-gates-2026-10.md`](qdrant-gates-2026-10.md) | The Qdrant migration gates, measured once before the flip |
 | [`chat-scope-and-sharing-2026-11.md`](chat-scope-and-sharing-2026-11.md) | What a chat reads and who reads the chat: retrieval scope, memory, sharing, and what is flaky; the evidence behind ADR-0193 |
 | [`shared-ai-context-elsewhere-2026-11.md`](shared-ai-context-elsewhere-2026-11.md) | How eight AI products handle personal and shared context when several people use the assistant, and four ideas not yet decided |
+| [`drawing-reading-fidelity-2026-12.md`](drawing-reading-fidelity-2026-12.md) | How well the file service reads drawings, scans and photos: picture facts per page kind for luna and terra, and the pages its gate never reads |
 
 ## Frozen run logs
 

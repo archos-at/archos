@@ -15,6 +15,8 @@ function describeFileError(error: FileValidationError, t: Translator): string {
       return t('errors.validation.invalidType', error.params)
     case 'FILE_TOO_LARGE':
       return t('errors.validation.fileTooLarge', error.params)
+    case 'FILE_EMPTY':
+      return t('errors.validation.fileEmpty', error.params)
   }
 }
 

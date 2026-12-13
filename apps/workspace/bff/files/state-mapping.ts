@@ -1,8 +1,9 @@
 import type { Document, DocumentScreeningOutcome } from '../db/schema/documents'
 import type { DocumentStatus } from '../documents/document-status'
+import { readingFailureFactsOf } from '../documents/reading-failure'
 import type { IngestFailureCategory } from '../documents/retry-policy'
 import type { StoredQuarantineVerdict } from '../upload-screening/quarantine'
-import type { FilesDocument, FilesFailure, FilesVerdict } from '../files-contract/types.generated'
+import type { FilesDocument, FilesVerdict } from '../files-contract/types.generated'
 
 export const DECLARED_FILE_KEY = 'filesFile'
 export const DECLARED_ROUND_KEY = 'filesRound'
@@ -29,16 +30,6 @@ export interface FilesStateChange {
 }
 
 const NO_FAILURE: FailureFacts = { category: null, retryable: null }
-
-const CATEGORY_OF: Record<FilesFailure, IngestFailureCategory> = {
-  encrypted: 'deterministic',
-  unreadable: 'deterministic',
-  unsupported: 'deterministic',
-  bytes_missing: 'transient',
-  refused: 'configuration',
-  crashed: 'transient',
-  gave_up: 'transient',
-}
 
 export function metadataOf(row: Pick<Document, 'metadata'>): Record<string, unknown> {
   const metadata = row.metadata
@@ -119,7 +110,7 @@ export function changeOf(row: Document, pushed: FilesDocument): FilesStateChange
         status: 'failed',
         errorMessage: pushed.reason,
         quarantine: null,
-        failure: { category: CATEGORY_OF[pushed.reason], retryable: pushed.read_again },
+        failure: { category: readingFailureFactsOf(pushed.reason).category, retryable: pushed.read_again },
         metadata,
       }
     case 'searchable':

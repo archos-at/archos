@@ -1,6 +1,4 @@
-use crate::outside::provider::{
-    AskError, Call, DEFAULT_BASE_URL, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Failed, Provider, Routing, Secret, Sent, Step, Watch, fingerprint,
-};
+use crate::outside::provider::{AskError, Call, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Failed, Provider, Routing, Secret, Sent, Step, Watch, fingerprint};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use futures::{StreamExt, TryStreamExt, stream};
@@ -8,24 +6,25 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::time::Duration;
 
-pub const DEFAULT_MODEL: &str = "openai/text-embedding-3-large";
+pub(crate) const DEFAULT_MODEL: &str = "openai/text-embedding-3-large";
 const DEFAULT_BATCH: usize = 64;
 const DEFAULT_AT_ONCE: usize = 4;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone)]
-pub struct Embedding {
-    pub endpoint: Endpoint,
-    pub batch: usize,
-    pub at_once: usize,
+pub(crate) struct Embedding {
+    pub(crate) endpoint: Endpoint,
+    pub(crate) batch: usize,
+    pub(crate) at_once: usize,
 }
 
 impl Embedding {
-    pub fn openrouter(key: String) -> Self {
-        Self::at(DEFAULT_BASE_URL, DEFAULT_MODEL, key)
+    #[cfg(test)]
+    pub(crate) fn openrouter(key: String) -> Self {
+        Self::at(crate::outside::provider::DEFAULT_BASE_URL, DEFAULT_MODEL, key)
     }
 
-    pub fn at(base_url: &str, model: &str, key: String) -> Self {
+    pub(crate) fn at(base_url: &str, model: &str, key: String) -> Self {
         let endpoint = Endpoint {
             url: format!("{}/embeddings", base_url.trim_end_matches('/')),
             model: model.to_owned(),
@@ -40,33 +39,33 @@ impl Embedding {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Embedded {
-    pub vectors: Vec<Vec<f32>>,
-    pub calls: Vec<Call>,
+pub(crate) struct Embedded {
+    pub(crate) vectors: Vec<Vec<f32>>,
+    pub(crate) calls: Vec<Call>,
 }
 
 impl Embedded {
-    pub fn tokens(&self) -> u64 {
+    pub(crate) fn tokens(&self) -> u64 {
         self.calls.iter().map(|call| call.input_tokens).sum()
     }
 
-    pub fn cost_usd(&self) -> f64 {
+    pub(crate) fn cost_usd(&self) -> f64 {
         self.calls.iter().filter_map(|call| call.cost_usd).sum()
     }
 }
 
 #[derive(Debug, Clone)]
-pub struct Embedder {
+pub(crate) struct Embedder {
     provider: Provider,
     embedding: Embedding,
 }
 
 impl Embedder {
-    pub fn new(provider: Provider, embedding: Embedding) -> Self {
+    pub(crate) fn new(provider: Provider, embedding: Embedding) -> Self {
         Self { provider, embedding }
     }
 
-    pub async fn embed(&self, texts: &[String]) -> Result<Embedded, AskError> {
+    pub(crate) async fn embed(&self, texts: &[String]) -> Result<Embedded, AskError> {
         let batches: Vec<_> = texts.chunks(self.embedding.batch.max(1)).map(|batch| self.embed_batch(batch)).collect();
         let answered: Vec<(Vec<Vec<f32>>, Call)> = stream::iter(batches).buffered(self.embedding.at_once.max(1)).try_collect().await?;
         let (vectors, calls): (Vec<_>, Vec<_>) = answered.into_iter().unzip();
@@ -116,7 +115,7 @@ fn vectors_of(reply: Value, endpoint: &Endpoint, wanted: usize) -> Result<(Vec<V
     Ok((vectors, call))
 }
 
-pub fn request_body(endpoint: &Endpoint, texts: &[String]) -> Value {
+pub(crate) fn request_body(endpoint: &Endpoint, texts: &[String]) -> Value {
     let mut body = json!({ "input": texts, "model": endpoint.model, "encoding_format": "base64", "input_type": "passage", "truncate": "NONE" });
     endpoint.routed(&mut body);
     body

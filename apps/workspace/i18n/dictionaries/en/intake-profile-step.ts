@@ -96,6 +96,10 @@ export const intakeProfileStep = {
       empty: 'The records name no binding law for this site yet.',
     },
     basis: 'From the site and the platform’s reviewed records, as {productName} reads them in the chat.',
+    asOf: {
+      filed_on: 'As of {date} · from the filing date; the law in force that day applies',
+      today: 'As of today, {date} · no filing date known',
+    },
     disclaimer: 'Not legal advice.',
     ask: 'Ask {productName}',
     askQuestion: 'What does {name} require for this project?',

@@ -106,6 +106,7 @@ def page(
             "transcript": transcript,
             "depiction": {"words": depicted, "regions": []} if depicted else None,
             "look": {"kind": kind, "needs_looking": 0.0, "settled_by": "rule", "reading": reading} if kind else None,
+            "versions": {"look": 0, "transcript": 0, "depiction": 0},
         }
     served = {"number": number, "width": 595.0, "height": 842.0, "text": text, "read": read}
     return files_contract.PageText.model_validate(served).model_dump(mode="json")

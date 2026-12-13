@@ -7,28 +7,28 @@ use reqwest::Url;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub const LONGEST_SECONDS: u32 = 604_800;
+pub(crate) const LONGEST_SECONDS: u32 = 604_800;
 const LONGEST_NAME: usize = 255;
 const NAMELESS: &str = "download";
 const SHOWN_INLINE: [&str; 9] =
     ["application/pdf", "image/png", "image/jpeg", "image/jpg", "image/gif", "image/webp", "image/svg+xml", "image/bmp", "image/tiff"];
 
 #[derive(Debug, Clone)]
-pub struct Signer {
+pub(crate) struct Signer {
     reached_by_browsers: Arc<AmazonS3>,
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Served<'a> {
-    pub key: &'a str,
-    pub name: &'a str,
-    pub inline: bool,
-    pub media: &'a str,
-    pub seconds: u32,
+pub(crate) struct Served<'a> {
+    pub(crate) key: &'a str,
+    pub(crate) name: &'a str,
+    pub(crate) inline: bool,
+    pub(crate) media: &'a str,
+    pub(crate) seconds: u32,
 }
 
 impl Signer {
-    pub fn new(bucket: &Bucket, reached_at: &Url) -> Result<Self, StoreError> {
+    pub(crate) fn new(bucket: &Bucket, reached_at: &Url) -> Result<Self, StoreError> {
         let reached_by_browsers = AmazonS3Builder::new()
             .with_endpoint(reached_at.as_str().trim_end_matches('/'))
             .with_bucket_name(&bucket.name)
@@ -40,7 +40,7 @@ impl Signer {
         Ok(Self { reached_by_browsers: Arc::new(reached_by_browsers) })
     }
 
-    pub async fn link(&self, served: Served<'_>) -> Result<Url, StoreError> {
+    pub(crate) async fn link(&self, served: Served<'_>) -> Result<Url, StoreError> {
         let answered = SignedUrlOptions::default().with_query([
             ("response-content-disposition", disposition(served.inline && shown_inline(served.media), served.name)),
             ("response-content-type", served.media.to_owned()),
@@ -67,7 +67,7 @@ fn shown_inline(media: &str) -> bool {
     SHOWN_INLINE.contains(&plain.as_str())
 }
 
-pub fn disposition(inline: bool, name: &str) -> String {
+pub(crate) fn disposition(inline: bool, name: &str) -> String {
     let plain: String = name.chars().filter(|character| !matches!(character, '\r' | '\n' | '"')).collect();
     let plain: String = plain.trim().chars().take(LONGEST_NAME).collect();
     let plain = if plain.is_empty() { NAMELESS } else { plain.as_str() };

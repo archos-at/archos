@@ -39,10 +39,10 @@ const OFFICE: [(&str, &str); 14] = [
 const DRAWING: [&str; 4] = ["image/vnd.dxf", "image/x-dxf", "application/dxf", "application/x-dxf"];
 const PICTURE: [&str; 4] = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
 const PICTURE_EXTENSIONS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
-pub const PDF: &str = "application/pdf";
+pub(crate) const PDF: &str = "application/pdf";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
+pub(crate) enum Kind {
     Pdf,
     Office(&'static str),
     Drawing,
@@ -51,7 +51,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub fn of(media: &str, name: Option<&str>) -> Self {
+    pub(crate) fn of(media: &str, name: Option<&str>) -> Self {
         let media = media.split(';').next().unwrap_or_default().trim().to_ascii_lowercase();
         let extension = name.and_then(|name| name.trim().rsplit_once('.')).map(|(_, extension)| extension.to_ascii_lowercase());
         let extension = extension.as_deref();
@@ -68,10 +68,10 @@ impl Kind {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Original<'a> {
-    pub id: FileId,
-    pub key: &'a str,
-    pub media: &'a str,
+pub(crate) struct Original<'a> {
+    pub(crate) id: FileId,
+    pub(crate) key: &'a str,
+    pub(crate) media: &'a str,
 }
 
 impl<'a> From<&'a File> for Original<'a> {
@@ -81,7 +81,7 @@ impl<'a> From<&'a File> for Original<'a> {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum FormError {
+pub(crate) enum FormError {
     #[error("this file has no PDF form")]
     NoSuchForm,
     #[error("no converter for this kind of file is configured ({0} is not set)")]
@@ -97,7 +97,7 @@ pub enum FormError {
 }
 
 impl FormError {
-    pub fn retold(&self) -> Self {
+    pub(crate) fn retold(&self) -> Self {
         match self {
             Self::NoSuchForm => Self::NoSuchForm,
             Self::NoConverter(setting) => Self::NoConverter(setting),
@@ -116,15 +116,15 @@ impl From<Arc<FormError>> for FormError {
 }
 
 #[derive(Debug, Clone)]
-pub struct Converters {
-    pub office: Option<Url>,
-    pub drawing: Option<Url>,
-    pub token: Secret,
-    pub at_once: usize,
+pub(crate) struct Converters {
+    pub(crate) office: Option<Url>,
+    pub(crate) drawing: Option<Url>,
+    pub(crate) token: Secret,
+    pub(crate) at_once: usize,
 }
 
 #[derive(Clone)]
-pub struct Forms {
+pub(crate) struct Forms {
     http: Client,
     converters: Converters,
     converting: Arc<Semaphore>,
@@ -138,18 +138,18 @@ impl fmt::Debug for Forms {
     }
 }
 
-pub fn pdf_key(original: &str) -> String {
+pub(crate) fn pdf_key(original: &str) -> String {
     format!("{original}.pdf")
 }
 
 impl Forms {
-    pub fn new(converters: Converters) -> Result<Self, reqwest::Error> {
+    pub(crate) fn new(converters: Converters) -> Result<Self, reqwest::Error> {
         let converting = Arc::new(Semaphore::new(converters.at_once));
         let failed = Cache::builder().max_capacity(MOST_REMEMBERED).time_to_live(FAILURE_REMEMBERED).build();
         Ok(Self { http: Client::builder().timeout(CONVERTED_WITHIN).build()?, converters, converting, making: Cache::new(MOST_REMEMBERED), failed })
     }
 
-    pub async fn kind(&self, db: &Db, original: Original<'_>) -> Result<Kind, FormError> {
+    pub(crate) async fn kind(&self, db: &Db, original: Original<'_>) -> Result<Kind, FormError> {
         let named = Kind::of(original.media, None);
         if named != Kind::Other || !UNTYPED.contains(&original.media.trim()) {
             return Ok(named);
@@ -157,12 +157,12 @@ impl Forms {
         Ok(Kind::of(original.media, db.name_of(original.id).await?.as_deref()))
     }
 
-    pub async fn pdf(&self, db: &Db, store: &Store, original: Original<'_>) -> Result<Held, FormError> {
+    pub(crate) async fn pdf(&self, db: &Db, store: &Store, original: Original<'_>) -> Result<Held, FormError> {
         let key = self.pdf_at(db, store, original).await?;
         Ok(store.held(&key).await?)
     }
 
-    pub async fn pdf_at(&self, db: &Db, store: &Store, original: Original<'_>) -> Result<String, FormError> {
+    pub(crate) async fn pdf_at(&self, db: &Db, store: &Store, original: Original<'_>) -> Result<String, FormError> {
         match self.kind(db, original).await? {
             Kind::Pdf => Ok(original.key.to_owned()),
             kind @ (Kind::Office(_) | Kind::Drawing) => self.made(db, store, original, kind).await,
@@ -170,7 +170,7 @@ impl Forms {
         }
     }
 
-    pub async fn loose<E: From<FormError>>(&self, name: &str, media: &str, body: impl Future<Output = Result<Bytes, E>>) -> Result<Bytes, E> {
+    pub(crate) async fn loose<E: From<FormError>>(&self, name: &str, media: &str, body: impl Future<Output = Result<Bytes, E>>) -> Result<Bytes, E> {
         match Kind::of(media, Some(name)) {
             Kind::Pdf => {
                 let bytes = body.await?;

@@ -1,4 +1,5 @@
 use crate::api::{CallerKeys, Callers};
+use crate::domain::Claims;
 use crate::observe::Sink;
 use crate::outside::embedding::{DEFAULT_MODEL, Embedding};
 use crate::outside::index::Servers;
@@ -10,6 +11,7 @@ use crate::storage::store::{Bucket, DEFAULT_TENANT_PREFIX, TenantBuckets};
 use reqwest::Url;
 use std::net::SocketAddr;
 use std::time::Duration;
+use strum::VariantNames;
 
 const DEFAULT_LISTEN: &str = "0.0.0.0:8700";
 const DEFAULT_REGION: &str = "us-east-1";
@@ -21,48 +23,49 @@ const DEFAULT_LEASE_SECONDS: u64 = 30;
 const DEFAULT_READ_DEADLINE_SECONDS: u64 = 3600;
 
 #[derive(Debug, Clone)]
-pub struct Config {
-    pub listen: SocketAddr,
-    pub database_url: Secret,
-    pub callback_token: Secret,
-    pub callers: Callers,
-    pub bucket: Bucket,
-    pub tenant_buckets: TenantBuckets,
-    pub at_once: usize,
-    pub db_connections: u32,
-    pub converting_at_once: usize,
-    pub pages_at_once: usize,
-    pub max_bytes: u64,
-    pub lease: Duration,
-    pub read_deadline: Duration,
-    pub patience: Patience,
-    pub index: Servers,
-    pub embedding: Embedding,
-    pub models: Models,
-    pub calls_at_once: AtOnce,
-    pub tracing: Option<Sink>,
-    pub changes_to: Option<Url>,
-    pub agent_changes_to: Option<Url>,
-    pub public_endpoint: Url,
-    pub web_app: Option<Url>,
-    pub office_converter: Option<Url>,
-    pub drawing_converter: Option<Url>,
-    pub office_reach: Reach,
-    pub migrates_at_start: bool,
+pub(crate) struct Config {
+    pub(crate) listen: SocketAddr,
+    pub(crate) database_url: Secret,
+    pub(crate) callback_token: Secret,
+    pub(crate) callers: Callers,
+    pub(crate) bucket: Bucket,
+    pub(crate) tenant_buckets: TenantBuckets,
+    pub(crate) at_once: usize,
+    pub(crate) db_connections: u32,
+    pub(crate) converting_at_once: usize,
+    pub(crate) pages_at_once: usize,
+    pub(crate) max_bytes: u64,
+    pub(crate) lease: Duration,
+    pub(crate) read_deadline: Duration,
+    pub(crate) patience: Patience,
+    pub(crate) index: Servers,
+    pub(crate) embedding: Embedding,
+    pub(crate) models: Models,
+    pub(crate) calls_at_once: AtOnce,
+    pub(crate) tracing: Option<Sink>,
+    pub(crate) changes_to: Option<Url>,
+    pub(crate) agent_changes_to: Option<Url>,
+    pub(crate) public_endpoint: Url,
+    pub(crate) web_app: Option<Url>,
+    pub(crate) office_converter: Option<Url>,
+    pub(crate) drawing_converter: Option<Url>,
+    pub(crate) office_reach: Reach,
+    pub(crate) migrates_at_start: bool,
+    pub(crate) claims: Claims,
 }
 
 #[derive(Debug, Clone)]
-pub struct Migration {
-    pub database_url: Secret,
-    pub runtime_role: Option<String>,
+pub(crate) struct Migration {
+    pub(crate) database_url: Secret,
+    pub(crate) runtime_role: Option<String>,
 }
 
 impl Migration {
-    pub fn from_env() -> Result<Self, ConfigError> {
+    pub(crate) fn from_env() -> Result<Self, ConfigError> {
         Self::from(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
     }
 
-    pub fn from(setting: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+    pub(crate) fn from(setting: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let database_url = setting("FILES_DATABASE_URL").ok_or_else(|| ConfigError(vec!["FILES_DATABASE_URL is not set".to_owned()]))?;
         Ok(Self { database_url: Secret::from(database_url), runtime_role: setting("FILES_RUNTIME_ROLE") })
     }
@@ -70,14 +73,14 @@ impl Migration {
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 #[error("configuration is incomplete or wrong: {}", .0.join(", "))]
-pub struct ConfigError(Vec<String>);
+pub(crate) struct ConfigError(Vec<String>);
 
 impl Config {
-    pub fn from_env() -> Result<Self, ConfigError> {
+    pub(crate) fn from_env() -> Result<Self, ConfigError> {
         Self::from(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
     }
 
-    pub fn from(setting: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+    pub(crate) fn from(setting: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let mut wrong = Vec::new();
         let mut needed = |name: &str| {
             setting(name).unwrap_or_else(|| {
@@ -224,6 +227,13 @@ impl Config {
                 true
             }
         };
+        let claims = match setting("FILES_CLAIMS") {
+            None => Claims::default(),
+            Some(said) => said.parse().unwrap_or_else(|_| {
+                wrong.push(format!("FILES_CLAIMS is none of {}: {said}", Claims::VARIANTS.join(", ")));
+                Claims::default()
+            }),
+        };
         if web == agent || web == callback_token || agent == callback_token {
             wrong.push("FILES_WEB_TOKEN, FILES_AGENT_TOKEN and FILES_CALLBACK_TOKEN must differ: the service tells its callers apart by them".to_owned());
         }
@@ -281,6 +291,7 @@ impl Config {
                 drawing_converter,
                 office_reach,
                 migrates_at_start,
+                claims,
             }),
             _ => Err(ConfigError(wrong)),
         }
@@ -293,23 +304,23 @@ fn address(name: &str, value: Option<String>, wrong: &mut Vec<String>) -> Option
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Patience(f64);
+pub(crate) struct Patience(f64);
 
 impl Patience {
-    pub const FULL: Self = Self(1.0);
+    pub(crate) const FULL: Self = Self(1.0);
 
     #[must_use]
-    pub fn share(of_full: f64) -> Option<Self> {
+    pub(crate) fn share(of_full: f64) -> Option<Self> {
         (of_full.is_finite() && of_full > 0.0 && of_full <= 1.0).then_some(Self(of_full))
     }
 
     #[must_use]
-    pub fn waited(self, full: Duration) -> Duration {
+    pub(crate) fn waited(self, full: Duration) -> Duration {
         full.mul_f64(self.0)
     }
 
     #[must_use]
-    pub fn seconds(self, full: f64) -> f64 {
+    pub(crate) fn seconds(self, full: f64) -> f64 {
         full * self.0
     }
 }
@@ -368,6 +379,16 @@ mod tests {
         assert!(!settled(&[("FILES_MIGRATES_AT_START", "false")])?.migrates_at_start);
         let refused = settled(&[("FILES_MIGRATES_AT_START", "no")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
         assert!(refused.contains("FILES_MIGRATES_AT_START is neither true nor false: no"), "{refused}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_replica_claims_every_read_unless_it_is_told_to_claim_only_the_interactive_or_only_the_bulk_ones() -> Result<(), ConfigError> {
+        assert_eq!(settled(&[])?.claims, Claims::All);
+        assert_eq!(settled(&[("FILES_CLAIMS", "interactive")])?.claims, Claims::Interactive);
+        assert_eq!(settled(&[("FILES_CLAIMS", "bulk")])?.claims, Claims::Bulk);
+        let refused = settled(&[("FILES_CLAIMS", "uploads")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
+        assert!(refused.contains("FILES_CLAIMS is none of all, interactive, bulk: uploads"), "{refused}");
         Ok(())
     }
 

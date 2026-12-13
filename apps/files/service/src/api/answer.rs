@@ -13,6 +13,7 @@ use utoipa::openapi::{Ref, RefOr};
 use utoipa::{IntoResponses, PartialSchema, ToSchema};
 
 pub(crate) const JSON: &str = "application/json";
+#[cfg(test)]
 pub(crate) const OCTETS: &str = "application/octet-stream";
 const ANY_MEDIA: &str = "*/*";
 

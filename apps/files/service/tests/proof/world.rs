@@ -13,7 +13,7 @@ use qdrant_client::Qdrant;
 use qdrant_client::qdrant::{PayloadIncludeSelector, ScrollPointsBuilder};
 use reqwest::{Client, Method, RequestBuilder, Response, StatusCode};
 use serde_json::{Value, json};
-use service::outside::index::Collection;
+use service::Collection;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::collections::{BTreeMap, BTreeSet, HashMap};

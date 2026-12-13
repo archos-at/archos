@@ -2,7 +2,7 @@
  * @vitest-environment node
  *
  * Both upload doors admit a file through the same gates, in the same order,
- * before a byte is stored (ADR-0086): name screen, type, size, quota.
+ * before a byte is stored (ADR-0086): name screen, type, emptiness, size, quota.
  *
  * The doors are driven for real; only the gates (recording each call), what a
  * door checks before admission, and the first step after it are mocked. That
@@ -53,7 +53,7 @@ vi.mock('@/lib/authz/folder-access', async (importOriginal) => ({
 vi.mock('@/lib/conversations/service', () => ({ createConversation: vi.fn(), assertConversationAcceptsUploads: vi.fn() }))
 vi.mock('./version-effects', () => ({ runEffects: vi.fn() }))
 
-import { BadRequestError, FileTooLargeError, InsufficientStorageError } from '@/lib/api/errors'
+import { BadRequestError, EmptyFileError, FileTooLargeError, InsufficientStorageError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ScreenedUploadError } from '@/lib/upload-screening/service'
 import { uploadSessionDocument } from '@/lib/session-documents/service'
@@ -63,17 +63,17 @@ import { admitFileBeforeReading } from './upload-admission'
 const SESSION = { userId: 'user-1', organizationId: 'org-1', email: 'a@b.example' } as AuthorizedSession
 const ALL_GATES = ['name', 'type', 'size', 'quota']
 
-const file = () => new File([new Uint8Array([1, 2, 3])], 'plan.pdf', { type: 'application/pdf' })
+const file = (bytes: number[] = [1, 2, 3]) => new File([new Uint8Array(bytes)], 'plan.pdf', { type: 'application/pdf' })
 const request = () => new Request('https://grid.example/api/documents/upload', { method: 'POST' })
 
 class PastAdmission extends Error {}
 
 const DOORS = {
-  'the project shelf': () =>
-    uploadToShelf(SESSION, { kind: 'project', projectId: 'proj-1' }, { file: file(), folderId: null, onConflict: 'refuse' }, request()),
-  'the Archiv': () => uploadToShelf(SESSION, { kind: 'office_shelf' }, { file: file(), folderId: null, onConflict: 'refuse' }, request()),
-  'a chat attachment': () =>
-    uploadSessionDocument(SESSION, { conversationId: 'conv-1', file: file() }, request()),
+  'the project shelf': (upload = file()) =>
+    uploadToShelf(SESSION, { kind: 'project', projectId: 'proj-1' }, { file: upload, folderId: null, onConflict: 'refuse' }, request()),
+  'the Archiv': (upload = file()) => uploadToShelf(SESSION, { kind: 'office_shelf' }, { file: upload, folderId: null, onConflict: 'refuse' }, request()),
+  'a chat attachment': (upload = file()) =>
+    uploadSessionDocument(SESSION, { conversationId: 'conv-1', file: upload }, request()),
 }
 
 const REFUSALS = [
@@ -128,6 +128,28 @@ describe.each(Object.entries(DOORS))('%s', (_door, upload) => {
     expect(acceptedUploadBatchId).not.toHaveBeenCalled()
     expect(files.upload).not.toHaveBeenCalled()
   })
+
+  it('refuses an empty file as empty after its type, before its size and quota, and stores nothing', async () => {
+    const refused = upload(file([]))
+
+    await expect(refused).rejects.toBeInstanceOf(EmptyFileError)
+    await expect(refused).rejects.toMatchObject({ status: 422, code: 'FILE_EMPTY', details: { filename: 'plan.pdf' } })
+    expect(calls).toEqual(['name', 'type'])
+    expect(acceptedUploadBatchId).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('a copy of a stored file', () => {
+  it('is not refused as empty: no bytes arrive, and a copy names the size its document recorded, 0 when it recorded none', async () => {
+    const stored = { name: 'plan.pdf', type: 'application/pdf', size: 0, fileId: 'file-1' }
+
+    await expect(
+      uploadToShelf(SESSION, { kind: 'project', projectId: 'proj-1' }, { file: stored, folderId: null, onConflict: 'refuse' }, request()),
+    ).rejects.toBeInstanceOf(PastAdmission)
+
+    expect(calls).toEqual([...ALL_GATES, 'admitted'])
+  })
 })
 
 describe('the name screen reads the destination', () => {
@@ -156,5 +178,11 @@ describe('admitFileBeforeReading', () => {
     await admitFileBeforeReading(SESSION, { filename: 'plan.pdf', size: 3 })
 
     expect(calls).toEqual(['type', 'size'])
+  })
+
+  it('refuses an attachment its mail holds empty, after its type and before its size', async () => {
+    await expect(admitFileBeforeReading(SESSION, { filename: 'plan.pdf', size: 0 })).rejects.toBeInstanceOf(EmptyFileError)
+
+    expect(calls).toEqual(['type'])
   })
 })

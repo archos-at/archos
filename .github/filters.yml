@@ -90,7 +90,6 @@ backend:
   - 'apps/workspace/bff/cross-project/project-facts-mirror.ts'
   - 'apps/workspace/bff/db/schema/budgets.ts'
   - 'apps/workspace/bff/diagrams/__fixtures__/sketch-fences.json'
-  - 'apps/workspace/bff/document-check/check.ts'
   - 'apps/workspace/bff/documents/retry-policy.ts'
   - 'apps/workspace/bff/documents/semantic-search.ts'
   - 'apps/workspace/bff/documents/tag-vocabulary.ts'

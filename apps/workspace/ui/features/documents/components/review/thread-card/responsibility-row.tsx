@@ -1,7 +1,8 @@
 'use client'
 
-import { useRef, type JSX } from 'react'
-import { CalendarClock, UserRound } from 'lucide-react'
+import type { JSX } from 'react'
+import { CalendarClock, UserRoundPlus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { formatShortDay, localCalendarDay } from '@/lib/format'
@@ -9,8 +10,7 @@ import { AssignPopover } from '../../assign-popover'
 import type { FileAssignee } from '../../../file-types'
 import { MetaChip } from './meta-chip'
 
-const day = (value: string, locale: string) => formatShortDay(value, locale)
-
+/** What can be done about who holds it: pass it on, or take it from them. The holder is named once, in the line under the number. */
 export function ResponsibilityRow({
   documentId,
   assigneeUserId,
@@ -36,12 +36,12 @@ export function ResponsibilityRow({
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
-  const dateRef = useRef<HTMLInputElement | null>(null)
+  const handsOn = canPickAssignee && editable
+  if (!handsOn && !dueOn) return null
   const overdue = !closed && dueOn !== null && dueOn < localCalendarDay()
-  if (!editable && !assigneeName && !dueOn) return null
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {canPickAssignee && editable ? (
+    <div className="flex flex-wrap items-center gap-2">
+      {handsOn && (
         <AssignPopover
           documentId={documentId}
           assignees={assigneeUserId ? [{ userId: assigneeUserId, name: assigneeName, email: null, profilePictureUrl: null }] : []}
@@ -49,57 +49,29 @@ export function ResponsibilityRow({
           access="write"
           self={self}
           onPick={onAssignee}
+          onClear={assigneeUserId ? () => onAssignee(null) : undefined}
           onChanged={() => undefined}
           trigger={
-            <MetaChip
-              icon={UserRound}
-              data-testid="thread-assignee"
-              set={Boolean(assigneeName)}
-              onClear={assigneeName ? () => onAssignee(null) : undefined}
-              clearLabel={t('review.unassign')}
-            >
-              {assigneeName ?? t('review.assign')}
-            </MetaChip>
+            <Button type="button" variant="secondary" size="sm" data-testid="thread-hand-on" data-attr="assign-open">
+              <UserRoundPlus className="size-3.5" aria-hidden />
+              {t('review.handOn')}
+            </Button>
           }
         />
-      ) : (
-        assigneeName && (
-          <MetaChip
-            icon={UserRound}
-            disabled={!editable}
-            set
-            onClear={editable ? () => onAssignee(null) : undefined}
-            clearLabel={t('review.unassign')}
-          >
-            {assigneeName}
-          </MetaChip>
-        )
       )}
-      <span className="relative inline-flex">
+      {dueOn && (
         <MetaChip
           icon={CalendarClock}
           data-testid="thread-due"
-          set={dueOn !== null}
+          set
           tone={overdue ? 'urgent' : undefined}
-          disabled={!editable}
-          onClick={() => dateRef.current?.showPicker?.()}
-          onClear={editable && dueOn ? () => onDueOn(null) : undefined}
+          disabled
+          onClear={editable ? () => onDueOn(null) : undefined}
           clearLabel={t('review.clearDue')}
         >
-          {dueOn ? `${t('review.due')} ${day(dueOn, locale)}${overdue ? ` · ${t('review.overdue')}` : ''}` : t('review.setDue')}
+          {`${t('review.due')} ${formatShortDay(dueOn, locale)}${overdue ? ` · ${t('review.overdue')}` : ''}`}
         </MetaChip>
-        {editable && (
-          <input
-            ref={dateRef}
-            type="date"
-            aria-label={t('review.due')}
-            value={dueOn ?? ''}
-            onChange={(event) => onDueOn(event.target.value || null)}
-            className="pointer-events-none absolute inset-0 opacity-0"
-            tabIndex={-1}
-          />
-        )}
-      </span>
+      )}
     </div>
   )
 }

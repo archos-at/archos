@@ -333,6 +333,36 @@ describe.skipIf(!url)('drawing calibrations against live Postgres', () => {
     expect((await list({ page })).map((row) => row.id)).toEqual([standing.id])
   })
 
+  it('hands the rooms the active scales of the pages asked for and the whole-document one, nothing for no page', async () => {
+    const documentId = await document('OG_Grundriss.pdf')
+    const versionId = await version(documentId, 1, 'published')
+    const on = { documentId, versionId }
+    const superseded = await set({ ...on, page: 1 })
+    const pageOne = await set({ ...on, page: 1, lengthM: 6 })
+    const pageTwo = await set({ ...on, page: 2 })
+    await set({ ...on, page: 3 })
+    const whole = await set({
+      ...on,
+      page: 1,
+      scope: 'document',
+      region: { x: 0, y: 0, w: 1, h: 1 },
+      from: { x: 0.1, y: 0.1 },
+      to: { x: 0.9, y: 0.1 },
+      pageSize: { widthPt: 1190.55, heightPt: 841.89 },
+    })
+    const filter = { organizationId: ORG, ...on }
+
+    const active = await repo.listActiveCalibrationsOfPages(filter, [1, 2], readers.memberReader(USER))
+    expect(active.map((row) => row.id)).toEqual([pageOne.id, pageTwo.id, whole.id])
+    expect(active.map((row) => row.id)).not.toContain(superseded.id)
+    expect(await repo.listActiveCalibrationsOfPages(filter, [], readers.memberReader(USER))).toEqual([])
+
+    await set({ documentId: ids.held, versionId: ids.heldVersion, page: 7 })
+    const held = { organizationId: ORG, documentId: ids.held, versionId: ids.heldVersion }
+    expect(await repo.listActiveCalibrationsOfPages(held, [7], readers.memberReader(USER))).toEqual([])
+    expect(await repo.listActiveCalibrationsOfPages(held, [7], readers.memberReader(UPLOADER))).toHaveLength(1)
+  })
+
   it('pages the list, oldest first, one row past the limit telling of a next page', async () => {
     const page = 10
     const regions = [0, 0.2, 0.4, 0.6, 0.8].map((x) => ({ x, y: 0.1, w: 0.15, h: 0.3 }))

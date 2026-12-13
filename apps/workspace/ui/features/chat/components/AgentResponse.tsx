@@ -67,6 +67,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
             into this body. */}
                 {controller.retractionLine}
                 {controller.viewerActionRow}
+                {controller.placeDialog}
                 <CardSlotLiveProvider value={controller.live}>
                   <MarkdownSlotProvider render={controller.renderCardSlot}>
                     <div
@@ -186,7 +187,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                 className={
                   controller.isNote
                     ? 'border-input bg-muted relative overflow-hidden rounded-control border'
-                    : 'border-input bg-input-background relative overflow-hidden rounded-control border'
+                    : 'border-input bg-card relative overflow-hidden rounded-control border'
                 }
               >
                 {/* Answer body — the hero white surface. It fills the top of the card
@@ -216,6 +217,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
               into this body. */}
                   {controller.retractionLine}
                   {controller.viewerActionRow}
+                  {controller.placeDialog}
                   <AnswerOutline
                     markdown={controller.body}
                     scopeRef={controller.proseRef}

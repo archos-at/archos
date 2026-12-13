@@ -1241,6 +1241,16 @@ describe('B3: a dependency that does not answer spends no attempt and freezes no
     expect(isFileServiceFault(new Error('a bug'))).toBe(false)
   })
 
+  it('a file service it cannot reach is a file service fault, never the database', async () => {
+    const { dependencyOf, isFileServiceFault } = await import('./receive-faults')
+    const { FilesUnreachable } = await import('@/lib/files/client')
+    const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND files'), { code: 'ENOTFOUND' }) })
+
+    expect(isFileServiceFault(new FilesUnreachable('upload', 'TIMEOUT', new DOMException('aborted', 'AbortError')))).toBe(true)
+    expect(dependencyOf(new FilesUnreachable('upload', 'ENOTFOUND', fetchFailed))).toBe('file_service')
+    expect(dependencyOf(fetchFailed)).toBeNull()
+  })
+
   it('a store that refuses one object spends attempts, not six hours, and the last one holds the mail (R1)', async () => {
     const { putStagedObject } = await import('./staging')
     const { FilesRefusal } = await import('@/lib/files/client')

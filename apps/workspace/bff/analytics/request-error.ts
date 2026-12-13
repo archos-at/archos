@@ -13,6 +13,7 @@ import { isProjectClosedBody } from '@/lib/projects/project-status'
 
 import { isFrameworkControlFlow } from './control-flow-error'
 import { databaseUnavailableCode } from '@/lib/db/errors'
+import { filesUnreachable } from '@/lib/files/refusal'
 import { getTenantContext } from '@/lib/db/tenant-context'
 
 import { posthogServerSettings, organizationProperties, serverSuperProperties } from './posthog-server'
@@ -78,8 +79,13 @@ export const beforeCapture = (
   if (isClientDisconnect(capture.error)) return false
   if (isUnparseableFormBody(capture.error)) return false
   if (isProjectClosedRefusal(capture.error)) return false
-  const unavailable = databaseUnavailableCode(capture.error)
-  const fingerprint = unavailable ? `database-unavailable|${unavailable}` : fingerprintOf(capture)
+  const unreachable = filesUnreachable(capture.error)
+  const unavailable = unreachable ? undefined : databaseUnavailableCode(capture.error)
+  const fingerprint = unreachable
+    ? `files-unreachable|${unreachable.reason}`
+    : unavailable
+      ? `database-unavailable|${unavailable}`
+      : fingerprintOf(capture)
   if (limiter.consumeRateLimit(fingerprint)) return false
   const scope = getTenantContext()
   const organizationId = scope?.kind === 'tenant' ? scope.organizationId : null
@@ -87,6 +93,14 @@ export const beforeCapture = (
     source: 'bff-on-request-error',
     ...serverSuperProperties(),
     ...(organizationId ? organizationProperties(organizationId) : {}),
+    ...(unreachable
+      ? {
+          $exception_fingerprint: fingerprint,
+          $issue_name: `[files] file service unreachable (${unreachable.reason})`,
+          files_unreachable_reason: unreachable.reason,
+          files_route: unreachable.route,
+        }
+      : {}),
     ...(unavailable
       ? {
           $exception_fingerprint: fingerprint,

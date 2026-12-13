@@ -1,4 +1,5 @@
 pub mod alike;
+mod footprint;
 mod geometry;
 mod layout;
 mod pdf;
@@ -8,6 +9,7 @@ mod tables;
 mod text;
 
 use hayro::hayro_interpret::InterpreterCache;
+use hayro::hayro_syntax::object::{Array, Stream};
 use hayro::hayro_syntax::{LoadPdfError, Pdf as Parsed};
 use serde::Serialize;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -15,7 +17,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 const DRAWING: f32 = 2.0;
 pub const MOST_PAGES: usize = 10_000;
 pub const LARGEST_CONTENT: usize = 64 << 20;
+pub const KEPT_CONTENT: usize = 8 << 20;
+const CONTENT_EXPANSION: u64 = 10;
+const READING_OVERHEAD: u64 = 16 << 20;
 
+pub use footprint::Footprint;
+use footprint::Shrunk;
 pub use geometry::{Rect, SMALLEST_PART};
 pub use image::ImageError;
 pub use pdf::{Linework, Stroke};
@@ -107,6 +114,7 @@ pub struct Ink {
     pub segments: u32,
     pub pictures: u32,
     pub picture_cover: f32,
+    pub largest_picture_long_side: u32,
 }
 
 impl Page {
@@ -182,39 +190,66 @@ impl Pdf {
     }
 
     pub fn pages(&self) -> Vec<Result<Page, PageError>> {
-        let mut cache = InterpreterCache::new();
+        let count = self.page_count();
         let mut out = Vec::with_capacity(self.parsed.pages().len());
-        for number in 1..=self.page_count() {
-            let page = self.read(number, &cache);
-            if page.is_err() {
-                cache = InterpreterCache::new();
-            }
-            out.push(page);
+        let mut next = 1;
+        while next <= count {
+            let Ok(parsed) = self.parsed_again(next) else {
+                out.extend((next..=count).map(|page| Err(not_opened_again(page))));
+                break;
+            };
+            next = read_while_kept_is_small(&parsed, next, count, &mut out);
         }
         out
     }
 
     pub fn page(&self, number: u32) -> Result<Page, PageError> {
-        self.read(number, &InterpreterCache::new())
+        let parsed = self.parsed_again(number)?;
+        read(&parsed, number, &InterpreterCache::new()).map(|(page, _)| page)
+    }
+
+    pub fn footprint(&self, number: u32) -> Result<Footprint, PageError> {
+        let parsed = self.parsed_again(number)?;
+        let (page, _) = source(&parsed, number)?;
+        let file: &[u8] = parsed.data().as_ref();
+        guarded(number, || footprint::measured(page, &InterpreterCache::new(), file))
+    }
+
+    pub fn reading_bytes(&self) -> u64 {
+        let largest = guarded(0, || self.parsed.pages().iter().map(content_bytes).max().unwrap_or(0)).unwrap_or(LARGEST_CONTENT as u64);
+        KEPT_CONTENT as u64 + largest + READING_OVERHEAD
+    }
+
+    pub fn page_reading_bytes(&self, number: u32) -> Result<u64, PageError> {
+        let page = self.parsed.pages().get(index_of(number)?).ok_or(PageError::OutOfRange(number))?;
+        Ok(guarded(number, || content_bytes(page))? + READING_OVERHEAD)
     }
 
     pub fn linework(&self, number: u32) -> Result<Linework, PageError> {
-        let page = self.source(number)?;
+        let parsed = self.parsed_again(number)?;
+        let (page, _) = source(&parsed, number)?;
         guarded(number, || pdf::linework(page, &InterpreterCache::new()))
     }
 
     pub fn render(&self, number: u32, long_side: u32) -> Result<Raster, PageError> {
-        let page = self.source(number)?;
-        guarded(number, || render::render(page, long_side))?.ok_or(PageError::TooLarge(number))
+        self.render_measured(number, &self.footprint(number)?, None, long_side)
     }
 
     pub fn render_part(&self, number: u32, shares: Rect, long_side: u32) -> Result<Raster, PageError> {
-        let page = self.source(number)?;
-        guarded(number, || render::render_part(page, shares, long_side))?.ok_or(PageError::TooLarge(number))
+        self.render_measured(number, &self.footprint(number)?, Some(shares), long_side)
+    }
+
+    pub fn render_measured(&self, number: u32, footprint: &Footprint, part: Option<Rect>, long_side: u32) -> Result<Raster, PageError> {
+        let canvas = footprint.canvas(part, long_side).ok_or(PageError::TooLarge(number))?;
+        let shrunk = footprint.shrunk(canvas);
+        let parsed = if shrunk.is_empty() { self.parsed_again(number)? } else { self.parsed_shrunk(number, &shrunk)? };
+        let (page, _) = source(&parsed, number)?;
+        guarded(number, || render::drawn(page, footprint, canvas))?.ok_or(PageError::TooLarge(number))
     }
 
     pub fn words(&self, number: u32, shares: Option<Rect>) -> Result<Words, PageError> {
-        let page = self.source(number)?;
+        let parsed = self.parsed_again(number)?;
+        let (page, _) = source(&parsed, number)?;
         guarded(number, || {
             let seen = pdf::contents(page, &InterpreterCache::new());
             let part = shares.map(|shares| shares.on_page(seen.width, seen.height));
@@ -228,26 +263,73 @@ impl Pdf {
         })
     }
 
-    fn read<'a>(&'a self, number: u32, cache: &InterpreterCache<'a>) -> Result<Page, PageError> {
-        let page = self.source(number)?;
-        guarded(number, || {
-            let seen = pdf::contents(page, cache);
-            let (tables, flow) = tables::split(seen.glyphs, &seen.horizontal, &seen.vertical);
-            let drawing = seen.ink.segments as f32 > DRAWING * seen.ink.glyphs as f32;
-            let blocks = layout::arrange(text::blocks(text::fragments(flow), !drawing), tables);
-            Page { number, width: seen.width, height: seen.height, blocks, ink: seen.ink }
-        })
+    fn parsed_again(&self, number: u32) -> Result<Parsed, PageError> {
+        let data = self.parsed.data().clone();
+        guarded(number, || Parsed::new(data))?.map_err(|_| not_opened_again(number))
     }
 
-    fn source(&self, number: u32) -> Result<&hayro::hayro_syntax::page::Page<'_>, PageError> {
-        let index = usize::try_from(number).ok().and_then(|n| n.checked_sub(1));
-        let page = index.and_then(|index| self.parsed.pages().get(index)).ok_or(PageError::OutOfRange(number))?;
-        let content = guarded(number, || page.page_stream().map_or(0, <[u8]>::len))?;
-        if content > LARGEST_CONTENT {
-            return Err(PageError::TooMuchContent(number));
-        }
-        Ok(page)
+    fn parsed_shrunk(&self, number: u32, shrunk: &[Shrunk]) -> Result<Parsed, PageError> {
+        let mut file = AsRef::<[u8]>::as_ref(self.parsed.data()).to_vec();
+        guarded(number, || render::shrunk_in(&mut file, shrunk))?;
+        guarded(number, || Parsed::new(file))?.map_err(|_| not_opened_again(number))
     }
+}
+
+fn not_opened_again(page: u32) -> PageError {
+    PageError::Unreadable { page, reason: "the PDF could not be opened again".to_owned() }
+}
+
+fn read_while_kept_is_small(parsed: &Parsed, from: u32, count: u32, out: &mut Vec<Result<Page, PageError>>) -> u32 {
+    let mut cache = InterpreterCache::new();
+    let (mut number, mut kept) = (from, 0);
+    while number <= count && kept < KEPT_CONTENT {
+        match read(parsed, number, &cache) {
+            Ok((page, content)) => {
+                kept += content;
+                out.push(Ok(page));
+            }
+            Err(error) => {
+                cache = InterpreterCache::new();
+                out.push(Err(error));
+            }
+        }
+        number += 1;
+    }
+    number
+}
+
+fn read<'a>(parsed: &'a Parsed, number: u32, cache: &InterpreterCache<'a>) -> Result<(Page, usize), PageError> {
+    let (page, content) = source(parsed, number)?;
+    let read = guarded(number, || {
+        let seen = pdf::contents(page, cache);
+        let (tables, flow) = tables::split(seen.glyphs, &seen.horizontal, &seen.vertical);
+        let drawing = seen.ink.segments as f32 > DRAWING * seen.ink.glyphs as f32;
+        let blocks = layout::arrange(text::blocks(text::fragments(flow), !drawing), tables);
+        Page { number, width: seen.width, height: seen.height, blocks, ink: seen.ink }
+    })?;
+    Ok((read, content))
+}
+
+fn index_of(number: u32) -> Result<usize, PageError> {
+    usize::try_from(number).ok().and_then(|n| n.checked_sub(1)).ok_or(PageError::OutOfRange(number))
+}
+
+fn source(parsed: &Parsed, number: u32) -> Result<(&hayro::hayro_syntax::page::Page<'_>, usize), PageError> {
+    let page = parsed.pages().get(index_of(number)?).ok_or(PageError::OutOfRange(number))?;
+    let content = guarded(number, || page.page_stream().map_or(0, <[u8]>::len))?;
+    if content > LARGEST_CONTENT {
+        return Err(PageError::TooMuchContent(number));
+    }
+    Ok((page, content))
+}
+
+fn content_bytes(page: &hayro::hayro_syntax::page::Page<'_>) -> u64 {
+    let page = page.raw();
+    let stored = match page.get::<Stream<'_>>(b"Contents") {
+        Some(stream) => stream.raw_data().len(),
+        None => page.get::<Array<'_>>(b"Contents").map_or(0, |streams| streams.iter::<Stream<'_>>().map(|stream| stream.raw_data().len()).sum()),
+    };
+    u64::try_from(stored).unwrap_or(u64::MAX).saturating_mul(CONTENT_EXPANSION).min(LARGEST_CONTENT as u64)
 }
 
 fn user_unit(page: &hayro::hayro_syntax::page::Page<'_>) -> f32 {

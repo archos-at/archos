@@ -1,15 +1,36 @@
-import { filesFailureSchema } from '../files-contract/zod.generated'
+import type { FilesFailure } from '../files-contract/types.generated'
+import type { IngestFailureCategory } from './retry-policy'
 
-export const READING_FAILURES = [...filesFailureSchema.options, 'dispatch_failed', 'allowance_spent', 'extraction_failed'] as const
+export type ReadingFailure = FilesFailure | 'dispatch_failed' | 'allowance_spent' | 'extraction_failed'
 
-export type ReadingFailure = (typeof READING_FAILURES)[number]
+export interface ReadingFailureFacts {
+  category: IngestFailureCategory
+  retryable: boolean
+}
 
-const KNOWN: ReadonlySet<string> = new Set(READING_FAILURES)
+const FACTS_OF: Readonly<Record<ReadingFailure, ReadingFailureFacts>> = {
+  encrypted: { category: 'deterministic', retryable: false },
+  unreadable: { category: 'deterministic', retryable: false },
+  unsupported: { category: 'deterministic', retryable: false },
+  bytes_missing: { category: 'transient', retryable: true },
+  refused: { category: 'configuration', retryable: true },
+  crashed: { category: 'transient', retryable: true },
+  gave_up: { category: 'transient', retryable: true },
+  dispatch_failed: { category: 'transient', retryable: true },
+  allowance_spent: { category: 'configuration', retryable: true },
+  extraction_failed: { category: 'unknown', retryable: true },
+}
+
+export const READING_FAILURES = Object.keys(FACTS_OF) as readonly ReadingFailure[]
 
 function isReadingFailure(value: string): value is ReadingFailure {
-  return KNOWN.has(value)
+  return Object.hasOwn(FACTS_OF, value)
 }
 
 export function readingFailureOf(errorMessage: string | null | undefined): ReadingFailure | null {
   return errorMessage && isReadingFailure(errorMessage) ? errorMessage : null
+}
+
+export function readingFailureFactsOf(reason: ReadingFailure): ReadingFailureFacts {
+  return FACTS_OF[reason]
 }

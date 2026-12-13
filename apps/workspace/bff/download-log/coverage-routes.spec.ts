@@ -39,6 +39,9 @@ const ROUTES: Record<string, RouteDisposition> = {
   'documents/[id]/annotations/export/route.ts': {
     exempt: 'renders the document’s Anmerkungen and their threads as a Protokoll; none of the document’s bytes, and the audit event document.annotations.exported records it.',
   },
+  'documents/[id]/rooms/export/route.ts': {
+    exempt: 'renders the rooms read on a plan as an Excel room list (numbers, names, areas, printed stamps); none of the document’s bytes, and the audit event document.rooms.exported records it.',
+  },
   'projects/[id]/annotations/export/route.ts': {
     exempt: 'renders the open Anmerkungen of a project’s documents and their threads as one Protokoll; none of a document’s bytes, and the audit event project.annotations.exported records it.',
   },
@@ -55,7 +58,7 @@ const ROUTES: Record<string, RouteDisposition> = {
   },
   'guest/review/file/route.ts': {
     exempt:
-      'a review guest’s PDF of the one sheet their link opens (ADR-0214), through streamPdfOf; the download log names members only, so it is not recorded there.',
+      'a review guest’s PDF of the one sheet their link opens (ADR-0214), through streamPagesOf; the download log names members only, so it is not recorded there.',
   },
   'search/export/route.ts': {
     exempt: 'renders the documents a search finds as a Planliste (names, Plankopf facts, dates); none of a document’s bytes, and the audit event search.plan_list.exported records it.',

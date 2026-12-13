@@ -3,7 +3,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import type { Element, ElementContent, Root, RootContent } from 'hast'
 
-import { ANSWER_BLOCK_TAG, ANSWER_ENERGY_TAG, ANSWER_MARKER_TAG, ANSWER_PROJECT_TAG } from './directives'
+import { ANSWER_BLOCK_TAG, ANSWER_ENERGY_TAG, ANSWER_MARKER_TAG, ANSWER_PLACE_TAG, ANSWER_PROJECT_TAG } from './directives'
 import { BLOCK_BODY_TAG } from './directive-shape'
 
 export const STREAMING_CARET_TAG = 'streaming-caret'
@@ -13,7 +13,7 @@ const CONTAINERS = new Set(['ul', 'ol', 'li', 'blockquote', 'table', 'thead', 't
 
 const INLINE = new Set([
   'a', 'abbr', 'b', 'br', 'code', 'del', 'em', 'i', 'img', 'input', 'kbd', 'mark', 's', 'span', 'strong', 'sub', 'sup', 'u',
-  ANSWER_MARKER_TAG, ANSWER_ENERGY_TAG, ANSWER_PROJECT_TAG,
+  ANSWER_MARKER_TAG, ANSWER_ENERGY_TAG, ANSWER_PROJECT_TAG, ANSWER_PLACE_TAG,
 ])
 
 const PLAIN_INLINE = new Set(['b', 'del', 'em', 'i', 's', 'strong', 'u'])

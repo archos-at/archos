@@ -35,7 +35,7 @@ ws://<host>/websocket?v=2&projectId=<uuid>&conversationId=<session_id>
   is said to it in its own dialect.
 - **The server speaks first: `hello`.** Once the version and the caller have
   passed, the first frame on every socket is
-  `{"v":2,"type":"CUSTOM","name":"hello","ts":…,"value":{"build":"<sha>","accepts":["cancel_turn.shown","user_message.posthog_session_id","user_message.focus_region","user_message.reply_in_thread","user_message.trigger","user_message.if_idle","user_message.client_tools","user_message.answer_excerpt","steer"]}}`
+  `{"v":2,"type":"CUSTOM","name":"hello","ts":…,"value":{"build":"<sha>","accepts":["cancel_turn.shown","user_message.posthog_session_id","user_message.focus_region","user_message.focus_region.points","user_message.reply_in_thread","user_message.trigger","user_message.if_idle","user_message.client_tools","user_message.answer_excerpt","user_message.beside_document_id","steer"]}}`
   (`build` is `GIT_SHA`, or `unknown`, as `/health` has it). `accepts`
   names the optional client fields this server reads, as `<type>.<field>`, and
   the one optional message type, `steer`, by its bare name; the
@@ -347,7 +347,7 @@ refuse the whole message.
 
 | `type` | Fields | Notes |
 |---|---|---|
-| `user_message` | `message_id` (becomes `turn_id`), `text`, `data_sources[]`, `context_only?`, `author_name?`, `focus_file_name?`, `focus_shelf?`, `source_preset?`, `focus_document_id?`, `focus_version_id?`, `focus_version_state?`, `reasoning_effort?`, `posthog_session_id?`, `focus_region?`, `reply_in_thread?`, `trigger?`, `if_idle?`, `client_tools?`, `answer_excerpt?` | A question. With `if_idle` (a turn an event woke, [below](#a-turn-an-event-woke-trigger--if_idle)) it never supersedes: a conversation with a running turn refuses it as `rejected{busy}`, before its id is claimed, so it may be sent again under the same id. The type name is what the gateway's turn limiter (`lib/limits/ws-frames.js`) counts. A second `user_message` for a turn already running or run, on any replica, is `rejected{duplicate_turn}` (the turn id is claimed on the bus for as long as the stream keeps it); a new one supersedes and cancels a stale turn, on whichever replica runs it, and starts only once the stale turn has stopped: the conversation's running marker (`conv:<id>:running`, ADR-0080) is held by the turn that runs, so two turns of one conversation never run at once. If the stale turn has not stopped within `CHAT_SUPERSEDE_WAIT_SECONDS`, the new question ends with a refused `RUN_FINISHED` ("still finishing the previous answer", with a retry hint) and nothing runs. With `CHAT_AFFINITY` off, a turn that can no longer renew its marker (Dragonfly unreachable from its replica for most of `CHAT_RUNNING_TTL_SECONDS`, or the marker gone) stops itself before a newer turn could take the marker and ends with a `cancelled` `RUN_FINISHED`; the partial answer is not persisted. |
+| `user_message` | `message_id` (becomes `turn_id`), `text`, `data_sources[]`, `context_only?`, `author_name?`, `focus_file_name?`, `focus_shelf?`, `source_preset?`, `focus_document_id?`, `focus_version_id?`, `focus_version_state?`, `reasoning_effort?`, `posthog_session_id?`, `focus_region?`, `reply_in_thread?`, `trigger?`, `if_idle?`, `client_tools?`, `answer_excerpt?`, `beside_document_id?`, `beside_file_name?` | A question. With `if_idle` (a turn an event woke, [below](#a-turn-an-event-woke-trigger--if_idle)) it never supersedes: a conversation with a running turn refuses it as `rejected{busy}`, before its id is claimed, so it may be sent again under the same id. The type name is what the gateway's turn limiter (`lib/limits/ws-frames.js`) counts. A second `user_message` for a turn already running or run, on any replica, is `rejected{duplicate_turn}` (the turn id is claimed on the bus for as long as the stream keeps it); a new one supersedes and cancels a stale turn, on whichever replica runs it, and starts only once the stale turn has stopped: the conversation's running marker (`conv:<id>:running`, ADR-0080) is held by the turn that runs, so two turns of one conversation never run at once. If the stale turn has not stopped within `CHAT_SUPERSEDE_WAIT_SECONDS`, the new question ends with a refused `RUN_FINISHED` ("still finishing the previous answer", with a retry hint) and nothing runs. With `CHAT_AFFINITY` off, a turn that can no longer renew its marker (Dragonfly unreachable from its replica for most of `CHAT_RUNNING_TTL_SECONDS`, or the marker gone) stops itself before a newer turn could take the marker and ends with a `cancelled` `RUN_FINISHED`; the partial answer is not persisted. |
 | `interaction_response` | `turn_id`, `interaction_id`, `answer: {text} \| {option_id}` | Exactly one answer, structurally. To a turn still waiting on this replica (the legacy in-turn prompt): only the person the prompt addressed may answer; anyone else gets `rejected{not_asker}`, and an answer with no prompt waiting `rejected{no_pending_interaction}`. Otherwise it is the reply to a question a turn ended on (`awaiting_input`): it runs as a turn of its own, with the id `uuid5(URL, "grid:reply:<conversation>:<turn_id>:<interaction_id>")`, so a repeated reply is `rejected{duplicate_turn}`. Nothing is relayed over the bus. |
 | `cancel_turn` | `turn_id`, `shown?: {seq, chars}` | Stop. Only the asker's verified subject (or an internal caller) may cancel; anyone else gets `rejected{not_asker}`. The server cancels the graph run, not just the socket. `shown` says how much was on screen (the first `chars` code points of the answer as folded through `seq`), and the stopped answer is cut to it; sent only when the hello accepts `cancel_turn.shown`. |
 | `attach` | `turn_id`, `after_seq` | Replay the turn from `after_seq + 1`, then continue live. Sent for every open turn after a reconnect, and with `after_seq: 0` after a reload. `rejected{turn_not_found}` when the stream holds nothing for the turn: ask for the persisted answer instead. |
@@ -624,23 +624,52 @@ the bubble quotes after a reload and what a resend carries: the retry after a
 failed turn (`retryLastUserMessage`) and „Gründlicher neu beantworten“
 (`RetryThoroughButton`) send the question again with the same part.
 
-### The review canvas (`focus_region` / `reply_in_thread`)
+### The plan beside the chat (`beside_document_id`)
 
-Two fields the review canvas sends, each only to a server whose hello lists it
+A question sent with no focus document, after the person took the document's
+chip off the composer, still has a plan open beside the chat. The page names it
+as `beside_document_id` with its `beside_file_name` (`canvasBeside`,
+`use-websocket-chat.ts`), only to a server whose hello lists
+`user_message.beside_document_id`; `forServer` drops both for an older one. A
+question about a document or a canvas never carries them.
+
+Unlike the focus fields it never narrows what the turn reads. The turn lifts it
+onto `ConversationState.beside_document_id` / `beside_file_name`
+(`turn/payload.py`), and settling the answer (`place_answer_places`) lands a
+place that names no document on that plan, after a named document and the focus
+and before the one plan a page was looked at on. The plan beside the chat counts
+only where this turn looked at it, or, when this turn looked at nothing, where
+an earlier turn did: a turn that looked at another plan keeps its letters there.
+A page of it no look in the conversation read lands nowhere, as before.
+
+### A place on the document (`focus_region` / `reply_in_thread`)
+
+Two fields a question asked on a document carries, each only to a server whose hello lists it
 in `accepts` (`user_message.focus_region`, `user_message.reply_in_thread`); a
 key is omitted, never `null`, when there is nothing to say. An older server
 answers the question about the whole document and only in the chat, which is
-what it did before the canvas could ask.
+what it did before a question could carry a place.
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `focus_region` | `{page, x, y, w, h, annotation_id?}` | A box a person drew on a page of the document the question is about. `page` counts from 1; `x`, `y`, `w`, `h` are shares of the page **as shown** (its rotation applied), origin top left, the frame an Anmerkung's region uses: `0 ≤ x, y ≤ 1`, `0 < w, h ≤ 1`, `x + w ≤ 1` and `y + h ≤ 1` (a rounding slack of 1e-6 is allowed; the JSON Schema cannot state the sums, so the server's model does and refuses the message). `annotation_id` names the Anmerkung the box is the region of, when the question was asked in its thread. |
+| `focus_region` | `{page, points, annotation_id?}` | The place a person drew on a page of the document the question is about (`common/focus_region.py`). `page` counts from 1; `points` is the outline, 3 to 64 `[x, y]` pairs in drawing order, as shares of the page **as shown** (its rotation applied), origin top left, the frame an Anmerkung's region uses: each `0 ≤ x, y ≤ 1`. A drawn frame is its four corners clockwise from top left; a free shape, such as a polygon Anmerkung's own outline, is its points. An outline whose points lie on one line has no area and is refused. `annotation_id` names the Anmerkung the outline is the region of, when the question was asked in its thread. |
 | `reply_in_thread` | `boolean` | The question was asked in the thread of `focus_region.annotation_id`. Without an `annotation_id` it means nothing. |
 
-What the turn does with them (`turn/payload.py`, `core/prompt.py`):
-the system prompt gains a „Fokusbereich“ section naming the document, page and
-box in words, and telling the model to look at exactly that crop
-(`look` with `region=[x, y, w, h]`) before it answers. With
+`points` is itself staged: a page sends it only to a server whose hello also
+lists `user_message.focus_region.points`, and sends an older one the outline's
+bounding box as `{page, x, y, w, h, annotation_id?}` instead (`forServer` in
+`turn-socket.ts`, which a headless sender's socket shares). The server still reads that box from a tab
+older than it, as the four corners of the box.
+
+What the turn does with them (`turn/payload.py`, `core/prompt.py`,
+`tools/look/place_look.py`): before the first model call, the turn looks at the
+place itself and hands the model that `look` already answered, after the question:
+the place outlined in blue with its surroundings (grown by a fifth of each side,
+at least 3 % of the page), everything outside the outline dimmed toward white, the
+printed text whose centre lies inside the outline, and the whole page at 768 px with
+the place outlined, which uses up no look. The turn note's „Fokusbereich“ section
+names the document, page and bounding box in words and says the place is shown, so
+the model calls `look` only to see more. With
 `reply_in_thread`, it is told it was asked in that mark's thread and to answer
 there with `canvas__reply`: nothing is posted on the model's behalf. Such a
 turn runs with no restricted folder in scope, because a thread is read by
@@ -684,8 +713,8 @@ turn, not into a new one (`common/steering.py`, the steering research of
 - **Where it is typed.** The chat composer, while the asker's own turn runs
   and the hello offers `steer`: the placeholder says „{productName} lenken …“, a small
   „lenkt“ chip sits by the field, and Enter sends the note. The review
-  canvas: the working card takes a note, and a box drawn while the agent works is
-  sent as the note's `focus_region`.
+  canvas: the working card takes a note, and a frame drawn while the agent works is
+  sent as the note's `focus_region`, its outline staged as a question's is.
 
 Like every optional entry, `steer` is in `accepts` only while
 `WIRE_V2_ADDITIVE_FIELDS` is on, its default; with it set off, the composer keeps its
@@ -700,7 +729,7 @@ a server whose hello lists it (`user_message.trigger`, `user_message.if_idle`).
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `trigger` | `{kind: thread_mention \| thread_reply \| assigned \| agent_consult \| new_document, event_id, annotation_id?}` | What woke the turn, the id of the reply or assignment, and the Anmerkung it happened on. `agent_consult` is a question a connected agent asked for the person (ADR-0124): `event_id` is the ask's id (also the turn id), and there is no Anmerkung, so the answer is the turn's reply. The prompt gains a „Woken by“ section: who acted (the turn's verified user), what happened, and to answer where it happened (`canvas__reply` in that Anmerkung's thread). On the trace as `turn_trigger`, `trigger_event_id` and the tag `trigger:<kind>`. |
+| `trigger` | `{kind: thread_mention \| thread_reply \| assigned \| agent_consult \| plan_check, event_id, annotation_id?}` | What woke the turn, the id of the reply or assignment, and the Anmerkung it happened on. `agent_consult` is a question a connected agent asked for the person (ADR-0124): `event_id` is the ask's id (also the turn id), and there is no Anmerkung, so the answer is the turn's reply. The prompt gains a „Woken by“ section: who acted (the turn's verified user), what happened, and to answer where it happened (`canvas__reply` in that Anmerkung's thread). On the trace as `turn_trigger`, `trigger_event_id` and the tag `trigger:<kind>`. |
 | `if_idle` | `boolean` | Run only if the conversation has no running turn. Never supersedes: `rejected{busy}` instead, decided before the turn id is claimed (and, on a race lost after the claim, with the claim given back), so the job retries under the same id. |
 
 **The contract the wake job builds on.**

@@ -12,7 +12,7 @@ import {
 } from './constants'
 import { formatBytes } from '@/lib/format'
 
-export type FileValidationErrorCode = 'FILE_TOO_LARGE' | 'INVALID_TYPE' | 'DUPLICATE_FILE'
+export type FileValidationErrorCode = 'FILE_TOO_LARGE' | 'FILE_EMPTY' | 'INVALID_TYPE' | 'DUPLICATE_FILE'
 
 export type BatchValidationErrorCode = 'TOTAL_SIZE_EXCEEDED' | 'MAX_FILES_EXCEEDED'
 
@@ -91,6 +91,7 @@ export function isValidMimeType(
 export type UploadRefusal =
   | { code: 'INVALID_TYPE'; reason?: 'image-vlm-unavailable' }
   | { code: 'FILE_TOO_LARGE'; limit: number }
+  | { code: 'FILE_EMPTY' }
 
 export function uploadRefusal(
   file: Pick<File, 'name' | 'size'>,
@@ -101,6 +102,7 @@ export function uploadRefusal(
       ? { code: 'INVALID_TYPE', reason: 'image-vlm-unavailable' }
       : { code: 'INVALID_TYPE' }
   }
+  if (file.size === 0) return { code: 'FILE_EMPTY' }
   const limit = isIfcFilename(file.name) && config.maxIfcFileSize > 0 ? config.maxIfcFileSize : config.maxFileSize
   return file.size > limit ? { code: 'FILE_TOO_LARGE', limit } : null
 }
@@ -150,6 +152,16 @@ export function validateFileUpload(
           : `"${file.name}" is not a supported file type. Accepted: ${config.acceptedTypes}`,
         ...(refusal.reason ? { reason: refusal.reason } : {}),
         params: { name: file.name, accepted: config.acceptedTypes },
+      })
+      continue
+    }
+
+    if (refusal?.code === 'FILE_EMPTY') {
+      fileErrors.push({
+        file,
+        code: 'FILE_EMPTY',
+        message: `"${file.name}" is empty (0 bytes). Upload it again.`,
+        params: { name: file.name },
       })
       continue
     }

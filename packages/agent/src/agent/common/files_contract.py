@@ -315,6 +315,15 @@ class PageKind(StrEnum):
     form = "form"
 
 
+class PageReadVersions(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    depiction: Annotated[int, Field(ge=0)]
+    look: Annotated[int, Field(ge=0)]
+    transcript: Annotated[int, Field(ge=0)]
+
+
 class PageReading(StrEnum):
     none = "none"
     transcribe = "transcribe"
@@ -872,6 +881,7 @@ class PageRead(BaseModel):
     title_block: TitleBlock
     title_block_frame: Frame | None = None
     transcript: str | None = None
+    versions: PageReadVersions
 
 
 class PageText(BaseModel):

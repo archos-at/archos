@@ -30,11 +30,19 @@ export const projectLawUseSchema = z
 
 export const MAX_PROJECT_LAW_USES = 40
 
+export const REFERENCE_DATE_BASES = ['filed_on', 'today'] as const
+
+export const projectReferenceDateSchema = z
+  .object({ date: z.iso.date(), basis: z.enum(REFERENCE_DATE_BASES) })
+  .strict()
+export type ProjectReferenceDate = z.infer<typeof projectReferenceDateSchema>
+
 export const projectLawSchema = z
   .object({
     gate: z.enum(GATE_STATES),
     uses: z.array(projectLawUseSchema).max(MAX_PROJECT_LAW_USES),
     factLabels: z.record(z.string(), z.string()),
+    referenceDate: projectReferenceDateSchema.optional(),
   })
   .strict()
 

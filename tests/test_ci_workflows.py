@@ -310,6 +310,28 @@ def test_a_failed_selection_step_reads_as_the_full_suite():
     assert PLAN["outputs"]["ui_mode"] == "${{ steps.pysel.outputs.ui_mode || 'full' }}"
 
 
+def test_no_taskfile_declares_a_variable_a_task_takes_from_its_caller():
+    taskfiles = {
+        path.relative_to(ROOT).as_posix(): yaml.safe_load(path.read_text(encoding="utf-8"))
+        for path in [ROOT / "Taskfile.yml", *sorted((ROOT / "taskfiles").glob("*.yml"))]
+    }
+    declared = {name: file for file, taskfile in taskfiles.items() for name in taskfile.get("vars") or {}}
+    inputs = [
+        (task, entry if isinstance(entry, str) else entry["name"])
+        for taskfile in taskfiles.values()
+        for task, body in (taskfile.get("tasks") or {}).items()
+        if isinstance(body, dict)
+        for entry in (body.get("requires") or {}).get("vars") or []
+    ]
+    shadowed = sorted(f"{task} takes {name}, {declared[name]} declares it" for task, name in inputs if name in declared)
+
+    assert shadowed == [], (
+        f"{shadowed}: a caller's NAME=value loses to a Taskfile var of that name, to the root's always and to an "
+        "included file's in some runs, since go-task merges flattened includes in no fixed order "
+        "(workspace:test:related got FILES=apps/files and ran no spec). Rename the Taskfile var"
+    )
+
+
 def test_the_reuse_lookup_cannot_fail_the_run():
     reuse = STEPS["reuse"]
 

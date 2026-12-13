@@ -16,7 +16,7 @@ const TURN_SPEC = 'apps/workspace/bff/base-knowledge/office/turn-block.spec.ts'
 const FRESHNESS_SPEC = 'apps/workspace/bff/base-knowledge/office/freshness.spec.ts'
 const TEXT_USE_SPEC = 'apps/workspace/bff/base-knowledge/office/text-use.spec.ts'
 const OFFICE_FILTER_SPEC = 'packages/knowledge-layer/tests/test_vector_store_office_filter.py'
-const INDEX_SPEC = 'apps/files/service/tests/index.rs'
+const INDEX_SPEC = 'apps/files/service/src/outside/index/against_stores.rs'
 
 const ISOLATION = { file: STORE_SPEC, name: 'reads a proposal back to its office, and to no other office' }
 const HEADS = { file: STORE_SPEC, name: 'moves the heads on confirmation, records the first check, and keeps the proposal in the history' }

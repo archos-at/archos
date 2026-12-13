@@ -1,30 +1,30 @@
 use crate::domain::FileId;
 use crate::read::form::{FormError, Forms, Kind, Original};
-use crate::read::understanding::DRAWING_AT_ONCE;
 use crate::storage::db::Db;
 use crate::storage::store::{Held, Store, StoreError};
 use bytes::Bytes;
+use memory::{Room, Stopped};
 use moka::future::Cache;
 use moka::policy::EvictionPolicy;
-use reader::{PageError, Pdf, Raster, Rect, Words};
+use reader::{Footprint, PageError, Pdf, Raster, Rect, Words};
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
 use tokio::task::{JoinError, JoinHandle};
 
-pub const THUMBNAIL_LONG_SIDE: u32 = 400;
-pub const DEFAULT_LONG_SIDE: u32 = 1600;
-pub const SHORTEST_SIDE: u32 = 16;
-pub const LONGEST_SIDE: u32 = 4000;
+pub(crate) const THUMBNAIL_LONG_SIDE: u32 = 400;
+pub(crate) const DEFAULT_LONG_SIDE: u32 = 1600;
+pub(crate) const SHORTEST_SIDE: u32 = 16;
+pub(crate) const LONGEST_SIDE: u32 = 4000;
 const THUMBNAIL_QUALITY: u8 = 80;
 const PICTURE_QUALITY: u8 = 85;
 const OPEN_AT_MOST: u64 = 4;
 const KEPT_OPEN: Duration = Duration::from_secs(30);
-pub const DRAWN_WITHIN: Duration = Duration::from_secs(60);
+pub(crate) const DRAWN_WITHIN: Duration = Duration::from_secs(60);
 
 #[derive(Debug, thiserror::Error)]
-pub enum PictureError {
+pub(crate) enum PictureError {
     #[error(transparent)]
     Form(#[from] FormError),
     #[error("this file has no page {0}")]
@@ -61,8 +61,26 @@ impl From<StoreError> for PictureError {
     }
 }
 
+impl From<Stopped> for PictureError {
+    fn from(stopped: Stopped) -> Self {
+        match stopped {
+            Stopped::Failed(error) => error.into(),
+            Stopped::Closed => Self::Undrawable,
+        }
+    }
+}
+
+impl From<PageError> for PictureError {
+    fn from(error: PageError) -> Self {
+        match error {
+            PageError::OutOfRange(number) => Self::NoSuchPage(number),
+            PageError::Unreadable { .. } | PageError::TooLarge(_) | PageError::TooMuchContent(_) => Self::Undrawable,
+        }
+    }
+}
+
 #[derive(Clone)]
-pub struct Opened {
+pub(crate) struct Opened {
     kept: Cache<FileId, Arc<Pdf>>,
     idle: Duration,
 }
@@ -84,19 +102,20 @@ impl Opened {
         Self { kept: Cache::builder().max_capacity(OPEN_AT_MOST).eviction_policy(EvictionPolicy::lru()).time_to_idle(idle).build(), idle }
     }
 
-    pub async fn pdf<E>(&self, file: FileId, open: impl Future<Output = Result<Pdf, E>>) -> Result<Arc<Pdf>, E>
+    pub(crate) async fn pdf<E>(&self, file: FileId, open: impl Future<Output = Result<Pdf, E>>) -> Result<Arc<Pdf>, E>
     where
         E: From<Arc<E>> + Send + Sync + 'static,
     {
         self.kept.try_get_with(file, async { open.await.map(Arc::new) }).await.map_err(E::from)
     }
 
-    pub async fn held(&self) -> u64 {
+    #[cfg(test)]
+    pub(crate) async fn held(&self) -> u64 {
         self.kept.run_pending_tasks().await;
         self.kept.entry_count()
     }
 
-    pub async fn let_idle_files_go(self, mut stop: watch::Receiver<bool>) {
+    pub(crate) async fn let_idle_files_go(self, mut stop: watch::Receiver<bool>) {
         while !*stop.borrow() {
             tokio::select! {
                 () = tokio::time::sleep(self.idle) => self.kept.run_pending_tasks().await,
@@ -106,11 +125,11 @@ impl Opened {
     }
 }
 
-pub fn thumbnail_key(original: &str) -> String {
+pub(crate) fn thumbnail_key(original: &str) -> String {
     format!("{original}.thumb.jpg")
 }
 
-pub async fn thumbnail(drawing: Drawing<'_>, original: Original<'_>) -> Result<Bytes, PictureError> {
+pub(crate) async fn thumbnail(drawing: Drawing<'_>, original: Original<'_>) -> Result<Bytes, PictureError> {
     let Drawing { db, store, .. } = drawing;
     let key = thumbnail_key(original.key);
     match store.held(&key).await {
@@ -127,14 +146,15 @@ pub async fn thumbnail(drawing: Drawing<'_>, original: Original<'_>) -> Result<B
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Drawing<'a> {
-    pub forms: &'a Forms,
-    pub db: &'a Db,
-    pub store: &'a Store,
-    pub opened: &'a Opened,
+pub(crate) struct Drawing<'a> {
+    pub(crate) forms: &'a Forms,
+    pub(crate) db: &'a Db,
+    pub(crate) store: &'a Store,
+    pub(crate) opened: &'a Opened,
+    pub(crate) room: &'a Room,
 }
 
-pub async fn page(drawing: Drawing<'_>, original: Original<'_>, number: u32, part: Option<Rect>, long_side: Option<u32>) -> Result<Bytes, PictureError> {
+pub(crate) async fn page(drawing: Drawing<'_>, original: Original<'_>, number: u32, part: Option<Rect>, long_side: Option<u32>) -> Result<Bytes, PictureError> {
     let long_side = long_side.unwrap_or(DEFAULT_LONG_SIDE).clamp(SHORTEST_SIDE, LONGEST_SIDE);
     drawn(drawing, true, original, Asked { number, part, long_side, quality: PICTURE_QUALITY }).await
 }
@@ -144,15 +164,15 @@ enum Source {
     Picture(Held),
 }
 
-pub async fn pdf(drawing: Drawing<'_>, original: Original<'_>) -> Result<Arc<Pdf>, PictureError> {
-    let Drawing { forms, db, store, opened: kept } = drawing;
+pub(crate) async fn pdf(drawing: Drawing<'_>, original: Original<'_>) -> Result<Arc<Pdf>, PictureError> {
+    let Drawing { forms, db, store, opened: kept, .. } = drawing;
     match forms.kind(db, original).await? {
         Kind::Pdf | Kind::Office(_) | Kind::Drawing => kept.pdf(original.id, opened(forms, db, store, original)).await,
         Kind::Picture | Kind::Other => Err(FormError::NoSuchForm.into()),
     }
 }
 
-pub async fn finished<T>(work: JoinHandle<Result<T, PictureError>>, within: Duration) -> Result<T, PictureError> {
+pub(crate) async fn finished<T>(work: JoinHandle<Result<T, PictureError>>, within: Duration) -> Result<T, PictureError> {
     tokio::time::timeout(within, work).await.map_err(|_| PictureError::TooSlow(within))??
 }
 
@@ -170,7 +190,7 @@ struct Asked {
 }
 
 async fn drawn(drawing: Drawing<'_>, kept_open: bool, original: Original<'_>, asked: Asked) -> Result<Bytes, PictureError> {
-    let Drawing { forms, db, store, opened: kept } = drawing;
+    let Drawing { forms, db, store, opened: kept, room } = drawing;
     let Asked { number, part, long_side, quality } = asked;
     let source = match forms.kind(db, original).await? {
         Kind::Picture if number == 1 => Source::Picture(store.held(original.key).await?),
@@ -179,43 +199,53 @@ async fn drawn(drawing: Drawing<'_>, kept_open: bool, original: Original<'_>, as
         Kind::Pdf | Kind::Office(_) | Kind::Drawing => Source::Pdf(Arc::new(opened(forms, db, store, original).await?)),
         Kind::Other => return Err(FormError::NoSuchForm.into()),
     };
-    let turn = Arc::clone(&DRAWING_AT_ONCE).acquire_owned().await.map_err(|_| PictureError::Undrawable)?;
-    let drawing = tokio::task::spawn_blocking(move || {
-        let raster = match source {
-            Source::Picture(bytes) => {
-                let picture = Raster::decode(&bytes).map_err(|_| PictureError::Undrawable)?;
-                part.map_or(picture.fitted(long_side), |part| picture.part(part).fitted(long_side))
-            }
+    let drawing = async {
+        let measured = match source {
+            Source::Picture(bytes) => Measured::Picture(bytes),
             Source::Pdf(pdf) => {
-                let drawn = match part {
-                    None => pdf.render(number, long_side + 1),
-                    Some(part) => pdf.render_part(number, part, long_side + 1),
-                };
-                let drawn = drawn.map_err(|error| match error {
-                    PageError::OutOfRange(_) => PictureError::NoSuchPage(number),
-                    PageError::Unreadable { .. } | PageError::TooLarge(_) | PageError::TooMuchContent(_) => PictureError::Undrawable,
-                })?;
-                drawn.fitted(long_side)
+                let measuring = Arc::clone(&pdf);
+                let (footprint, _) = room.run(pdf.page_reading_bytes(number)?, move || measuring.footprint(number)).await?;
+                Measured::Page(pdf, footprint?)
             }
         };
-        drop(turn);
-        raster.jpeg(quality).map(Bytes::from).map_err(|_| PictureError::Undrawable)
-    });
-    finished(drawing, DRAWN_WITHIN).await
+        let needs = measured.drawing_bytes(part, long_side)?;
+        let (drawn, _) =
+            room.run(needs, move || measured.drawn(number, part, long_side)?.jpeg(quality).map(Bytes::from).map_err(|_| PictureError::Undrawable)).await?;
+        drawn
+    };
+    tokio::time::timeout(DRAWN_WITHIN, drawing).await.map_err(|_| PictureError::TooSlow(DRAWN_WITHIN))?
 }
 
-pub async fn words(drawing: Drawing<'_>, original: Original<'_>, number: u32, part: Option<Rect>) -> Result<Words, PictureError> {
+enum Measured {
+    Page(Arc<Pdf>, Footprint),
+    Picture(Held),
+}
+
+impl Measured {
+    fn drawing_bytes(&self, part: Option<Rect>, long_side: u32) -> Result<u64, PictureError> {
+        match self {
+            Self::Page(_, footprint) => {
+                let drawing = part.map_or_else(|| footprint.drawing(long_side + 1), |part| footprint.part_drawing(part, long_side + 1));
+                Ok(drawing + Raster::fitting_bytes(long_side + 1, long_side))
+            }
+            Self::Picture(bytes) => Raster::drawing_bytes(bytes, part, long_side).map_err(|_| PictureError::Undrawable),
+        }
+    }
+
+    fn drawn(&self, number: u32, part: Option<Rect>, long_side: u32) -> Result<Raster, PictureError> {
+        match self {
+            Self::Page(pdf, footprint) => Ok(pdf.render_measured(number, footprint, part, long_side + 1)?.fitted(long_side)),
+            Self::Picture(bytes) => Raster::decode_fitted(bytes, part, long_side).map_err(|_| PictureError::Undrawable),
+        }
+    }
+}
+
+pub(crate) async fn words(drawing: Drawing<'_>, original: Original<'_>, number: u32, part: Option<Rect>) -> Result<Words, PictureError> {
+    let room = drawing.room;
     let pdf = pdf(drawing, original).await?;
-    let turn = Arc::clone(&DRAWING_AT_ONCE).acquire_owned().await.map_err(|_| PictureError::Undrawable)?;
-    let reading = tokio::task::spawn_blocking(move || {
-        let read = pdf.words(number, part).map_err(|error| match error {
-            PageError::OutOfRange(_) => PictureError::NoSuchPage(number),
-            PageError::Unreadable { .. } | PageError::TooLarge(_) | PageError::TooMuchContent(_) => PictureError::Undrawable,
-        });
-        drop(turn);
-        read
-    });
-    finished(reading, DRAWN_WITHIN).await
+    let reading = room.run(pdf.page_reading_bytes(number)?, move || pdf.words(number, part));
+    let (read, _) = tokio::time::timeout(DRAWN_WITHIN, reading).await.map_err(|_| PictureError::TooSlow(DRAWN_WITHIN))??;
+    Ok(read?)
 }
 
 #[cfg(test)]

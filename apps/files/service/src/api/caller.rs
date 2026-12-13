@@ -70,14 +70,14 @@ struct Claims {
 }
 
 #[derive(Debug, Clone)]
-pub struct CallerKeys {
+pub(crate) struct CallerKeys {
     keys: Vec<DecodingKey>,
     validation: Validation,
 }
 
 impl CallerKeys {
     #[must_use]
-    pub fn from_public(listed: &str) -> Option<Self> {
+    pub(crate) fn from_public(listed: &str) -> Option<Self> {
         let keys = listed.split(',').map(|x| public_key(x.trim())).collect::<Option<Vec<_>>>()?;
         let mut validation = Validation::new(Algorithm::EdDSA);
         validation.set_audience(&[AUDIENCE]);
