@@ -2584,6 +2584,10 @@
     "de": "Das Schließen der Vorschau ist nie endgültig: Nach ✕, Escape oder Zuziehen bleibt am Rand ein Reiter, der das Dokument in der gewählten Breite zurückholt."
   },
   {
+    "en": "Closing the project setup with \"Continue later\" no longer sends it back to an earlier step: it now reopens on the step you were last on, for everyone in the project.",
+    "de": "Wenn Sie die Projekteinrichtung mit „Später fortsetzen“ schließen, wird nicht mehr zu einem früheren Schritt zurückgesprungen. Stattdessen öffnet sie sich für alle im Projekt wieder beim zuletzt bearbeiteten Schritt."
+  },
+  {
     "en": "Colleagues' colours on the drawing are darker, so their names on pointers, cursor chat and pins stay readable in every colour.",
     "de": "Die Farben Ihrer Kolleginnen und Kollegen in der Zeichnung sind dunkler, damit ihre Namen auf Zeigern, im Cursor-Chat und auf Pins in jeder Farbe lesbar bleiben."
   },
