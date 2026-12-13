@@ -1,4 +1,4 @@
-# Path -> label rules for actions/labeler@v5 (see .github/workflows/pr.yml).
+# Path -> label rules for actions/labeler (see .github/workflows/pr.yml).
 # Labels must exist in the repo (create them once under Issues -> Labels).
 
 backend:
@@ -6,6 +6,7 @@ backend:
       - any-glob-to-any-file:
           - "packages/agent/**"
           - "apps/agent-host/**"
+          - "apps/files/**"
           - "packages/knowledge-layer/**"
           - "packages/ris-adapter/**"
           - "packages/tavily-web-search/**"

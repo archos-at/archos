@@ -5,7 +5,9 @@ import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { lookCardSchema } from '@/shared/cards/generated'
 import { placeFileUrl } from '@/features/knowledge/lib/page-place'
+import { looksAtNothing } from '@/shared/cards/look'
 import { LookCard, lookItemPlace } from './LookCard'
+import { AnswerCards } from './AnswerCards'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const state = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
@@ -54,6 +56,37 @@ describe('LookCard', () => {
     expect(reference).toHaveTextContent('Laufbreite 1,10 m')
   })
 
+  test('draws a place the answer names as a shown place under its circled letter, the mark the answer’s text uses', () => {
+    const [named] = parsed([
+      { origin: 'answer', letter: 'A', page: 2, scope: 'point', point: [0.4, 0.5] },
+    ])
+    render(<LookCard document={DOCUMENT} items={[named]} />)
+    const item = screen.getByTestId('look-item')
+    expect(item).toHaveAttribute('data-origin', 'answer')
+    expect(item).toHaveTextContent('Shown on p. 2')
+    const letter = within(item).getByTestId('answer-place')
+    expect(letter).toHaveAttribute('data-letter', 'A')
+    expect(letter.className).toContain('rounded-full')
+    expect(letter.className).toContain('size-5')
+    expect(lookItemPlace(DOCUMENT, named).label).toBe('A')
+    expect(screen.queryByRole('button', { name: 'Explanation' })).toBeNull()
+  })
+
+  test('letters the spot an answer showed when its text named none, as the plan draws it', () => {
+    render(<LookCard document={DOCUMENT} items={ITEMS} />)
+    const [look, reference] = screen.getAllByTestId('look-item')
+    expect(within(reference!).getByTestId('answer-place')).toHaveAttribute('data-letter', 'A')
+    expect(within(look!).queryByTestId('answer-place')).toBeNull()
+    expect(lookItemPlace(DOCUMENT, ITEMS[1]!, 'A').label).toBe('A')
+  })
+
+  test('sits on the answer’s white with no grey box of its own', () => {
+    render(<LookCard document={DOCUMENT} items={ITEMS} />)
+    const card = screen.getByTestId('look-card')
+    expect(card.tagName).toBe('SECTION')
+    expect(card.className).not.toMatch(/bg-muted|shadow/)
+  })
+
   test('folds the explanation, and opens it on a press: the question, the reading, marked as read', async () => {
     const user = userEvent.setup()
     render(<LookCard document={DOCUMENT} items={ITEMS} />)
@@ -88,6 +121,24 @@ describe('LookCard', () => {
     render(<LookCard document={DOCUMENT} items={[ITEMS[0]!]} />)
     await user.click(screen.getByRole('button', { name: 'Explanation' }))
     expect(screen.getByTestId('look-explanation')).not.toHaveTextContent('oben rechts')
+  })
+
+  test('a card that holds only counts shows nothing in the chat: no crop to show, its rings are on the plan', () => {
+    const rings = [{ region: [0.1, 0.2, 0.01, 0.01] }, { region: [0.5, 0.6, 0.01, 0.01], unsure: true }]
+    const counted = {
+      ...lookCardSchema.parse({
+        document: DOCUMENT,
+        items: [],
+        counts: [{ page: 1, what: 'Steckdose', total: 1, unsure: 1, rings }],
+      }),
+      type: 'look' as const,
+    }
+    expect(counted.counts?.[0]?.rings.map((ring) => ring.unsure)).toEqual([false, true])
+    expect(looksAtNothing(counted)).toBe(true)
+    expect(looksAtNothing({ ...lookCardSchema.parse({ document: DOCUMENT, items: [ITEMS[0]!] }), type: 'look' })).toBe(false)
+    const { container } = render(<AnswerCards cards={[counted]} />)
+    expect(container).toBeEmptyDOMElement()
+    expect(screen.queryByTestId('look-card')).toBeNull()
   })
 
   test('an item that names its Fassung is drawn from that Fassung, not the current one', () => {

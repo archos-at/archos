@@ -26,7 +26,7 @@ them, and fails if two are equal.
 |---|---|---|
 | `qdrantApiKey` | Qdrant's admin password (`service.api_key`): every backend tier reads and writes with it | `qdrantReadOnlyApiKey` |
 | `qdrantReadOnlyApiKey` | A password that can only search; for read-only callers and for looking in the dashboard | `qdrantApiKey` |
-| `qdrantS3SecretKey` | Not a Qdrant key: the login of the `grid-qdrant` identity in our SeaweedFS, which stores the nightly snapshots | `seaweedfsSecretKey`, `seaweedfsBackendReadSecretKey`, `seaweedfsTenantAdminSecretKey`, `langfuseS3SecretKey` |
+| `qdrantS3SecretKey` | Not a Qdrant key: the login of the `grid-qdrant` identity in our SeaweedFS, which stores the nightly snapshots | `seaweedfsSecretKey`, `seaweedfsTenantAdminSecretKey`, `langfuseS3SecretKey` |
 
 ```bash
 ENV=matthiasbigl/grid-oib/dev   # or matthiasbigl/grid-oib/prod
@@ -343,9 +343,14 @@ The `qdrant-snapshot` CronJob (daily, `qdrantSnapshotSchedule`) does two things:
    `qdrant/snapshots/<collection>/<collection>-<peer id>-<timestamp>.snapshot`
    (a peer holding none of a collection's shards uploads an 8 KB empty one).
 
-Both expire after `qdrantSnapshotRetentionDays`. A shard snapshot you take by
-hand (below) lands under `qdrant/snapshots/<collection>/shards/<id>/` and the
-next pass expires it as well.
+Both expire after `qdrantSnapshotRetentionDays` (prod: 2 days; Velero keeps 30
+nightly copies of the `data-qdrant-N` volumes). A run expires each collection's
+snapshots through Qdrant, then, if every snapshot of the run succeeded, sweeps
+the bucket by key: any `qdrant/snapshots/…-YYYY-MM-DD-HH-MM-SS.snapshot` older
+than the retention goes, whether Qdrant still lists it or not. That takes the
+snapshots of a dropped collection and a shard snapshot you take by hand (below,
+under `qdrant/snapshots/<collection>/shards/<id>/`). Copy a snapshot out of the
+bucket if you need it longer.
 
 So the unit of restore is **(collection, peer)**: to restore a collection,
 recover each peer's snapshot of it on some peer.
@@ -667,11 +672,11 @@ lexical vectors untouched.
 ```bash
 kubectl -n grid exec deploy/aiq-api -- python scripts/qdrant_rebuild.py corpus --copy-to piloti_corpus_v2
 kubectl -n grid exec deploy/aiq-api -- python scripts/qdrant_rebuild.py corpus --switch-to piloti_corpus_v2
-kubectl -n grid rollout restart deploy/aiq-api deploy/ingest-worker
+kubectl -n grid rollout restart deploy/aiq-api deploy/folder-cards-worker
 ```
 
 Every process reads a collection's BM25 length from its metadata and trusts it
-for five minutes, so restart the backend and the ingest workers after the switch
+for five minutes, so restart the backend and the folder-cards worker after the switch
 (and after a rollback): a writer that still holds the old length would write
 vectors the new collection does not expect. Gate it with the parity harness and
 the answer suite (`--set loop` and `--set files`) before and after.
@@ -723,7 +728,7 @@ Every peer refuses writes once resident memory passes `qdrantQuotaMemoryPercent`
 (90) of its limit or the data volume passes `qdrantQuotaDiskPercent` (85), with
 HTTP 507 ("Insufficient storage: Disk usage is at 93% of total capacity,
 exceeding the configured limit"), and reports `quota_exceeded{resource="memory"|"disk"}`
-= 1. Reads keep working, and the ingest queue retries a refused write. A limit
+= 1. Reads keep working, and a refused write fails the read or the learned push that made it. A limit
 reached must fall back by `release_margin_percent` (5) before writes resume.
 **Drilled on one peer: the 507 and the metric, with the env Pulumi sets.**
 

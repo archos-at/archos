@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { act, fireEvent } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@/test-utils'
@@ -84,11 +84,11 @@ function reviewWith(peers: RoomPeerState[], annotations: AnnotationView[] = []):
   return review as DocumentReview
 }
 
-const renderLayerWith = (review: DocumentReview) =>
+const renderLayerWith = (review: DocumentReview, props: Partial<ComponentProps<typeof ReviewPageLayer>> = {}) =>
   render(
     <div style={{ position: 'relative', width: 800, height: 600 }}>
       <div>
-        <ReviewPageLayer page={1} review={review} focused />
+        <ReviewPageLayer page={1} review={review} focused {...props} />
       </div>
     </div>
   )
@@ -332,7 +332,7 @@ describe('the changes lens on the sheet', () => {
       changes: { answers: [{ annotationId: 'ann_touched', state: 'changed_here', placed: null }], revision: { number: 4 } },
     } as unknown as DocumentReview['revisionChanges'],
   })
-  const outside = () => screen.getAllByTestId('review-pin').filter((pin) => pin.hasAttribute('data-outside')).map((pin) => pin.getAttribute('aria-label')?.split(':')[0])
+  const outside = () => screen.getAllByTestId('review-pin').filter((pin) => pin.hasAttribute('data-outside')).map((pin) => pin.getAttribute('aria-label')?.match(/^\S+ \d+/)?.[0])
 
   it('keeps what the revision touched and what waits on you, and folds the rest to a dot', () => {
     renderLayerWith(lens('you'))
@@ -342,5 +342,55 @@ describe('the changes lens on the sheet', () => {
   it('gives way to a colleague’s group the list has open', () => {
     renderLayerWith(lens('person:user_jakob', [marks[2] as AnnotationView]))
     expect(outside()).toEqual(['Annotation 1', 'Annotation 2'])
+  })
+
+  describe('in the one view, which has no lens', () => {
+    const pin = (number: number): HTMLElement =>
+      screen.getAllByTestId('review-pin').find((one) => one.getAttribute('aria-label')?.startsWith(`Annotation ${number}`)) as HTMLElement
+    const quiet = () =>
+      screen
+        .getAllByTestId('review-pin')
+        .filter((one) => one.closest('[data-annotation-id]')?.hasAttribute('data-quiet'))
+        .map((one) => one.getAttribute('aria-label')?.match(/^\S+ \d+/)?.[0])
+
+    it('keeps every pin whole where the old review’s lens folds the untouched ones to a dot', () => {
+      renderLayerWith(lens(null), { lens: false })
+      expect(outside()).toEqual([])
+    })
+
+    it('still folds to dots outside the group the Details list has open', () => {
+      renderLayerWith(lens('person:user_jakob', [marks[2] as AnnotationView]), { lens: false })
+      expect(outside()).toEqual(['Annotation 1', 'Annotation 2'])
+    })
+
+    it('steps every pin but the open one back to 40 % while something else holds the plan', () => {
+      renderLayerWith({ ...lens(null), selectedId: 'ann_mine' }, { lens: false, quiet: true })
+      expect(quiet()).toEqual(['Annotation 1', 'Annotation 3'])
+      expect(pin(1).closest('[data-annotation-id]')).toHaveClass('opacity-40')
+      expect(pin(2).closest('[data-annotation-id]')).not.toHaveClass('opacity-40')
+    })
+
+    it('stands at rest whole, on its point, with a paper halo', () => {
+      renderLayerWith(lens(null), { lens: false })
+      expect(quiet()).toEqual([])
+      expect(pin(1)).toHaveClass('ring-1', 'shadow-sm')
+      expect(pin(1)).not.toHaveAttribute('data-led')
+      expect(screen.queryByTestId('plan-tag-leader')).toBeNull()
+    })
+
+    it('stands off its point on a short leader, a dot in the pin’s ink on the point, where the layout moves it', () => {
+      const tags = new Map([
+        ['ann_touched', { slot: 6, dx: 12, dy: 19, end: { x: 24, y: 7 } }],
+        ['ann_mine', { slot: 0, dx: 0, dy: 0, end: null }],
+      ])
+      renderLayerWith(lens(null), { lens: false, tags })
+      expect(pin(1)).toHaveAttribute('data-led')
+      expect(pin(1)).not.toHaveClass('rounded-bl-none')
+      expect(pin(2)).not.toHaveAttribute('data-led')
+      expect(pin(3)).not.toHaveAttribute('data-led')
+      expect(screen.getAllByTestId('plan-tag-leader')).toHaveLength(1)
+      expect(screen.getByTestId('plan-tag-dot').style.backgroundColor).toBe(pin(1).style.borderColor)
+      expect(screen.getByTestId('plan-tag-leader').style.width).toBe('25px')
+    })
   })
 })

@@ -1,14 +1,13 @@
 'use client'
 
 import type { JSX } from 'react'
-import Link from 'next/link'
 import { ArrowRight, Boxes } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import { buildModelHref } from '@/features/bim/lib/model-link'
+import { ModelOpenLink } from '../model-open-link'
 import { formatPropertyValue } from '@/features/bim/lib/format-value'
 import { shortIfcType } from '@/features/bim/lib/model-index'
 import type { BimElementDetail } from '@/features/bim/hooks/use-bim-model'
@@ -57,17 +56,18 @@ export function IfcElementCard({
       action={
         model && projectId ? (
           <Button asChild size="sm" variant="ghost">
-            <Link
-              href={buildModelHref(projectId, {
-                model: model.filename,
+            <ModelOpenLink
+              model={model}
+              projectId={projectId}
+              view={{
                 element: globalId,
                 storey: element?.storeyName ?? undefined,
                 highlights: [{ status: 'info', globalIds: [globalId] }],
-              })}
+              }}
             >
               {t('card.openModel')}
               <ArrowRight className="size-3.5" aria-hidden="true" />
-            </Link>
+            </ModelOpenLink>
           </Button>
         ) : null
       }

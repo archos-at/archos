@@ -184,6 +184,13 @@ export function installWorkers(
                 command: ["node", "purger/index.js"],
                 env: purgerEnv(w),
                 resources: scaledCpuRequest(workerResources),
+                livenessProbe: {
+                  exec: { command: ["node", "purger/liveness.js"] },
+                  initialDelaySeconds: 30,
+                  periodSeconds: 60,
+                  timeoutSeconds: 10,
+                  failureThreshold: 2,
+                },
               },
             ],
           },

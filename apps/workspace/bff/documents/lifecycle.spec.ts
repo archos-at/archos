@@ -27,15 +27,7 @@ vi.mock('./repository', () => ({
   findDocumentInOrg: vi.fn(),
   findFolderPathInProject: vi.fn().mockResolvedValue('Berichte'),
 }))
-vi.mock('./document-dispatch', () => ({
-  dispatchDocument: vi.fn(),
-  AgentAuthoredDocumentNotIndexableError: class AgentAuthoredDocumentNotIndexableError extends Error {},
-}))
-vi.mock('./collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn().mockResolvedValue(true),
-}))
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
+vi.mock('../files/declaration', () => ({ declareDocuments: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
@@ -51,7 +43,6 @@ vi.mock('./reviewers', () => ({
 }))
 vi.mock('@/lib/tasks/delegation', () => ({ delegateTask: vi.fn() }))
 vi.mock('./version-content', () => ({
-  BACKEND_PURGE_TIMEOUT_MS: 10_000,
   readVersionTextForTask: vi.fn().mockResolvedValue('# Aktenvermerk'),
   renderVersionBytes: vi.fn(),
   versionBytesReadableBy: vi.fn(),
@@ -70,8 +61,8 @@ vi.mock('@/lib/conversations/restricted-egress', async () => {
 })
 
 import { getAccessibleDocument } from './access'
-import { purgeIngestedChunks } from './collection-file-ref'
-import { dispatchDocument } from './document-dispatch'
+import { declareDocuments } from '../files/declaration'
+import { agentProvenance } from './version-ingest'
 import { announceNewRevision } from './revision-notify'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -342,7 +333,7 @@ describe('transitionDocumentVersion — effects', () => {
     expect(compareAndSwapVersionState).not.toHaveBeenCalled()
   })
 
-  it('dispatches nothing on publish for bytes of a PERSON\'s document the gate already judged', async () => {
+  it('declares nothing on publish for bytes of a PERSON\'s document the gate already judged', async () => {
     vi.mocked(getAccessibleDocument).mockResolvedValue(
       makeDocument({ id: 'doc_1', projectId: 'proj_1', contentHash: 'sha256:abc', screeningOutcome: 'clean' }),
     )
@@ -352,7 +343,7 @@ describe('transitionDocumentVersion — effects', () => {
 
     await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
 
-    expect(dispatchDocument).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
   })
 
   it('screens and indexes the new bytes of a PERSON\'s document published from a draft', async () => {
@@ -365,11 +356,8 @@ describe('transitionDocumentVersion — effects', () => {
 
     await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
 
-    expect(dispatchDocument).toHaveBeenCalledTimes(1)
-    const [input] = vi.mocked(dispatchDocument).mock.calls[0]
-    expect(input).toMatchObject({ documentId: 'doc_1', storageKey: published.storageKey, collectionName: 'proj_abc' })
-    expect(input.provenance ?? null).toBeNull()
-    expect(input.versionId ?? null).toBeNull()
+    expect(declareDocuments).toHaveBeenCalledTimes(1)
+    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'])
   })
 })
 
@@ -377,72 +365,14 @@ describe('ingestPublished — what publishing an agent document does to the inde
   const approved = () =>
     version({ state: 'approved', approvedBy: 'user_approver', approvedAt: new Date('2026-09-01T10:00:00Z') })
   const publishedVersion = () =>
-    version({
-      state: 'published',
-      approvedBy: 'user_approver',
-      approvedAt: new Date('2026-09-01T10:00:00Z'),
-      storageKey: 'org/org_1/project/proj_1/Berichte/doc/doc_1/v2/aktenvermerk-2026-09-01.md',
-    })
+    version({ state: 'published', approvedBy: 'user_approver', approvedAt: new Date('2026-09-01T10:00:00Z') })
 
   beforeEach(() => {
     vi.mocked(getAccessibleDocument).mockResolvedValue(agentDocument)
     vi.mocked(findDocumentVersion).mockResolvedValue(approved())
   })
 
-  it('dispatches the published version with the four provenance keys', async () => {
-    vi.mocked(promoteVersionToPublished).mockResolvedValue({
-      version: publishedVersion(),
-      superseded: [],
-    })
-
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
-
-    expect(dispatchDocument).toHaveBeenCalledWith(
-      expect.objectContaining({
-        documentId: 'doc_1',
-        filename: 'piloti/doc_1/aktenvermerk-2026-09-01.md',
-        storageKey: 'org/org_1/project/proj_1/Berichte/doc/doc_1/v2/aktenvermerk-2026-09-01.md',
-        versionId: 'ver_1',
-        collectionName: 'proj_abc',
-        folderPath: 'Berichte',
-        provenance: {
-          authored_by: 'agent',
-          approved_by: 'Maria Huber',
-          approved_at: '2026-09-01T10:00:00.000Z',
-          producer: 'agent_document',
-        },
-      }),
-    )
-  })
-
-  it('leaves the doc_class alone: provenance is its own axis', async () => {
-    vi.mocked(promoteVersionToPublished).mockResolvedValue({
-      version: publishedVersion(),
-      superseded: [],
-    })
-
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
-
-    const [call] = vi.mocked(dispatchDocument).mock.calls
-    expect(call[0]).not.toHaveProperty('docClass')
-    expect(Object.keys(call[0].provenance ?? {})).toEqual([
-      'authored_by',
-      'approved_by',
-      'approved_at',
-      'producer',
-    ])
-  })
-
-  it('purges the superseded version’s passages BEFORE the new bytes are sent', async () => {
-    const order: string[] = []
-    vi.mocked(purgeIngestedChunks).mockImplementation(async () => {
-      order.push('purge')
-      return true
-    })
-    vi.mocked(dispatchDocument).mockImplementation(async () => {
-      order.push('dispatch')
-      return { jobId: 'job-1', status: 'pending' as const }
-    })
+  it('declares the document again so the file service reads the published version afresh', async () => {
     vi.mocked(promoteVersionToPublished).mockResolvedValue({
       version: publishedVersion(),
       superseded: [version({ id: 'ver_0', state: 'superseded' })],
@@ -450,25 +380,7 @@ describe('ingestPublished — what publishing an agent document does to the inde
 
     await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
 
-    expect(order).toEqual(['purge', 'dispatch'])
-    expect(purgeIngestedChunks).toHaveBeenCalledWith(
-      'http://backend:8000',
-      expect.objectContaining({ filename: 'piloti/doc_1/aktenvermerk-2026-09-01.md' }),
-      expect.any(Number),
-    )
-    expect(vi.mocked(purgeIngestedChunks).mock.calls[0]).toHaveLength(3)
-  })
-
-  it('purges nothing on a FIRST publish, because there is nothing to replace', async () => {
-    vi.mocked(promoteVersionToPublished).mockResolvedValue({
-      version: publishedVersion(),
-      superseded: [],
-    })
-
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
-
-    expect(purgeIngestedChunks).not.toHaveBeenCalled()
-    expect(dispatchDocument).toHaveBeenCalled()
+    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'], { readAgain: true })
   })
 
   it('refuses to index a row of a producer that is never indexed, and still publishes it', async () => {
@@ -482,48 +394,36 @@ describe('ingestPublished — what publishing an agent document does to the inde
 
     const result = await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
 
-    expect(dispatchDocument).not.toHaveBeenCalled()
-    expect(purgeIngestedChunks).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
     expect(result.state).toBe('published')
+  })
+
+  it('names the approver and the producer as the agent authorship the file service reads', async () => {
+    await expect(agentProvenance('org_1', agentDocument, publishedVersion())).resolves.toEqual({
+      approved_by: 'Maria Huber',
+      approved_at: '2026-09-01T10:00:00.000Z',
+      producer: 'agent_document',
+    })
   })
 
   it('degrades to no approver name rather than printing a WorkOS id', async () => {
     vi.mocked(resolvePeople).mockResolvedValue(new Map())
-    vi.mocked(promoteVersionToPublished).mockResolvedValue({
-      version: publishedVersion(),
-      superseded: [],
-    })
 
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
-
-    expect(vi.mocked(dispatchDocument).mock.calls[0][0].provenance).toMatchObject({
+    await expect(agentProvenance('org_1', agentDocument, publishedVersion())).resolves.toMatchObject({
       approved_by: null,
       approved_at: '2026-09-01T10:00:00.000Z',
     })
   })
 
-  it('does not fail the publish when the dispatcher refuses the document', async () => {
-    const { AgentAuthoredDocumentNotIndexableError } = await import('./document-dispatch')
-    vi.mocked(dispatchDocument).mockRejectedValue(new AgentAuthoredDocumentNotIndexableError('doc_1'))
-    vi.mocked(promoteVersionToPublished).mockResolvedValue({
-      version: publishedVersion(),
-      superseded: [],
-    })
-
-    await expect(transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')).resolves.toMatchObject({
-      state: 'published',
-    })
-  })
-
-  it('re-raises anything that is NOT that refusal', async () => {
-    vi.mocked(dispatchDocument).mockRejectedValue(new Error('object store unreachable'))
+  it('re-raises a declaration that fails', async () => {
+    vi.mocked(declareDocuments).mockRejectedValueOnce(new Error('file service unreachable'))
     vi.mocked(promoteVersionToPublished).mockResolvedValue({
       version: publishedVersion(),
       superseded: [],
     })
 
     await expect(transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')).rejects.toThrow(
-      /object store unreachable/,
+      /file service unreachable/,
     )
   })
 })

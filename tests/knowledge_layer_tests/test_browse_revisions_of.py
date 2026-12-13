@@ -320,7 +320,7 @@ def scope(monkeypatch):
         "agent.knowledge.scoping.get_scoped_collections_from_context",
         lambda: [ScopedCollection("proj_1", Shelf.PROJECT), ScopedCollection("archiv_1", Shelf.OFFICE_SHELF)],
     )
-    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     set_turn_documents(
         [
             _doc("Plan_Index_A.pdf"),
@@ -507,7 +507,7 @@ def two_documents(monkeypatch, qdrant_store):  # noqa: ARG001 - the store the co
         "agent.knowledge.scoping.get_scoped_collections_from_context",
         lambda: [ScopedCollection("proj_1", Shelf.PROJECT)],
     )
-    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     set_turn_documents(
         [
             _doc("Raumliste Entwurf.xlsx"),

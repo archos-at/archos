@@ -47,7 +47,7 @@ const SECRET = "kubernetes:core/v1:Secret"; // pragma: allowlist secret (a Pulum
 const NETPOL = "kubernetes:networking.k8s.io/v1:NetworkPolicy";
 const CLUSTER = "kubernetes:postgresql.cnpg.io/v1:Cluster";
 
-const QUEUE_TIERS = ["ingest-worker", "agent-worker", "bff-jobs"];
+const QUEUE_TIERS = ["folder-cards-worker", "agent-worker", "bff-jobs", "files-bulk"];
 const ALL_TIERS = [...QUEUE_TIERS, "chat"];
 
 const STACK = {
@@ -56,6 +56,7 @@ const STACK = {
   "grid-oib:backendReplicas": "1",
   "grid-oib:backendMaxReplicas": "3",
   "grid-oib:observabilityEnabled": "false",
+  "grid-oib:filesBulkMaxReplicas": "3",
 };
 
 let cfg: Awaited<ReturnType<typeof import("../config")["loadConfig"]>>;
@@ -124,11 +125,13 @@ describe("the program's ScaledObjects", () => {
     const { installHatchetQueueAuth } = await import("./hatchet-queue-auth");
     const { installBackgroundWorkPostgres } = await import("../data/background-work-pg");
     const { installHatchetNetworkPolicies } = await import("../platform/hatchet-network-policies");
-    const { installIngestWorker } = await import("./ingest-worker");
+    const { installFolderCardsWorker } = await import("./folder-cards-worker");
     const { installAgentWorker } = await import("./agent-worker");
     const { installBffJobs } = await import("./bff-jobs");
     const { installBackend } = await import("./backend");
     const { installBackendScaling } = await import("./backend-scaling");
+    const { installFiles } = await import("./files");
+    const { installFilesBulkPool } = await import("./files-bulk");
 
     cfg = loadConfig();
     scalerPassword = await resolve(cfg.postgres.scalerPassword);
@@ -155,19 +158,21 @@ describe("the program's ScaledObjects", () => {
     const grants = bgPg.grants([]);
     installHatchetQueueAuth(wiring as never, bgPg.scalerDsn, [grants]);
     installHatchetNetworkPolicies(cfg, provider, "grid", []);
-    const ingest = installIngestWorker(wiring as never, cfg, secrets, [grants]);
+    const folderCards = installFolderCardsWorker(wiring as never, cfg, secrets, [grants]);
     const agent = installAgentWorker(wiring as never, cfg, secrets, [grants]);
     const bff = installBffJobs(wiring as never, cfg, secrets, [grants]);
     const backend = installBackend(wiring as never, cfg, secrets, []);
     const chat = installBackendScaling(wiring as never, cfg, backend.statefulSet, []);
+    const files = installFiles(wiring as never, cfg, secrets, []);
+    const filesBulk = installFilesBulkPool(wiring as never, cfg, secrets, files, []);
     installNetworkPolicies(cfg, provider, "grid");
-    const registered = [ingest, agent, bff].flatMap((t) => [t.deployment, t.scaledObject]);
+    const registered = [folderCards, agent, bff, filesBulk].flatMap((t) => [t.deployment, t.scaledObject]);
     for (const r of [...registered, chat.scaledObject, chat.auth, backend.service, grants]) {
       await new Promise((done) => r.id.apply(done));
     }
   }, 60_000);
 
-  it("are four, and poll their triggers at one interval", async () => {
+  it("are five, and poll their triggers at one interval", async () => {
     expect(RESOURCES.filter((r) => r.type === SCALED).map((r) => r.name).sort()).toEqual([...ALL_TIERS].sort());
     for (const tier of ALL_TIERS) expect((await scaled(tier)).pollingInterval, tier).toBe(15);
   });
@@ -222,7 +227,7 @@ describe("the program's ScaledObjects", () => {
 
     it("count the Hatchet workflow each worker registers, and ask for one replica per `concurrency` runs", async () => {
       const workflows: Record<string, [string, number]> = {
-        "ingest-worker": [(await import("./ingest-worker")).WORKFLOW, cfg.ingestWorker.concurrency],
+        "folder-cards-worker": [(await import("./folder-cards-worker")).WORKFLOW, cfg.folderCardsWorker.concurrency],
         "agent-worker": [(await import("./agent-worker")).WORKFLOW, cfg.agentWorker.concurrency],
         "bff-jobs": [(await import("./bff-jobs")).WORKFLOW, cfg.bffJobs.concurrency],
       };
@@ -243,10 +248,10 @@ describe("the program's ScaledObjects", () => {
     });
 
     it("count queued and held runs through Hatchet's tables, and escape a quote", () => {
-      expect(hatchetBacklogQuery("Prod", "ingest-document")).toBe(
-        "SELECT (SELECT COUNT(*) FROM v1_queue_item WHERE starts_with(action_id, 'prod_ingest-document:')) + " +
+      expect(hatchetBacklogQuery("Prod", "research-run")).toBe(
+        "SELECT (SELECT COUNT(*) FROM v1_queue_item WHERE starts_with(action_id, 'prod_research-run:')) + " +
           "(SELECT COUNT(*) FROM v1_task_runtime r JOIN v1_task t ON t.id = r.task_id AND t.inserted_at = r.task_inserted_at " +
-          "WHERE starts_with(t.action_id, 'prod_ingest-document:'))",
+          "WHERE starts_with(t.action_id, 'prod_research-run:'))",
       );
       expect(hatchetBacklogQuery("x", "a'b")).toContain("'x_a''b:'");
     });
@@ -356,7 +361,7 @@ describe("the program's ScaledObjects", () => {
       const { DRAIN_GIVE_BACK_SECONDS } = await import("../platform/rollout");
       expect(DRAIN_GIVE_BACK_SECONDS).toBe(30);
       const drains: Record<string, number> = {
-        "ingest-worker": cfg.ingestWorker.drainSeconds,
+        "folder-cards-worker": cfg.folderCardsWorker.drainSeconds,
         "agent-worker": cfg.agentWorker.drainSeconds,
         "bff-jobs": cfg.bffJobs.drainSeconds,
       };
@@ -381,11 +386,18 @@ describe("the program's ScaledObjects", () => {
         }
       }
 
-      expect(kedaPolicies.map((p) => p.name).sort()).toEqual(["allow-keda-to-chat", "background-work-allow-keda-to-postgres"]);
+      expect(kedaPolicies.map((p) => p.name).sort()).toEqual([
+        "allow-keda-to-chat",
+        "allow-keda-to-postgres",
+        "background-work-allow-keda-to-postgres",
+      ]);
       const byName = Object.fromEntries(kedaPolicies.map((p) => [p.name, p.spec]));
       const pg = byName["background-work-allow-keda-to-postgres"];
       expect(pg.ingress).toEqual([{ from: [operator], ports: [{ protocol: "TCP", port: 5432 }] }]);
       expect(pg.podSelector.matchLabels).toEqual({ "cnpg.io/cluster": "background-work-pg" });
+      const filesDb = byName["allow-keda-to-postgres"];
+      expect(filesDb.ingress).toEqual([{ from: [operator], ports: [{ protocol: "TCP", port: 5432 }] }]);
+      expect(filesDb.podSelector.matchLabels).toEqual({ "cnpg.io/cluster": (await import("../data/postgres")).CLUSTER_NAME });
       expect(byName["allow-keda-to-chat"].ingress).toEqual([{ from: [operator], ports: [{ protocol: "TCP", port: 8000 }] }]);
     });
   });

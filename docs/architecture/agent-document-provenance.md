@@ -77,10 +77,12 @@ and its citations are untouched — only the masthead goes.
 ## Where the keys come from
 
 The publish path, and only it. `POST /api/documents/{id}/versions/{vid}/publish`
-runs the lifecycle's `ingestPublished` effect, which dispatches the published
-version's bytes to `POST /v1/ingest` with these four fields beside `file_name`,
-`collection` and `folder_path`. The dispatcher refuses a machine-authored row
-unless the dispatch names the row's own `published_version_id`, so a draft, an
+runs the lifecycle's `ingestPublished` effect, which declares the document to
+the file service again (`redeclareDocument` in `bff/documents/version-ingest.ts`),
+with the agent's provenance (`agentProvenance`: `approved_by`, `approved_at`,
+`producer`) in the declaration. `redispatchPublishedVersion` refuses a
+machine-authored row that has no published version or is not filed under the
+agent namespace (`AgentAuthoredDocumentNotIndexableError`), so a draft, an
 in-review version, an approved-but-unpublished one, a superseded one and a
 rejected one never reach the index; the document is filed under the
 `generated/<document id>/<name>` namespace so a model-chosen title cannot collide

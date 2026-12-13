@@ -14,10 +14,10 @@ import { useAuth } from '@/adapters/auth'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { filesCopy } from '@/i18n/namespaces/files'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { WELCOME_OFFSET_FALLBACK } from '../../hooks/use-composer-metrics'
 import { TOOLBAR_CLEAR_PADDING } from '../../lib/toolbar-clearance'
+import { LIST_END } from './chat-area-helpers'
 
 export const UnreadDivider: FC<{ label: string }> = ({ label }) => (
   <div
@@ -92,7 +92,7 @@ export const MessageListSkeleton: FC = () => {
         'flex flex-col gap-4',
         TOOLBAR_CLEAR_PADDING
       )}
-      style={{ paddingBottom: 'calc(var(--composer-h, 11rem) + 1.5rem)' }}
+      style={{ paddingBottom: LIST_END }}
       role="status"
       aria-label={t('chatArea.loading')}
       aria-busy="true"
@@ -143,10 +143,8 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
   const t = useTranslations(researchCopy)
   const tChat = useTranslations(chatCopy)
   const { user, isLoading } = useAuth()
-  const composerSubject = useChatStore((s) => s.composerSubject)
   const conversationId = useChatStore((s) => s.currentConversation?.id)
   const temporary = useTemporarySwitch(conversationId).pressed
-  const tFiles = useTranslations(filesCopy)
   const { greetingName } = useChatArrival()
   const hour = useGreetingHour()
 
@@ -200,16 +198,6 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
         </WelcomeFace>
       </div>
 
-      {/* The chat is about one file: say which. A named file is the state of
-          THIS canvas, and it is not recoverable from anything else on
-          screen. */}
-      {composerSubject && (
-        <p className="text-muted-foreground mt-2 max-w-md text-center text-sm leading-relaxed">
-          {tFiles('assignment.welcomeAbout', {
-            name: composerSubject.title?.trim() || tFiles('assignment.thisFile'),
-          })}
-        </p>
-      )}
 
     </div>
   )

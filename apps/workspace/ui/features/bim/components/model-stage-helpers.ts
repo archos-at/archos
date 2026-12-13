@@ -14,12 +14,6 @@ export interface StageStep {
   visibility: ViewerVisibility | null
 }
 
-export const DOCK_ABOVE_OFFSET: Record<0 | 1 | 2, string> = {
-  0: 'bottom-20 sm:bottom-24',
-  1: 'bottom-36 sm:bottom-40',
-  2: 'bottom-52 sm:bottom-56',
-}
-
 export function visibilityActions(
   viewport: ReturnType<typeof useModelViewport>,
   clearSelection: () => void,

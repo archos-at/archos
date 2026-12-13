@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-09
+fixes:
+  - >
+    "Erneut lesen" on a single document no longer ends in an error page. A
+    document whose file is gone is marked as such, and when reading is busy
+    you are asked to try again shortly.

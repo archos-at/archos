@@ -1,12 +1,13 @@
 'use client'
 
-import { type FC, type ReactNode } from 'react'
+import { useEffect, useRef, type FC, type ReactNode } from 'react'
 import { ListPlus } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
 import { ENERGY_CLASSES } from '@/lib/text/answer-directives'
+import { useAnswerData } from './answer-block-context'
 
 export const MarkChip: FC<{ tone?: 'success' | 'muted'; children: ReactNode }> = ({ tone = 'success', children }) => (
   <span
@@ -37,6 +38,63 @@ export const EnergyClassChip: FC<{ rating: string }> = ({ rating }) => {
     >
       {rating}
     </abbr>
+  )
+}
+
+const LETTER_CHIP =
+  'mx-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-current align-[1px] text-[11px] font-semibold no-underline'
+
+export const PlaceLetterMark: FC<{ letter: string; className?: string }> = ({ letter, className }) => {
+  const t = useTranslations(commonCopy)
+  return (
+    <abbr
+      title={t('markdown.placeLetter', { letter })}
+      data-testid="answer-place"
+      data-letter={letter}
+      className={cn(LETTER_CHIP, 'text-foreground', className)}
+    >
+      {letter}
+    </abbr>
+  )
+}
+
+export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
+  const t = useTranslations(commonCopy)
+  const { places } = useAnswerData()
+  const lit = places?.lit?.letter === letter ? places.lit : null
+  const chip = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!lit) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    chip.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+  }, [lit])
+  if (places && !places.has(letter)) return <>{letter}</>
+  const open = places?.open
+  if (!open) return <PlaceLetterMark letter={letter} />
+  return (
+    <button
+      ref={chip}
+      type="button"
+      title={t('markdown.placeLetterOpen', { letter })}
+      aria-label={t('markdown.placeLetterOpen', { letter })}
+      aria-pressed={Boolean(lit)}
+      data-testid="answer-place"
+      data-letter={letter}
+      data-attr="answer-place-letter"
+      onClick={(event) => {
+        event.stopPropagation()
+        open(letter, event.currentTarget)
+      }}
+      className={cn(
+        LETTER_CHIP,
+        'cursor-pointer transition-colors duration-quick ease-out motion-reduce:transition-none',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+        'pointer-coarse:size-[1.625rem]',
+        lit ? 'bg-foreground text-background border-foreground' : 'text-foreground hover:bg-hover'
+      )}
+    >
+      {letter}
+    </button>
   )
 }
 

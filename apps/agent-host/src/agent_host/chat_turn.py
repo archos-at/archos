@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
+from agent.common import files_grant
 from agent.common.human_prompt import human_response
 from agent.common.human_prompt import interaction_request
 from agent.common.licensed_text import LICENSED_TRACE_TAG
@@ -146,6 +147,12 @@ class TurnDeadline:
 
     @contextlib.asynccontextmanager
     async def running(self) -> AsyncIterator[None]:
+        with files_grant.run_until(time.time() + self.seconds if self.seconds > 0 else None):
+            async with self._timed():
+                yield
+
+    @contextlib.asynccontextmanager
+    async def _timed(self) -> AsyncIterator[None]:
         timeout = asyncio.timeout(self.seconds if self.seconds > 0 else None)
         try:
             async with timeout:
@@ -201,10 +208,21 @@ class RunningTurn:
     origin: answer_finished.TurnOrigin = answer_finished.TYPED_IN_CHAT
     reply: Reply | None = None
     started_at: float = field(default_factory=time.monotonic)
+    focus: answer_finished.Focus | None = None
+    first_sign_at: float | None = field(default=None, init=False)
     _followed: bool = field(default=False, init=False, repr=False)
 
     def __post_init__(self) -> None:
-        self.wire.on_stamp = self.fold.add
+        self.wire.on_stamp = self._stamped
+
+    def _stamped(self, body: EventBody, seq: int) -> None:
+        self.fold.add(body, seq)
+        if self.first_sign_at is None and answer_finished.is_sign_of_work(body):
+            self.first_sign_at = time.monotonic()
+
+    @property
+    def first_sign_ms(self) -> int | None:
+        return None if self.first_sign_at is None else round((self.first_sign_at - self.started_at) * 1000)
 
     @property
     def message_id(self) -> str:

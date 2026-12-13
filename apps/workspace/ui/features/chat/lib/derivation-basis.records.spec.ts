@@ -63,6 +63,24 @@ describe('a place the search reported is said in the reader’s words', () => {
     expect(locusLabel(translatorFor(chatCopy, 'en'), 'Pkt. 5.1.4 p.13')).toMatch(/^Sec\.\s5\.1\.4 · p\.\s13$/)
     expect(locusLabel(t, '§ 17')).toBe('§ 17')
   })
+
+  test('what a drawing tool read is said in words, with the page as „S.“, never as its operation', () => {
+    expect(locusLabel(t, 'figures · p.1')).toBe('Beschriftung · S. 1')
+    expect(locusLabel(t, 'rooms · p.1')).toBe('Raumstempel · S. 1')
+    expect(locusLabel(t, 'sheet · p.3')).toBe('Blatt und Maßstab · S. 3')
+    expect(locusLabel(translatorFor(chatCopy, 'en'), 'rooms · p.1')).toBe('Room stamps · p. 1')
+  })
+
+  test('a site plan keeps its parcel, and a model drops the internal name of what it measured', () => {
+    expect(locusLabel(t, 'setbacks · 123/4')).toBe('Grenzabstände · 123/4')
+    expect(locusLabel(t, 'overview')).toBe('Übersicht')
+    expect(locusLabel(t, 'measure · clearHeight')).toBe('Maß')
+  })
+
+  test('an operation no dictionary knows yet shows nothing of itself, only its page', () => {
+    expect(locusLabel(t, 'wall_thickness · p.2')).toBe('S. 2')
+    expect(locusLabel(t, 'wall_thickness')).toBe('')
+  })
 })
 
 describe('adoptingAct', () => {

@@ -31,5 +31,5 @@ export function useSheetRevisions(documentId: string, { enabled = true }: { enab
   }, [enabled, reload])
 
   const current = listed?.documentId === documentId ? listed : null
-  return { revisions: current?.revisions ?? null, failed: current?.failed ?? false, reload }
+  return { revisions: current?.revisions ?? null, failed: current?.failed ?? false, loading: enabled && current === null, reload }
 }

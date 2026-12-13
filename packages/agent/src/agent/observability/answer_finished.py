@@ -6,7 +6,16 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 from typing import Final
+from typing import Literal
 
+from agent.common.wire_v2 import CardBody
+from agent.common.wire_v2 import InteractionRequestBody
+from agent.common.wire_v2 import MastheadBody
+from agent.common.wire_v2 import StateSnapshotBody
+from agent.common.wire_v2 import StepStartedBody
+from agent.common.wire_v2 import SubagentStartedBody
+from agent.common.wire_v2 import TextMessageContentBody
+from agent.common.wire_v2 import ViewerActionBody
 from agent.observability import posthog_client
 
 logger = logging.getLogger(__name__)
@@ -34,6 +43,7 @@ class TurnOrigin:
 
 
 TYPED_IN_CHAT: Final = TurnOrigin(door="chat", session_source="ui", trigger=None)
+Focus = Literal["region", "document"]
 UNKNOWN: Final = TurnOrigin(door=None, session_source=None, trigger=None)
 
 
@@ -66,8 +76,40 @@ def origin_of(trigger: Any, headers: Iterable[tuple[bytes, bytes]], *, headless:
     )
 
 
+SIGNS_OF_WORK: Final = (
+    StepStartedBody,
+    TextMessageContentBody,
+    StateSnapshotBody,
+    SubagentStartedBody,
+    MastheadBody,
+    CardBody,
+    ViewerActionBody,
+    InteractionRequestBody,
+)
+
+
+def is_sign_of_work(body: Any) -> bool:
+    return isinstance(body, SIGNS_OF_WORK)
+
+
+def focus_of(message: Any) -> Focus | None:
+    if getattr(message, "focus_region", None) is not None:
+        return "region"
+    if getattr(message, "focus_document_id", None) or getattr(message, "focus_file_name", None):
+        return "document"
+    return None
+
+
 def answer_finished_properties(
-    *, terminal: Any, message_id: str, conversation_id: str, duration_ms: int, origin: TurnOrigin, effort: str | None
+    *,
+    terminal: Any,
+    message_id: str,
+    conversation_id: str,
+    duration_ms: int,
+    origin: TurnOrigin,
+    effort: str | None,
+    focus: Focus | None = None,
+    first_sign_ms: int | None = None,
 ) -> dict[str, Any]:
     failed = getattr(terminal, "type", None) == "RUN_ERROR"
     result = getattr(terminal, "result", None)
@@ -82,6 +124,8 @@ def answer_finished_properties(
         "door": origin.door,
         "session_source": origin.session_source,
         "trigger": origin.trigger,
+        "focus": focus,
+        "first_sign_ms": max(0, first_sign_ms) if first_sign_ms is not None else None,
     }
     return {key: value for key, value in properties.items() if value is not None}
 
@@ -95,6 +139,8 @@ def report_turn_finished(turn: Any) -> None:
             duration_ms=round((time.monotonic() - turn.started_at) * 1000),
             origin=turn.origin,
             effort=turn.reasoning_effort,
+            focus=turn.focus,
+            first_sign_ms=turn.first_sign_ms,
         )
         posthog_client.capture(
             "answer_finished",

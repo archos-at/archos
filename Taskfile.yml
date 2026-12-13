@@ -52,6 +52,10 @@ includes:
     taskfile: taskfiles/code-runner.yml
     flatten: true
     dir: .
+  files:
+    taskfile: taskfiles/files.yml
+    flatten: true
+    dir: .
 
 tasks:
   default:
@@ -64,7 +68,7 @@ tasks:
     desc: 'Full merge gate: everything CI runs. Passing here means passing in CI.'
     cmds:
       - 'SKIP={{.VERIFY_SKIP}} {{.TASK_EXE}} lint:repo'
-      - '{{.TASK_EXE}} --parallel --output=group be:verify verify:workspace verify:website verify:cms infra:types infra:test'
+      - '{{.TASK_EXE}} --parallel --output=group be:verify verify:workspace verify:website verify:cms infra:types infra:test files:verify:if-rust'
 
   verify:fast:
     desc: 'The gate for what this change can break: the tiers and UI specs the diff against origin/develop reaches (-- --all for every tier, -- --dry-run for the plan)'
@@ -101,7 +105,7 @@ tasks:
       - task: cms:test
 
   setup:
-    desc: Install every toolchain this repo needs (backend venv + UI + website + infra)
+    desc: Install every toolchain this repo needs (backend venv + UI + website + infra; the file service's crates where cargo is installed)
     env:
       UV_LINK_MODE: copy
     cmds:
@@ -111,4 +115,5 @@ tasks:
       - task: cms:install
       - task: infra:install
       - task: pkg:install
+      - task: files:install:if-rust
       - task: agents:setup

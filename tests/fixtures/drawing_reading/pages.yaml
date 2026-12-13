@@ -1,0 +1,537 @@
+# Ground truth of the drawing-reading eval: what each dev page shows, keyed by document id and page, no bytes.
+# The fields and how they are scored: docs/contributing/testing-and-verification.md#the-drawing-reading-eval
+
+pages:
+  - doc: fde360e2-f34f-41ab-b0c2-bb50280f7b46
+    page: 1
+    category: floor_plan
+    expect: {kind: [drawing], view: [floor_plan], storey: [basement, lower_ground]}
+    facts:
+      - {id: storey, from: layer, claim: "The plan is of the 1. Untergeschoss", any: ["Untergeschoss"]}
+      - {id: cellar-area, from: layer, claim: "The Keller has a floor area of 49.7 m2", any: [["Keller", "49.7"]]}
+      - {id: heat-pump, from: layer, claim: "A Wärmepumpe is placed", any: ["Wärmepumpe"]}
+      - {id: scale, from: layer, claim: "Scale 1:50", any: ["1:50"]}
+      - {id: cellar-part, from: picture, claim: "Only part of the building footprint is a basement: the Keller occupies one portion of the plan, the rest is not excavated"}
+
+  - doc: b6626f46-a527-452b-82fd-157629d8e124
+    page: 1
+    category: floor_plan
+    expect: {kind: [drawing], view: [floor_plan], storey: [lower_ground, basement]}
+    facts:
+      - {id: storey, from: layer, claim: "The plan is the Tiefparterre (basement)", any: ["Tiefparterre"]}
+      - {id: gym, from: layer, claim: "There is a Turnsaal (gymnasium)", any: ["Turnsaal", "Gymnasium"]}
+      - {id: laundry, from: layer, claim: "There is a Waschküche (laundry)", any: ["Waschküche", "Laundry"]}
+      - {id: stairs, from: picture, claim: "The plan shows staircases", any: ["trepp", "stiege", "stair"]}
+      - {id: gym-largest, from: picture, claim: "The Turnsaal is the largest room on the floor"}
+
+  - doc: b6626f46-a527-452b-82fd-157629d8e124
+    page: 2
+    category: floor_plan
+    expect: {kind: [drawing], view: [floor_plan], storey: [ground]}
+    facts:
+      - {id: storey, from: layer, claim: "The plan is the Hochparterre (raised ground floor)", any: ["Hochparterre", "raised ground"]}
+      - {id: meeting, from: layer, claim: "There is a Besprechungsraum", any: ["Besprechungsraum", "Conference"]}
+      - {id: stairs, from: picture, claim: "The plan shows staircases", any: ["trepp", "stiege", "stair"]}
+      - {id: rooms-row, from: picture, claim: "Many similar rooms (Zimmer) line up along the facades on both sides of a corridor"}
+
+  - doc: b6626f46-a527-452b-82fd-157629d8e124
+    page: 3
+    category: floor_plan
+    expect: {kind: [drawing], view: [floor_plan], storey: [upper_1]}
+    facts:
+      - {id: storey, from: layer, claim: "The plan is the Obergeschoss", any: ["Obergeschoss", "upper floor"]}
+      - {id: dormitory, from: layer, claim: "There is a Schlafsaal (dormitory)", any: ["Schlafsaal", "Dormitory"]}
+      - {id: stairs, from: picture, claim: "The plan shows staircases", any: ["trepp", "stiege", "stair"]}
+
+  - doc: 1ff98258-d47c-4636-9d9c-81149342c013
+    page: 1
+    category: floor_plan
+    expect: {kind: [drawing], view: [floor_plan], storey: [ground]}
+    facts:
+      - {id: number, from: layer, claim: "Plan number A-EG-101", any: ["A-EG-101"]}
+      - {id: index, from: layer, claim: "Index C", any: ["Index: C", "Index C"]}
+      - {id: living, from: layer, claim: "0.01 Wohnen has 30,69 m2", any: [["Wohnen", "30.69"]]}
+      - {id: office, from: layer, claim: "0.07 Büro has 28,10 m2", any: [["Büro", "28.10"]]}
+      - {id: layout, from: picture, claim: "Wohnen, Küche and Schlafen lie side by side along one long side; Bad, Abstellraum and Büro along the other; the Flur runs between the two rows"}
+      - {id: entrance, from: picture, claim: "The entrance door is at the end of the corridor (Flur), on the short side of the building"}
+
+  - doc: 7186991c-6da4-449a-96b5-fd486486b5f3
+    page: 1
+    category: floor_plan
+    expect: {kind: [drawing], view: [floor_plan], storey: [ground]}
+    facts:
+      - {id: number, from: layer, claim: "Plan number A-EG-101", any: ["A-EG-101"]}
+      - {id: index, from: layer, claim: "Index B", any: ["Index: B", "Index B"]}
+      - {id: change, from: layer, claim: "Change B: Raumstempel ergänzt", any: ["Raumstempel"]}
+      - {id: layout, from: picture, claim: "Wohnen, Küche and Schlafen lie side by side along one long side; Bad, Abstellraum and Büro along the other; the Flur runs between the two rows"}
+
+  - doc: 126e513a-0ac1-4824-af8f-c36e081c22b9
+    page: 1
+    category: floor_plan
+    expect: {kind: [drawing], view: [floor_plan], storey: [ground]}
+    facts:
+      - {id: number, from: layer, claim: "Plan number E-EG-301", any: ["E-EG-301"]}
+      - {id: legend, from: layer, claim: "The legend names Schutzkontakt-Steckdose 230 V", any: ["Schutzkontakt"]}
+      - {id: sockets-total, from: picture, claim: "The plan shows 14 socket outlets (Steckdosen) in total"}
+      - {id: sockets-office, from: picture, claim: "The Büro has 4 socket outlets, more than any other room"}
+      - {id: sockets-living, from: picture, claim: "Wohnen has 3 socket outlets"}
+
+  - doc: 193d58d9-4d3d-4245-8de6-2dc223d26dce
+    page: 1
+    category: floor_plan
+    expect: {kind: [drawing], view: [floor_plan], storey: [ground]}
+    facts:
+      - {id: number, from: layer, claim: "Plan number TWP-EG-201", any: ["TWP-EG-201"]}
+      - {id: wd05, from: layer, claim: "WD 05 measures 100/210", any: [["WD 05", "100/210"]]}
+      - {id: wd05-where, from: picture, claim: "WD 05 is the opening in the wall between Wohnen and Küche"}
+      - {id: wd-corridor, from: picture, claim: "The other openings (WD 01 to WD 04, WD 06, WD 07) lie in the walls between the rooms and the corridor (Flur)"}
+
+  - doc: 522d9fe1-a868-4b13-be96-9b48de4aff8b
+    page: 1
+    category: floor_plan
+    expect: {kind: [drawing], view: [floor_plan], storey: [ground]}
+    facts:
+      - {id: title, from: layer, claim: "Floor plan ground floor, Index B", any: [["ground floor", "Index B"]]}
+      - {id: bedroom, from: layer, claim: "Room 1.02 is a Bedroom", any: ["Bedroom"]}
+      - {id: layout, from: picture, claim: "Living (1.01) is on the left, Bedroom (1.02) in the middle, and Bath (1.04) lies above Kitchen (1.03) in the right-hand bay"}
+
+  - doc: 5a9b713e-474a-4b30-9486-466530d5cdac
+    page: 1
+    category: floor_plan
+    expect: {kind: [drawing], view: [floor_plan], storey: [ground]}
+    facts:
+      - {id: title, from: layer, claim: "Floor plan ground floor, Index C", any: [["ground floor", "Index C"]]}
+      - {id: study, from: layer, claim: "Room 1.02 is a Study", any: ["Study"]}
+      - {id: study-door, from: picture, claim: "A door connects Living (1.01) and Study (1.02)"}
+      - {id: layout, from: picture, claim: "Living (1.01) is on the left, Study (1.02) in the middle, and Bath (1.04) lies above Kitchen (1.03) in the right-hand bay"}
+
+  - doc: b231ea72-654d-445c-bab3-3224f22b0efe
+    page: 1
+    category: floor_plan
+    expect: {kind: [drawing], view: [floor_plan], storey: [ground]}
+    facts:
+      - {id: title, from: layer, claim: "Grundriss EG", any: ["Grundriss EG"]}
+      - {id: cafeteria, from: layer, claim: "There is a Cafeteria", any: ["Cafeteria"]}
+      - {id: hall, from: layer, claim: "There is a Multifunktionshalle", any: ["Multifunktionshalle"]}
+      - {id: courtyard, from: picture, claim: "The building is arranged around a green inner courtyard"}
+      - {id: landscape, from: picture, claim: "Trees or planted landscape surround the building"}
+
+  - doc: 73b7b67e-188f-45b5-be4c-d842bb385a30
+    page: 1
+    category: section_elevation
+    expect: {kind: [drawing], view: [elevation]}
+    facts:
+      - {id: gable-height, from: layer, claim: "Giebelseitige Fassadenhöhe +11.05", any: ["11.05"]}
+      - {id: datum, from: layer, claim: "±0.00 = 484.263 m ü.M.", any: ["484.263"]}
+      - {id: steep-roof, from: picture, claim: "The building has a very steep pitched roof"}
+      - {id: round-window, from: picture, claim: "There is a round window or round opening in the facade"}
+      - {id: trees, from: picture, claim: "Large trees stand beside the building"}
+      - {id: neighbour, from: picture, claim: "A neighbouring barn or building is drawn beside it"}
+
+  - doc: 7db11937-82a8-4d79-962a-436f49382beb
+    page: 1
+    category: section_elevation
+    expect: {kind: [drawing], view: [elevation]}
+    facts:
+      - {id: gable-height, from: layer, claim: "Giebelseitige Fassadenhöhe +11.05", any: ["11.05"]}
+      - {id: atelier, from: layer, claim: "Atelier (Einheit 1)", any: ["Atelier"]}
+      - {id: steep-roof, from: picture, claim: "The building has a very steep pitched roof"}
+      - {id: round-window, from: picture, claim: "There is a round window or round opening in the facade"}
+      - {id: trees, from: picture, claim: "Large trees stand beside the building"}
+
+  - doc: 478d30a9-b717-4d4c-8028-19ad39d1c124
+    page: 1
+    category: section_elevation
+    expect: {kind: [drawing], view: [section, detail, elevation]}
+    facts:
+      - {id: title, from: layer, claim: "Fassadenschnitt 1:50", any: ["Fassadenschnitt"]}
+      - {id: clay, from: layer, claim: "Lehmausfachung as storage mass", any: ["Lehmausfachung"]}
+      - {id: basketball, from: picture, claim: "The top storey is a sports hall with a basketball hoop"}
+      - {id: stair, from: picture, claim: "An external stair runs along the facade"}
+
+  - doc: 8d63fc1e-1f0a-4755-983a-62170fb8105e
+    page: 1
+    category: section_elevation
+    expect: {kind: [drawing], view: [section]}
+    facts:
+      - {id: perspective, from: picture, claim: "It is a perspective (cut-away 3D) section", any: ["perspektiv", "perspective", "cutaway", "cut-away", "axonometr"]}
+      - {id: storeys, from: picture, claim: "The building has about five storeys above ground and a basement"}
+      - {id: atrium, from: picture, claim: "A central hall or atrium with a stair or seating steps (tribune) connects the storeys"}
+
+  - doc: c7b820ed-ce9e-43fb-9969-ab8c41e2adec
+    page: 1
+    category: section_elevation
+    expect: {kind: [drawing], view: [section]}
+    facts:
+      - {id: title, from: layer, claim: "Perspektivischer Schnitt", any: ["Perspektivischer Schnitt"]}
+      - {id: roof, from: picture, claim: "The building has a pitched roof", any: ["satteldach", "steildach", "geneigt", "pitched", "giebel", "schraeg"]}
+      - {id: storeys, from: picture, claim: "The section shows about six levels"}
+      - {id: housing, from: picture, claim: "The building is residential", any: ["wohn", "residential", "apartment"]}
+
+  - doc: 28afbcd5-447d-40c0-bf37-2d877f6a2362
+    page: 1
+    category: scan
+    expect: {kind: [drawing], view: [section]}
+    facts:
+      - {id: roof, from: picture, claim: "The building has a pitched roof", any: ["satteldach", "steildach", "geneigt", "pitched", "giebel", "schraeg"]}
+      - {id: storeys, from: picture, claim: "The section shows about six levels"}
+
+  - doc: 023bc0f8-00ec-4dd4-baf4-f62152617eeb
+    page: 1
+    category: section_elevation
+    expect: {kind: [drawing], view: [section]}
+    facts:
+      - {id: title, from: layer, claim: "Schnitt / Section", any: ["Schnitt", "Section"]}
+      - {id: top-level, from: layer, claim: "Highest level 10,10", any: ["10.10"]}
+      - {id: stair, from: picture, claim: "A staircase runs through the storeys", any: ["trepp", "stiege", "stair"]}
+      - {id: vaults, from: picture, claim: "The basement has vaulted (arched) ceilings"}
+      - {id: outside-stair, from: picture, claim: "An external stair leads down to the lower ground level on one side"}
+
+  - doc: c2c52b04-bbee-46a6-a039-27403c1098f9
+    page: 1
+    category: section_elevation
+    expect: {kind: [drawing], view: [elevation]}
+    facts:
+      - {id: title, from: layer, claim: "Ansicht West", any: ["Ansicht West", "West Elevation"]}
+      - {id: height, from: layer, claim: "Height 18,70", any: ["18.70"]}
+      - {id: arch, from: picture, claim: "The central entrance is arched", any: ["bogen", "arch", "rundbogen"]}
+      - {id: pilasters, from: picture, claim: "The facade is articulated by pilasters or vertical bands", any: ["pilaster", "lisene"]}
+
+  - doc: c2c52b04-bbee-46a6-a039-27403c1098f9
+    page: 2
+    category: section_elevation
+    expect: {kind: [drawing], view: [elevation]}
+    facts:
+      - {id: title, from: layer, claim: "Ansicht Ost", any: ["Ansicht Ost", "East Elevation"]}
+      - {id: stairs, from: picture, claim: "External stairs lead to the entrance", any: ["trepp", "stiege", "stair", "stufen"]}
+
+  - doc: 950009dc-70ea-4fce-8774-1e388b489d96
+    page: 1
+    category: section_elevation
+    expect: {kind: [drawing], view: [detail, section]}
+    facts:
+      - {id: title, from: layer, claim: "Perspektivischer Detailschnitt M 1:25", any: ["Detailschnitt"]}
+      - {id: ramp, from: layer, claim: "A ramp", any: ["Rampe"]}
+      - {id: steps, from: layer, claim: "The timber construction rises in steps that serve as seating (tribune)", any: ["sitzstufe", "tribuene", "sitzplaetze", "stufen"]}
+      - {id: ruin, from: picture, claim: "The timber structure stands inside the old stone walls of a castle ruin"}
+
+  - doc: c97d53b2-197e-4289-bb53-35e51392806d
+    page: 1
+    category: section_elevation
+    expect: {kind: [drawing], view: [detail]}
+    facts:
+      - {id: number, from: picture, claim: "Detail TB2.04", any: ["TB2.04", "TB 2.04"]}
+      - {id: scale, from: picture, claim: "Scale 1:10", any: ["1:10"]}
+      - {id: precast, from: picture, claim: "Fertigteilbalkon (precast balcony)", any: ["Fertigteil"]}
+      - {id: etics, from: picture, claim: "Außenwand mit WDVS", any: ["WDVS", "Wärmedämmverbund"]}
+      - {id: slope, from: picture, claim: "Gefälle 1-2 %", any: ["1-2 %", "1-2%", "1 - 2 %", "1 bis 2"]}
+      - {id: thermal-break, from: picture, claim: "Wärmedämmelement (thermal break) at the slab", any: ["Wärmedämmelement", "Isokorb", "thermische Trennung"]}
+
+  - doc: 1381a49d-6bad-44d7-9e05-fc7019a1ddee
+    page: 1
+    category: section_elevation
+    expect: {kind: [drawing], view: [detail]}
+    facts:
+      - {id: membrane, from: layer, claim: "SOLITEX FRONTA WA", any: ["FRONTA"]}
+      - {id: clt, from: layer, claim: "Brettsperrholzelement", any: ["Brettsperrholz"]}
+      - {id: two-views, from: picture, claim: "The sheet shows the junction both as a 2D section and as a 3D view"}
+      - {id: timber, from: layer, claim: "It is the base (Sockel) junction of a solid timber wall", any: ["sockel", "plinth"]}
+
+  - doc: 1381a49d-6bad-44d7-9e05-fc7019a1ddee
+    page: 8
+    category: section_elevation
+    expect: {kind: [drawing], view: [detail]}
+    facts:
+      - {id: membrane, from: layer, claim: "SOLITEX ADHERO", any: ["ADHERO"]}
+      - {id: gravel, from: layer, claim: "Kiesbett mit Dränung", any: ["Kiesbett"]}
+      - {id: two-views, from: picture, claim: "The sheet shows the junction both as a 2D section and as a 3D view"}
+
+  - doc: bb17c13b-1707-46c6-8923-7a46781d8033
+    page: 6
+    category: section_elevation
+    expect: {kind: [drawing], view: [section]}
+    facts:
+      - {id: title, from: layer, claim: "Schnitt 1:200", any: ["Schnitt"]}
+      - {id: library, from: layer, claim: "Bibliothek", any: ["Bibliothek"]}
+      - {id: gym-top, from: picture, claim: "The sports hall (Sporthalle) is on the top storey"}
+      - {id: stacked, from: picture, claim: "The class storeys (5.-6., 7.-8., 9.-10. Klasse) are stacked above the Aula and library"}
+
+  - doc: c339948a-dada-4344-bc00-93001170a7c5
+    page: 1
+    category: site_plan
+    expect: {kind: [drawing], view: [site_plan, floor_plan]}
+    facts:
+      - {id: spiral, from: picture, claim: "A spiral or curved ramp roof is drawn", any: ["spiral", "schnecke", "rampe", "ramp"]}
+      - {id: wall, from: picture, claim: "It sits inside a polygonal ring wall (castle wall)"}
+
+  - doc: 2e42080f-b6a6-416d-8fb3-026ed46aa82c
+    page: 1
+    category: site_plan
+    expect: {kind: [drawing], view: [site_plan]}
+    facts:
+      - {id: school, from: layer, claim: "Georg Büchner Schule", any: ["Büchner"]}
+      - {id: sports, from: layer, claim: "Dreifeldsporthalle", any: ["Dreifeldsporthalle"]}
+      - {id: comb, from: picture, claim: "The existing school is a comb-shaped building with several parallel wings"}
+      - {id: trees, from: picture, claim: "Many trees are drawn around the buildings"}
+
+  - doc: a6847880-ef32-4533-9ac5-ecaa7cccbfb9
+    page: 1
+    category: site_plan
+    expect: {kind: [drawing], view: [site_plan]}
+    facts:
+      - {id: figure-ground, from: picture, claim: "It is a figure-ground plan (Schwarzplan)"}
+      - {id: marking, from: picture, claim: "An orange marking highlights an area"}
+      - {id: site, from: picture, claim: "A dashed line outlines the site"}
+
+  - doc: 603e1414-cf99-4ffb-ae38-9575165a4861
+    page: 1
+    category: site_plan
+    expect: {kind: [drawing], view: [site_plan]}
+    facts:
+      - {id: figure-ground, from: picture, claim: "It is a figure-ground plan (Schwarzplan)"}
+      - {id: road, from: picture, claim: "The buildings line up along a road running diagonally across the sheet"}
+
+  - doc: bb17c13b-1707-46c6-8923-7a46781d8033
+    page: 4
+    category: site_plan
+    expect: {kind: [drawing], view: [site_plan]}
+    facts:
+      - {id: figure-ground, from: picture, claim: "It is a figure-ground plan (Schwarzplan)"}
+
+  - doc: 76deb675-2d8f-4f6d-abbd-e7dcdedcce30
+    page: 1
+    category: scan
+    expect: {kind: [drawing], view: [floor_plan], storey: [upper_3]}
+    facts:
+      - {id: title, from: picture, claim: "Grundriss 3. Obergeschoss", any: ["3. Obergeschoss", "3. OG"]}
+      - {id: scale, from: picture, claim: "Scale 1:200", any: ["1:200"]}
+      - {id: gallery, from: picture, claim: "Rooms labelled Galerie", any: ["Galerie"]}
+      - {id: living, from: picture, claim: "A room labelled WOHNEN", any: ["Wohnen"]}
+      - {id: level, from: picture, claim: "Level +13.85", any: ["13.85"]}
+      - {id: units, from: picture, claim: "Rooms are marked 1P. and 2P. (one- and two-person rooms)", any: ["1P", "2P", "1-Personen", "Einzelzimmer", "Doppelzimmer"]}
+      - {id: terrace, from: picture, claim: "A roof terrace with parasols and tables lies in front of the living area"}
+
+  - doc: 233bc245-73d1-4b4b-8eca-c1ba04dbf4a5
+    page: 1
+    category: scan
+    expect: {kind: [drawing], view: [floor_plan]}
+    facts:
+      - {id: select, from: layer, claim: "One Bedroom Apartment – Select, 692 sq. ft.", any: ["692"]}
+      - {id: standard, from: layer, claim: "One Bedroom Apartment – Standard, 625 sq. ft.", any: ["625"]}
+      - {id: living, from: picture, claim: "A Living Room", any: ["Living Room", "Wohnzimmer"]}
+      - {id: master, from: picture, claim: "A Master Bedroom", any: ["Master Bedroom"]}
+      - {id: kitchen, from: picture, claim: "Kitchen & Dining", any: ["Kitchen", "Küche"]}
+      - {id: furnace, from: picture, claim: "A Furnace closet", any: ["Furnace"]}
+      - {id: dim-living, from: picture, claim: "Living room dimension 16'0\"", any: ["16'0", "16 ft", "16'"]}
+      - {id: dim-standard, from: picture, claim: "Dimension 14'5\"", any: ["14'5"]}
+
+  - doc: 233bc245-73d1-4b4b-8eca-c1ba04dbf4a5
+    page: 2
+    category: scan
+    expect: {kind: [drawing], view: [floor_plan]}
+    facts:
+      - {id: area, from: layer, claim: "Two Bedroom Apartment, 800 sq. ft.", any: ["800"]}
+      - {id: master, from: picture, claim: "A Master Bedroom", any: ["Master Bedroom"]}
+      - {id: closets, from: picture, claim: "Closet Storage", any: ["Closet"]}
+      - {id: living, from: picture, claim: "A Living Room", any: ["Living Room", "Wohnzimmer"]}
+      - {id: dim-living, from: picture, claim: "Living room dimension 17'6\"", any: ["17'6"]}
+      - {id: dim-closet, from: picture, claim: "Closet dimension 13'6\"", any: ["13'6"]}
+
+  - doc: 0b8c3708-5035-40fb-8df9-9b03744d6687
+    page: 1
+    category: scan
+    expect: {kind: [drawing, photo], view: [floor_plan], storey: [ground]}
+    facts:
+      - {id: room, from: picture, claim: "Room Büro 0.07", any: [["Büro", "0.07"]]}
+      - {id: site, from: picture, claim: "Baustelle Lindengasse 12", any: ["Lindengasse"]}
+      - {id: date, from: picture, claim: "Dated 03.12.2026", any: ["03.12.2026", "2026-12-03"]}
+
+  - doc: 817266bc-7cf1-4980-9eeb-136d8d12d7eb
+    page: 1
+    category: scan
+    expect: {kind: [drawing], view: [elevation]}
+    facts:
+      - {id: steep-roof, from: picture, claim: "The building has a very steep pitched roof"}
+      - {id: marking, from: picture, claim: "A yellow marking is drawn on the roof", any: ["gelb", "yellow"]}
+
+  - doc: dc8cd504-f23d-44a5-8704-99482f603d37
+    page: 1
+    category: scan
+    expect: {kind: [drawing], view: [elevation, section]}
+    facts:
+      - {id: north, from: picture, claim: "Ansicht Nord – Hauptfassade", any: ["Ansicht Nord"]}
+      - {id: section, from: picture, claim: "Schnitt 1", any: ["Schnitt 1"]}
+      - {id: west, from: picture, claim: "Ansicht West", any: ["Ansicht West"]}
+      - {id: scale, from: picture, claim: "M 1:200", any: ["1:200"]}
+      - {id: hall, from: picture, claim: "Multifunktionsraum", any: ["Multifunktionsraum"]}
+      - {id: assembly, from: picture, claim: "Versammlungsraum", any: ["Versammlungsraum"]}
+      - {id: youth, from: picture, claim: "Jugendraum", any: ["Jugendraum"]}
+
+  - doc: b48640f2-1990-4f03-9396-0078a14b2513
+    page: 1
+    category: photo
+    expect: {kind: [photo]}
+    facts:
+      - {id: model, from: picture, claim: "It shows a physical architectural model, not a built room"}
+      - {id: lights, from: picture, claim: "Pendant lights hang from the ceiling"}
+      - {id: tables, from: picture, claim: "Tables stand in the hall"}
+
+  - doc: 2c1c762c-1e33-4958-9f72-00beeb45edf4
+    page: 1
+    category: photo
+    expect: {kind: [photo, drawing]}
+    facts:
+      - {id: door, from: picture, claim: "A brown (wooden) door is the main subject", any: ["tuer", "door"]}
+
+  - doc: 5edfbcb7-b953-46c9-84bd-2eb220f00f8e
+    page: 1
+    category: photo
+    expect: {kind: [photo, drawing]}
+    facts:
+      - {id: room, from: picture, claim: "The label Büro 0.07", any: ["0.07"]}
+      - {id: date, from: picture, claim: "Timestamp 03.12.2026", any: ["03.12.2026", "2026-12-03"]}
+      - {id: time, from: picture, claim: "Time 10:42", any: ["10:4"]}
+      - {id: door, from: picture, claim: "A door is shown", any: ["tuer", "door"]}
+
+  - doc: d4d5699c-d4cd-4a69-b2eb-bd8633e1593d
+    page: 1
+    category: photo
+    expect: {kind: [photo]}
+    facts:
+      - {id: hills, from: picture, claim: "Hills or mountains fade into blue haze"}
+
+  - doc: 00431f78-1e69-4582-842f-5387d559fb64
+    page: 1
+    category: photo
+    expect: {kind: [photo]}
+    facts:
+      - {id: sunset, from: picture, claim: "A sunset", any: ["sonnenuntergang", "sunset", "abendrot", "abendhimmel"]}
+      - {id: water, from: picture, claim: "Over water"}
+
+  - doc: bb17c13b-1707-46c6-8923-7a46781d8033
+    page: 9
+    category: photo
+    expect: {kind: [photo, drawing]}
+    facts:
+      - {id: labels, from: layer, claim: "Bestand, Materialstudie, Neubau", any: ["Materialstudie"]}
+      - {id: brick, from: picture, claim: "Photos show the existing brick building", any: ["ziegel", "backstein", "klinker", "brick"]}
+      - {id: collage, from: picture, claim: "A collage of material samples (such as metal profiles and translucent panels) is shown"}
+
+  - doc: 1a6bb06e-0c63-4d74-9e61-fc5ee8243238
+    page: 2
+    category: text_with_picture
+    expect: {kind: [text, drawing]}
+    facts:
+      - {id: flight-level, from: layer, claim: "Fluchtniveau 16,10 m", any: ["16.10"]}
+      - {id: timber, from: layer, claim: "2. OG and 3. OG are new, in timber", any: ["Holzbau"]}
+      - {id: overhang, from: picture, claim: "In the schematic section the two new timber storeys are wider than the existing building below them"}
+      - {id: pavilion, from: picture, claim: "The Dachpavillon (DG) is set back, narrower than the storeys below it"}
+
+  - doc: bb17c13b-1707-46c6-8923-7a46781d8033
+    page: 1
+    category: text_with_picture
+    expect: {}
+    facts:
+      - {id: themes, from: layer, claim: "Playground themes such as Musikstudio and Fahrradwerkstatt", any: ["Fahrradwerkstatt"]}
+      - {id: diagram, from: picture, claim: "A diagram with arrows connects Schulunterricht (school lessons) to the playground themes"}
+
+  - doc: bb17c13b-1707-46c6-8923-7a46781d8033
+    page: 2
+    category: text_with_picture
+    expect: {}
+    facts:
+      - {id: refs, from: layer, claim: "High Line Park reference", any: ["High Line"]}
+      - {id: photo, from: picture, claim: "A photo shows the High Line, a park on an elevated former railway"}
+      - {id: diagram, from: picture, claim: "A diagram accompanies the photo"}
+
+  - doc: bb17c13b-1707-46c6-8923-7a46781d8033
+    page: 3
+    category: text_with_picture
+    expect: {}
+    facts:
+      - {id: refs, from: layer, claim: "Melopee School and Deichman Library references", any: ["Melopee"]}
+      - {id: photos, from: picture, claim: "Photos of the two reference buildings are shown"}
+
+  - doc: bb17c13b-1707-46c6-8923-7a46781d8033
+    page: 5
+    category: text_with_picture
+    expect: {}
+    facts:
+      - {id: text, from: layer, claim: "Ein kompakter Baukörper", any: ["kompakter"]}
+      - {id: cube, from: picture, claim: "A visualisation shows a compact glass building in a park or green setting"}
+
+  - doc: bb17c13b-1707-46c6-8923-7a46781d8033
+    page: 7
+    category: text_with_picture
+    expect: {}
+    facts:
+      - {id: text, from: layer, claim: "Holzskelettbau", any: ["Holzskelettbau"]}
+      - {id: colour-diagram, from: picture, claim: "A diagram shows orientation by colour across the compass directions"}
+      - {id: frame-photo, from: picture, claim: "A photo shows a timber frame construction"}
+      - {id: joint, from: picture, claim: "A drawing shows a detachable (screwed or plugged) joint detail"}
+
+  - doc: bb17c13b-1707-46c6-8923-7a46781d8033
+    page: 8
+    category: text_with_picture
+    expect: {}
+    facts:
+      - {id: refs, from: layer, claim: "Decathlon Solar House reference", any: ["Solar House"]}
+      - {id: solar, from: picture, claim: "A photo shows a building with solar modules in its facade"}
+      - {id: mural, from: picture, claim: "A photo shows a large mural painted on a building's facade"}
+
+  - doc: e3053193-6acd-4bfc-8e54-a5c2e82ea3e4
+    page: 1
+    category: table
+    expect: {kind: [table, form, text]}
+    facts:
+      - {id: invoice, from: picture, claim: "It is a Rechnung (invoice)", any: ["Rechnung"]}
+      - {id: hotel, from: picture, claim: "Boutique Hotel", any: ["Boutique Hotel"]}
+      - {id: night-price, from: picture, claim: "Übernachtung at 120,00 € per night", any: ["120.00"]}
+      - {id: night-total, from: picture, claim: "Übernachtung total 360,00 €", any: ["360.00"]}
+      - {id: breakfast, from: picture, claim: "Frühstücksbuffet 18,00 € each, 54,00 € in total", any: [["18.00", "54.00"]]}
+      - {id: tax, from: picture, claim: "Ortstaxe 2,20 € each, 6,60 € in total", any: [["2.20", "6.60"]]}
+      - {id: net, from: picture, claim: "Nettobetrag (10% USt) 376,36 €", any: ["376.36"]}
+      - {id: total, from: picture, claim: "Gesamtsumme 420,60 €", any: ["420.60"]}
+
+  - doc: 5b2b1505-5e99-4deb-b9af-95b38ef16f7c
+    page: 1
+    category: text
+    expect: {kind: [text, table]}
+    facts:
+      - {id: title, from: layer, claim: "Protokoll Behördenvorbesprechung", any: ["Behördenvorbesprechung"]}
+
+  - doc: 5b2b1505-5e99-4deb-b9af-95b38ef16f7c
+    page: 4
+    category: table
+    expect: {kind: [table, text]}
+    facts:
+      - {id: package, from: layer, claim: "Arbeitspaket B-1: Gebäudehöhe auf max. 8,80 m reduzieren", any: ["8.80"]}
+
+  - doc: 26db8caf-90b3-403d-8984-a3bb11023637
+    page: 1
+    category: form
+    expect: {kind: [text, form]}
+    facts:
+      - {id: consent, from: picture, claim: "The JA box of the consent (Einverständniserklärung) is marked with a cross"}
+
+  - doc: 26db8caf-90b3-403d-8984-a3bb11023637
+    page: 2
+    category: form
+    expect: {kind: [text, form]}
+    facts:
+      - {id: a-trust, from: picture, claim: "The page carries A-Trust electronic signature panels", any: ["A-Trust", "A Trust"]}
+      - {id: id-austria, from: picture, claim: "The page carries an ID Austria signature panel", any: ["ID Austria"]}
+
+  - doc: 2d5164c4-b15d-4d97-9db9-9cac9fbc89b6
+    page: 1
+    category: text
+    expect: {kind: [text]}
+    facts:
+      - {id: title, from: layer, claim: "Testprojekt - Grundriss EG, Index A", any: ["Testprojekt"]}
+
+  - doc: 7ce43af0-93ef-44c4-8b93-4f62ef907020
+    page: 1
+    category: text
+    expect: {kind: [text]}
+    facts:
+      - {id: title, from: layer, claim: "Vorbemessung Decke über EG", any: ["Vorbemessung"]}

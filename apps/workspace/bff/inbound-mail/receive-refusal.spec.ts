@@ -1,6 +1,7 @@
 /**
  * @vitest-environment node
  */
+import { createHash } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
@@ -22,18 +23,22 @@ vi.mock('./repository', () => ({
   insertReception: vi.fn(),
   stagedBytes: vi.fn(async () => ({ address: 0, organization: 0 })),
 }))
-vi.mock('./staging', () => ({ eraseStagedObjects: vi.fn(), putRawMessage: vi.fn(), stagingBucketFor: vi.fn() }))
+vi.mock('./staging', () => ({ eraseStagedObjects: vi.fn(async () => []), putRawMessage: vi.fn() }))
 
 import { captureServer } from '@/lib/analytics/posthog-server'
-import { ServiceUnavailableError } from '@/lib/api/errors'
+import { FilesRefusal } from '@/lib/files/client'
 import type { VerifiedSignature } from '@/lib/internal-auth'
-import { BucketOwnershipError } from '@/lib/storage/bucket'
 import { enabledFlagsForOrganization } from '@/lib/workos/feature-flags'
 import { describeError, receiveInboundMail } from './receive'
 import { ENVELOPE_FROM_HEADER, ENVELOPE_TO_HEADER } from './contract'
-import { stagingBucketFor } from './staging'
+import { eraseStagedObjects, putRawMessage } from './staging'
 
-const signature = { keyId: 'worker-1', contentLength: 10, contentDigest: 'sha-256=:x:' } as unknown as VerifiedSignature
+const BODY = 'x'.repeat(10)
+const signature = {
+  keyId: 'worker-1',
+  contentLength: 10,
+  contentDigest: `sha-256=:${createHash('sha256').update(BODY).digest('base64')}:`,
+} as unknown as VerifiedSignature
 
 function delivery(): Request {
   return new Request('https://app.example.org/api/internal/signed/inbound-mail', {
@@ -42,7 +47,7 @@ function delivery(): Request {
       [ENVELOPE_TO_HEADER]: 'project+haus.abcdefghijkl@inbox.example.org',
       [ENVELOPE_FROM_HEADER]: 'a@example.com',
     },
-    body: 'x'.repeat(10),
+    body: BODY,
   })
 }
 
@@ -59,24 +64,25 @@ beforeEach(() => {
 })
 
 describe('a refused delivery', () => {
-  it('names the bucket step and the ownership refusal behind the 503', async () => {
-    const cause = new BucketOwnershipError('unclaimed_objects', 'Bucket "bucket-x" already holds objects …')
-    const wrapped = new ServiceUnavailableError('Object storage is unavailable', { reason: 'storage-unavailable' })
-    wrapped.cause = cause
-    vi.mocked(stagingBucketFor).mockRejectedValue(wrapped)
+  it('names the body step and the file service’s refusal behind the 503, and takes the reception’s file back', async () => {
+    vi.mocked(putRawMessage).mockRejectedValue(
+      new FilesRefusal('upload', 503, { error: 'unavailable', message: 'the store behind home project.project-1 is away' })
+    )
 
     const response = await receiveInboundMail({ request: delivery(), signature })
 
     expect(response.status).toBe(503)
     expect(refusal()).toEqual({
       reason: 'unavailable',
-      stage: 'bucket',
-      error: 'ServiceUnavailableError:SERVICE_UNAVAILABLE < BucketOwnershipError:unclaimed_objects',
+      stage: 'body',
+      error: 'InboundMailRetryError:SERVICE_UNAVAILABLE < FilesRefusal',
     })
     const line = vi.mocked(console.error).mock.calls.flat().join(' ')
-    expect(line).toContain('stage=bucket')
-    expect(line).toContain('BucketOwnershipError:unclaimed_objects')
-    expect(line).not.toContain('bucket-x')
+    expect(line).toContain('stage=body')
+    expect(line).not.toContain('project.project-1')
+    const [staged] = vi.mocked(putRawMessage).mock.calls[0]
+    expect(staged).toMatchObject({ organizationId: 'org_1', projectId: 'project-1' })
+    expect(eraseStagedObjects).toHaveBeenCalledWith('org_1', [staged.fileId])
   })
 
   it('names the feature step when the office’s settings cannot be read', async () => {

@@ -46,7 +46,7 @@ export function toDocumentWireRow(
     docReferences: row.docReferences ?? null,
     coverage: row.coverage ?? null,
     revision: row.revision ?? null,
-    queueAhead: row.queueAhead ?? null,
+    inFlight: row.inFlight ?? null,
     retryable: row.retryable ?? true,
     assignees: row.assignees,
     sourceDeletedAt: row.sourceDeletedAt ?? null,

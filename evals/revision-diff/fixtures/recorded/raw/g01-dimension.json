@@ -1,0 +1,44 @@
+{
+ "pair": "g01-dimension",
+ "older_id": "8c9542aa-ef48-4bd9-ac8c-3d15080b14be",
+ "newer_id": "c31ed64c-e74b-4606-81bb-fae2369bb681",
+ "compare": {
+  "1": {
+   "seconds": null,
+   "response": {
+    "regions": [
+     {
+      "page": 1,
+      "x": 0.26667,
+      "y": 0.68687,
+      "w": 0.01905,
+      "h": 0.01347,
+      "label": "\"4,06\" now \"4,31\"",
+      "triage": {
+       "kind": "dimension",
+       "sure": 0.958,
+       "matters": 0.741
+      }
+     }
+    ],
+    "method": "geometry",
+    "facts": {
+     "places": 1,
+     "anchors": 46
+    }
+   }
+  }
+ },
+ "notice_checked_at": "2026-12-10T11:33:00Z",
+ "annotations": [],
+ "langfuse": [
+  {
+   "name": "decide.revision:triage",
+   "traceId": "1c8b5cc2de6ed300ef4dbc7a486dab96",
+   "totalCost": 7.3584e-05
+  }
+ ],
+ "change_summary": "Keine inhaltliche Änderung aus den Zusammenfassungen erkennbar.",
+ "linked_at": "2026-12-10T11:26:05Z (uploaded with revisionOf the older, in a project of its own)",
+ "langfuse_checked": true
+}

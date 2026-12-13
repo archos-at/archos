@@ -52,7 +52,3 @@ export const annotationPhotosPath = (documentId: string): string =>
 
 export const annotationPhotoPath = (documentId: string, photoId: string, size?: PhotoSize): string =>
   `${annotationPhotosPath(documentId)}/${encodeURIComponent(photoId)}${size === 'thumbnail' ? '?size=thumbnail' : ''}`
-
-/** Where a document's photos sit in its bucket; erasing the document empties this prefix. */
-export const annotationPhotoPrefix = (organizationId: string, documentId: string): string =>
-  `org/${organizationId}/annotation-photos/${documentId}/`

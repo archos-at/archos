@@ -9,6 +9,7 @@ import type { ChatMessage } from '../types'
 import { groupByTurn } from '../lib/events-by-turn'
 import { runningTurnIn, turnStateFor, withUnseenAnswer } from '../lib/turn-selectors'
 import { withConversation } from '../lib/conversation-records'
+import { forgetAnswerPick } from '../answer-on-plan'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 
 type StopTurnHandler = (turnId: string, shown: ShownAnswer) => void
@@ -127,6 +128,7 @@ export const createTurnActions = (
     },
 
     beginTurn: (conversationId, turnId, effort) => {
+      forgetAnswerPick()
       const view = initialTurnView(turnId, conversationId)
       const turns = { ...get().turns, [turnId]: effort ? { ...view, effort } : view }
       set(

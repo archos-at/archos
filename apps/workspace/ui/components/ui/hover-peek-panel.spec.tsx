@@ -212,6 +212,18 @@ describe('HoverPeekPanel', () => {
     }
   })
 
+  test('never runs past the window: it is as tall as its side has room for, and scrolls inside', async () => {
+    const user = userEvent.setup()
+    render(<Page />)
+
+    await user.click(trigger('Anna'))
+    const panel = (await screen.findByText('Anna body')).closest('[data-slot="popover-content"]')
+
+    expect(panel).not.toBeNull()
+    expect(panel).toHaveClass('max-h-(--radix-popover-content-available-height)', 'overflow-y-auto')
+    expect(panel?.getAttribute('data-side')).toMatch(/^(top|bottom|left|right)$/)
+  })
+
   test('a pinned peek is not closed by hovering another trigger', async () => {
     const user = userEvent.setup()
     render(<Page />)

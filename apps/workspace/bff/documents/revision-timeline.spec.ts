@@ -1,17 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import type { DocumentVersionState, DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import {
   bornPublished,
   buildRevisionTimeline,
   changeLines,
   revisionTag,
-  hasLinkedRevisions,
   isPendingVersion,
   latestAct,
   numberOfVersion,
   ownNewestRow,
-  showsRevisionsSection,
   versionActs,
   type TimelineRow,
 } from './revision-timeline'
@@ -253,30 +250,12 @@ describe('versionActs / latestAct', () => {
   })
 })
 
-describe('what is pending, and when the section is drawn', () => {
+describe('what is pending', () => {
   it('counts a version nobody has published or ended as pending', () => {
     expect(
       (['draft', 'in_review', 'changes_requested', 'approved'] as const).every((state) => isPendingVersion({ state })),
     ).toBe(true)
     expect((['published', 'superseded', 'rejected'] as const).some((state) => isPendingVersion({ state }))).toBe(false)
-  })
-
-  it('draws for a reader with review rights, whatever the document has', () => {
-    expect(showsRevisionsSection({ facts: null, versionCount: 1, hasViewer: true })).toBe(true)
-  })
-
-  it('draws for anyone when there is a history, and for no one when there is none', () => {
-    expect(showsRevisionsSection({ facts: null, versionCount: 1, hasViewer: false })).toBe(false)
-    expect(showsRevisionsSection({ facts: EMPTY_REVISION_LINKS, versionCount: null, hasViewer: false })).toBe(false)
-    expect(showsRevisionsSection({ facts: null, versionCount: 3, hasViewer: false })).toBe(true)
-    expect(
-      showsRevisionsSection({ facts: { ...EMPTY_REVISION_LINKS, supersedes: [{ id: 'a', filename: 'a.pdf' }] }, versionCount: 1, hasViewer: false }),
-    ).toBe(true)
-  })
-
-  it('counts a suggestion and a change summary as something to show', () => {
-    expect(hasLinkedRevisions({ ...EMPTY_REVISION_LINKS, changeSummary: { text: '- x', basis: 'previous' } })).toBe(true)
-    expect(hasLinkedRevisions(EMPTY_REVISION_LINKS)).toBe(false)
   })
 })
 

@@ -1,0 +1,6 @@
+---
+# area: collaboration
+# date: 2026-12-11
+fixes:
+  - >
+    A chat you share now shows as shared under „Recent chats“ right away, without reloading the page.

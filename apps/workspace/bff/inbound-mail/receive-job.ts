@@ -1,5 +1,5 @@
 import 'server-only'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { recordAuditEventAfterCommit } from '@/lib/audit/after-commit'
 import { SYSTEM_ACTORS } from '@/lib/audit/service'
@@ -16,7 +16,6 @@ import { classifyAutomaticMail } from './automatic-mail'
 import { queueFollowIfEligible } from './follow-candidate'
 import { NULL_SENDER } from './contract'
 import {
-  inboundMailStagingKey,
   type InboundMailContentFinding,
   type InboundMailIgnoredCounts,
   type InboundMailNotStaged,
@@ -31,7 +30,7 @@ import {
   dependencyOf,
   DependencyFaultError,
   DKIM_DNS_FAULT_BUDGET,
-  fromObjectStore,
+  fromFileService,
   nextFaultTry,
   readHeldText,
   RECEIVE_FAULT_BUDGET,
@@ -57,7 +56,7 @@ import {
 } from './repository'
 import { mailScreeningFor, type MailScreening } from './screening'
 import { authenticateSender, dateHeaderOf, isTransientReason, judgeSender, type SenderVerdict } from './sender-auth'
-import { putStagedObject, readStagedObject } from './staging'
+import { eraseStagedObjects, putStagedObject, readStagedObject } from './staging'
 import { dropAutomaticMail } from './receive-drop'
 import { suggestionSkipReason } from './suggest'
 import { announceHeldMail, classified, inboundMailJobId, queueSenderFiling } from './receive-sender'
@@ -97,9 +96,8 @@ export async function runInboundMailReceive(
 async function holdAfterFailure(mailId: string): Promise<boolean> {
   try {
     const mail = await findMailForReceive(mailId)
-    if (!mail || mail.status !== 'received' || !mail.rawStorageKey) return false
-    const key = mail.rawStorageKey
-    const raw = await readStagedObject(mail.stagingBucket, key).catch(() => null)
+    if (!mail || mail.status !== 'received' || !mail.rawFileId) return false
+    const raw = await readStagedObject(mail.organizationId, mail.rawFileId).catch(() => null)
     const held = await holdUnreadable(mail, raw ?? new Uint8Array(), false, { progress: progressOf(mail.receiveProgress) })
     const domain = inboundMailDomain()
     if (held && domain) await afterHold(mail.id, domain, raw)
@@ -131,10 +129,10 @@ async function receive(organizationId: string, payload: InboundMailReceivePayloa
     if (!mail.notifiedAt) await afterHold(mail.id, domain, null)
     return
   }
-  if (mail.status !== 'received' || !mail.rawStorageKey) return
+  if (mail.status !== 'received' || !mail.rawFileId) return
 
-  const rawKey = mail.rawStorageKey
-  const raw = await fromObjectStore(() => readStagedObject(mail.stagingBucket, rawKey))
+  const rawFileId = mail.rawFileId
+  const raw = await fromFileService(() => readStagedObject(mail.organizationId, rawFileId))
   if (mail.rawScanStatus === 'pending') await recordRawScan(mail.id, await scanForStorage(raw))
 
   const mime = await readMime(raw, { acceptedTypes: await acceptedTypesForOrganization(mail.organizationId) })
@@ -227,18 +225,12 @@ async function readAndHold(
 
   const owner = { organizationId: mail.organizationId, projectId: mail.projectId }
   const attachmentParts = await attachmentPartsOf(mail, mime.attachments, scans, screening)
-  for (const [index, attachment] of mime.attachments.entries()) {
-    const key = attachmentParts[index].storageKey as string
-    await fromObjectStore(() => putStagedObject(mail.stagingBucket, key, attachment.content, attachmentParts[index].contentType))
-  }
-  const readKey = inboundMailStagingKey(owner, mail.id, 'read.json')
-  await fromObjectStore(() => putStagedObject(mail.stagingBucket, readKey, Buffer.from(JSON.stringify(read)), 'application/json'))
-
+  const readFileId = randomUUID()
   const messagePart = textPartOf(mail, read, ownTextSha256, screening.contentFindings(read.ownText))
   const fields: HeldMailFields = {
     ...senderFields(verdict, flags, mail, mime.headers.from?.address ?? null),
     ...(await classified(mail, verdict, flags, automatic, degraded)),
-    readStorageKey: readKey,
+    readFileId,
     readerFaultAt: text.readerFault ? new Date() : null,
     messageId: mime.headers.messageId,
     inReplyTo: mime.headers.inReplyTo.slice(0, 5),
@@ -254,7 +246,21 @@ async function readAndHold(
     automatic,
     ...notStagedFields(mime.notStaged, mime.notStagedOverflow, redact),
   }
-  return holdMail(mail.id, fields, [messagePart, ...attachmentParts])
+
+  const staged = [...attachmentParts.map((part) => part.fileId), readFileId]
+  try {
+    for (const [index, attachment] of mime.attachments.entries()) {
+      const part = attachmentParts[index]
+      await fromFileService(() => putStagedObject({ ...owner, fileId: part.fileId }, attachment.content, part.contentType))
+    }
+    await fromFileService(() => putStagedObject({ ...owner, fileId: readFileId }, Buffer.from(JSON.stringify(read)), 'application/json'))
+    const held = await holdMail(mail.id, fields, [messagePart, ...attachmentParts])
+    if (!held) await eraseStagedObjects(mail.organizationId, staged)
+    return held
+  } catch (error) {
+    await eraseStagedObjects(mail.organizationId, staged)
+    throw error
+  }
 }
 
 async function messageIdFlags(projectId: string, messageId: string | null, ownTextSha256: string): Promise<SenderFlag[]> {
@@ -270,8 +276,7 @@ async function attachmentPartsOf(
   attachments: readonly MailAttachment[],
   scans: readonly StoredScan[],
   screening: MailScreening,
-): Promise<Array<NewInboundMailPartRow & { storageKey: string; contentType: string }>> {
-  const owner = { organizationId: mail.organizationId, projectId: mail.projectId }
+): Promise<Array<NewInboundMailPartRow & { fileId: string; contentType: string }>> {
   const names = attachments.map((attachment) => (attachment.filename ? documentNameKey(attachment.filename) : null))
   const [duplicates, revisions] = await Promise.all([
     findScreenedDuplicates(mail.projectId, attachments.map((attachment) => attachment.sha256)),
@@ -297,7 +302,7 @@ async function attachmentPartsOf(
       contentType: (attachment.declaredType || 'application/octet-stream').slice(0, 255),
       sizeBytes: attachment.size,
       sha256: attachment.sha256,
-      storageKey: inboundMailStagingKey(owner, mail.id, { position: attachment.position }),
+      fileId: randomUUID(),
       scanStatus: scan.status,
       scanEngine: scan.engine,
       scanSignature: scan.signature,
@@ -327,7 +332,7 @@ function textPartOf(
     contentType: 'text/plain; charset=utf-8',
     sizeBytes: Buffer.byteLength(read.ownText),
     sha256: ownTextSha256,
-    storageKey: null,
+    fileId: null,
     scanStatus: 'not_applicable',
     riskFlags: read.unreadable ? ['unreadable'] : [],
     contentFindings: [...contentFindings].slice(0, 32),
@@ -392,7 +397,7 @@ async function holdUnreadable(mail: InboundMailRow, raw: Uint8Array, automatic: 
   const fields: HeldMailFields = {
     ...senderFields(verdict, flags, mail, null),
     ...(await classified(mail, verdict, flags, automatic, true)),
-    readStorageKey: null,
+    readFileId: null,
     automatic,
   }
   return holdMail(mail.id, fields, [textPartOf(mail, read, sha256Hex(''), [])])

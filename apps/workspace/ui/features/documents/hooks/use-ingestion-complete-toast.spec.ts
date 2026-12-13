@@ -38,8 +38,8 @@ describe('useIngestionCompleteToast', () => {
       { initialProps: { files: [{ id: 'a', filename: 'a.pdf', status: 'pending' }] as Doc[] } }
     )
 
-    rerender({ files: [{ id: 'a', filename: 'a.pdf', status: 'ready' }] })
-    rerender({ files: [{ id: 'a', filename: 'a.pdf', status: 'ready' }] })
+    rerender({ files: [{ id: 'a', filename: 'a.pdf', status: 'completed' }] })
+    rerender({ files: [{ id: 'a', filename: 'a.pdf', status: 'completed' }] })
 
     expect(onCitable).toHaveBeenCalledTimes(1)
   })

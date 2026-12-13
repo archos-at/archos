@@ -3,12 +3,10 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from knowledge_layer.ingest import collection_catalog
+from knowledge_layer.catalog import collection_catalog
 from knowledge_layer.search import hit_metadata
 from knowledge_layer.search import superseded
-from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
 from knowledge_layer.vector_store import QdrantStore
-from knowledge_layer.vector_store import copy_facts
 from knowledge_layer.vector_store import write_chunks
 from knowledge_layer_testing.vector_store import IDENTITY
 from knowledge_layer_testing.vector_store import record
@@ -43,51 +41,12 @@ def _legacy_row(folder_path: str) -> SimpleNamespace:
     )
 
 
-def test_a_name_selects_only_points_that_carry_no_id():
-    selector = QdrantStore._document_filter(SCOPE, PLAN, "file_name")
-    assert models.FieldCondition(key="file_name", match=models.MatchValue(value=PLAN)) in selector.must
-    assert models.IsEmptyCondition(is_empty=models.PayloadField(key=DOCUMENT_ID_FIELD)) in selector.must
-
-
 def test_the_chunks_of_a_name_are_only_those_that_carry_no_id(local_qdrant_store):
     _seed()
 
     found = collection_catalog.CollectionCatalog()._chunk_ids_of(SCOPE, [PLAN])
 
     assert found == [("legacy-1", PLAN)]
-
-
-def test_a_rename_by_id_never_reaches_a_point_without_one(local_qdrant_store):
-    _seed()
-
-    assert local_qdrant_store.rewrite_file_name(SCOPE, "doc-a", "Plan EG.pdf", previous_name=PLAN) == 1
-
-    assert {cid: p["file_name"] for cid, p in _payloads(local_qdrant_store).items()} == {
-        "a1": "Plan EG.pdf",
-        "b1": PLAN,
-        "legacy-1": PLAN,
-    }
-
-
-def test_payloads_by_name_never_reach_a_point_that_carries_an_id(local_qdrant_store):
-    _seed()
-
-    local_qdrant_store.set_file_payloads(SCOPE, {PLAN: {"folder_path": "Alt"}})
-
-    payloads = _payloads(local_qdrant_store)
-    assert {cid for cid, p in payloads.items() if p.get("folder_path") == "Alt"} == {"legacy-1"}
-
-
-def test_a_copy_by_name_leaves_the_namesakes_chunks_alone(local_qdrant_store, monkeypatch):
-    from agent import knowledge
-
-    monkeypatch.setattr(knowledge, "get_documents", lambda collection, filenames: [_legacy_row("Archiv")])
-    _seed()
-
-    copy_facts(SCOPE, [PLAN])
-
-    folders = {cid: p.get("folder_path") for cid, p in _payloads(local_qdrant_store).items()}
-    assert folders == {"a1": None, "b1": None, "legacy-1": "Archiv"}
 
 
 def test_a_write_by_id_never_takes_a_namesakes_facts_by_name(local_qdrant_store, monkeypatch):

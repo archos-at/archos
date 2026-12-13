@@ -615,7 +615,7 @@ flowchart TB
         A1["ifc_measure<br/>configs/config_oib_openrouter.yml:481"]
         A2["asyncio.to_thread<br/>tools/bim/measure_register.py:1256"]
         A3["ifc_spatial_client<br/>resolve · download · spill to disk"]
-        A4["BFF POST /api/internal/bim/source<br/>presigned URL, tenancy, MAX_MODEL_BYTES"]
+        A4["BFF POST /api/internal/bim/source<br/>the model's file id, tenancy<br/>file service: its sha256, size, bytes"]
         A5["source-identity cache<br/>_HANDLE_BY_SOURCE / _PATH_BY_SOURCE<br/>2nd question = dict hit, no download"]
         A1 --> A2 --> A3
         A3 -->|"first time only"| A4
@@ -1145,9 +1145,11 @@ test where the Python side does a real OCCT offset per space.)
 **Caching is already in front of all of it, three layers deep**, which is why
 this has stayed survivable without a worker:
 
-- source identity in the agent — `_HANDLE_BY_SOURCE` / `_PATH_BY_SOURCE`,
-  `ifc_spatial_client.py:371-375`, keyed on the object's ETag, so the second
-  question about a building is a dictionary lookup with no download and no hash;
+- source identity in the agent — `_HANDLE_BY_SOURCE` / `_PATH_BY_SOURCE` in
+  `ifc_spatial_client.py`, keyed on the sha256 the file service states for the
+  model's file (`GET /v1/files/{id}`, asked as the office on every question), so
+  the second question about a building is that one call and a dictionary lookup,
+  with no download and no hash;
 - content hash in the engine — `ifc_spatial.cache.SpatialCache`, `sha256(bytes)`
   with a single-flight table, bounded at `MAX_RESIDENT_MODELS = 2`
   (`ifc_spatial_client.py:343`);

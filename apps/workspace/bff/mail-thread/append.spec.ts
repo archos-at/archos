@@ -13,7 +13,7 @@ vi.mock('./write-repository', () => ({
   findWritableThread: vi.fn(async () => null),
   isOriginalFiledByAnother: vi.fn(async () => false),
 }))
-vi.mock('@/lib/documents/document-dispatch', () => ({ uploadDocument: vi.fn() }))
+vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn() }))
 vi.mock('@/lib/inbound-mail/repository', () => ({
   findDocumentIdByStoredName: vi.fn(async () => null),
   findLiveFolders: vi.fn(async () => new Map()),
@@ -34,7 +34,7 @@ import type { AccessFolder } from '@/lib/authz/folder-access-rule'
 import type { InboundMailDecisionRow } from '@/lib/db/schema/inbound-mail'
 import type { MailThreadEntryRow, MailThreadRow } from '@/lib/db/schema/mail-thread'
 import { contentDigest } from '@/lib/documents/content-digest'
-import { uploadDocument } from '@/lib/documents/document-dispatch'
+import { uploadDocument } from '@/lib/documents/shelf-upload'
 import {
   heldMail,
   MAIL_ID,
@@ -83,6 +83,12 @@ const AT = new Date('2026-10-21T08:14:00.000Z')
 const DECISION_ID = '5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e'
 const DOC_ID = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
 const THREAD_DOC = 'd0c00000-0000-4000-8000-0000000000a0'
+const uploadedText = async (): Promise<string> => {
+  const { file } = vi.mocked(uploadDocument).mock.calls[0]![1]
+  if (!(file instanceof File)) throw new Error('the Fassung is uploaded as bytes, not as a stored file')
+  return file.text()
+}
+
 const session = {
   userId: PERSON,
   organizationId: 'org_1',
@@ -219,7 +225,7 @@ describe('what came with the message (D36)', () => {
   ): AttachmentFact => ({
     part: filePart({
       state: 'filed',
-      storageKey: null,
+      fileId: null,
       filename: null,
       documentId: DOC_ID,
       documentVersionId: 'ver-2',
@@ -495,8 +501,7 @@ describe('appending to a thread', () => {
     vi.mocked(findThreadEntryRows).mockResolvedValue([earlierRow()])
     vi.mocked(uploadDocument).mockResolvedValue({
       documentId: THREAD_DOC,
-      jobId: 'job',
-      status: 'pending',
+      status: 'uploaded',
       filename: 'Statik Einreichung.md',
     })
     vi.mocked(findCurrentVersions).mockResolvedValue(
@@ -556,7 +561,7 @@ describe('appending to a thread', () => {
 
   it('writes a Fassung that holds every section of the last one (the superset invariant)', async () => {
     await appendInboundMessage(request())
-    const uploaded = await vi.mocked(uploadDocument).mock.calls[0]![1].file.text()
+    const uploaded = await uploadedText()
     const before = renderMailThread({
       title: 'Statik Einreichung',
       locale: 'de',
@@ -663,7 +668,7 @@ describe('appending to a thread', () => {
       expect(commit.entry).not.toHaveProperty('authorName')
       expect(commit.entry).not.toHaveProperty('authorMessageId')
       expect(commit.entry.heading).toContain('DI Petra Weber')
-      const uploaded = await vi.mocked(uploadDocument).mock.calls[0]![1].file.text()
+      const uploaded = await uploadedText()
       expect(uploaded).toContain('Anbei mein Antwortentwurf')
       expect(uploaded).not.toContain('Mag. Anna Huber')
     })
@@ -671,7 +676,7 @@ describe('appending to a thread', () => {
 
   it('does not upload again bytes the document already holds (a retry whose answer was lost)', async () => {
     await appendInboundMessage(request())
-    const markdown = await vi.mocked(uploadDocument).mock.calls[0]![1].file.text()
+    const markdown = await uploadedText()
     vi.clearAllMocks()
     vi.mocked(acquireRenderLease).mockResolvedValue(true)
     vi.mocked(findThreadEntryRows).mockResolvedValue([earlierRow()])
@@ -772,8 +777,7 @@ describe('starting a thread', () => {
     vi.clearAllMocks()
     vi.mocked(uploadDocument).mockResolvedValue({
       documentId: 'new-doc',
-      jobId: 'job',
-      status: 'pending',
+      status: 'uploaded',
       filename: 'Stellplatznachweis.md',
     })
     vi.mocked(findCurrentVersions).mockResolvedValue(

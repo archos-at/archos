@@ -84,7 +84,7 @@ def _reconcile_one_collection(
     dry_run: bool,
 ) -> list[str]:
     from agent.knowledge import factory as knowledge_factory
-    from agent.knowledge.ingest_status_store import in_flight_files
+    from agent.knowledge.learned_revisions import in_flight_files
 
     summaries = knowledge_factory.get_available_documents(collection)
     if not summaries:
@@ -162,42 +162,6 @@ async def reconcile_orphaned_summaries(collections: list[str] | None, *, dry_run
     }
 
 
-REFRESH_FACTS_MAX_COLLECTIONS = 100
-
-
-class RefreshDocumentFactsRequest(BaseModel):
-    collections: list[str] = Field(..., min_length=1, max_length=REFRESH_FACTS_MAX_COLLECTIONS)
-
-
-async def refresh_document_facts(collections: list[str]) -> dict[str, Any]:
-    try:
-        from knowledge_layer.vector_store import copy_facts
-    except ImportError as exc:  # the knowledge layer's store extra is not installed here
-        raise HTTPException(status_code=409, detail="this deployment has no Qdrant store") from exc
-
-    targets = list(dict.fromkeys(collections))
-    files_refreshed = 0
-    failures: list[dict[str, str]] = []
-    for collection in targets:
-        try:
-            files_refreshed += await asyncio.to_thread(copy_facts, collection)
-        except Exception as exc:
-            logger.warning("refresh-document-facts: %s failed: %s", collection, exc)
-            failures.append({"collection": collection, "error": str(exc)})
-    logger.info(
-        "refresh-document-facts: copied the facts of %d file(s) in %d collection(s), %d failed",
-        files_refreshed,
-        len(targets),
-        len(failures),
-    )
-    return {
-        "status": "ok",
-        "collections_scanned": len(targets),
-        "files_refreshed": files_refreshed,
-        "failures": failures,
-    }
-
-
 async def list_tenant_scopes() -> dict[str, Any]:
     try:
         from knowledge_layer.vector_store import Physical
@@ -233,18 +197,6 @@ def add_tenant_scope_routes(router: APIRouter) -> None:
 
 
 def add_maintenance_routes(router: APIRouter) -> None:
-
-    @router.post(
-        "/v1/maintenance/refresh-document-facts",
-        tags=["maintenance"],
-        summary="Copy every document's facts onto its points again (internal)",
-    )
-    async def refresh_document_facts_route(
-        body: RefreshDocumentFactsRequest,
-        request: Request,
-    ) -> dict:
-        _require_internal_token(request)
-        return await refresh_document_facts(body.collections)
 
     @router.post(
         "/v1/maintenance/reconcile-summaries",

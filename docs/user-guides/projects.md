@@ -86,8 +86,8 @@ Upload documents via the **Documents** tab. The upload flow:
 
 1. File is uploaded to SeaweedFS (S3-compatible object storage).
 2. A `documents` row is created in PostgreSQL with status `uploaded`.
-3. A presigned URL is generated and sent to `POST /v1/ingest` on the Python backend.
-4. The backend downloads the file and submits it to the knowledge ingestor.
+3. The document is declared to the file service.
+4. The file service reads the file and makes its passages searchable.
 5. Document status transitions: `uploaded` → `pending` → `processed` / `failed`.
 
 Documents are listed with their filename, content type, file size, status, and creation date.

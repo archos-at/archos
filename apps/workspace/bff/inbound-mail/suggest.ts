@@ -49,7 +49,7 @@ export function suggestionSkipReason(
 
 type PartFacts = Pick<
   InboundMailPartRow,
-  'id' | 'kind' | 'position' | 'state' | 'filename' | 'storageKey' | 'scanStatus' | 'riskFlags' | 'nameStopTerms'
+  'id' | 'kind' | 'position' | 'state' | 'filename' | 'fileId' | 'scanStatus' | 'riskFlags' | 'nameStopTerms'
 >
 
 export function attachmentsToPlace<T extends PartFacts>(parts: readonly T[]): Array<T & { filename: string }> {
@@ -58,7 +58,7 @@ export function attachmentsToPlace<T extends PartFacts>(parts: readonly T[]): Ar
       (part): part is T & { filename: string } =>
         part.kind === 'attachment' &&
         part.state === 'waiting' &&
-        part.storageKey !== null &&
+        part.fileId !== null &&
         part.filename !== null &&
         part.filename.trim().length > 0 &&
         part.scanStatus !== 'infected' &&

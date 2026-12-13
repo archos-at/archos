@@ -44,6 +44,7 @@ EXCLUDED = re.compile(
             r"^apps/workspace/bff/legal/content/",  # the terms and the privacy notice: legal copy, per locale
             r"(^|/)migrations/",  # Alembic and Drizzle history, written once
             r"\.generated\.|(^|/)generated\.ts$",  # rendered from a source that is checked, or from records
+            r"^packages/agent/src/agent/common/files_contract\.py$",
             r"\.d\.ts$",  # type declarations
         )
     )

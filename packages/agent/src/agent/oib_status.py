@@ -22,11 +22,11 @@ class OibFileState(StrEnum):
     next sync cycle."""
 
     PENDING = "pending"
-    """In the corpus but never successfully ingested; the RAG does not know it yet. Its job is
-    queued or running, or about to be queued by the next sync cycle."""
+    """In the corpus but never read; the search does not know it yet. The file service is
+    reading it, or the next sync cycle declares it."""
 
     FAILED = "failed"
-    """Its ingest job ran and gave up (or lost every claim). It is not queued again until its
+    """The file service could not read it, or holds it. It is not declared again until its
     bytes change (upload it again) or an admin re-indexes it."""
 
     REMOVED = "removed"
@@ -99,7 +99,9 @@ def _load_suggestions(collection_name: str, file_names: list[str]) -> dict[str, 
     try:
         from agent.knowledge.factory import get_document_doc_class_suggestions
 
-        return get_document_doc_class_suggestions(collection_name, file_names)
+        names = {oib_sync.document_id(name): name for name in file_names}
+        found = get_document_doc_class_suggestions(collection_name, file_names, document_ids=list(names))
+        return {names.get(key, key): suggestion for key, suggestion in found.items()}
     except Exception as e:
         logger.debug("Dokumentart suggestions unavailable for %s: %s", collection_name, e)
         return {}
@@ -133,7 +135,7 @@ def _state_of(
         return OibFileState.FAILED
     if row.ingested_sha256 is None:
         return OibFileState.PENDING
-    if row.needs_ingestion(oib_sync.CHUNK_FORMAT_VERSION):
+    if row.needs_ingestion(oib_sync.CORPUS_ROUND):
         return OibFileState.STALE
     return OibFileState.INGESTED if chunk_count > 0 else OibFileState.INCONSISTENT
 
@@ -178,9 +180,9 @@ def _with_metadata(entries: list[OibFileEntry], collection_name: str) -> None:
 def get_status(ingestor=None) -> OibKnowledgeStatus:
     collection_name = oib_sync.COLLECTION_NAME
     if ingestor is None:
-        ingestor = oib_sync._get_oib_ingestor()
+        ingestor = oib_sync.corpus_catalog()
 
-    settled = oib_sync.settle(corpus_store.list_files())
+    settled = oib_sync.settle_what_is_known(corpus_store.list_files())
     rows = settled.rows
     collection_info = ingestor.get_collection(collection_name)
     collection_files = _list_collection_files(ingestor, collection_name) if collection_info else {}

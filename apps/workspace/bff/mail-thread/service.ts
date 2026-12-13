@@ -80,7 +80,7 @@ function entryView(row: EntryRow, attachments: MailThreadAttachmentView[]): Mail
     sentAt: new Date(entry.sentAt).toISOString(),
     receivedAt: new Date(entry.receivedAt).toISOString(),
     firstVersion: row.firstVersion,
-    original: entry.originalStorageKey ? { scanStatus: entry.originalScanStatus ?? 'pending' } : null,
+    original: entry.originalFileId ? { scanStatus: entry.originalScanStatus ?? 'pending' } : null,
     attachments,
     filedBy: entry.filedBy,
     filedVia: entry.filedVia,

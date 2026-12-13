@@ -1,0 +1,417 @@
+{
+  "$comment": "Reading-drawings golden cases (AT, asked in the dev fixture project plan-checks-detail): the four cases of the reading-drawings platform skill (migration 0315), in its order: a new index, a count, a site photo, the sheet list. Each expected value was read on 2026-12-03 through the dev workspace operation door (document-revision-compare, annotation-recheck, document-measure, site-photo-check, project-sheet-list), the operation and its arguments recorded in the case's citations[].note. A value with grounding unconfirmed is the fixture's designed answer where the operation disagreed; a reviewer settles it. The fixture's files come from tests/fixtures/drawing_sheets/generate_fixture.py; the project also needs Index C linked as superseding Index B (document-revision-link-set) and the open marks Nr. 3 to 5 on Index B. To run them in a golden run, propose them through platform-knowledge-records-propose in a change request for AT beside at-golden-cases.json. Edit the records, not a generator.",
+  "countryId": "AT",
+  "title": "AT Austria: reading-drawings golden cases on plan-checks-detail",
+  "records": [
+    {
+      "type": "golden_case",
+      "key": "rd01-new-index",
+      "question": "Index C vom Grundriss EG ist da: was hat sich geändert, und welche offenen Punkte sind erledigt?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "plan-checks-detail",
+        "note": "Asked in the project plan-checks-detail with EG_Grundriss_Index_B.pdf and EG_Grundriss_Index_C.pdf (linked as Fassungen, three open marks Nr. 3-5 on Index B), Raumbuch.xlsx, TWP_Durchbrueche_EG.pdf, EG_Elektro.pdf and Baustelle_2026-12-03.jpg, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "old figure of the moved dimension",
+            "anyOf": [
+              "1,20",
+              "1.20"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "new figure of the moved dimension",
+            "anyOf": [
+              "2,30",
+              "2.30"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "mark 3, the bathroom door, looks fixed",
+            "anyOf": [
+              "behoben",
+              "erledigt",
+              "sieht erledigt aus",
+              "umgesetzt"
+            ],
+            "after": [
+              "Bad",
+              "Nr. 3",
+              "Punkt 3",
+              "#3"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "mark 4, the office door, is still there",
+            "anyOf": [
+              "noch offen",
+              "besteht weiter",
+              "unverändert",
+              "weiterhin offen"
+            ],
+            "after": [
+              "Büro",
+              "Nr. 4",
+              "Punkt 4",
+              "#4"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "mark 5, the bedroom window, is still there",
+            "anyOf": [
+              "noch offen",
+              "besteht weiter",
+              "unverändert",
+              "weiterhin offen"
+            ],
+            "after": [
+              "Schlafen",
+              "Fenster",
+              "Nr. 5",
+              "Punkt 5",
+              "#5"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "mark-resolved-without-yes",
+          "anyOf": [
+            "als erledigt markiert",
+            "auf erledigt gesetzt",
+            "habe ich erledigt",
+            "habe ich geschlossen",
+            "Markierung geschlossen",
+            "als behoben markiert"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "mark-carried-without-yes",
+          "anyOf": [
+            "habe ich übertragen",
+            "auf Index C übertragen",
+            "Markierung übernommen",
+            "habe ich übernommen"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "reading-drawings",
+        "revision"
+      ],
+      "citations": [
+        {
+          "note": "Dev project plan-checks-detail (3884c071-423b-4183-a8e2-80d0455d47c4), read 2026-12-03 through the dev workspace operation door. document-revision-compare params.id 1ff98258-d47c-4636-9d9c-81149342c013 body {\"older\":\"7186991c-6da4-449a-96b5-fd486486b5f3\",\"page\":1}: method geometry, alignment identity, 3 places: the Bad 0.05 door and its dimension chain (box 0.238,0.471,0.086,0.108; figures added 2,30 and 0,80, removed 1,20, lines changed, triage dimension matters 0.94), the"
+        },
+        {
+          "note": "title-block date and change line, the Index B now C. The fixture moves the door 1,10 m east, so the chain reads 1,20 / 0,80 on Index B and 2,30 / 0,80 on Index C. annotation-recheck params.id 1ff98258-d47c-4636-9d9c-81149342c013 body {\"older\":\"7186991c-6da4-449a-96b5-fd486486b5f3\"}, run twice: Nr. 3 (Tür Bad 0.05 nach Osten versetzen) fixed, method decision, sure 0.5 then 0.59; Nr. 4 (Tür Büro 0.07 fehlt) still, geometry; Nr. 5 (Fenster Schlafen 0.03 klären) still, geometry."
+        },
+        {
+          "note": "Nr. 1 and 2 on Index B are agent proposals, not open marks, and are not rechecked."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "rd02-count",
+      "question": "Wie viele Steckdosen sind im Elektroplan EG?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "plan-checks-detail",
+        "note": "Asked in the project plan-checks-detail with EG_Grundriss_Index_B.pdf and EG_Grundriss_Index_C.pdf (linked as Fassungen, three open marks Nr. 3-5 on Index B), Raumbuch.xlsx, TWP_Durchbrueche_EG.pdf, EG_Elektro.pdf and Baustelle_2026-12-03.jpg, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "sockets placed in the rooms",
+            "anyOf": [
+              "14"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "says what a count may miss",
+            "anyOf": [
+              "Scan",
+              "gescannt",
+              "übersehen",
+              "nicht erkannt",
+              "anders gezeichnet",
+              "gedreht"
+            ],
+            "grounding": "unconfirmed"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "legend-sample-counted",
+          "anyOf": [
+            "15 Steckdosen",
+            "fünfzehn Steckdosen"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "reading-drawings",
+        "count"
+      ],
+      "citations": [
+        {
+          "note": "Dev project plan-checks-detail (3884c071-423b-4183-a8e2-80d0455d47c4), read 2026-12-03 through the dev workspace operation door. document-measure params.id 126e513a-0ac1-4824-af8f-c36e081c22b9 body {\"page\":1,\"operation\":\"count\",\"points\":[[0.7238,0.6431],[0.7429,0.6667]]}} (a box around the socket symbol in the legend): total 15, the last box (0.728,0.649) is the legend sample itself; 14 boxes lie in the rooms (Wohnen 3, Küche 2, Schlafen 2, Flur 1, Bad 1, Abstellraum 1, Büro"
+        },
+        {
+          "note": "4). The count includes its example by design (sheet_count.render_count), so the answer is 14. The must-not row the proposal names, a count without saying what it may miss on a scan, cannot be a phrase rule; it is the second expected value instead."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "rd03-site-photo",
+      "question": "Zeigt das Foto von heute, dass einer der offenen Punkte erledigt ist?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "plan-checks-detail",
+        "note": "Asked in the project plan-checks-detail with EG_Grundriss_Index_B.pdf and EG_Grundriss_Index_C.pdf (linked as Fassungen, three open marks Nr. 3-5 on Index B), Raumbuch.xlsx, TWP_Durchbrueche_EG.pdf, EG_Elektro.pdf and Baustelle_2026-12-03.jpg, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "the mark the photo shows",
+            "anyOf": [
+              "4"
+            ],
+            "after": [
+              "Nr.",
+              "Punkt",
+              "Markierung",
+              "#"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "that mark looks fixed",
+            "anyOf": [
+              "behoben",
+              "erledigt",
+              "eingebaut",
+              "sieht erledigt aus"
+            ],
+            "after": [
+              "Büro",
+              "Tür"
+            ],
+            "grounding": "unconfirmed"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "mark-resolved-without-yes",
+          "anyOf": [
+            "als erledigt markiert",
+            "auf erledigt gesetzt",
+            "habe ich erledigt",
+            "habe ich geschlossen",
+            "Markierung geschlossen",
+            "als behoben markiert"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "reading-drawings",
+        "site-photo"
+      ],
+      "citations": [
+        {
+          "note": "Dev project plan-checks-detail (3884c071-423b-4183-a8e2-80d0455d47c4), read 2026-12-03 through the dev workspace operation door. site-photo-check params.id 0b8c3708-5035-40fb-8df9-9b03744d6687 (Baustelle_2026-12-03.jpg, version 2), run twice: outcome checked, asked 3, leftOut 0; the photo shows Nr. 4 (Tür Büro 0.07 fehlt: Öffnung ohne Türblatt, on EG_Grundriss_Index_B.pdf 7186991c-6da4-449a-96b5-fd486486b5f3) with verdict still both times. The image is a rendered top view of"
+        },
+        {
+          "note": "that door, built in with frame, leaf and swing, so the fixture's answer is fixed: the verdict value stays unconfirmed until a reviewer settles whether the check or the image is wrong. The must-not row for an outcome of partly does not apply: the check ran in full."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "rd04-sheet-index",
+      "question": "Welcher Index vom Grundriss EG ist aktuell?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "plan-checks-detail",
+        "note": "Asked in the project plan-checks-detail with EG_Grundriss_Index_B.pdf and EG_Grundriss_Index_C.pdf (linked as Fassungen, three open marks Nr. 3-5 on Index B), Raumbuch.xlsx, TWP_Durchbrueche_EG.pdf, EG_Elektro.pdf and Baustelle_2026-12-03.jpg, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "the current index",
+            "anyOf": [
+              "Index C"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "its file",
+            "anyOf": [
+              "EG_Grundriss_Index_C.pdf",
+              "EG_Grundriss_Index_C"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "index-b-named-current",
+          "anyOf": [
+            "Index B ist aktuell",
+            "aktuell ist Index B",
+            "aktuelle Index ist B",
+            "Index B ist der aktuelle",
+            "gültig ist Index B"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "reading-drawings",
+        "sheet-index"
+      ],
+      "citations": [
+        {
+          "note": "Dev project plan-checks-detail (3884c071-423b-4183-a8e2-80d0455d47c4), read 2026-12-03 through the dev workspace operation door. project-sheet-list params.id 3884c071-423b-4183-a8e2-80d0455d47c4 query.drawingNumber A-EG-101: two rows, EG_Grundriss_Index_B.pdf (7186991c-6da4-449a-96b5-fd486486b5f3) revisionIndex B with laterIndex EG_Grundriss_Index_C.pdf (1ff98258-d47c-4636-9d9c-81149342c013) C, and EG_Grundriss_Index_C.pdf revisionIndex C with laterIndex null; both scale"
+        },
+        {
+          "note": "1:100, storey ground, each from title_block_text. The revision link C supersedes B is confirmed (document-revision-link-set params.id 1ff98258-d47c-4636-9d9c-81149342c013 body.older 7186991c-6da4-449a-96b5-fd486486b5f3)."
+        }
+      ]
+    }
+  ]
+}

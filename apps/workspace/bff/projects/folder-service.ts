@@ -22,7 +22,6 @@ import {
   findShelfRootFolder,
   getOrCreateShelfRootFolder,
   listShelfFolders,
-  mirrorShelfFolderPathRewrite,
   updateShelfFolder,
   toFolderRow,
   type FolderRow,
@@ -230,13 +229,4 @@ export async function deleteProjectFolder(
 ): Promise<BinFolderResult> {
   const { moveFolderToBin } = await import('./folder-bin')
   return moveFolderToBin(session, { shelf: projectShelf(input.projectId), folderId: input.folderId }, request)
-}
-
-export function mirrorFolderPathRewrite(
-  projectId: string,
-  organizationId: string,
-  fromPath: string,
-  toPath: string,
-): Promise<void> {
-  return mirrorShelfFolderPathRewrite(projectShelf(projectId), organizationId, fromPath, toPath)
 }

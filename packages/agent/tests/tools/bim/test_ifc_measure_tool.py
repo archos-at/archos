@@ -6,7 +6,12 @@ import pathlib
 import urllib.error
 
 import pytest
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import ORGANISATION
+from agent_testing.file_service import TOKEN
+from agent_testing.file_service import stand_in_file_service
 
+from agent.common.files_contract import File
 from agent.knowledge.bim_query import BimQueryRejectedError
 from agent.knowledge.bim_query import BimQueryUnavailableError
 from agent.knowledge.ifc_spatial_client import ModelTooLargeError
@@ -28,6 +33,11 @@ from agent.tools.bim.measure_register import _render_unresolved
 from agent.tools.bim.measure_register import _unrunnable_text
 from agent.tools.bim.measurement_evidence import MEASUREMENT_EVIDENCE_PREFIX
 from agent.tools.bim.measurement_evidence import result_carries_measurement
+
+MODEL_SOURCE = {"resolved": True, "model": {"modelId": "m1"}, "source": {"fileId": FILE_ID}}
+STORED_MODEL = File(
+    id=FILE_ID, created="2026-12-01T00:00:00Z", home="project_p1", media="application/x-step", size=64, sha256="ab" * 32
+)
 
 
 def build(**overrides):
@@ -844,13 +854,14 @@ class TestAModelTooBigToMeasureIsNotAnOutage:
         from agent.knowledge import ifc_spatial_client as client
         from agent.knowledge.ifc_spatial_client import ModelTooLargeError
 
-        monkeypatch.setattr(
-            client.urllib.request,
-            "urlopen",
-            lambda *a, **k: pytest.fail("the oversized model was downloaded"),
-        )
-        with pytest.raises(ModelTooLargeError):
-            client._download("https://example.test/big.ifc", client.MAX_MODEL_BYTES + 1)
+        service = stand_in_file_service(monkeypatch)
+        service.hold(data=b"ISO-10303-21;", stated_size=client.MAX_MODEL_BYTES + 1)
+
+        with pytest.raises(ModelTooLargeError) as refused:
+            client._download(ORGANISATION, client.model_file(ORGANISATION, MODEL_SOURCE))
+
+        assert refused.value.model_bytes == client.MAX_MODEL_BYTES + 1
+        assert service.routes == ["GET /v1/files/{id}"]
 
 
 class TestAnEngineRefusalKeepsItsReason:
@@ -875,6 +886,7 @@ class TestAnEngineRefusalKeepsItsReason:
         monkeypatch.setattr(measure_register, "get_organization_id_from_context", lambda: "org-1")
         monkeypatch.setattr(measure_register, "get_project_id_from_context", lambda: "proj-1")
         monkeypatch.setattr(client, "_engine", lambda: (None, []))
+        monkeypatch.setattr(client, "model_file", lambda *_: STORED_MODEL)
         monkeypatch.setattr(client, "_download", lambda *_: b"")
         monkeypatch.setattr(client, "_spill", lambda *_: self.SPILLED)
         client.reset_cache_for_tests()
@@ -903,8 +915,9 @@ class TestAnEngineRefusalKeepsItsReason:
             "ifc_spatial.model",
             types.SimpleNamespace(ModelTooLargeError=self._TooLarge, ModelUnreadableError=self._Unreadable),
         )
-        source = {"resolved": True, "model": {"modelId": "m1"}, "source": {"url": "https://example.test/m.ifc"}}
-        return TestTheToolBody._measure(monkeypatch, lambda *_: client.open_model(source), operation="briefing")
+        return TestTheToolBody._measure(
+            monkeypatch, lambda *_: client.open_model("org-1", MODEL_SOURCE), operation="briefing"
+        )
 
     def test_a_file_over_the_engines_limit_reads_as_too_large(self, monkeypatch):
         answer, outcome = self._refused_with(monkeypatch, self._TooLarge(self.SPILLED, 70 * 1024**2, 64 * 1024**2))
@@ -956,79 +969,84 @@ class TestAnEngineRefusalKeepsItsReason:
         assert answer == UNAVAILABLE_TEXT
 
 
-class TestADownloadCutShortIsNotABrokenFile:
+class TestTheModelIsFetchedFromTheFileService:
+    WHOLE = b"ISO-10303-21;\nEND-ISO-10303-21;\n"
+
     @pytest.fixture()
-    def serve(self):
-        import http.server
-        import threading
+    def service(self, monkeypatch):
+        return stand_in_file_service(monkeypatch)
 
-        servers = []
-
-        def start(body: bytes, length: int | str, encoding: str = "", chunked: bool = False) -> str:
-            class Handler(http.server.BaseHTTPRequestHandler):
-                def do_GET(self):
-                    self.send_response(200)
-                    self.send_header("Content-Length", str(length))
-                    if encoding:
-                        self.send_header("Content-Encoding", encoding)
-                    if chunked:
-                        self.send_header("Transfer-Encoding", "chunked")
-                    self.end_headers()
-                    self.wfile.write(body)
-
-                def log_message(self, *_args):
-                    pass
-
-            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-            threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
-            servers.append(server)
-            return f"http://127.0.0.1:{server.server_address[1]}/model.ifc"
-
-        yield start
-        for server in servers:
-            server.shutdown()
-            server.server_close()
-
-    @pytest.mark.parametrize("arrived", [b"", b"ISO-10303-21;\n"], ids=["nothing", "the_start"])
-    def test_it_reads_as_the_outage_it_is(self, serve, arrived):
+    @staticmethod
+    def _fetch() -> bytes:
         from agent.knowledge import ifc_spatial_client as client
 
-        with pytest.raises(BimQueryUnavailableError) as raised:
-            client._download(serve(arrived, 5845))
+        return client._download(ORGANISATION, client.model_file(ORGANISATION, MODEL_SOURCE))
 
+    def test_the_file_the_source_names_is_described_and_then_read_as_the_office(self, service):
+        service.hold(data=self.WHOLE, media="application/x-step", organisation=ORGANISATION)
+
+        assert self._fetch() == self.WHOLE
+
+        assert [(asked.route, asked.path, asked.query) for asked in service.asked] == [
+            ("GET /v1/files/{id}", f"/v1/files/{FILE_ID}", {}),
+            ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes", {}),
+        ]
+        assert {asked.headers["x-internal-token"] for asked in service.asked} == {TOKEN}
+        assert {asked.headers["x-organization-id"] for asked in service.asked} == {ORGANISATION}
+        assert service.off_contract == []
+
+    @pytest.mark.parametrize("arrived", [b"", b"ISO-10303-21;\n"], ids=["nothing", "the_start"])
+    def test_a_download_cut_short_reads_as_the_outage_it_is(self, service, arrived):
+        service.hold(data=arrived, stated_size=5845)
+
+        with pytest.raises(BimQueryUnavailableError) as raised:
+            self._fetch()
+
+        assert service.reads == 1
         assert not isinstance(raised.value, ModelUnreadableError)
         assert not isinstance(raised.value, ModelTooLargeError)
 
-    def test_a_complete_download_passes(self, serve):
+    @pytest.mark.parametrize(
+        "arrange",
+        [
+            lambda service, monkeypatch: None,
+            lambda service, monkeypatch: service.hold(data=b"ISO-10303-21;", organisation="org_other"),
+            lambda service, monkeypatch: setattr(service, "down", True),
+            lambda service, monkeypatch: monkeypatch.delenv("FILES_URL"),
+        ],
+        ids=["no such file", "a file of another office", "service down", "no FILES_URL"],
+    )
+    def test_a_file_the_service_does_not_give_reads_as_an_outage(self, service, monkeypatch, arrange):
+        arrange(service, monkeypatch)
+
+        with pytest.raises(BimQueryUnavailableError) as raised:
+            self._fetch()
+
+        assert service.reads == 0
+        assert not isinstance(raised.value, ModelUnreadableError)
+        assert not isinstance(raised.value, ModelTooLargeError)
+
+    @pytest.mark.parametrize(
+        "source",
+        [{}, {"fileId": ""}, {"fileId": 7}, {"url": "http://seaweedfs:8333/grid-documents/m.ifc", "etag": "abc"}],
+        ids=["nothing", "an empty id", "a number", "a URL"],
+    )
+    def test_a_source_that_names_no_file_is_never_fetched(self, service, source):
         from agent.knowledge import ifc_spatial_client as client
 
-        whole = b"ISO-10303-21;\nEND-ISO-10303-21;\n"
-
-        assert client._download(serve(whole, len(whole))) == whole
-
-    def test_a_compressed_download_is_measured_by_what_was_sent(self, serve):
-        import gzip
-
-        from agent.knowledge import ifc_spatial_client as client
-
-        whole = b"ISO-10303-21;\n" * 500 + b"END-ISO-10303-21;\n"
-        packed = gzip.compress(whole)
-
-        assert client._download(serve(packed, len(packed), "gzip")) == whole
         with pytest.raises(BimQueryUnavailableError):
-            client._download(serve(packed[:20], len(packed), "gzip"))
+            client.model_file(ORGANISATION, {"resolved": True, "model": {"modelId": "m1"}, "source": source})
 
-    def test_a_length_that_is_no_number_says_nothing_about_the_download(self, serve):
+        assert service.asked == []
+
+    def test_a_model_that_outgrows_what_the_service_stated_is_still_too_large(self, service, monkeypatch):
         from agent.knowledge import ifc_spatial_client as client
 
-        whole = b"ISO-10303-21;\nEND-ISO-10303-21;\n"
+        monkeypatch.setattr(client, "MAX_MODEL_BYTES", 16)
+        service.hold(data=b"x" * 64, stated_size=8, states_no_length=True)
 
-        assert client._download(serve(whole, "²")) == whole
-
-    def test_a_chunked_download_is_measured_by_its_chunks(self, serve):
-        from agent.knowledge import ifc_spatial_client as client
-
-        assert client._download(serve(b"5\r\nhello\r\n0\r\n\r\n", 5845, chunked=True)) == b"hello"
+        with pytest.raises(ModelTooLargeError):
+            self._fetch()
 
 
 class TestUnavailableIsNotRejected:
@@ -1059,6 +1077,7 @@ class TestTheSourceClientDrawsTheSameDistinction:
     @pytest.fixture(autouse=True)
     def _token(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
+        monkeypatch.setenv("FILES_TOKEN", "test-token")
 
     @staticmethod
     def _http_error(status: int, body) -> urllib.error.HTTPError:
@@ -1141,31 +1160,56 @@ class TestTheSourceClientDrawsTheSameDistinction:
         assert result["reason"] == "no_models"
 
 
+class TestTheModelIsOpenedForTheOfficeThatAsks:
+    def test_the_model_the_frontend_named_is_opened_as_the_turns_office(self, monkeypatch):
+        from agent.tools.bim import measure_register
+
+        asked: dict[str, object] = {}
+        opened: list[tuple[str, dict]] = []
+
+        def resolve(**named):
+            asked.update(named)
+            return MODEL_SOURCE
+
+        monkeypatch.setattr(measure_register, "resolve_model_source", resolve)
+        monkeypatch.setattr(
+            measure_register, "open_model", lambda office, source: opened.append((office, source)) or "h"
+        )
+        monkeypatch.setattr(measure_register, "call_spatial_tool", lambda handle, name, args: {"handle": handle})
+
+        source, payload, handle = measure_register._run("org-1", "proj-1", "Haus-A", "briefing", {})
+
+        assert asked == {"organization_id": "org-1", "project_id": "proj-1", "model_name": "Haus-A"}
+        assert opened == [("org-1", MODEL_SOURCE)]
+        assert (source, payload, handle) == (MODEL_SOURCE, {"handle": "h"}, "h")
+
+
 class TestTheSourceIdentityDecidesWhatIsReused:
-    def test_the_object_s_etag_is_preferred(self):
+    @staticmethod
+    def _identity(sha256: str, file_id: str = FILE_ID) -> str:
         from agent.knowledge.ifc_spatial_client import source_identity
 
-        identity = source_identity(
-            {"model": {"modelId": "m1", "updatedAt": "2026-05-04T09:30:15.400Z"}, "source": {"etag": "abc123"}}
+        return source_identity(
+            File(
+                id=file_id,
+                created="2026-12-01T00:00:00Z",
+                home="project_p1",
+                media="application/x-step",
+                size=64,
+                sha256=sha256,
+            )
         )
-        assert identity == "etag:abc123"
 
-    def test_it_falls_back_to_the_model_id_and_its_revision(self):
-        from agent.knowledge.ifc_spatial_client import source_identity
-
-        identity = source_identity(
-            {"model": {"modelId": "m1", "updatedAt": "2026-05-04T09:30:15.400Z"}, "source": {"etag": None}}
-        )
-        assert identity == "model:m1:2026-05-04T09:30:15.400Z"
+    def test_it_is_the_sha256_the_service_gives_for_the_file(self):
+        assert self._identity("ab" * 32) == f"sha256:{'ab' * 32}"
 
     def test_a_re_export_is_never_served_out_of_the_cache(self):
-        from agent.knowledge.ifc_spatial_client import source_identity
+        assert self._identity("ab" * 32) != self._identity("cd" * 32)
 
-        name = "Haus-A.ifc"
-        before = {"model": {"modelId": "m1", "filename": name, "updatedAt": "2026-05-04T09:30:15.400Z"}, "source": {}}
-        after = {"model": {"modelId": "m1", "filename": name, "updatedAt": "2026-08-12T07:00:00.000Z"}, "source": {}}
+    def test_the_same_bytes_stored_as_another_file_are_the_same_model(self):
+        other_file = "0198a2f4-7c1e-7d3a-9b55-0c2f4e6a8b99"
 
-        assert source_identity(before) != source_identity(after)
+        assert self._identity("ab" * 32) == self._identity("ab" * 32, other_file)
 
 
 class TestTheSameModelIsParsedOncePerProcess:
@@ -1183,56 +1227,57 @@ class TestTheSameModelIsParsedOncePerProcess:
         ifc_spatial_client.reset_cache_for_tests()
 
     @pytest.fixture()
-    def served(self):
-        import functools
-        import http.server
-        import threading
+    def served(self, monkeypatch):
+        import hashlib
 
-        fixture = self.FIXTURE
-        if not fixture.is_file():
+        if not self.FIXTURE.is_file():
             pytest.skip("the sample house fixture is not in this checkout")
 
-        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(fixture.parent))
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
-        try:
-            yield fixture, f"http://127.0.0.1:{server.server_address[1]}/{fixture.name}"
-        finally:
-            server.shutdown()
+        data = self.FIXTURE.read_bytes()
+        service = stand_in_file_service(monkeypatch)
+        service.hold(
+            data=data, media="application/x-step", organisation=ORGANISATION, sha256=hashlib.sha256(data).hexdigest()
+        )
+        return service
 
-    def _source(self, served, etag: str = "abc123") -> dict:
-        fixture, url = served
+    def _source(self, _served=None, file_id: str = FILE_ID) -> dict:
         return {
             "resolved": True,
-            "model": {"modelId": "m1", "filename": fixture.name, "updatedAt": "2026-08-12T07:00:00Z"},
-            "source": {"url": url, "bytes": fixture.stat().st_size, "etag": etag},
+            "model": {"modelId": "m1", "filename": self.FIXTURE.name, "updatedAt": "2026-08-12T07:00:00Z"},
+            "source": {"fileId": file_id},
         }
 
-    def test_a_file_url_is_never_read(self, engine, served):
+    def test_the_second_question_about_a_building_downloads_nothing(self, engine, served):
+        first = engine.open_model(ORGANISATION, self._source())
+
+        assert engine.open_model(ORGANISATION, self._source()) == first
+        assert served.routes == ["GET /v1/files/{id}", "GET /v1/files/{id}/bytes", "GET /v1/files/{id}"]
+
+    def test_the_same_bytes_under_another_file_are_parsed_once(self, engine, served):
+        again = "0198a2f4-7c1e-7d3a-9b55-0c2f4e6a8b99"
+        served.files[again] = served.files[FILE_ID]
+
+        assert engine.open_model(ORGANISATION, self._source()) == engine.open_model(
+            ORGANISATION, self._source(file_id=again)
+        )
+        assert served.reads == 1
+
+    def test_a_model_one_office_opened_is_not_handed_to_another_office(self, engine, served):
         from agent.knowledge.bim_query import BimQueryUnavailableError
 
-        fixture, _ = served
-        source = self._source(served)
-        source["source"]["url"] = fixture.as_uri()
+        engine.open_model(ORGANISATION, self._source())
+
         with pytest.raises(BimQueryUnavailableError):
-            engine.open_model(source)
+            engine.open_model("org_other", self._source())
 
-    def test_the_second_question_about_a_building_downloads_nothing(self, engine, served, monkeypatch):
-        source = self._source(served)
-        first = engine.open_model(source)
-
-        monkeypatch.setattr(engine, "_download", lambda *a, **k: pytest.fail("the model was downloaded twice"))
-        assert engine.open_model(source) == first
-
-    def test_a_re_export_under_the_same_name_is_a_different_model(self, engine, served):
-        source = self._source(served, etag="abc123")
-        engine.open_model(source)
-
-        moved = {**source, "source": {**source["source"], "etag": "def456"}}
-        assert engine.source_identity(moved) != engine.source_identity(source)
+        assert [asked.headers["x-organization-id"] for asked in served.asked] == [
+            ORGANISATION,
+            ORGANISATION,
+            "org_other",
+        ]
 
     def test_an_operator_answers_through_the_handle(self, engine, served):
-        handle = engine.open_model(self._source(served))
+        handle = engine.open_model(ORGANISATION, self._source(served))
         found = engine.call_spatial_tool(handle, "find_elements", {"ifcType": "IfcSpace", "limit": 10})
 
         assert found["total"] == 4
@@ -1245,7 +1290,7 @@ class TestTheSameModelIsParsedOncePerProcess:
         assert area["provenance"] == "computed"
 
     def test_an_id_that_is_not_in_the_model_could_not_be_looked_up(self, engine, served):
-        handle = engine.open_model(self._source(served))
+        handle = engine.open_model(ORGANISATION, self._source(served))
         with pytest.raises(engine.SpatialToolError):
             engine.call_spatial_tool(handle, "element", {"globalId": "0nichtvorhanden00000"})
 

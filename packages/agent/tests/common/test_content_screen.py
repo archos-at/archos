@@ -15,7 +15,7 @@ from agent.common.content_screen import find_spans
 from agent.common.content_screen import findings_summary
 from agent.common.content_screen import mask_text
 from agent.common.screen_chars import WHITESPACE
-from agent.common.screen_numbers import IBAN_LENGTHS
+from agent.common.screen_numbers import IBAN_REGISTRY
 from agent.common.screen_reading import fold
 
 REPO = Path(__file__).resolve().parents[4]
@@ -43,7 +43,7 @@ def test_the_fixture_holds_the_placeholders_defined_here() -> None:
 
 
 def test_the_fixture_holds_the_iban_registry_defined_here() -> None:
-    assert _fixture()["iban_lengths"] == IBAN_LENGTHS
+    assert _fixture()["iban_registry"] == IBAN_REGISTRY
 
 
 @pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])

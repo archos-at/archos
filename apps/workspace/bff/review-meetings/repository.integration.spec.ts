@@ -42,8 +42,8 @@ describe.skipIf(!url)('review meetings and minutes, against Postgres', () => {
   const first = (rows: unknown): string => (rows as { rows?: { id: string }[] }).rows?.[0]?.id ?? (rows as { id: string }[])[0].id
   const insertDocument = (name: string) =>
     as(ORG, () =>
-      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-                     VALUES (${ORG}, ${MIRIAM}, ${name}, ${`k/${randomUUID()}`}, 'c', 'completed', 'project', ${ids.project}::uuid) RETURNING id`)
+      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+                     VALUES (${ORG}, ${MIRIAM}, ${name}, gen_random_uuid(), 'c', 'completed', 'project', ${ids.project}::uuid) RETURNING id`)
     ).then(first)
   const people = [
     { personId: MIRIAM, name: 'Miriam Hofer', label: null, external: false, present: true },
@@ -146,8 +146,8 @@ describe.skipIf(!url)('review meetings and minutes, against Postgres', () => {
                      VALUES (${ORG}, 'Elsewhere', ${MIRIAM}, ${`c_${randomUUID()}`}) RETURNING id`)
     ).then(first)
     const away = await as(ORG, () =>
-      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-                     VALUES (${ORG}, ${MIRIAM}, 'B-101.pdf', ${`k/${randomUUID()}`}, 'c', 'completed', 'project', ${elsewhere}::uuid) RETURNING id`)
+      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+                     VALUES (${ORG}, ${MIRIAM}, 'B-101.pdf', gen_random_uuid(), 'c', 'completed', 'project', ${elsewhere}::uuid) RETURNING id`)
     ).then(first)
     const rounds = await import('@/lib/drawing-reviews/repository')
     for (const documentId of [ids.other, away]) {

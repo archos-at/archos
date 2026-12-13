@@ -22,7 +22,7 @@ type OptionalWireField =
   | 'dossier'
   | 'docReferences'
   | 'coverage'
-  | 'queueAhead'
+  | 'inFlight'
   | 'originPath'
   | 'contentHash'
   | 'assignees'
@@ -60,7 +60,7 @@ export function toFileItem(row: DocumentWireRow): FileItem {
     docReferences: row.docReferences ?? null,
     coverage: row.coverage ?? null,
     revision: row.revision ?? null,
-    queueAhead: row.queueAhead ?? null,
+    inFlight: row.inFlight ?? null,
     assignees: row.assignees ?? EMPTY_ASSIGNEES,
     authoredBy: row.authoredBy ?? 'user',
     versionState: row.versionState ?? null,

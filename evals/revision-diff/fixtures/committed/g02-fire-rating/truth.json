@@ -1,0 +1,61 @@
+{
+ "name": "g02-fire-rating",
+ "source": "generator",
+ "labelled": "written",
+ "pages": 1,
+ "null": false,
+ "what": "The corridor wall's fire rating changed, REI 60 to REI 30",
+ "changes": [
+  {
+   "id": "c1",
+   "page": 1,
+   "kind": "value_changed",
+   "guard": "fire_rating",
+   "what": "REI 60 → REI 30",
+   "before": [
+    0.47672,
+    0.51523,
+    0.01723,
+    0.00612
+   ],
+   "after": [
+    0.47672,
+    0.51523,
+    0.01723,
+    0.00612
+   ],
+   "title_block": false
+  }
+ ],
+ "marks": [
+  {
+   "id": "a1",
+   "page": 1,
+   "box": [
+    0.47272,
+    0.51123,
+    0.02523,
+    0.01412
+   ],
+   "text": "Flurwand: REI 30 genügt hier",
+   "verdict": "done"
+  },
+  {
+   "id": "a2",
+   "page": 1,
+   "box": [
+    0.2881,
+    0.537,
+    0.0238,
+    0.0118
+   ],
+   "text": "Bad-Tür EI2 30 bestätigen",
+   "verdict": "not_done"
+  }
+ ],
+ "page_mm": [
+  420.0,
+  297.0
+ ],
+ "notes": []
+}

@@ -152,12 +152,12 @@ describe('InboxOpened — an entry about a mark', () => {
     expect(screen.queryByTestId('inbox-opened-done')).not.toBeInTheDocument()
   })
 
-  test('a mark that fails to load says so, and the entry can still be archived and opened in the review', async () => {
+  test('a mark that fails to load says so, and the entry can still be archived and opened in the document', async () => {
     const { onArchive } = open(entry(), { loadMark: refusing() })
-    expect(await screen.findByText('Die Anmerkung konnte nicht geladen werden. Öffnen Sie sie in der Prüfansicht.')).toBeInTheDocument()
+    expect(await screen.findByText('Die Anmerkung konnte nicht geladen werden. Öffnen Sie sie im Dokument.')).toBeInTheDocument()
     expect(screen.queryByTestId('inbox-opened-reply')).not.toBeInTheDocument()
     expect(screen.queryByTestId('inbox-opened-done')).not.toBeInTheDocument()
-    expect(screen.getByTestId('inbox-opened-go')).toHaveTextContent('In der Prüfansicht öffnen')
+    expect(screen.getByTestId('inbox-opened-go')).toHaveTextContent('Im Dokument öffnen')
     await userEvent.click(screen.getByTestId('inbox-opened-archive'))
     expect(onArchive).toHaveBeenCalledWith('i1')
   })

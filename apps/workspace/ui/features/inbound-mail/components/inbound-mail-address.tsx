@@ -27,7 +27,6 @@ import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BentoTile } from '@/components/ui/bento'
-import { CopyableValue } from '@/components/ui/copyable-value'
 import { EmailAddress } from '@/components/ui/email-address'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useLocale, useTranslations } from '@/i18n'
@@ -51,6 +50,7 @@ import { inboundMailPaths } from '@/lib/inbound-mail/paths'
 import { contactCard, contactCardFileName } from '../lib/vcard'
 import { useInboundMailAddress, type AddressState } from '../hooks/use-inbound-mail-address'
 import { FactLine } from './inbound-mail-atoms'
+import { AddressValue, useActiveInboundMailAddress, type AddressSurface } from '../address-value'
 import { OwnDomainDkimLine } from './own-domain-dkim-line'
 import { AddressSetup, ForwardingAddresses } from './address-setup'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
@@ -61,20 +61,6 @@ function saveContact(address: string, projectName: string, name: string, note: s
   const url = URL.createObjectURL(blob)
   startBrowserDownload(url, contactCardFileName(projectName))
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
-
-export type AddressSurface = 'dialog' | 'never_used' | 'overview' | 'settings' | 'start_hint'
-
-function AddressValue({ value, surface, className }: { value: string; surface: AddressSurface; className?: string }): JSX.Element {
-  return (
-    <CopyableValue
-      value={value}
-      className={cn('text-foreground mx-0 text-left font-mono text-[13px] leading-5 font-normal', className)}
-      onCopied={() => capturePosthog('inbound_mail_address_copied', { surface })}
-    >
-      <EmailAddress address={value} />
-    </CopyableValue>
-  )
 }
 
 function CopyAddressButton({ value, surface }: { value: string; surface: AddressSurface }): JSX.Element {
@@ -310,9 +296,8 @@ export interface InboundMailAddressTileProps {
 
 export function InboundMailAddressTile({ projectId, projectName, client }: InboundMailAddressTileProps): JSX.Element | null {
   const t = useTranslations(inboundMailCopy)
-  const address = useInboundMailAddress(projectId, true, client)
-  const ready = address.state.kind === 'ready' ? address.state.address : null
-  if (!ready || ready.state !== 'active' || !ready.address) return null
+  const address = useActiveInboundMailAddress(projectId, client)
+  if (!address) return null
   return (
     <BentoTile
       label={t('address.label')}
@@ -324,8 +309,8 @@ export function InboundMailAddressTile({ projectId, projectName, client }: Inbou
     >
       <p className="text-sm">{t('address.tileLead')}</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <AddressValue value={ready.address} surface="overview" className="max-w-full" />
-        <SaveContactButton value={ready.address} projectName={projectName} surface="overview" />
+        <AddressValue value={address} surface="overview" className="max-w-full" />
+        <SaveContactButton value={address} projectName={projectName} surface="overview" />
       </div>
       <AddressSizeLimit projectId={projectId} />
     </BentoTile>

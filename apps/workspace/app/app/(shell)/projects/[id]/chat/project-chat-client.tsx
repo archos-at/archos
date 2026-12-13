@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, Suspense, useCallback, useEffect, useRef } from 'react'
+import { type ReactNode, Suspense, useCallback, useEffect, useEffectEvent, useRef } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/adapters/auth'
 import { MainLayout } from '@/features/layout'
@@ -8,6 +8,7 @@ import { useChatStore } from '@/features/chat/store'
 import { useNewChatParam } from '@/features/chat/hooks/use-new-chat-param'
 import { ChatArrivalProvider, type ChatArrival } from '@/features/layout/hooks/use-thread-phase'
 import { conversationMatchesProject } from '@/features/chat/lib/project-scope'
+import { linkedSession } from '@/features/chat/stores/server-sides'
 import { newChatDropsFilePreview } from '@/features/documents/lib/ask-arrival'
 import { fileItemFromStatus } from '@/features/documents/lib/document-question'
 import { isUuid } from '@/lib/ids'
@@ -38,7 +39,6 @@ const ProjectChatContent = ({
   const startNewSessionDraft = useChatStore((s) => s.startNewSessionDraft)
   const selectConversation = useChatStore((s) => s.selectConversation)
   const sessionConversationCount = useChatStore((s) => s.conversations.length)
-  const sessionServerLoaded = useChatStore((s) => s.serverConversationsLoaded)
   const sessionUserId = useChatStore((s) => s.currentUserId)
 
   const searchParams = useSearchParams()
@@ -67,13 +67,15 @@ const ProjectChatContent = ({
   }, [searchParams, pathname, router, startNewSessionDraft])
   useNewChatParam(newParam, isAuthenticated && Boolean(sessionUserId), startNewChat)
 
+  const sessionParam = searchParams?.get('session') ?? null
+  const enterThisSide = useEffectEvent(() => enterSide(projectId, sessionParam))
   useEffect(() => {
-    enterSide(projectId)
+    enterThisSide()
     void loadServerConversations(projectId, 'project')
     return () => setProjectId(null)
-  }, [projectId, enterSide, setProjectId, loadServerConversations])
+  }, [projectId, setProjectId, loadServerConversations])
 
-  const sessionParam = searchParams?.get('session') ?? null
+  const linked = useChatStore((s) => (sessionParam ? linkedSession(s, projectId, sessionParam) : null))
   useEffect(() => {
     if (sessionParam) void loadServerConversations(projectId, 'project', sessionParam)
   }, [sessionParam, projectId, loadServerConversations])
@@ -95,7 +97,7 @@ const ProjectChatContent = ({
     if (!sessionUserId) return
     const target = state.conversations.find((c) => c.id === sessionParam)
     if (!target) {
-      if (!sessionServerLoaded) return
+      if (linked !== 'gone') return
       giveUp()
       return
     }
@@ -111,7 +113,7 @@ const ProjectChatContent = ({
     newParam,
     projectId,
     sessionConversationCount,
-    sessionServerLoaded,
+    linked,
     sessionUserId,
     selectConversation,
   ])
