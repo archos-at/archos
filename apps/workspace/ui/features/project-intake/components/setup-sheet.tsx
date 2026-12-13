@@ -226,6 +226,7 @@ function SetupSession({
         projectClosed={projectClosed}
         dropKey={dropKey}
         onStepShown={onStepShown}
+        heldStep={step}
         onLeave={onClose}
       />
     </SetupSheetFrame>
