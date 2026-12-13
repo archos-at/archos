@@ -31,8 +31,12 @@ export interface HeldMailSender {
 
 export function partyAddressOf(mail: HeldMailSender): string | null {
   if (mail.senderClass === 'external') return mail.senderTrust === 'external_verified' ? mail.senderAddress : null
-  return mail.originalAuthorAddress
+  return mail.senderTrust === 'member_verified' ? mail.originalAuthorAddress : null
 }
+
+const UNVERIFIED_TRUST: ReadonlySet<string> = new Set(['external_unverified', 'member_unverified'])
+
+export const lendsParty = (senderTrust: string | null): boolean => !UNVERIFIED_TRUST.has(senderTrust ?? '')
 
 export type PartyMatchVia = 'address' | 'domain' | 'project_domain'
 

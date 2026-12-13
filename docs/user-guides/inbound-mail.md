@@ -152,7 +152,7 @@ office's list. Anyone who may file mail in the project may answer; a closed
 project asks nothing.
 
 A forwarded mail from a colleague is asked about by its original writer, not
-by the colleague. Mail from the office itself is never asked about, and
+by the colleague, and only when the colleague's own address is verified. Mail from the office itself is never asked about, and
 neither is a sender whose address is not verified („Adresse nicht überprüfbar“):
 it shows no party either, so a forged address cannot borrow one or become a rule.
 

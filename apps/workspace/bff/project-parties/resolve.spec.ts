@@ -114,4 +114,9 @@ describe('partyAddressOf: whose address a held mail is asked about', () => {
       partyAddressOf({ senderClass: 'verified_writer', senderTrust: 'member_verified', senderAddress: 'pl@hartmann.example', originalAuthorAddress: 's.braun@ib-keller.example' }),
     ).toBe('s.braun@ib-keller.example')
   })
+  it('lends no party through a forward from a colleague whose own address is not verified', () => {
+    expect(
+      partyAddressOf({ senderClass: 'verified_writer', senderTrust: 'member_unverified', senderAddress: 'pl@hartmann.example', originalAuthorAddress: 's.braun@ib-keller.example' }),
+    ).toBeNull()
+  })
 })

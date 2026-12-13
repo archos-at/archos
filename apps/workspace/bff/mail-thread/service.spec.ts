@@ -61,5 +61,6 @@ describe('whose party a filed e-mail is looked up by', () => {
 
   it('lends no party to a claimed From nobody could check', () => {
     expect(partyWriterOf(entry({ senderTrust: 'external_unverified' }))).toBeNull()
+    expect(partyWriterOf(entry({ senderTrust: 'member_unverified', authorAddress: 'p.weber@statik-weber.at' }))).toBeNull()
   })
 })
