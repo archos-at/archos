@@ -7,6 +7,7 @@ const base = {
   grounding: null,
   pinnedAt: null,
   templateId: null,
+  template: null,
   scheduleTimezone: 'Europe/Vienna',
   dueAt: null,
   lastRunAt: null,

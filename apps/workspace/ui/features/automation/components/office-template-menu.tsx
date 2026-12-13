@@ -119,6 +119,7 @@ function EditTemplateDialog({
   const [name, setName] = useState(template.name)
   const [description, setDescription] = useState(template.description ?? '')
   const [category, setCategory] = useState<TemplateCategory>(template.category)
+  const [prompt, setPrompt] = useState(template.prompt)
   const [saving, setSaving] = useState(false)
 
   const save = async (): Promise<void> => {
@@ -128,6 +129,7 @@ function EditTemplateDialog({
         name: name.trim(),
         description: description.trim() || null,
         category,
+        prompt: prompt.trim(),
       })
       toast.success(t('recommended.manage.saved'))
       onSaved(saved)
@@ -173,6 +175,17 @@ function EditTemplateDialog({
               />
             </Field>
             <Field>
+              <FieldLabel htmlFor="template-edit-prompt">{t('recommended.manage.prompt')}</FieldLabel>
+              <Textarea
+                id="template-edit-prompt"
+                rows={6}
+                maxLength={8000}
+                required
+                value={prompt}
+                onChange={(event) => setPrompt(event.target.value)}
+              />
+            </Field>
+            <Field>
               <FieldLabel>{t('recommended.manage.category')}</FieldLabel>
               <Select value={category} onValueChange={(value) => setCategory(value as TemplateCategory)}>
                 <SelectTrigger className="w-full" aria-label={t('recommended.manage.category')}>
@@ -196,7 +209,7 @@ function EditTemplateDialog({
               type="submit"
               busy={saving}
               busyLabel={t('recommended.manage.saving')}
-              disabled={name.trim() === ''}
+              disabled={name.trim() === '' || prompt.trim() === ''}
               data-testid="template-edit-save"
             >
               {t('recommended.manage.save')}

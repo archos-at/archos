@@ -15,6 +15,8 @@ const template: TaskTemplateView = {
   scheduleCron: null,
   createdByName: null,
   createdAt: null,
+  canEdit: false,
+  usedBy: 0,
 }
 
 describe('draftFromTemplate', () => {

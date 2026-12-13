@@ -52,9 +52,13 @@ export const saveAsTemplateSchema = z
 
 export type SaveAsTemplateInput = z.infer<typeof saveAsTemplateSchema>
 
-export const editTemplateSchema = saveAsTemplateSchema.refine(
-  (input) => input.name !== undefined || input.description !== undefined || input.category !== undefined,
-  'Nothing to change.',
-)
+export const MAX_TEMPLATE_PROMPT = 8000
+
+export const editTemplateSchema = saveAsTemplateSchema
+  .extend({ prompt: z.string().trim().min(1).max(MAX_TEMPLATE_PROMPT).optional() })
+  .refine(
+    (input) => Object.values(input).some((value) => value !== undefined),
+    'Nothing to change.',
+  )
 
 export type EditTemplateInput = z.infer<typeof editTemplateSchema>

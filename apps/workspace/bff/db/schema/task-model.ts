@@ -52,6 +52,7 @@ export interface TaskPlan {
   grounding?: TaskGrounding | null
   groundingSnapshot?: GroundingSnapshot | null
   templateId?: string | null
+  customized?: boolean
   subject?: {
     documentId: string
     versionId: string

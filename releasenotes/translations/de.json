@@ -1548,6 +1548,10 @@
     "de": "Eine als Vorlage gespeicherte Aufgabe erscheint in jedem Projekt des Büros unter „Von eurem Büro“, mit der Zahl der Aufgaben, die sie nutzen. Wer sie gespeichert hat oder die Skills des Büros verwaltet, kann sie über ihre Karte umbenennen oder löschen."
   },
   {
+    "en": "A task set up from a template follows it: when the template's instructions change, the task runs on the new ones. The task says which template it follows; changing its instructions makes it your own version, and \"Wieder der Vorlage folgen\" switches it back.",
+    "de": "Eine aus einer Vorlage eingerichtete Aufgabe folgt ihr: Ändert sich der Auftrag der Vorlage, läuft die Aufgabe mit dem neuen. Die Aufgabe zeigt, welcher Vorlage sie folgt; ändern Sie ihren Auftrag, wird sie zu Ihrer eigenen Fassung, und „Wieder der Vorlage folgen“ stellt sie zurück."
+  },
+  {
     "en": "A task you hand to Piloti now appears as a block in the conversation where you gave it: title, state, phases and running time, updating live, with the finished report beneath it.",
     "de": "Ein Auftrag, den Sie Piloti übergeben, erscheint jetzt als Block in der Unterhaltung, in der Sie ihn erteilt haben: Titel, Stand, Phasen und Laufzeit, laufend aktualisiert, mit dem fertigen Bericht darunter."
   },

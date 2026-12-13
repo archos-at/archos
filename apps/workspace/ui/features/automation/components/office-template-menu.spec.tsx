@@ -58,6 +58,7 @@ describe('OfficeTemplateMenu', () => {
       name: 'Topoliste prüfen',
       description: null,
       category: 'compare',
+      prompt: 'Gleiche die Topo-Listen ab.',
     })
   })
 

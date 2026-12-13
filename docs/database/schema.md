@@ -669,8 +669,9 @@ offers; never project files, which differ per project), `cadence` (`manual |
 once | recurring | new-files`) with `schedule_cron` only when `recurring`,
 `created_by`, `source_project_id` (`ON DELETE SET NULL`), `created_at`,
 `updated_at`. Whoever saved a row, or a member with `org:skills:manage`, may
-rename, recategorise or delete it; a task keeps its own copy of the prompt, so
-deleting a template stops no task. **RLS:** tenant table, `organization_id = current_org()`.
+rename, recategorise, rewrite its prompt or delete it. A task that follows the
+template runs on the template's prompt; deleting the template writes that prompt
+into each such task and marks it customized, so it stops no task. **RLS:** tenant table, `organization_id = current_org()`.
 
 ## task_definitions / task_runs (migration 0086, ADR-0051)
 
@@ -693,7 +694,8 @@ trigger (`once`, no due date), which is what lets chat say „jeden Montag".
   `pinned_at` (0323: when the task was pinned to the top of the list, NULL when
   it is not), `created_at`, `updated_at`. `plan.grounding` holds the task's
   basis (files by document id, guidelines), `plan.templateId` the template it
-  was set up from; a run's `plan.groundingSnapshot` holds the version of each
+  was set up from and `plan.customized` whether its prompt is its own (absent or
+  false: it follows the template's current prompt, `bff/task-templates/follow.ts`); a run's `plan.groundingSnapshot` holds the version of each
   file that run read.
 - `task_runs`: `id`, `organization_id`, `project_id`, `definition_id`
   (nullable, `ON DELETE SET NULL` via the composite FK below — history outlives

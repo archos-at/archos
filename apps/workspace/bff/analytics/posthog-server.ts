@@ -23,6 +23,8 @@ export type ServerEvent =
   | 'task_template_saved'
   | 'task_template_edited'
   | 'task_template_deleted'
+  | 'task_template_customized'
+  | 'task_template_followed'
   | 'document_ingest_started'
   | 'document_ingest_finished'
   | 'document_uploaded'

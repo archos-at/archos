@@ -10,3 +10,5 @@ features:
     The week timetable in Aufgaben is gone. Each task in the list shows when it runs next, "Als Nächstes" at the top lists the next four runs, and a scheduled task is paused or resumed from its More menu.
   - >
     A task saved as a template appears for every project of the office under "Von eurem Büro", with how many tasks use it. Whoever saved it, or whoever manages the office's skills, can rename or delete it from its card.
+  - >
+    A task set up from a template follows it: when the template's instructions change, the task runs on the new ones. The task says which template it follows; changing its instructions makes it your own version, and "Wieder der Vorlage folgen" switches it back.

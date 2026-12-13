@@ -46,6 +46,13 @@ export type RunViewQuery = z.infer<typeof runViewQuerySchema>
 
 export const RUN_REPORT_MAX_CHARS = 20_000
 
+export interface TaskTemplateLink {
+  id: string
+  name: string
+  source: 'builtin' | 'office'
+  follows: boolean
+}
+
 export interface TaskView {
   id: string
   projectId: string
@@ -57,6 +64,7 @@ export interface TaskView {
   grounding: TaskGroundingView | null
   pinnedAt: string | null
   templateId: string | null
+  template: TaskTemplateLink | null
   enabled: boolean
   scheduleCron: string | null
   scheduleTimezone: string

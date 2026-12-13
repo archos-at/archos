@@ -171,11 +171,19 @@ const snapshot = (
 const OIB2 = { kind: 'norm' as const, id: 'oib-rl-2-2023', label: 'OIB-RL 2 Brandschutz (2023)' }
 const OIB4 = { kind: 'norm' as const, id: 'oib-rl-4-2023', label: 'OIB-RL 4 Nutzungssicherheit (2023)' }
 
+const linkTo = (template: TaskTemplateView, follows = true): TaskView['template'] => ({
+  id: template.id,
+  name: template.name,
+  source: template.source,
+  follows,
+})
+
 const taskBase = {
   projectId: AUTOMATION_PROJECT_ID,
   output: 'chat' as const,
   dataSources: null,
   templateId: null,
+  template: null,
   enabled: true,
   scheduleCron: null,
   scheduleTimezone: 'Europe/Vienna',
@@ -205,6 +213,7 @@ export function fixtureTasks(): TaskView[] {
       prompt: FIXTURE_TEMPLATES[0].prompt,
       skillName: 'listen-abgleich',
       templateId: 'builtin:compare-files',
+      template: linkTo(FIXTURE_TEMPLATES[0]),
       grounding: groundingView([1, 2], []),
       pinnedAt: daysAgo(3),
       lastRunAt: daysAgo(0, 10, 42),
@@ -217,6 +226,7 @@ export function fixtureTasks(): TaskView[] {
         'Gleiche die Planliste mit den Planköpfen der gewählten Pläne ab: Plannummer, Index, Maßstab und Datum. Melde jede Abweichung mit Fundstelle.',
       skillName: 'listen-abgleich',
       templateId: 'builtin:compare-files',
+      template: linkTo(FIXTURE_TEMPLATES[0], false),
       scheduleCron: '0 7 * * 1',
       nextRunAt: nextWeekday(1, 7),
       grounding: groundingView([10, 6, 7], []),
@@ -242,6 +252,7 @@ export function fixtureTasks(): TaskView[] {
       prompt: OFFICE_TOPO_TEMPLATE.prompt,
       skillName: 'listen-abgleich',
       templateId: OFFICE_TOPO_TEMPLATE.id,
+      template: linkTo(OFFICE_TOPO_TEMPLATE),
       grounding: groundingView([1, 5, 4], []),
       pinnedAt: null,
       lastRunAt: daysAgo(17),
@@ -414,6 +425,7 @@ export function installAutomationShim(): void {
       if (!template) return json({ error: 'Template not found', code: 'not_found' }, 404)
       if (method === 'DELETE') {
         templates = templates.filter((row) => row.id !== template.id)
+        tasks = tasks.map((row) => (row.template?.id === template.id ? { ...row, template: null } : row))
         return new Response(null, { status: 204 })
       }
       const edited: TaskTemplateView = {
@@ -421,8 +433,14 @@ export function installAutomationShim(): void {
         ...(typeof body.name === 'string' ? { name: body.name } : {}),
         ...('description' in body ? { description: (body.description as string | null) ?? null } : {}),
         ...(typeof body.category === 'string' ? { category: body.category as TaskTemplateView['category'] } : {}),
+        ...(typeof body.prompt === 'string' ? { prompt: body.prompt } : {}),
       }
       templates = templates.map((row) => (row.id === template.id ? edited : row))
+      tasks = tasks.map((row) =>
+        row.template?.id === edited.id
+          ? { ...row, template: linkTo(edited, row.template.follows), prompt: row.template.follows ? edited.prompt : row.prompt }
+          : row,
+      )
       return json({ template: { ...edited, usedBy: usedBy(edited.id) } })
     }
     if (rest[0] === 'task-templates') {
@@ -443,6 +461,7 @@ export function installAutomationShim(): void {
 
     if (rest.length === 1 && method === 'GET') return json({ tasks, nextCursor: null })
     if (rest.length === 1 && method === 'POST') {
+      const from = templates.find((row) => row.id === body.templateId)
       const grounding = body.grounding as { documents: { documentId: string; name: string }[]; guidelines: TaskGroundingView['guidelines'] } | null
       const created: TaskView = {
         ...taskBase,
@@ -450,7 +469,8 @@ export function installAutomationShim(): void {
         name: String(body.name),
         prompt: String(body.prompt),
         skillName: typeof body.skillName === 'string' ? body.skillName : null,
-        templateId: (body.templateId as string | undefined) ?? null,
+        templateId: from?.id ?? null,
+        template: from ? linkTo(from, from.prompt.trim() === String(body.prompt).trim()) : null,
         scheduleCron: (body.scheduleCron as string | null) ?? null,
         grounding: grounding
           ? { documents: grounding.documents.map((d) => ({ ...d, current: fixtureCurrentVersion(d.documentId) })), guidelines: grounding.guidelines }
@@ -528,11 +548,15 @@ export function installAutomationShim(): void {
       return json({ run }, 201)
     }
     if (method === 'PATCH') {
+      const source = templates.find((row) => row.id === task.template?.id)
+      const prompt = body.followTemplate && source ? source.prompt : String(body.prompt ?? task.prompt)
+      const changed = prompt.trim() !== task.prompt.trim()
       const next = {
         ...task,
         name: String(body.name ?? task.name),
-        prompt: String(body.prompt ?? task.prompt),
+        prompt,
         enabled: typeof body.enabled === 'boolean' ? body.enabled : task.enabled,
+        template: task.template && source ? linkTo(source, body.followTemplate ? true : task.template.follows && !changed) : task.template,
       }
       tasks = tasks.map((row) => (row.id === task.id ? next : row))
       return json(next)

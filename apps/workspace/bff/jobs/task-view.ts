@@ -11,16 +11,21 @@ import {
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { TaskDefinition } from '@/lib/db/schema/task-model'
 import type { TaskView } from '@/lib/tasks/task-wire'
+import { promptOf, templateLinkOf, templatesFor, type FollowedTemplates } from '@/lib/task-templates/follow'
 
 export type Readable = Map<string, ReadableDocument>
 
-export function toTaskView(definition: TaskDefinition, readable: Readable = new Map()): TaskView {
+export function toTaskView(
+  definition: TaskDefinition,
+  readable: Readable = new Map(),
+  templates: FollowedTemplates = new Map(),
+): TaskView {
   const skill = definition.plan.skill
   return {
     id: definition.id,
     projectId: definition.projectId,
     name: definition.title,
-    prompt: definition.plan.prompt,
+    prompt: promptOf(definition.plan, templates),
     skillName: skill && skill.name ? skill.name : null,
     output: 'chat',
     dataSources: definition.plan.dataSources,
@@ -36,6 +41,7 @@ export function toTaskView(definition: TaskDefinition, readable: Readable = new 
     grounding: groundingViewOf(definition.plan.grounding, readable),
     pinnedAt: definition.pinnedAt?.toISOString() ?? null,
     templateId: definition.plan.templateId ?? null,
+    template: templateLinkOf(definition.plan, templates),
   }
 }
 
@@ -56,5 +62,9 @@ export async function checkedGrounding(
 }
 
 export async function taskViewFor(session: AuthorizedSession, definition: TaskDefinition): Promise<TaskView> {
-  return toTaskView(definition, await readableFor(session.organizationId, session.userId, [definition.plan.grounding]))
+  const [readable, templates] = await Promise.all([
+    readableFor(session.organizationId, session.userId, [definition.plan.grounding]),
+    templatesFor(session.organizationId, [definition.plan]),
+  ])
+  return toTaskView(definition, readable, templates)
 }

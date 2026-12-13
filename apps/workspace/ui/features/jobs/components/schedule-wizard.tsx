@@ -71,6 +71,10 @@ export function ScheduleWizard({
   const tTasks = useTranslations(tasksCopy)
   const { locale } = useLocale()
   const template = job ? null : (draft?.template ?? null)
+  const linkedName = job?.template?.name ?? template?.name ?? null
+  const promptLink = linkedName
+    ? tTasks(job?.template && !job.template.follows ? 'origin.promptCustomized' : 'origin.promptFollows', { name: linkedName })
+    : null
   const [grounding, setGrounding] = useState<TaskGrounding>(() =>
     job?.grounding
       ? {
@@ -298,6 +302,8 @@ export function ScheduleWizard({
               ? tTasks('recommended.skill', { name: skillDisplayName(template.skillName) })
               : tTasks('recommended.noSkill'),
           })}
+          <br />
+          {tTasks('recommended.linkScope')}
         </p>
       )}
       <Stepper
@@ -335,7 +341,7 @@ export function ScheduleWizard({
               {(field) => (
                 <FieldShell
                   label={t('builder.promptLabel')}
-                  description={t('builder.promptHint')}
+                  description={promptLink ?? t('builder.promptHint')}
                   required
                   htmlFor="wizard-prompt"
                   errors={field.state.meta.isTouched ? field.state.meta.errors : []}

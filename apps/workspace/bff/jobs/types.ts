@@ -105,6 +105,7 @@ export const patchJobSchema = z
     scheduleTimezone: z.string().trim().min(1).optional(),
     dueAt: dueAtSchema,
     grounding: taskGroundingSchema.nullish(),
+    followTemplate: z.literal(true).optional(),
   })
   .superRefine(refineSchedule)
 

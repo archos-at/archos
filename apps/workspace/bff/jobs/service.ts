@@ -7,6 +7,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { GroundingSnapshot, RunTaskBody } from '@/lib/tasks/grounding'
 import { groundingBlock, planDocumentsOf } from '@/lib/tasks/grounding-store'
 import { checkedGrounding, readableFor, taskViewFor, toTaskView } from './task-view'
+import { captureTemplateLink, planAfterPromptPatch, samePrompt, templatesFor, withFollowedPrompt } from '@/lib/task-templates/follow'
 import { currentBasis, pinnedBasis, runTitle, type PinnedBasis } from './run-basis'
 import { insertConversation } from '@/lib/conversations/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
@@ -115,13 +116,12 @@ export async function listJobs(
     limit: query.limit,
     cursor: decodeCursorParam(query.cursor),
   })
-  const readable = await readableFor(
-    session.organizationId,
-    session.userId,
-    page.rows.map((row) => row.plan.grounding),
-  )
+  const [readable, templates] = await Promise.all([
+    readableFor(session.organizationId, session.userId, page.rows.map((row) => row.plan.grounding)),
+    templatesFor(session.organizationId, page.rows.map((row) => row.plan)),
+  ])
   return {
-    tasks: page.rows.map((row) => toTaskView(row, readable)),
+    tasks: page.rows.map((row) => toTaskView(row, readable, templates)),
     nextCursor: page.next ? encodeDocumentListCursor(page.next) : null,
   }
 }
@@ -157,6 +157,9 @@ export async function createJob(
   })
   const { nextRunAt } = resolveScheduleInputs(scheduleCron, scheduleTimezone, dueAt, enabled)
   const { grounding, readable } = await checkedGrounding(session, projectId, input.grounding)
+  const templateId = input.templateId ?? null
+  const templates = await templatesFor(session.organizationId, [{ templateId }])
+  const template = templateId ? templates.get(templateId) : undefined
 
   const definition = await repository.insertDefinition({
     projectId,
@@ -168,7 +171,7 @@ export async function createJob(
       skill: attached.skillSnapshot,
       dataSources: withAlwaysOnSources(input.dataSources ?? null),
       ...(grounding ? { grounding } : {}),
-      ...(input.templateId ? { templateId: input.templateId } : {}),
+      ...(templateId ? { templateId, customized: !template || !samePrompt(template.prompt, input.prompt) } : {}),
     },
     requesterUserId: session.userId,
     requesterEmail: session.email,
@@ -180,7 +183,7 @@ export async function createJob(
     nextRunAt,
   })
   await syncScheduledRun(definition)
-  return toTaskView(definition, readable)
+  return toTaskView(definition, readable, templates)
 }
 
 export async function updateJob(
@@ -207,8 +210,8 @@ export async function updateJob(
     enabled,
   )
 
-  let plan = existing.plan
-  if (patch.name !== undefined || patch.prompt !== undefined || patch.skillName !== undefined || patch.dataSources !== undefined) {
+  let plan = await planAfterPromptPatch(session.organizationId, existing.plan, patch)
+  if (patch.skillName !== undefined || patch.dataSources !== undefined) {
     const attached =
       patch.skillName === undefined
         ? { skillSnapshot: plan.skill }
@@ -218,7 +221,6 @@ export async function updateJob(
           })
     plan = {
       ...plan,
-      prompt: patch.prompt ?? plan.prompt,
       skill: attached.skillSnapshot,
       dataSources:
         patch.dataSources !== undefined
@@ -246,6 +248,7 @@ export async function updateJob(
   })
   if (!definition) throw new NotFoundError('Task not found.')
   await syncScheduledRun(definition)
+  captureTemplateLink(session, existing, definition)
   return taskViewFor(session, definition)
 }
 
@@ -392,11 +395,12 @@ async function mintRunMessage(
 }
 
 export async function fireJob(
-  definition: TaskDefinition,
+  stored: TaskDefinition,
   trigger: TaskRunTrigger,
   actor: string,
   pinned?: PinnedBasis,
 ): Promise<TaskRun> {
+  const definition = await withFollowedPrompt(stored)
   const { organizationId, projectId } = definition
   const runId = randomUUID()
   let basis: GroundingSnapshot | null = pinned?.snapshot ?? null

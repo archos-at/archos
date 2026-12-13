@@ -375,8 +375,10 @@ features:
       - event: task_template_saved
       - event: task_template_edited
       - event: task_template_deleted
+      - event: task_template_customized
+      - event: task_template_followed
     visits: ['/app/projects/[id]/automation', '/app/projects/[id]/automation/recommended', '/app/projects/[id]/jobs']
-    clicks: [job-save, tasks-new, task-pane-toggle-enabled, wizard-save-and-run, template-set-up, task-board-rerun, task-pane-rerun-latest, rerun-latest, rerun-exact, rerun-change, run-ledger-repeat, task-pane-pin, task-pane-save-template, template-manage, template-edit, template-edit-save, template-delete, grounding-add, grounding-apply, grounding-norm, grounding-norm-pick]
+    clicks: [job-save, tasks-new, task-pane-toggle-enabled, wizard-save-and-run, template-set-up, task-board-rerun, task-pane-rerun-latest, rerun-latest, rerun-exact, rerun-change, run-ledger-repeat, task-pane-pin, task-pane-save-template, template-manage, template-edit, template-edit-save, template-delete, task-template-customize, task-template-follow, grounding-add, grounding-apply, grounding-norm, grounding-norm-pick]
   - id: automation.skills
     capability: Work handed to {name}
     label: Skills verwalten

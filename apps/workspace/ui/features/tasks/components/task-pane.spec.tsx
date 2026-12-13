@@ -76,6 +76,7 @@ const task: TaskView = {
   grounding: now,
   pinnedAt: null,
   templateId: null,
+  template: null,
   enabled: true,
   scheduleCron: null,
   scheduleTimezone: 'Europe/Vienna',

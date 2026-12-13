@@ -11,6 +11,7 @@ import { taskDefinitions, type TaskDefinition } from '@/lib/db/schema/task-model
 import * as tasks from '@/lib/tasks/repository'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { BUILTIN_TEMPLATES } from './catalog'
+import { detachFollowers, promptOf, templatesFor, UUID } from './follow'
 import type { EditTemplateInput, SaveAsTemplateInput, TaskTemplatePage, TaskTemplateView, TemplateCadence } from './wire'
 
 const MAX_OFFICE_TEMPLATES = 200
@@ -20,8 +21,6 @@ function cadenceOf(definition: TaskDefinition): TemplateCadence {
   if (definition.dueAt) return 'once'
   return 'manual'
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 type TemplateEditor = Pick<AuthorizedSession, 'userId' | 'role' | 'permissions'>
 
@@ -117,6 +116,7 @@ export async function editTaskTemplate(
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.description !== undefined ? { description: input.description || null } : {}),
       ...(input.category !== undefined ? { category: input.category } : {}),
+      ...(input.prompt !== undefined ? { prompt: input.prompt } : {}),
       updatedAt: new Date(),
     })
     .where(eq(taskTemplates.id, current.id))
@@ -125,7 +125,7 @@ export async function editTaskTemplate(
     event: 'task_template_edited',
     distinctId: session.userId,
     organizationId: session.organizationId,
-    properties: { template_id: row.id },
+    properties: { template_id: row.id, prompt_changed: input.prompt !== undefined && input.prompt !== current.prompt },
   })
   const [people, usage] = await Promise.all([
     resolvePeople(session.organizationId, [row.createdBy]),
@@ -143,6 +143,7 @@ export async function editTaskTemplate(
 export async function deleteTaskTemplate(session: AuthorizedSession, projectId: string, templateId: string): Promise<void> {
   await requireProjectAccess(session, projectId, 'project:view')
   const current = await editableTemplate(session, templateId)
+  await detachFollowers(session.organizationId, current.id, current.prompt)
   await getDb().delete(taskTemplates).where(eq(taskTemplates.id, current.id))
   captureServer({
     event: 'task_template_deleted',
@@ -162,6 +163,7 @@ export async function saveTaskAsTemplate(
   const definition = await tasks.findDefinition(taskId, session.organizationId)
   if (!definition || definition.projectId !== projectId) throw new NotFoundError('Task not found.')
   const grounding = definition.plan.grounding
+  const prompt = promptOf(definition.plan, await templatesFor(session.organizationId, [definition.plan]))
   const from = definition.plan.templateId
     ? BUILTIN_TEMPLATES.find((template) => template.id === definition.plan.templateId)
     : undefined
@@ -172,7 +174,7 @@ export async function saveTaskAsTemplate(
       name: input.name ?? definition.title,
       description: input.description ?? null,
       category: input.category ?? from?.category ?? 'check',
-      prompt: definition.plan.prompt,
+      prompt,
       skillName: definition.plan.skill.name || null,
       grounding: {
         minDocuments: grounding?.documents.length ?? 0,

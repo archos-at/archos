@@ -23,7 +23,7 @@ export interface CreateJobInput {
   dueAt?: string | null
 }
 
-export type UpdateJobInput = Partial<CreateJobInput>
+export type UpdateJobInput = Partial<CreateJobInput> & { followTemplate?: true }
 
 export interface ListJobRunsParams {
   limit?: number

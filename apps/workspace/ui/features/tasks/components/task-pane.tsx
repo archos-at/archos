@@ -33,6 +33,7 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import { whenSummary } from '@/features/jobs'
 import { newerSinceRun, versionsAsOf, type NewerDocument } from '../lib/grounding-diff'
 import { RunLedger } from './run-ledger'
+import { TaskTemplateOrigin } from './task-template-origin'
 import { skillDisplayName } from '@/lib/skills/display-name'
 
 interface TaskPaneProps {
@@ -222,6 +223,8 @@ export function TaskPane({
           </div>
         )}
       </header>
+
+      <TaskTemplateOrigin projectId={projectId} task={task} canManage={canManage} onChanged={onChanged} onEdit={onEdit} />
 
       <section className="flex flex-col gap-2.5" aria-label={t('pane.basis')} data-testid="task-pane-basis">
         <SectionLabel as="h3">{t('pane.basis')}</SectionLabel>
