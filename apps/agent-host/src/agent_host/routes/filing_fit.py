@@ -401,12 +401,12 @@ def add_filing_fit_routes(router: APIRouter) -> None:
     )
     async def filing_fit(
         request: FilingFitRequest,
-        x_grid_organization_id: str | None = Header(default=None),
+        x_organization_id: str | None = Header(default=None),
     ) -> FilingFitResponse:
         if not request.placeable_ids() or not (request.folders or request.conventions):
             return FilingFitResponse()
 
-        cred = await asyncio.to_thread(_llm_settings, x_grid_organization_id)
+        cred = await asyncio.to_thread(_llm_settings, x_organization_id)
         if not cred.api_key:
             return FilingFitResponse(error="llm_not_configured")
 
@@ -445,6 +445,6 @@ def add_filing_fit_routes(router: APIRouter) -> None:
         if moves is None:
             return FilingFitResponse(error="llm_response_malformed", model=cred.model, trace_id=trace_id)
         if sorting and moves:
-            for move, confidence in zip(moves, await score_moves(request, moves, x_grid_organization_id), strict=True):
+            for move, confidence in zip(moves, await score_moves(request, moves, x_organization_id), strict=True):
                 move.confidence = confidence
         return FilingFitResponse(moves=moves, model=cred.model, trace_id=trace_id)

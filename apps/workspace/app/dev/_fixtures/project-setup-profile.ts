@@ -16,13 +16,14 @@ const OIB_PAGE = 'https://www.oib.or.at/kernaufgaben/oib-richtlinien/'
 export const LAW_VIENNA: ProjectLaw = {
   gate: 'core',
   uses: [
-    { workId: 'work:at-wien-bo', editionId: 'edition:at-wien-bo-2023', role: 'binding', qualifier: null, designation: 'BO für Wien', editionLabel: 'LGBl. Nr. 37/2023', applicability: null, sourceUrl: null },
-    { workId: 'work:oib-rl-2', editionId: 'edition:oib-rl-2-2023', role: 'binding', qualifier: null, designation: 'OIB-RL 2', editionLabel: '2023', applicability: null, sourceUrl: OIB_PAGE },
+    { workId: 'work:at-wien-bo', editionId: 'edition:at-wien-bo-2023', role: 'binding', qualifier: null, title: 'Bauordnung für Wien', designation: 'BO für Wien', editionLabel: 'LGBl. Nr. 37/2023', applicability: null, sourceUrl: null },
+    { workId: 'work:oib-rl-2', editionId: 'edition:oib-rl-2-2023', role: 'binding', qualifier: null, title: 'Brandschutz', designation: 'OIB-RL 2', editionLabel: '2023', applicability: null, sourceUrl: OIB_PAGE },
     {
       workId: 'work:oib-rl-2-2',
       editionId: 'edition:oib-rl-2-2-2023',
       role: 'binding',
       qualifier: null,
+      title: 'Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks',
       designation: 'OIB-RL 2.2',
       editionLabel: '2023',
       applicability: { verdict: 'applies', basis: ['uses'], open: [], provision: 'OIB-Richtlinie 2.2 (Ausgabe Mai 2023): Anwendungsbereich' },
@@ -33,14 +34,15 @@ export const LAW_VIENNA: ProjectLaw = {
       editionId: 'edition:oib-rl-2-3-2023',
       role: 'binding',
       qualifier: null,
+      title: 'Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m',
       designation: 'OIB-RL 2.3',
       editionLabel: '2023',
       applicability: { verdict: 'check', basis: [], open: ['escape_level_m'], provision: null },
       sourceUrl: OIB_PAGE,
     },
-    { workId: 'work:oib-rl-4', editionId: 'edition:oib-rl-4-2023', role: 'binding', qualifier: null, designation: 'OIB-RL 4', editionLabel: '2023', applicability: null, sourceUrl: OIB_PAGE },
-    { workId: 'work:oenorm-b-1600', editionId: 'edition:oenorm-b-1600-2017', role: 'guidance', qualifier: null, designation: 'ÖNORM B 1600', editionLabel: '2017', applicability: null, sourceUrl: null },
-    { workId: 'work:oib-erl-2', editionId: 'edition:oib-erl-2-2023', role: 'interpretation', qualifier: null, designation: 'OIB-RL 2 Erläuterungen', editionLabel: '2023', applicability: null, sourceUrl: null },
+    { workId: 'work:oib-rl-4', editionId: 'edition:oib-rl-4-2023', role: 'binding', qualifier: null, title: 'Nutzungssicherheit und Barrierefreiheit', designation: 'OIB-RL 4', editionLabel: '2023', applicability: null, sourceUrl: OIB_PAGE },
+    { workId: 'work:oenorm-b-1600', editionId: 'edition:oenorm-b-1600-2017', role: 'guidance', qualifier: null, title: 'Barrierefreies Bauen', designation: 'ÖNORM B 1600', editionLabel: '2017', applicability: null, sourceUrl: null },
+    { workId: 'work:oib-erl-2', editionId: 'edition:oib-erl-2-2023', role: 'interpretation', qualifier: null, title: 'Erläuternde Bemerkungen zu OIB-Richtlinie 2', designation: 'OIB-RL 2 Erläuterungen', editionLabel: '2023', applicability: null, sourceUrl: null },
   ],
   factLabels: { uses: 'Nutzungen', escape_level_m: 'Fluchtniveau' },
   referenceDate: { date: '2024-11-14', basis: 'filed_on' },
@@ -178,8 +180,8 @@ export const PROFILE_UNCURATED: IntakeView = {
   applicableLaw: {
     gate: 'open',
     uses: [
-      { workId: 'work:at-wien-bo', editionId: null, role: 'binding', qualifier: 'uncurated', designation: 'BO für Wien', editionLabel: null, applicability: null, sourceUrl: null },
-      { workId: 'work:oib-rl-2', editionId: 'edition:oib-rl-2-2023', role: 'information', qualifier: null, designation: 'OIB-RL 2', editionLabel: '2023', applicability: null, sourceUrl: null },
+      { workId: 'work:at-wien-bo', editionId: null, role: 'binding', qualifier: 'uncurated', title: 'Bauordnung für Wien', designation: 'BO für Wien', editionLabel: null, applicability: null, sourceUrl: null },
+      { workId: 'work:oib-rl-2', editionId: 'edition:oib-rl-2-2023', role: 'information', qualifier: null, title: 'Brandschutz', designation: 'OIB-RL 2', editionLabel: '2023', applicability: null, sourceUrl: null },
     ],
     factLabels: {},
     referenceDate: { date: '2026-12-08', basis: 'today' },
@@ -190,7 +192,22 @@ export const PROFILE_NOT_ENTITLED: IntakeView = { ...PROFILE_REVIEW, applicableL
 
 export const PROFILE_READONLY: IntakeView = { ...PROFILE_REVIEW, canDecide: false, canComplete: false }
 
+export const PROFILE_LAW_NAMES: IntakeView = {
+  ...PROFILE_REVIEW,
+  applicableLaw: {
+    ...LAW_VIENNA,
+    uses: [
+      ...LAW_VIENNA.uses.slice(0, 2),
+      { workId: 'work:oib-begriffsbestimmungen', editionId: 'edition:oib-begriffsbestimmungen-2025', role: 'binding', qualifier: null, title: 'Begriffsbestimmungen', designation: null, editionLabel: 'Ausgabe September 2025', applicability: null, sourceUrl: OIB_PAGE },
+      { workId: 'work:oib-zitierte-normen', editionId: 'edition:oib-zitierte-normen-2025', role: 'guidance', qualifier: null, title: 'Zitierte Normen und sonstige technische Regelwerke', designation: null, editionLabel: 'Ausgabe September 2025', applicability: null, sourceUrl: OIB_PAGE },
+      { workId: 'work:eu-cpr', editionId: 'edition:eu-cpr-305-2011', role: 'binding', qualifier: null, title: 'Bauproduktenverordnung', designation: 'Verordnung (EU) Nr. 305/2011', editionLabel: 'Verordnung (EU) Nr. 305/2011', applicability: null, sourceUrl: null },
+      { workId: 'work:eu-epbd', editionId: 'edition:eu-epbd-2024', role: 'binding', qualifier: null, title: 'Richtlinie über die Gesamtenergieeffizienz von Gebäuden', designation: 'Richtlinie (EU) 2024/1275', editionLabel: 'Richtlinie (EU) 2024/1275', applicability: null, sourceUrl: null },
+    ],
+  },
+}
+
 export const PROFILE_STEP_FIXTURES = {
+  lawNames: PROFILE_LAW_NAMES,
   review: PROFILE_REVIEW,
   confirmed: PROFILE_CONFIRMED,
   highRise: PROFILE_HIGH_RISE,

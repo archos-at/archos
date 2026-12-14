@@ -42,7 +42,7 @@ const ask = (body: unknown, token: string = TOKEN, id: string = CONVERSATION_ID)
   POST(
     new Request(`https://example.test/api/internal/conversations/${id}/restricted-use`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-grid-internal-token': token },
+      headers: { 'content-type': 'application/json', 'x-internal-token': token },
       body: JSON.stringify(body),
     }),
     { params: Promise.resolve({ id }) }

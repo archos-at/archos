@@ -11,6 +11,7 @@ const initialState: DocumentsState = {
   loadedSessionId: null,
   recentlyDeletedIds: new Set<string>(),
   error: null,
+  errorToasts: true,
   nameStopped: null,
 }
 
@@ -147,12 +148,12 @@ export const useDocumentsStore = create<DocumentsStore>()(
         set({ isLoadingFiles: loading }, false, 'setLoadingFiles')
       },
 
-      setError: (error) => {
-        set({ error }, false, 'setError')
+      setError: (error, options) => {
+        set({ error, errorToasts: options?.toast ?? true }, false, 'setError')
       },
 
       clearError: () => {
-        set({ error: null, nameStopped: null }, false, 'clearError')
+        set({ error: null, errorToasts: true, nameStopped: null }, false, 'clearError')
       },
 
       setNameStopped: (nameStopped) => {

@@ -8,6 +8,13 @@ tasks:
       - bun install --frozen-lockfile
       - task: release:artifacts
 
+  workspace:e2e:
+    desc: 'Browser tests of the UI in real Chromium (apps/workspace/e2e, playwright-core): each bundles the real component into a page it serves itself'
+    dir: '{{.UI}}/e2e'
+    cmds:
+      - ../node_modules/.bin/playwright-core install chromium
+      - bun test
+
   workspace:build:jobs:
     desc: Bundle the bff-jobs slice entry into dist-jobs/slice.mjs, what `BFF_JOBS_MODE=inprocess` imports
     dir: '{{.UI}}'

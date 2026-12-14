@@ -26,7 +26,7 @@ from agent.skills.legacy_names import LEGACY_SKILL_NAMES
 WORKSPACE = Path(__file__).resolve().parent.parent / "apps" / "workspace"
 OUT_PATH = WORKSPACE / "shared" / "vocabularies.generated.ts"
 LEGACY_BRAND_OUT_PATH = WORKSPACE / "bff" / "skills" / "legacy-brand-names.generated.ts"
-LEGACY_BRAND_RELEASE = "2026-W50"
+LEGACY_BRAND_RELEASE = "2027-W02"
 
 DOC_CLASS_VOCABULARY = "`packages/agent/src/agent/knowledge/doc_class_vocabulary.py`"
 LEGACY_BRAND_NAMES = "`packages/agent/src/agent/skills/legacy_brand_names.py`"

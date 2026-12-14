@@ -64,13 +64,13 @@ def add_generate_summary_routes(router: APIRouter) -> None:
     )
     async def generate_summary(
         request: GenerateSummaryRequest,
-        x_grid_organization_id: str | None = Header(default=None),
+        x_organization_id: str | None = Header(default=None),
     ) -> GenerateSummaryResponse:
         profile_text = request.profile_text.strip()
         if not profile_text:
             return GenerateSummaryResponse(summary="")
 
-        cred = await asyncio.to_thread(_llm_settings, x_grid_organization_id)
+        cred = await asyncio.to_thread(_llm_settings, x_organization_id)
         if not cred.api_key:
             return GenerateSummaryResponse(summary="", error="llm_not_configured")
 

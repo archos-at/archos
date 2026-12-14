@@ -300,7 +300,7 @@ same text can both be live.
 ### 3.3 Serve — how it reaches the agent (two channels)
 - **Always-on "core memory" digest**: pinned items plus the ones recalled for
   the turn's question, compacted to a small budget. This is the layer where the agent always knows the essentials. It was designed as a handshake header,
-  `x-grid-project-memory`, and ADR-0077 moved it: a signed-in chat turn calls
+  `x-project-memory`, and ADR-0077 moved it: a signed-in chat turn calls
   `POST /api/internal/turn-context` at turn setup and reads the digest from
   `projectMemory` in the response
   (`packages/agent/src/agent/turn/context_client.py`). A turn whose signed
@@ -400,7 +400,7 @@ Enablement (two gates):
 - **Runtime** — each turn is gated by `isMemoryReflectionEnabled`
   (`apps/workspace/bff/workos/feature-flags.ts`), evaluated by the BFF at the
   WS upgrade and forwarded to the backend as the
-  `x-grid-feature-memory-reflection` header (fail-closed: absent header → off).
+  `x-feature-memory-reflection` header (fail-closed: absent header → off).
   The per-org `memory-reflection` **WorkOS feature flag** is the source of
   truth, with no env fallback. It is a rollout flag, so a deployment where
   nobody signs in (`REQUIRE_AUTH` not `true`) runs reflection for every turn.
@@ -722,7 +722,7 @@ differs.
 - **Tool schema**: `remember(kind: enum, content: string, confidence: enum) -> {id}`.
 - **BFF**: `GET/POST/PATCH/DELETE /api/projects/[id]/memory` (auth + `requireProjectAccess`).
 - **Backend**: `POST /v1/projects/{id}/memory` (consolidate + persist + enqueue embed);
-  `project_context.py` reads `x-grid-project-memory` and merges into the injected context.
+  `project_context.py` reads `x-project-memory` and merges into the injected context.
 - **Serve**: extend `/api/websocket-scope` + `server.js` to emit the digest header and
   add `mem_<project>` to the collection scope.
 

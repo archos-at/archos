@@ -644,12 +644,12 @@ class TestWorkerHeaderInjection:
         from agent_host.jobs.runner import _inject_worker_headers
 
         state = self._context_state()
-        _inject_worker_headers(state, {"x-grid-project-id": "proj-1"})
-        _inject_worker_headers(state, {"x-grid-organization-id": "org-1"})
+        _inject_worker_headers(state, {"x-project-id": "proj-1"})
+        _inject_worker_headers(state, {"x-organization-id": "org-1"})
         headers = state.metadata.get().headers
         assert headers["x-existing"] == "1"
-        assert headers["x-grid-project-id"] == "proj-1"
-        assert headers["x-grid-organization-id"] == "org-1"
+        assert headers["x-project-id"] == "proj-1"
+        assert headers["x-organization-id"] == "org-1"
 
 
 class _LiveAttrs:

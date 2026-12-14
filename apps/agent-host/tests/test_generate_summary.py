@@ -55,7 +55,7 @@ async def test_the_request_follows_the_organizations_zdr_setting(app, monkeypatc
             patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None),
         ):
             await client.post(
-                "/v1/generate-summary", json={"profile_text": "Büro."}, headers={"x-grid-organization-id": "org_1"}
+                "/v1/generate-summary", json={"profile_text": "Büro."}, headers={"x-organization-id": "org_1"}
             )
 
     sent = mock_post.call_args.kwargs["json"]
@@ -203,7 +203,7 @@ async def test_generate_summary_uses_byok_credential_when_org_header_present(app
                 response = await client.post(
                     "/v1/generate-summary",
                     json={"profile_text": "Project type: office renovation."},
-                    headers={"x-grid-organization-id": "org-1"},
+                    headers={"x-organization-id": "org-1"},
                 )
 
     assert response.status_code == 200
@@ -230,7 +230,7 @@ async def test_generate_summary_env_fallback_when_byok_absent(app, monkeypatch):
                 response = await client.post(
                     "/v1/generate-summary",
                     json={"profile_text": "Project type: office renovation."},
-                    headers={"x-grid-organization-id": "org-1"},
+                    headers={"x-organization-id": "org-1"},
                 )
 
     assert response.status_code == 200
