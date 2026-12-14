@@ -2452,6 +2452,10 @@
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
   },
   {
+    "en": "Charts and other views in an answer now switch to the new theme at once when you change between light and dark; axis labels no longer keep the old colour until you reload the page.",
+    "de": "Diagramme und andere Ansichten in einer Antwort wechseln jetzt sofort zum neuen Design, wenn Sie zwischen hellem und dunklem Modus wechseln; Achsenbeschriftungen behalten ihre alte Farbe nicht mehr bis zum Neuladen der Seite."
+  },
+  {
     "en": "Chat answers are written more plainly, with the result first, then what it rests on, then what is still open. Answers about the building model, calculations, drafts and proposed changes now follow the same rules for evidence as answers about building law.",
     "de": "Chat-Antworten sind einfacher formuliert: zuerst das Ergebnis, dann dessen Grundlage und schließlich offene Punkte. Antworten zum Gebäudemodell, zu Berechnungen, Entwürfen und Änderungsvorschlägen folgen nun denselben Regeln zur Beleglage wie Antworten zum Baurecht."
   },
@@ -6216,6 +6220,10 @@
     "de": "Die Liste der anwendbaren OIB-Richtlinien richtet sich jetzt nach dem im Projektsetup eingetragenen Fluchtniveau, der Gebäudeklasse, den Nutzungen und den unterirdischen Geschossen, statt pauschal alle sechs aufzulisten."
   },
   {
+    "en": "The list of applicable law in a project's setup names every law by its title or designation, never by an internal code, and no longer repeats a name like \"Verordnung (EU) Nr. 305/2011\" twice. Long names wrap instead of running out of the card.",
+    "de": "Die Liste der anwendbaren Rechtsvorschriften in den Projekteinstellungen nennt jede Rechtsvorschrift mit ihrem Titel oder ihrer Bezeichnung, nie mit einem internen Code, und führt Namen wie „Verordnung (EU) Nr. 305/2011“ nicht mehr doppelt an. Lange Namen werden umgebrochen, statt über den Kartenrand hinauszulaufen."
+  },
+  {
     "en": "The list of names a folder upload asks about shows every file with its whole path, wraps long names instead of cutting them, and „Kopieren“ copies all the paths at once.",
     "de": "Die Liste der Namen, nach denen ein Ordner-Upload fragt, zeigt jede Datei mit ihrem ganzen Pfad, bricht lange Namen um, statt sie abzuschneiden, und „Kopieren“ kopiert alle Pfade auf einmal."
   },
@@ -7566,6 +7574,10 @@
   {
     "en": "When you upload a norm to a project, the norm dialog opens in Dateien with its kind, designation and edition and asks where it belongs: the Büroablage, a suggestion for it, only this project, or later.",
     "de": "Wenn Sie eine Norm in ein Projekt hochladen, öffnet sich in Dateien der Normdialog mit Art, Bezeichnung und Ausgabe und fragt, wohin sie gehört: in die Büroablage, als Vorschlag für die Büroablage, nur in dieses Projekt oder später."
+  },
+  {
+    "en": "When you upload an empty file to a project's documents, the problem is now said once, in the \"Upload problem\" banner above the file list, and no longer a second time in a pop-up.",
+    "de": "Wenn Sie eine leere Datei zu den Dokumenten eines Projekts hochladen, wird das Problem jetzt nur einmal angezeigt: im Banner „Upload problem“ über der Dateiliste und nicht mehr zusätzlich in einem Pop-up."
   },
   {
     "en": "When you write @Piloti in an Anmerkung's thread or answer a question Piloti asked there, Piloti answers in that thread even when nobody has the chat open. You can also hand an open Anmerkung to Piloti („An Piloti delegieren“): it stays assigned to its person, and Piloti works it for you and hands it back with its reply.",
