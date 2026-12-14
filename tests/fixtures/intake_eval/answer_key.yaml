@@ -26,6 +26,7 @@ values:
   district_heating_status: {value: available, source: "Baubeschreibung S. 2 „Fernwärme … ist in der Hubergasse verfügbar“"}
   build_to_plot_boundary: {value: true, source: "Baubeschreibung S. 1–2: angebaut, Feuermauern in der Aufstockung fortgeführt"}
   funding: {accept: [[none]], source: "Baubeschreibung S. 3 „eine Wohnbauförderung wird nicht in Anspruch genommen“"}
+  decided_on@p1: {value: "2026-04-28", source: "Bescheid MA 37 S. 1 „Wien, 28. April 2026“"}
   building_type@bldg1: {value: building, source: "Baubeschreibung"}
   construction_status@bldg1: {value: existing, source: "Baubeschreibung S. 1 „Der Bestand bleibt erhalten“"}
   existing_year_built@bldg1: {value: 1902, source: "Baubeschreibung S. 1, Energieausweis S. 1"}
@@ -52,6 +53,8 @@ values:
 open:
   escape_level_m@bldg1: "No document states it. EP-02 gives Koten only; a Fluchtniveau worked out from them is not stated."
   existing_escape_level_m@bldg1: "The Bestandsplan's Hauptgesimshöhe is not a Fluchtniveau."
+  filed_on@p1: "No document gives the day of filing; 14.11.2025 and 03.02.2026 are the dates of the Einreichpläne' Index A and B."
+  works_started_on@p1: "No document says whether the works began; the Bescheid only requires the start to be announced three days ahead."
   project_phase: "Implied at most: a Bescheid exists and the drawings are Einreichpläne; nothing says the current phase."
   heat_supply@bldg1: "Baubeschreibung S. 2: Fernwärme or Wärmepumpe „wird derzeit geprüft und ist noch nicht entschieden“."
   max_building_height: "The Bebauungsbestimmungen name Bauklasse III, not a height."

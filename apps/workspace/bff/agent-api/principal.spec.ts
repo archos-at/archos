@@ -291,7 +291,7 @@ describe('The in-product agent (internal token and envelope)', () => {
   }
 
   const inProduct = (headers: Record<string, string>) =>
-    new Request(RESOURCE, { method: 'POST', headers: { 'x-grid-internal-token': SECRET, ...headers } })
+    new Request(RESOURCE, { method: 'POST', headers: { 'x-internal-token': SECRET, ...headers } })
 
   it('resolves a verified envelope to the in-product agent, with its conversation and project', async () => {
     const result = await resolvePrincipal(inProduct(envelope()), { jwks })
@@ -342,7 +342,7 @@ describe('The in-product agent (internal token and envelope)', () => {
   it('refuses a wrong service token', async () => {
     const request = new Request(RESOURCE, {
       method: 'POST',
-      headers: { 'x-grid-internal-token': 'nope', ...envelope() },
+      headers: { 'x-internal-token': 'nope', ...envelope() },
     })
     const { response } = challengeOf(await resolvePrincipal(request, { jwks }))
     expect(response.status).toBe(403)

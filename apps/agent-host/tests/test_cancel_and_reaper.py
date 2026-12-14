@@ -339,7 +339,7 @@ class TestKillActiveRoute:
     async def test_every_live_job_is_interrupted_stopped_and_reported(self, kill_app, db_url):
 
         with TestClient(kill_app.app) as client:
-            response = client.post("/v1/internal/jobs/kill-active", headers={"x-grid-internal-token": "secret"})
+            response = client.post("/v1/internal/jobs/kill-active", headers={"x-internal-token": "secret"})
 
         assert response.status_code == 200
         body = response.json()
@@ -360,7 +360,7 @@ class TestKillActiveRoute:
         monkeypatch.setattr(job_kill, "_find_active_job_ids", lambda *args, **kwargs: ["job-done"])
 
         with TestClient(kill_app.app) as client:
-            response = client.post("/v1/internal/jobs/kill-active", headers={"x-grid-internal-token": "secret"})
+            response = client.post("/v1/internal/jobs/kill-active", headers={"x-internal-token": "secret"})
 
         assert response.json()["already_finished"] == 1
         assert response.json()["killed"] == []

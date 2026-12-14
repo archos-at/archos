@@ -220,7 +220,7 @@ The agent's writes through the MCP server are never applied: `proposeOperation`
 (`lib/agent-api/operation-proposals.ts`) files this kind through `createProposal`,
 the service the internal route uses, in the turn's project and conversation, in
 the person's tenant scope (the MCP route opens none), with the turn's answer
-(`x-grid-answer-message-id`) as its origin message. It is refused (422) when the
+(`x-answer-message-id`) as its origin message. It is refused (422) when the
 operation only reads or is unknown, when the input does not fit the operation's
 schemas, or when the input is longer than `MAX_PROPOSED_INPUT_CHARS` (20,000
 characters of JSON: the card shows all of it). It is refused (403) for a
@@ -436,7 +436,7 @@ privacy predicate narrows the list: its readers are the conversation's readers,
 who saw every one of these proposals as a card.
 
 The agent reads what people decided about its proposals in the `PROPOSAL_DECISIONS
-v1` block on the memory channel (`x-grid-project-memory`; the prompt explains
+v1` block on the memory channel (`x-project-memory`; the prompt explains
 the block once, next to `PROJECT_MEMORY`). It has two sources, and a proposal is
 stated once:
 

@@ -280,7 +280,7 @@ folder-card search and the visual details carry the office condition too
 (`vector_store.office_read`). The plain `agent_host` routes that reach them
 (visual details, revision pages, project experience) read inside
 `reading_as(internal_office(request))`: the signed envelope's organization, or
-with the internal token the `x-grid-organization-id` the BFF sends. The summary
+with the internal token the `x-organization-id` the BFF sends. The summary
 reconciliation, the platform's own sweep over every office's collections, reads
 under `reading_for_maintenance` and names none. Writes, deletes, facets and the
 ingest's file listing still use `scope_filter` alone, and the BM25 IDF corpus is

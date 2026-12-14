@@ -54,6 +54,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Bauproduktenverordnung",
           "designation": "Verordnung (EU) Nr. 305/2011",
           "editionLabel": "Verordnung (EU) Nr. 305/2011",
           "issuer": "Europäisches Parlament und Rat",
@@ -79,6 +80,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Burgenländische Bauverordnung 2008",
           "designation": "Bgld. BauVO 2008",
           "editionLabel": null,
           "issuer": "Landesregierung Burgenland",
@@ -104,6 +106,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Burgenländisches Baugesetz 1997",
           "designation": "Bgld. BauG",
           "editionLabel": null,
           "issuer": "Land Burgenland",
@@ -148,6 +151,7 @@
           "corpusFiles": [
             "oib-rl-2-brandschutz-2019.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -183,6 +187,7 @@
           "corpusFiles": [
             "oib-rl-2.1-brandschutz-bei-betriebsbauten-2019.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -218,6 +223,7 @@
           "corpusFiles": [
             "oib-rl-2.2-brandschutz-bei-garagen-ueberdachten-stellplaetzen-und-parkdecks-2019.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -253,6 +259,7 @@
           "corpusFiles": [
             "oib-rl-2.3-brandschutz-bei-gebaeuden-mit-einem-fluchtniveau-von-mehr-als-22-m-2019.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -288,6 +295,7 @@
           "corpusFiles": [
             "oib-rl_6_september_2025.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe September 2025",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -323,6 +331,7 @@
           "corpusFiles": [
             "oib-rl-3-hygiene-gesundheit-und-umweltschutz-2019.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -358,6 +367,7 @@
           "corpusFiles": [
             "richtlinie_1_12.04.19_0.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -393,6 +403,7 @@
           "corpusFiles": [
             "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -428,6 +439,7 @@
           "corpusFiles": [
             "oib-rl-5-schallschutz-2019.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -458,6 +470,7 @@
           "corpusFiles": [
             "oib-rl_2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -488,6 +501,7 @@
           "corpusFiles": [
             "oib-rl_2.1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -518,6 +532,7 @@
           "corpusFiles": [
             "oib-richtlinie_2.2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -548,6 +563,7 @@
           "corpusFiles": [
             "oib-rl_2.3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -578,6 +594,7 @@
           "corpusFiles": [
             "oib-rl_3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -608,6 +625,7 @@
           "corpusFiles": [
             "oib-rl_1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -638,6 +656,7 @@
           "corpusFiles": [
             "oib-rl_4_ausgabe_mai_2023.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -668,6 +687,7 @@
           "corpusFiles": [
             "oib-rl_5_ausgabe_mai_2023.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -698,6 +718,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2015.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe März 2015",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -728,6 +749,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2019.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -758,6 +780,7 @@
           "corpusFiles": [
             "oib-rl_6_ausgabe_mai_2023.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -786,6 +809,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Richtlinie über die Gesamtenergieeffizienz von Gebäuden",
           "designation": "Richtlinie (EU) 2024/1275",
           "editionLabel": "Richtlinie (EU) 2024/1275",
           "issuer": "Europäisches Parlament und Rat",
@@ -861,6 +885,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Bauproduktenverordnung",
           "designation": "Verordnung (EU) Nr. 305/2011",
           "editionLabel": "Verordnung (EU) Nr. 305/2011",
           "issuer": "Europäisches Parlament und Rat",
@@ -886,6 +911,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Kärntner Bauordnung 1996",
           "designation": "K-BO 1996",
           "editionLabel": null,
           "issuer": "Land Kärnten",
@@ -920,6 +946,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Kärntner Bautechnikverordnung",
           "designation": "K-BTV",
           "editionLabel": null,
           "issuer": "Landesregierung Kärnten",
@@ -955,6 +982,7 @@
           "corpusFiles": [
             "oib-rl_2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -990,6 +1018,7 @@
           "corpusFiles": [
             "oib-rl_2.1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1025,6 +1054,7 @@
           "corpusFiles": [
             "oib-richtlinie_2.2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1060,6 +1090,7 @@
           "corpusFiles": [
             "oib-rl_2.3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1095,6 +1126,7 @@
           "corpusFiles": [
             "oib-rl_6_ausgabe_mai_2023.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1130,6 +1162,7 @@
           "corpusFiles": [
             "oib-rl_3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1165,6 +1198,7 @@
           "corpusFiles": [
             "oib-rl_1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1200,6 +1234,7 @@
           "corpusFiles": [
             "oib-rl_4_ausgabe_mai_2023.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1235,6 +1270,7 @@
           "corpusFiles": [
             "oib-rl_5_ausgabe_mai_2023.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1265,6 +1301,7 @@
           "corpusFiles": [
             "oib-rl_6_september_2025.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe September 2025",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1295,6 +1332,7 @@
           "corpusFiles": [
             "oib-rl-2-brandschutz-2019.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1325,6 +1363,7 @@
           "corpusFiles": [
             "oib-rl-2.1-brandschutz-bei-betriebsbauten-2019.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1355,6 +1394,7 @@
           "corpusFiles": [
             "oib-rl-2.2-brandschutz-bei-garagen-ueberdachten-stellplaetzen-und-parkdecks-2019.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1385,6 +1425,7 @@
           "corpusFiles": [
             "oib-rl-2.3-brandschutz-bei-gebaeuden-mit-einem-fluchtniveau-von-mehr-als-22-m-2019.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1415,6 +1456,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2015.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe März 2015",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1445,6 +1487,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2019.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1475,6 +1518,7 @@
           "corpusFiles": [
             "oib-rl-3-hygiene-gesundheit-und-umweltschutz-2019.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1505,6 +1549,7 @@
           "corpusFiles": [
             "richtlinie_1_12.04.19_0.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1535,6 +1580,7 @@
           "corpusFiles": [
             "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1563,6 +1609,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Richtlinie über die Gesamtenergieeffizienz von Gebäuden",
           "designation": "Richtlinie (EU) 2024/1275",
           "editionLabel": "Richtlinie (EU) 2024/1275",
           "issuer": "Europäisches Parlament und Rat",
@@ -1593,6 +1640,7 @@
           "corpusFiles": [
             "oib-rl-5-schallschutz-2019.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1668,6 +1716,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Bauproduktenverordnung",
           "designation": "Verordnung (EU) Nr. 305/2011",
           "editionLabel": "Verordnung (EU) Nr. 305/2011",
           "issuer": "Europäisches Parlament und Rat",
@@ -1693,6 +1742,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "NÖ Bauordnung 2014",
           "designation": "NÖ BO 2014",
           "editionLabel": null,
           "issuer": "Land Niederösterreich",
@@ -1727,6 +1777,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "NÖ Bautechnikverordnung 2014",
           "designation": "NÖ BTV 2014",
           "editionLabel": null,
           "issuer": "Landesregierung Niederösterreich",
@@ -1762,6 +1813,7 @@
           "corpusFiles": [
             "oib-rl_2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1797,6 +1849,7 @@
           "corpusFiles": [
             "oib-rl_2.1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1832,6 +1885,7 @@
           "corpusFiles": [
             "oib-richtlinie_2.2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1867,6 +1921,7 @@
           "corpusFiles": [
             "oib-rl_2.3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1902,6 +1957,7 @@
           "corpusFiles": [
             "oib-rl_6_ausgabe_mai_2023.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1937,6 +1993,7 @@
           "corpusFiles": [
             "oib-rl_3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -1972,6 +2029,7 @@
           "corpusFiles": [
             "oib-rl_1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2007,6 +2065,7 @@
           "corpusFiles": [
             "oib-rl_4_ausgabe_mai_2023.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2042,6 +2101,7 @@
           "corpusFiles": [
             "oib-rl_5_ausgabe_mai_2023.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2072,6 +2132,7 @@
           "corpusFiles": [
             "oib-rl_6_september_2025.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe September 2025",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2102,6 +2163,7 @@
           "corpusFiles": [
             "oib-rl-2-brandschutz-2019.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2132,6 +2194,7 @@
           "corpusFiles": [
             "oib-rl-2.1-brandschutz-bei-betriebsbauten-2019.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2162,6 +2225,7 @@
           "corpusFiles": [
             "oib-rl-2.2-brandschutz-bei-garagen-ueberdachten-stellplaetzen-und-parkdecks-2019.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2192,6 +2256,7 @@
           "corpusFiles": [
             "oib-rl-2.3-brandschutz-bei-gebaeuden-mit-einem-fluchtniveau-von-mehr-als-22-m-2019.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2222,6 +2287,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2015.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe März 2015",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2252,6 +2318,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2019.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2282,6 +2349,7 @@
           "corpusFiles": [
             "oib-rl-3-hygiene-gesundheit-und-umweltschutz-2019.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2312,6 +2380,7 @@
           "corpusFiles": [
             "richtlinie_1_12.04.19_0.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2342,6 +2411,7 @@
           "corpusFiles": [
             "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2370,6 +2440,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Richtlinie über die Gesamtenergieeffizienz von Gebäuden",
           "designation": "Richtlinie (EU) 2024/1275",
           "editionLabel": "Richtlinie (EU) 2024/1275",
           "issuer": "Europäisches Parlament und Rat",
@@ -2400,6 +2471,7 @@
           "corpusFiles": [
             "oib-rl-5-schallschutz-2019.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2475,6 +2547,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Bauproduktenverordnung",
           "designation": "Verordnung (EU) Nr. 305/2011",
           "editionLabel": "Verordnung (EU) Nr. 305/2011",
           "issuer": "Europäisches Parlament und Rat",
@@ -2500,6 +2573,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Oö. Bauordnung 1994",
           "designation": "Oö. BauO 1994",
           "editionLabel": null,
           "issuer": "Land Oberösterreich",
@@ -2534,6 +2608,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Oö. Bautechnikverordnung",
           "designation": "Oö. BauTV",
           "editionLabel": null,
           "issuer": "Landesregierung Oberösterreich",
@@ -2569,6 +2644,7 @@
           "corpusFiles": [
             "oib-rl_2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2604,6 +2680,7 @@
           "corpusFiles": [
             "oib-rl_2.1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2639,6 +2716,7 @@
           "corpusFiles": [
             "oib-richtlinie_2.2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2674,6 +2752,7 @@
           "corpusFiles": [
             "oib-rl_2.3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2709,6 +2788,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2019.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2744,6 +2824,7 @@
           "corpusFiles": [
             "oib-rl_3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2779,6 +2860,7 @@
           "corpusFiles": [
             "oib-rl_1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2814,6 +2896,7 @@
           "corpusFiles": [
             "oib-rl_4_ausgabe_mai_2023.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2849,6 +2932,7 @@
           "corpusFiles": [
             "oib-rl_5_ausgabe_mai_2023.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2879,6 +2963,7 @@
           "corpusFiles": [
             "oib-rl_6_september_2025.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe September 2025",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2909,6 +2994,7 @@
           "corpusFiles": [
             "oib-rl-2-brandschutz-2019.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2939,6 +3025,7 @@
           "corpusFiles": [
             "oib-rl-2.1-brandschutz-bei-betriebsbauten-2019.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2969,6 +3056,7 @@
           "corpusFiles": [
             "oib-rl-2.2-brandschutz-bei-garagen-ueberdachten-stellplaetzen-und-parkdecks-2019.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -2999,6 +3087,7 @@
           "corpusFiles": [
             "oib-rl-2.3-brandschutz-bei-gebaeuden-mit-einem-fluchtniveau-von-mehr-als-22-m-2019.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3029,6 +3118,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2015.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe März 2015",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3059,6 +3149,7 @@
           "corpusFiles": [
             "oib-rl_6_ausgabe_mai_2023.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3089,6 +3180,7 @@
           "corpusFiles": [
             "oib-rl-3-hygiene-gesundheit-und-umweltschutz-2019.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3119,6 +3211,7 @@
           "corpusFiles": [
             "richtlinie_1_12.04.19_0.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3149,6 +3242,7 @@
           "corpusFiles": [
             "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3177,6 +3271,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Richtlinie über die Gesamtenergieeffizienz von Gebäuden",
           "designation": "Richtlinie (EU) 2024/1275",
           "editionLabel": "Richtlinie (EU) 2024/1275",
           "issuer": "Europäisches Parlament und Rat",
@@ -3207,6 +3302,7 @@
           "corpusFiles": [
             "oib-rl-5-schallschutz-2019.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3282,6 +3378,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Bauproduktenverordnung",
           "designation": "Verordnung (EU) Nr. 305/2011",
           "editionLabel": "Verordnung (EU) Nr. 305/2011",
           "issuer": "Europäisches Parlament und Rat",
@@ -3307,6 +3404,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Bautechnikverordnung (Salzburg)",
           "designation": "Sbg. BTV",
           "editionLabel": null,
           "issuer": "Landesregierung Salzburg",
@@ -3332,6 +3430,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Salzburger Bautechnikgesetz 2015",
           "designation": "Sbg. BTG 2015",
           "editionLabel": null,
           "issuer": "Land Salzburg",
@@ -3376,6 +3475,7 @@
           "corpusFiles": [
             "oib-rl_2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3411,6 +3511,7 @@
           "corpusFiles": [
             "oib-rl_2.1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3446,6 +3547,7 @@
           "corpusFiles": [
             "oib-richtlinie_2.2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3481,6 +3583,7 @@
           "corpusFiles": [
             "oib-rl_2.3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3516,6 +3619,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2015.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe März 2015",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3551,6 +3655,7 @@
           "corpusFiles": [
             "oib-rl_3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3586,6 +3691,7 @@
           "corpusFiles": [
             "oib-rl_1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3621,6 +3727,7 @@
           "corpusFiles": [
             "oib-rl_4_ausgabe_mai_2023.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3656,6 +3763,7 @@
           "corpusFiles": [
             "oib-rl_5_ausgabe_mai_2023.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3686,6 +3794,7 @@
           "corpusFiles": [
             "oib-rl_6_september_2025.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe September 2025",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3716,6 +3825,7 @@
           "corpusFiles": [
             "oib-rl-2-brandschutz-2019.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3746,6 +3856,7 @@
           "corpusFiles": [
             "oib-rl-2.1-brandschutz-bei-betriebsbauten-2019.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3776,6 +3887,7 @@
           "corpusFiles": [
             "oib-rl-2.2-brandschutz-bei-garagen-ueberdachten-stellplaetzen-und-parkdecks-2019.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3806,6 +3918,7 @@
           "corpusFiles": [
             "oib-rl-2.3-brandschutz-bei-gebaeuden-mit-einem-fluchtniveau-von-mehr-als-22-m-2019.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3836,6 +3949,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2019.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3866,6 +3980,7 @@
           "corpusFiles": [
             "oib-rl_6_ausgabe_mai_2023.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3896,6 +4011,7 @@
           "corpusFiles": [
             "oib-rl-3-hygiene-gesundheit-und-umweltschutz-2019.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3926,6 +4042,7 @@
           "corpusFiles": [
             "richtlinie_1_12.04.19_0.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3956,6 +4073,7 @@
           "corpusFiles": [
             "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -3984,6 +4102,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Richtlinie über die Gesamtenergieeffizienz von Gebäuden",
           "designation": "Richtlinie (EU) 2024/1275",
           "editionLabel": "Richtlinie (EU) 2024/1275",
           "issuer": "Europäisches Parlament und Rat",
@@ -4014,6 +4133,7 @@
           "corpusFiles": [
             "oib-rl-5-schallschutz-2019.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4089,6 +4209,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Bauproduktenverordnung",
           "designation": "Verordnung (EU) Nr. 305/2011",
           "editionLabel": "Verordnung (EU) Nr. 305/2011",
           "issuer": "Europäisches Parlament und Rat",
@@ -4114,6 +4235,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Steiermärkische Bautechnikverordnung",
           "designation": "StBTV",
           "editionLabel": null,
           "issuer": "Landesregierung Steiermark",
@@ -4139,6 +4261,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Steiermärkisches Baugesetz",
           "designation": "Stmk. BauG",
           "editionLabel": null,
           "issuer": "Land Steiermark",
@@ -4183,6 +4306,7 @@
           "corpusFiles": [
             "oib-rl-2-brandschutz-2019.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4218,6 +4342,7 @@
           "corpusFiles": [
             "oib-rl-2.1-brandschutz-bei-betriebsbauten-2019.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4253,6 +4378,7 @@
           "corpusFiles": [
             "oib-rl-2.2-brandschutz-bei-garagen-ueberdachten-stellplaetzen-und-parkdecks-2019.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4288,6 +4414,7 @@
           "corpusFiles": [
             "oib-rl-2.3-brandschutz-bei-gebaeuden-mit-einem-fluchtniveau-von-mehr-als-22-m-2019.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4323,6 +4450,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2019.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4358,6 +4486,7 @@
           "corpusFiles": [
             "oib-rl-3-hygiene-gesundheit-und-umweltschutz-2019.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4393,6 +4522,7 @@
           "corpusFiles": [
             "richtlinie_1_12.04.19_0.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4428,6 +4558,7 @@
           "corpusFiles": [
             "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4463,6 +4594,7 @@
           "corpusFiles": [
             "oib-rl-5-schallschutz-2019.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4493,6 +4625,7 @@
           "corpusFiles": [
             "oib-rl_2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4523,6 +4656,7 @@
           "corpusFiles": [
             "oib-rl_2.1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4553,6 +4687,7 @@
           "corpusFiles": [
             "oib-richtlinie_2.2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4583,6 +4718,7 @@
           "corpusFiles": [
             "oib-rl_2.3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4613,6 +4749,7 @@
           "corpusFiles": [
             "oib-rl_6_september_2025.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe September 2025",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4643,6 +4780,7 @@
           "corpusFiles": [
             "oib-rl_3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4673,6 +4811,7 @@
           "corpusFiles": [
             "oib-rl_1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4703,6 +4842,7 @@
           "corpusFiles": [
             "oib-rl_4_ausgabe_mai_2023.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4733,6 +4873,7 @@
           "corpusFiles": [
             "oib-rl_5_ausgabe_mai_2023.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4763,6 +4904,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2015.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe März 2015",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4793,6 +4935,7 @@
           "corpusFiles": [
             "oib-rl_6_ausgabe_mai_2023.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -4821,6 +4964,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Richtlinie über die Gesamtenergieeffizienz von Gebäuden",
           "designation": "Richtlinie (EU) 2024/1275",
           "editionLabel": "Richtlinie (EU) 2024/1275",
           "issuer": "Europäisches Parlament und Rat",
@@ -4896,6 +5040,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Bauproduktenverordnung",
           "designation": "Verordnung (EU) Nr. 305/2011",
           "editionLabel": "Verordnung (EU) Nr. 305/2011",
           "issuer": "Europäisches Parlament und Rat",
@@ -4921,6 +5066,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Technische Bauvorschriften (Tirol)",
           "designation": "TBV",
           "editionLabel": null,
           "issuer": "Landesregierung Tirol",
@@ -4946,6 +5092,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Tiroler Bauordnung 2022",
           "designation": "TBO 2022",
           "editionLabel": null,
           "issuer": "Land Tirol",
@@ -4990,6 +5137,7 @@
           "corpusFiles": [
             "oib-rl_2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5025,6 +5173,7 @@
           "corpusFiles": [
             "oib-rl_2.1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5060,6 +5209,7 @@
           "corpusFiles": [
             "oib-richtlinie_2.2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5095,6 +5245,7 @@
           "corpusFiles": [
             "oib-rl_2.3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5130,6 +5281,7 @@
           "corpusFiles": [
             "oib-rl_6_september_2025.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe September 2025",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5165,6 +5317,7 @@
           "corpusFiles": [
             "oib-rl_3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5200,6 +5353,7 @@
           "corpusFiles": [
             "oib-rl_1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5235,6 +5389,7 @@
           "corpusFiles": [
             "oib-rl_4_ausgabe_mai_2023.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5270,6 +5425,7 @@
           "corpusFiles": [
             "oib-rl_5_ausgabe_mai_2023.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5300,6 +5456,7 @@
           "corpusFiles": [
             "oib-rl-2-brandschutz-2019.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5330,6 +5487,7 @@
           "corpusFiles": [
             "oib-rl-2.1-brandschutz-bei-betriebsbauten-2019.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5360,6 +5518,7 @@
           "corpusFiles": [
             "oib-rl-2.2-brandschutz-bei-garagen-ueberdachten-stellplaetzen-und-parkdecks-2019.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5390,6 +5549,7 @@
           "corpusFiles": [
             "oib-rl-2.3-brandschutz-bei-gebaeuden-mit-einem-fluchtniveau-von-mehr-als-22-m-2019.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5420,6 +5580,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2015.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe März 2015",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5450,6 +5611,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2019.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5480,6 +5642,7 @@
           "corpusFiles": [
             "oib-rl_6_ausgabe_mai_2023.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5510,6 +5673,7 @@
           "corpusFiles": [
             "oib-rl-3-hygiene-gesundheit-und-umweltschutz-2019.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5540,6 +5704,7 @@
           "corpusFiles": [
             "richtlinie_1_12.04.19_0.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5570,6 +5735,7 @@
           "corpusFiles": [
             "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5598,6 +5764,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Richtlinie über die Gesamtenergieeffizienz von Gebäuden",
           "designation": "Richtlinie (EU) 2024/1275",
           "editionLabel": "Richtlinie (EU) 2024/1275",
           "issuer": "Europäisches Parlament und Rat",
@@ -5628,6 +5795,7 @@
           "corpusFiles": [
             "oib-rl-5-schallschutz-2019.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5700,6 +5868,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Baugesetz (Vorarlberg)",
           "designation": "Vbg. BauG",
           "editionLabel": null,
           "issuer": "Land Vorarlberg",
@@ -5737,6 +5906,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Bauproduktenverordnung",
           "designation": "Verordnung (EU) Nr. 305/2011",
           "editionLabel": "Verordnung (EU) Nr. 305/2011",
           "issuer": "Europäisches Parlament und Rat",
@@ -5762,6 +5932,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Bautechnikverordnung (Vorarlberg)",
           "designation": "Vbg. BTV",
           "editionLabel": null,
           "issuer": "Landesregierung Vorarlberg",
@@ -5797,6 +5968,7 @@
           "corpusFiles": [
             "oib-rl-2-brandschutz-2019.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5832,6 +6004,7 @@
           "corpusFiles": [
             "oib-rl-2.1-brandschutz-bei-betriebsbauten-2019.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5867,6 +6040,7 @@
           "corpusFiles": [
             "oib-rl-2.2-brandschutz-bei-garagen-ueberdachten-stellplaetzen-und-parkdecks-2019.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5902,6 +6076,7 @@
           "corpusFiles": [
             "oib-rl-2.3-brandschutz-bei-gebaeuden-mit-einem-fluchtniveau-von-mehr-als-22-m-2019.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5937,6 +6112,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2019.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -5972,6 +6148,7 @@
           "corpusFiles": [
             "oib-rl-3-hygiene-gesundheit-und-umweltschutz-2019.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6007,6 +6184,7 @@
           "corpusFiles": [
             "richtlinie_1_12.04.19_0.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6042,6 +6220,7 @@
           "corpusFiles": [
             "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6077,6 +6256,7 @@
           "corpusFiles": [
             "oib-rl-5-schallschutz-2019.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6107,6 +6287,7 @@
           "corpusFiles": [
             "oib-rl_2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6137,6 +6318,7 @@
           "corpusFiles": [
             "oib-rl_2.1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6167,6 +6349,7 @@
           "corpusFiles": [
             "oib-richtlinie_2.2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6197,6 +6380,7 @@
           "corpusFiles": [
             "oib-rl_2.3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6227,6 +6411,7 @@
           "corpusFiles": [
             "oib-rl_6_september_2025.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe September 2025",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6257,6 +6442,7 @@
           "corpusFiles": [
             "oib-rl_3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6287,6 +6473,7 @@
           "corpusFiles": [
             "oib-rl_1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6317,6 +6504,7 @@
           "corpusFiles": [
             "oib-rl_4_ausgabe_mai_2023.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6347,6 +6535,7 @@
           "corpusFiles": [
             "oib-rl_5_ausgabe_mai_2023.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6377,6 +6566,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2015.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe März 2015",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6407,6 +6597,7 @@
           "corpusFiles": [
             "oib-rl_6_ausgabe_mai_2023.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6435,6 +6626,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Richtlinie über die Gesamtenergieeffizienz von Gebäuden",
           "designation": "Richtlinie (EU) 2024/1275",
           "editionLabel": "Richtlinie (EU) 2024/1275",
           "issuer": "Europäisches Parlament und Rat",
@@ -6507,6 +6699,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Bauordnung für Wien",
           "designation": "BO für Wien",
           "editionLabel": null,
           "issuer": "Land Wien",
@@ -6544,6 +6737,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Bauproduktenverordnung",
           "designation": "Verordnung (EU) Nr. 305/2011",
           "editionLabel": "Verordnung (EU) Nr. 305/2011",
           "issuer": "Europäisches Parlament und Rat",
@@ -6569,6 +6763,7 @@
           ],
           "labels": [],
           "corpusFiles": [],
+          "title": "Wiener Bautechnikverordnung",
           "designation": "WBTV",
           "editionLabel": null,
           "issuer": "Landesregierung Wien",
@@ -6604,6 +6799,7 @@
           "corpusFiles": [
             "oib-rl_2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6639,6 +6835,7 @@
           "corpusFiles": [
             "oib-rl_2.1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6674,6 +6871,7 @@
           "corpusFiles": [
             "oib-richtlinie_2.2_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6709,6 +6907,7 @@
           "corpusFiles": [
             "oib-rl_2.3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6744,6 +6943,7 @@
           "corpusFiles": [
             "oib-rl_6_september_2025.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe September 2025",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6779,6 +6979,7 @@
           "corpusFiles": [
             "oib-rl_3_ausgabe_mai_2023.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6814,6 +7015,7 @@
           "corpusFiles": [
             "oib-rl_1_ausgabe_mai_2023.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6849,6 +7051,7 @@
           "corpusFiles": [
             "oib-rl_4_ausgabe_mai_2023.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6884,6 +7087,7 @@
           "corpusFiles": [
             "oib-rl_5_ausgabe_mai_2023.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6914,6 +7118,7 @@
           "corpusFiles": [
             "oib-rl-2-brandschutz-2019.pdf"
           ],
+          "title": "Brandschutz",
           "designation": "OIB-Richtlinie 2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6944,6 +7149,7 @@
           "corpusFiles": [
             "oib-rl-2.1-brandschutz-bei-betriebsbauten-2019.pdf"
           ],
+          "title": "Brandschutz bei Betriebsbauten",
           "designation": "OIB-Richtlinie 2.1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -6974,6 +7180,7 @@
           "corpusFiles": [
             "oib-rl-2.2-brandschutz-bei-garagen-ueberdachten-stellplaetzen-und-parkdecks-2019.pdf"
           ],
+          "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks",
           "designation": "OIB-Richtlinie 2.2",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -7004,6 +7211,7 @@
           "corpusFiles": [
             "oib-rl-2.3-brandschutz-bei-gebaeuden-mit-einem-fluchtniveau-von-mehr-als-22-m-2019.pdf"
           ],
+          "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
           "designation": "OIB-Richtlinie 2.3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -7034,6 +7242,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2015.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe März 2015",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -7064,6 +7273,7 @@
           "corpusFiles": [
             "oib-rl-6-energieeinsparung-und-waermeschutz-2019.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -7094,6 +7304,7 @@
           "corpusFiles": [
             "oib-rl_6_ausgabe_mai_2023.pdf"
           ],
+          "title": "Energieeinsparung und Wärmeschutz",
           "designation": "OIB-Richtlinie 6",
           "editionLabel": "Ausgabe Mai 2023",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -7124,6 +7335,7 @@
           "corpusFiles": [
             "oib-rl-3-hygiene-gesundheit-und-umweltschutz-2019.pdf"
           ],
+          "title": "Hygiene, Gesundheit und Umweltschutz",
           "designation": "OIB-Richtlinie 3",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -7154,6 +7366,7 @@
           "corpusFiles": [
             "richtlinie_1_12.04.19_0.pdf"
           ],
+          "title": "Mechanische Festigkeit und Standsicherheit",
           "designation": "OIB-Richtlinie 1",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -7184,6 +7397,7 @@
           "corpusFiles": [
             "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf"
           ],
+          "title": "Nutzungssicherheit und Barrierefreiheit",
           "designation": "OIB-Richtlinie 4",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -7212,6 +7426,7 @@
             "unchecked_since"
           ],
           "corpusFiles": [],
+          "title": "Richtlinie über die Gesamtenergieeffizienz von Gebäuden",
           "designation": "Richtlinie (EU) 2024/1275",
           "editionLabel": "Richtlinie (EU) 2024/1275",
           "issuer": "Europäisches Parlament und Rat",
@@ -7242,6 +7457,7 @@
           "corpusFiles": [
             "oib-rl-5-schallschutz-2019.pdf"
           ],
+          "title": "Schallschutz",
           "designation": "OIB-Richtlinie 5",
           "editionLabel": "Ausgabe April 2019",
           "issuer": "Österreichisches Institut für Bautechnik",
@@ -7316,6 +7532,7 @@
             "uncurated_source"
           ],
           "corpusFiles": [],
+          "title": "Bauordnung NRW",
           "designation": "BauO NRW",
           "editionLabel": null,
           "issuer": null,
@@ -7344,6 +7561,7 @@
             "depends_on_connecting_factor"
           ],
           "corpusFiles": [],
+          "title": "Honorarordnung für Architekten und Ingenieure",
           "designation": "HOAI",
           "editionLabel": null,
           "issuer": null,

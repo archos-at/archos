@@ -174,7 +174,7 @@ tasks:
     desc: Backend core suite with the coverage gate CI enforces
     cmds:
       - >-
-        {{.PY}} -X faulthandler -m pytest tests/ packages/agent/tests/ evals/ -q {{.XDIST}}
+        {{.PY}} -X faulthandler -m pytest tests/ packages/agent/tests/ evals/ -q -rs {{.XDIST}}
         --cov=packages/agent/src/agent --cov-report=xml:coverage.xml --cov-report=term
         --cov-fail-under=65
 
@@ -187,7 +187,7 @@ tasks:
       COVERAGE_FILE: .coverage.shard{{.INDEX}}
     cmds:
       - >-
-        {{.PY}} -X faulthandler -m pytest tests/ packages/agent/tests/ evals/ -q {{.XDIST}}
+        {{.PY}} -X faulthandler -m pytest tests/ packages/agent/tests/ evals/ -q -rs {{.XDIST}}
         --splits {{.TOTAL}} --group {{.INDEX}} --splitting-algorithm least_duration
         --durations-path tests/.test_durations
         --cov=packages/agent/src/agent --cov-report=

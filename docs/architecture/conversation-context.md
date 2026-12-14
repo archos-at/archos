@@ -234,7 +234,7 @@ These rules apply to reads that shape an answer:
   `INTERNAL_API_TOKEN` is unset.
 - `project_context.from_context`, `from_headers` and
   `scoping._raw_collection_scope_from_header` stop falling back to plain
-  `x-grid-*` headers.
+  context headers.
 
 Before any of this lands, local development gets a dev token and tests get a
 signing helper. About 25 test files inject plain headers today.
@@ -380,7 +380,7 @@ What slice 1 fixes, so no builder has to guess:
    plain-header fallbacks and `begin_restricted_use`. The gate is a fact, not a
    clock: no run that started before step 2 was deployed is still active, and no
    queued `/v1/jobs/async` job holds an old envelope. This goes in step with the
-   header rename that `legacy_headers.py` already schedules. The gate is
+   header rename, whose old names are already gone. The gate is
    checked by `scripts/conversation_context_gate.py`, following
    [the runbook](../deployment/conversation-context-gate-runbook.md).
 

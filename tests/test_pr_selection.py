@@ -19,6 +19,7 @@ TESTS = {
     ),
     "tests/test_config.py": "load('configs/config_oib_openrouter.yml')",
     "packages/knowledge-layer/tests/test_schema.py": "read('schemas.json')",
+    "tests/test_gate.py": "DISK_INPUTS = ('apps/workspace/bff/project-intake/**', 'configs/packs/at.json')",
 }
 READERS = {"bff/authz/authz-coverage.spec.ts": None}
 DECLARED = {
@@ -64,6 +65,8 @@ def test_without_a_recorded_database_everything_runs(mod):
         "taskfiles/backend.yml",
         ".github/workflows/ci.yml",
         ".github/actions/setup-python-env/action.yml",
+        ".github/actions/setup-workspace/action.yml",
+        ".github/actions/setup-bun/action.yml",
         "ci/pr_selection.py",
         "scripts/rls-test-db.sh",
     ],
@@ -90,6 +93,11 @@ def test_a_non_python_input_adds_every_test_that_names_it(mod):
     mode, extra, _ = mod.decide_python(["configs/config_oib_openrouter.yml"], TESTS, recorded=True)
 
     assert (mode, extra) == ("select", ["tests/test_config.py"])
+
+
+@pytest.mark.parametrize("path", ["apps/workspace/bff/project-intake/needs.ts", "configs/packs/at.json"])
+def test_a_non_python_input_a_test_declares_selects_that_test(mod, path):
+    assert mod.decide_python([path], TESTS, recorded=True)[:2] == ("select", ["tests/test_gate.py"])
 
 
 def test_a_file_named_only_by_its_basename_still_counts(mod):

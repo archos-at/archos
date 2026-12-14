@@ -59,9 +59,9 @@ OFFICE = "org_similar"
 
 def _scope_headers(scope: list[str], secret: str | None = SECRET) -> dict[str, str]:
     payload = json.dumps({"collectionScope": scope, "organizationId": OFFICE})
-    headers = {"x-grid-request-context": base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")}
+    headers = {"x-request-context": base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")}
     if secret:
-        headers["x-grid-request-context-sig"] = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+        headers["x-request-context-sig"] = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
     return headers
 
 

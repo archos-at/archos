@@ -605,7 +605,7 @@ class TestWorkerHeaderTextEncoding:
 
         encoded = _b64url_encode_text(self.GERMAN_CONTEXT)
         assert encoded.isascii()
-        headers = Headers(headers={"x-grid-project-context": encoded})
+        headers = Headers(headers={"x-project-context": encoded})
         assert _base64url_decode_text(dict(headers)[PROJECT_CONTEXT_HEADER]) == self.GERMAN_CONTEXT
 
 

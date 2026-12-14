@@ -54,7 +54,7 @@ beforeEach(() => {
   vi.mocked(findProjectCollectionName).mockResolvedValue(null)
 })
 
-describe('X-Grid-Collection-Scope carries the shelf (ADR-0047)', () => {
+describe('X-Collection-Scope carries the shelf (ADR-0047)', () => {
   it('is base64url(JSON) of {collection, shelf} objects, not bare strings', async () => {
     const { headerValue } = await buildCollectionScopeFromRequest(session, {
       projectId: PROJECT_ID,
