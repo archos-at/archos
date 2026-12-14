@@ -148,7 +148,7 @@ describe('ProfileStep', () => {
       expect(screen.queryByTestId('derivation-unconfirmed-inputs')).toBeNull()
       await userEvent.click(screen.getByRole('button', { name: 'How was it worked out?' }))
       const working = screen.getByTestId('profile-class-working')
-      expect(working).toHaveTextContent('Fluchtniveau')
+      expect(working).toHaveTextContent('Escape level')
       expect(working).toHaveTextContent('18,4 m · suggestion')
       expect(within(working).getByTestId('derivation-unconfirmed-inputs')).toHaveTextContent(
         'Rests on 4 values nobody has confirmed yet.'
@@ -184,8 +184,20 @@ describe('ProfileStep', () => {
       expect(card.getByTestId('profile-class-title')).toHaveTextContent('Gebäudeklasse 4')
       expect(card.getByTestId('profile-class-from')).toHaveTextContent('Up from GK 3 of the existing building')
       const reason = card.getByTestId('profile-class-reason')
-      expect(reason).toHaveTextContent('3 → 4, limit 3')
-      expect(reason).toHaveTextContent('Fluchtniveau 6,4 m → 9,2 m, limit 7 m')
+      expect(reason).toHaveTextContent('Storeys above ground 3 → 4, limit 3 · Escape level 6,4 m → 9,2 m, limit 7 m')
+    })
+
+    it('names every crossed limit in English, never by the German label of the question', () => {
+      setup(PROFILE_CLASS_SHIFT)
+      const reason = screen.getByTestId('profile-class-reason').textContent ?? ''
+      expect(reason).not.toMatch(/Anzahl|Geschoße|Fluchtniveau|Grenze/u)
+    })
+
+    it('keeps each existing → planned pair on one line', () => {
+      setup(PROFILE_CLASS_SHIFT)
+      const pairs = within(screen.getByTestId('profile-class-reason')).getAllByTestId('profile-class-change')
+      expect(pairs.map((pair) => pair.textContent)).toEqual(['3 → 4', '6,4 m → 9,2 m'])
+      for (const pair of pairs) expect(pair).toHaveClass('whitespace-nowrap')
     })
 
     it('still says OIB-RL 2.3 applies when a GK 5 becomes a high-rise, then names the limit crossed', () => {
@@ -194,7 +206,7 @@ describe('ProfileStep', () => {
       expect(card.getByTestId('profile-class-existing-tile')).toHaveTextContent('GK5')
       expect(card.getByTestId('profile-class-title')).toHaveTextContent('High-rise')
       expect(card.getByTestId('profile-class-reason')).toHaveTextContent(
-        'OIB-RL 2.3 applies. Fluchtniveau 20 m → 23 m, limit 22 m'
+        'OIB-RL 2.3 applies. Escape level 20 m → 23 m, limit 22 m'
       )
     })
 

@@ -7280,6 +7280,10 @@
     "de": "Wenn eine Antwort auf einer Stelle in einem Dokument beruht, öffnet Piloti das Dokument jetzt neben dem Chat, sobald die Antwort vorliegt – auf der entsprechenden Seite und mit markierter Textstelle oder Fläche. Über eine Zeile unter der Antwort können Sie das mit einem Klick rückgängig machen. Es werden nur Inhalte geöffnet, die Sie selbst sehen dürfen, und nie während Sie tippen. Über einen Schalter unter der Antwort oder auf Ihrer Profilseite können Sie die Funktion deaktivieren."
   },
   {
+    "en": "When an extension raises the Gebäudeklasse, the class card in a project's setup names the limits crossed in your language, no longer with German labels in the English app, and keeps each \"before → after\" pair on one line.",
+    "de": "Wenn ein Zubau die Gebäudeklasse erhöht, nennt die Klassenkarte in den Projekteinstellungen die überschrittenen Grenzwerte in Ihrer Sprache, verwendet also auch in der englischen App keine deutschen Bezeichnungen mehr, und zeigt jedes „Vorher → Nachher“-Paar in einer Zeile."
+  },
+  {
     "en": "When an upload to a project has been read, its inbox notice says what it brought: how many documents of which kind, the findings it opened or settled, references the project cannot answer and pages not read in full, with a link to the project's findings.",
     "de": "Wenn ein Upload zu einem Projekt eingelesen wurde, zeigt der Hinweis im Posteingang, was er beigetragen hat: wie viele Dokumente welcher Art, welche Feststellungen er eröffnet oder erledigt hat, Verweise, die das Projekt nicht beantworten kann, und Seiten, die nicht vollständig gelesen wurden – mit einem Link zu den Feststellungen des Projekts."
   },
