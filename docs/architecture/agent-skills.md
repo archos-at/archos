@@ -444,7 +444,7 @@ an in-memory, read-only filesystem mounted at `/skills/` behind a
 |---|---|
 | `/skills/<name>/SKILL.md` | the validated model rendered back (frontmatter, then body); the catalog lists this path |
 | `/skills/<name>/<path>` | any other file of the skill's folder, fetched on first read |
-| `/skills/office/<name>/…` | the old layout, an alias for one release (`skills/legacy_paths.py`, `drop after release 2026-W51`): checkpointed conversations still name it |
+| `/skills/office/<name>/…` | the old layout, an alias for one release (`skills/legacy_paths.py`, `drop after release 2027-W02`): checkpointed conversations still name it |
 
 - **The folder.** `ls` and `glob` under `/skills/<name>/` list the manifest, without
   fetching: a platform row's `files`, an office row's `SKILL.md` alone. A platform row's files come from

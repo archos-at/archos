@@ -1,4 +1,4 @@
--- drop after release 2026-W51: ADR-0182 phase 4, deploy 2, step 3. Read-only, jobs database.
+-- drop after release 2027-W02: ADR-0182 phase 4, deploy 2, step 3. Read-only, jobs database.
 -- The names apply.sql moves from piloti/ to generated/ in the backend's two metadata tables:
 -- 0 on every row once it has run. A table the backend has not created yet counts 0.
 

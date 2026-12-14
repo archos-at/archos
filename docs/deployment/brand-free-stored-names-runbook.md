@@ -1,4 +1,4 @@
-<!-- drop after release 2026-W51: the contract step of ADR-0182 phase 4 deletes this runbook with the legacy modules -->
+<!-- drop after release 2027-W02: the contract step of ADR-0182 phase 4 deletes this runbook with the legacy modules -->
 
 # Stored names without the brand: deploy 2 and the contract
 
