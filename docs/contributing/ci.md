@@ -530,7 +530,12 @@ backend jobs run, Python outside the tested packages (tests load `scripts/` and
 `deploy/` by path or in a subprocess), package data or a fixture
 no test names, or no recorded database. A data fixture under `tests/fixtures/`
 adds the tests that name it or one of its directories, as tests read whole
-fixture directories. A non-Python file that a helper or conftest reads (a
+fixture directories. A test whose input no name reaches, such as the
+TypeScript `scripts/intake_eval/gate.ts` loads under bun, lists globs in a
+module-level `DISK_INPUTS` tuple, and a changed path matching one adds that
+test file (`tests/test_intake_eval_scoring.py` holds its list to the gate's
+bundle). The backend jobs install `apps/workspace`'s packages
+(`setup-workspace`), since those tests run there. A non-Python file that a helper or conftest reads (a
 quoted name) runs the full suite, since nothing says which tests load it. A test
 that runs package code in a subprocess (`sys.executable`, itself or through a
 `*_testing` helper) is invisible to testmon, so any change under a package's

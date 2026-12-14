@@ -429,14 +429,17 @@ task be:eval:intake -- --model anthropic/claude-sonnet-5.5
 task be:eval:intake -- --report /tmp/intake_eval/before/report.json /tmp/intake_eval/after/report.json
 ```
 
-It needs `OPENROUTER_API_KEY` (without it the task prints `SKIPPED` and exits 0)
-and `bun`. A run of the boot model costs about one US cent and two minutes;
+It needs `OPENROUTER_API_KEY` (without it the task prints `SKIPPED` and exits 0),
+`bun`, and `apps/workspace`'s packages (`bun install --frozen-lockfile` there):
+the gate runs with bun's auto-install off, and says so when they are missing. A run of the boot model costs about one US cent and two minutes;
 `--max-cost` (default USD 5) stops before the next run once spent.
 `report.json` holds every run's transcript, the values the route took and the
 model calls; `table.md` is the table the task prints. The scoring and the
 fixture's consistency with the wizard's questions are covered offline by
 [`tests/test_intake_eval_scoring.py`](../../tests/test_intake_eval_scoring.py),
-which fails first when a wizard question is added or renamed.
+which fails first when a wizard question is added or renamed. Its gate tests
+skip without bun on a laptop and fail without it on CI, whose backend jobs
+install it.
 
 ## The memory-shelves eval
 

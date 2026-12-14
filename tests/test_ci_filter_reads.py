@@ -53,3 +53,9 @@ def test_a_chain_resolves_under_a_directory_the_file_names():
 
 def test_the_harness_tests_are_exempt():
     assert "tests/test_ci_filter_coverage.py" in reads.harness_tests()
+
+
+def test_a_spec_the_backend_filter_matches_still_reads_through_its_own_tier():
+    patterns = {"backend": ["apps/workspace/bff/x/**", "tests/**"], "workspace": ["apps/workspace/**"]}
+    assert reads.tiers_running("apps/workspace/bff/x/a.spec.ts", patterns) == ["workspace"]
+    assert reads.tiers_running("tests/test_a.py", patterns) == ["backend"]
