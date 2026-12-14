@@ -73,6 +73,7 @@ IGNORED_KEYS: dict[str, str] = {}
 
 IGNORED_USE_KEYS: dict[str, str] = {
     "connectsBy": "stated in the chain text; the role already carries its correction",
+    "title": "named in the chain text; the page's law list shows it where a work has no designation",
 }
 
 DERIVED_USE_FIELDS: dict[str, str] = {
