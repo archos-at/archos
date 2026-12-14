@@ -9,7 +9,7 @@ WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production --ignore-scripts
 
-FROM ghcr.io/puppeteer/puppeteer:26.0.0@sha256:72b163286a6d2fd8d2a0443e260673a0f9f5a0f0a55fb6250c060a6250828f30 AS renderer
+FROM ghcr.io/puppeteer/puppeteer:26.1.0@sha256:3d446b8ad7e7e39fa03213f32beed789bf0583582e458bf3afce2a9998285068 AS renderer
 USER root
 WORKDIR /app
 RUN set -eu; \
