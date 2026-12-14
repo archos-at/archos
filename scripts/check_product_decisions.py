@@ -65,9 +65,7 @@ def anchor(title: str) -> str:
 
 def open_sections(text: str) -> list[str]:
     return [
-        title
-        for _, title, body in headings(text)
-        if OPEN_FOR_OWNER_RE.search(title) and not RESOLVED_RE.search(body)
+        title for _, title, body in headings(text) if OPEN_FOR_OWNER_RE.search(title) and not RESOLVED_RE.search(body)
     ]
 
 
