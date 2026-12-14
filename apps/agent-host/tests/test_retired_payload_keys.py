@@ -17,8 +17,8 @@ OLD_PAYLOAD = {
     "config_file_path": "configs/config.yml",
     "job_id": "job-old",
     "input_text": "pre-upgrade question",
-    "agent_class_path": "agent.agents.deep_researcher.agent.DeepResearcherAgent",
     "agent_config_name": "deep_research_agent",
+    "agent_type": "researcher",
     "claim_owner": "host:123",
     "collection_scope": ["proj_p1"],
 }

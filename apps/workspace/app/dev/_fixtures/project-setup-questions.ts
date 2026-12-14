@@ -51,6 +51,21 @@ const REGISTER_READY = registerOf(
 
 export const QUESTIONS_READY: IntakeView = { ...INTAKE_READY, locationRegister: REGISTER_READY }
 
+export const QUESTIONS_UNREADABLE: IntakeView = {
+  ...QUESTIONS_READY,
+  questions: QUESTIONS_READY.questions.map((need, index) =>
+    index === 0
+      ? {
+          ...need,
+          unreadable: [
+            { fileName: 'EP_Plankopf_Einreichung.pdf', reason: 'failed' },
+            { fileName: 'Baubeschreibung_Scan.pdf', reason: 'partial' },
+          ],
+        }
+      : need
+  ),
+}
+
 export const QUESTIONS_TYPED_ADDRESS: IntakeView = {
   ...INTAKE_READY,
   location: null,
@@ -84,6 +99,7 @@ export const QUESTIONS_DONE: IntakeView = {
 
 export const QUESTIONS_FIXTURES = {
   ready: QUESTIONS_READY,
+  unreadable: QUESTIONS_UNREADABLE,
   'typed-address': QUESTIONS_TYPED_ADDRESS,
   reading: QUESTIONS_READING,
   closing: QUESTIONS_CLOSING,

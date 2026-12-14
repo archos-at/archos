@@ -68,7 +68,7 @@ def _authorize_collection(http_request: Request, collection_name: str) -> None:
     elif _require_auth():
         raise HTTPException(
             status_code=403,
-            detail="missing or invalid X-Grid-Request-Context envelope",
+            detail="missing or invalid X-Request-Context envelope",
         )
 
 

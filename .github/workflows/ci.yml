@@ -344,7 +344,7 @@ jobs:
       - uses: ./.github/actions/setup-python-env
         with:
           python-version: "3.14"
-      - uses: ./.github/actions/setup-task
+      - uses: ./.github/actions/setup-workspace
       - name: Core suite, shard ${{ matrix.shard }}/4
         run: task be:test:shard SHARD=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -459,7 +459,7 @@ jobs:
       - uses: ./.github/actions/setup-python-env
         with:
           python-version: "3.14"
-      - uses: ./.github/actions/setup-task
+      - uses: ./.github/actions/setup-workspace
       - name: Restore this pull request's test database
         id: own-db
         if: ${{ !matrix.shard && needs.changes.outputs.py_reference == 'green' }}
@@ -564,6 +564,23 @@ jobs:
           SHARD: ${{ matrix.shard }}/4
           FILES_JSON: ${{ needs.changes.outputs.ui_files }}
         run: task workspace:test:related SHARD="$SHARD" FILES="$(jq -r 'join(" ")' <<<"$FILES_JSON")"
+
+  workspace-e2e:
+    name: Workspace browser tests (Playwright, Chromium)
+    needs: changes
+    if: needs.changes.outputs.workspace == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - if: ${{ !vars.CI_RUNNER }}
+        run: >-
+          npx --yes playwright@1.63.0 install-deps chromium
+          || echo "::warning::playwright install-deps failed; workspace:e2e fails if Chromium cannot start"
+      - run: task workspace:e2e
 
   site:
     name: Website (Astro check, tests, build, a11y)
@@ -993,7 +1010,7 @@ jobs:
 
   publish:
     name: Tag images for this commit
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, site, cms, infra, packages, files, agent-engine, runner-e2e, trivy, image-push]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, workspace-e2e, site, cms, infra, packages, files, agent-engine, runner-e2e, trivy, image-push]
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -1051,7 +1068,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, site, cms, infra, infra-preview, packages, files, agent-engine, runner-e2e, trivy, image, image-push, publish]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, site, cms, infra, infra-preview, packages, files, agent-engine, runner-e2e, trivy, image, image-push, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

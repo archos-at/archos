@@ -17,7 +17,7 @@ from agent.common.residency import parse_policy
 
 logger = logging.getLogger(__name__)
 
-MODEL_OVERRIDES_HEADER = "x-grid-model-overrides"
+MODEL_OVERRIDES_HEADER = "x-model-overrides"
 
 _POSITIVE_TTL_SECONDS = 10.0
 _NEGATIVE_TTL_SECONDS = 1.0

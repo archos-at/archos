@@ -222,8 +222,8 @@ The Zustand store uses the `persist` middleware with `createResilientStorage()` 
 
 When the WebSocket connects, `server.js` calls `/api/auth/websocket-scope` which returns `userId`, `organizationId`, and `accessToken`. These are forwarded to the Python `/websocket` route as headers:
 
-- `X-Grid-User-Id`
-- `X-Grid-Organization-Id`
+- `X-User-Id`
+- `X-Organization-Id`
 - `Authorization: Bearer <token>`
 
 The Python backend uses these to identify the caller for message persistence and authorization checks. The conversation ID is included in every protocol message on the chat socket as `conversation_id`.
