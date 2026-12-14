@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import austria from '@/lib/base-knowledge/rulesets/seeds/at-setup-fact-definitions.json'
+import { intakeProfileStep as en } from '@/i18n/dictionaries/en/intake-profile-step'
+import { intakeProfileStep as de } from '@/i18n/dictionaries/de/intake-profile-step'
 import { PROFILE_CONFIRMED, PROFILE_REVIEW } from '@/app/dev/_fixtures/project-setup-profile'
 import { DERIVATION_OPEN, DERIVATION_READY } from '@/app/dev/_fixtures/project-intake'
 import {
+  CLASS_INPUT_IDS,
   documentName,
   findings,
   leadDerivation,
@@ -73,5 +77,18 @@ describe('profileReview', () => {
       'storeys_above_ground',
       'use_units',
     ])
+  })
+})
+
+describe('CLASS_INPUT_IDS', () => {
+  it('names every fact the class rests on, so no label falls back to the German question', () => {
+    for (const { key } of austria.body.payload.facts) expect(CLASS_INPUT_IDS, key).toHaveProperty(key)
+  })
+
+  it('has an English and a German label for each', () => {
+    for (const id of Object.values(CLASS_INPUT_IDS)) {
+      expect(en.class.input, id).toHaveProperty(id)
+      expect(de.class.input, id).toHaveProperty(id)
+    }
   })
 })

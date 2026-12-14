@@ -3776,6 +3776,10 @@
     "de": "In der Herleitung tragen gelesene, aber nicht zitierte Dokumente jetzt ebenfalls eine Kennzeichnung und Farbe, die zeigt, ob sie aus dem Projekt, dem Büroarchiv oder diesem Chat stammen."
   },
   {
+    "en": "In the New project dialog and the first setup step the address field suggests streets from the official address register, then addresses once a house number follows. A picked address sets the municipality, state and building authority, marked as checked with the register's reference date; a door or staircase typed after the number (28/2, Stiege 2 Top 5) stays in it.",
+    "de": "Im Dialog „Neues Projekt“ und im ersten Einrichtungsschritt schlägt das Adressfeld zunächst Straßen aus dem amtlichen Adressregister vor, sobald eine Hausnummer folgt dann Adressen. Eine ausgewählte Adresse legt Gemeinde, Bundesland und Baubehörde fest und wird mit dem Referenzdatum des Registers als geprüft markiert; eine nach der Hausnummer eingegebene Tür- oder Stiegenangabe (28/2, Stiege 2 Top 5) bleibt Teil der Adresse."
+  },
+  {
     "en": "In the Postfach a Frist always looks the same, a small pill with a clock, ochre when it is overdue or due soon and with the date written as 24.10.2026.",
     "de": "Im Postfach sieht eine Frist immer gleich aus: als kleines pillenförmiges Element mit einer Uhr, ockerfarben, wenn sie überfällig oder bald fällig ist, und mit dem Datum im Format 24.10.2026."
   },
@@ -7662,6 +7666,10 @@
   {
     "en": "Where the law of a project's site cannot be named (the office is not entitled to its country, or it cannot be read), no building class is named either: not in the evaluation, the setup or the project profile.",
     "de": "Kann das am Projektstandort geltende Baurecht nicht bestimmt werden (weil das Büro für das betreffende Bundesland nicht berechtigt ist oder die Bauordnung nicht ausgelesen werden kann), wird auch keine Gebäudeklasse angegeben – weder in der Auswertung noch in der Konfiguration oder im Projektprofil."
+  },
+  {
+    "en": "Where the register has no match, map hits are offered marked as not official, and a typed address stays marked as not checked.",
+    "de": "Gibt es im Register keinen Treffer, werden Kartentreffer als nicht amtlich gekennzeichnet angezeigt; eine eingegebene Adresse bleibt als nicht geprüft gekennzeichnet."
   },
   {
     "en": "Where the walls and the line weights outline a room differently and the model cannot tell which is right, the room says its outline is in doubt and keeps the other outline beside it.",
