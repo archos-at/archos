@@ -134,7 +134,8 @@ mocks, but a worker process runs many files. Three things follow:
 
 `bun test` runs on a pinned canary (`test:specs` in `package.json`) until a
 release carries the test environment and the `vi` API the specs use;
-`tests/test_bun_version_pin.py` fails once the toolchain pin passes it. The
+`tests/test_bun_version_pin.py` fails once the toolchain pin passes it, and
+when `bun-types` is not that canary's build; `task workspace:bun:bump` moves both. The
 rule specs in `eslint-rules/` run on `node --test` (`bun run test:rules`),
 because oxlint's `RuleTester` refuses Bun.
 
