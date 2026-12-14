@@ -582,6 +582,38 @@ jobs:
           || echo "::warning::playwright install-deps failed; workspace:e2e fails if Chromium cannot start"
       - run: task workspace:e2e
 
+  chat-path:
+    name: Chat path (ask -> agent host -> answer, stub model)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workspace == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LOCAL_STACK_DIR: ${{ github.workspace }}/../local-stack
+      LOCAL_STACK_LLM: fake
+      LOCAL_STACK_BACKEND_AUTH: "true"
+      LOCAL_STACK_FLAGS: agent-requests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-python-env
+        with:
+          python-version: "3.14"
+      - uses: ./.github/actions/setup-workspace
+      - name: Redis, which stands in for Dragonfly
+        run: command -v redis-server || { sudo apt-get update -qq && sudo apt-get install -y -qq redis-server; }
+      - name: The whole stack, the backend verifying tokens and request contexts as staging does
+        run: task local:up
+      - name: Ask as the office MCP does, and require an answer
+        run: task local:smoke:ask
+      - name: The stack's logs
+        if: failure()
+        run: for log in "$LOCAL_STACK_DIR"/logs/*.log; do echo "::group::$log"; tail -n 150 "$log"; echo "::endgroup::"; done
+      - name: Stop the stack
+        if: always()
+        run: task local:down
+
   site:
     name: Website (Astro check, tests, build, a11y)
     needs: changes
@@ -1010,7 +1042,7 @@ jobs:
 
   publish:
     name: Tag images for this commit
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, workspace-e2e, site, cms, infra, packages, files, agent-engine, runner-e2e, trivy, image-push]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, packages, files, agent-engine, runner-e2e, trivy, image-push]
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -1068,7 +1100,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, site, cms, infra, infra-preview, packages, files, agent-engine, runner-e2e, trivy, image, image-push, publish]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, files, agent-engine, runner-e2e, trivy, image, image-push, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
