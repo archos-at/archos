@@ -290,11 +290,11 @@ def add_dictation_routes(router: APIRouter) -> None:
     async def dictation(
         request: DictationRequest,
         http_request: Request,
-        x_grid_organization_id: str | None = Header(default=None),
-        x_grid_user_id: str | None = Header(default=None),
+        x_organization_id: str | None = Header(default=None),
+        x_user_id: str | None = Header(default=None),
     ) -> DictationResponse:
         _require_internal_token(http_request)
-        organization_id = x_grid_organization_id
+        organization_id = x_organization_id
         audio = _decode_audio(request.audio_base64)
         if isinstance(audio, str):
             return DictationResponse(error=audio)
@@ -304,7 +304,7 @@ def add_dictation_routes(router: APIRouter) -> None:
             return DictationResponse(error="transcription_not_configured")
 
         with observed_span("dictation", metadata={"duration_ms": request.duration_ms or 0}) as span:
-            response, timings = await _dictate(request, cred, audio, organization_id, x_grid_user_id)
+            response, timings = await _dictate(request, cred, audio, organization_id, x_user_id)
             span.finish(
                 {**timings, "polished": response.polished, "model": response.model or "", "error": response.error or ""}
             )

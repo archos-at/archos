@@ -1,4 +1,4 @@
-# drop after release 2026-W50
+# drop after release 2027-W02
 from __future__ import annotations
 
 import importlib

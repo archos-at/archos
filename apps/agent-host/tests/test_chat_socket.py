@@ -84,7 +84,6 @@ from agent_host.conversation_bus import InMemoryTransport
 from agent_host.conversation_bus import force_multi_replica_for_tests
 from agent_host.conversation_bus import reset_bus_for_tests
 from agent_host.internal_api import ChatScreening
-from agent_host.legacy_headers import legacy_header
 from agent_host.turn_record import turn_row_metadata
 from nat.plugin_api import InteractionPrompt
 
@@ -210,7 +209,7 @@ def _envelope(payload: dict, *, secret: str = _SECRET) -> list[tuple[bytes, byte
     raw = json.dumps(payload)
     header = base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
     signature = hmac.new(secret.encode(), raw.encode(), hashlib.sha256).hexdigest()
-    return [(b"x-grid-request-context", header.encode()), (b"x-grid-request-context-sig", signature.encode())]
+    return [(b"x-request-context", header.encode()), (b"x-request-context-sig", signature.encode())]
 
 
 @pytest.fixture(autouse=True)
@@ -2660,9 +2659,8 @@ async def test_the_event_that_woke_a_turn_is_on_its_trace(harness):
     assert "trigger:thread_mention" in seen[0]["tags"]
 
 
-@pytest.mark.parametrize("name", [b"x-chat-mode", legacy_header("x-chat-mode").encode()])
-async def test_a_headless_socket_s_caller_skips_the_clarifier_and_says_it_is_headless(name):
-    sock = FakeSocket(headers=[(name, b"headless")])
+async def test_a_headless_socket_s_caller_skips_the_clarifier_and_says_it_is_headless():
+    sock = FakeSocket(headers=[(b"x-chat-mode", b"headless")])
 
     caller, code = await authenticate_websocket_connection(sock)
 

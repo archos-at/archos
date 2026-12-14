@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FILTERS = ROOT / ".github" / "filters.yml"
 FLAGS = glob.GLOBSTAR | glob.DOTGLOB
 TIERS = ("backend", "workspace", "site", "infra", "packages", "migrations")
+PYTHON_ONLY = {"backend"}
 HARNESS_TASK = ROOT / "taskfiles" / "backend.yml"
 BEGIN = "  # Read as source by this tier's tests (scripts/check_ci_filter_reads.py --fix writes it):"
 END = "  # End of the files this tier's tests read."
@@ -132,6 +133,14 @@ def files_read(test: str, source: str, files: set[str], directories: set[str]) -
     return read
 
 
+def tiers_running(test: str, patterns: dict[str, list[str]]) -> list[str]:
+    return [
+        tier
+        for tier, globs in patterns.items()
+        if glob.globmatch(test, globs, flags=FLAGS) and (test.endswith(".py") or tier not in PYTHON_ONLY)
+    ]
+
+
 def reads_by_test(patterns: dict[str, list[str]]) -> dict[str, tuple[list[str], set[str]]]:
     paths = tracked()
     files = set(paths)
@@ -141,7 +150,7 @@ def reads_by_test(patterns: dict[str, list[str]]) -> dict[str, tuple[list[str], 
     for test in paths:
         if test in exempt or not TEST_NAME.search(PurePosixPath(test).name):
             continue
-        tiers = [tier for tier, globs in patterns.items() if glob.globmatch(test, globs, flags=FLAGS)]
+        tiers = tiers_running(test, patterns)
         if tiers:
             source = (ROOT / test).read_text(encoding="utf-8", errors="replace")
             found[test] = (tiers, files_read(test, source, files, directories) - {test})

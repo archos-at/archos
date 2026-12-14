@@ -62,7 +62,7 @@ function envelopeHeaders(secret = SECRET, collectionScope = ['base_corpus', 'pro
 function request(body: unknown, headers: Record<string, string> = envelopeHeaders(), token: string | null = SECRET) {
   return new Request('https://example.test/api/internal/estate-tree', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { 'x-grid-internal-token': token } : {}), ...headers },
+    headers: { 'Content-Type': 'application/json', ...(token ? { 'x-internal-token': token } : {}), ...headers },
     body: JSON.stringify(body),
   })
 }

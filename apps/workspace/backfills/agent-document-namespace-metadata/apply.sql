@@ -1,4 +1,4 @@
--- drop after release 2026-W51: ADR-0182 phase 4, deploy 2, step 3 (jobs database).
+-- drop after release 2027-W02: ADR-0182 phase 4, deploy 2, step 3 (jobs database).
 -- The backend's two metadata tables key a document by its filename and name the documents it
 -- replaces; both follow the app database's rename. One statement, so one transaction. A table
 -- the backend has not created yet is skipped. Idempotent.

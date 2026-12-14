@@ -117,7 +117,7 @@ const post = (body: unknown, extra: Record<string, string> = {}) =>
   POST(
     new Request('https://example.test/api/internal/document-annotations', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-grid-internal-token': SECRET, ...extra },
+      headers: { 'content-type': 'application/json', 'x-internal-token': SECRET, ...extra },
       body: JSON.stringify(body),
     })
   )
