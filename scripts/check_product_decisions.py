@@ -14,6 +14,10 @@ FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 OPEN_FOR_OWNER_RE = re.compile(r"\bopen\b.*\bowner\b", re.IGNORECASE)
 RESOLVED_RE = re.compile(r"\bRESOLVED\b")
 LINK_RE = re.compile(r"\]\(([^)#]+)(?:#([^)]*))?\)")
+CODE_SPAN_RE = re.compile(r"(`+)(.+?)\1")
+INLINE_LINK_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+HTML_TAG_RE = re.compile(r"<[^>]+>")
+EMPHASIS_RE = re.compile(r"[*~]+|(?<![^\W_])_+|_+(?![^\W_])")
 
 
 def tracked_docs() -> list[Path]:
@@ -58,14 +62,34 @@ def headings(text: str) -> list[tuple[int, str, str]]:
     return found
 
 
-def anchor(title: str) -> str:
-    slug = re.sub(r"[^\w\- ]", "", title.strip().lower())
-    return slug.replace(" ", "-")
+def rendered(title: str) -> str:
+    def outside_code(text: str) -> str:
+        return EMPHASIS_RE.sub("", HTML_TAG_RE.sub("", INLINE_LINK_RE.sub(r"\1", text)))
+
+    parts = CODE_SPAN_RE.split(title)
+    return "".join(outside_code(part) if i % 3 == 0 else part for i, part in enumerate(parts) if i % 3 != 1)
 
 
-def open_sections(text: str) -> list[str]:
+def anchors(titles: list[str]) -> list[str]:
+    seen: set[str] = set()
+    unique = []
+    for title in titles:
+        base = re.sub(r"[^\w\- ]", "", rendered(title).strip().lower()).replace(" ", "-")
+        slug, n = base, 0
+        while slug in seen:
+            n += 1
+            slug = f"{base}-{n}"
+        seen.add(slug)
+        unique.append(slug)
+    return unique
+
+
+def open_sections(text: str) -> list[tuple[str, str]]:
+    found = headings(text)
     return [
-        title for _, title, body in headings(text) if OPEN_FOR_OWNER_RE.search(title) and not RESOLVED_RE.search(body)
+        (title, slug)
+        for (_, title, body), slug in zip(found, anchors([title for _, title, _ in found]), strict=True)
+        if OPEN_FOR_OWNER_RE.search(title) and not RESOLVED_RE.search(body)
     ]
 
 
@@ -91,11 +115,11 @@ def check(docs: list[Path], log_text: str) -> list[str]:
     for doc in docs:
         if doc == LOG or not doc.exists():
             continue
-        for heading in open_sections(doc.read_text(encoding="utf-8")):
-            if (doc.resolve().as_posix(), anchor(heading)) not in rows:
+        for heading, slug in open_sections(doc.read_text(encoding="utf-8")):
+            if (doc.resolve().as_posix(), slug) not in rows:
                 errors.append(
                     f"{doc}: '{heading}' asks the product owner, but no row under Open in {LOG} "
-                    f"links to #{anchor(heading)}. Add its row, or mark the section RESOLVED."
+                    f"links to #{slug}. Add its row, or mark the section RESOLVED."
                 )
     return errors
 

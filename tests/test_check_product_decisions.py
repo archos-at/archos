@@ -114,3 +114,33 @@ def test_a_row_under_decided_does_not_list_an_open_question(checker, tmp_path, m
     log = "## Open\n\n## Decided\n\n| [spec](../../design/spec.md#open-for-the-product-owner) |\n"
 
     assert checker.check([doc], log_text=log)
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "## Open for the product owner: _permissions_",
+        "## Open for the product owner: *permissions*",
+        "## Open for the product owner: `permissions`",
+        "## Open for the product owner: [permissions](../permissions.md)",
+    ],
+)
+def test_a_formatted_heading_is_linked_by_its_rendered_anchor(checker, tmp_path, monkeypatch, heading):
+    doc = write_doc(tmp_path, monkeypatch, f"{heading}\n\n1. Which one?\n")
+    log = "## Open\n\n| [spec](../../design/spec.md#open-for-the-product-owner-permissions) |\n"
+
+    assert checker.check([doc], log_text=log) == []
+
+
+def test_repeated_headings_are_linked_by_githubs_numbered_anchors(checker, tmp_path, monkeypatch):
+    doc = write_doc(
+        tmp_path,
+        monkeypatch,
+        "## Open for the product owner\n\n1. Which one?\n\n## Open for the product owner\n\n1. And this?\n",
+    )
+    first = "| [spec](../../design/spec.md#open-for-the-product-owner) |\n"
+    second = "| [spec](../../design/spec.md#open-for-the-product-owner-1) |\n"
+
+    assert checker.check([doc], log_text=f"## Open\n\n{first}{second}") == []
+    errors = checker.check([doc], log_text=f"## Open\n\n{first}")
+    assert len(errors) == 1 and "#open-for-the-product-owner-1" in errors[0]
