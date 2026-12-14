@@ -63,7 +63,7 @@ class TestTheWire:
 class TestRefusals:
     async def test_a_run_with_no_envelope_delegates_nothing(self, monkeypatch, calls) -> None:
         responder(monkeypatch, ACCEPTED, calls)
-        bind_context(monkeypatch, headers={"x-grid-project-id": PROJECT}, conversation_id="conv-1")
+        bind_context(monkeypatch, headers={"x-project-id": PROJECT}, conversation_id="conv-1")
 
         answer = await task_tools.run_create_task("submission_check", "Prüf das")
         assert "signed session credential" in answer
@@ -76,7 +76,7 @@ class TestRefusals:
         )
         bind_context(
             monkeypatch,
-            headers={"x-grid-request-context": header, "x-grid-request-context-sig": signature},
+            headers={"x-request-context": header, "x-request-context-sig": signature},
             conversation_id="conv-1",
         )
 

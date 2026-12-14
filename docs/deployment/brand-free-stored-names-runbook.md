@@ -1,4 +1,4 @@
-<!-- drop after release 2026-W50: the contract step of ADR-0182 phase 4 deletes this runbook with the legacy modules -->
+<!-- drop after release 2026-W51: the contract step of ADR-0182 phase 4 deletes this runbook with the legacy modules -->
 
 # Stored names without the brand: deploy 2 and the contract
 
@@ -24,12 +24,13 @@ while old pods still write the old spelling. Deploy 1 is registered as the expan
 `deploy/rollout/switches/`, so CI and the promotion enforce the order
 ([`expand-and-switch.md`](expand-and-switch.md)).
 
-The deploy runs the backfills ([`backfills.md`](backfills.md)): the step-1
-scripts are registered in `apps/workspace/backfills/` (`actor-kind`,
+The deploy ran the backfills ([`backfills.md`](backfills.md)): the step-1
+scripts were registered in `apps/workspace/backfills/` (`actor-kind`,
 `inbox-types`, `mention-ids`, `lanes`, phase `after-switch`), and the Qdrant
-copy as `qdrant-document-id` (phase `before-readers`). Each runs dry run →
-backfill → dry run again on every deploy and fails the deploy while a count
-stays above 0. The 2026-11-18 runs below were by hand, before the registry; on
+copy as `qdrant-document-id` (phase `before-readers`). Each ran dry run →
+backfill → dry run again on every deploy and failed the deploy while a count
+stayed above 0. All five were deleted in 2026-W51, after every deploy since
+had found 0. The 2026-11-18 runs below were by hand, before the registry; on
 dev and prod every count was already 0, so the first deploy Job finds nothing.
 
 | Step | Environment | Dry run before | Backfill run | Dry run after |
@@ -155,7 +156,7 @@ the producer, so the prefix means nothing, and then renames it.
   `lanes` rewrites `office_piloti` as a value in `messages.metadata`, and as
   a key of `citation_events.detail.lanes`, where its count adds to an existing
   `office_agent` count.
-- **Backfill (step 2a):** `scripts/qdrant_backfill_document_id.py`, registered
+- **Backfill (step 2a, done and deleted in 2026-W51):** `scripts/qdrant_backfill_document_id.py`, registered
   as `qdrant-document-id` and run by the deploy's `before-readers` Job in the
   backend image, after deploy 1 is live everywhere. The dry run (`all`) counts, per collection, the
   points with only the old key, and the points whose two keys disagree, which
@@ -167,8 +168,7 @@ the producer, so the prefix means nothing, and then renames it.
   (`vector_store/similar.py`, `search/document_groups.py`, the agent host's
   `document_search` and `similar_passages`), and a hit's metadata carries
   `document_id` instead of the old key. The search response sends the id under
-  both names; the BFF reads `document_id` first
-  (`bff/documents/legacy-search-hit.ts`). Writers keep both keys until the
+  both names; the BFF reads only `document_id`. Writers keep both keys until the
   contract. Merge 2b only after 2a has run on that environment: until then, a
   reader that filters on `document_id` misses the points that lack it.
 - **Purge (step 2b):** the BFF sends `documents: [{id, file_name}]` beside

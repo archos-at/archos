@@ -22,7 +22,7 @@ const {
 } = require('./failure-streak')
 
 const LOG = '[housekeeping]'
-const INTERNAL_TOKEN_HEADER = 'x-grid-internal-token'
+const INTERNAL_TOKEN_HEADER = 'x-internal-token'
 
 /**
  * Every route and its period. The same cadences as the Kubernetes CronJobs. `base-corpus` queues the

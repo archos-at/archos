@@ -68,7 +68,7 @@ The YAML remains the *default* layer. On top of it, org admins can re-point
 each **model slot** (agent, small, vision) at a different OpenRouter model at
 runtime — per tenant, versioned, validated against the OpenRouter catalog,
 no restart. The BFF forwards the active configuration as the
-`x-grid-model-overrides` header on the WS upgrade; the backend applies it
+`x-model-overrides` header on the WS upgrade; the backend applies it
 request-scoped (only the model id changes — `base_url`, keys, `max_tokens`,
 `reasoning_effort` still come from the YAML). Absent/invalid overrides fall
 back to the YAML defaults. See

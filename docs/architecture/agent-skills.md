@@ -206,7 +206,7 @@ committed in this repo and served to the fleet through Langfuse with git as the
 source of truth, so changing a house rule is a prompt edit rather than a
 published row. An organization's standing preferences are its
 bounded instruction block (`organization_instructions`, migration 0087, 1500
-characters, sent per turn as `X-Grid-Org-Instructions`). Both cost no tool call
+characters, sent per turn as `X-Org-Instructions`). Both cost no tool call
 and cannot be half-applied.
 
 Migration 0088 is what makes it a fact rather than a convention:
@@ -426,7 +426,7 @@ skill onto a turn: not the request, not the deployment, not a job.
   the JOB's `output`, never anything read off the skill.
 - Standing instructions are not skills. What must hold on every answer is
   prompt text: the platform prompt, and the office's own bounded block
-  (`X-Grid-Org-Instructions` → `## Office instructions`, rendered in the
+  (`X-Org-Instructions` → `## Office instructions`, rendered in the
   turn context, never a source and never above the rules it may not
   override).
 
@@ -853,7 +853,7 @@ not a skill route, and here because it is where forcing went:
   same gate as `/api/organization/settings`). An empty body clears the block,
   which deletes the row. The service caps at 1500 characters, the CHECK caps
   again, and `server.js` sends the result on every WS upgrade as
-  `X-Grid-Org-Instructions` (base64url) beside the project context.
+  `X-Org-Instructions` (base64url) beside the project context.
 - `POST /api/skills/review` — ask the backend reviewer what is wrong with a
   draft. Deliberately looser validation than the create schema (the point is to
   review something not yet valid) and always 200 with `{ findings, error? }` —
@@ -896,7 +896,7 @@ from the job row itself, and it never throws for a skip:
    context, Bundesland, **the project-memory digest** (ranked against the
    fire prompt, the way a chat turn's digest is ranked against its question)
    and **the organization's memory-reflection flag** — exactly what the
-   interactive path attaches. The signed `X-Grid-Request-Context` envelope is
+   interactive path attaches. The signed `X-Request-Context` envelope is
    built from those same values through the shared builder, so the job path's
    wire format cannot drift from the interactive one. The digest travels as
    the worker's FALLBACK: the worker fetches a live one first (a queued job
@@ -1056,18 +1056,15 @@ got wrong). When both arrive and disagree, `output` wins and the disagreement
 is logged. Delete `execution` and the `resolved_output` fallback once every BFF
 sending `output` is deployed.
 
-**Both internal-token header spellings are accepted**
-(`routes/internal_auth.py::_TOKEN_HEADERS`: `x-grid-internal-token` first, then
-`x-internal-token`, with every candidate compared even after one matches so the
-comparison count does not depend on which spelling arrived). This is a bug fix,
-and worth remembering: the guard used to read `x-internal-token` **only**,
-while every caller in the repo — the BFF's skill submit and model-config fetch,
-and the nine Python clients under `packages/agent/src/agent` — sends
-`x-grid-internal-token`. So `/v1/internal/skills/submit` 403'd every real
+**The internal token travels as `x-internal-token`**
+(`routes/internal_auth.py::_TOKEN_HEADERS`). This is worth remembering: the
+guard once read `x-internal-token` **only**, while every caller in the repo —
+the BFF's skill submit and model-config fetch, and the nine Python clients
+under `packages/agent/src/agent` — sent the old product-prefixed name. So `/v1/internal/skills/submit` 403'd every real
 request and scheduled runs never worked in a deployment. Nothing caught it
 because the two sides are tested separately and each test pinned its own
 spelling, and because the ASGI envelope middleware
-(`context_envelope._INTERNAL_TOKEN_HEADER_NAMES`) already accepted both — so a
+(`context_envelope._INTERNAL_TOKEN_HEADER_NAMES`) already accepted the old name — so a
 request got far enough to look healthy before the route guard refused it.
 
 ### Writing the run into its conversation

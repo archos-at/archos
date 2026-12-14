@@ -117,12 +117,12 @@ def add_consistency_check_routes(router: APIRouter) -> None:
     )
     async def consistency_check(
         request: ConsistencyCheckRequest,
-        x_grid_organization_id: str | None = Header(default=None),
+        x_organization_id: str | None = Header(default=None),
     ) -> ConsistencyCheckResponse:
         if not request.free_text:
             return ConsistencyCheckResponse(findings=[])
 
-        cred = await asyncio.to_thread(_llm_settings, x_grid_organization_id)
+        cred = await asyncio.to_thread(_llm_settings, x_organization_id)
         if not cred.api_key:
             return ConsistencyCheckResponse(findings=None, error="llm_not_configured")
 
