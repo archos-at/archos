@@ -119,7 +119,7 @@ export function classInputValue(t: Translator, locale: Locale, key: string, valu
   const token = (raw: string): string => t(`class.value.${id}.${raw}`)
   const answer = question.type === 'boolean' ? yesNo(value) : null
   if (answer !== null) return t(answer ? 'class.value.yes' : 'class.value.no')
-  if (Array.isArray(value) && question.options) return value.map((item) => token(String(item))).join(', ')
+  if (Array.isArray(value) && value.length > 0 && question.options) return value.map((item) => token(String(item))).join(', ')
   if (typeof value === 'string' && question.options) return token(value)
   if (typeof value === 'number') {
     const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)

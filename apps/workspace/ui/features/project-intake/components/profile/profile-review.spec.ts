@@ -4,10 +4,13 @@ import { intakeProfileStep as en } from '@/i18n/dictionaries/en/intake-profile-s
 import { intakeProfileStep as de } from '@/i18n/dictionaries/de/intake-profile-step'
 import { PROFILE_CONFIRMED, PROFILE_REVIEW } from '@/app/dev/_fixtures/project-setup-profile'
 import { DERIVATION_OPEN, DERIVATION_READY } from '@/app/dev/_fixtures/project-intake'
+import { translatorFor } from '@/i18n'
+import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
 import { getByPath } from '@/i18n/translate'
 import { questionForKey } from '../../lib/display'
 import {
   CLASS_INPUT_IDS,
+  classInputValue,
   documentName,
   findings,
   leadDerivation,
@@ -103,5 +106,11 @@ describe('CLASS_INPUT_IDS', () => {
         expect(typeof getByPath(de.class, `value.${id}.${value}`), `de ${id}.${value}`).toBe('string')
       }
     }
+  })
+
+  it('keeps the missing-value marker for an empty list of uses', () => {
+    const t = translatorFor(intakeProfileStepCopy, 'en')
+    expect(classInputValue(t, 'en', 'uses@bldg1', [])).toBe('—')
+    expect(classInputValue(t, 'en', 'uses@bldg1', ['residential'])).toBe('Residential')
   })
 })
