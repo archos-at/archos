@@ -42,7 +42,7 @@ const request = (
   headers: Record<string, string> = {}
 ): Request =>
   new Request(`http://localhost/api/internal/document-file${query}`, {
-    headers: { ...(token ? { 'x-grid-internal-token': token } : {}), ...headers },
+    headers: { ...(token ? { 'x-internal-token': token } : {}), ...headers },
   })
 
 const RESTRICTED = 'proj_1_r0123456789ab'

@@ -1,4 +1,4 @@
-import type { RegisterRow } from './store'
+import type { RegisterRow, StreetRow } from './store'
 import type { ParsedAddress } from './parse'
 import { houseKey, placeKey } from './normalize'
 import type { UNVERIFIED_REASONS } from './wire'
@@ -50,4 +50,12 @@ export function outcomeOf(rows: readonly RegisterRow[], conflict = false): Match
   if (rows.length === 0) return { status: 'none', reason: 'no_register_hit', rows: [] }
   const municipalities = new Set(rows.map((row) => `${row.release.register}:${row.municipalityCode}`))
   return { status: 'none', reason: municipalities.size > 1 ? 'multi_leaf' : 'ambiguous', rows: [...rows] }
+}
+
+export const MIN_SHORTENED_STREET = 3
+
+export function onlyStreetOf(streets: readonly Pick<StreetRow, 'streetKey' | 'placeKeys'>[], prefix: string, placeKeys: readonly string[] | null): string | null {
+  if (prefix.length < MIN_SHORTENED_STREET) return null
+  const keys = new Set(streets.filter((street) => !placeKeys || street.placeKeys.some((key) => placeKeys.includes(key))).map((street) => street.streetKey))
+  return keys.size === 1 ? [...keys][0] : null
 }

@@ -109,7 +109,7 @@ class TestTheEnvelopeIsEchoed:
 
     async def test_a_run_without_an_envelope_files_nothing(self, _one_store, monkeypatch, calls) -> None:
         await _write(_one_store)
-        _bind_context(monkeypatch, headers={"x-grid-project-id": PROJECT}, conversation_id=CONVERSATION)
+        _bind_context(monkeypatch, headers={"x-project-id": PROJECT}, conversation_id=CONVERSATION)
 
         message = await _file(monkeypatch, [], calls)
         assert "signed session credential" in message
@@ -122,9 +122,9 @@ class TestTheEnvelopeIsEchoed:
         _bind_context(
             monkeypatch,
             headers={
-                "x-grid-project-id": PROJECT,
-                "x-grid-request-context": header,
-                "x-grid-request-context-sig": sig,
+                "x-project-id": PROJECT,
+                "x-request-context": header,
+                "x-request-context-sig": sig,
             },
             conversation_id=CONVERSATION,
         )
@@ -224,8 +224,8 @@ class TestRefusals:
         _bind_context(
             monkeypatch,
             headers={
-                "x-grid-request-context": ENVELOPE_HEADER,
-                "x-grid-request-context-sig": ENVELOPE_SIG,
+                "x-request-context": ENVELOPE_HEADER,
+                "x-request-context-sig": ENVELOPE_SIG,
             },
             conversation_id=CONVERSATION,
         )

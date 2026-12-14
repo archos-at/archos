@@ -40,3 +40,21 @@ export const addressRegisterEntries = pgTable(
 )
 
 export type AddressRegisterEntryRow = typeof addressRegisterEntries.$inferSelect
+
+export const addressRegisterStreets = pgTable(
+  'address_register_streets',
+  {
+    releaseId: uuid('release_id')
+      .notNull()
+      .references(() => addressRegisterReleases.id, { onDelete: 'cascade' }),
+    streetKey: text('street_key').notNull(),
+    postcode: text('postcode').notNull(),
+    municipalityCode: text('municipality_code').notNull(),
+    streetName: text('street_name').notNull(),
+    municipalityName: text('municipality_name').notNull(),
+    localityName: text('locality_name'),
+    placeKeys: text('place_keys').array().notNull().default([]),
+    addressCount: integer('address_count').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.releaseId, table.streetKey, table.postcode, table.municipalityCode] })]
+)

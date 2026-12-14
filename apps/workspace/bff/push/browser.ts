@@ -1,5 +1,4 @@
 import type { PushClient } from './client'
-import { LEGACY_WORKER_MESSAGES } from './legacy-worker-names'
 import type { PushDeviceView } from './types'
 
 export type PushSupport = 'unsupported' | 'needs-install' | 'denied' | 'default' | 'granted'
@@ -171,7 +170,6 @@ export async function closeNotifications(request: CloseNotificationsRequest): Pr
   const registration = await navigator.serviceWorker.getRegistration('/')
   const worker = registration?.active
   worker?.postMessage({ type: 'close-notifications', ...request })
-  worker?.postMessage({ type: LEGACY_WORKER_MESSAGES.closeNotifications, ...request })
 }
 
 export function setAppBadge(count: number): void {

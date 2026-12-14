@@ -138,7 +138,7 @@ class SkillReviewRequest(BaseModel):
         default=None,
         description=(
             "WorkOS organization id, so the review reaches the org's BYOK LLM credential. "
-            "Falls back to the X-Grid-Organization-Id header when omitted."
+            "Falls back to the X-Organization-Id header when omitted."
         ),
     )
 

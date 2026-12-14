@@ -218,7 +218,7 @@ def test_the_fixture_bff_drops_the_mcp_door_without_the_token(tmp_path: Path) ->
         request = urllib.request.Request(
             f"{bff.url}/api/mcp",
             data=b"{}",
-            headers={"Content-Type": "application/json", "X-Grid-Internal-Token": "wrong"},
+            headers={"Content-Type": "application/json", "X-Internal-Token": "wrong"},
             method="POST",
         )
         with pytest.raises(Exception):  # noqa: B017 - a dropped connection, whatever urllib calls it

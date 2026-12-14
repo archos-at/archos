@@ -1,2 +1,2 @@
-# drop after release 2026-W51
+# drop after release 2027-W02
 LEGACY_AGENT_KIND = "piloti"

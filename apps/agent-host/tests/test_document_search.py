@@ -71,9 +71,9 @@ def _client(app):
 def _scope_headers(scope: list[str], secret: str | None = None) -> dict[str, str]:
     payload = json.dumps({"collectionScope": scope})
     header = base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")
-    headers = {"x-grid-request-context": header}
+    headers = {"x-request-context": header}
     if secret:
-        headers["x-grid-request-context-sig"] = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+        headers["x-request-context-sig"] = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
     return headers
 
 
@@ -241,7 +241,7 @@ async def test_search_forged_raw_scope_header_not_honored(app, monkeypatch):
         res = await client.post(
             "/v1/collections/proj_victim/search",
             json={"query": "q"},
-            headers={"x-grid-collection-scope": scope},
+            headers={"x-collection-scope": scope},
         )
 
     assert res.status_code == 403
