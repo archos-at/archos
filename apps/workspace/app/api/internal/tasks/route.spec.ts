@@ -93,7 +93,7 @@ function call(body: unknown, headers: Record<string, string> = envelopeHeaders()
   return POST(
     new Request('https://example.test/api/internal/tasks', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-grid-internal-token': SECRET, ...headers },
+      headers: { 'Content-Type': 'application/json', 'x-internal-token': SECRET, ...headers },
       body: JSON.stringify(body),
     }),
   )

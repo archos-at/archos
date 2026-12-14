@@ -21,6 +21,7 @@ export const projectLawUseSchema = z
     editionId: z.string().nullable(),
     role: z.enum(EDITION_ROLES),
     qualifier: z.enum(['uncurated', 'office_maintained']).nullable(),
+    title: z.string(),
     designation: z.string().nullable(),
     editionLabel: z.string().nullable(),
     applicability: useApplicabilitySchema.nullable(),

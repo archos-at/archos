@@ -154,7 +154,7 @@ describe('X-Org-Instructions', () => {
 })
 
 describe('federalState (backlog T3-9 follow-up, 2026-07-16, user-mandated) — envelope-only', () => {
-  it('buildRequestContextHeaders never emits a header for it (no individual X-Grid-Bundesland header)', () => {
+  it('buildRequestContextHeaders never emits a header for it (no individual X-Bundesland header)', () => {
     const headers = buildRequestContextHeaders({ federalState: 'vienna' })
     expect(headers).toEqual({})
     expect(Object.keys(headers).some((name) => name.toLowerCase().includes('federalstate'))).toBe(false)

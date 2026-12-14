@@ -30,7 +30,6 @@ import {
 } from './mcp-config'
 import { SENSITIVITIES, type Sensitivity } from './operation'
 import type { AgentDoor } from './exposure'
-import { hasHeader, readHeader } from '@/lib/http/legacy-header-names'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { AGENT_KIND, type AgentKind } from '@/lib/agent-kind'
 import { decisionFromRequest } from '@/lib/conversation-context'
@@ -216,7 +215,7 @@ async function platformPrincipal(auth: AuthInfo, userId: string): Promise<AgentP
 }
 
 function answerMessageIdOf(request: Request): string | null {
-  const value = readHeader(request.headers, ANSWER_MESSAGE_HEADER)?.trim()
+  const value = request.headers.get(ANSWER_MESSAGE_HEADER)?.trim()
   return value && isUuid(value) ? value : null
 }
 
@@ -249,7 +248,7 @@ export async function resolvePrincipal(
   request: Request,
   deps: PrincipalDeps = {},
 ): Promise<AgentPrincipal | AuthChallenge> {
-  if (hasHeader(request.headers, INTERNAL_TOKEN_HEADER)) {
+  if (request.headers.has(INTERNAL_TOKEN_HEADER)) {
     if (doorOf(request) === 'platform') return refuse(403, PRODUCT_NAME + ' does not use the platform door.')
     return agentPrincipal(request)
   }

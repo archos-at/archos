@@ -87,7 +87,7 @@ and the signing secret are the same secret, so a Python tier that built its own
 envelope would be choosing the user id with a credential that only
 authenticates the service. A run with no envelope (CLI, eval, a background run
 that carries none) has no acting person, and the tool refuses rather than
-falling back to the unsigned individual headers (`x-grid-user-id`), which a
+falling back to the unsigned individual headers (`x-user-id`), which a
 caller could have set.
 
 A background run acts as the person who commissioned it (ADR-0108), and the job

@@ -40,7 +40,6 @@ import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersProjectRes
 import { DoorEventBus, listeningAs } from './door/event-bus'
 import { asksForTasks, serveTaskListen } from './door/task-listen'
 import { DOOR_CACHE_HINTS } from './door/cache-hints'
-import { LEGACY_MODE_HEADER, canonicalRequest } from './legacy-names'
 import { OFFICE_SERVER_NAME, PLATFORM_SERVER_NAME } from './server-name'
 import { META_TOOL_ICONS, serverIcons } from './icons'
 import { META_OUTPUT_SCHEMAS } from './meta-output-schemas'
@@ -83,7 +82,7 @@ const ALWAYS_LOAD: ReadonlySet<string> = new Set(['project-list', 'knowledge-sea
 const ALWAYS_LOAD_META = { 'anthropic/alwaysLoad': true } as const
 
 export function resolveMode(request: Request): McpMode {
-  const asked = new URL(request.url).searchParams.get('mode') ?? request.headers.get(LEGACY_MODE_HEADER)
+  const asked = new URL(request.url).searchParams.get('mode')
   return asked?.toLowerCase() === 'tools' ? 'tools' : 'search'
 }
 
@@ -343,16 +342,15 @@ export function createAgentDoorHandler(
     bus: modern.bus,
     async fetch(request: Request, options: { authInfo?: AuthInfo } = {}): Promise<Response> {
       if (request.method.toUpperCase() !== 'POST') return modern.fetch(request, options)
-      const posted = await canonicalRequest(request)
-      if (await isLegacyRequest(posted)) return serveLegacyAsJson(posted, options.authInfo, onerror)
-      if (posted.headers.get('mcp-method') === 'subscriptions/listen' && options.authInfo) {
-        const body: unknown = await posted.clone().json().catch(() => null)
-        if (asksForTasks(body)) return serveTaskListen(body, options.authInfo.extra as unknown as AgentDoorRequest, posted.signal, onerror)
-        return serveListen((r, o) => modern.fetch(r, o), posted, options.authInfo)
+      if (await isLegacyRequest(request)) return serveLegacyAsJson(request, options.authInfo, onerror)
+      if (request.headers.get('mcp-method') === 'subscriptions/listen' && options.authInfo) {
+        const body: unknown = await request.clone().json().catch(() => null)
+        if (asksForTasks(body)) return serveTaskListen(body, options.authInfo.extra as unknown as AgentDoorRequest, request.signal, onerror)
+        return serveListen((r, o) => modern.fetch(r, o), request, options.authInfo)
       }
-      if (!options.authInfo) return modern.fetch(posted, options)
-      const extra = { ...options.authInfo.extra, ...(await requestMetaOf(posted)) }
-      return modern.fetch(posted, { ...options, authInfo: { ...options.authInfo, extra } })
+      if (!options.authInfo) return modern.fetch(request, options)
+      const extra = { ...options.authInfo.extra, ...(await requestMetaOf(request)) }
+      return modern.fetch(request, { ...options, authInfo: { ...options.authInfo, extra } })
     },
   }
 }

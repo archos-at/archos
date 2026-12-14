@@ -114,7 +114,7 @@ function call(body: unknown, headers: Record<string, string> = envelopeHeaders()
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-grid-internal-token': SECRET,
+        'x-internal-token': SECRET,
         ...headers,
       },
       body: JSON.stringify(body),
