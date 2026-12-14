@@ -6,7 +6,7 @@ import type { ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profil
 import { deriveAll, withDerivedClass } from './derivation-view'
 import { locationRegisterFor } from './location-register'
 import { computeNeeds } from './needs'
-import type { IntakeMode } from './types'
+import type { IntakeMode, Need } from './types'
 import { AT_SETUP_RECORDS } from './at-setup.fixtures'
 import { withShippedFallback } from '@/lib/base-knowledge/rulesets/shipped'
 import { procedureDateOf } from '@/lib/project-profile/intake-stages/project-basis'
@@ -101,10 +101,14 @@ export const NOTHING_RELEASED: readonly StoredRuleset[] = withShippedFallback([]
 
 export const AUSTRIA_RELEASED: readonly StoredRuleset[] = withShippedFallback(AT_SETUP_RECORDS)
 
+function asDevelopRead(needs: readonly Need[]): Need[] {
+  return needs.map(({ sourceDocuments: _namedFromFoundIn, ...need }) => need)
+}
+
 export function setupReadings(parityCase: ParityCase, records: readonly StoredRuleset[] = NOTHING_RELEASED) {
   const { profile, location, mode } = parityCase
   const definition = projectIntakeDefinitionV1
-  const needs = computeNeeds(profile, definition, { mode, dismissed: [], records })
+  const needs = asDevelopRead(computeNeeds(profile, definition, { mode, dismissed: [], records }))
   return {
     needs,
     derivations: deriveAll(profile, definition, { records }),

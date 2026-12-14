@@ -52,6 +52,7 @@ Variables set in `docker-compose.yaml` under `environment:` take precedence over
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `WORKOS_CLIENT_ID` | When `REQUIRE_AUTH=true` | — | WorkOS client ID. Format: `client_xxx`. Read by the frontend and by every backend tier (the chat, api, agent-worker and folder-cards-worker roles, which all share `backendEnv` in `deploy/pulumi/src/app/config.ts`). It loads the backend's JWT validator, and with `REQUIRE_AUTH=true` the backend refuses to start without one. In Kubernetes it is set on all of them from `grid-oib:workosClientId`; in Compose the backend reads it from `deploy/.env` through `env_file`. |
+| `WORKOS_JWKS_URL` | No | `https://api.workos.com/sso/jwks/<WORKOS_CLIENT_ID>` | The key set the backend verifies session tokens against, in place of WorkOS's. Only for the local stack, whose test double `scripts/local-stack/fake-workos.mjs` signs the sessions (`LOCAL_STACK_BACKEND_AUTH=true`); outside `APP_ENV` development, dev or local the backend refuses to start with it set. The issuer it checks stays WorkOS's. Backend (`apps/agent-host/src/agent_host/auth/workos_validator.py`); never set in a deployment. |
 | `WORKOS_API_KEY` | When `REQUIRE_AUTH=true` | — | WorkOS API key. Format: `sk_live_xxx` (production) or `sk_test_xxx` (test mode). |
 | `WORKOS_REDIRECT_URI` | When `REQUIRE_AUTH=true` | `http://localhost:3000/api/auth/callback` | AuthKit OAuth callback URL. Must match the redirect URI configured in WorkOS dashboard. |
 | `WORKOS_AUTHKIT_DOMAIN` | No | — | The AuthKit domain of the WorkOS environment (for example `auth.piloti.at` or `xyz-123.authkit.app`), without scheme. The authorization server for the agent door (ADR-0122): `/api/mcp` verifies external agents' bearer tokens against `https://<domain>/oauth2/jwks` with issuer `https://<domain>`, and the OAuth protected-resource metadata names it as the authorization server. Unset: the external door answers 503 and the agent's in-product calls still work. MCP Auth must be enabled in the WorkOS dashboard. Frontend service (BFF); Pulumi sets it from `grid-oib:workosAuthkitDomain` (Staging `grateful-view-25-staging.authkit.app`, Production `prestigious-energy-03.authkit.app`). |
@@ -242,7 +243,10 @@ Read by `scripts/local-stack/local-stack.sh` and the files beside it, never by t
 | `EXPLORE_MINUTES`, `EXPLORE_USER` | No | `5`, `anna` | How long `task local:explore` runs, and as whom |
 | `BOMBADIL_BIN` | No | `~/.cache/bombadil/<version>/bombadil`, downloaded and checked against its pinned sha256 | The Bombadil binary `explore.sh` runs |
 | `CHROME` | No | Playwright's Chromium under `/opt/pw-browsers` or `~/.cache/ms-playwright`, else what Bombadil finds | The browser Bombadil drives |
-| `LOCAL_STACK_UI_ORIGIN`, `LOCAL_STACK_COOKIE_ANNA`, `LOCAL_STACK_COOKIE_BERT` | Set by the stack | — | What `smoke-memory.cjs` opens and as whom |
+| `LOCAL_STACK_LLM`, `LOCAL_STACK_LLM_PORT` | No | `provider`, `4011` | `provider`: the backend calls OpenRouter with `OPENROUTER_API_KEY`. `fake`: it calls `fake-llm.mjs` on that port, which answers every completion with one fixed text |
+| `LOCAL_STACK_BACKEND_AUTH` | No | `false` | `true` runs the backend with `REQUIRE_AUTH=true`, verifying sessions against the test double's keys (`WORKOS_JWKS_URL`) and refusing a wrongly signed request context, as staging does |
+| `LOCAL_STACK_UI_ORIGIN`, `LOCAL_STACK_COOKIE_ANNA`, `LOCAL_STACK_COOKIE_BERT` | Set by the stack | — | What `smoke-memory.cjs` and `smoke-ask.mjs` open and as whom |
+| `SMOKE_ASK_SECONDS` | No | `60` | How long `task local:smoke:ask` waits for the ask to complete |
 | `PLAYWRIGHT_MODULE` | No | `playwright`, then `/opt/node-tools/node_modules/playwright`, then the UI's `playwright-core` | The Playwright package `smoke-memory.cjs` loads |
 | `PGBIN` | No | the newest `/usr/lib/postgresql/*/bin` | PostgreSQL server binaries, as for `scripts/rls-test-db.sh` |
 

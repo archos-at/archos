@@ -3768,6 +3768,10 @@
     "de": "Im E-Mail-Eingang heißt die Schaltfläche, die alle ablagebereiten E-Mails ablegt, jetzt „Alle {n} ablagebereiten E-Mails ablegen“, damit sie nicht mehr wie die Schaltfläche neben einer Unterhaltung klingt. Bei einem Anhang ersetzt „Details ändern“ die abgeschnitten wirkende Beschriftung „Name, Dokumentart …“."
   },
   {
+    "en": "In the English app, the setup questions now name the document to upload in English only, such as \"the permit\", without a German term in brackets.",
+    "de": "In der englischen App nennen die Setup-Fragen das hochzuladende Dokument jetzt nur auf Englisch, zum Beispiel „the permit“, ohne deutschen Begriff in Klammern."
+  },
+  {
     "en": "In the Herleitung a passage read by point now shows the point, such as „Pkt. 3.5.2“, before the page.",
     "de": "In der Herleitung steht bei einer punktgenau gelesenen Stelle jetzt der Punkt, etwa „Pkt. 3.5.2“, vor der Seite."
   },
@@ -7278,6 +7282,10 @@
   {
     "en": "When an answer rests on one place in a document, Piloti now opens it beside the chat once the answer is there, at that page with the passage or area marked, and a row under the answer undoes it in one click. It opens only what you may see yourself and never while you are typing, and a switch under the answer or on your profile page turns it off.",
     "de": "Wenn eine Antwort auf einer Stelle in einem Dokument beruht, öffnet Piloti das Dokument jetzt neben dem Chat, sobald die Antwort vorliegt – auf der entsprechenden Seite und mit markierter Textstelle oder Fläche. Über eine Zeile unter der Antwort können Sie das mit einem Klick rückgängig machen. Es werden nur Inhalte geöffnet, die Sie selbst sehen dürfen, und nie während Sie tippen. Über einen Schalter unter der Antwort oder auf Ihrer Profilseite können Sie die Funktion deaktivieren."
+  },
+  {
+    "en": "When an extension raises the Gebäudeklasse, the class card in a project's setup names the limits crossed in your language, no longer with German labels in the English app, and keeps each \"before → after\" pair on one line.",
+    "de": "Wenn ein Zubau die Gebäudeklasse erhöht, nennt die Klassenkarte in den Projekteinstellungen die überschrittenen Grenzwerte in Ihrer Sprache, verwendet also auch in der englischen App keine deutschen Bezeichnungen mehr, und zeigt jedes „Vorher → Nachher“-Paar in einer Zeile."
   },
   {
     "en": "When an upload to a project has been read, its inbox notice says what it brought: how many documents of which kind, the findings it opened or settled, references the project cannot answer and pages not read in full, with a link to the project's findings.",
