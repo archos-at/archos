@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
-    "tsrs": "7.1.0-beta.tsrs9",
+    "tsrs": "7.1.0-rc.1",
     "typescript": "^6.0.3"
   }
 }
