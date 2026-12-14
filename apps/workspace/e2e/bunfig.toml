@@ -1,0 +1,3 @@
+# Real Chromium through playwright-core: none of the unit suite's happy-dom or preloads.
+[test]
+timeout = 30000
