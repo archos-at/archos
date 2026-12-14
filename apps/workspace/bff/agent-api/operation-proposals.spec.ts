@@ -346,7 +346,7 @@ describe('proposeOperation', () => {
     expect((store.get(proposalId)?.payload as { input: { body: unknown } }).input.body).toEqual({ title: 'Schnitt', conversationId: 'conv_1' })
   })
 
-  it('keeps the turn’s answer as the proposal’s origin message (x-grid-answer-message-id)', async () => {
+  it('keeps the turn’s answer as the proposal’s origin message (x-answer-message-id)', async () => {
     const answerMessageId = '0d9f8e7c-6b5a-4c3d-9e2f-1a0b9c8d7e6f'
     await proposeOperation({
       principal: { session: ASKER, conversationId: 'conv_1', projectId: PROJECT, answerMessageId },

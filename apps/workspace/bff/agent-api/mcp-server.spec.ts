@@ -7,7 +7,6 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AGENT_OPERATIONS } from './catalog'
 import { buildMcpServer, createAgentDoorHandler, resolveMode } from './mcp-server'
-import { LEGACY_MODE_HEADER } from './legacy-names'
 import { BACKEND_OPERATIONS } from './backend-operations'
 import { visibleBackendOperations, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -124,13 +123,10 @@ describe('search mode', () => {
 describe('mode and instructions', () => {
   const at = (url: string, headers: Record<string, string> = {}) => new Request(url, { headers })
 
-  it('defaults to search and reads the query, then the legacy header', () => {
+  it('defaults to search and reads the mode from the query only', () => {
     expect(resolveMode(at('https://x.test/api/mcp'))).toBe('search')
     expect(resolveMode(at('https://x.test/api/mcp?mode=tools'))).toBe('tools')
-    expect(resolveMode(at('https://x.test/api/mcp?mode=tools', { [LEGACY_MODE_HEADER]: 'search' }))).toBe('tools')
-    expect(resolveMode(at('https://x.test/api/mcp', { [LEGACY_MODE_HEADER]: 'tools' }))).toBe('tools')
     expect(resolveMode(at('https://x.test/api/mcp?mode=nonsense'))).toBe('search')
-    expect(resolveMode(at('https://x.test/api/mcp', { [LEGACY_MODE_HEADER]: 'discovery' }))).toBe('search')
   })
 })
 

@@ -213,16 +213,16 @@ def add_feedback_digest_routes(router: APIRouter) -> None:
     )
     async def feedback_digest(
         request: FeedbackDigestRequest,
-        x_grid_organization_id: str | None = Header(default=None),
+        x_organization_id: str | None = Header(default=None),
     ) -> FeedbackDigestResponse:
         if request.up + request.down == 0:
             return FeedbackDigestResponse(headline="", error="no_feedback")
 
         language = "German" if request.locale.lower().startswith("de") else "English"
-        causes = await _label_causes(request, x_grid_organization_id)
+        causes = await _label_causes(request, x_organization_id)
         brief = _build_brief(request, causes)
 
-        cred = await asyncio.to_thread(_llm_settings, x_grid_organization_id, data_policy=ZERO_DATA_RETENTION)
+        cred = await asyncio.to_thread(_llm_settings, x_organization_id, data_policy=ZERO_DATA_RETENTION)
         if not cred.api_key:
             return FeedbackDigestResponse(headline="", error="llm_not_configured")
 

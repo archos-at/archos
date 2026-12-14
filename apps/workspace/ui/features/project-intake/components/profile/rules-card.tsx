@@ -36,8 +36,10 @@ function RoleDot({ role }: { role: Role }): JSX.Element {
   )
 }
 
-const nameOf = (use: ProjectLawUse): string =>
-  [use.designation ?? use.workId, use.editionLabel].filter(Boolean).join(' ')
+const nameOf = (use: ProjectLawUse): string => {
+  const name = use.designation ?? use.title
+  return use.editionLabel && use.editionLabel !== name ? `${name} ${use.editionLabel}` : name
+}
 
 export function RulesCard({ view }: { view: IntakeView }): JSX.Element | null {
   const t = useTranslations(intakeProfileStepCopy)
@@ -130,7 +132,7 @@ function LawChip({ projectId, use, factLabels }: { projectId: string; use: Proje
         asChild
         interactive
         variant="outline"
-        className="bg-card h-7 gap-1.5 rounded-lg px-2.5 text-[13px] font-normal pointer-coarse:h-9"
+        className="bg-card h-auto min-h-7 gap-1.5 rounded-lg px-2.5 py-1 text-left text-[13px] font-normal whitespace-normal pointer-coarse:min-h-9"
       >
         <button
           type="button"
@@ -142,7 +144,7 @@ function LawChip({ projectId, use, factLabels }: { projectId: string; use: Proje
           {...peek.triggerProps}
         >
           <RoleDot role={use.role} />
-          <span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">
             {name}
             {(use.role !== 'binding' || use.qualifier || toCheck) && <span className="text-muted-foreground">, {role}</span>}
           </span>

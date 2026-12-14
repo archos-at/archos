@@ -368,6 +368,9 @@
                   "type": "string"
                 }
               },
+              "title": {
+                "type": "string"
+              },
               "designation": {
                 "type": [
                   "string",
@@ -513,6 +516,7 @@
               "connectsBy",
               "labels",
               "corpusFiles",
+              "title",
               "designation",
               "editionLabel",
               "issuer",

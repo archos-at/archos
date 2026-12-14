@@ -31,7 +31,7 @@ OLDER = "Grundriss_EG_Index_B.pdf"
 NEWER = "Grundriss_EG_Index_C.pdf"
 OLDER_ID = "7186991c-6da4-449a-96b5-fd486486b5f3"
 NEWER_ID = "1ff98258-d47c-4636-9d9c-81149342c013"
-ORG_HEADERS = {"x-grid-organization-id": "org_1"}
+ORG_HEADERS = {"x-organization-id": "org_1"}
 SUGGESTION = {
     "of": OLDER,
     "confidence": 0.9,
