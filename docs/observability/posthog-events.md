@@ -19,7 +19,7 @@ events. `tests/test_posthog_boundaries.py` enforces that.
   crossing a limit) has no user, and no event carries a fresh random id any
   more: `captureServer` (Node) and `posthog_client.resolve_identity` (Python)
   file it under the stable id `organization:<org id>` when the office is known,
-  else `system`, with `$process_person_profile: false`, so no person is minted
+  else `system`, with the event option `process_person_profile: false`, so no person is minted
   and a per-office funnel still joins. An exception takes the acting user and
   office from the request's tenant scope (Node) or signed envelope (Python).
 - **Every event carries `deployment`**, the Pulumi stack it came from (`prod`,
@@ -78,7 +78,7 @@ events. `tests/test_posthog_boundaries.py` enforces that.
   un-awaited behind their own `try`. With PostHog unconfigured every call is a
   no-op and reads nothing.
 - **Every server event passes `scrubServerEvent`** (`lib/analytics/scrub-server-event.ts`),
-  posthog-node's `before_send`, which removes the query and fragment parameters
+  posthog-node's `beforeSend`, which removes the query and fragment parameters
   named `sig`, `token`, `secret`, `key`, `code` or `state` from any string in
   the event, so a signed image link or an OAuth callback cannot leave the process
   by accident.

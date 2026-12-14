@@ -208,7 +208,7 @@ describe('a failed ingest', () => {
       })
     )
     expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Meier')
-    const [error, , properties] = captureException.mock.calls[0] as unknown as [Error, unknown, Record<string, unknown>]
+    const [error, { properties }] = captureException.mock.calls[0] as unknown as [Error, { properties: Record<string, unknown> }]
     expect(error.message).toBe('document ingest failed: crashed')
     expect(properties).toMatchObject({ organization_id: 'org-1', document_id: 'doc-1', error_reason: 'crashed' })
   })
@@ -219,7 +219,7 @@ describe('a failed ingest', () => {
     expect(captureServer).toHaveBeenCalledWith(
       expect.objectContaining({ properties: expect.objectContaining({ error_reason: reason, error_category: 'deterministic' }) })
     )
-    const [error, , properties] = captureException.mock.calls[0] as unknown as [Error, unknown, Record<string, unknown>]
+    const [error, { properties }] = captureException.mock.calls[0] as unknown as [Error, { properties: Record<string, unknown> }]
     expect(error.message).toBe(`document ingest failed: ${reason}`)
     expect(properties).toMatchObject({ error_reason: reason, error_category: 'deterministic' })
   })
@@ -282,7 +282,7 @@ describe('announceIngestFailed', () => {
         },
       })
       expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Meier')
-      const [error, , properties] = captureException.mock.calls[0] as unknown as [Error, unknown, Record<string, unknown>]
+      const [error, { properties }] = captureException.mock.calls[0] as unknown as [Error, { properties: Record<string, unknown> }]
       expect(error.message).toBe('document ingest failed: bytes_missing')
       expect(properties).toMatchObject({ organization_id: 'org-1', document_id: 'doc-9', settled_by: failedBy })
     }
