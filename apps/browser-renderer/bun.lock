@@ -12,7 +12,7 @@
         "ws": "8.23.1",
       },
       "devDependencies": {
-        "devtools-protocol": "0.0.1759784",
+        "devtools-protocol": "0.0.1763548",
       },
     },
   },
@@ -189,7 +189,7 @@
 
     "delaunator": ["delaunator@5.1.0", "", { "dependencies": { "robust-predicates": "^3.0.2" } }, "sha512-AGrQ4QSgssa1NGmWmLPqN5NY2KajF5MqxetNEO+o0n3ZwZZeTmt7bBnvzHWrmkZFxGgr4HdyFgelzgi06otLuQ=="],
 
-    "devtools-protocol": ["devtools-protocol@0.0.1759784", "", {}, "sha512-OGBipRPaBdcYm7zF7eBL8ieUO1ulWx9TLnFR7VJDLPXTWRLPD/o9fv6klOkzK7TFo+77oFJz2/hAT2a4mmZzdQ=="],
+    "devtools-protocol": ["devtools-protocol@0.0.1763548", "", {}, "sha512-DWCxQV1eh8E2alqN2AKaonooe98CKGePz77VP9IoSi37+xUX5ewMhBAiU7Rj0Ljz+cFHpQb9FwR9qae/L1rsEA=="],
 
     "dompurify": ["dompurify@3.4.18", "", { "optionalDependencies": { "@types/trusted-types": "^2.0.7" } }, "sha512-ofe3wI/uNm68HInABYFJYqQxRw1EaKAjNdrFVKqjUY+UZurvNd2L/HuQe097s/4RivWiZyP6tT7aoT8atjfhwg=="],
 
