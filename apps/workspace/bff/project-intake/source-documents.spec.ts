@@ -3,6 +3,9 @@
  */
 import { describe, expect, it } from 'vitest'
 import { FOUND_IN, foundInKinds } from '@/lib/project-profile/intake-options'
+import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
+import { computeNeeds } from './needs'
+import { AUSTRIA_RELEASED, parityCases } from './setup-parity.fixtures'
 import {
   documentHolds,
   unreadableReason,
@@ -44,6 +47,25 @@ describe('the document a value is usually found in', () => {
       'elevation',
     ])
   })
+})
+
+describe('the documents a need of a real profile is found in', () => {
+  const needsOf = (placement: string) =>
+    parityCases()
+      .filter((parityCase) => parityCase.placement === placement)
+      .flatMap(({ profile, mode }) =>
+        computeNeeds(profile, projectIntakeDefinitionV1, { mode, dismissed: [], records: AUSTRIA_RELEASED })
+      )
+
+  it.each(['austria', 'unplaced', 'abroad', 'contradictory'])(
+    'are the kinds of its own foundIn, on every need of a project %s',
+    (placement) => {
+      const needs = needsOf(placement)
+      expect(needs.length).toBeGreaterThan(0)
+      expect(needs.filter((found) => found.foundIn.length > 0).length).toBeGreaterThan(0)
+      for (const found of needs) expect([found.key, found.sourceDocuments]).toEqual([found.key, foundInKinds(found.foundIn)])
+    }
+  )
 })
 
 describe('a document that could not be read', () => {

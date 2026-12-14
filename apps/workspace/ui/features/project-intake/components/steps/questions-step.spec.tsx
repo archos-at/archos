@@ -120,7 +120,7 @@ describe('QuestionsStep', () => {
     setup(QUESTIONS_READY)
     const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
     expect(within(card).getByTestId('document-hand-in-ask')).toHaveTextContent(
-      'Please upload the title block of the submission drawings or the building description (Baubeschreibung). ' +
+      'Please upload the title block of the submission drawings or the building description. ' +
         `${PRODUCT_NAME} reads this value from it, and the value decides the building class.`
     )
     expect(within(card).queryByTestId('unreadable-sources')).toBeNull()
@@ -132,7 +132,7 @@ describe('QuestionsStep', () => {
     const pick = within(card).getAllByRole('button', { name: /^Choose file for:/ }).find((button) => button.dataset.attr === 'intake-pick')
     expect(pick).toBeDefined()
     expect(within(pick as HTMLElement).getByTestId('document-hand-in-ask-phone')).toHaveTextContent(
-      'Please upload the title block of the submission drawings or the building description (Baubeschreibung).'
+      'Please upload the title block of the submission drawings or the building description.'
     )
     expect(pick).not.toHaveTextContent('Usually found in')
   })
