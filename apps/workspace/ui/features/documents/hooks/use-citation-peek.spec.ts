@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { act } from '@testing-library/react'
-import { renderHook, waitFor } from '@/test-utils'
+import { renderHook } from '@/test-utils'
 import { HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
 import { useChatStore } from '@/features/chat/store'
 import type { ChatMessage, CitationSource, Conversation } from '@/features/chat/types'
+import type { FileItem } from '../components/project-file-workspace'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import { resetFilePeekBinding } from '../lib/open-file-peek'
 import { resetSurfacedDocumentsCache } from './use-surfaced-documents'
@@ -76,12 +77,25 @@ function observe() {
   return { asked, opened, unsubscribe }
 }
 
+function peekOpened(): Promise<FileItem> {
+  return new Promise((resolve) => {
+    const open = useFilePreviewStore.getState().file
+    if (open) return resolve(open)
+    const unsubscribe = useFilePreviewStore.subscribe((state) => {
+      if (!state.file) return
+      unsubscribe()
+      resolve(state.file)
+    })
+  })
+}
+
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 const CONTROL_FILE = 'Kontrolle.pdf'
 
 async function flushWithControl() {
   const messages = useChatStore.getState().currentConversation?.messages ?? []
+  const opened = peekOpened()
   act(() => {
     useChatStore.setState({
       currentConversation: conversation([
@@ -93,7 +107,7 @@ async function flushWithControl() {
       ]),
     })
   })
-  await waitFor(() => expect(useFilePreviewStore.getState().file?.id).toBe('ctrl'))
+  expect((await opened).id).toBe('ctrl')
 }
 
 describe('useCitationPeek', () => {
@@ -127,9 +141,10 @@ describe('useCitationPeek', () => {
 
   it('opens the peek for a finished answer that cites one project file', async () => {
     useChatStore.setState({ currentConversation: conversation([answer()]) })
+    const opened = peekOpened()
     renderHook(() => useCitationPeek({ projectId: 'proj-1' }))
 
-    await waitFor(() => expect(useFilePreviewStore.getState().file?.filename).toBe('Plan.pdf'))
+    expect((await opened).filename).toBe('Plan.pdf')
     expect(useFilePreviewStore.getState().mode).toBe('peek')
     expect(useChatStore.getState().composerSubject?.filename).toBe('Plan.pdf')
   })

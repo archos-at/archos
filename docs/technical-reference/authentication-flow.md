@@ -185,8 +185,8 @@ In auth mode, the Next.js BFF acts as an auth gateway. When proxying to the Pyth
 | Header | Value | Routes |
 |---|---|---|
 | `Authorization` | `Bearer <accessToken>` | the `/websocket` upgrade, `/v1/*` |
-| `X-Grid-Organization-Id` | `session.organizationId` | WebSocket upgrade only |
-| `X-Grid-User-Id` | `session.userId` | WebSocket upgrade only |
+| `X-Organization-Id` | `session.organizationId` | WebSocket upgrade only |
+| `X-User-Id` | `session.userId` | WebSocket upgrade only |
 
 The `buildCollectionScopeFromRequest()` helper constructs the collection scope from the session's organization, project, and conversation IDs.
 
@@ -233,5 +233,5 @@ During WebSocket upgrade, `server.js:199` intercepts `/websocket` connections:
 2. This resolves the session via `getUserSession()`, checks project access, builds the collection scope
 3. If auth is required and no session, returns 401/403 and the socket is rejected
 4. On success, the response includes `organizationId`, `userId`, and `accessToken`
-5. `server.js` forwards these as `X-Grid-Organization-Id`, `X-Grid-User-Id`, and `Authorization: Bearer <token>` to the Python backend's WebSocket route
+5. `server.js` forwards these as `X-Organization-Id`, `X-User-Id`, and `Authorization: Bearer <token>` to the Python backend's WebSocket route
 6. The Python `/websocket` route checks these headers to identify the caller

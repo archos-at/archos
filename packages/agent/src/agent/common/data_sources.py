@@ -12,7 +12,7 @@ from .data_source_registry import get_source_id_for_tool
 
 DEFAULT_DATA_SOURCES: list[str] = ["web_search"]
 
-DISABLED_SOURCES_HEADER = "x-grid-disabled-sources"
+DISABLED_SOURCES_HEADER = "x-disabled-sources"
 
 logger = logging.getLogger(__name__)
 

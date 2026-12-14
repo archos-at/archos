@@ -37,14 +37,14 @@ const BODY = {
 const put = (body: unknown = BODY, token: string | null = 'test-token') =>
   new Request('http://localhost/api/internal/folder-cards', {
     method: 'PUT',
-    headers: { 'content-type': 'application/json', ...(token ? { 'x-grid-internal-token': token } : {}) },
+    headers: { 'content-type': 'application/json', ...(token ? { 'x-internal-token': token } : {}) },
     body: JSON.stringify(body),
   })
 
 const get = (query: string, method: 'GET' | 'DELETE' = 'GET', token: string | null = 'test-token') =>
   new Request(`http://localhost/api/internal/folder-cards${query}`, {
     method,
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 describe('/api/internal/folder-cards', () => {

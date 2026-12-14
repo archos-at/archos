@@ -1,4 +1,4 @@
--- drop after release 2026-W51: ADR-0182 phase 4, deploy 2, step 3. Read-only, app database.
+-- drop after release 2027-W02: ADR-0182 phase 4, deploy 2, step 3. Read-only, app database.
 -- The names apply.sql moves from piloti/ to generated/: 0 on every row once it has run.
 
 SELECT store, rows FROM (

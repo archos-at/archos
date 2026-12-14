@@ -34,8 +34,8 @@ Client WS connect → server.on('upgrade')
     → fetchCollectionScopeHeader(req, projectId, conversationId)
       → internal GET /api/auth/websocket-scope?projectId=&conversationId=
     → if 401/403 → reject socket
-    → set headers: x-grid-collection-scope, x-grid-organization-id,
-                    x-grid-user-id, authorization
+    → set headers: x-collection-scope, x-organization-id,
+                    x-user-id, authorization
     → backendProxy.ws(req, socket, head, { target: BACKEND_WS_URL })
   → else → dev? proxy to Next.js HMR : nextApp.getUpgradeHandler()
 ```
@@ -63,9 +63,9 @@ Called internally (no external route) by `server.js` during WebSocket upgrade. A
 
 | Header | Source | Purpose |
 |---|---|---|
-| `X-Grid-Request-Context` + `-Sig` | The signed turn context (`socketTurnHeaders`), without a scope | Identity, project, budget and model overrides the turn reads |
-| `X-Grid-Organization-Id` | Session `organizationId` | Tenant identification |
-| `X-Grid-User-Id` | Session `userId` | Caller identity |
+| `X-Request-Context` + `-Sig` | The signed turn context (`socketTurnHeaders`), without a scope | Identity, project, budget and model overrides the turn reads |
+| `X-Organization-Id` | Session `organizationId` | Tenant identification |
+| `X-User-Id` | Session `userId` | Caller identity |
 | `Authorization` | `Bearer <accessToken>` | JWT for backend validation |
 
 ## The chat wire

@@ -7,12 +7,10 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { LEGACY_WORKER_MESSAGES } from './legacy-worker-names'
 
 const SW_PATH = join(process.cwd(), 'public', 'sw.js')
 const sw = createRequire(import.meta.url)(SW_PATH) as {
   INBOX_TAG: string
-  LEGACY_NAMES: { close: string; navigate: string; tag: string }
   MESSAGE_CLOSE: string
   MESSAGE_NAVIGATE: string
   notificationOptions: (m: ReturnType<typeof parse>) => Record<string, unknown>
@@ -37,13 +35,6 @@ describe('the payload the server sends', () => {
       expect(message.title).toBe(PRODUCT_NAME)
       expect(message.url).toBe('/app/inbox')
     }
-  })
-})
-
-describe('the names the worker and the page both carry', () => {
-  it('agrees with the page-side legacy module on the old message names', () => {
-    expect(sw.LEGACY_NAMES.close).toBe(LEGACY_WORKER_MESSAGES.closeNotifications)
-    expect(sw.LEGACY_NAMES.navigate).toBe(LEGACY_WORKER_MESSAGES.navigate)
   })
 })
 
@@ -85,12 +76,6 @@ describe('closing notifications the page says are no longer news', () => {
     expect(sw.notificationsToClose(shown, { all: true })).toEqual(shown)
     expect(sw.notificationsToClose(shown, {})).toEqual([])
     expect(sw.notificationsToClose(shown, null)).toEqual([])
-  })
-
-  it('closes the inbox tag under both its names, so a notification an older worker showed still closes', () => {
-    const inbox = [{ tag: 'inbox' }, { tag: sw.LEGACY_NAMES.tag }, { tag: 'other' }]
-    expect(sw.notificationsToClose(inbox, { tags: ['inbox'] })).toEqual([inbox[0], inbox[1]])
-    expect(sw.notificationsToClose(inbox, { tags: [sw.LEGACY_NAMES.tag] })).toEqual([inbox[0], inbox[1]])
   })
 })
 
@@ -249,7 +234,6 @@ describe('the registered worker', () => {
     const { fire } = boot({ windows: [client] })
     await fire('notificationclick', { notification: { close: vi.fn(), data: { url: '/app/inbox' } } })
     expect(client.postMessage).toHaveBeenCalledWith({ type: 'navigate', url: '/app/inbox' })
-    expect(client.postMessage).toHaveBeenCalledWith({ type: LEGACY_WORKER_MESSAGES.navigate, url: '/app/inbox' })
   })
 
   it('opens a window when none is open, and never to a foreign address', async () => {
@@ -259,13 +243,10 @@ describe('the registered worker', () => {
     expect(opened).toEqual([`${ORIGIN}/app/inbox`, `${ORIGIN}/app/inbox`])
   })
 
-  it.each([
-    ['the new message', 'close-notifications'],
-    ['the old message, from a page one release old', LEGACY_WORKER_MESSAGES.closeNotifications],
-  ])('closes the notifications the page names, from %s', async (_label, type) => {
+  it('closes the notifications the page names', async () => {
     const { fire, notifications } = boot()
     notifications.push({ tag: 'a', close: vi.fn() }, { tag: 'b', close: vi.fn() })
-    await fire('message', { data: { type, tags: ['a'] } })
+    await fire('message', { data: { type: 'close-notifications', tags: ['a'] } })
     expect(notifications[0]?.close).toHaveBeenCalled()
     expect(notifications[1]?.close).not.toHaveBeenCalled()
   })

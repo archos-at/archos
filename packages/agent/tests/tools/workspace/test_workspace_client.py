@@ -14,7 +14,6 @@ import pytest
 from agent.common import bff_http
 from agent.tools.workspace import client
 from agent.tools.workspace import register as workspace
-from agent.tools.workspace.legacy_names import LEGACY_MODE_HEADER
 
 SECRET = "workspace-test-secret"  # noqa: S105 - test fixture value  # pragma: allowlist secret
 
@@ -41,7 +40,7 @@ def turn_of(user: str) -> dict[str, str]:
     raw = json.dumps({"organizationId": "org_1", "userId": user, "issuedAt": 1_757_500_000_000})
     header = base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
     signature = hmac.new(SECRET.encode(), raw.encode(), hashlib.sha256).hexdigest()
-    return {"x-grid-request-context": header, "x-grid-request-context-sig": signature}
+    return {"x-request-context": header, "x-request-context-sig": signature}
 
 
 class _Response:
@@ -91,12 +90,12 @@ async def test_each_call_echoes_the_envelope_of_its_own_turn(monkeypatch, sent) 
 
     anna, ben = turn_of("anna"), turn_of("ben")
     assert [header(r, "X-request-context") for r in sent] == [
-        anna["x-grid-request-context"],
-        ben["x-grid-request-context"],
+        anna["x-request-context"],
+        ben["x-request-context"],
     ]
     assert [header(r, "X-request-context-sig") for r in sent] == [
-        anna["x-grid-request-context-sig"],
-        ben["x-grid-request-context-sig"],
+        anna["x-request-context-sig"],
+        ben["x-request-context-sig"],
     ]
 
 
@@ -119,7 +118,7 @@ async def test_concurrent_turns_never_swap_identities(monkeypatch, sent) -> None
     await asyncio.gather(*(asyncio.create_task(turn(u), name=u) for u in ("anna", "ben", "cleo")))
 
     by_query = {json.loads(r.data)["params"]["arguments"]["query"]: header(r, "X-request-context") for r in sent}
-    assert by_query == {f"query of {u}": turn_of(u)["x-grid-request-context"] for u in ("anna", "ben", "cleo")}
+    assert by_query == {f"query of {u}": turn_of(u)["x-request-context"] for u in ("anna", "ben", "cleo")}
 
 
 async def test_the_request_is_one_stateless_tools_call_in_search_mode(monkeypatch, sent) -> None:
@@ -129,7 +128,6 @@ async def test_the_request_is_one_stateless_tools_call_in_search_mode(monkeypatc
     (request,) = sent
     assert request.full_url == "http://bff.test/api/mcp?mode=search"
     assert header(request, "X-internal-token") == SECRET
-    assert header(request, LEGACY_MODE_HEADER) == "search"
     assert json.loads(request.data) == {
         "jsonrpc": "2.0",
         "id": 1,
@@ -171,7 +169,7 @@ async def test_the_four_functions_map_to_the_servers_four_tools(monkeypatch, sen
     assert json.loads(sent[0].data)["params"]["arguments"] == {"query": "x", "limit": 3, "domain": "projects"}
 
 
-@pytest.mark.parametrize("headers", [{}, {"x-grid-request-context": "h"}, {"x-grid-request-context-sig": "s"}])
+@pytest.mark.parametrize("headers", [{}, {"x-request-context": "h"}, {"x-request-context-sig": "s"}])
 async def test_without_a_full_envelope_nothing_is_sent(monkeypatch, sent, headers) -> None:
     bind(monkeypatch, headers)
     text = await workspace.run_call("project-delete", {})

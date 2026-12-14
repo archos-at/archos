@@ -48,8 +48,6 @@ describe('every room of a page', () => {
   })
 })
 
-const COUNTED = { unsure: [], suggestions: [], kinds: [], pointed: true }
-
 describe('the room and the count', () => {
   it('takes one point for a room, and for a count an area of two corners, a point at a symbol, both or neither', () => {
     expect(accepts({ page: 1, operation: 'room', points: [[0.5, 0.5]] })).toBe(true)
@@ -97,17 +95,9 @@ describe('the room and the count', () => {
 })
 
 describe('the example of a count', () => {
-  it('sets the example apart from an answer that still counted it among the places', () => {
-    const example = [0.1, 0.1, 0.05, 0.05]
-    const count = { total: 2, example, boxes: [[0.11, 0.1, 0.04, 0.05], [0.5, 0.5, 0.05, 0.05]] }
-    expect(measureResponseSchema.parse({ count })).toEqual({
-      count: { total: 1, withExample: 2, example, boxes: [[0.5, 0.5, 0.05, 0.05]], ...COUNTED },
-    })
-  })
-
-  it('counts the example once more when none of the places is the example', () => {
-    const count = { total: 1, example: [0.1, 0.1, 0.05, 0.05], boxes: [[0.5, 0.5, 0.05, 0.05]] }
-    expect(measureResponseSchema.parse({ count })).toEqual({ count: { ...count, withExample: 2, ...COUNTED } })
+  it('refuses an answer without withExample: every backend since #2233 sets the example apart itself', () => {
+    const count = { total: 2, example: [0.1, 0.1, 0.05, 0.05], boxes: [[0.11, 0.1, 0.04, 0.05], [0.5, 0.5, 0.05, 0.05]] }
+    expect(measureResponseSchema.safeParse({ count }).success).toBe(false)
   })
 })
 

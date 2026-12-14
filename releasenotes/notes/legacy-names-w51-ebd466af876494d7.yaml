@@ -1,0 +1,10 @@
+---
+# area: general
+# date: 2026-12-14
+operators:
+  - >
+    The phase-4 legacy names of the brand-free stored names (the expand, the
+    agent-document-namespace switch and its two backfills) now expire after release
+    2027-W02, because step 3 and the contract have not run. The workspace now needs
+    an agent backend that sends withExample on a count, as every release since
+    2026-12-03 does.
