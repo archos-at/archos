@@ -30,12 +30,6 @@ describe('routing a fence', () => {
     )
   }, 15000)
 
-  it('leaves an ordinary fence alone', async () => {
-    render(<MarkdownRenderer content={'```typescript\nconst a = 1\n```'} />)
-    expect(screen.queryByTestId('mermaid-diagram')).toBeNull()
-    expect(screen.getByText(/const a = 1/)).toBeInTheDocument()
-  })
-
   it('holds the place of the fence still being written, without its source', async () => {
     render(<MarkdownRenderer content={'```mermaid\ngraph TD\n  A -->'} isStreaming />)
     await waitFor(
@@ -82,7 +76,6 @@ describe('routing a fence', () => {
   }, 15000)
 })
 
-
 describe('a fence the model forgot to tag', () => {
   it('is a diagram when its first line declares one', () => {
     expect(isMermaidFence(undefined, 'flowchart TD\n  A[Brand entsteht] --> B[Baustoffe]')).toBe(true)
@@ -120,10 +113,5 @@ describe('a fence the model forgot to tag', () => {
     expect(screen.queryByTestId('mermaid-diagram')).toBeNull()
     expect(container.querySelector('code.rounded-inline.bg-muted')).toBeNull()
     expect(screen.getByText(/echo eins/)).toBeInTheDocument()
-  })
-
-  it('still renders inline code inline', () => {
-    const { container } = render(<MarkdownRenderer content={'Der Befehl `task setup` reicht.'} />)
-    expect(container.querySelector('code.rounded-inline.bg-muted')).toHaveTextContent('task setup')
   })
 })

@@ -341,16 +341,6 @@ describe('emitting the same notification twice (matrix D23, spec IB-8)', () => {
     payload: { subject: 'Halle 3', excerpt: 'Atrium?' },
   }
 
-  it('folds onto the same (recipient, group key) row both times', async () => {
-    await emitInboxItems([emission])
-    await emitInboxItems([emission])
-
-    const [first] = vi.mocked(upsertInboxItems).mock.calls[0]![0] as NewInboxItem[]
-    const [second] = vi.mocked(upsertInboxItems).mock.calls[1]![0] as NewInboxItem[]
-    expect(second!.groupKey).toBe(first!.groupKey)
-    expect(second!.recipientUserId).toBe(first!.recipientUserId)
-  })
-
   it('increments a counted row rather than inserting a duplicate', async () => {
     const queries = captureSql([['item_1']])
     const inbox = await vi.importActual<typeof import('@/lib/inbox/repository')>('@/lib/inbox/repository')

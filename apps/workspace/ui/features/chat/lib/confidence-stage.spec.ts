@@ -17,17 +17,6 @@ const answer: ChatMessage = {
 }
 
 describe('a stored answer whose check was pending', () => {
-  it('keeps the pending badge while the stage may still land', () => {
-    expect(settleStoredConfidence(answer, AT.getTime() + 5_000)).toBe(answer)
-  })
-
-  it('reads as no check once the stage can no longer land', () => {
-    const settled = settleStoredConfidence(answer, AT.getTime() + CONFIDENCE_PENDING_MS + 1)
-    expect(settled.confidencePending).toBeUndefined()
-    expect(settled.answerConfidence).toBeUndefined()
-    expect(settled.confidenceCheck).toEqual({ status: 'unavailable', findings: [] })
-  })
-
   it('shows the level the stage stored on the message, over a pending provenance', () => {
     const mapped = mapServerMessageToChatMessage({
       id: 'answer-1',

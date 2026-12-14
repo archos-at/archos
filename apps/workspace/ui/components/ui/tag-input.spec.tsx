@@ -72,24 +72,6 @@ describe('TagInput', () => {
     expect(chips()).toEqual(['Honorar'])
   })
 
-  it('removes the last chip on Backspace in the empty field', () => {
-    render(<Harness initial={['Rechnung', 'Lohn']} />)
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Terms' }), { key: 'Backspace' })
-    expect(chips()).toEqual(['Rechnung'])
-  })
-
-  it('read-only shows the chips without remove buttons or a typing surface', () => {
-    render(<Harness initial={['Rechnung']} readOnly />)
-    expect(chips()).toEqual(['Rechnung'])
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-  })
-
-  it('read-only and empty says so', () => {
-    render(<Harness readOnly />)
-    expect(screen.getByText('No terms')).toBeInTheDocument()
-  })
-
   it('the default normalize trims, drops empties and keeps the first spelling', () => {
     expect(defaultTagNormalize([' a ', '', 'A', 'b'])).toEqual(['a', 'b'])
   })

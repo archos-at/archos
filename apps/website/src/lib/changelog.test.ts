@@ -16,11 +16,6 @@ describe('changelog', () => {
     expect(releaseTitle(week, 'en', 'Coming up')).toBe('26 October – 1 November 2026');
   });
 
-  test('a tagged version is titled by its version, an undated release by the given label', () => {
-    expect(releaseTitle({ ...week, kind: 'version', version: '1.2.0', dateEnd: null }, 'de', 'x')).toBe('1.2.0');
-    expect(releaseTitle({ ...week, date: null, dateEnd: null }, 'en', 'Coming up')).toBe('Coming up');
-  });
-
   test('anchors keep the old site’s form, so shared links still land', () => {
     expect(releaseAnchor(week)).toBe('r-2026-W44');
   });

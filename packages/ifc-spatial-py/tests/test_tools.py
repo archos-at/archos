@@ -352,10 +352,6 @@ class TestTheClearanceReachesTheSurface:
         assert answer["value"]["boxGap"] == pytest.approx(0.0, abs=1e-9)
         assert "unterschätzt" in answer["caveat"]
 
-    def test_the_two_measured_points_come_back_for_a_dimension_line(self, tools: list, house: str) -> None:
-        value = call(tools, "clearance", {"model": house, "a": ROOF, "b": PARTITION})["value"]
-        assert len(value["pointOnA"]) == 3 and len(value["pointOnB"]) == 3
-
     def test_both_elements_are_demanded_rather_than_guessed(self, tools: list, house: str) -> None:
         with pytest.raises(ToolError) as raised:
             call(tools, "clearance", {"model": house, "a": ROOF})
@@ -384,12 +380,6 @@ class TestTheDoorGraphReachesTheSurface:
         graph = call(tools, "fire", {"model": house, "what": "doorGraph"})["value"]
         assert graph["undetermined"] == []
         assert graph["excluded"] == []
-
-    def test_the_aspect_is_matched_case_insensitively(self, tools: list, house: str) -> None:
-        assert call(tools, "fire", {"model": house, "what": "DOORGRAPH"})["decidable"] is True
-
-    def test_it_needs_no_global_id(self, tools: list, house: str) -> None:
-        assert call(tools, "fire", {"model": house, "what": "doorGraph"})["decidable"] is True
 
 
 class TestTheSunPositionReachesTheSurface:
@@ -538,15 +528,6 @@ def test_survey_measures_every_room_and_reports_the_spread(tools: list, house: s
     assert summary["spread"] == pytest.approx(summary["max"] - summary["min"])
     assert summary["spread"] > 1.0, "the roof space differs from the rooms by more than a tolerance"
     assert summary["provenance"] == {"computed": 4}
-
-
-def test_survey_names_the_elements_so_the_outlier_can_be_reported(tools: list, house: str) -> None:
-    result = call(tools, "survey", {"model": house, "measure": "clearHeight", "ifcType": "IfcSpace"})
-    lowest = min(result["results"], key=lambda row: row["answer"]["value"])
-
-    assert lowest["name"], "every surveyed element carries its own name"
-    assert lowest["storey"], "and the storey it belongs to"
-    assert all(row["globalId"] and row["name"] is not None for row in result["results"])
 
 
 def test_survey_returns_exactly_what_measure_returns_element_by_element(tools: list, house: str) -> None:

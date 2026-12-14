@@ -53,13 +53,6 @@ describe('„Letzte Chats“ on top of the phone’s chat list', () => {
     expect(recent.compareDocumentPosition(screen.getAllByRole('listitem').find((item) => !recent.contains(item))!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
-  test('a tap opens the chat and closes the list', async () => {
-    render(withRail(<SessionsPanel sessions={sessions} />))
-    await userEvent.click(within(screen.getByTestId('sessions-recent-chats')).getByRole('link', { name: 'Chat C' }))
-    expect(onOpen).toHaveBeenCalledWith('c')
-    expect(setSessionsPanelOpen).toHaveBeenCalledWith(false)
-  })
-
   test('stands down while searching, and on a desktop, where the rail lists them', async () => {
     const { unmount } = render(withRail(<SessionsPanel sessions={sessions} />))
     await userEvent.type(screen.getByRole('textbox'), 'Chat')

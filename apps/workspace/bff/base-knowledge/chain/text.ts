@@ -1,5 +1,5 @@
 import type { ConnectingFactor, KnowledgeWorkKind } from '../wire/vocab'
-import type { EditionUse, GraphEdition, KnowledgeGraph, ResolvedChain, RouteStep, UndeterminedLaw } from './graph'
+import type { EditionUse, GraphEdition, GraphRelation, KnowledgeGraph, ResolvedChain, RouteStep, UndeterminedLaw } from './graph'
 
 export interface UseNotes {
   qualifier: 'uncurated' | 'office_maintained' | null
@@ -47,9 +47,22 @@ export function nameOf(value: string | null | undefined): string {
 
 const isoDay = (value: string | null | undefined): string | null => (value && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null)
 
+const relationsById = new WeakMap<KnowledgeGraph, Map<string, GraphRelation>>()
+
+function relationOf(graph: KnowledgeGraph, relationId: string | undefined): GraphRelation | undefined {
+  if (!relationId) return undefined
+  let index = relationsById.get(graph)
+  if (!index) {
+    index = new Map()
+    for (const relation of graph.relations) if (!index.has(relation.id)) index.set(relation.id, relation)
+    relationsById.set(graph, index)
+  }
+  return index.get(relationId)
+}
+
 export function roleSinceOf(graph: KnowledgeGraph, use: Pick<EditionUse, 'route'>, edition: GraphEdition | undefined): string | null {
   const last = use.route.at(-1)
-  const relation = last?.via === 'relation' ? graph.relations.find((candidate) => candidate.id === last.relationId) : undefined
+  const relation = last?.via === 'relation' ? relationOf(graph, last.relationId) : undefined
   const days = [isoDay(edition?.inForceFrom), isoDay(relation?.validFrom)].filter((day): day is string => day !== null)
   return days.sort().at(-1) ?? null
 }

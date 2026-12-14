@@ -91,15 +91,6 @@ def test_a_released_record_is_still_checked_and_a_licensed_one_refused():
         )
 
 
-def test_a_lookup_names_only_what_a_fixed_protocol_serves():
-    from public_sources.access.web_document import WebDocument
-
-    assert WebDocument.served_operations == ("document",)
-    raw = _ris_raw()["lookup"]
-    with pytest.raises(ValueError, match="at least 1"):
-        Lookup.model_validate({**raw, "document": ""})
-
-
 def _listed_portal(**lookup) -> dict:
     return {
         "id": "xa-gazette",

@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react'
 import { RaisedCard, RaisedCardBody } from '@/components/ui/raised-card'
+import { CHAT_COLUMN } from '@/components/ui/thread-column'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Textarea } from '@/components/ui/textarea'
 import { ConversationPrivacyLineView, TemporaryChatToggleView } from '@/features/chat/conversation-privacy'
@@ -104,9 +105,9 @@ function Composer({ state }: { state: PreviewState }): JSX.Element {
   const startsTemporary = state === 'temporary' || state === 'temporary-shared'
   const [pressed, setPressed] = useState(startsTemporary)
   return (
-    <div>
+    <div className={CHAT_COLUMN}>
       <RaisedCard>
-        <RaisedCardBody className="p-3">
+        <RaisedCardBody className="@container p-3">
           <Textarea rows={2} placeholder="Frage stellen …" aria-label="Nachricht" />
           <div className="mt-2 flex justify-end">
             <TemporaryChatToggleView pressed={pressed} pending={state === 'switching'} onPressedChange={setPressed} />
@@ -126,7 +127,7 @@ function PhoneRow({ state }: { state: PreviewState }): JSX.Element {
   const neighbour = 'bg-muted text-muted-foreground flex h-11 shrink-0 items-center justify-center rounded-control text-xs'
   return (
     <div
-      className="border-border flex items-center justify-end gap-1 overflow-hidden rounded-control border"
+      className="@container border-border flex items-center justify-end gap-1 overflow-hidden rounded-control border"
       style={{ width: 294 }}
       data-testid="phone-composer-row"
     >

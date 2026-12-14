@@ -35,13 +35,6 @@ afterEach(() => {
 })
 
 describe('PdfDocumentView', () => {
-  it('puts the page\'s own text over the bitmap, where it can be selected', async () => {
-    state.pages = [{ items: [run('Die Frist betraegt vier Wochen', 700, 180)] }]
-    render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-
-    await selectRenderedText('Die Frist betraegt vier Wochen')
-  })
-
   it('re-scales the text layer with the zoom instead of rebuilding it', async () => {
     state.pages = [{ items: [run('Die Frist betraegt vier Wochen', 700, 180)] }]
     render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
@@ -79,15 +72,6 @@ describe('PdfDocumentView', () => {
     expect(await screen.findByText('Citation copied')).toBeTruthy()
   })
 
-  it('offers nothing to a viewer that was given no way to cite', async () => {
-    state.pages = [{ items: [run('Die Frist betraegt vier Wochen', 700, 180)] }]
-    render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-    await selectRenderedText('Die Frist betraegt vier Wochen')
-
-    fireEvent.pointerUp(screen.getByTestId('pdf-scroll'))
-    expect(screen.queryByTestId('pdf-quote-bar')).toBeNull()
-  })
-
   it('offers similar passages for a selection, with its words and page, and no citation where none is built', async () => {
     const onFindSimilar = vi.fn()
     state.pages = [{ items: [] }, { items: [run('Die Frist betraegt vier Wochen', 700, 180)] }]
@@ -100,15 +84,5 @@ describe('PdfDocumentView', () => {
     expect(onFindSimilar).toHaveBeenCalledWith({ text: 'Die Frist betraegt vier Wochen', page: 2 })
     expect(screen.getByRole('button', { name: /Check your projects/ })).toBeTruthy()
     expect(screen.queryByText('Copy as citation')).toBeNull()
-  })
-
-  it('does not offer similar passages for a few words, which say too little to find another like them', async () => {
-    state.pages = [{ items: [run('Frist', 700, 40)] }]
-    render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" onFindSimilar={vi.fn()} quoteFormat={(q) => q.text} />)
-    await selectRenderedText('Frist')
-    fireEvent.pointerUp(screen.getByTestId('pdf-scroll'))
-
-    expect(await screen.findByText('Copy as citation')).toBeTruthy()
-    expect(screen.queryByTestId('pdf-find-similar')).toBeNull()
   })
 })

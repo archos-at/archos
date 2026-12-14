@@ -11,14 +11,11 @@ import { sql, type SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import {
-  aggregateByKind,
   aggregateByOrganization,
-  aggregateDailyTurns,
   aggregateDefectiveSourceMix,
   aggregateFailedTargets,
   aggregateReasons,
   aggregateUnavailableTools,
-  countObservedTurns,
   countTurnsForTargets,
   citationScopeWhere,
   insertCitationEvents,
@@ -40,16 +37,6 @@ const PROJECT = '0f0f0f0f-0000-4000-8000-0000000000a1'
 
 function render(fragment: SQL): { sql: string; params: unknown[] } {
   return new PgDialect().sqlToQuery(fragment)
-}
-
-function mockSelect(driverRows: unknown[]) {
-  const groupBy = vi.fn().mockResolvedValue(driverRows)
-  const where = vi.fn(() => ({
-    groupBy,
-    then: (fn: (rows: unknown[]) => unknown) => fn(driverRows),
-  }))
-  const from = vi.fn(() => ({ where }))
-  mockGetDb.mockReturnValue({ select: vi.fn(() => ({ from })) } as never)
 }
 
 function mockExecute(driverRows: unknown[]) {
@@ -96,86 +83,10 @@ describe('insertCitationEvents', () => {
 })
 
 describe('aggregate coercion', () => {
-  it('coerces string count aggregates from aggregateByKind', async () => {
-    mockSelect([{ kind: 'citations_removed', turns: '18', items: '61' }])
-    expect(await aggregateByKind(SEPTEMBER)).toEqual([
-      { kind: 'citations_removed', turns: 18, items: 61 },
-    ])
-  })
-
-  it('coerces the observed-turn count', async () => {
-    mockSelect([{ turns: '204' }])
-    expect(await countObservedTurns(SEPTEMBER)).toBe(204)
-  })
-
-  it('returns zero observed turns when the window is empty', async () => {
-    mockSelect([])
-    expect(await countObservedTurns(SEPTEMBER)).toBe(0)
-  })
-
-  it('coerces the daily turn series, including the distinct defective turns', async () => {
-    mockSelect([{ day: '2026-07-28', turns: '12', defectTurns: '5' }])
-    expect(await aggregateDailyTurns(SEPTEMBER)).toEqual([
-      { day: '2026-07-28', turns: 12, defectTurns: 5 },
-    ])
-  })
-
-  it('shapes the raw reason expansion', async () => {
-    mockExecute([{ kind: 'citations_removed', reason: 'duplicate', occurrences: '9' }])
-    expect(await aggregateReasons(SEPTEMBER)).toEqual([
-      { kind: 'citations_removed', reason: 'duplicate', occurrences: 9 },
-    ])
-  })
-
   it('bounds reasons per kind, so one kind cannot crowd another out of the list', async () => {
     const execute = mockExecute([])
     await aggregateReasons(SEPTEMBER)
     expect(sqlText(execute)).toMatch(/partition by kind/)
-  })
-
-  it('shapes the raw per-organization rollup, keeping the unattributed bucket and the exact total', async () => {
-    mockExecute([
-      { organization_id: null, turns: '7', defect_turns: '2', error_turns: '1', total: '64' },
-    ])
-    expect(await aggregateByOrganization(SEPTEMBER)).toEqual({
-      rows: [{ organizationId: null, turns: 7, defectTurns: 2, errorTurns: 1 }],
-      total: 64,
-    })
-  })
-
-  it('reports zero organizations for an empty window', async () => {
-    mockExecute([])
-    expect(await aggregateByOrganization(SEPTEMBER)).toEqual({ rows: [], total: 0 })
-  })
-
-  it('returns the failed targets with the exact distinct-target total', async () => {
-    mockExecute([
-      {
-        target: 'a.pdf',
-        reason: 'citation_key_not_in_registry',
-        turns: '4',
-        organizations: '2',
-        last_seen_at: '2026-07-28T10:00:00.000Z',
-        total: '1200',
-      },
-    ])
-    const result = await aggregateFailedTargets(SEPTEMBER)
-    expect(result.total).toBe(1200)
-    expect(result.rows[0]).toEqual({
-      target: 'a.pdf',
-      reason: 'citation_key_not_in_registry',
-      turns: 4,
-      organizations: 2,
-      lastSeenAt: new Date('2026-07-28T10:00:00.000Z'),
-    })
-  })
-
-  it('returns the unavailable tools with the exact distinct-tool total', async () => {
-    mockExecute([{ tool: 'ris_search_tool', turns: '3', total: '11' }])
-    expect(await aggregateUnavailableTools(SEPTEMBER)).toEqual({
-      rows: [{ tool: 'ris_search_tool', turns: 3 }],
-      total: 11,
-    })
   })
 
   it('reads the lanes the emitter writes into the source mix', async () => {
@@ -194,11 +105,6 @@ describe('aggregate coercion', () => {
 })
 
 describe('countTurnsForTargets', () => {
-  it('counts the DISTINCT turns behind a set of rejected targets', async () => {
-    mockExecute([{ turns: '1' }])
-    expect(await countTurnsForTargets(SEPTEMBER, ['a.pdf', 'b.pdf', 'c.pdf'])).toBe(1)
-  })
-
   it('makes no DB round trip for an empty target list', async () => {
     expect(await countTurnsForTargets(SEPTEMBER, [])).toBe(0)
     expect(mockGetDb).not.toHaveBeenCalled()

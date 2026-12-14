@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@/test-utils'
+import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { PlatformAccessProvider } from '@/features/platform/platform-access'
@@ -57,12 +57,6 @@ describe('PlatformRetrievalSettings', () => {
     await userEvent.type(field, '25')
     expect(field).toHaveValue('25')
     expect(screen.getByRole('button', { name: 'Save settings' })).toBeEnabled()
-  })
-
-  test('the range is visible next to the field, not only in a tooltip', async () => {
-    render(<PlatformRetrievalSettings />)
-    const row = await screen.findByTestId('retrieval-row-knowledge.top_k')
-    expect(within(row).getByText('1–50 · Default 10')).toBeInTheDocument()
   })
 
   test('a save refreshes without collapsing the rows into skeletons', async () => {

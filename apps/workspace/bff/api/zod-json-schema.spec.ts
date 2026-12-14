@@ -48,19 +48,6 @@ describe('the repo’s decisions on top of z.toJSONSchema', () => {
     expect(properties.day).toEqual({ type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' })
   })
 
-  it('drops the noise: safe-integer bounds, $schema on a node, an empty additionalProperties', () => {
-    const node = toJsonSchema(z.object({ count: z.number().int().min(0) }).passthrough())
-    expect(node).toEqual({ type: 'object', properties: { count: { type: 'integer', minimum: 0 } }, required: ['count'] })
-  })
-
-  it('keeps a strict object closed', () => {
-    expect(toJsonSchema(z.object({ a: z.string() }).strict()).additionalProperties).toBe(false)
-  })
-
-  it('carries a .describe() text as the node’s description', () => {
-    expect(propertiesOf(z.object({ q: z.string().describe('What to look for.') })).q.description).toBe('What to look for.')
-  })
-
   it('writes a document of named $defs under the 2020-12 dialect', () => {
     const document = jsonSchemaDocument({ Thing: z.object({ a: z.string() }) }, { title: 'T', description: 'D' })
     expect(document.$schema).toBe('https://json-schema.org/draft/2020-12/schema')

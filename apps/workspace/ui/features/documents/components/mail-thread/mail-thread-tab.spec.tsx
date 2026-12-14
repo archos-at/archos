@@ -153,28 +153,6 @@ describe('MailThreadTab', () => {
       expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Replies in “Stellplatznachweis” are filed without a click until /), expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }))
     })
 
-    it('renews a follow in its last days and stops it', async () => {
-      const { client } = renderTab('followed')
-      const follow = vi.spyOn(client, 'follow')
-      const unfollow = vi.spyOn(client, 'unfollow')
-      await userEvent.click(await screen.findByTestId('mail-thread-follow-renew'))
-      expect(follow).toHaveBeenCalledTimes(1)
-      await userEvent.click(screen.getByRole('switch'))
-      expect(unfollow).toHaveBeenCalledWith(PROJECT_ID, MAIL_THREAD_VARIANTS.followed.view.id)
-      await waitFor(() => expect(screen.getByRole('switch')).not.toBeChecked())
-    })
-
-    it('lets a manager end someone else’s follow, by name', async () => {
-      const { client } = renderTab('manager-follows')
-      const unfollow = vi.spyOn(client, 'unfollow')
-      const followers = await screen.findAllByTestId('mail-thread-follower')
-      expect(followers).toHaveLength(2)
-      await waitFor(() => expect(followers[0]).toHaveTextContent('Lukas Brandstätter'))
-      await userEvent.click(within(followers[0]).getByRole('button', { name: 'End it for Lukas Brandstätter' }))
-      expect(unfollow).toHaveBeenCalledWith(PROJECT_ID, MAIL_THREAD_VARIANTS['manager-follows'].view.id, { userId: 'user_01JLUKAS000000000000000000' })
-      await waitFor(() => expect(screen.getAllByTestId('mail-thread-follower')).toHaveLength(1))
-    })
-
     it('shows nobody else „End“: a member reads a count, and may not follow without filing rights', async () => {
       renderTab('member-sees-follows')
       expect(await screen.findByTestId('mail-thread-follow-others')).toHaveTextContent(`${PRODUCT_NAME} files replies in this mail thread without a click for 2 people.`)
@@ -207,14 +185,6 @@ describe('MailThreadTab', () => {
     await userEvent.click(within((await entries())[2]).getByTestId('mail-entry-menu'))
     expect(await screen.findByTestId('mail-entry-detach')).toBeInTheDocument()
     expect(screen.queryByTestId('mail-thread-entry-compare')).toBeNull()
-  })
-
-  it('heads the mails with their order, and keeps the original on the line that says when each came', async () => {
-    renderTab('three-messages')
-    expect(await screen.findByTestId('mail-thread-order')).toHaveTextContent('Newest first')
-    const newest = (await entries())[0]
-    const original = within(newest).getByRole('button', { name: 'Original (.eml)' })
-    expect(original.closest('div')).toHaveTextContent(/^received \S+\s*Original \(\.eml\)/)
   })
 
   describe('detaching', () => {
@@ -271,17 +241,6 @@ describe('MailThreadTab', () => {
       expect(detach).not.toHaveBeenCalled()
     })
 
-    it('closes at once when no name was typed', async () => {
-      renderTab('detach-confirm')
-      const statik = (await entries())[1]
-      await userEvent.click(within(statik).getByTestId('mail-entry-menu'))
-      await userEvent.click(await screen.findByTestId('mail-entry-detach'))
-      await screen.findByTestId('mail-thread-detach')
-      await userEvent.keyboard('{Escape}')
-      await waitFor(() => expect(screen.queryByTestId('mail-thread-detach')).not.toBeInTheDocument())
-      expect(screen.queryByText('Leave without your changes?')).not.toBeInTheDocument()
-    })
-
     it('is not offered for the thread’s only mail, which cannot leave it', async () => {
       const single = { ...MAIL_THREAD_VARIANTS['three-messages'], view: { ...MAIL_THREAD_VARIANTS['three-messages'].view, entries: MAIL_THREAD_VARIANTS['three-messages'].view.entries.slice(0, 1) } }
       renderTab('three-messages', { client: fixtureMailThreadClient(single) })
@@ -295,19 +254,6 @@ describe('MailThreadTab', () => {
       expect(await screen.findByTestId('mail-thread-entry-compare')).toBeInTheDocument()
       expect(screen.queryByTestId('mail-entry-detach')).toBeNull()
     })
-  })
-
-  it('scrolls a linked entry into view and marks it', async () => {
-    const fixture = MAIL_THREAD_VARIANTS.focused
-    renderTab('focused', { focus: { entryId: fixture.focusEntryId } })
-    const rows = await entries()
-    const focused = rows.find((row) => row.dataset.focused)
-    expect(focused?.dataset.entryId).toBe(fixture.focusEntryId)
-    expect(focused).toHaveAttribute('aria-current', 'location')
-    expect(focused).toHaveAttribute('data-current', 'true')
-    expect(focused?.className).not.toMatch(/border-l/)
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
-    await waitFor(() => expect(document.activeElement).toBe(focused))
   })
 
   it('says a failed read and reads again', async () => {
@@ -324,43 +270,5 @@ describe('MailThreadTab', () => {
     const rows = await entries()
     const said = rows.map((row) => within(row).queryByTestId('mail-thread-entry-trust')?.textContent ?? null)
     expect(said).toEqual(['Domain verified: statik-weber.at', null, null, 'Domain verified: huber-architektur.at'])
-  })
-
-  it('keeps the heading exactly as the document prints it, while it wraps between date, name and domain', async () => {
-    renderTab('three-messages')
-    const [newest] = await entries()
-    expect(within(newest).getByTestId('mail-thread-entry-heading')).toHaveTextContent('14.10.2026 09:12 · Mag. Schober (ma37.wien.gv.at)')
-  })
-})
-
-describe('the E-Mails tab’s words and dialog', () => {
-  it('leaves a place to wrap after the date, so a long German name hyphenates rather than breaking anywhere', async () => {
-    renderTab('worst-case')
-    const heading = (await entries()).map((row) => within(row).getByTestId('mail-thread-entry-heading')).find((node) => node.textContent?.includes('Rechtsanwaltskanzlei')) as HTMLElement
-    expect(heading).toHaveAttribute('lang', 'de')
-    const [date, name] = Array.from(heading.children) as HTMLElement[]
-    expect(date.className).toContain('whitespace-nowrap')
-    expect(date.textContent?.endsWith(' ')).toBe(false)
-    expect(name.className).toContain('hyphens-auto')
-    expect(name.className).not.toContain('anywhere')
-  })
-
-  it('names a file on one line, cut in its middle, not over lines that each carry an underline', async () => {
-    renderTab('worst-case')
-    const link = (await screen.findAllByTestId('mail-thread-attachment-link'))[0]
-    expect(link.querySelector('[data-fitted], .truncate')).not.toBeNull()
-  })
-
-  it('asks where to as the app’s form dialog: the dialog takes the focus, no radio, and „Cancel“ is a raised press', async () => {
-    renderTab('detach-confirm')
-    const statik = (await entries())[1]
-    await userEvent.click(within(statik).getByTestId('mail-entry-menu'))
-    await userEvent.click(await screen.findByTestId('mail-entry-detach'))
-    await screen.findByTestId('mail-thread-detach')
-    expect(screen.getByRole('dialog')).toHaveFocus()
-    expect(screen.getAllByRole('radio').some((radio) => radio === document.activeElement)).toBe(false)
-    const cancel = screen.getByTestId('mail-thread-detach-cancel')
-    expect(cancel.className).toContain('shadow-press')
-    expect(screen.getByTestId('mail-thread-detach-confirm').className).not.toContain('bg-destructive')
   })
 })

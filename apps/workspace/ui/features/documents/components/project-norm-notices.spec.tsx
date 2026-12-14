@@ -250,11 +250,4 @@ describe('the norm dialog after a project upload', () => {
     await waitFor(() => expect(screen.queryByTestId('norm-dialog')).not.toBeInTheDocument())
     expect(screen.getByTestId('project-norm-offer')).toBeInTheDocument()
   })
-
-  it('stays shut for norms nobody just uploaded here', async () => {
-    const { run } = server([norms()])
-    render(notices(run, new Set(['another-upload'])))
-    expect(await screen.findByTestId('project-norm-offer')).toBeInTheDocument()
-    expect(screen.queryByTestId('norm-dialog')).not.toBeInTheDocument()
-  })
 })

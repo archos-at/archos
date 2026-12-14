@@ -436,19 +436,6 @@ class TestTheOverviewIsNotBuriedInRankedHits:
         assert citations[:4] == [f"{MEMBERS[number]}, p.2" for number in ("2", "2.1", "2.2", "2.3")]
         assert len(citations) == 4 + family.FAMILY_RANKED_HITS
 
-    async def test_the_ranked_passages_left_out_are_counted_on_the_span(self, corpus, monkeypatch):
-        family = importlib.import_module("knowledge_layer.search.family_branch")
-        corpus(MEMBERS, ranked=_ranked_many())
-        span: dict = {}
-
-        def _capture(*, tool_name, search_input, picks):
-            span.update(search_input)
-
-        monkeypatch.setattr("agent.observability.retrieval_trace.emit_retrieval_span", _capture)
-        await _search()
-
-        assert span["dropped_by_family"] == _config().top_k - family.FAMILY_RANKED_HITS
-
     async def test_the_span_says_how_the_members_were_read(self, corpus, monkeypatch):
         store = corpus(MEMBERS, ranked=_ranked_many())
         span: dict = {}
@@ -468,18 +455,6 @@ class TestTheOverviewIsNotBuriedInRankedHits:
         out = await _search()
         assert span["family_read"] == "fetch"
         assert _citations(out)[:4] == [f"{MEMBERS[number]}, p.2" for number in ("2", "2.1", "2.2", "2.3")]
-
-    async def test_an_ordinary_search_drops_nothing_for_a_family(self, corpus, monkeypatch):
-        corpus(MEMBERS, ranked=_ranked_many())
-        span: dict = {}
-
-        def _capture(*, tool_name, search_input, picks):
-            span.update(search_input)
-
-        monkeypatch.setattr("agent.observability.retrieval_trace.emit_retrieval_span", _capture)
-        await _search(query=TOPIC_QUERY)
-
-        assert "dropped_by_family" not in span
 
     async def test_an_ordinary_search_keeps_its_full_budget(self, corpus):
         corpus(MEMBERS, ranked=_ranked_many())

@@ -9,8 +9,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const workos = {
   listResourcesForMembership: vi.fn(),
   listMembershipsForResourceByExternalId: vi.fn(),
@@ -38,7 +36,6 @@ vi.mock('@/lib/cache', () => ({
 import { getCached, setCached } from '@/lib/cache'
 import {
   ensureFolderResource,
-  FOLDER_ROLE_BY_LEVEL,
   heldFolderLevels,
   listFolderRoleHolders,
   removeFolderResource,
@@ -283,20 +280,6 @@ describe('replaceFolderRoleHolders', () => {
     expect(workos.removeRole).not.toHaveBeenCalled()
     expect(workos.assignRole).not.toHaveBeenCalled()
     expect(setCached).toHaveBeenCalledWith(GENERATION_KEY, expect.any(String), expect.any(Number))
-  })
-
-  it('assigns the role of each level', async () => {
-    holdersFor({})
-    await replaceFolderRoleHolders(ORG, PROJECT, 'f-1', [
-      { organizationMembershipId: 'om_r', level: 'read' },
-      { organizationMembershipId: 'om_w', level: 'write' },
-    ])
-
-    expect(workos.assignRole.mock.calls.map(([call]) => call.roleSlug)).toEqual([
-      FOLDER_ROLE_BY_LEVEL.read,
-      FOLDER_ROLE_BY_LEVEL.write,
-    ])
-    expect(FOLDER_ROLE_BY_LEVEL).toEqual({ read: 'folder-reader', write: 'folder-editor' })
   })
 })
 

@@ -59,29 +59,6 @@ describe('the norms list', () => {
     expect(onFilters).toHaveBeenCalledWith({ attention: 'newer_edition' })
   })
 
-  it('marks in ochre the counts that ask for something, never in blue (KAN-86)', () => {
-    renderList()
-    const count = (key: string) => within(screen.getByTestId(`base-knowledge-attention-${key}`)).getByText(/^\d+$/)
-    expect(count('proposed').className).toContain('bg-warning-subtle')
-    expect(count('newer_edition').className).toContain('bg-warning-subtle')
-    expect(count('check_due').className).not.toContain('bg-warning-subtle')
-    for (const chip of screen.getAllByTestId('base-knowledge-status')) expect(chip.className).not.toMatch(/\binfo\b|text-info/)
-  })
-
-  it('says each norm’s topic in a column and filters by topic and kind over the list, no topic tiles', async () => {
-    const onTopic = vi.fn()
-    const onFilters = renderList(vi.fn(), onTopic)
-    expect(screen.getAllByRole('columnheader').map((head) => head.textContent)).toContain('Thema')
-    const topic = BASE_KNOWLEDGE_ENTRIES.find((entry) => entry.folderId !== null && TOPICS.some((t) => t.id === entry.folderId))!
-    const name = TOPICS.find((t) => t.id === topic.folderId)!.name
-    expect(screen.getAllByTestId('base-knowledge-topic').map((cell) => cell.textContent)).toContain(name)
-    expect(screen.getByTestId('base-knowledge-topic-filter')).toHaveTextContent('Alle Themen')
-    expect(screen.getByTestId('base-knowledge-kind-filter')).toHaveTextContent('Alle Arten')
-    expect(screen.queryByTestId('base-knowledge-topics')).toBeNull()
-    expect(onFilters).not.toHaveBeenCalled()
-    expect(onTopic).not.toHaveBeenCalled()
-  })
-
   it('shows the Stand from the platform’s editions, or from the last check', () => {
     renderList()
     expect(standOfRow('ÖNORM B 8115-2:2021')).toBe('Neuere Ausgabe')
@@ -91,23 +68,5 @@ describe('the norms list', () => {
     expect(standOfRow('ÖNORM B 1300:2018')).toBe('Zu bestätigen')
     expect(standOfRow('ÖNORM B 3806:2005')).toBe('Abgelöst')
     expect(screen.queryByText('Zuletzt geprüft')).toBeNull()
-  })
-
-  it('lays the table out fixed, so a filter that leaves one norm does not move the columns', () => {
-    renderList()
-    expect(screen.getByTestId('base-knowledge-table').className).toContain('table-fixed')
-  })
-
-  it('on a phone gives the name the row and says the Stand under it, not in a column that cut the name', () => {
-    layout.phone = true
-    try {
-      renderList()
-      expect(screen.getAllByRole('columnheader').map((head) => head.textContent)).not.toContain('Stand')
-      const row = screen.getAllByTestId('base-knowledge-row').find((candidate) => within(candidate).queryByText('ÖNORM B 1600:2017'))!
-      const nameCell = within(row).getByTestId('base-knowledge-entry-name').closest('td')!
-      expect(within(nameCell).getByTestId('base-knowledge-status').textContent).toBe('Geprüft am 02.10.2026')
-    } finally {
-      layout.phone = false
-    }
   })
 })

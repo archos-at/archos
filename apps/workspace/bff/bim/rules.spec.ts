@@ -281,10 +281,6 @@ describe('the spellings one requested IFC type can have', () => {
   it('matches the plain type when the caller named a subtype', () => {
     expect(ifcTypeVariants('IfcDoorStandardCase')).toContain('ifcdoor')
   })
-
-  it('is case-insensitive, like the column comparison it feeds', () => {
-    expect(ifcTypeVariants('IFCSLAB')).toContain('ifcslab')
-  })
 })
 
 describe('the catalog itself', () => {
@@ -297,18 +293,6 @@ describe('the catalog itself', () => {
       expect(rule.edition.length).toBeGreaterThan(0)
       expect(rule.clause.length).toBeGreaterThan(0)
     }
-  })
-
-  it('reads no geometry — every rule is decidable from published values', () => {
-    expect(BIM_RULES.map((rule) => rule.id).sort()).toEqual([
-      'oib2-fire-resistance-load-bearing',
-      'oib3-room-height',
-      'oib4-door-clear-width',
-      'oib4-stair-rise-run-ratio',
-      'oib5-sound-insulation-declared',
-      'oib6-u-value-external-wall',
-      'oib6-u-value-window',
-    ])
   })
 })
 

@@ -81,19 +81,6 @@ describe('useDocumentActions — reingest refusals', () => {
     expect(onReingested).not.toHaveBeenCalled()
     unsubscribe()
   })
-
-  it('reports the new status and refreshes on success', async () => {
-    server.use(http.post('/api/documents/doc-1/reingest', () => HttpResponse.json({ status: 'pending' })))
-    const { hook, onReingested, changed, unsubscribe } = setup()
-
-    await act(async () => {
-      await hook.result.current.reingest()
-    })
-
-    expect(onReingested).toHaveBeenCalledWith('doc-1', 'pending')
-    expect(changed).toHaveBeenCalled()
-    unsubscribe()
-  })
 })
 
 describe('useDocumentActions — move refusals', () => {

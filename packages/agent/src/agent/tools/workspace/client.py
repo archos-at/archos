@@ -7,7 +7,6 @@ from typing import Any
 
 from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
-from agent.tools.workspace.legacy_names import LEGACY_MODE_HEADER
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +39,6 @@ def request_headers(envelope: SignedEnvelope, answer_message_id: str | None = No
     headers = {
         "Accept": "application/json, text/event-stream",
         "MCP-Protocol-Version": PROTOCOL_VERSION,
-        LEGACY_MODE_HEADER: SEARCH_MODE,
         **envelope.headers(),
     }
     if answer_message_id:

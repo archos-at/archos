@@ -3,7 +3,7 @@ import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { publishToUser } from '@/lib/events/bus'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
-import { MARKS_SET_GROUP_ANCHOR } from './registry'
+import { MARKS_SET_GROUP_ANCHOR, REVISION_INBOX_TYPES } from './registry'
 import {
   archiveAllInboxItems,
   archiveInboxItem,
@@ -117,6 +117,18 @@ export async function markAnchorItemsReadFor(
   const lanes = await lanesFor(session)
   const affected = await mutateAcross(session, lanes, (lane) =>
     markAnchorItemsRead(lane.organizationId, session.userId, resourceType, resourceId, anchorId, lane.types),
+  )
+  if (affected === 0) return { affected, pending: await countPendingAcross(session, lanes) }
+  return publishPending(session, lanes, affected)
+}
+
+/** The person opened the document: its rows telling of a new Fassung are read, and nothing anchored on its Anmerkungen. */
+export async function markRevisionReadFor(session: AuthorizedSession, documentId: string): Promise<InboxMutationResult> {
+  const lanes = await lanesFor(session)
+  const affected = await mutateAcross(session, lanes, (lane) =>
+    markResourceItemsRead(lane.organizationId, session.userId, 'document', documentId, {
+      types: lane.types.filter((type) => REVISION_INBOX_TYPES.includes(type)),
+    }),
   )
   if (affected === 0) return { affected, pending: await countPendingAcross(session, lanes) }
   return publishPending(session, lanes, affected)

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createMachine, initialTransition, transition } from 'xstate'
 import { defineLifecycle, type Lifecycle } from './define-lifecycle'
-import { lifecycleDiagram } from './lifecycle-diagram'
 
 const door = defineLifecycle({
   id: 'door',
@@ -47,12 +46,6 @@ describe('defineLifecycle', () => {
     expect(door.birthStates).toEqual(['closed', 'open'])
   })
 
-  it('recognises its own states', () => {
-    expect(door.isState('open')).toBe(true)
-    expect(door.isState('ajar')).toBe(false)
-    expect(door.isState(null)).toBe(false)
-  })
-
   it('agrees with XState on every state and event', () => {
     expectAgreesWithStatechart(door)
   })
@@ -63,22 +56,5 @@ describe('defineLifecycle', () => {
     expect(declare({ a: { on: { go: 'nowhere' } } })).toThrow(/undeclared state "nowhere"/)
     expect(declare({ a: { type: 'final', on: { go: 'b' } }, b: {} })).toThrow(/final state "a" has a move out/)
     expect(declare({ a: {}, island: {} })).toThrow(/state "island" is unreachable/)
-  })
-
-  it('draws as a Mermaid state diagram', () => {
-    expect(lifecycleDiagram(door)).toBe(
-      [
-        'stateDiagram-v2',
-        '  [*] --> closed',
-        '  [*] --> open',
-        '  closed --> open: open',
-        '  closed --> locked: lock',
-        '  closed --> removed: remove',
-        '  open --> closed: close',
-        '  open --> removed: remove',
-        '  locked --> closed: unlock',
-        '  removed --> [*]',
-      ].join('\n')
-    )
   })
 })

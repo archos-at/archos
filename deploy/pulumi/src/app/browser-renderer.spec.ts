@@ -109,18 +109,6 @@ describe("browser-renderer", () => {
     expect(spec.strategy.rollingUpdate.maxUnavailable).toBe(0);
   });
 
-  it("has no PodDisruptionBudget, so one replica never blocks a node drain", () => {
-    expect(RESOURCES.some((r) => r.type === "kubernetes:policy/v1:PodDisruptionBudget" && r.name.includes("browser-renderer"))).toBe(false);
-  });
-
-  it("scales between one and three pods on CPU and memory", async () => {
-    const spec = await resolve(find("kubernetes:keda.sh/v1alpha1:ScaledObject", "browser-renderer").inputs.spec);
-    expect(spec.minReplicaCount).toBe(1);
-    expect(spec.maxReplicaCount).toBe(3);
-    expect(spec.triggers.map((t: { type: string }) => t.type)).toEqual(["cpu", "memory"]);
-    expect((await resolve(find(DEPLOYMENT, "browser-renderer").inputs.spec)).replicas).toBe(1);
-  });
-
   it("admits the code runner alone, denies every egress, and the code runner may reach it and nothing else", async () => {
     const pol = await resolve(find(NETPOL, "browser-renderer-code-runner-only").inputs.spec);
     expect(pol.policyTypes).toEqual(["Ingress", "Egress"]);

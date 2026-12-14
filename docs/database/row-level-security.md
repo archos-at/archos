@@ -104,7 +104,7 @@ that person to the organization's predicate (ADR-0193):
 | Rows | Who reads them | Migration |
 |---|---|---|
 | „Meine Ablage“: `documents` and `project_folders` with `owner_user_id`, their versions and search rows | the owner | 0263 |
-| a chat without a project (`conversations.project_id IS NULL`) and what hangs on it: `messages`, `conversation_reads`, `conversation_restricted_folders`, `conversation_source_projects`, `message_restricted_use`, `answer_contexts`, `agent_asks`, `answer_feedback`, and its own attachments (`documents`, `upload_batches` of scope `session`) | its creator, a person with a grant on it in `resource_shares` | 0269 |
+| a chat without a project (`conversations.project_id IS NULL`), and since 0322 a private one in a project (`visibility = 'private'`), and what hangs on it: `messages`, `conversation_reads`, `conversation_restricted_folders`, `conversation_source_projects`, `message_restricted_use`, `answer_contexts`, `agent_asks`, `answer_feedback`, and its own attachments (`documents`, `upload_batches` of scope `session`) | its creator, a person with a grant on it in `resource_shares` | 0269, 0322 |
 | `personal_memory` | its person | 0229 |
 
 A context with no person (`app.user_id` empty) reads none of these, unless it
@@ -113,7 +113,18 @@ with a reader from `SYSTEM_READERS` (`bff/db/tenant-context.ts`), which sets
 `app.system_reader` only when no person is in the context. An internal route
 the agent host calls, a job or a sweep that has to act for such a row names
 its reader; one that acts for a verified person passes that person's
-`userId` instead, which reads no more than they may. A child table asks
+`userId` instead, which reads no more than they may. Inside a person's
+request `withSystemReader` keeps the person; an action that person was
+authorized for and that must reach every chat of a project, not only theirs,
+runs as its reader in place of them with `withSystemReaderInsteadOfPerson`,
+after the authorization (purging a folder from the bin now, a member leaving a
+project, deleting a project; 0322).
+
+A legal hold is asked of `legal_hold_blocks`, which reads past these policies
+(SECURITY DEFINER) within the organization it is asked about, and refuses a
+tenant context that asks about another. A hold has to fail closed whoever asks:
+run as its caller, it answered „not held“ for a private chat the caller cannot
+read (0322). A child table asks
 `personal_conversation_hidden(conversation_id)` or `personal_document_hidden(document_id)`,
 SECURITY DEFINER functions that read past the parent's policy.
 
@@ -220,7 +231,7 @@ COMMIT;
 The unit-level guard needs no database:
 
 ```bash
-cd apps/workspace && npx vitest run src/lib/db/rls-coverage.spec.ts
+cd apps/workspace && bun run test:specs ./bff/db/rls-coverage.spec.ts
 ```
 
 The isolation suite needs a real Postgres, because the claim is that the
@@ -250,7 +261,7 @@ or against your own database:
 ```bash
 export PGPASSWORD=...   # the password you gave app_rw
 export TEST_DATABASE_URL="postgres://app_rw:$PGPASSWORD@localhost:5432/app"
-npx vitest run src/lib/db/tenant-isolation.integration.spec.ts
+bun run test:specs ./bff/db/tenant-isolation.integration.spec.ts
 ```
 
 ---

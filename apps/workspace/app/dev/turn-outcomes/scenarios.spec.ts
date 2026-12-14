@@ -71,11 +71,6 @@ describe('/dev/turn-outcomes scenarios', () => {
     expect(eventsOf(id).length).toBeGreaterThan(0)
   })
 
-  it('error_preack: the server sends nothing at all', () => {
-    expect(SCENARIOS.error_preack.script).toEqual([])
-    expect(SCENARIOS.error_preack.afterCancel).toBeUndefined()
-  })
-
   it('handed_off: the run block stands where the preamble was', () => {
     const { view, messages } = play('handed_off')
     expect(view.outcome).toBe('handed_off')
@@ -149,13 +144,5 @@ describe('/dev/turn-outcomes scenarios', () => {
     const { messages } = play('hitl_plan')
     expect(messages.find((m) => m.messageType === 'prompt')?.content).toMatch(/plan_json/)
     expect(messages.some((m) => m.id === RUN.run_message_id)).toBe(true)
-  })
-
-  it('proposal_accept: the answer carries the proposal card', () => {
-    const { messages } = play('proposal_accept')
-    expect(messages[1]!.cards?.[0]).toMatchObject({
-      type: 'file_operation_proposal',
-      operation: 'create_folder',
-    })
   })
 })

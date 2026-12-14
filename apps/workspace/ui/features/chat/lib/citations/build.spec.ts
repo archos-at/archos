@@ -7,6 +7,7 @@ import {
   answerDocuments,
   answerSourceAnchorPrefix,
   bibliographyRows,
+  referencesByNumber,
   splitAnswerBody,
   unusedDocuments,
 } from './views'
@@ -53,6 +54,46 @@ describe('buildCitationModel', () => {
     expect(doc.kind).toBe('building_law')
     expect(citedPages(doc)).toEqual([5, 12, 18, 22])
     expect(citationNumbers(doc)).toEqual([1, 2, 3, 4])
+  })
+
+  it('numbers a document by every passage merged into one page, not only the first', () => {
+    const docs = buildCitationModel({
+      citations: [wireLocus(1, 5), wireLocus(3, 5)],
+      entries: [writtenEntry(1, 5), writtenEntry(3, 5)],
+    })
+
+    expect(docs).toHaveLength(1)
+    expect(docs[0]!.loci).toHaveLength(1)
+    expect(citationNumbers(docs[0]!)).toEqual([1, 3])
+  })
+
+  it('opens every number of a merged passage at that passage, and lists each in the bibliography', () => {
+    const docs = buildCitationModel({
+      citations: [wireLocus(1, 12), wireLocus(2, 5), wireLocus(3, 5)],
+      entries: [writtenEntry(1, 12), writtenEntry(2, 5), writtenEntry(3, 5)],
+    })
+    const byNumber = referencesByNumber(docs)
+
+    expect(docs).toHaveLength(1)
+    expect(byNumber.get(1)?.locus?.page).toBe(12)
+    expect(byNumber.get(2)?.locus?.page).toBe(5)
+    expect(byNumber.get(3)?.locus?.page).toBe(5)
+    expect(bibliographyRows(docs).map((row) => [row.number, row.locus.page])).toEqual([
+      [1, 12],
+      [2, 5],
+      [3, 5],
+    ])
+  })
+
+  it('finds the document of a merged number, so a written entry for it joins that document', () => {
+    const docs = buildCitationModel({
+      citations: [wireLocus(2, 5), wireLocus(3, 5)],
+      entries: [writtenEntry(2, 5), { number: 3, markdown: 'Brandschutzgutachten Wohnbau, S. 5', sourceKind: 'kb' }],
+    })
+
+    expect(docs).toHaveLength(1)
+    expect(docs[0]!.loci).toHaveLength(1)
+    expect(citationNumbers(docs[0]!)).toEqual([2, 3])
   })
 
   it('keeps every [N] addressable — one bibliography row per inline marker', () => {
@@ -204,25 +245,6 @@ describe('buildCitationModel', () => {
     expect(unusedDocuments(docs).map((doc) => doc.shelf)).toEqual(['project'])
   })
 
-  it('keeps a web source linking out and tinted as web', () => {
-    const web: CitationSource = {
-      id: 'w',
-      content: 'https://www.wko.at/artikel',
-      url: 'https://www.wko.at/artikel',
-      timestamp: new Date(0),
-      kind: 'web',
-      lane: 'web',
-      origin: 'web',
-      number: 1,
-      isCited: true,
-    }
-    const docs = buildCitationModel({ citations: [web] })
-    expect(docs).toHaveLength(1)
-    expect(docs[0]!.title).toBe('wko.at')
-    expect(docs[0]!.tint).toBe('auto')
-    expect(docs[0]!.url).toBe('https://www.wko.at/artikel')
-  })
-
   it('is order-independent — a late citation_use only raises a locus', () => {
     const discovered: CitationSource = { ...wireLocus(0, 5), number: undefined, isCited: false }
     const used: CitationSource = { ...wireLocus(3, 5), title: undefined, laneLabel: undefined }
@@ -310,7 +332,6 @@ describe('provenance selection', () => {
     })
     expect(docs).toHaveLength(1)
   })
-
 })
 
 describe('a source known only from the written list', () => {

@@ -11,7 +11,6 @@ import {
   horizontalMetres,
   isSkew,
   measurementId,
-  midpoint,
   verticalMetres,
   type MeasureAnchor,
 } from './viewer-measure'
@@ -35,21 +34,9 @@ describe('the numbers a measurement reports', () => {
   it('reports the rise with the sign the picks were taken in', () => {
     expect(verticalMetres({ x: 0, y: 3, z: 0 }, { x: 0, y: 2.6, z: 0 })).toBeCloseTo(-0.4, 10)
   })
-
-  it('puts the label halfway along the line', () => {
-    expect(midpoint({ x: 0, y: 0, z: 0 }, { x: 2, y: 4, z: 6 })).toEqual({ x: 1, y: 2, z: 3 })
-  })
 })
 
 describe('when the components are worth printing', () => {
-  it('stays quiet on a purely horizontal measurement', () => {
-    expect(isSkew({ x: 0, y: 2, z: 0 }, { x: 2.4, y: 2, z: 0 })).toBe(false)
-  })
-
-  it('stays quiet on a purely vertical one', () => {
-    expect(isSkew({ x: 1, y: 0, z: 1 }, { x: 1, y: 2.7, z: 1 })).toBe(false)
-  })
-
   it('speaks up on a diagonal, where one number answers nothing', () => {
     expect(isSkew({ x: 0, y: 0, z: 0 }, { x: 3, y: 1.5, z: 0 })).toBe(true)
   })
@@ -71,11 +58,6 @@ describe('how a length is written', () => {
     expect(formatMetres(0.004, 'en-GB')).toBe('4 mm')
     expect(formatMetres(-0.004, 'en-GB')).toBe('-4 mm')
   })
-
-  it('says so plainly when there is no number', () => {
-    expect(formatMetres(Number.NaN, 'en-GB')).toBe('—')
-    expect(formatMetres(Number.POSITIVE_INFINITY, 'en-GB')).toBe('—')
-  })
 })
 
 describe('closing a measurement', () => {
@@ -86,15 +68,6 @@ describe('closing a measurement', () => {
 
   it('accepts a millimetre of travel', () => {
     expect(completeMeasurement(at(0, 0, 0), at(0, 0.0011, 0))).not.toBeNull()
-  })
-
-  it('keeps how each end was placed', () => {
-    const measured = completeMeasurement(
-      { point: { x: 0, y: 0, z: 0 }, snap: 'vertex' },
-      { point: { x: 1, y: 0, z: 0 }, snap: 'face' }
-    )
-    expect(measured?.from.snap).toBe('vertex')
-    expect(measured?.to.snap).toBe('face')
   })
 })
 

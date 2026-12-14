@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn().mockResolvedValue(undefined) }))
 const fetchDraftFromBackend = vi.hoisted(() => vi.fn())
 vi.mock('./draft-backend', () => ({ fetchDraftFromBackend }))
@@ -44,5 +43,14 @@ describe('readConversationDraft', () => {
 
     expect(draft).not.toHaveProperty('content')
     expect(fetchDraftFromBackend).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes on the draft version the project last filed, so a reloaded card is not stale', async () => {
+    fetchDraftFromBackend
+      .mockResolvedValueOnce(reply({ path: '/drafts/a.xlsx', encoding: 'base64', bytes: 9, version: 3, filed_at_version: 3 }))
+      .mockResolvedValueOnce(reply({ path: '/drafts/b.md', content: '# B', version: 2 }))
+
+    expect(await readConversationDraft(session, 'conv-1', '/drafts/a.xlsx')).toMatchObject({ filedAtVersion: 3 })
+    expect(await readConversationDraft(session, 'conv-1', '/drafts/b.md')).toMatchObject({ filedAtVersion: null })
   })
 })

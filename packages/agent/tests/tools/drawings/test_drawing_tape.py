@@ -4,6 +4,8 @@ import re
 from typing import Any
 
 import pytest
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import stand_in_file_service
 from knowledge_layer_testing.drawing_sheets import FloorSheet
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
@@ -21,18 +23,6 @@ PDF = build_sheet_pdf([FLOOR.page])
 CORNERS = [FLOOR.share(0.0, 0.0), FLOOR.share(4.0, 0.0), FLOOR.share(4.0, 3.0)]
 
 
-class _Store:
-    def head_object(self, Bucket: str, Key: str) -> dict[str, Any]:  # noqa: N803 - boto3's own names
-        return {"ContentLength": len(PDF)}
-
-    def get_object(self, Bucket: str, Key: str) -> dict[str, Any]:  # noqa: N803 - boto3's own names
-        class _Body:
-            def read(self, amount: int = -1) -> bytes:
-                return PDF if amount < 0 else PDF[:amount]
-
-        return {"Body": _Body()}
-
-
 @pytest.fixture
 def looked_up(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     sheet_source.clear_cache()
@@ -43,13 +33,12 @@ def looked_up(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
     def get_json(path: str, **kwargs: Any) -> dict[str, Any]:
         calls.append({"path": path, **kwargs})
-        return {"storageKey": f"org/v1/{kwargs['query']['filename']}", "documentId": "doc-1", "versionId": "ver-1"}
+        return {"fileId": FILE_ID, "documentId": "doc-1", "versionId": "ver-1"}
 
     monkeypatch.setattr(sheet_source, "licence_of", no_licence)
     monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
     monkeypatch.setattr(sheet_source.bff_http, "get_json", get_json)
-    monkeypatch.setattr(sheet_source.seaweed_s3, "s3_client", lambda: _Store())
-    monkeypatch.setattr(sheet_source.seaweed_s3, "default_bucket", lambda: "bucket")
+    stand_in_file_service(monkeypatch).hold(data=PDF)
     yield calls
     sheet_source.clear_cache()
 
@@ -75,7 +64,7 @@ async def test_the_data_and_the_text_of_one_call_carry_the_same_value_and_proven
     request = _request(operation, points)
 
     data = tape.measured(loaded, request)["measurement"]
-    text, answered, _ = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, _, _ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert answered
     value, low, high = re.search(rf"{operation}: {_NUMBER}²? \(interval {_NUMBER}²? to {_NUMBER}²?\)", text).groups()
@@ -98,23 +87,12 @@ async def test_an_area_states_its_outline_and_a_distance_does_not(looked_up: lis
     assert line["perimeter"] is None
 
 
-async def test_a_refusal_is_the_engines_reason_and_remedy_as_the_text_states_them(looked_up) -> None:
-    loaded = await _loaded()
-    request = _request("distance", [CORNERS[0], CORNERS[0]])
-
-    data = tape.measured(loaded, request)["noNumber"]
-    text, answered, _ = measure_register.answer(loaded, tape.arguments_of(request))
-
-    assert not answered
-    assert f"No number: {data['reason']}." in text and f"Remedy: {data['remedy']}." in text
-
-
 async def test_points_placed_off_any_linework_are_measured_as_placed_while_the_agent_still_snaps(looked_up) -> None:
     loaded = await _loaded()
     request = _request("distance", [FLOOR.share(1.3, 1.1), FLOOR.share(2.7, 1.1)])
 
     data = tape.measured(loaded, request)["measurement"]
-    text, answered, _ = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, _, _ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert data["value"] > 0 and data["low"] <= data["value"] <= data["high"]
     assert not answered and "none_in_reach" not in text
@@ -129,17 +107,6 @@ async def test_a_snap_says_where_each_point_lands_or_that_nothing_is_in_reach(lo
     assert found[0]["snapped"] == pytest.approx(CORNERS[0], abs=2e-5) and found[0]["code"] is None
     assert found[0]["movedPt"] > 0
     assert found[1]["snapped"] is None and found[1]["code"] == "none_in_reach" and found[1]["candidates"] == []
-
-
-async def test_a_refusal_carries_a_code_the_interface_words_and_the_text_a_model_reads_is_unchanged(looked_up) -> None:
-    loaded = await _loaded()
-    nowhere = _request("distance", [CORNERS[0], CORNERS[0]])
-    bow_tie = _request("area", [FLOOR.share(0, 0), FLOOR.share(4, 3), FLOOR.share(4, 0), FLOOR.share(0, 3)])
-
-    assert tape.measured(loaded, nowhere)["noNumber"]["code"] == "other"
-    assert tape.measured(loaded, bow_tie)["noNumber"]["code"] == "not_an_area"
-    text, *_ = measure_register.answer(loaded, tape.arguments_of(nowhere))
-    assert "cause" not in text
 
 
 @pytest.mark.parametrize(
@@ -235,7 +202,7 @@ async def test_a_room_is_one_point_and_answers_its_outline_as_the_points_a_kept_
     request = _request("room", [FLOOR.share(2.0, 1.0)])
 
     data = tape.measured(loaded, request)["measurement"]
-    text, answered, measured = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, measured, _ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert answered and f"area: {data['value']:.3f} m²" in text
     assert data["value"] == pytest.approx(12.0, abs=1e-3) and data["unit"] == "m2"
@@ -251,6 +218,19 @@ async def test_a_count_takes_two_corners_and_answers_the_example_apart_from_the_
     found = tape.measured(loaded, _request("count", [FLOOR.share(7.4, 1.9), FLOOR.share(5.9, 0.7)]))["count"]
 
     assert found["total"] == 0 and found["boxes"] == [] and found["withExample"] == 1 and len(found["example"]) == 4
+
+
+async def test_the_tape_only_reads_and_the_turn_that_asked_keeps_the_sorting(looked_up, monkeypatch) -> None:
+    kept: list[sheet_source.LoadedSheet] = []
+    monkeypatch.setattr(measure_register.sorting_store, "keep", kept.append)
+    loaded = await _loaded()
+
+    tape.measured(loaded, _request("count", CORNERS[:1]))
+    assert kept == []
+
+    asked = measure_register.DrawingMeasureInput.model_validate({"operation": "count", "page": 1, "from": CORNERS[0]})
+    measure_register.answer(loaded, asked)
+    assert kept == [loaded]
 
 
 @pytest.mark.parametrize(("operation", "points"), [("room", 2), ("count", 4)])
@@ -284,7 +264,7 @@ async def test_rooms_detected_takes_no_point_and_answers_every_room_as_the_text_
     request = _request("rooms_detected", [])
 
     data = tape.measured(loaded, request)["rooms"]
-    text, answered, measured = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, measured, _ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert answered and measured is None
     assert len(data["rooms"]) == 4 and f"rooms_detected: {len(data['rooms'])} room(s) on page 1" in text

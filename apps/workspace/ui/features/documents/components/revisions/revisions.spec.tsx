@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@/test-utils'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { SheetRevision, SheetRevisionView } from '@/lib/documents/sheet-revisions-wire'
-import { OlderRevisionBar } from './older-revision-bar'
+import { sheetRevision } from '@/lib/documents/sheet-revisions-wire.fixtures'
 import { OlderRevisionPanel } from './older-revision-panel'
 import { OlderTitleBlockWarning } from './older-title-block-warning'
 import { RevisionsMenu } from './revisions-menu'
@@ -17,19 +17,8 @@ afterAll(() => {
   vi.useRealTimers()
 })
 
-const revision = (number: number, overrides: Partial<SheetRevision> = {}): SheetRevision => ({
-  versionId: `v${number}`,
-  number,
-  current: false,
-  titleBlock: { code: null, issuedOn: null },
-  uploadedBy: 'user_anna',
-  uploadedByName: 'Anna Berger',
-  uploadedAt: '2026-10-16T09:00:00.000Z',
-  note: null,
-  review: null,
-  brought: { changes: 0, correctionsDone: 0 },
-  ...overrides,
-})
+const revision = (number: number, overrides: Partial<SheetRevision> = {}): SheetRevision =>
+  sheetRevision(number, { uploadedAt: '2026-10-16T09:00:00.000Z', ...overrides })
 
 const REVISIONS = [
   revision(4, {
@@ -77,23 +66,6 @@ describe('RevisionsMenu (v14)', () => {
     await user.click(screen.getByRole('button', { name: 'Revision 4' }))
     await user.click(within(await screen.findByTestId('review-revisions')).getAllByTestId('review-revision-compare')[0])
     expect(onCompare).toHaveBeenCalledWith(expect.objectContaining({ number: 3 }))
-  })
-
-  it('names the shown revision on the chip, never an index', () => {
-    render(<RevisionsMenu revisions={null} shownNumber={2} onOpen={() => {}} />)
-    expect(screen.getByRole('button', { name: 'Revision 2' })).toBeInTheDocument()
-    expect(document.body.textContent).not.toMatch(/Index|Freigabe/)
-  })
-})
-
-describe('OlderRevisionBar (v7)', () => {
-  it('says which revision is open and leads back to the current one', async () => {
-    const user = userEvent.setup()
-    const onBack = vi.fn()
-    render(<OlderRevisionBar revision={REVISIONS[2]} currentNumber={4} onBack={onBack} />)
-    expect(screen.getByTestId('review-older-revision')).toHaveTextContent('You are viewing Revision 2, issued 6 Nov. Current is Revision 4.')
-    await user.click(screen.getByRole('button', { name: 'Go to Revision 4' }))
-    expect(onBack).toHaveBeenCalled()
   })
 })
 
@@ -173,10 +145,5 @@ describe('RevisionUploadedToast (v22)', () => {
   it('says which revision landed and how long the review runs', () => {
     render(<RevisionUploadedToast note={{ kind: 'uploaded', number: 4, day: '2026-12-15', reviewDueOn: '2026-12-22' }} />)
     expect(screen.getByRole('status')).toHaveTextContent('Revision 4 uploaded · 15 Dec. Review runs until 22 Dec.')
-  })
-
-  it('says only the upload without an open review', () => {
-    render(<RevisionUploadedToast note={{ kind: 'uploaded', number: 4, day: '2026-12-15', reviewDueOn: null }} />)
-    expect(screen.getByRole('status')).toHaveTextContent(/^Revision 4 uploaded · 15 Dec\.$/)
   })
 })

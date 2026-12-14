@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CALIBRATION_LIFECYCLE,
   inRegion,
   regionRelation,
   setCalibrationRequestSchema,
 } from './wire'
-import { listCalibrationsQuerySchema } from './list-wire'
 
 const VALID = {
   page: 1,
@@ -61,11 +59,6 @@ describe('the set-calibration request', () => {
     expect(setCalibrationRequestSchema.safeParse({ ...VALID, ...change }).success).toBe(false)
   })
 
-  it('requires the region: it is never the page by default', () => {
-    const { region: _region, ...withoutRegion } = VALID
-    expect(setCalibrationRequestSchema.safeParse(withoutRegion).success).toBe(false)
-  })
-
   it('refuses a point outside the region', () => {
     expect(issuesOf({ ...VALID, to: { x: 0.7, y: 0.2 } })).toEqual(['Both reference points must lie inside the region.'])
     expect(issuesOf({ ...VALID, from: { x: 0.2, y: 0.05 } })).toEqual(['Both reference points must lie inside the region.'])
@@ -74,10 +67,6 @@ describe('the set-calibration request', () => {
   it('refuses two points at the same place', () => {
     expect(issuesOf({ ...VALID, to: VALID.from })).toEqual(['The two reference points must differ.'])
   })
-
-  it('refuses a field it does not know, a derived scale included', () => {
-    expect(setCalibrationRequestSchema.safeParse({ ...VALID, metresPerPoint: 0.01 }).success).toBe(false)
-  })
 })
 
 describe('inRegion', () => {
@@ -85,31 +74,6 @@ describe('inRegion', () => {
     const region = { x: 0.2, y: 0.2, w: 0.2, h: 0.2 }
     expect(inRegion({ x: 0.2, y: 0.4 }, region)).toBe(true)
     expect(inRegion({ x: 0.41, y: 0.3 }, region)).toBe(false)
-  })
-})
-
-describe('the list query', () => {
-  it('reads page, status, limit and cursor from a query string', () => {
-    expect(listCalibrationsQuerySchema.parse({ page: '3', status: 'withdrawn', limit: '10', cursor: '10' })).toEqual({
-      page: 3,
-      status: 'withdrawn',
-      limit: 10,
-      cursor: '10',
-    })
-  })
-
-  it('refuses an unknown status and a limit past the bound', () => {
-    expect(listCalibrationsQuerySchema.safeParse({ status: 'deleted' }).success).toBe(false)
-    expect(listCalibrationsQuerySchema.safeParse({ limit: '201' }).success).toBe(false)
-  })
-})
-
-describe('the calibration lifecycle', () => {
-  it('ends an active calibration by superseding or withdrawing it, and revives nothing', () => {
-    expect(CALIBRATION_LIFECYCLE.birthStates).toEqual(['active'])
-    expect(CALIBRATION_LIFECYCLE.sourcesOf('supersede')).toEqual(['active'])
-    expect(CALIBRATION_LIFECYCLE.sourcesOf('withdraw')).toEqual(['active'])
-    expect(CALIBRATION_LIFECYCLE.finalStates).toEqual(['superseded', 'withdrawn'])
   })
 })
 

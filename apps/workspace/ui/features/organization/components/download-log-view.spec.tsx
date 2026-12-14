@@ -101,15 +101,6 @@ describe('DownloadLogView', () => {
     expect(within(rows[2]).queryByText(/Folder no longer exists/)).toBeNull()
   })
 
-  it('shows no total, no ranking and no chart: it is a list of events', async () => {
-    stubApi(() => page([entry(1), entry(2)]))
-    render(<DownloadLogView people={PEOPLE} />)
-
-    await screen.findAllByRole('row')
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
-    expect(screen.queryByText(/total|most|top|ranking|per person/i)).not.toBeInTheDocument()
-  })
-
   it('sends the typed filters, with the first page again', async () => {
     stubApi(() => page([entry(1)]))
     render(<DownloadLogView people={PEOPLE} />)

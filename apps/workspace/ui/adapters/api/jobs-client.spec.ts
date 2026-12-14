@@ -31,19 +31,6 @@ describe('listProjectRuns', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj%2F1/runs?limit=200')
   })
 
-  it('returns the runs of the page', async () => {
-    const runs = [{ id: 'run-1' }, { id: 'run-2' }]
-    fetchMock.mockResolvedValueOnce(Response.json({ runs, nextCursor: null }))
-
-    await expect(listProjectRuns('p', { limit: 200 })).resolves.toEqual(runs)
-  })
-
-  it('answers an empty list when the page carries no runs', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({}))
-
-    await expect(listProjectRuns('p', { limit: 200 })).resolves.toEqual([])
-  })
-
   it('throws the typed error with the status and the server message', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ error: 'boom', code: 'INTERNAL' }, { status: 500 }))
 

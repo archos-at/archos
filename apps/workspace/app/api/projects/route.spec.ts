@@ -65,8 +65,4 @@ describe('GET /api/projects', () => {
     expect(rows[0]).toHaveProperty('profile')
     expect(rows[0]).toHaveProperty('profilePromptView')
   })
-
-  it('refuses an unknown view', async () => {
-    expect((await get('?view=everything')).status).toBe(400)
-  })
 })

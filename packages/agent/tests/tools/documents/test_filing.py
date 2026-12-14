@@ -5,7 +5,6 @@ from urllib.parse import parse_qs
 from urllib.parse import urlsplit
 
 from agent.common import bff_http
-from agent.common import retrieval_status
 from agent.tools.documents import filing
 from agent.tools.documents import register as filing_tools
 from agent.tools.documents.draft_store import FILED_AT_DRAFT_VERSION_KEY
@@ -110,7 +109,7 @@ class TestTheEnvelopeIsEchoed:
 
     async def test_a_run_without_an_envelope_files_nothing(self, _one_store, monkeypatch, calls) -> None:
         await _write(_one_store)
-        _bind_context(monkeypatch, headers={"x-grid-project-id": PROJECT}, conversation_id=CONVERSATION)
+        _bind_context(monkeypatch, headers={"x-project-id": PROJECT}, conversation_id=CONVERSATION)
 
         message = await _file(monkeypatch, [], calls)
         assert "signed session credential" in message
@@ -123,9 +122,9 @@ class TestTheEnvelopeIsEchoed:
         _bind_context(
             monkeypatch,
             headers={
-                "x-grid-project-id": PROJECT,
-                "x-grid-request-context": header,
-                "x-grid-request-context-sig": sig,
+                "x-project-id": PROJECT,
+                "x-request-context": header,
+                "x-request-context-sig": sig,
             },
             conversation_id=CONVERSATION,
         )
@@ -225,8 +224,8 @@ class TestRefusals:
         _bind_context(
             monkeypatch,
             headers={
-                "x-grid-request-context": ENVELOPE_HEADER,
-                "x-grid-request-context-sig": ENVELOPE_SIG,
+                "x-request-context": ENVELOPE_HEADER,
+                "x-request-context-sig": ENVELOPE_SIG,
             },
             conversation_id=CONVERSATION,
         )
@@ -262,15 +261,6 @@ class TestRefusals:
 
 
 class TestTheCard:
-    async def test_the_card_carries_the_document_and_its_state(self, _one_store, monkeypatch, calls, registry) -> None:
-        await _write(_one_store)
-        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}], calls)
-
-        card = _draft_cards(registry)[-1]
-        assert card["document_id"] == "doc-1"
-        assert card["version_id"] == "ver-1"
-        assert card["version_state"] == "draft"
-
     async def test_a_presented_unfiled_draft_shows_a_card_with_no_document(self, _one_store, registry) -> None:
         await _write(_one_store)
         await filing_tools.run_present_draft(DRAFT)
@@ -365,12 +355,3 @@ class TestFilingAgain:
         usage = await DraftBackend(store=_one_store, conversation_id=CONVERSATION).ausage(DRAFT)
         assert usage.filing[FILED_DOCUMENT_KEY] == "doc-1"
         assert not usage.filed_unchanged
-
-
-class TestTheLiveLine:
-    def test_filing_reads_as_filing(self) -> None:
-        def key(args: dict) -> str | None:
-            return retrieval_status._describe_calls([{"name": "file_draft", "args": args}])["key"]
-
-        assert key({"path": DRAFT}) == "status.action.draftFiled"
-        assert key({"path": DRAFT, "submit": True}) == "status.action.draftFiled"

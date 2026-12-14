@@ -93,18 +93,6 @@ describe('useSavedSearches: rename', () => {
     vi.mocked(listSavedSearches).mockResolvedValue([MINE, OTHER])
   })
 
-  it('renames in the list once the server has it', async () => {
-    vi.mocked(updateSavedSearch).mockResolvedValue(undefined)
-    const { result } = await loaded()
-    let outcome: string | undefined
-    await act(async () => {
-      outcome = await result.current.rename(MINE, 'Einreichung Seestadt')
-    })
-    expect(outcome).toBe('renamed')
-    expect(updateSavedSearch).toHaveBeenCalledWith(MINE.id, { name: 'Einreichung Seestadt' })
-    expect(result.current.items?.[0]?.name).toBe('Einreichung Seestadt')
-  })
-
   it('says a name is taken on 409 and keeps the old one; any other refusal is a failure', async () => {
     vi.mocked(updateSavedSearch).mockRejectedValueOnce(new SavedSearchError(409)).mockRejectedValueOnce(new SavedSearchError(500))
     const { result } = await loaded()

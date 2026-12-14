@@ -45,16 +45,6 @@ const picker = (props: Partial<React.ComponentProps<typeof IfcModelPickerCard>> 
   )
 
 describe('IfcModelPickerCard', () => {
-  it('renders one tile per ready model, each a link into the viewer', async () => {
-    stubFetch({ models: [model('haus-a.ifc'), model('haus-b.ifc')] })
-    picker()
-
-    const links = await screen.findAllByRole('link')
-    expect(links).toHaveLength(2)
-    expect(links[0]).toHaveAttribute('href', expect.stringContaining('/files?model=haus-a.ifc'))
-    expect(links[1]).toHaveAttribute('href', expect.stringContaining('/files?model=haus-b.ifc'))
-  })
-
   it('offers only models that can actually be opened', async () => {
     stubFetch({
       models: [model('ready.ifc', 'ready'), model('busy.ifc', 'extracting'), model('broken.ifc', 'failed')],

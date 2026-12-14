@@ -55,12 +55,6 @@ def texts() -> list[tuple[str, str]]:
     return _all_model_facing_texts()
 
 
-def test_the_detector_tells_german_from_english() -> None:
-    assert is_german("Die Datei wurde nicht gefunden und der Fehler ist offen.")
-    assert not is_german("Moves a file. Example: „wo ist der Plan“ or 'was ist in der Bürobibliothek' (Fassung).")
-    assert not is_german("The Dokumentart is set by a person; Bescheid, Plankopf and Einreichung stay German.")
-
-
 def test_every_bound_tool_is_scanned(texts: list[tuple[str, str]]) -> None:
     names = {path.split(".")[0] for path, _ in texts}
     assert {"knowledge_search", "propose_file_change", "canvas__mark", "workspace__call", "ifc_measure"} <= names
@@ -121,8 +115,3 @@ def test_prompt_instructions_are_english() -> None:
         row for path in _prompt_files() for row in _german_prompt_lines(path.read_text(encoding="utf-8"), path.name)
     ]
     assert german == [], f"German instruction prose in a prompt file (translate it): {german[:10]}"
-
-
-def test_the_prompt_scan_catches_german_instructions() -> None:
-    line = "**Nichts wiederholen, was die Frage schon sagt.** Der Wert ist nicht neu."
-    assert _german_prompt_lines(f"Fine line.\n{line}\n", "x.md") == [("x.md:2", line)]

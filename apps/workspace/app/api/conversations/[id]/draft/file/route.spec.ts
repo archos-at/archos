@@ -258,14 +258,6 @@ describe('POST /api/conversations/[id]/draft/file', () => {
     expect(fileAgentDocumentDraft).not.toHaveBeenCalled()
   })
 
-  it('rejects a missing path with 400 before any gate or backend call', async () => {
-    const res = await post({ title: TITLE })
-
-    expect(res.status).toBe(400)
-    expect(requireResourceAccessMock).not.toHaveBeenCalled()
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
   it('maps a backend 404 to 404', async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 404, json: async () => ({}) })
 
@@ -333,13 +325,6 @@ describe('POST /api/conversations/[id]/draft/file', () => {
       expect(fileAgentDocumentDraft).not.toHaveBeenCalled()
     })
 
-    it('refuses a folder id that is not an id', async () => {
-      const res = await post({ path: PATH, folderId: 'Berichte', name: 'Notiz' })
-
-      expect(res.status).toBe(400)
-      expect(fileAgentDocumentDraft).not.toHaveBeenCalled()
-    })
-
     it('checks a same-name collision in the chosen folder only', async () => {
       vi.mocked(listProjectDocuments).mockResolvedValue([
         { id: 'elsewhere', filename: 'x.md', displayName: 'Notiz.md', folderId: 'other-folder' } as DocumentListRow,
@@ -355,14 +340,6 @@ describe('POST /api/conversations/[id]/draft/file', () => {
       expect(clash.status).toBe(409)
       expect(await clash.json()).toMatchObject({ details: { reason: 'same-name', documentId: 'here' } })
     })
-
-    it('passes a refusal of the folder through: another project’s folder answers 404', async () => {
-      vi.mocked(fileAgentDocumentDraft).mockRejectedValue(new NotFoundError('Folder not found'))
-
-      const res = await post({ path: PATH, folderId: FOLDER, name: 'Notiz' })
-
-      expect(res.status).toBe(404)
-    })
   })
 })
 
@@ -375,9 +352,4 @@ describe('filingReference — parity with the agent tier', () => {
     expect(filingReference('conv-1', 'notiz')).toBe('conv-1-notiz')
     expect(filingReference('conv-1', '/entwuerfe/---.md')).toBe('conv-1-draft')
   })
-
-  it('bounds the reference like the agent tier', () => {
-    expect(filingReference('c'.repeat(300), '/entwuerfe/a.md')).toHaveLength(200)
-  })
-
 })

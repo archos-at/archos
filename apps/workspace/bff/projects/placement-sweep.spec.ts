@@ -12,7 +12,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RestrictedProjectsPage } from '@/lib/authz/folder-access-repository'
 import type { PlacementResult } from './collection-placement'
 
-vi.mock('server-only', () => ({}))
 
 const listProjects = vi.fn<(page: RestrictedProjectsPage) => Promise<Array<{ organizationId: string; projectId: string }>>>()
 const place = vi.fn<(organizationId: string, projectId: string) => Promise<PlacementResult>>()
@@ -45,7 +44,7 @@ describe('sweepCollectionPlacement', () => {
   beforeEach(() => {
     listProjects.mockReset()
     place.mockReset()
-    place.mockResolvedValue({ moved: 0, failed: [], pending: 0 })
+    place.mockResolvedValue({ moved: 0, failed: [] })
   })
 
   afterEach(() => {
@@ -84,7 +83,7 @@ describe('sweepCollectionPlacement', () => {
     const perProject = Math.ceil(sweep.PLACEMENT_SWEEP_BUDGET_MS / 2) + 1
     place.mockImplementation(async () => {
       vi.setSystemTime(Date.now() + perProject)
-      return { moved: 0, failed: [], pending: 0 }
+      return { moved: 0, failed: [] }
     })
 
     const first = await sweep.sweepCollectionPlacement()
@@ -99,9 +98,9 @@ describe('sweepCollectionPlacement', () => {
     serve([uuid(1), uuid(2), uuid(3)])
     place.mockImplementation(async (_org, projectId) => {
       if (projectId === uuid(2)) throw new Error('database gone')
-      return { moved: 2, failed: ['doc-x'], pending: 3 }
+      return { moved: 2, failed: ['doc-x'] }
     })
 
-    expect(await sweep.sweepCollectionPlacement()).toEqual({ checked: 3, moved: 4, pending: 8, failed: 1 })
+    expect(await sweep.sweepCollectionPlacement()).toEqual({ checked: 3, moved: 4, pending: 2, failed: 1 })
   })
 })

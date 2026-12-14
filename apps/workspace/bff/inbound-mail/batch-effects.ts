@@ -5,7 +5,6 @@ export const INBOUND_ATTACHMENT_EFFECTS: Readonly<UploadBatchEffects> = Object.f
   reviewsFiling: false,
   startsIntake: true,
   revisionNotice: 'all',
-  runsDocumentCheck: true,
 })
 
 export const INBOUND_THREAD_APPEND_EFFECTS: Readonly<UploadBatchEffects> = Object.freeze({
@@ -13,7 +12,6 @@ export const INBOUND_THREAD_APPEND_EFFECTS: Readonly<UploadBatchEffects> = Objec
   reviewsFiling: false,
   startsIntake: false,
   revisionNotice: 'marks_only',
-  runsDocumentCheck: false,
 })
 
 export const ARCHIVE_THREAD_RENDER_EFFECTS: Readonly<UploadBatchEffects> = Object.freeze({
@@ -21,5 +19,4 @@ export const ARCHIVE_THREAD_RENDER_EFFECTS: Readonly<UploadBatchEffects> = Objec
   reviewsFiling: false,
   startsIntake: false,
   revisionNotice: 'marks_only',
-  runsDocumentCheck: false,
 })

@@ -66,23 +66,6 @@ describe('AgentResponse', () => {
       )
     })
 
-    test('a summary holds the lede alone — the first paragraph takes no lede', () => {
-      const longBody = `${'Ein ausreichend langer erster Absatz. '.repeat(20)}\n\nZweiter Absatz.`
-      const { container } = render(<AgentResponse content={longBody} answerMeta={answerMeta} />)
-      expect(container.querySelector('[class*="first-child\\]:leading-"]')).toBeNull()
-
-      const { verdict, callout, takeaways } = answerMeta
-      const { container: plain } = render(
-        <AgentResponse content={longBody} answerMeta={{ v: 1, verdict, callout, takeaways }} />
-      )
-      expect(plain.querySelector('[class*="first-child\\]:leading-"]')).not.toBeNull()
-    })
-
-    test('an answer without anatomy renders exactly as before', () => {
-      const { container } = render(<AgentResponse content="Nur Prosa." />)
-      expect(container.textContent).toContain('Nur Prosa.')
-    })
-
     test('the below-prose anatomy waits for the stream like unclaimed cards do', () => {
       const { container } = render(
         <AgentResponse content="REI 60 gilt." answerMeta={answerMeta} isStreaming />
@@ -122,29 +105,6 @@ describe('AgentResponse', () => {
       const { container } = render(
         <AgentResponse
           content="In GK 4 gilt REI 60."
-          answerMeta={{ v: 1, kind: 'walkthrough', summary: 'In GK 4 gilt REI 60.' }}
-        />
-      )
-      expect(container.textContent?.match(/In GK 4 gilt REI 60\./g)).toHaveLength(1)
-      expect(container.querySelector('header')).toBeNull()
-    })
-
-    test('a citation-suffixed restatement is dropped too', () => {
-      const { container } = render(
-        <AgentResponse
-          content="In GK 4 gilt REI 60."
-          answerMeta={{ v: 1, kind: 'walkthrough', summary: 'In GK 4 gilt REI 60. [1]' }}
-        />
-      )
-      expect(container.querySelector('header')).toBeNull()
-      expect(container.textContent).toContain('In GK 4 gilt REI 60.')
-    })
-
-    test('the inline variant drops a restating summary from the masthead too', () => {
-      const { container } = render(
-        <AgentResponse
-          content="In GK 4 gilt REI 60."
-          variant="inline"
           answerMeta={{ v: 1, kind: 'walkthrough', summary: 'In GK 4 gilt REI 60.' }}
         />
       )

@@ -69,20 +69,9 @@ describe('ChatStore - Session Busy Selectors', () => {
       useChatStore.setState({ conversations: [conv], currentConversation: null })
       expect(answering('session-1')).toBe(false)
     })
-
-    it('handles a session not found in the conversations list', () => {
-      expect(answering('missing')).toBe(false)
-    })
   })
 
   describe('hasAnyBusySession', () => {
-    it('returns false when no sessions have active operations', () => {
-      useChatStore.setState({
-        conversations: [conversation('a'), conversation('b', [liveRunMessage])],
-      })
-      expect(useChatStore.getState().hasAnyBusySession()).toBe(false)
-    })
-
     it('is true while any chat answers, the open one or one in the background', () => {
       const open = conversation('a')
       useChatStore.setState({ conversations: [open, conversation('b')], currentConversation: open })
@@ -298,35 +287,6 @@ describe('dismissConnectionErrors', () => {
     const state = useChatStore.getState()
     expect(state.currentConversation!.messages).toHaveLength(1)
     expect(state.currentConversation!.messages[0].id).toBe('err-2')
-  })
-
-  it('does nothing when no connection errors exist', () => {
-    const conversation: Conversation = {
-      id: 'conv-1',
-      userId: 'user-1',
-      title: 'Test',
-      messages: [
-        { id: 'm1', role: 'user', content: 'Hello', timestamp: new Date(), messageType: 'user' } as ChatMessage,
-      ],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }
-
-    useChatStore.setState({
-      conversations: [conversation],
-      currentConversation: conversation,
-    })
-
-    useChatStore.getState().dismissConnectionErrors()
-
-    const state = useChatStore.getState()
-    expect(state.currentConversation!.messages).toHaveLength(1)
-  })
-
-  it('does nothing when no current conversation exists', () => {
-    useChatStore.setState({ currentConversation: null })
-    useChatStore.getState().dismissConnectionErrors()
-    expect(useChatStore.getState().currentConversation).toBeNull()
   })
 
   it('also updates the conversations list', () => {

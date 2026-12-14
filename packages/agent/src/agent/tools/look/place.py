@@ -27,7 +27,7 @@ class PlaceFacts:
     folder: str = ""
 
 
-def place_facts(resolved: Any, page: int, region: Any, image_index: int | None) -> PlaceFacts | None:
+def place_facts(resolved: Any, page: int, region: Any) -> PlaceFacts | None:
     from .cards import clamp_region
 
     collection = (getattr(resolved, "collection", "") or "").strip()
@@ -36,7 +36,7 @@ def place_facts(resolved: Any, page: int, region: Any, image_index: int | None) 
     shelf = legacy_shelf_for_collection_name(collection)
     if shelf is None or shelf == Shelf.BASE:
         return None
-    box = clamp_region(region) if image_index is None else None
+    box = clamp_region(region)
     corners = (box[0], box[1], round(box[0] + box[2], 4), round(box[1] + box[3], 4)) if box is not None else None
     document_id = getattr(resolved, "document_id", None)
     listed = row_with_id(document_id) if document_id else None

@@ -12,7 +12,7 @@ vi.mock('@/lib/organizations/service', () => ({
   getOrgSettings: vi.fn(async () => ({ displayName: null, defaultLocale: 'de', settings: {} })),
   getOrganizationDisplayName: vi.fn(async () => 'Musterbüro ZT GmbH'),
 }))
-vi.mock('./lifecycle', () => ({ createDocumentVersion: vi.fn() }))
+vi.mock('./version-creation', () => ({ createDocumentVersion: vi.fn() }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn() }))
 vi.mock('./version-repository', () => ({ findOpenVersion: vi.fn(), findPublishedVersion: vi.fn() }))
 
@@ -21,7 +21,7 @@ import { PLATFORM_DOCUMENT_BRANDING, resolveDocumentBranding } from './branding'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { fileGeneratedDocument } from './generated'
-import { createDocumentVersion } from './lifecycle'
+import { createDocumentVersion } from './version-creation'
 import { findDocumentInOrg } from './repository'
 import { findOpenVersion, findPublishedVersion } from './version-repository'
 import {
@@ -29,7 +29,6 @@ import {
   fileAgentDocumentDraft,
   renderAgentDocumentMarkdown,
 } from './agent-document'
-import { GENERATED_DOCUMENT_PRODUCER_REF_KINDS } from './generated'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { getOrgSettings } from '@/lib/organizations/service'
 
@@ -129,12 +128,6 @@ describe('the filing seam resolves the branding once', () => {
     const branding = await resolveDocumentBranding({ organizationId: 'org_1', organizationName: 'Musterbüro ZT GmbH', locale: 'de' })
     expect(branding.headerLine).toBe('Büro Musterbüro ZT GmbH')
     expect(branding.aiDisclosure).toBe(`Verfasst von ${PRODUCT_NAME}, einem KI-System, für Musterbüro ZT GmbH.`)
-  })
-})
-
-describe('the producer is registered', () => {
-  it('files under a reference kind that is not a run, because it is not one', () => {
-    expect(GENERATED_DOCUMENT_PRODUCER_REF_KINDS.agent_document).toBe('answer_artifact')
   })
 })
 

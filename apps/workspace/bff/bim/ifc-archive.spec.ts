@@ -14,10 +14,8 @@
  * these tests need no binary fixture and no zip dependency of their own.
  */
 
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { createZip } from './zip'
-
-vi.mock('server-only', () => ({}))
 
 import { IfcArchiveError, isZipArchive, readArchiveModelEntries, unwrapIfcArchive } from './ifc-archive'
 
@@ -80,14 +78,6 @@ describe('readArchiveModelEntries', () => {
 })
 
 describe('unwrapIfcArchive', () => {
-  it('returns a plain IFC unchanged, so callers never branch on the extension', async () => {
-    const plain = asArrayBuffer(new TextEncoder().encode(STEP))
-    const result = await unwrapIfcArchive(plain, GENEROUS)
-
-    expect(result.archived).toBe(false)
-    expect(result.bytes).toBe(plain)
-  })
-
   it('opens a container and hands back the model', async () => {
     const result = await unwrapIfcArchive(archive([{ path: 'haus.ifc', content: STEP }]), GENEROUS)
 

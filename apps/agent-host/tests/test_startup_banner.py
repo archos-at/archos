@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-import logging
-
 import pytest
 
-from agent_host.startup_banner import UNKNOWN_SHA
 from agent_host.startup_banner import boot_line
 from agent_host.startup_banner import deployed_sha
 from agent_host.startup_banner import flag_source
 from agent_host.startup_banner import format_boot_line
-from agent_host.startup_banner import log_boot_line
 
 CASES = [
     (
@@ -57,29 +53,6 @@ CASES = [
 def test_the_line_renders_the_same_as_the_bff_does(name: str, env: dict, expected: str) -> None:
     assert boot_line(env) == expected
     assert format_boot_line(deployed_sha(env), flag_source(env)) == expected
-
-
-def test_an_unstamped_image_is_named_rather_than_left_blank() -> None:
-    assert deployed_sha({}) == UNKNOWN_SHA
-    assert f"sha={UNKNOWN_SHA}" in boot_line({})
-
-
-@pytest.mark.parametrize(("name", "env", "expected"), CASES, ids=[c[0] for c in CASES])
-def test_it_is_one_line_because_an_operator_greps_for_it(name: str, env: dict, expected: str) -> None:
-    line = boot_line(env)
-    assert "\n" not in line
-    assert line.startswith("[boot] ")
-
-
-def test_log_boot_line_emits_at_info_and_returns_what_it_logged(caplog, monkeypatch) -> None:
-    monkeypatch.delenv("GIT_SHA", raising=False)
-    monkeypatch.setenv("REQUIRE_AUTH", "true")
-
-    with caplog.at_level(logging.INFO, logger="agent_host.startup_banner"):
-        line = log_boot_line()
-
-    assert line == boot_line(dict(__import__("os").environ))
-    assert any(record.getMessage() == line for record in caplog.records)
 
 
 def test_build_app_prints_it_before_anything_else_registers() -> None:

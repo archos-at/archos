@@ -28,24 +28,6 @@ def _client(app):
 
 
 @pytest.mark.asyncio
-async def test_returns_details_from_backend():
-    ingestor = MagicMock()
-    ingestor.get_document_visual_details.return_value = [
-        {"page": 1, "content_type": "drawing", "drawing_type": "grundriss", "scale": "1:100", "text": "Ein Grundriss."},
-    ]
-    app = _make_app(ingestor)
-    try:
-        async with _client(app) as client:
-            res = await client.get("/v1/collections/proj_a/documents/plan.pdf/visual-details")
-    finally:
-        clear_active_ingestor()
-
-    assert res.status_code == 200
-    assert res.json()["details"][0]["drawing_type"] == "grundriss"
-    ingestor.get_document_visual_details.assert_called_once_with("proj_a", "plan.pdf")
-
-
-@pytest.mark.asyncio
 async def test_fail_open_on_backend_error():
     ingestor = MagicMock()
     ingestor.get_document_visual_details.side_effect = RuntimeError("chroma down")

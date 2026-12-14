@@ -101,11 +101,4 @@ describe('PdfDocumentView touch gestures', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(screen.getByText('100%')).toBeTruthy()
   })
-
-  it('keeps the drawing from painting over its own controls', async () => {
-    state.pages = [{ items: [] }]
-    render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-    await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(1))
-    expect(screen.getByTestId('pdf-scroll')).toHaveClass('isolate')
-  })
 })

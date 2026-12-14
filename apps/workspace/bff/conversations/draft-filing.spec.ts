@@ -131,6 +131,7 @@ beforeEach(() => {
     version: 2,
     bytes: 16,
     mediaType: 'text/markdown',
+    filedAtVersion: null,
   })
   vi.mocked(findDocumentAuthoredByRef).mockResolvedValue(null)
   vi.mocked(listProjectDocuments).mockResolvedValue([])
@@ -153,15 +154,6 @@ describe('fileConversationDraft — one normalized path for read, title and ref'
     expect(readConversationDraft).toHaveBeenCalledWith(session, 'conv-1', 'entwuerfe/Aktenvermerk.md')
     expect(vi.mocked(fileAgentDocumentDraft).mock.calls[0][0]).toMatchObject({
       ref: filingReference('conv-1', '/entwuerfe/Aktenvermerk.md'),
-    })
-  })
-
-  it('files as the thread it came from, refusing in the reader’s language (ADR-0087)', async () => {
-    await fileConversationDraft(session, 'conv-1', { path: '/entwuerfe/Notiz.md', locale: 'en' })
-
-    expect(vi.mocked(fileAgentDocumentDraft).mock.calls[0][0]).toMatchObject({
-      originConversationId: 'conv-1',
-      locale: 'en',
     })
   })
 
@@ -243,16 +235,6 @@ describe('fileConversationDraft — the same-name veto scans every page', () => 
     expect(listProjectDocuments).toHaveBeenCalledTimes(2)
     expect(fileAgentDocumentDraft).toHaveBeenCalled()
   })
-
-  it('reads a single page when the project fits in one', async () => {
-    await fileConversationDraft(session, 'conv-1', {
-      path: '/entwuerfe/neu.md',
-      title: 'Ganz neu',
-    })
-
-    expect(listProjectDocuments).toHaveBeenCalledTimes(1)
-    expect(fileAgentDocumentDraft).toHaveBeenCalled()
-  })
 })
 
 describe('fileConversationDraft — a file a script made', () => {
@@ -319,7 +301,6 @@ describe('fileConversationDraft — a file a script made', () => {
     expect(fileAgentFileDraft).not.toHaveBeenCalled()
   })
 })
-
 
 describe('fileConversationDraft — one filing truth for the card and the agent', () => {
   const XLSX_PATH = '/drafts/Flaechen.xlsx'

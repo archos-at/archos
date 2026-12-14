@@ -27,14 +27,4 @@ describe('capturePosthogException', () => {
 
     expect(captureException).not.toHaveBeenCalled()
   })
-
-  test('forwards the error and its properties once the client is initialized', async () => {
-    const { capturePosthogException, initPosthogClient } = await import('./posthog')
-    initPosthogClient({ host: 'https://eu.i.posthog.com', projectToken: 'phc_test', sessionReplay: false, replaySampleRate: 0, proxy: false })
-    const failure = new Error('boom')
-
-    capturePosthogException(failure, { source: 'route-error-boundary' })
-
-    expect(captureException).toHaveBeenCalledWith(failure, { source: 'route-error-boundary' })
-  })
 })

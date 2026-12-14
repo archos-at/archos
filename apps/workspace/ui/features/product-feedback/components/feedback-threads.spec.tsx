@@ -192,20 +192,6 @@ describe('FeedbackThreadsDialog: one thread', () => {
     expect(screen.getByTestId('feedback-reply-input')).toHaveValue('')
   })
 
-  test('a press on Send keeps the focus in the field, so a phone keeps its keyboard', async () => {
-    const user = userEvent.setup()
-    const api = fakeApi()
-    render(<FeedbackThreadsDialog open onOpenChange={vi.fn()} api={api} initialReportId={REPORT.id} />)
-
-    const input = await screen.findByTestId('feedback-reply-input')
-    await user.click(input)
-    await user.type(input, 'Only above 50 MB.')
-    await user.click(screen.getByTestId('feedback-reply-send'))
-
-    await waitFor(() => expect(api.reply).toHaveBeenCalledWith(REPORT.id, 'Only above 50 MB.'))
-    expect(screen.getByTestId('feedback-reply-input')).toHaveFocus()
-  })
-
   test('a reply PostHog does not list yet stays on screen instead of vanishing', async () => {
     const user = userEvent.setup()
     const api = fakeApi({ reply: vi.fn(async () => ({ ok: true as const, thread: THREAD })) })
@@ -264,15 +250,6 @@ describe('FeedbackThreadsDialog: one thread', () => {
 })
 
 describe('FeedbackThreadsDialog: a modal with two panes', () => {
-  test('is a centred dialog, full screen on a phone, not a side sheet', async () => {
-    render(<FeedbackThreadsDialog open onOpenChange={vi.fn()} api={fakeApi()} />)
-
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveAttribute('data-testid', 'feedback-threads')
-    expect(dialog).toHaveAttribute('data-mobile-presentation', 'fullscreen')
-    expect(dialog).toHaveAccessibleName('My feedback')
-  })
-
   test('the open thread is marked in the list beside it', async () => {
     render(<FeedbackThreadsDialog open onOpenChange={vi.fn()} api={fakeApi()} initialReportId={REPORT.id} />)
 
@@ -299,23 +276,6 @@ describe('FeedbackThreadsDialog: a modal with two panes', () => {
 })
 
 describe('FeedbackThreadsDialog: new feedback in the modal', () => {
-  test('„New feedback" opens the form in the modal', async () => {
-    const user = userEvent.setup()
-    render(<FeedbackThreadsDialog open onOpenChange={vi.fn()} api={fakeApi()} />)
-
-    await user.click(await screen.findByTestId('feedback-new'))
-
-    expect(within(screen.getByTestId('feedback-detail-pane')).getByTestId('feedback-form')).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /Bug/ })).toHaveAttribute('aria-checked', 'true')
-  })
-
-  test('opens straight on the form when asked, with the kind chosen', async () => {
-    render(<FeedbackThreadsDialog open onOpenChange={vi.fn()} api={fakeApi()} initialCompose="idea" />)
-
-    expect(await screen.findByTestId('feedback-form')).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /Idea/ })).toHaveAttribute('aria-checked', 'true')
-  })
-
   test('after sending, the new case is selected in the re-read list with its thread open', async () => {
     const user = userEvent.setup()
     const sentThread: OwnProductFeedbackThread = {

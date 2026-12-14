@@ -20,7 +20,7 @@ const file = (overrides: Partial<FileItem> = {}): FileItem => ({
   displayName: null,
   fileSize: 2_400_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-09-01T00:00:00Z',
   errorMessage: null,
@@ -132,21 +132,6 @@ describe('FileReferenceLink', () => {
     expect(useChatStore.getState().composerSubject).toBeNull()
   })
 
-  it('names the whole act on the chip, and only opening when that is all it does', () => {
-    renderReference({ href: fileReferenceHref('pd8280-2.pdf') })
-    expect(screen.getByTestId('file-reference')).toHaveAccessibleName(
-      'pd8280-2.pdf öffnen und dazu fragen'
-    )
-  })
-
-  it('says only „öffnen" for a file the agent cannot read', () => {
-    renderReference({
-      href: fileReferenceHref('pd8280-2.pdf'),
-      resolve: () => stored({ file: file({ status: 'stored' }) }),
-    })
-    expect(screen.getByTestId('file-reference')).toHaveAccessibleName('Datei öffnen: pd8280-2.pdf')
-  })
-
   it('opens as an overlay where there is no room for two panes', async () => {
     viewport.isMobile = true
     const user = userEvent.setup()
@@ -173,25 +158,6 @@ describe('FileReferenceLink', () => {
     expect(screen.getByText('Projektdateien')).toBeInTheDocument()
     expect(screen.getByText(/4 Seiten/)).toBeInTheDocument()
     expect(useFilePreviewStore.getState().file).toBeNull()
-  })
-
-  it('names the same act on the peek’s own action', async () => {
-    const user = userEvent.setup()
-    renderReference({ href: fileReferenceHref('pd8280-2.pdf') })
-    await user.tab()
-    expect(await screen.findByRole('button', { name: /Öffnen und dazu fragen/ })).toBeInTheDocument()
-  })
-
-  it('offers a never-indexed file as opening only, and says why', async () => {
-    const user = userEvent.setup()
-    renderReference({
-      href: fileReferenceHref('pd8280-2.pdf'),
-      resolve: () => stored({ file: file({ status: 'stored' }) }),
-    })
-    await user.tab()
-    expect(await screen.findByTestId('file-reference-peek')).toBeInTheDocument()
-    expect(screen.getByText(new RegExp(String.raw`${PRODUCT_NAME} zitiert sie nicht`))).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Neben der Antwort öffnen/ })).toBeInTheDocument()
   })
 
   it('says a held file is held back and cited only once someone allows it, with the held glyph', async () => {

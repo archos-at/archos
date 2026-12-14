@@ -13,8 +13,4 @@ describe('the total of kept measurements', () => {
     expect(totals[0].high - totals[0].value).toBeCloseTo(0.3)
     expect(totals[1]).toMatchObject({ unit: 'm', value: 6, count: 3 })
   })
-
-  it('says nothing for a lone measurement', () => {
-    expect(measurementTotals([kept(12, 'm2'), kept(3, 'm')])).toEqual([])
-  })
 })

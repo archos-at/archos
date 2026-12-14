@@ -41,7 +41,7 @@ import { GET } from './route'
 const request = (token: string | null = 'test-token', organizationId = 'org_abc'): Request =>
   new Request(`http://localhost/api/internal/chat-screening?organizationId=${organizationId}`, {
     method: 'GET',
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 const OWN_POLICY = {
@@ -74,11 +74,6 @@ describe('GET /api/internal/chat-screening', () => {
       detectors: ['iban'],
     })
     expect(withTenant).toHaveBeenCalledWith({ organizationId: 'org_abc' }, expect.any(Function))
-  })
-
-  it('says off when the office switched screening off', async () => {
-    stored.settings = { uploadScreening: { ...OWN_POLICY, enabled: false } }
-    expect((await (await GET(request())).json()).enabled).toBe(false)
   })
 
   it.each([

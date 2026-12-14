@@ -29,12 +29,6 @@ def test_the_facts_ride_the_listing_under_their_wire_name():
     assert json.loads(files[0].model_dump_json())["revision_facts"] == FACTS
 
 
-def test_a_document_without_facts_leaves_the_field_null_in_the_payload():
-    (file,) = [_file("Bericht.pdf")]
-    _merge_summaries([file], [AvailableDocument(file_name="Bericht.pdf", summary="Ein Bericht.")])
-    assert json.loads(file.model_dump_json())["revision_facts"] is None
-
-
 def test_a_value_the_file_already_carries_is_not_overwritten():
     file = _file("Zeichnung 7.pdf", revision_facts={"revision": "A"})
 

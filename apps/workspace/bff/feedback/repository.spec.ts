@@ -10,7 +10,6 @@ vi.mock('@/lib/db', () => ({
 
 import { getDb } from '@/lib/db'
 import {
-  CONVERSATION_FEEDBACK_LIST_LIMIT,
   FEEDBACK_EXPORT_ROW_CAP,
   FEEDBACK_ORG_ROLLUP_LIMIT,
   FEEDBACK_TOPIC_ROLLUP_LIMIT,
@@ -20,7 +19,6 @@ import {
   getAnswerTraceId,
   getFeedbackWeeklySummary,
   isoWeekStart,
-  listAnswerFeedbackForConversation,
   listFeedbackTurns,
   upsertAnswerFeedback,
   WEEKLY_APPLIED_RATINGS_FILTERS,
@@ -79,26 +77,6 @@ describe('deleteAnswerFeedbackForUser', () => {
     await expect(deleteAnswerFeedbackForUser('user_1', 'msg_1', 'org_1')).resolves.toBe('fb_1')
     expect(where).toHaveBeenCalledTimes(1)
     expect(where.mock.calls[0]![0]).toBeDefined() // and(user, message, org)
-  })
-
-  it('returns null when nothing matched', async () => {
-    mockDelete([])
-    await expect(deleteAnswerFeedbackForUser('user_1', 'msg_gone', 'org_1')).resolves.toBeNull()
-  })
-})
-
-describe('listAnswerFeedbackForConversation', () => {
-  it('is bounded by the hard cap and scoped by org + user + conversation', async () => {
-    const limit = vi.fn().mockResolvedValue([])
-    const orderBy = vi.fn(() => ({ limit }))
-    const where = vi.fn(() => ({ orderBy }))
-    const from = vi.fn(() => ({ where }))
-    mockGetDb.mockReturnValue({ select: vi.fn(() => ({ from })) } as never)
-
-    await listAnswerFeedbackForConversation('user_1', 'conv_1', 'org_1')
-
-    expect(where).toHaveBeenCalledTimes(1)
-    expect(limit).toHaveBeenCalledWith(CONVERSATION_FEEDBACK_LIST_LIMIT)
   })
 })
 

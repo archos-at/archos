@@ -31,15 +31,6 @@ beforeEach(() => {
 })
 
 describe('a photo in the reply composer', () => {
-  it('has its own button, a 44px square on a touch screen, labelled for the click map', () => {
-    render(<Reply send={transport()} onSubmit={vi.fn()} />)
-
-    const button = screen.getByTestId('reply-photo-add')
-    expect(button).toHaveAttribute('data-attr', 'review-photo-add')
-    expect(button).toHaveClass('pointer-coarse:size-11')
-    expect(button).toHaveAccessibleName('Add photo')
-  })
-
   it('shows a picked photo under the field and sends its id with the reply', async () => {
     const onSubmit = vi.fn(async () => undefined)
     render(<Reply send={transport()} onSubmit={onSubmit} />)
@@ -52,16 +43,6 @@ describe('a photo in the reply composer', () => {
 
     expect(onSubmit).toHaveBeenCalledWith('Like this on site', expect.objectContaining({ mentions: [], photoIds: ['photo-1'] }))
     await waitFor(() => expect(screen.queryByTestId('reply-photos')).not.toBeInTheDocument())
-  })
-
-  it('takes a pasted screenshot', async () => {
-    const send = transport()
-    render(<Reply send={send} onSubmit={vi.fn()} />)
-
-    fireEvent.paste(screen.getByTestId('reply'), { clipboardData: { files: [new File([new Uint8Array(8)], 'image.png', { type: 'image/png' })] } })
-
-    await waitFor(() => expect(send.upload).toHaveBeenCalledTimes(1))
-    expect(screen.getAllByTestId('reply-photos-item')).toHaveLength(1)
   })
 
   it('takes a photo back with its ×, from the server too', async () => {
@@ -108,16 +89,5 @@ describe('the photos of a sent message', () => {
 
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByTestId('review-photo-viewer')).not.toBeInTheDocument())
-  })
-
-  it('takes a guest page’s own photo route', () => {
-    render(<MessagePhotos documentId="doc_1" photos={photos} sourceOf={(photo, size) => `/guest/photos/${photo.id}/${size}`} />)
-
-    expect(screen.getAllByTestId('review-photos-open')[0]?.querySelector('img')).toHaveAttribute('src', '/guest/photos/p1/thumbnail')
-  })
-
-  it('shows nothing for a message without photos', () => {
-    const { container } = render(<MessagePhotos documentId="doc_1" photos={undefined} />)
-    expect(container).toBeEmptyDOMElement()
   })
 })

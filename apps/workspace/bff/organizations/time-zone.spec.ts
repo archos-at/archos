@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const findOrganization = vi.hoisted(() => vi.fn())
 vi.mock('./repository', () => ({ findOrganization }))
 vi.mock('@/lib/cache', () => ({ getCached: (_key: string, _ttl: number, load: () => Promise<unknown>) => load() }))
-vi.mock('server-only', () => ({}))
 
 import { isKnownTimeZone, officeTimeZone } from './time-zone'
 
@@ -14,11 +13,6 @@ describe('officeTimeZone', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-  })
-
-  it("reads the office's own clock", async () => {
-    findOrganization.mockResolvedValue({ timeZone: 'Europe/Berlin' })
-    await expect(officeTimeZone('org_1')).resolves.toBe('Europe/Berlin')
   })
 
   it('is Europe/Vienna for a row without one, or no row', async () => {

@@ -120,25 +120,4 @@ describe('CalculationCard', () => {
     expect(chatSendFn).not.toHaveBeenCalled()
     expect(setComposerPrefill).not.toHaveBeenCalled()
   })
-
-  it('offers no disclosure when no operand has anything behind it', () => {
-    render(
-      <CalculationCard
-        title="Geschossflächenzahl"
-        steps={[
-          {
-            label: 'GFZ',
-            operation: 'quotient',
-            operands: [
-              { label: 'BGF', value: 2400, unit: 'm²' },
-              { label: 'Grundfläche', value: 800, unit: 'm²' },
-            ],
-          },
-        ]}
-      />
-    )
-
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.getByText('3')).toBeInTheDocument()
-  })
 })

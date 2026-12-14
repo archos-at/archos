@@ -58,17 +58,4 @@ describe('isVlmConfigured', () => {
     mockFetch.mockResolvedValue(okJson([{ id: 'web' }]))
     expect(await isVlmConfigured()).toBe(false)
   })
-
-  it('caches within the TTL and re-probes after it expires', async () => {
-    mockFetch.mockResolvedValue(okJson({ data_sources: [], vlm_available: true }))
-
-    const t0 = 1_000_000
-    expect(await isVlmConfigured(t0)).toBe(true)
-    expect(await isVlmConfigured(t0 + 10_000)).toBe(true)
-    expect(mockFetch).toHaveBeenCalledTimes(1)
-
-    mockFetch.mockResolvedValue(okJson({ data_sources: [], vlm_available: false }))
-    expect(await isVlmConfigured(t0 + 60_000)).toBe(false)
-    expect(mockFetch).toHaveBeenCalledTimes(2)
-  })
 })

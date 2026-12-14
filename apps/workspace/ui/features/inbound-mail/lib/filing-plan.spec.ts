@@ -26,12 +26,6 @@ const stepsOf = (name: string, missing: MissingSuggestion = 'none') => {
 }
 
 describe('which steps a draft needs', () => {
-  it('needs only „Übersicht“ when every part has a confident proposal', () => {
-    expect(stepsOf('member-verified')).toEqual(['overview'])
-    expect(stepsOf('mixed-attachments')).toEqual(['overview'])
-    expect(stepsOf('thread-append')).toEqual(['overview'])
-  })
-
   it('asks for the one confirmation the server wants: the own address, a colleague’s, the forgery’s phone check', () => {
     expect(stepsOf('own-unverified')).toContain('sender')
     expect(stepsOf('own-unverified')[0]).toBe('sender')
@@ -156,14 +150,6 @@ describe('what keeps „Weiter“ and what „Übersicht“ leaves out', () => {
     expect(lines.find((line) => line.partId === named.id)).toMatchObject({ kind: 'left', why: 'name_stop', terms: ['Honorar'], includable: true })
     expect(lines.find((line) => line.partId === copyOf.id)).toMatchObject({ kind: 'left', why: 'duplicate', includable: false })
   })
-
-  it('takes extra quick picks right after the agent’s suggestion, once each', () => {
-    const { view } = DETAIL_VARIANTS['external-unverified']
-    const draft = initialDraft(view, FOLDERS, copy)
-    const ids = folderlessIds(view, draft, 'none')
-    const earlier = { target: targetForPath('Pläne/Fassade', FOLDERS), why: 'sibling' as const, of: 'Angebot_2025.pdf' }
-    expect(quickPicks(view, draft, ids, FOLDERS, copy, { extra: [earlier, earlier] }).map((pick) => pick.target.path)).toEqual(['Pläne/Fassade'])
-  })
 })
 
 describe('a folder remembered from the sender’s earlier mail', () => {
@@ -189,24 +175,6 @@ describe('a folder remembered from the sender’s earlier mail', () => {
 })
 
 describe('one folder for the attachments without one', () => {
-  it('offers the folders this mail’s other attachments go to first, each once', () => {
-    const view = mail({
-      parts: [
-        message,
-        permitDecision,
-        part({ name: 'Beilage.pdf' }),
-        part({ name: 'S-101_D.pdf', revisionCandidate: { documentId: '22222222-2222-4222-8222-222222222222', name: 'S-101_C.pdf', folderPath: 'Tragwerk', nextVersion: 4 } }),
-      ],
-    })
-    const draft = initialDraft(view, FOLDERS, copy)
-    const ids = folderlessIds(view, draft, 'none')
-    expect(ids).toHaveLength(1)
-    expect(quickPicks(view, draft, ids, FOLDERS, copy).map((pick) => [pick.why, pick.target.path, pick.of])).toEqual([
-      ['sibling', 'Behörde/Bescheide', 'Bescheid.pdf'],
-      ['sibling', 'Tragwerk', 'S-101_D.pdf'],
-    ])
-  })
-
   it('sends every ticked one there, and ticks them all when none was', () => {
     const view = mail({ parts: [message, part({ name: 'A.pdf' }), part({ name: 'B.pdf' })], sender: { ...mail().sender!, trust: 'external_unverified', reason: 'dkim_none', signerDomain: null } })
     const draft = initialDraft(view, FOLDERS, copy)

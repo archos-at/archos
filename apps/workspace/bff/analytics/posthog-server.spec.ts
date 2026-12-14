@@ -15,7 +15,7 @@ vi.mock('posthog-node', () => ({
   },
 }))
 
-import { captureServer, getPosthogServer, resetPosthogServerForTests, serverSuperProperties } from './posthog-server'
+import { captureServer, getPosthogServer, resetPosthogServerForTests } from './posthog-server'
 import { scrubServerEvent } from './scrub-server-event'
 
 const enable = (): void => {
@@ -70,6 +70,7 @@ describe('captureServer', () => {
         organization_id: 'org_1',
         $groups: { organization: 'org_1' },
       },
+      options: {},
     })
   })
 
@@ -85,8 +86,8 @@ describe('captureServer', () => {
         job_id: 'j1',
         organization_id: 'org_1',
         $groups: { organization: 'org_1' },
-        $process_person_profile: false,
       },
+      options: { process_person_profile: false },
     })
   })
 
@@ -98,7 +99,8 @@ describe('captureServer', () => {
     expect(capture).toHaveBeenCalledWith({
       event: 'job_run_started',
       distinctId: 'system',
-      properties: { $process_person_profile: false },
+      properties: {},
+      options: { process_person_profile: false },
     })
   })
 
@@ -128,14 +130,6 @@ describe('captureServer', () => {
     expect(register).toHaveBeenCalledWith({ release: 'abc1234', service: 'grid-ui', app_host: 'app.dev.example.test' })
   })
 
-  test('names the deployment by its stack, trimmed, and leaves it out when the stack is blank', () => {
-    vi.stubEnv('POSTHOG_DEPLOYMENT', ' prod ')
-    expect(serverSuperProperties()).toMatchObject({ deployment: 'prod' })
-
-    vi.stubEnv('POSTHOG_DEPLOYMENT', '   ')
-    expect(serverSuperProperties()).not.toHaveProperty('deployment')
-  })
-
   test('a blank service name falls back, and app_host comes from the MCP resource URL when the redirect URI is unset', () => {
     enable()
     vi.stubEnv('GIT_SHA', 'abc1234')
@@ -147,15 +141,6 @@ describe('captureServer', () => {
     getPosthogServer()
 
     expect(register).toHaveBeenCalledWith(expect.objectContaining({ app_host: 'app.example.test' }))
-  })
-
-  test('omits organization_id when the event has no organization', () => {
-    enable()
-
-    captureServer({ event: 'user_signed_in', distinctId: 'user_1', organizationId: null })
-
-    const sent = capture.mock.calls[0]?.[0] as { properties: Record<string, unknown> }
-    expect(sent.properties).not.toHaveProperty('organization_id')
   })
 
   test('never throws when the client does', () => {
@@ -180,13 +165,13 @@ describe('captureServer', () => {
       host: 'https://eu.i.posthog.com',
       disableGeoip: true,
     })
-    expect(constructed[0]?.options.before_send).toBe(scrubServerEvent)
+    expect(constructed[0]?.options.beforeSend).toBe(scrubServerEvent)
   })
 
   test('the hook the client is given strips a signed URL and an OAuth grant from an event', () => {
     enable()
     getPosthogServer()
-    const beforeSend = constructed[0]?.options.before_send as typeof scrubServerEvent
+    const beforeSend = constructed[0]?.options.beforeSend as typeof scrubServerEvent
 
     const sent = beforeSend({
       event: 'user_signed_in',

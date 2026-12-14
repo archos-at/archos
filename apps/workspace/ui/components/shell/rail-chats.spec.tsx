@@ -31,23 +31,6 @@ describe('RailChatList — the menu at each chat', () => {
     expect(onRename).toHaveBeenCalledTimes(1)
   })
 
-  test('hands a delete to its source, which asks first', async () => {
-    const onDelete = vi.fn()
-    const user = userEvent.setup()
-    render(<RailChatList chats={chats({ onDelete })} />)
-
-    await user.click(screen.getByTestId('rail-chat-menu'))
-    await user.click(await screen.findByTestId('rail-chat-delete'))
-
-    expect(onDelete).toHaveBeenCalledWith('c1')
-  })
-
-  test('a list that can do neither has no menu', () => {
-    render(<RailChatList chats={chats()} />)
-
-    expect(screen.queryByTestId('rail-chat-menu')).not.toBeInTheDocument()
-  })
-
   test('a chat that is still answering can be neither renamed nor deleted', async () => {
     const onRename = vi.fn()
     const onDelete = vi.fn()
@@ -112,15 +95,6 @@ describe('RailChatList — a chat on its way to a name, and a list on its way fr
   test('nothing to list and nothing loading: no section at all', () => {
     const { container } = render(<RailChatList chats={chats({ items: [] })} />)
     expect(container).toBeEmptyDOMElement()
-  })
-
-  test('a row stays lit while its menu is open or the pointer rests on the menu button', () => {
-    render(<RailChatList chats={chats({ onDelete: vi.fn() })} />)
-    expect(screen.getByRole('link', { name: 'Stellplatznachweis' })).toHaveClass(
-      'text-muted-foreground',
-      'group-hover/chat:bg-selected',
-      'group-has-[[data-state=open]]/chat:bg-selected'
-    )
   })
 })
 

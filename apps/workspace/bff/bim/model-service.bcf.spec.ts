@@ -32,7 +32,7 @@ vi.mock('@/lib/documents/repository', async () => {
   return {
     findDocumentInOrg: vi
       .fn()
-      .mockResolvedValue(makeDocument({ id: 'doc-1', projectId: 'proj-1', storageKey: 'k' })),
+      .mockResolvedValue(makeDocument({ id: 'doc-1', projectId: 'proj-1', fileId: 'file-1' })),
   }
 })
 

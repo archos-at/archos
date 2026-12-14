@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import itertools
 import math
 from collections.abc import Iterator
 from collections.abc import Sequence
@@ -10,6 +9,7 @@ import numpy as np
 
 from agent.drawings.sheet_cells import components
 from agent.drawings.sheet_cells import grown
+from agent.drawings.sheet_cells import shifted
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Point
 
@@ -17,6 +17,9 @@ JOIN_CELLS = 3
 MIN_MOVED_MM = 8.0
 MOVED_SHARE = 0.8
 MAX_MOVES = 24
+MAX_SHIFTS_TRIED = 8
+SCORES_SORTED = 4096
+CLEAR_MARGIN = 0.1
 MAX_WINDOW_CELLS = 600
 SAME_PLACE_SHARE = 0.5
 PT_PER_MM = 72 / 25.4
@@ -69,6 +72,30 @@ class _Candidate:
     left: int
 
 
+@dataclass(frozen=True)
+class Drawn:
+    before: np.ndarray
+    after: np.ndarray
+
+
+@dataclass(frozen=True)
+class _Frame:
+    target: _Target
+    removed: np.ndarray
+    added: np.ndarray
+    pieces: tuple[np.ndarray, ...]
+    top: int
+    left: int
+
+    @property
+    def window(self) -> tuple[slice, slice]:
+        height, width = self.removed.shape
+        return slice(self.top, self.top + height), slice(self.left, self.left + width)
+
+    def candidates(self, count: int) -> list[_Candidate]:
+        return [_Candidate(self.target, piece, self.top, self.left) for piece in self.pieces[:count]]
+
+
 def _signed(index: int, size: int) -> int:
     return index if index < size // 2 else index - size
 
@@ -115,18 +142,17 @@ def _cell_box(piece: np.ndarray, top: int, left: int, cell_pt: float) -> Box:
     )
 
 
-def _candidates(removed: np.ndarray, added: np.ndarray, boxes: Sequence[Box], cells: _Cells) -> Iterator[_Candidate]:
+def _frames(removed: np.ndarray, added: np.ndarray, boxes: Sequence[Box], cells: _Cells) -> Iterator[_Frame]:
     for box in boxes:
         top, left = max(0, int(box[1] / cells.cell_pt)), max(0, int(box[0] / cells.cell_pt))
         bottom, right = math.ceil(box[3] / cells.cell_pt) + 1, math.ceil(box[2] / cells.cell_pt) + 1
         if max(bottom - top, right - left) > MAX_WINDOW_CELLS:
             continue
-        pieces = _pieces(removed[top:bottom, left:right], cells.cell_mm)
-        window = added[top:bottom, left:right]
-        if not pieces or not window.any():
+        gone, new = removed[top:bottom, left:right], added[top:bottom, left:right]
+        pieces = _pieces(gone, cells.cell_mm)
+        if not pieces or not new.any():
             continue
-        target = _Target.of(window, cells.tolerance)
-        yield from (_Candidate(target, piece, top, left) for piece in pieces)
+        yield _Frame(_Target.of(new, cells.tolerance), gone, new, tuple(pieces), top, left)
 
 
 def _move(candidate: _Candidate, cells: _Cells) -> Move | None:
@@ -143,12 +169,68 @@ def _move(candidate: _Candidate, cells: _Cells) -> Move | None:
     )
 
 
+def _shifts(frame: _Frame, tolerance: int) -> list[tuple[int, int]]:
+    scores = frame.target.scores(frame.removed, frame.target.near)
+    flat = scores.ravel()
+    top = np.argpartition(flat, -min(SCORES_SORTED, flat.size))[-SCORES_SORTED:]
+    chosen: list[tuple[int, int]] = []
+    for index in top[np.argsort(-flat[top], kind="stable")]:
+        if flat[index] <= 0 or len(chosen) == MAX_SHIFTS_TRIED:
+            break
+        row, column = (int(v) for v in np.unravel_index(int(index), scores.shape))
+        shift = _signed(row, scores.shape[0]), _signed(column, scores.shape[1])
+        if all(max(abs(shift[0] - other[0]), abs(shift[1] - other[1])) > 2 * tolerance for other in chosen):
+            chosen.append(shift)
+    return chosen
+
+
+def _explained(frame: _Frame, near: Drawn, shift: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
+    rows, columns = shift
+    return frame.removed & shifted(near.after, -rows, -columns), frame.added & shifted(near.before, rows, columns)
+
+
+def _whole(frame: _Frame, drawn: Drawn, cells: _Cells) -> Move | None:
+    rows, columns = frame.window
+    near = Drawn(
+        grown(drawn.before[rows, columns], cells.tolerance), grown(drawn.after[rows, columns], cells.tolerance)
+    )
+    changed = int(frame.removed.sum() + frame.added.sum())
+    explained = {shift: _explained(frame, near, shift) for shift in _shifts(frame, cells.tolerance)}
+    shares = sorted(
+        ((int(went.sum() + came.sum()) / changed, shift) for shift, (went, came) in explained.items()), reverse=True
+    )
+    if not shares or shares[0][0] < MOVED_SHARE or (len(shares) > 1 and shares[1][0] > shares[0][0] - CLEAR_MARGIN):
+        return None
+    best = shares[0][1]
+    went, came = explained[best]
+    exact = frame.target.scores(frame.removed, frame.target.exact)
+    rows_by, columns_by = _sharpest(exact, best[0] % exact.shape[0], best[1] % exact.shape[1], cells.tolerance)
+    before = _cell_box(went | shifted(came, -best[0], -best[1]), frame.top, frame.left, cells.cell_pt)
+    dx, dy = columns_by * cells.cell_pt, rows_by * cells.cell_pt
+    after = (before[0] + dx, before[1] + dy, before[2] + dx, before[3] + dy)
+    return Move(before, after, (dx, dy), int(went.sum()) * cells.cell_mm)
+
+
 def measured(
-    removed: np.ndarray, added: np.ndarray, boxes: Sequence[Box], tolerance: int, cell_mm: float
+    removed: np.ndarray,
+    added: np.ndarray,
+    boxes: Sequence[Box],
+    tolerance: int,
+    cell_mm: float,
+    drawn: Drawn | None = None,
 ) -> tuple[Move, ...]:
     cells = _Cells(tolerance, cell_mm)
-    tried = itertools.islice(_candidates(removed, added, boxes, cells), MAX_MOVES)
-    found = [move for candidate in tried if (move := _move(candidate, cells)) is not None]
+    found: list[Move] = []
+    budget = MAX_MOVES
+    for frame in _frames(removed, added, boxes, cells):
+        tried = frame.candidates(budget)
+        budget -= len(tried)
+        moves = [move for candidate in tried if (move := _move(candidate, cells)) is not None]
+        if not moves and drawn is not None and (whole := _whole(frame, drawn, cells)) is not None:
+            moves.append(whole)
+        found += moves
+        if budget <= 0:
+            break
     return tuple(sorted(_one_each(found), key=lambda move: -move.moved_mm))
 
 

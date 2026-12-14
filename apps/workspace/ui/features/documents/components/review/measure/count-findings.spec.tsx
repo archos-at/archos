@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
 import { takeLastUndo } from '../../../lib/last-undo'
 import { measureResponseSchema, type TapeCount } from '@/lib/drawing-tape/wire'
 import { CountFindings, countFindingMarks } from './count-findings'
@@ -35,7 +35,7 @@ const choose = async (finding: string) => {
 describe('findings from a count', () => {
   it('raises no finding on the example boxed in the legend', () => {
     const legend: [number, number, number, number] = [0.9, 0.9, 0.04, 0.04]
-    const count = countOf({ total: 3, example: legend, boxes: [legend, ...COUNT.boxes] })
+    const count = countOf({ total: 2, withExample: 3, example: legend, boxes: COUNT.boxes })
 
     const marks = countFindingMarks(count.boxes, 1, 'deviation', (index, total) => `Sockets ${index} of ${total}`)
 
@@ -45,10 +45,6 @@ describe('findings from a count', () => {
       [0.6, 0.7],
     ])
     expect(marks.map(({ body }) => body)).toEqual(['Sockets 1 of 2', 'Sockets 2 of 2'])
-  })
-
-  it('reads an answer that already sets the example apart as it stands', () => {
-    expect(countOf(COUNT)).toEqual(COUNT)
   })
 
   it('turns every counted box into a region finding on its page, numbered and named', () => {
@@ -62,12 +58,26 @@ describe('findings from a count', () => {
 
   it('marks all places in one request once the moment to undo has passed', async () => {
     const onCreate = vi.fn(async () => [])
-    render(<CountFindings boxes={COUNT.boxes} page={2} name="Doors" onCreate={onCreate} undoMs={30} />)
+    render(<CountFindings boxes={COUNT.boxes} page={2} name="Doors" onCreate={onCreate} undoMs={5_000} />)
 
-    await choose('deviation')
+    await userEvent.setup().click(screen.getByTestId('measure-count-findings'))
+    const deviation = await screen.findByTestId('measure-count-findings-deviation')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      fireEvent.click(deviation)
 
-    expect(screen.getByTestId('measure-count-findings-held')).toHaveTextContent('2 findings as “Deviation” in a moment')
-    expect(onCreate).not.toHaveBeenCalled()
+      await act(async () => {
+        vi.advanceTimersByTime(4_999)
+      })
+      expect(screen.getByTestId('measure-count-findings-held')).toHaveTextContent('2 findings as “Deviation” in a moment')
+      expect(onCreate).not.toHaveBeenCalled()
+
+      await act(async () => {
+        vi.advanceTimersByTime(1)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
     await waitFor(() => expect(screen.getByTestId('measure-count-findings-done')).toHaveTextContent('2 findings set'))
     expect(onCreate).toHaveBeenCalledTimes(1)
     expect(onCreate).toHaveBeenCalledWith([

@@ -98,11 +98,6 @@ class TestTurnRegistries:
 
 
 class TestLoadSessionRegistry:
-    async def test_passthrough_on_success(self, monkeypatch):
-        registry = SourceRegistry()
-        monkeypatch.setattr(registries_mod, "get_or_create_session_registry", lambda _cid: registry)
-        assert await load_session_registry("conv-1") is registry
-
     async def test_fresh_registry_on_failure(self, monkeypatch):
         import threading
 

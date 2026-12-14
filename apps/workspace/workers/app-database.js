@@ -9,7 +9,8 @@
  * processes off the frontend image, with no build step.
  */
 
-const postgres = require('postgres')
+const postgres = require('postgres').default
+const { namingTransactionFailures } = require('./database-unavailable')
 
 /**
  * @param {NodeJS.ProcessEnv} [env]
@@ -18,7 +19,7 @@ const postgres = require('postgres')
 function createSql(env = process.env) {
   const url = env.APP_DATABASE_URL
   if (!url) throw new Error('APP_DATABASE_URL is not defined')
-  return postgres(url, { prepare: false })
+  return namingTransactionFailures(postgres(url, { prepare: false }))
 }
 
 module.exports = { createSql }

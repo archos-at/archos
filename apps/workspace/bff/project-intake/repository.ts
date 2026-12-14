@@ -11,9 +11,11 @@ import {
   dismissedValueSchema,
   documentReadSchema,
   intakeCountsSchema,
+  SETUP_STEPS,
   type DismissedValue,
   type DocumentRead,
   type IntakeCounts,
+  type SetupStep,
 } from './types'
 
 export type { NewProjectIntakeRow, ProjectIntakeRow }
@@ -46,6 +48,7 @@ function toRow(row: ProjectIntakeRow): ProjectIntakeRow {
     documentsRead: documentsReadColumn.parse(row.documentsRead),
     dismissed: dismissedColumn.parse(row.dismissed),
     readingFiles: readingFilesColumn.parse(row.readingFiles),
+    setupStep: z.enum(SETUP_STEPS).nullable().catch(null).parse(row.setupStep ?? null),
   }
 }
 
@@ -135,6 +138,21 @@ export async function requestIntakeRerun(organizationId: string, projectId: stri
       .update(projectIntakes)
       .set({ rerunRequested: true, updatedAt: new Date() })
       .where(and(ofProject(organizationId, projectId), eq(projectIntakes.status, 'reading')))
+      .returning()
+  )
+  return first(rows)
+}
+
+export async function setIntakeSetupStep(
+  organizationId: string,
+  projectId: string,
+  step: SetupStep
+): Promise<ProjectIntakeRow | null> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .update(projectIntakes)
+      .set({ setupStep: step, updatedAt: new Date() })
+      .where(ofProject(organizationId, projectId))
       .returning()
   )
   return first(rows)

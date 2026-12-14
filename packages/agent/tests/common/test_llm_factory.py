@@ -46,12 +46,6 @@ def test_non_openrouter_llm_is_untouched():
     assert llm.extra_body is None
 
 
-def test_llm_without_extra_body_field_is_untouched():
-    llm = SimpleNamespace(openai_api_base="https://openrouter.ai/api/v1")
-    assert apply_openrouter_structured_defaults(llm) is llm
-    assert not hasattr(llm, "extra_body")
-
-
 def test_base_url_falls_back_to_client():
     llm = SimpleNamespace(
         openai_api_base=None,
@@ -145,6 +139,50 @@ def test_cache_routing_does_not_displace_the_response_healing_plugin():
     assert payload["extra_body"]["plugins"] == [{"id": "response-healing"}]
 
 
+def _strict_reply_format():
+    from pydantic import BaseModel
+    from pydantic import ConfigDict
+
+    from agent.common.llm_factory import strict_json_response_format
+
+    class _Fact(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+
+        statement: str
+        documents: list[str]
+
+    class _Reply(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+
+        abstract: str
+        key_facts: list[_Fact]
+
+    return strict_json_response_format(_Reply)
+
+
+def test_a_strict_schema_reply_is_never_rewritten_by_response_healing():
+    payload = _sent_payload(_openrouter_chat_model(), _messages(), response_format=_strict_reply_format())
+    assert payload["response_format"]["json_schema"]["strict"] is True
+    assert "plugins" not in payload["extra_body"]
+    assert payload["extra_body"]["session_id"].startswith("grid-")
+
+
+def test_a_strict_schema_call_keeps_its_other_plugins_and_its_provider_routing():
+    from agent.common.model_overrides import apply_zdr_routing
+
+    llm = apply_zdr_routing(_openrouter_chat_model())
+    llm.extra_body = {**llm.extra_body, "plugins": [{"id": "web"}, {"id": "response-healing"}]}
+    extra_body = _sent_payload(llm, _messages(), response_format=_strict_reply_format())["extra_body"]
+    assert extra_body["plugins"] == [{"id": "web"}]
+    assert extra_body["provider"]["zdr"] is True
+    assert llm.extra_body["plugins"] == [{"id": "web"}, {"id": "response-healing"}]
+
+
+def test_a_json_object_call_keeps_response_healing():
+    payload = _sent_payload(_openrouter_chat_model(), _messages(), response_format={"type": "json_object"})
+    assert payload["extra_body"]["plugins"] == [{"id": "response-healing"}]
+
+
 def test_usage_include_is_not_sent():
     payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
     assert "usage" not in payload
@@ -162,11 +200,6 @@ def test_a_claude_call_asks_for_caching_on_both_apis():
 def test_an_openai_call_gets_no_cache_marker():
     payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
     assert "cache_control" not in payload["extra_body"]
-
-
-def test_provider_order_is_not_pinned():
-    payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
-    assert "provider" not in payload["extra_body"]
 
 
 def test_a_turns_iterations_share_one_key():

@@ -9,9 +9,7 @@
  * `golden-run.integration.spec.ts`.
  */
 
-import { describe, expect, it, vi } from 'vitest'
-
-vi.mock('server-only', () => ({}))
+import { describe, expect, it } from 'vitest'
 
 import type { GoldenTurnResult } from '../wire/golden-case'
 import { conversationResult, FIRST_WORD_UNRECORDED, isDue, isRunning, nextToAsk, NO_LEDGER_CALLS, turnCost, turnUsage } from './run'
@@ -134,11 +132,5 @@ describe('what a turn cost in rounds, input tokens and time to the first word', 
     const result = conversationResult([turn(1, { ...turnUsage(null) }), turn(2, { ...turnUsage(null) })])
     expect(result).toMatchObject({ rounds: null, inputTokens: null, secondsToFirstWord: null })
     expect(result.unmeasured).toEqual({ rounds: NO_LEDGER_CALLS, inputTokens: NO_LEDGER_CALLS, secondsToFirstWord: FIRST_WORD_UNRECORDED })
-  })
-
-  it('leaves the usage out of a result an earlier run stored, and reports each measure as unrecorded', () => {
-    const result = conversationResult([turn(1), turn(2)])
-    expect(result).toMatchObject({ rounds: null, inputTokens: null, secondsToFirstWord: null })
-    expect(Object.keys(result.unmeasured ?? {})).toEqual(['rounds', 'inputTokens', 'secondsToFirstWord'])
   })
 })

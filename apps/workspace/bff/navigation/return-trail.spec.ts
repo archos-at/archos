@@ -4,8 +4,6 @@
 import { describe, expect, test } from 'vitest'
 import {
   backReaches,
-  labelVisit,
-  navigationArea,
   previousVisit,
   recordVisit,
   type ReturnTrail,
@@ -32,23 +30,6 @@ describe('recordVisit', () => {
       '/app/projects/p1/files'
     )
     expect(trail).toEqual(visits('/app/projects', '/app/projects/p1/files'))
-  })
-
-  test('keeps the trail bounded, dropping the oldest entries', () => {
-    let trail: ReturnTrail = []
-    for (let i = 0; i < 20; i++) trail = recordVisit(trail, `/app/projects/p${i}`)
-    expect(trail).toHaveLength(12)
-    expect(trail[0].path).toBe('/app/projects/p8')
-    expect(trail.at(-1)?.path).toBe('/app/projects/p19')
-  })
-
-  test('ignores an empty path', () => {
-    expect(recordVisit(visits('/app/office-shelf'), '')).toEqual(visits('/app/office-shelf'))
-  })
-
-  test('returns the same trail object when nothing changed, so callers can skip the write', () => {
-    const trail = visits('/app/office-shelf')
-    expect(recordVisit(trail, '/app/office-shelf')).toBe(trail)
   })
 
   test('collapses sibling pages inside a tabbed settings shell into one step', () => {
@@ -115,44 +96,5 @@ describe('backReaches', () => {
   test('is false when naming the target skipped a settings tab, which puts it two entries back', () => {
     const models = '/app/organization/models'
     expect(backReaches(visits('/app/projects/p1/chat', '/app/organization', models), models, '/app/projects/p1/chat')).toBe(false)
-  })
-})
-
-describe('navigationArea', () => {
-  test('groups org, platform, inbox and profile as tabbed shells', () => {
-    expect(navigationArea('/app/platform/models')).toBe('platform')
-    expect(navigationArea('/app/organization')).toBe('organization')
-    expect(navigationArea('/app/inbox')).toBe('inbox')
-    expect(navigationArea('/app/profile')).toBe('profile')
-    expect(navigationArea('/app/projects/p1/chat')).toBeNull()
-    expect(navigationArea('/app/office-shelf')).toBeNull()
-  })
-})
-
-describe('labelVisit', () => {
-  test('names a location on the trail, and the name survives a later unwind to it', () => {
-    let trail = labelVisit(
-      visits('/app/projects/p1/files', '/app/office-shelf'),
-      '/app/projects/p1/files',
-      'Stadthaus Wien'
-    )
-    expect(previousVisit(trail, '/app/office-shelf')).toEqual({
-      path: '/app/projects/p1/files',
-      label: 'Stadthaus Wien',
-    })
-
-    trail = recordVisit(trail, '/app/projects/p1/files')
-    expect(trail.at(-1)).toEqual({ path: '/app/projects/p1/files', label: 'Stadthaus Wien' })
-  })
-
-  test('ignores a name for a location that was never recorded', () => {
-    const trail = visits('/app/office-shelf')
-    expect(labelVisit(trail, '/app/projects/p9', 'Ghost')).toBe(trail)
-  })
-
-  test('ignores an empty name and a name that changes nothing', () => {
-    const trail = [{ path: '/app/projects/p1', label: 'Stadthaus Wien' }]
-    expect(labelVisit(trail, '/app/projects/p1', '')).toBe(trail)
-    expect(labelVisit(trail, '/app/projects/p1', 'Stadthaus Wien')).toBe(trail)
   })
 })

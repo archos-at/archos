@@ -55,9 +55,3 @@ class TestTheSteerMessage:
         assert message.additional_kwargs["steer"] == {"steer_id": "s9", "round": 3, "author": "Bea"}
         assert message.id == "steer-s9"
         assert message.content == "die Treppe\n— Bea"
-
-    def test_the_askers_own_steer_carries_no_name(self):
-        message = ThreadAppendTransport().deliver(
-            [SteerNote(steer_id="s9", text="die Treppe", author="Anna")], round_index=3, asker="Anna"
-        )[0]
-        assert message.content == "die Treppe"

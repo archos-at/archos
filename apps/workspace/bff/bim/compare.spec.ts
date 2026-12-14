@@ -129,14 +129,6 @@ describe('compareModels', () => {
     expect(renderComparison(result)).toContain('gekürzt indiziert')
   })
 
-  it('renders the four buckets in one line', () => {
-    const result = compareModels({
-      base: [element(), element({ globalId: '0GridFixture00Wall0002' })],
-      revision: [element({ name: 'Neu benannt' }), element({ globalId: '0GridFixture00Wall0003' })],
-    })
-    expect(renderComparison(result)).toBe('Vergleich: 1 neu, 1 entfallen, 1 geändert, 0 unverändert.')
-  })
-
   it('counts every change, even when the row list is capped', () => {
     const base: Parameters<typeof compareModels>[0]['base'] = []
     const revision = Array.from({ length: MAX_COMPARISON_ROWS + 17 }, (_, index) => ({
@@ -154,5 +146,4 @@ describe('compareModels', () => {
     expect(comparison.counts.added).toBe(MAX_COMPARISON_ROWS + 17)
     expect(renderComparison(comparison)).toContain(`${MAX_COMPARISON_ROWS + 17} neu`)
   })
-
 })

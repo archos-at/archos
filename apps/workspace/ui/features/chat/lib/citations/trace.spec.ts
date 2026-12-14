@@ -118,25 +118,6 @@ describe('the fan-out is the model, grouped by document', () => {
     expect(docs.map((doc) => doc.title).sort()).toEqual(['Brandschutzkonzept', 'Mustervorlage'])
     expect(docs.every((doc) => !isCited(doc))).toBe(true)
   })
-
-  test('a web lane keeps its hostname as the name and links out', () => {
-    const [doc] = buildCitationModel({
-      traceLanes: [
-        lane({
-          key: 'web',
-          label: 'Web',
-          kind: 'web',
-          signal: 'auto',
-          sources: [
-            { name: 'example.org', title: 'example.org', detail: 'https://example.org/doc' },
-          ],
-        }),
-      ],
-    })
-    expect(doc!.title).toBe('example.org')
-    expect(doc!.url).toBe('https://example.org/doc')
-    expect(doc!.tint).toBe('auto')
-  })
 })
 
 describe('robustness at the edges', () => {

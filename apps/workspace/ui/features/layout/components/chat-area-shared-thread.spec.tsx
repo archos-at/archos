@@ -4,7 +4,6 @@ import { ChatArea } from './ChatArea'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
 import type { ChatMessage } from '@/features/chat/types'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
-import type { UseSpectatedTurnOptions } from '@/features/collaboration/hooks/use-spectated-turn'
 import { initialTurnView, type TurnView } from '@/lib/turns/turn-fold'
 import { useChatStore } from '@/features/chat/store'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -111,13 +110,9 @@ vi.mock('@/features/collaboration/hooks/use-shared-thread', () => ({
 }))
 
 let mockSpectated: { turn: TurnView | null; live: boolean } = { turn: null, live: false }
-let mockSpectatedOptions: UseSpectatedTurnOptions | null = null
 
 vi.mock('@/features/collaboration/hooks/use-spectated-turn', () => ({
-  useSpectatedTurn: (options: UseSpectatedTurnOptions) => {
-    mockSpectatedOptions = options
-    return mockSpectated
-  },
+  useSpectatedTurn: () => mockSpectated,
 }))
 
 const spectatedTurn = (overrides: Partial<TurnView> = {}): TurnView => ({
@@ -404,7 +399,6 @@ describe('ChatArea — the spectated stream feeds the turn banner', () => {
   beforeEach(() => {
     mockAwaitingPending = []
     mockSpectated = { turn: null, live: false }
-    mockSpectatedOptions = null
     mockSharedThread = {
       ...INERT_SHARED_THREAD,
       shared: true,
@@ -441,14 +435,5 @@ describe('ChatArea — the spectated stream feeds the turn banner', () => {
 
     rerender(<ChatArea isAuthenticated canCollaborate onSignIn={vi.fn()} />)
     expect(screen.getByTestId('spectated-turn')).toHaveTextContent('Ja, ab drei Geschossen.')
-  })
-
-  test('every frame restarts the staleness clock', () => {
-    render(<ChatArea isAuthenticated canCollaborate />)
-
-    expect(mockNoteTurnActivity).not.toHaveBeenCalled()
-    mockSpectatedOptions?.onFrame?.()
-
-    expect(mockNoteTurnActivity).toHaveBeenCalledTimes(1)
   })
 })

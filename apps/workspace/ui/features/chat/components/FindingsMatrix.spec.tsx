@@ -54,15 +54,6 @@ describe('FindingsMatrix', () => {
     expect(screen.getByText('[1]').closest('a')).toHaveAttribute('href', '#src-1')
   })
 
-  test('a row with a comment opens on click; a row without one does not', async () => {
-    render(<FindingsMatrix findings={findings} anchorPrefix="src-" />)
-    expect(screen.queryByTestId('finding-detail')).not.toBeInTheDocument()
-    await userEvent.setup().click(screen.getAllByTestId('finding-row')[0]!)
-    expect(screen.getByText('Gilt für GK 4; im Kellergeschoß REI 90.')).toBeInTheDocument()
-    await userEvent.setup().click(screen.getAllByTestId('finding-row')[1]!)
-    expect(screen.getAllByTestId('finding-detail')).toHaveLength(1)
-  })
-
   test('marks what changed against the previous report and names what was dropped', () => {
     const previous: Findings = {
       v: 1,
@@ -100,21 +91,5 @@ describe('FindingsMatrix', () => {
     expect(screen.getByTestId('finding-detail')).toBeInTheDocument()
     await user.keyboard('{Enter}')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  test('names every column on the cell, which is what the stacked phone card reads as its label', () => {
-    render(<FindingsMatrix findings={findings} anchorPrefix="src-" />)
-    const [row] = screen.getAllByTestId('finding-row')
-    const labels = Array.from(row!.querySelectorAll('td[data-label]')).map((cell) => cell.getAttribute('data-label'))
-    expect(labels).toEqual([chatCopy.messages.en.findings.columns.value, chatCopy.messages.en.findings.columns.reference])
-  })
-
-  test('stacks below 30rem of its own container, in one DOM with the table', () => {
-    render(<FindingsMatrix findings={findings} anchorPrefix="src-" />)
-    expect(screen.getByTestId('findings-matrix').className).toMatch(/@container\/matrix/)
-    expect(screen.getByRole('table').className).toMatch(/@max-\[30rem\]\/matrix:block/)
-    for (const row of screen.getAllByTestId('finding-row')) {
-      expect(row.className).toMatch(/@max-\[30rem\]\/matrix:flex-col/)
-    }
   })
 })

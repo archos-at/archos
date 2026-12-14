@@ -2,23 +2,17 @@
  * @vitest-environment node
  */
 
-import { Workbook, type CellHyperlinkValue, type Worksheet } from 'exceljs'
-import { describe, expect, it, vi } from 'vitest'
+import { Workbook, type Worksheet } from 'exceljs'
+import { describe, expect, it } from 'vitest'
 import { feedbackExportCopy } from '@/i18n/namespaces/feedback-export'
 import { platformCopy } from '@/i18n/namespaces/platform'
-
-const en = { feedbackExport: feedbackExportCopy.messages.en, platform: platformCopy.messages.en }
 const de = { feedbackExport: feedbackExportCopy.messages.de, platform: platformCopy.messages.de }
 import {
   feedbackExport,
   feedbackExportRecord,
-  unstoredFeedbackExportRecord,
 } from '@/test-utils/feedback-export-fixtures'
 import { FEEDBACK_EXPORT_COLUMNS, FEEDBACK_WEEKLY_COLUMNS } from './export-columns'
 import type { FeedbackExport } from './export-service'
-import { PRODUCT_NAME } from '@/lib/brand'
-
-vi.mock('server-only', () => ({}))
 
 const { renderFeedbackWorkbook, XLSX_MAX_CELL_CHARS } = await import('./export-workbook')
 
@@ -38,21 +32,6 @@ const sheet = (workbook: Workbook, name: string): Worksheet => {
 }
 
 describe('the answer-feedback workbook', () => {
-  it('has the four sheets, in reading order, named in the reader’s language', async () => {
-    expect((await readBack()).worksheets.map((ws) => ws.name)).toEqual([
-      'Bewertungen',
-      'Wochen',
-      'Übersicht',
-      'Spalten',
-    ])
-    expect((await readBack(feedbackExport(), en)).worksheets.map((ws) => ws.name)).toEqual([
-      'Votes',
-      'Weeks',
-      'Overview',
-      'Columns',
-    ])
-  })
-
   describe('the votes sheet', () => {
     it('labels every column in the reader’s language, freezes the header and filters it', async () => {
       const votes = sheet(await readBack(), 'Bewertungen')
@@ -80,17 +59,6 @@ describe('the answer-feedback workbook', () => {
       expect(row.getCell(columnIndex('topic_structural')).value).toBe(0)
       expect(row.getCell(columnIndex('reason_label')).value).toBe('Ungenau')
       expect(row.getCell(columnIndex('models')).value).toBe('anthropic/claude-sonnet-4.5; openai/gpt-5-mini')
-    })
-
-    it('links the answer in the app and its trace in Langfuse', async () => {
-      const row = sheet(await readBack(), 'Bewertungen').getRow(2)
-      const link = row.getCell(columnIndex('app_url')).value as CellHyperlinkValue
-
-      expect(link.hyperlink).toBe(feedbackExportRecord().appUrl)
-      expect(link.text).toBe(`In ${PRODUCT_NAME} öffnen`)
-      expect((row.getCell(columnIndex('langfuse_trace_url')).value as CellHyperlinkValue).hyperlink).toBe(
-        feedbackExportRecord().langfuseTraceUrl
-      )
     })
 
     it('leaves what the joins could not reach empty, rather than zero', async () => {
@@ -219,8 +187,4 @@ describe('the answer-feedback workbook', () => {
     )
     expect(votes.rowCount).toBe(1)
   })
-})
-
-it('fixture sanity: the unstored vote has no answer', () => {
-  expect(unstoredFeedbackExportRecord().answer).toBeNull()
 })

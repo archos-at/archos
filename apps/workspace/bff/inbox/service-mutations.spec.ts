@@ -47,6 +47,7 @@ import {
   markMarksSetReadFor,
   markRead,
   markResourceItemsReadFor,
+  markRevisionReadFor,
   markUnread,
   unarchiveAll,
   unarchiveItem,
@@ -79,16 +80,6 @@ describe('mutations are scoped to the caller\'s own inbox', () => {
       [...ALL_TYPES],
     )
     expect(result).toEqual({ affected: 0, pending: 3 })
-  })
-
-  it('publishes the recomputed badge count after marking read', async () => {
-    vi.mocked(repository.markInboxItemsRead).mockResolvedValue(2)
-    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(1)
-
-    const result = await markRead(session, ['item_1', 'item_2'])
-
-    expect(result).toEqual({ affected: 2, pending: 1 })
-    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 1 })
   })
 
   it('marks everything read for the caller only', async () => {
@@ -149,14 +140,6 @@ describe('mutations are scoped to the caller\'s own inbox', () => {
     expect(archiveScope).toEqual(readScope)
   })
 
-  it('archives the caller\'s own item and refreshes the badge', async () => {
-    vi.mocked(repository.archiveInboxItem).mockResolvedValue(true)
-    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(2)
-
-    expect(await archiveItem(session, 'item_1')).toEqual({ affected: 1, pending: 2 })
-    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 2 })
-  })
-
   it('clears a resource\'s items for the caller when they open it (IB-9)', async () => {
     vi.mocked(repository.markResourceItemsRead).mockResolvedValue(4)
     vi.mocked(repository.countPendingInboxItems).mockResolvedValue(1)
@@ -211,6 +194,17 @@ describe('the reader’s own read state and archive', () => {
     expect(repository.markResourceItemsRead).toHaveBeenCalledWith('org_1', 'user_1', 'document', 'doc_1', {
       groupAnchor: 'set:',
       types: [...ALL_TYPES],
+    })
+    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0 })
+  })
+
+  it('reads the rows telling of a new Fassung when the caller opens that document, and none on its Anmerkungen', async () => {
+    vi.mocked(repository.markResourceItemsRead).mockResolvedValue(2)
+    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(0)
+
+    expect(await markRevisionReadFor(session, 'doc_1')).toEqual({ affected: 2, pending: 0 })
+    expect(repository.markResourceItemsRead).toHaveBeenCalledWith('org_1', 'user_1', 'document', 'doc_1', {
+      types: ['document.new_revision', 'document.fire_rating_changed'],
     })
     expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0 })
   })

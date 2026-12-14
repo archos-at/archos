@@ -51,24 +51,6 @@ describe("public-source-fetcher", () => {
     ]);
   });
 
-  it("pulls the private backend image with the registry Secret, as every app pod does", async () => {
-    const deployment = find("kubernetes:apps/v1:Deployment", "public-source-fetcher");
-    const spec = await resolve(deployment.inputs.spec);
-    expect(spec.template.spec.imagePullSecrets).toEqual([{ name: "registry-pull" }]);
-  });
-
-  it("has room for two PDF readers of 1 GiB each beside the server, and requests one", async () => {
-    const spec = await resolve(find("kubernetes:apps/v1:Deployment", "public-source-fetcher").inputs.spec);
-    expect(spec.template.spec.containers[0].resources.limits.memory).toBe("2560Mi");
-    expect(spec.template.spec.containers[0].resources.requests.memory).toBe("1Gi");
-  });
-
-  it("lets a voluntary disruption take at most one fetcher pod", async () => {
-    const pdb = await resolve(find("kubernetes:policy/v1:PodDisruptionBudget", "public-source-fetcher").inputs.spec);
-    expect(pdb.maxUnavailable).toBe(1);
-    expect(pdb.selector.matchLabels["app.kubernetes.io/name"]).toBe("public-source-fetcher");
-  });
-
   it("drains a parse in flight before it stops, and rolls out without dropping capacity", async () => {
     const spec = await resolve(find("kubernetes:apps/v1:Deployment", "public-source-fetcher").inputs.spec);
     const pod = spec.template.spec;
@@ -98,7 +80,7 @@ describe("public-source-fetcher", () => {
     const callers = spec.ingress[0].from.map((f: any) => f.podSelector.matchLabels["app.kubernetes.io/name"]);
     expect(callers).toEqual(expect.arrayContaining(["agent-worker"]));
     expect(callers).not.toContain("frontend");
-    expect(callers).not.toContain("ingest-worker");
+    expect(callers).not.toContain("folder-cards-worker");
 
     const [dns, web] = spec.egress;
     expect(dns.ports.map((p: any) => p.port)).toEqual([53, 53]);

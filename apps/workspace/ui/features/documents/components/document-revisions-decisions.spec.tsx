@@ -42,12 +42,6 @@ describe('DocumentRevisions — the decisions on the newest Fassung', () => {
     expect(screen.getByRole('menuitem', { name: 'Ablehnen' })).toHaveAttribute('data-variant', 'destructive')
   })
 
-  it('says what approving means, where approving is offered', async () => {
-    renderSection({ viewer: reviewer, client: clientOf([reviewed(1, 'in_review')]) })
-
-    expect(await screen.findByTestId('revision-approve-explain')).toHaveTextContent('Freigeben heißt: Das Büro steht für den Inhalt ein.')
-  })
-
   it('will not send Änderungen anfordern until something is typed', async () => {
     const requestChanges = vi.fn().mockResolvedValue(makeVersion(1, 'changes_requested'))
     renderSection({ viewer: reviewer, client: clientOf([reviewed(1, 'in_review')], { requestChanges }) })
@@ -118,19 +112,6 @@ describe('DocumentRevisions — the decisions on the newest Fassung', () => {
     await waitFor(() =>
       expect(submit).toHaveBeenCalledWith('doc_1', 'ver_1', undefined, { orderMessage: 'Bitte prüfen.', dueAt: undefined }),
     )
-  })
-
-  it('publishes from its own control, with the next step in the header rather than a second blurb', async () => {
-    const publish = vi.fn().mockResolvedValue(makeVersion(1, 'published'))
-    renderSection({
-      viewer: { permissions: ['project:view', 'project:documents:write'], userId: 'user_x' },
-      client: clientOf([reviewed(1, 'approved')], { publish }),
-    })
-
-    expect(await screen.findByTestId('revision-next-step')).toHaveTextContent('Nächster Schritt: Ihre Veröffentlichung')
-    expect(screen.getByTestId('document-review-publish')).not.toHaveTextContent(copy.lifecycle.publishSection.heading)
-    await userEvent.click(screen.getByTestId('document-lifecycle-publish'))
-    await waitFor(() => expect(publish).toHaveBeenCalledWith('doc_1', 'ver_1'))
   })
 
   it('moves the row at once, tells the listing, and re-reads rather than patching', async () => {

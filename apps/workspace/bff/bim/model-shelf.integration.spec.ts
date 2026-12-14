@@ -29,7 +29,6 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { REVIEWER_READER } from '@/lib/documents/document-reader'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_shelf_${Date.now()}`
@@ -97,10 +96,10 @@ describe.skipIf(!url)('listBimModels shelf scoping', () => {
       const rows = await withPlatformAccess('seed a document', () =>
         db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status,
+            (organization_id, created_by, filename, file_id, collection_name, status,
              scope, project_id, conversation_id)
           VALUES
-            (${ORG}, 'seed', ${input.filename}, ${`seed/${input.filename}`}, 'seed', 'completed',
+            (${ORG}, 'seed', ${input.filename}, gen_random_uuid(), 'seed', 'completed',
              ${input.scope}, ${input.projectId}::uuid, ${input.conversationId})
           RETURNING id
         `)

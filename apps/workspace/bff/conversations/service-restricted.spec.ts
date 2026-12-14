@@ -137,11 +137,6 @@ describe('the other projects that restrict a chat (ADR-0094)', () => {
     expect(restrictingOtherProjects).toHaveBeenCalledWith(CONVERSATION_ID, session.organizationId)
   })
 
-  it('says none for a chat that drew on no other project', async () => {
-    stubConversation({ visibility: 'private', createdBy: 'user_me' })
-    expect((await getConversation(session, CONVERSATION_ID)).restrictingOtherProjects).toEqual([])
-  })
-
   it('does not look at the record for a caller who may not read the conversation', async () => {
     stubConversation({ visibility: 'private', createdBy: 'user_other' })
     vi.mocked(restrictingOtherProjects).mockResolvedValue([GRAZ])

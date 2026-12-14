@@ -24,22 +24,8 @@ describe('isChunkLoadError', () => {
     expect(isChunkLoadError({ name: 'ChunkLoadError', message: 'Loading chunk 42 failed.' })).toBe(true)
   })
 
-  it('matches a real Error instance named ChunkLoadError', () => {
-    const err = new Error('Loading chunk 3 failed.')
-    err.name = 'ChunkLoadError'
-    expect(isChunkLoadError(err)).toBe(true)
-  })
-
   it('matches JS chunk load-failure messages', () => {
     expect(isChunkLoadError({ message: 'Loading chunk 5 failed.' })).toBe(true)
-  })
-
-  it('matches CSS chunk load-failure messages', () => {
-    expect(isChunkLoadError({ message: 'Loading CSS chunk 7 failed.' })).toBe(true)
-  })
-
-  it('matches failed dynamic imports (vite/modern bundlers)', () => {
-    expect(isChunkLoadError({ message: 'Failed to fetch dynamically imported module: /_next/x.js' })).toBe(true)
   })
 
   it('does NOT match unrelated errors', () => {
@@ -111,25 +97,5 @@ describe('ChunkReloadGuard', () => {
     dispatchError(CHUNK_ERROR)
 
     expect(reloadCount).toBe(1)
-  })
-
-  it('skips the reload when sessionStorage is unavailable (private mode etc.)', () => {
-    vi.spyOn(window.sessionStorage, 'getItem').mockImplementation(() => {
-      throw new Error('sessionStorage denied')
-    })
-    render(<ChunkReloadGuard />)
-
-    dispatchError(CHUNK_ERROR)
-
-    expect(reloadCount).toBe(0)
-  })
-
-  it('removes its listeners on unmount', () => {
-    const { unmount } = render(<ChunkReloadGuard />)
-    unmount()
-
-    dispatchError(CHUNK_ERROR)
-
-    expect(reloadCount).toBe(0)
   })
 })

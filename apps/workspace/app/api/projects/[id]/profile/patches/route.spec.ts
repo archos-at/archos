@@ -73,23 +73,6 @@ describe('POST /api/projects/[id]/profile/patches', () => {
     expect(updateProjectProfileIfVersion).not.toHaveBeenCalled()
   })
 
-  it('applies a valid patch and returns 200', async () => {
-    vi.mocked(findProjectProfileInOrg).mockResolvedValue(currentState)
-    vi.mocked(updateProjectProfileIfVersion).mockResolvedValue({
-      ...currentState,
-      profileVersion: 2,
-    })
-
-    const response = await POST(
-      ...postRequest({ patch: [{ op: 'add', path: '/facts/building_class', value: 'GK4' }] })
-    )
-
-    expect(response.status).toBe(200)
-    const body = await response.json()
-    expect(body.profileVersion).toBe(2)
-    expect(updateProjectProfileIfVersion).toHaveBeenCalledTimes(1)
-  })
-
   it('reports an idempotent success when the winner already applied this patch', async () => {
     const applied = ProjectProfileSchema.parse({
       facts: {

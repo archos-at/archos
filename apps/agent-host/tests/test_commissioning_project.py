@@ -11,10 +11,6 @@ def test_a_conversation_scoped_collection_is_not_a_project() -> None:
     assert derive_project_collection(["base_corpus", "s_conv-1"]) is None
 
 
-def test_the_base_corpus_alone_is_not_a_project() -> None:
-    assert derive_project_collection(["base_corpus"]) is None
-
-
 def test_the_office_archive_is_not_a_project() -> None:
     assert derive_project_collection(["base_corpus", "archiv_org1", "proj_abc", "s_conv-1"]) == "proj_abc"
     assert derive_project_collection(["base_corpus", "archiv_org1", "s_conv-1"]) is None

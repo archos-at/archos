@@ -110,12 +110,6 @@ describe('ViewerActionRow', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('says the model view would open instead of the chat', async () => {
-    await answered(call('focus_ifc_element', 'va_1'))
-    draw()
-    expect(screen.getByTestId('viewer-action-status')).toHaveTextContent('Öffnet die Modellansicht')
-  })
-
   it('offers the place when it is off, and the switch turns it back on', async () => {
     setViewerActionsAuto(false)
     await answered(call('open_document', 'va_2'))

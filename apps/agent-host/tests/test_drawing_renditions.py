@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import io
-import json
 import time
-from pathlib import Path
 
 import ezdxf
 import pypdfium2
@@ -18,11 +16,8 @@ from matplotlib.figure import Figure
 
 from agent.drawings.dxf_source import read_dxf
 from agent.drawings.parcels import read_parcels
-from agent_host.drawings import cadastre_style
 from agent_host.drawings import dxf_pdf
-from agent_host.drawings import house_style as house_style_module
 from agent_host.drawings.dxf_pdf import render_pdf
-from agent_host.drawings.house_style import house_style
 from agent_host.drawings.sheet import choose_sheet
 from agent_host.drawings.sheet import scale_bar_metres
 from agent_host.routes import drawing_renditions
@@ -90,20 +85,6 @@ def test_the_page_is_to_scale_measured_on_the_pdf():
     assert _centre_mm(pdf, "124") - _centre_mm(pdf, "123/4") == pytest.approx(70.0, abs=1.0)
 
 
-def test_parcel_numbers_are_sized_for_the_paper_not_for_the_sheet_they_came_from():
-    source = read_dxf(bev_partial_dxf())
-    render_pdf(source, title="Katasterauszug")
-    heights = {
-        insert.dxf.layer: insert.attribs[0].dxf.height
-        for insert in source.doc.modelspace().query("INSERT")
-        if insert.attribs and insert.dxf.name in {"GN1", "FIG020"}
-    }
-    assert heights["GN"] == pytest.approx(2.4 * 0.5)
-    assert heights["GP"] == pytest.approx(0.01)
-    assert source.doc.layers.get("HG").rgb == cadastre_style.BUILDING_RED
-    assert source.doc.layers.get("KG").dxf.linetype == "CADASTRE_DASHDOT"
-
-
 def test_the_page_carries_the_drawing_text_and_the_cadastre_warning():
     text = _text(render_pdf(read_dxf(bev_partial_dxf()), title="Katasterauszug"))
     for expected in ("123/4", "123/5", "1288", "Wiener Straße", "16117", "EPSG 31256", "Gitternord"):
@@ -142,14 +123,6 @@ def test_the_parcel_list_is_a_page_of_text_the_index_reads():
 
 def test_a_drawing_that_is_no_katastralmappe_has_no_parcel_list():
     assert len(pypdfium2.PdfDocument(render_pdf(read_dxf(_generic_dxf(4, 20_000, 15_000)), title="Grundriss"))) == 1
-
-
-def test_the_sheet_names_its_maker_quietly_from_the_brand_identity():
-    style = house_style()
-    identity = json.loads((Path(house_style_module.__file__).with_name("brand") / "identity.json").read_text("utf-8"))
-    assert style.product_name == identity["name"]
-    assert style.label_face_file is not None  # the brand type unpacked, not the fallback
-    assert f"Erstellt mit {identity['name']}" in _text(render_pdf(read_dxf(bev_partial_dxf()), title="Katasterauszug"))
 
 
 def test_a_whole_cadastral_community_renders_inside_the_budget():

@@ -26,7 +26,7 @@ function doc(overrides: Partial<FileItem> & Pick<FileItem, 'id' | 'filename'>): 
     displayName: null,
     fileSize: 100,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     originPath: null,
     contentHash: null,
@@ -545,22 +545,6 @@ describe('buildFolderUploadPlan — an archived match', () => {
     expect(result.files[0]).toMatchObject({ action: 'update', existingId: 'd1', existingArchived: true })
   })
 
-  it('marks an archived document that holds the name in another case', () => {
-    const result = plan({
-      files: [new File(['x'], 'eg.pdf')],
-      documents: [{ ...doc({ id: 'd1', filename: 'EG.pdf' }), lifecycle: 'archived' }],
-    })
-    expect(result.files[0]).toMatchObject({ action: 'update', existingArchived: true })
-  })
-
-  it('leaves an active match unmarked', () => {
-    const result = plan({
-      files: [new File(['x'.repeat(50)], 'EG.pdf')],
-      documents: [doc({ id: 'd1', filename: 'EG.pdf' })],
-    })
-    expect(result.files[0]).not.toHaveProperty('existingArchived')
-  })
-
   it('plans against a name-probe row, which carries only what matching needs', () => {
     const result = plan({
       files: [new File(['x'.repeat(50)], 'EG.pdf')],
@@ -838,6 +822,16 @@ describe('buildFolderUploadPlan — files the upload will refuse', () => {
     expect(result.files[2].refusal).toEqual({ code: 'FILE_TOO_LARGE', limit: 1000 })
   })
 
+  it('marks an empty file as refused for being empty, whatever its type would allow', () => {
+    const result = plan({ refusalOf, files: [pathed('Drop/a.pdf'), pathed('Drop/Tief/leer.pdf', 0), pathed('Drop/leer.dwg', 0)] })
+    expect(result.files.map((file) => [file.file.name, file.action, file.refusal])).toEqual([
+      ['a.pdf', 'new', undefined],
+      ['leer.pdf', 'refused', { code: 'FILE_EMPTY' }],
+      ['leer.dwg', 'refused', { code: 'INVALID_TYPE' }],
+    ])
+    expect(admittedFiles(result).map((file) => file.name)).toEqual(['a.pdf'])
+  })
+
   it('names an image the environment cannot read as refused for its own reason', () => {
     const result = plan({ refusalOf, files: [pathed('Drop/photo.jpg')] })
     expect(result.files[0].refusal).toEqual({ code: 'INVALID_TYPE', reason: 'image-vlm-unavailable' })
@@ -858,9 +852,5 @@ describe('buildFolderUploadPlan — files the upload will refuse', () => {
     expect(filesToUpload(result).map((entry) => entry.file)).toEqual([files[0]])
     expect(admittedFiles(result)).toEqual([files[0]])
     expect(needsUploadDecision(plan({ refusalOf, files: [new File(['x'], 'notes.dwg')] }))).toBe(false)
-  })
-
-  it('refuses nothing when the uploader names no refusal', () => {
-    expect(plan({ files: [pathed('Drop/plan.dwg')] }).counts).toMatchObject({ new: 1, refused: 0 })
   })
 })

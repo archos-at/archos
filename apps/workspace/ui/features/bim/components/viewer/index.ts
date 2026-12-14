@@ -8,22 +8,12 @@ export {
   ViewerToolButton,
   type ViewerToolButtonProps,
 } from './viewer-tool-button'
-export { ViewerDock, ViewerDockSeparator, type ViewerDockProps } from './viewer-dock'
 export {
   ViewerSheet,
-  sheetGesture,
   type ViewerSheetCollapse,
   type ViewerSheetProps,
   type ViewerSheetSnap,
 } from './viewer-sheet'
-export {
-  ViewerRail,
-  ViewerRailItem,
-  ViewerRailSection,
-  type ViewerRailItemProps,
-  type ViewerRailProps,
-  type ViewerRailSectionProps,
-} from './viewer-rail'
 export {
   ViewerField,
   ViewerFieldGroup,

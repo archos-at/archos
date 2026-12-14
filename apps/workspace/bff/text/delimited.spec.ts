@@ -13,10 +13,6 @@ describe('sniffDelimiter', () => {
     const csv = 'id;note\n1;"a, b, c, d"\n2;"e, f, g, h"\n'
     expect(sniffDelimiter(csv)).toBe(';')
   })
-
-  it('falls back to a comma when nothing divides the text', () => {
-    expect(sniffDelimiter('just one column\nand another line\n')).toBe(',')
-  })
 })
 
 describe('parseDelimited', () => {

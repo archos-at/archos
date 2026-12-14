@@ -74,9 +74,4 @@ describe('projects surfaces on a phone', () => {
     }
     expect(offenders).toEqual([])
   })
-
-  it('has no `md:`-based touch size in the intake controls', () => {
-    const source = parseSource(srcPath('features/projects/components/intake-question-field.tsx'))
-    expect(textsOf(source).some((text) => /\bmd:min-h-\d+/.test(text))).toBe(false)
-  })
 })

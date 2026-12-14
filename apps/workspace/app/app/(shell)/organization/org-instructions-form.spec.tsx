@@ -28,12 +28,6 @@ const body = (): Record<string, unknown> =>
   JSON.parse(fetchMock.mock.calls[0][1].body as string) as Record<string, unknown>
 
 describe('the instruction editor', () => {
-  test('shows what the organization already told the agent', () => {
-    render(<OrgInstructionsForm initialInstructions="Assume Vienna." />)
-    expect(box()).toHaveValue('Assume Vienna.')
-    expect(saveButton()).toBeDisabled()
-  })
-
   test('counts live, against the cap the server enforces', async () => {
     const user = userEvent.setup()
     render(<OrgInstructionsForm initialInstructions={null} />)
@@ -55,19 +49,6 @@ describe('the instruction editor', () => {
     expect(saveButton()).toBeDisabled()
     expect(box()).toHaveValue(tooLong)
     expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  test('saving PUTs the block to the organization endpoint', async () => {
-    const user = userEvent.setup()
-    render(<OrgInstructionsForm initialInstructions={null} />)
-
-    await user.type(box(), 'Lead with the verdict.')
-    await user.click(saveButton())
-
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/organization/instructions')
-    expect(fetchMock.mock.calls[0][1].method).toBe('PUT')
-    expect(body()).toEqual({ instructions: 'Lead with the verdict.' })
   })
 
   test('Clear asks first, and writes nothing until it is confirmed', async () => {

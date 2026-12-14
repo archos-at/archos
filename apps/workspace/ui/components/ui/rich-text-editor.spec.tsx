@@ -11,24 +11,6 @@ function setup(props: Partial<React.ComponentProps<typeof RichTextEditor>> = {})
 }
 
 describe('RichTextEditor', () => {
-  test('shows Markdown formatted, and names itself for a screen reader', async () => {
-    setup()
-
-    const editor = await screen.findByTestId('editor')
-    expect(editor).toHaveAttribute('aria-label', 'Nachricht')
-    expect(editor.querySelector('strong')).toHaveTextContent('Upload')
-  })
-
-  test('formats from the toolbar and hands back Markdown', async () => {
-    const { onChange, user } = setup()
-    await screen.findByTestId('editor')
-
-    await user.click(screen.getByRole('button', { name: 'Bulleted list' }))
-
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('- Der **Upload** bleibt stehen.'))
-    expect(screen.getByRole('button', { name: 'Bulleted list' })).toHaveAttribute('aria-pressed', 'true')
-  })
-
   test('uploads a picked image and puts it into the text as a Markdown image', async () => {
     const uploadImage = vi.fn(async () => ({ src: '/api/feedback/images/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70', alt: 'Fehler' }))
     const { onChange } = setup({ uploadImage })
@@ -81,29 +63,6 @@ describe('RichTextEditor', () => {
     expect(screen.getByTestId('editor').querySelector('img')).toBeNull()
   })
 
-  test('drops an upload that lands after the person deleted all the text in the editor', async () => {
-    let finish: (value: { src: string }) => void = () => undefined
-    const uploadImage = vi.fn(() => new Promise<{ src: string }>((resolve) => (finish = resolve)))
-    function Controlled(): React.JSX.Element {
-      const [value, setValue] = React.useState('Text')
-      return <RichTextEditor value={value} onChange={setValue} testId="editor" uploadImage={uploadImage} />
-    }
-    render(<Controlled />)
-    const user = userEvent.setup()
-    const editor = await screen.findByTestId('editor')
-
-    fireEvent.change(screen.getByTestId('editor-image-input'), {
-      target: { files: [new File(['png'], 'a.png', { type: 'image/png' })] },
-    })
-    await user.click(editor)
-    await user.keyboard('{Control>}a{/Control}{Backspace}')
-    await waitFor(() => expect(editor).toHaveTextContent(''))
-    finish({ src: '/api/feedback/images/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70' })
-
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(editor.querySelector('img')).toBeNull()
-  })
-
   test('refuses a file of another type or over the size bound before uploading it', async () => {
     const uploadImage = vi.fn(async () => ({ src: '/x' }))
     const onImageRefused = vi.fn()
@@ -135,11 +94,5 @@ describe('RichTextEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Apply' }))
 
     expect(onSubmit).not.toHaveBeenCalled()
-  })
-
-  test('offers no image button without an upload', async () => {
-    setup()
-    await screen.findByTestId('editor')
-    expect(screen.queryByRole('button', { name: 'Insert image' })).not.toBeInTheDocument()
   })
 })

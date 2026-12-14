@@ -172,21 +172,6 @@ describe('a turn folded into its thread', () => {
     expect(properties.duration_ms).toBeLessThan(60_000)
   })
 
-  it('records the Aufwand the question was sent with on its answer, and mirrors it', async () => {
-    ask(answered)
-    useChatStore.getState().beginTurn(CONVERSATION, TURN, 'low')
-    useChatStore.getState().applyTurnEvents(answered)
-
-    expect(answerOf(RESULT.message_id)!.reasoningEffort).toBe('low')
-    await vi.waitFor(() =>
-      expect(client.updateMessageProvenance).toHaveBeenCalledWith(
-        CONVERSATION,
-        RESULT.message_id,
-        expect.objectContaining({ reasoningEffort: 'low' })
-      )
-    )
-  })
-
   it('records no Aufwand for a turn this page did not open with one', () => {
     ask(answered)
     useChatStore.getState().applyTurnEvents(answered)

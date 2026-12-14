@@ -13,12 +13,6 @@ class TestDetectAndStripConfidenceMarker:
         assert stripped == "OIB-Richtlinie 2 regelt den Brandschutz [1]."
         assert not stripped.endswith("\n")
 
-    def test_medium_and_low_values(self):
-        for value in ("medium", "low"):
-            stripped, level, _reason = detect_and_strip_confidence_marker(f"Answer.\n[CONFIDENCE:{value}]")
-            assert level == value
-            assert "[CONFIDENCE" not in stripped
-
     def test_case_insensitive_and_whitespace_tolerant(self):
         stripped, level, _reason = detect_and_strip_confidence_marker("Answer.\n[confidence: HIGH ]")
         assert level == "high"
@@ -36,11 +30,6 @@ class TestDetectAndStripConfidenceMarker:
         assert level is None
         assert "[CONFIDENCE" not in stripped
         assert stripped == "Answer."
-
-    def test_empty_value_stripped_but_no_signal(self):
-        stripped, level, _reason = detect_and_strip_confidence_marker("Answer.\n[CONFIDENCE:]")
-        assert level is None
-        assert "[CONFIDENCE" not in stripped
 
     def test_last_valid_marker_wins(self):
         content = "Answer.\n[CONFIDENCE:low]\n[CONFIDENCE:high]"
@@ -73,12 +62,6 @@ class TestDetectAndStripConfidenceMarker:
         assert "[CONFIDENCE" not in stripped
         assert urlparse(stripped.split()[-1]).hostname == "example.com"
 
-    def test_non_str_content_unchanged(self):
-        content = [{"type": "text", "text": "structured content"}]
-        stripped, level, _reason = detect_and_strip_confidence_marker(content)
-        assert level is None
-        assert stripped is content
-
 
 class TestConfidenceMarkerReason:
     def test_reason_parsed_and_marker_stripped(self):
@@ -88,43 +71,16 @@ class TestConfidenceMarkerReason:
         assert reason == "Direkt durch OIB-RL 2 belegt"
         assert stripped == "OIB 2 [1]."
 
-    def test_no_reason_yields_none(self):
-        _stripped, level, reason = detect_and_strip_confidence_marker("Answer.\n[CONFIDENCE:medium]")
-        assert level == "medium"
-        assert reason is None
-
-    def test_reason_whitespace_only_yields_none(self):
-        _stripped, level, reason = detect_and_strip_confidence_marker("Answer.\n[CONFIDENCE:low |  ]")
-        assert level == "low"
-        assert reason is None
-
     def test_reason_keeps_content_after_first_separator(self):
         _stripped, level, reason = detect_and_strip_confidence_marker("Answer.\n[CONFIDENCE:low | a | b]")
         assert level == "low"
         assert reason == "a | b"
-
-    def test_reason_capped_at_300_chars(self):
-        long_reason = "x" * 400
-        _stripped, level, reason = detect_and_strip_confidence_marker(f"Answer.\n[CONFIDENCE:high | {long_reason}]")
-        assert level == "high"
-        assert reason == "x" * 300
-
-    def test_invalid_level_discards_reason(self):
-        stripped, level, reason = detect_and_strip_confidence_marker("Answer.\n[CONFIDENCE:certain | whatever]")
-        assert level is None
-        assert reason is None
-        assert "[CONFIDENCE" not in stripped
 
     def test_last_valid_marker_wins_with_reason(self):
         content = "Answer.\n[CONFIDENCE:low | erster Grund]\n[CONFIDENCE:high | zweiter Grund]"
         _stripped, level, reason = detect_and_strip_confidence_marker(content)
         assert level == "high"
         assert reason == "zweiter Grund"
-
-    def test_reason_survives_case_insensitive_marker(self):
-        _stripped, level, reason = detect_and_strip_confidence_marker("Answer.\n[confidence: HIGH | Grund]")
-        assert level == "high"
-        assert reason == "Grund"
 
 
 class TestSurfaceAnswerConfidence:

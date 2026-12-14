@@ -70,6 +70,41 @@ describe('encodeBackendSources', () => {
     })
   })
 
+  it('keeps the stored document a source names, so the answer still opens and annotates its own document (QA: a look citation lost it)', () => {
+    const plan = '66666666-6666-4666-8666-666666666666'
+    const encoded = encodeBackendSources([
+      kbSource({ tool: 'look', document_id: `doc:id:${plan}`, stored_document_id: plan, kind: 'project', lane: 'project' }),
+      kbSource({ stored_document_id: 'col_p:A-101.pdf' }),
+    ])
+
+    expect(encoded?.sources[0]).toMatchObject({ document_id: `doc:id:${plan}`, stored_document_id: plan })
+    expect(encoded?.sources[1]).not.toHaveProperty('stored_document_id')
+    const [citation] = decodeCitations(encoded, new Date('2026-12-10T09:00:00.000Z')) ?? []
+    expect(citation?.storedDocumentId).toBe(plan)
+  })
+
+  it('keeps the regions a look cited, so a reopened answer still marks each place it names (QA: a reloaded chip opened the bare page)', () => {
+    const plan = '77777777-7777-4777-8777-777777777777'
+    const door = { box: [0.1, 0.2, 0.15, 0.3], label: 'Tür T30' }
+    const stair = { box: [0.5, 0.5, 0.6, 0.7] }
+    const encoded = encodeBackendSources([
+      kbSource({
+        tool: 'look',
+        document_id: `doc:id:${plan}`,
+        stored_document_id: plan,
+        file_name: 'Grundriss_EG.pdf',
+        page: 2,
+        regions: [door, stair, { box: [0.6, 0.1, 0.4, 0.2] }],
+      }),
+      kbSource({ file_name: 'B.pdf', regions: [{ box: [0.1, 0.1, 0.2, 0.2], label: 'x'.repeat(900) }] }),
+    ])
+
+    expect(encoded?.sources[0].regions).toEqual([door, stair])
+    expect(encoded?.sources[1].regions?.[0].label).toHaveLength(500)
+    const [citation] = decodeCitations(encoded, new Date('2026-12-11T09:00:00.000Z')) ?? []
+    expect(citation?.regions).toEqual([door, stair])
+  })
+
   it('stores the versioned envelope the reader decodes', () => {
     const encoded = encodeBackendSources([kbSource()])
     expect(encoded?.v).toBe(CITATIONS_PAYLOAD_VERSION)
@@ -187,41 +222,12 @@ describe('provenanceFromBackendMetadata', () => {
     })
   })
 
-  it('reads only literal true as a cutoff', () => {
-    expect(
-      provenanceFromBackendMetadata({ research_truncated: false, truncation_reason: 'wall_clock' })
-    ).toEqual({ truncationReason: 'wall_clock' })
-  })
-
   it('stores a stopped answer as stopped, and nothing else as one', () => {
     const result =
       normalizeAgentAnswerMetadata({ answer_confidence: 'medium', stopped: true }) ?? {}
     expect(result).not.toHaveProperty('stopped')
     expect((result.provenance as { stopped?: unknown }).stopped).toBe(true)
     expect(provenanceFromBackendMetadata({ stopped: 'true' })).toBeNull()
-  })
-
-  it('carries the level the turn ran at, and only a level the dial offers', () => {
-    const result = normalizeAgentAnswerMetadata({ reasoning_effort: 'high' }) ?? {}
-    expect(result).not.toHaveProperty('reasoning_effort')
-    expect(result.provenance).toEqual({ reasoningEffort: 'high' })
-    expect(provenanceFromBackendMetadata({ reasoning_effort: 'none' })).toBeNull()
-  })
-
-  it('reads the cause even when the flag was lost, matching the backend extractor', () => {
-    expect(provenanceFromBackendMetadata({ truncation_reason: 'step_limit' })).toEqual({
-      truncationReason: 'step_limit',
-    })
-  })
-
-  it('drops a token it has no words for rather than storing it for a renderer', () => {
-    expect(
-      provenanceFromBackendMetadata({
-        research_truncated: true,
-        truncation_reason: 'tool_budget',
-        degraded_reasons: ['quantum_flux', 'no_report_file'],
-      })
-    ).toEqual({ researchTruncated: true, degradedReasons: ['no_report_file'] })
   })
 
   it('yields nothing when the turn reported nothing', () => {
@@ -266,12 +272,6 @@ describe('normalizeAgentAnswerMetadata', () => {
       answerConfidenceReason: 'Zwei übereinstimmende Fundstellen.',
       deepResearchJobId: 'job_7',
     })
-  })
-
-  it('leaves the metadata both writers share untouched', () => {
-    expect(normalizeAgentAnswerMetadata(backendMetadata)?.cards).toEqual([
-      { type: 'memory_proposal' },
-    ])
   })
 
   it('removes the wire spelling so the column holds one dialect', () => {

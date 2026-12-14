@@ -219,12 +219,6 @@ class TestCostTracker:
             tracker.on_llm_end(_openrouter_result())
             tracker.on_chat_model_start({}, [])
 
-    def test_requested_model_captured_from_invocation_params(self):
-        tracker = self._tracker()
-        tracker.on_chat_model_start({}, [], invocation_params={"model": "vendor/override-model"})
-        tracker.on_llm_end(_openrouter_result())
-        tracker.flush(wait=False)  # moves pending out
-
     def test_flush_posts_batch_with_identity(self):
         tracker = self._tracker()
         tracker.on_chat_model_start({}, [], invocation_params={"model": "vendor/override-model"})
@@ -387,18 +381,6 @@ class TestPromptCacheSummary:
         assert "35072/41883" in line
         assert "6811 uncached" in line
 
-    def test_nothing_recorded_logs_nothing(self, caplog):
-        tracker = CostTracker(organization_id="org_1")
-        with caplog.at_level("INFO", logger="agent.common.cost_tracking"):
-            tracker.log_prompt_cache_summary()
-        assert not [r for r in caplog.records if "[PromptCache]" in r.getMessage()]
-
-    def test_the_turn_scope_summarises_on_exit(self, caplog):
-        with caplog.at_level("INFO", logger="agent.common.cost_tracking"):
-            with track_llm_costs(inline_flush=False) as tracker:
-                tracker.on_llm_end(_responses_result(), run_id="run-1")
-        assert [r for r in caplog.records if "[PromptCache]" in r.getMessage()]
-
 
 OPENROUTER_RESPONSES_USAGE = {
     "input_tokens": 41883,
@@ -476,15 +458,6 @@ def _responses_llm(*, streaming: bool, usage: dict = OPENROUTER_RESPONSES_USAGE)
 
 
 class TestResponsesApiCost:
-    def test_the_carrier_is_installed(self):
-        from langchain_openai.chat_models import base as lc_openai
-
-        from agent.common import cost_tracking
-
-        assert cost_tracking._RESPONSES_COST_CARRIER_INSTALLED
-        assert getattr(lc_openai._construct_lc_result_from_responses_api, "__cost_carrier__", False)
-        assert cost_tracking.install_responses_cost_carrier() is True  # idempotent
-
     @pytest.mark.parametrize("streaming", [False, True], ids=["invoke", "stream"])
     def test_a_responses_call_records_the_providers_cost(self, streaming):
         tracker = CostTracker(organization_id="org_1")

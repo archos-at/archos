@@ -359,16 +359,6 @@ class TestTransportHardening:
             submit.return_value.add_done_callback.call_args[0][0](None)
             assert citation_events._submit_batch({"events": []}) is True
 
-    def test_record_empty_registry_survives_a_non_sliceable_tool_list(self) -> None:
-        payload = record_empty_registry(
-            agent="shallow",
-            unavailable_tools={"ris_search_tool"},  # type: ignore[arg-type]
-            available_count=0,
-            identity={},
-        )
-        assert payload is not None
-        assert payload["events"][0]["detail"]["unavailable_tools"] == ["ris_search_tool"]
-
     def test_record_empty_registry_never_raises_on_a_build_failure(self) -> None:
         with patch.object(citation_events, "CitationEvent", side_effect=RuntimeError("boom")):
             assert record_empty_registry(agent="deep", available_count=0, identity={}) is None

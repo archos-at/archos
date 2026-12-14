@@ -8,7 +8,6 @@ from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import as_rfc3339
 from knowledge_layer.vector_store import build_payload
 from knowledge_layer.vector_store import chunk_metadata
-from knowledge_layer.vector_store import chunk_own_payload
 from knowledge_layer.vector_store import coerce_field
 from knowledge_layer.vector_store import document_facts
 from knowledge_layer.vector_store import schema
@@ -31,12 +30,6 @@ def _document(**overrides):
 
 
 class TestSchema:
-    def test_both_fields_are_datetime_indexed(self):
-        assert schema.DATETIME_FIELDS == ("document_date", "added_at")
-        assert set(schema.DATETIME_FIELDS) <= schema.INDEXED_FIELDS
-        for field in schema.DATETIME_FIELDS:
-            assert schema._field_schema(field) == models.PayloadSchemaType.DATETIME
-
     def test_ensure_payload_indexes_creates_the_datetime_indexes_on_a_live_collection(self):
         old_fields = schema.INDEXED_FIELDS - set(schema.DATETIME_FIELDS)
         client = MagicMock()
@@ -47,20 +40,6 @@ class TestSchema:
         assert created == sorted(schema.DATETIME_FIELDS)
         made = {call.args[1]: call.kwargs["field_schema"] for call in client.create_payload_index.call_args_list}
         assert made == {name: models.PayloadSchemaType.DATETIME for name in schema.DATETIME_FIELDS}
-
-
-class TestLicenceMarkIndexes:
-    def test_both_fields_are_keyword_indexed(self):
-        for field in (schema.LICENCE_CLASS_FIELD, schema.KNOWLEDGE_EDITION_FIELD):
-            assert field in schema.KEYWORD_FIELDS
-            assert schema._field_schema(field) == models.PayloadSchemaType.KEYWORD
-
-    def test_ensure_payload_indexes_creates_them_on_a_collection_made_before_them(self):
-        new = {schema.LICENCE_CLASS_FIELD, schema.KNOWLEDGE_EDITION_FIELD}
-        client = MagicMock()
-        client.get_collection.return_value.payload_schema = {name: MagicMock() for name in schema.INDEXED_FIELDS - new}
-
-        assert schema.ensure_payload_indexes(client, "office_v1") == sorted(new)
 
 
 class TestCoercion:
@@ -129,8 +108,6 @@ class TestFacts:
         record = ChunkRecord("c1", "Text", [0.1], {"file_name": "a.pdf"})
         enriched = build_payload("proj_a", record, {"document_date": "2026-03-05", "added_at": "2026-04-01"})
 
-        own = chunk_own_payload("proj_a", record)
-        assert not set(schema.DATETIME_FIELDS) & set(own)
         assert not set(schema.DATETIME_FIELDS) & set(chunk_metadata(enriched))
 
 

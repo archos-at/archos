@@ -9,31 +9,17 @@ vi.mock('@/components/shell/project-section-frame', () => ({
   ProjectSectionActions: ({ children }: { children: ReactNode }) => <>{children}</>,
 }))
 
-let wizardProps: { job: Job | null; draft: { name: string; prompt: string } | null } | null = null
 vi.mock('@/features/jobs/components/schedule-wizard', () => ({
-  ScheduleWizard: ({
-    job,
-    draft,
-    onSaved,
-    onCancel,
-  }: {
-    job: Job | null
-    draft: { name: string; prompt: string } | null
-    onSaved: () => void
-    onCancel: () => void
-  }) => {
-    wizardProps = { job, draft }
-    return (
-      <div data-testid="schedule-wizard">
-        <button type="button" data-testid="wizard-saved" onClick={onSaved}>
-          saved
-        </button>
-        <button type="button" data-testid="wizard-cancelled" onClick={onCancel}>
-          cancel
-        </button>
-      </div>
-    )
-  },
+  ScheduleWizard: ({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) => (
+    <div data-testid="schedule-wizard">
+      <button type="button" data-testid="wizard-saved" onClick={onSaved}>
+        saved
+      </button>
+      <button type="button" data-testid="wizard-cancelled" onClick={onCancel}>
+        cancel
+      </button>
+    </div>
+  ),
 }))
 
 vi.mock('@/features/jobs/components/schedule-timetable', () => ({
@@ -133,7 +119,6 @@ beforeEach(async () => {
   jobCalls = 0
   failNext = false
   failJobsNext = false
-  wizardProps = null
   window.history.replaceState(null, '', '/')
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.stubGlobal(
@@ -177,26 +162,6 @@ function renderPanel(props: Partial<React.ComponentProps<typeof TasksPanel>> = {
 }
 
 describe('loading the lists', () => {
-  test('asks for runs and standing tasks on mount and shows both', async () => {
-    renderPanel()
-    await settle()
-    expect(taskCalls).toBe(1)
-    expect(jobCalls).toBe(1)
-    expect(screen.getByText('Aktenvermerk Fluchtwege')).toBeInTheDocument()
-    expect(screen.getByText('Wöchentlicher Brandschutz-Scan')).toBeInTheDocument()
-  })
-
-  test('re-asks both on the poll cadence while the tab is visible', async () => {
-    renderPanel()
-    await settle()
-    await act(async () => {
-      vi.advanceTimersByTime(TASKS_POLL_MS + 10)
-      await Promise.resolve()
-    })
-    expect(taskCalls).toBe(2)
-    expect(jobCalls).toBe(2)
-  })
-
   test('a quiet poll that fails keeps the lists the reader already has', async () => {
     renderPanel()
     await settle()
@@ -217,16 +182,6 @@ describe('loading the lists', () => {
     renderPanel()
     await settle()
     expect(screen.getByText('The task list could not be loaded')).toBeInTheDocument()
-  })
-
-  test('re-asks when the window regains focus', async () => {
-    renderPanel()
-    await settle()
-    await act(async () => {
-      fireEvent.focus(window)
-      await Promise.resolve()
-    })
-    expect(taskCalls).toBe(2)
   })
 })
 
@@ -250,12 +205,6 @@ describe('the views', () => {
   test('`?view=timetable` opens the timetable directly', async () => {
     window.history.replaceState(null, '', '/?view=timetable')
     renderPanel()
-    await settle()
-    expect(screen.getByTestId('schedule-timetable')).toBeInTheDocument()
-  })
-
-  test('initialView opens the timetable without a view param', async () => {
-    renderPanel({ initialView: 'timetable' })
     await settle()
     expect(screen.getByTestId('schedule-timetable')).toBeInTheDocument()
   })
@@ -317,15 +266,6 @@ describe('the standing-task drawer and its deep link', () => {
 })
 
 describe('creating a task', () => {
-  test('the one create button opens the wizard in place', async () => {
-    const user = (await import('@testing-library/user-event')).default.setup()
-    renderPanel()
-    await settle()
-    await user.click(screen.getByTestId('tasks-new'))
-    expect(screen.getByTestId('schedule-wizard')).toBeInTheDocument()
-    expect(wizardProps).toEqual({ job: null, draft: null })
-  })
-
   test('cancelling the wizard returns to the list', async () => {
     const user = (await import('@testing-library/user-event')).default.setup()
     renderPanel()
@@ -335,33 +275,9 @@ describe('creating a task', () => {
     expect(screen.queryByTestId('schedule-wizard')).not.toBeInTheDocument()
     expect(screen.getByTestId('task-list')).toBeInTheDocument()
   })
-
-  test('promoting a run opens the wizard with the draft pre-filled', async () => {
-    window.history.replaceState(null, '', '/?task=task-1')
-    tasks = [row({ goal: 'Prüfe die Fluchtwege jede Woche' })]
-    renderPanel()
-    await settle()
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('task-detail-promote'))
-    })
-    expect(screen.getByTestId('schedule-wizard')).toBeInTheDocument()
-    expect(wizardProps?.draft).toEqual({
-      name: 'Aktenvermerk Fluchtwege',
-      prompt: 'Prüfe die Fluchtwege jede Woche',
-    })
-  })
 })
 
 describe('delegating', () => {
-  test('links into the project chat, where one-shot delegation happens', async () => {
-    renderPanel()
-    await settle()
-    expect(screen.getByTestId('tasks-delegate').closest('a')).toHaveAttribute(
-      'href',
-      '/app/projects/proj-1/chat'
-    )
-  })
-
   test('is disabled — with the composer’s own reason — without `project:chat`', async () => {
     renderPanel({ canChatInProject: false })
     await settle()

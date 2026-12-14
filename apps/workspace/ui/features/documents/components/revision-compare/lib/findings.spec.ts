@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CompareMove, CompareOpening } from '@/lib/documents/revision-compare-types'
 import type { CompareRegion } from '../types'
-import { findingCount, findingsOf, heldMoves, movedKind, NO_FINDINGS, shiftParts } from './findings'
+import { findingCount, findingsOf, heldMoves, movedKind, shiftParts } from './findings'
 import type { PageAnswer } from './regions'
 
 const opening = (over: Partial<CompareOpening> = {}): CompareOpening => ({
@@ -49,10 +49,6 @@ describe('findingsOf', () => {
 
     expect(found.moves.map(({ move: m }) => m.page)).toEqual([2])
     expect(found.pages).toBe(2)
-  })
-
-  it('finds nothing on a picture comparison', () => {
-    expect(findingsOf(new Map([[1, answer()]]))).toBe(NO_FINDINGS)
   })
 })
 

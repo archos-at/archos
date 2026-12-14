@@ -314,12 +314,7 @@ function Composer({ marks }: { marks: ModelMarks }): JSX.Element | null {
         label={t('marks.draftSnapshot')}
         placed={false}
       />
-      <DraftCard
-        review={marks.review}
-        draft={placed}
-        placement="docked"
-        canPickAssignee={marks.canPickAssignee}
-      />
+      <DraftCard review={marks.review} draft={placed} placement="docked" />
       <Button
         type="button"
         variant="ghost"

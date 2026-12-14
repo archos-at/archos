@@ -21,10 +21,3 @@ describe('contracts/public-site.json against the route table', () => {
     }
   });
 });
-
-describe('the project mail page', () => {
-  test.each(LOCALES)('every heading in %s ends with a full stop or a question mark', (locale) => {
-    const headings = [projectMail[locale].heading, ...projectMail[locale].sections.map((s) => s.heading)];
-    expect(headings.filter((heading) => !/[.?]$/.test(heading.trim()))).toEqual([]);
-  });
-});

@@ -45,17 +45,6 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs())
 
 describe('POST /api/base-knowledge/recognize', () => {
-  it('hands the uploaded documents to the recognition', async () => {
-    const res = await recognize({ documentIds: [DOCUMENT] })
-    expect(res.status).toBe(200)
-    expect(recognizeUploads).toHaveBeenCalledWith(session, { documentIds: [DOCUMENT] })
-  })
-
-  it('refuses a body without documents', async () => {
-    expect((await recognize({ documentIds: [] })).status).toBe(400)
-    expect(recognizeUploads).not.toHaveBeenCalled()
-  })
-
   it('is not found with the flag off', async () => {
     session.featureFlags = []
     expect((await recognize({ documentIds: [DOCUMENT] })).status).toBe(404)

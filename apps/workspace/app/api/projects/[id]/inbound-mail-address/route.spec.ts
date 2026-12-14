@@ -30,8 +30,8 @@ vi.mock('@/lib/inbound-mail/address-service', async () => {
   }
 })
 
-import { createInboundMailAddress, deleteInboundMailAddress, getInboundMailAddress, setInboundMailForwardedFrom } from '@/lib/inbound-mail/address-service'
-import { DELETE, GET, PATCH, POST } from './route'
+import { createInboundMailAddress, getInboundMailAddress, setInboundMailForwardedFrom } from '@/lib/inbound-mail/address-service'
+import { GET, PATCH } from './route'
 
 const url = 'http://localhost/api/projects/3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/inbound-mail-address'
 const ctx = (id = '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d') => ({ params: Promise.resolve({ id }) })
@@ -49,13 +49,6 @@ describe('/api/projects/[id]/inbound-mail-address', () => {
 
   it('GET answers 404 for a project whose mail the caller may not review', async () => {
     expect((await GET(new Request(url), ctx('hidden'))).status).toBe(404)
-  })
-
-  it('POST creates the address as the caller; DELETE switches it off', async () => {
-    expect((await POST(new Request(url, { method: 'POST' }), ctx())).status).toBe(200)
-    expect(createInboundMailAddress).toHaveBeenCalledWith(session, '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d')
-    expect((await DELETE(new Request(url, { method: 'DELETE' }), ctx())).status).toBe(200)
-    expect(deleteInboundMailAddress).toHaveBeenCalledWith(session, '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d')
   })
 
   it('PATCH replaces the forwarding addresses as the caller, and refuses a body that is not the list', async () => {

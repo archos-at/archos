@@ -8,14 +8,6 @@ const TOPICS = ['Brandschutz', 'Stellplätze']
 const field = (): HTMLElement => screen.getByRole('combobox', { name: 'Topic' })
 
 describe('TopicPicker', () => {
-  test('with the field empty it offers no topic first, then every topic of the shelf', async () => {
-    render(<TopicPicker topics={TOPICS} value={null} onChange={vi.fn()} />)
-
-    await userEvent.click(field())
-    const options = screen.getAllByRole('option').map((option) => option.textContent)
-    expect(options).toEqual(['No topic', 'Brandschutz', 'Stellplätze'])
-  })
-
   test('typing offers only the topics that match, ignoring case', async () => {
     render(<TopicPicker topics={TOPICS} value={null} onChange={vi.fn()} />)
 
@@ -77,13 +69,6 @@ describe('TopicPicker', () => {
     await userEvent.keyboard('{Enter}')
     await userEvent.tab()
     expect(onChange).not.toHaveBeenCalled()
-  })
-
-  test('compact: the note’s button says “Move to …” and shows no field until it is pressed', () => {
-    render(<TopicPicker topics={TOPICS} value={null} onChange={vi.fn()} compact />)
-
-    expect(screen.getByRole('button', { name: 'Move to …' })).toBeInTheDocument()
-    expect(screen.queryByRole('combobox', { name: 'Topic' })).not.toBeInTheDocument()
   })
 
   test('compact: pressing the button opens the same field, and a pick hands the topic over and closes it', async () => {

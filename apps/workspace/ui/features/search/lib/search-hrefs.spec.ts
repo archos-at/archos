@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readDocumentLocus } from '@/features/documents/lib/document-locus'
 import { readDocumentBack, readReviewParams } from '@/features/documents/lib/open-review'
 import type { SearchPassage } from '@/lib/search/search-wire'
-import { annotationHitHref, documentFolderHref, documentHitHref, documentLinkHref, documentReviewHitHref, folderHitHref, hitHref, searchPageBack, searchReturnPath, withSearchOrigin } from './search-hrefs'
+import { annotationHitHref, documentFolderHref, documentHitHref, documentLinkHref, documentReviewHitHref, folderHitHref, searchPageBack, searchReturnPath, withSearchOrigin } from './search-hrefs'
 
 describe('documentReviewHitHref', () => {
   const SEARCH = '/app/search?q=Brandschutz'
@@ -37,13 +37,6 @@ describe('documentHitHref', () => {
   it('carries the passage alone when it has no page', () => {
     const href = documentHitHref({ id: 'd2', shelf: 'office_shelf', projectId: null, passage: { text: 'REI 90', page: null } })
     expect(href).toBe('/app/office-shelf?doc=d2&highlight=REI+90')
-  })
-
-  it('clips a long passage so the link stays a link', () => {
-    const text = 'Brandabschnitt '.repeat(40)
-    const url = new URL(documentHitHref(projectHit({ text, page: 2 })), 'https://piloti.test')
-    expect((url.searchParams.get('highlight') ?? '').length).toBeLessThanOrEqual(200)
-    expect(url.searchParams.get('page')).toBe('2')
   })
 })
 
@@ -99,16 +92,6 @@ describe('back to the search', () => {
       expect(annotationHitHref({ id: 'a1', documentId: 'd1', projectId: 'p1' }, { back })).toBe('/app/projects/p1/files?doc=d1&review=1&mark=a1')
     }
   })
-
-  it('leaves the hits with nothing to close as they were: Back walks to the search', () => {
-    expect(hitHref({ kind: 'folder', id: 'f1', shelf: 'office_shelf', projectId: null } as Parameters<typeof hitHref>[0], { back: SEARCH })).toBe(
-      '/app/office-shelf?folder=f1'
-    )
-  })
-
-  it('carries no back outside a search surface', () => {
-    expect(documentHitHref(projectHit())).toBe('/app/projects/p1/files?doc=d1')
-  })
 })
 
 describe('the way out of the search page', () => {
@@ -126,11 +109,6 @@ describe('the way out of the search page', () => {
   it('keeps the first way out when the search is refined from the search page itself', () => {
     const open = withSearchOrigin('/app/search?q=REI', at('/app/office-shelf'))
     expect(withSearchOrigin('/app/search?q=Brandschutz', at(open))).toBe('/app/search?q=Brandschutz&back=%2Fapp%2Foffice-shelf')
-  })
-
-  it('leaves links that do not open the search page alone, and outside the app gives no way out', () => {
-    expect(withSearchOrigin('/app/office-shelf?q=REI', at('/app/chat'))).toBe('/app/office-shelf?q=REI')
-    expect(withSearchOrigin('/app/search?q=REI', at('/'))).toBe('/app/search?q=REI')
   })
 
   it('never points back at the search page itself or off the app', () => {

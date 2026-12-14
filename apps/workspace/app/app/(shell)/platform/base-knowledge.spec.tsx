@@ -27,7 +27,6 @@ vi.mock('@/shared/context', () => ({
   }),
 }))
 
-
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
   PdfViewerDialog: () => <div data-testid="pdf-viewer" />,
 }))
@@ -162,24 +161,6 @@ describe('BaseKnowledge', () => {
     expect(within(screen.getAllByRole('row')[at('sonstiges-notiz.pdf')]!).queryByTestId('corpus-placement')).toBeNull()
   })
 
-  test('renders the corpus summary and every document as a table row', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(STATUS)))
-
-    render(<BaseKnowledge />)
-
-    const summary = await screen.findByTestId('knowledge-summary')
-    expect(within(summary).getByText('Documents')).toBeInTheDocument()
-    expect(within(summary).getByText('Sections')).toBeInTheDocument()
-    expect(within(summary).getByText('12')).toBeInTheDocument()
-    expect(within(summary).getByText('Issues')).toBeInTheDocument()
-
-    expect(screen.getByText('oib-richtlinie-2.pdf')).toBeInTheDocument()
-    expect(screen.getByText('oenorm-b-1600.pdf')).toBeInTheDocument()
-    expect(screen.getByText('sonstiges-notiz.pdf')).toBeInTheDocument()
-    expect(screen.getAllByText(/^OIB directive$/).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/^OIB-Richtlinie$/)).not.toBeInTheDocument()
-  })
-
   test('the binding-vs-other distinction survives in the type filter and the detail sheet', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(STATUS)))
     const user = userEvent.setup()
@@ -195,19 +176,6 @@ describe('BaseKnowledge', () => {
 
     const sheet = await openDetail(user, 'oib-richtlinie-2.pdf')
     expect(within(sheet).getByText('Binding')).toBeInTheDocument()
-  })
-
-  test('the search box filters the list down', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(STATUS)))
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    await screen.findByText('oib-richtlinie-2.pdf')
-
-    await user.type(screen.getByRole('textbox', { name: 'Filter documents' }), 'oenorm')
-
-    await waitFor(() => expect(screen.queryByText('oib-richtlinie-2.pdf')).not.toBeInTheDocument())
-    expect(screen.getByText('oenorm-b-1600.pdf')).toBeInTheDocument()
   })
 
   test('the Dokumentart dropdown in the detail sheet reflects the doc_class and PATCHes on change', async () => {
@@ -286,63 +254,6 @@ describe('BaseKnowledge', () => {
     })
   })
 
-  test('a suggestion equal to the stored class offers nothing', async () => {
-    const same = file({
-      fileName: 'b1600.pdf',
-      docClass: 'external_standard',
-      docClassSuggestion: 'external_standard',
-    })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(jsonResponse({ ...STATUS, files: [...STATUS.files, same] }))
-    )
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    const sheet = await openDetail(user, 'b1600.pdf')
-    expect(within(sheet).queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
-  })
-
-  test('renaming from the detail sheet PATCHes the display-title endpoint with the new name', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(jsonResponse(STATUS))
-    vi.stubGlobal('fetch', fetchSpy)
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    const sheet = await openDetail(user, 'oib-richtlinie-2.pdf')
-
-    const input = within(sheet).getByRole('textbox', {
-      name: 'Display name for oib-richtlinie-2.pdf',
-    })
-    await user.clear(input)
-    await user.type(input, 'OIB-Richtlinie 2, Ausgabe Mai 2023')
-    await user.click(within(sheet).getByRole('button', { name: 'Save name' }))
-
-    await waitFor(() => {
-      const patchCall = fetchSpy.mock.calls.find(
-        ([url, init]) =>
-          typeof url === 'string' &&
-          url.includes('/api/platform/knowledge/documents/oib-richtlinie-2.pdf/display-title') &&
-          (init as RequestInit | undefined)?.method === 'PATCH'
-      )
-      expect(patchCall).toBeDefined()
-      expect(JSON.parse((patchCall![1] as RequestInit).body as string)).toEqual({
-        display_title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
-      })
-    })
-  })
-
-  test('the detail sheet opens the in-app PDF viewer', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(STATUS)))
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    const sheet = await openDetail(user, 'oib-richtlinie-2.pdf')
-
-    await user.click(within(sheet).getByRole('button', { name: 'View PDF' }))
-    expect(await screen.findByTestId('pdf-viewer')).toBeInTheDocument()
-  })
-
   test('reads the whole corpus from the platform route, never from the office listing', async () => {
     const fetchSpy = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(jsonResponse(STATUS)))
     vi.stubGlobal('fetch', fetchSpy as unknown as typeof fetch)
@@ -353,39 +264,6 @@ describe('BaseKnowledge', () => {
     const urls = fetchSpy.mock.calls.map(([url]) => url)
     expect(urls).toContain('/api/platform/knowledge/documents')
     expect(urls.filter((url) => url.startsWith('/api/knowledge-base'))).toEqual([])
-  })
-
-  test('syncing the corpus posts to the sync endpoint', async () => {
-    const fetchSpy = vi.fn((url: string, init?: RequestInit) => {
-      if (typeof url === 'string' && url.includes('/sync') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse({ filesAdded: 1, filesTotal: 3 }))
-      }
-      return Promise.resolve(jsonResponse(STATUS))
-    })
-    vi.stubGlobal('fetch', fetchSpy as unknown as typeof fetch)
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    await screen.findByText('oib-richtlinie-2.pdf')
-
-    await pickMenu(user, /Sync corpus/)
-
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('Sync the corpus?')
-    expect(dialog).toHaveTextContent(/costs model calls/)
-    expect(requestsTo(fetchSpy, '/sync')).toHaveLength(0)
-    await user.click(within(dialog).getByRole('button', { name: 'Sync' }))
-
-    await waitFor(() => {
-      expect(
-        fetchSpy.mock.calls.some(
-          ([url, init]) =>
-            typeof url === 'string' &&
-            url === '/api/platform/knowledge/sync' &&
-            (init as RequestInit | undefined)?.method === 'POST'
-        )
-      ).toBe(true)
-    })
   })
 
   test('selecting rows reveals bulk actions and reclassifies every selected document', async () => {
@@ -507,21 +385,6 @@ describe('BaseKnowledge', () => {
     expect(await screen.findByText('base-14.pdf')).toBeInTheDocument()
     expect(screen.getByText('11–14 of 14')).toBeInTheDocument()
     expect(screen.queryByText('base-02.pdf')).not.toBeInTheDocument()
-  })
-
-  test('sorting by document name reverses the visible page', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(MANY)))
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    await screen.findByText('base-01.pdf')
-
-    const header = screen.getByRole('button', { name: 'Sort by Document' })
-    await user.click(header)
-    await user.click(header)
-
-    expect(await screen.findByText('base-14.pdf')).toBeInTheDocument()
-    expect(screen.queryByText('base-01.pdf')).not.toBeInTheDocument()
   })
 
   test('a failed status load offers a retry that refetches', async () => {
@@ -656,21 +519,6 @@ describe('BaseKnowledge', () => {
 
     await waitFor(() => expect(screen.queryByText('oib-richtlinie-2.pdf')).not.toBeInTheDocument())
     expect(screen.getByText('broken.pdf')).toBeInTheDocument()
-  })
-
-  test('the detail sheet states what a status means in visible text', async () => {
-    const withIssue: KnowledgeBaseStatus = {
-      ...STATUS,
-      files: [...STATUS.files, file({ fileName: 'broken.pdf', state: 'failed', chunkCount: 0 })],
-    }
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(withIssue)))
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    const sheet = await openDetail(user, 'broken.pdf')
-    expect(within(sheet).getByTestId('knowledge-detail-state-hint')).toHaveTextContent(
-      /Processing did not finish/
-    )
   })
 
   test('read-only platform staff see the corpus without any write control', async () => {

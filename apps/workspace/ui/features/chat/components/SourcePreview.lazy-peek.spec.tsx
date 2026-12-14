@@ -97,30 +97,6 @@ describe('source chips mount their peek lazily', () => {
     vi.unstubAllGlobals()
   })
 
-  test('a row of chips renders no popover until one is engaged', async () => {
-    const user = userEvent.setup()
-    render(
-      <div>
-        {Array.from({ length: 8 }, (_, i) => (
-          <SourcePreviewChip key={i} citation={lawRef(i)} />
-        ))}
-        <SourcePreviewChip citation={ref(projectDocument)} />
-      </div>
-    )
-    await screen.findByRole('button', { name: 'Preview source: Brandschutzkonzept' })
-
-    expect(popoverMounts.total).toBe(0)
-    const third = screen.getByRole('button', { name: 'Preview source: Gesetz 2' })
-    expect(third).toHaveAttribute('aria-haspopup', 'dialog')
-    expect(third).toHaveAttribute('aria-expanded', 'false')
-
-    await user.hover(third)
-    expect(popoverMounts.current).toBe(1)
-    expect(await screen.findByText('Fachliteratur')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Preview source: Gesetz 2' })).toBe(third)
-    expect(third).toHaveAttribute('aria-expanded', 'true')
-  })
-
   test('keyboard focus opens the info peek and keeps focus on the same chip', async () => {
     const user = userEvent.setup()
     render(<SourcePreviewChip citation={lawRef(1)} />)

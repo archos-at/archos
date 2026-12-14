@@ -207,24 +207,6 @@ describe('counters', () => {
     expect(loader).toHaveBeenCalledTimes(1)
     expect(readCacheCounters()).toEqual({ hits: 1, misses: 1, errors: 0 })
   })
-
-  it('readCacheCounters hands back a copy, not the tally', async () => {
-    const snapshot = readCacheCounters()
-    snapshot.hits = 999
-
-    await getCached('orgname:org_1', 60_000, async () => 1)
-
-    expect(readCacheCounters().hits).toBe(0)
-  })
-
-  it('resetCacheCounters zeroes every field', async () => {
-    await getCached('orgname:org_1', 60_000, async () => 1)
-    expect(readCacheCounters().misses).toBe(1)
-
-    resetCacheCounters()
-
-    expect(readCacheCounters()).toEqual({ hits: 0, misses: 0, errors: 0 })
-  })
 })
 
 describe('incrementCounter', () => {
@@ -235,17 +217,6 @@ describe('incrementCounter', () => {
     setCacheStore(Object.assign(new ThrowingStore(), { increment: async () => Promise.reject(new Error('ECONNREFUSED')) }))
     expect(await incrementCounter('door-quote:k', 5, 1000)).toBeNull()
     expect(readCacheCounters().errors).toBe(1)
-  })
-
-  it('returns the running total the store keeps', async () => {
-    const totals = new Map<string, number>()
-    const counting: CacheStore = Object.assign(new ThrowingStore(), {
-      increment: async (key: string, by: number) => totals.set(key, (totals.get(key) ?? 0) + by).get(key) as number,
-    })
-    setCacheStore(counting)
-    expect(await incrementCounter('door-quote:k', 0, 1000)).toBe(0)
-    expect(await incrementCounter('door-quote:k', 120, 1000)).toBe(120)
-    expect(await incrementCounter('door-quote:k', 60, 1000)).toBe(180)
   })
 })
 

@@ -1,13 +1,14 @@
-import { fireEvent, render, screen, within } from '@/test-utils'
+import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QUESTIONS_CLOSING,
-  QUESTIONS_DONE,
   QUESTIONS_READING,
   QUESTIONS_READY,
   QUESTIONS_TYPED_ADDRESS,
+  QUESTIONS_UNREADABLE,
 } from '@/app/dev/_fixtures/project-setup-questions'
+import { PRODUCT_NAME } from '@/lib/brand'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { QuestionsStep, questionRound } from './questions-step'
 import type { SetupStepProps } from './types'
@@ -115,6 +116,49 @@ describe('QuestionsStep', () => {
     expect(within(list()).getByRole('button', { current: true })).toHaveTextContent('Brutto-Grundfläche')
   })
 
+  it('asks for the document the value is usually in, and says what the value is needed for', () => {
+    setup(QUESTIONS_READY)
+    const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
+    expect(within(card).getByTestId('document-hand-in-ask')).toHaveTextContent(
+      'Please upload the title block of the submission drawings or the building description. ' +
+        `${PRODUCT_NAME} reads this value from it, and the value decides the building class.`
+    )
+    expect(within(card).queryByTestId('unreadable-sources')).toBeNull()
+  })
+
+  it('asks for the same document on a phone, inside the one target that picks the file', () => {
+    setup(QUESTIONS_READY)
+    const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
+    const pick = within(card).getAllByRole('button', { name: /^Choose file for:/ }).find((button) => button.dataset.attr === 'intake-pick')
+    expect(pick).toBeDefined()
+    expect(within(pick as HTMLElement).getByTestId('document-hand-in-ask-phone')).toHaveTextContent(
+      'Please upload the title block of the submission drawings or the building description.'
+    )
+    expect(pick).not.toHaveTextContent('Usually found in')
+  })
+
+  it('names the files that should hold the value but could not be read, and still takes an upload or an answer', async () => {
+    setup(QUESTIONS_UNREADABLE)
+    const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
+    const unreadable = within(card).getByTestId('unreadable-sources')
+    expect(unreadable).toHaveTextContent(
+      'Could not be read: EP_Plankopf_Einreichung.pdf. Upload a readable copy or enter the value.'
+    )
+    expect(unreadable).toHaveTextContent(
+      'Read only in part: Baubeschreibung_Scan.pdf. Upload a readable copy or enter the value.'
+    )
+    const file = new File(['%PDF'], 'EP_Plankopf_lesbar.pdf', { type: 'application/pdf' })
+    await userEvent.upload(within(card).getByTestId('document-hand-in-input'), file)
+    expect(onFiles).toHaveBeenCalledWith([file])
+  })
+
+  it('names an unreadable file even to a reader who may not upload', () => {
+    setup(QUESTIONS_UNREADABLE, { canUpload: false })
+    const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
+    expect(within(card).getByTestId('unreadable-sources')).toBeInTheDocument()
+    expect(within(card).queryByTestId('document-hand-in')).toBeNull()
+  })
+
   it('answers with the typed number, only once there is one, and moves on with the value in the list', async () => {
     setup(QUESTIONS_READY)
     const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
@@ -165,41 +209,7 @@ describe('QuestionsStep', () => {
     expect(within(screen.getByTestId('questions-group-missing')).getAllByRole('listitem')[0]).toHaveTextContent('not known')
   })
 
-  it('says where the answer usually stands, and takes the document there', async () => {
-    setup(QUESTIONS_READY)
-    const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
-    const row = within(card).getByTestId('document-hand-in')
-    expect(row).toHaveTextContent('Einreichplan (Plankopf) or Baubeschreibung')
-    const file = new File(['%PDF'], 'Flaechenaufstellung.pdf', { type: 'application/pdf' })
-    fireEvent.change(within(card).getByTestId('document-hand-in-input'), { target: { files: [file] } })
-    expect(onFiles).toHaveBeenCalledWith([file])
-    expect(await screen.findByTestId('intake-question-units_over_400@bldg1')).toBeInTheDocument()
-  })
-
-  it('takes a document dropped on the row', () => {
-    setup(QUESTIONS_READY)
-    const row = within(screen.getByTestId('intake-question-gfa_above_ground@bldg1')).getByTestId('document-hand-in')
-    const file = new File(['%PDF'], 'Flaechenaufstellung.pdf', { type: 'application/pdf' })
-    fireEvent.drop(row, { dataTransfer: { types: ['Files'], files: [file], items: [] } })
-    return vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith([file], { truncated: false, unreadable: 0 }))
-  })
-
-  it('offers no hand-in where the project takes no documents', () => {
-    setup(QUESTIONS_READY, { canUpload: false })
-    expect(screen.queryByTestId('document-hand-in')).toBeNull()
-  })
-
   describe('a document the location asks for', () => {
-    it('names the document, why, the law it rests on and the place', async () => {
-      setup(QUESTIONS_READY)
-      await choose(/Denkmal- und Ortsbildschutz/)
-      const card = screen.getByTestId('document-request-heritage')
-      expect(card).toHaveTextContent('Auszug aus der Denkmalliste oder Unterschutzstellungsbescheid')
-      expect(card).toHaveTextContent('Bundesdenkmalamts')
-      expect(card).toHaveTextContent('Basis: Denkmalschutzgesetz (DMSG)')
-      expect(card).toHaveTextContent('called for by the location in Wien')
-    })
-
     it('takes its values stated directly', async () => {
       setup(QUESTIONS_READY)
       await choose(/Grundstück, Fläche und Einlagezahl/)
@@ -277,17 +287,5 @@ describe('QuestionsStep', () => {
     expect(screen.getByTestId('questions-closing-note')).toBeInTheDocument()
     expect(screen.getByTestId('intake-question-federal_state')).toHaveTextContent('Question 1 of 1')
     expect(screen.queryByTestId('questions-group-location')).toBeNull()
-  })
-
-  it('says so when everything is settled', () => {
-    setup(QUESTIONS_DONE)
-    expect(screen.getByTestId('questions-done')).toHaveTextContent('All questions answered')
-  })
-
-  it('folds the optional interview away until it is opened', async () => {
-    setup(QUESTIONS_READY)
-    expect(screen.queryByTestId('intake-interview')).toBeNull()
-    await userEvent.click(within(list()).getByRole('button', { name: /More details/ }))
-    expect(await screen.findByTestId('intake-interview')).toHaveTextContent('Question 1 of 2')
   })
 })

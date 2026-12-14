@@ -159,7 +159,6 @@ describe('authorization catalog', () => {
   })
 
   describe('read-only observability (Langfuse)', () => {
-
     it('the analyst role holds the observability permission and nothing else', () => {
       const analyst = findRoleSpec('org-platform-observability-analyst')
       expect(analyst).toMatchObject({ tier: 'platform', scope: 'platform-org' })
@@ -182,12 +181,6 @@ describe('authorization catalog', () => {
         ['org-platform-owner', 'org-platform-support', 'org-platform-observability-analyst'].sort()
       )
     })
-  })
-
-  it('every project role is assignable through the members API', () => {
-    const assignable = ['project-viewer', 'project-contributor', 'project-editor', 'project-admin']
-    const projectRoles = ROLES.filter((role) => role.tier === 'project').map((role) => role.slug)
-    expect(projectRoles.sort()).toEqual([...assignable].sort())
   })
 
   describe('machine authorship is separable and never standalone', () => {

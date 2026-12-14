@@ -214,21 +214,6 @@ describe('ChatThinking', () => {
       expect(screen.queryByTestId('derivation-no-research')).not.toBeInTheDocument()
     })
 
-    test('a turn that looked nothing up is one line that opens nothing', () => {
-      render(
-        <ChatThinking
-          steps={[]}
-          isThinking={false}
-          userQuestion="Was ist eine Brandwand?"
-          answerConfidence="medium"
-        />
-      )
-      expect(screen.getByTestId('derivation-no-research')).toHaveTextContent(
-        'Answered without researchGeneral expertise, no source cited'
-      )
-      expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    })
-
     test('a turn of one call is that call: no graph', () => {
       render(
         <ChatThinking
@@ -244,9 +229,17 @@ describe('ChatThinking', () => {
       expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
     })
 
-    test('a turn whose calls are rows has no tool chips beside them', () => {
-      render(<ChatThinking steps={foldScene(mockupScene())} isThinking defaultOpen />)
-      expect(screen.queryByText('Ran:')).not.toBeInTheDocument()
+    test('a one-liner that never opens is a plain line, not the grey sheet the Herleitung opens from', () => {
+      render(
+        <ChatThinking
+          steps={foldScene(singleReadScene())}
+          citations={singleReadCitations()}
+          isThinking={false}
+        />
+      )
+      const single = screen.getByTestId('derivation-single')
+      expect(single.className).not.toMatch(/\bbg-muted\b|\bshadow-xs\b|\brounded-surface\b/)
+      expect(single.querySelector('svg.lucide-chevron-down')).toBeNull()
     })
   })
 })

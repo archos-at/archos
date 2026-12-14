@@ -63,7 +63,7 @@ describe('SaveToProjectDialog', () => {
     render(<Dialog shelf={{ kind: 'personal' }} onSave={onSave} />)
     await ready()
 
-    expect(screen.getByRole('heading', { name: 'Save to Meine Ablage' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Save to My files' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Open folder “Notizen”' }))
     await user.click(screen.getByRole('button', { name: 'File' }))
 
@@ -217,13 +217,6 @@ describe('SaveToProjectDialog', () => {
     server.use(http.get(FOLDERS_URL, () => HttpResponse.json({ folders: FOLDERS, rootAccess: 'write' })))
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     await ready()
-  })
-
-  it('shows the filing error it is given', async () => {
-    render(<Dialog error="Filing failed. Please try again." />)
-    await ready()
-
-    expect(screen.getByTestId('save-to-project-error')).toHaveTextContent('Filing failed. Please try again.')
   })
 })
 

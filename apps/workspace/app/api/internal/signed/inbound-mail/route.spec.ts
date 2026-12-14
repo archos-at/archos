@@ -21,7 +21,6 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/inbound-mail/repository', () => ({
   findActiveAddressByToken: vi.fn(),
   stagedBytes: vi.fn(),
@@ -31,7 +30,6 @@ vi.mock('@/lib/inbound-mail/repository', () => ({
   forgetReceptionObject: vi.fn(),
 }))
 vi.mock('@/lib/inbound-mail/staging', () => ({
-  stagingBucketFor: vi.fn(),
   putRawMessage: vi.fn(),
   eraseStagedObjects: vi.fn(),
 }))
@@ -50,7 +48,7 @@ import {
   insertReception,
   stagedBytes,
 } from '@/lib/inbound-mail/repository'
-import { eraseStagedObjects, putRawMessage, stagingBucketFor } from '@/lib/inbound-mail/staging'
+import { eraseStagedObjects, putRawMessage } from '@/lib/inbound-mail/staging'
 import { enabledFlagsForOrganization } from '@/lib/workos/feature-flags'
 import { signedRequest, TEST_KEY_ID, TEST_SIGNING_SECRET, type SignedRequestOptions } from '@/test-utils/signed-request'
 import { POST } from './route'
@@ -119,14 +117,10 @@ beforeEach(() => {
     calls.push('staged-bytes')
     return { address: 0, organization: 0 }
   })
-  vi.mocked(stagingBucketFor).mockImplementation(async () => {
-    calls.push('bucket')
-    return 'org-test-bucket'
-  })
   vi.mocked(insertReception).mockImplementation(async () => {
     calls.push('insert')
   })
-  vi.mocked(putRawMessage).mockImplementation(async (_bucket, _key, body) => {
+  vi.mocked(putRawMessage).mockImplementation(async (_staged, body) => {
     calls.push('store')
     const chunks: Uint8Array[] = []
     for await (const chunk of body as unknown as AsyncIterable<Uint8Array>) chunks.push(chunk)
@@ -157,7 +151,7 @@ describe('POST /api/internal/signed/inbound-mail', () => {
     expect(response.status).toBe(202)
     expect(response.headers.get(VERDICT_HEADER)).toBeNull()
     expect(await response.json()).toEqual({ status: 'accepted' })
-    expect(calls).toEqual(['address:k3m7q2xw4pab', 'flags', 'staged-bytes', 'bucket', 'insert', 'store', 'dedupe', 'received'])
+    expect(calls).toEqual(['address:k3m7q2xw4pab', 'flags', 'staged-bytes', 'insert', 'store', 'dedupe', 'received'])
     expect(Buffer.from(stored ?? []).toString()).toBe(MESSAGE)
 
     const reception = vi.mocked(insertReception).mock.calls[0][0]
@@ -167,9 +161,10 @@ describe('POST /api/internal/signed/inbound-mail', () => {
       addressId: ADDRESS,
       envelopeFrom: SENDER,
       rawSizeBytes: Buffer.byteLength(MESSAGE),
-      stagingBucket: 'org-test-bucket',
-      rawStorageKey: `org/${ORG}/project/${PROJECT}/_inbound-mail/${reception.id}/raw.eml`,
+      rawFileId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
     })
+    expect(reception.rawFileId).not.toBe(reception.id)
+    expect(vi.mocked(putRawMessage).mock.calls[0][0]).toEqual({ organizationId: ORG, projectId: PROJECT, fileId: reception.rawFileId })
     expect(reception.expiresAt.getTime() - (reception.receivedAt as Date).getTime()).toBe(30 * 24 * 60 * 60 * 1000)
     expect(vi.mocked(completeReception).mock.calls[0][0]).toMatchObject({
       mailId: reception.id,
@@ -185,12 +180,6 @@ describe('POST /api/internal/signed/inbound-mail', () => {
 
     expect(response.status).toBe(202)
     expect(completeReception).toHaveBeenCalledTimes(1)
-  })
-
-  it('holds the mail of a closed project like any other: the address resolves, and the mail waits (RT-X13)', async () => {
-    const response = await POST(await sign())
-
-    expect(response.status).toBe(202)
   })
 
   it.each([
@@ -309,7 +298,7 @@ describe('POST /api/internal/signed/inbound-mail', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ status: 'duplicate' })
     const reception = vi.mocked(insertReception).mock.calls[0][0]
-    expect(eraseStagedObjects).toHaveBeenCalledWith('org-test-bucket', [reception.rawStorageKey])
+    expect(eraseStagedObjects).toHaveBeenCalledWith(ORG, [reception.rawFileId])
     expect(forgetReceptionObject).toHaveBeenCalledWith(reception.id)
     expect(completeReception).not.toHaveBeenCalled()
   })

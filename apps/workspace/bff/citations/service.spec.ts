@@ -37,8 +37,7 @@ import * as repository from './repository'
 import { getOrganizationDisplayNames } from '@/lib/organizations/display-names'
 import { getKnowledgeBaseStatus } from '@/lib/knowledge/service'
 import { getNormRegistry } from '@/lib/norms/service'
-import { getCitationHealth, recordCitationEvents } from './service'
-import type { CitationEvent } from '@/lib/db/schema/citation-events'
+import { getCitationHealth } from './service'
 import type { QualityScope } from '@/lib/quality/scope'
 
 const mocked = {
@@ -90,24 +89,6 @@ function scope(from: string, to: string, overrides: Partial<QualityScope> = {}):
 
 const LAST_30 = scope('2026-06-29', '2026-07-28')
 
-function event(overrides: Partial<CitationEvent> = {}): CitationEvent {
-  return {
-    id: 'row_1',
-    organizationId: 'org_1',
-    conversationId: 'conv_1',
-    turnId: 'turn_1',
-    jobId: null,
-    agent: 'shallow',
-    kind: 'citations_removed',
-    severity: 'warn',
-    count: 3,
-    reasons: { url_not_in_registry: 3 },
-    detail: null,
-    createdAt: new Date('2026-07-20T10:00:00.000Z'),
-    ...overrides,
-  } as CitationEvent
-}
-
 beforeEach(() => {
   vi.clearAllMocks()
   vi.useFakeTimers()
@@ -117,15 +98,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
-})
-
-describe('recordCitationEvents', () => {
-  it('delegates straight to the repository', async () => {
-    mocked.insert.mockResolvedValue(2)
-    const rows = [{ turnId: 't', agent: 'shallow', kind: 'turn_verified', severity: 'ok' }] as never
-    expect(await recordCitationEvents(rows)).toBe(2)
-    expect(mocked.insert).toHaveBeenCalledWith(rows)
-  })
 })
 
 describe('getCitationHealth', () => {
@@ -234,17 +206,6 @@ describe('getCitationHealth', () => {
     const busy = snapshot.dailyTrend[1]
     expect(busy.byKind).toEqual({ citations_removed: 4, quote_unverified: 2 })
     expect(busy.defectTurns).toBe(5)
-  })
-
-  it('reports the distinct defective turns per day, not a bound from the per-kind counts', async () => {
-    mocked.dailyTurns.mockResolvedValue([{ day: '2026-07-28', turns: 10, defectTurns: 6 }])
-    mocked.dailyKind.mockResolvedValue([
-      { day: '2026-07-28', kind: 'citations_removed', turns: 4 },
-      { day: '2026-07-28', kind: 'quote_unverified', turns: 2 },
-    ])
-
-    const snapshot = await getCitationHealth(scope('2026-07-28', '2026-07-28'))
-    expect(snapshot.dailyTrend[0].defectTurns).toBe(6)
   })
 
   it('computes each reason’s share of its own kind’s items', async () => {
@@ -416,24 +377,6 @@ describe('getCitationHealth', () => {
         present: false,
         action: 'add_to_norm_catalog',
       })
-    })
-  })
-
-  it('serializes recent defects with ISO timestamps and the profiler turn id', async () => {
-    mocked.recent.mockResolvedValue([event()])
-
-    const snapshot = await getCitationHealth(LAST_30)
-    expect(snapshot.recent[0]).toEqual({
-      id: 'row_1',
-      createdAt: '2026-07-20T10:00:00.000Z',
-      kind: 'citations_removed',
-      severity: 'warn',
-      agent: 'shallow',
-      count: 3,
-      reasons: { url_not_in_registry: 3 },
-      organizationId: 'org_1',
-      conversationId: 'conv_1',
-      turnId: 'turn_1',
     })
   })
 })

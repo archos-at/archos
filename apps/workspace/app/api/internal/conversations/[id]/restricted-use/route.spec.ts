@@ -42,7 +42,7 @@ const ask = (body: unknown, token: string = TOKEN, id: string = CONVERSATION_ID)
   POST(
     new Request(`https://example.test/api/internal/conversations/${id}/restricted-use`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-grid-internal-token': token },
+      headers: { 'content-type': 'application/json', 'x-internal-token': token },
       body: JSON.stringify(body),
     }),
     { params: Promise.resolve({ id }) }
@@ -104,12 +104,6 @@ describe('POST /api/internal/conversations/[id]/restricted-use', () => {
 
   it('no longer answers the turn-start pre-check: a call with candidates and nothing to admit is refused', async () => {
     const response = await ask({ organizationId: ORG_ID, userId: ASKER, projectId: 'proj-1', candidates: [CONTRACTS] })
-    expect(response.status).toBe(400)
-    expect(admitRestrictedUse).not.toHaveBeenCalled()
-  })
-
-  it('refuses an answer id that is not one the agent mints', async () => {
-    const response = await ask({ organizationId: ORG_ID, userId: ASKER, admit: [CONTRACTS], answerMessageId: 'not-a-uuid' })
     expect(response.status).toBe(400)
     expect(admitRestrictedUse).not.toHaveBeenCalled()
   })

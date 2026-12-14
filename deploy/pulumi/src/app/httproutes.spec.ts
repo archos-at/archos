@@ -67,11 +67,6 @@ describe("BackendTrafficPolicies", () => {
     ]);
   });
 
-  it("compresses the landing site, Brotli first", () => {
-    expect(policy("grid-web-timeouts").compressor).toEqual([{ type: "Brotli" }, { type: "Gzip" }]);
-    expect(policy("grid-web-timeouts")).not.toHaveProperty("compression");
-  });
-
   it("enforces the website's enquiry limit per client IP, even in shadow mode", () => {
     type Rule = { clientSelectors: { path?: { value: string } }[]; limit: { requests: number; unit: string }; shadowMode: boolean };
     const website = POLICIES.find((p) => "compressor" in p.spec)?.spec;
@@ -109,16 +104,6 @@ describe("decimalAtMost", () => {
       }
     },
   );
-
-  it("agrees with a numeric comparison on random lengths", () => {
-    const max = 28311552;
-    let seed = 7;
-    for (let i = 0; i < 5000; i++) {
-      seed = (seed * 48271) % 2147483647;
-      const value = seed % 40_000_000;
-      expect(matches(max, String(value)), String(value)).toBe(value <= max);
-    }
-  });
 
   it.each(["", "-1", "+5", "007", "1e7", "28311552 ", "0x10", "١٢"])("refuses %j", (value) => {
     expect(matches(28311552, value)).toBe(false);

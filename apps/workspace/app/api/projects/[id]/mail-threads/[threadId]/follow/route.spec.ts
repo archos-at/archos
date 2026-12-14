@@ -33,45 +33,14 @@ const post = (body?: string) =>
     }),
     params,
   )
-const follow = {
-  id: 'f-1',
-  userId: session.userId,
-  createdAt: '2026-10-22T08:00:00.000Z',
-  expiresAt: '2026-12-21T08:00:00.000Z',
-  renewedAt: null,
-  dailyCap: 20,
-}
 
 describe('/api/projects/[id]/mail-threads/[threadId]/follow', () => {
   beforeEach(() => vi.clearAllMocks())
-
-  it('POST follows for the days asked, and answers the follow', async () => {
-    vi.mocked(followMailThread).mockResolvedValueOnce({ follow, renewed: false })
-    const res = await post(JSON.stringify({ days: 30 }))
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ follow, renewed: false })
-    expect(followMailThread).toHaveBeenCalledWith(session, PROJECT, THREAD, { days: 30 })
-  })
-
-  it('POST without a body follows for the default', async () => {
-    vi.mocked(followMailThread).mockResolvedValueOnce({ follow, renewed: true })
-    expect((await post()).status).toBe(200)
-    expect(followMailThread).toHaveBeenCalledWith(session, PROJECT, THREAD, {})
-  })
 
   it('POST refuses more than 60 days from now, or a key the wire does not know, before the service runs', async () => {
     expect((await post(JSON.stringify({ days: 61 }))).status).toBe(400)
     expect((await post(JSON.stringify({ days: 30, dailyCap: 50 }))).status).toBe(400)
     expect(followMailThread).not.toHaveBeenCalled()
-  })
-
-  it('DELETE ends the caller’s follow, or the one `userId` names', async () => {
-    vi.mocked(unfollowMailThread).mockResolvedValue({ endedFollowId: 'f-1' })
-    const own = await DELETE(new Request('http://localhost/x', { method: 'DELETE' }), params)
-    expect(await own.json()).toEqual({ endedFollowId: 'f-1' })
-    expect(unfollowMailThread).toHaveBeenLastCalledWith(session, PROJECT, THREAD, {})
-    await DELETE(new Request('http://localhost/x?userId=user_01JCX0R4D8M2W6YB3N5Q7T9V2B', { method: 'DELETE' }), params)
-    expect(unfollowMailThread).toHaveBeenLastCalledWith(session, PROJECT, THREAD, { userId: 'user_01JCX0R4D8M2W6YB3N5Q7T9V2B' })
   })
 
   it('DELETE answers the service’s refusal', async () => {

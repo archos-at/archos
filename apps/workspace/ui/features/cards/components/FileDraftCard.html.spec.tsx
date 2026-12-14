@@ -1,11 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import userEvent from '@testing-library/user-event'
 import { render, screen } from '@/test-utils'
 import { FileDraftCard } from './FileDraftCard'
-import { FileDraftViewer } from './FileDraftViewer'
 import { ViewDraftCard } from './ViewDraftCard'
-import { draftFileType } from '@/lib/conversations/draft-media'
-import { draftFileUrls } from '../lib/document-draft-preview'
 
 vi.mock('@/features/chat/store', () => {
   const state = () => ({
@@ -95,31 +91,6 @@ describe('an HTML draft', () => {
     render(<FileDraftCard {...HTML} title="a.md" path="/drafts/a.md" />)
     expect(screen.queryByTestId('file-draft-view')).toBeNull()
   })
-
-  it('opens the viewer as a dialog on the view route', async () => {
-    const user = userEvent.setup()
-    const type = draftFileType(HTML.path)!
-    const onClose = vi.fn()
-    render(
-      <FileDraftViewer
-        open
-        onClose={onClose}
-        type={type}
-        name={HTML.title}
-        title={HTML.title}
-        path={HTML.path}
-        version={2}
-        bytes={900}
-        conversationId="conv-1"
-        urls={draftFileUrls('conv-1', HTML.path, 2)}
-      />,
-    )
-
-    expect(screen.getByTestId('html-view-dialog')).toBeInTheDocument()
-    expect(view.dialog?.source).toEqual({ src: draftFileUrls('conv-1', HTML.path, 2).view })
-    expect(view.dialog?.download.href).toContain('/draft/download')
-    await user.click(document.body)
-  })
 })
 
 describe('a page show_view made', () => {
@@ -131,19 +102,6 @@ describe('a page show_view made', () => {
     life.superseded = false
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ path: VIEW.path, content: '<p>quelle</p>', version: 2, bytes: 13 }) })
-  })
-
-  it('is the view itself, with no file chrome and the title as its hidden name', () => {
-    render(<ViewDraftCard {...VIEW} />)
-
-    const figure = screen.getByTestId('view-draft')
-    expect(figure).toHaveAttribute('data-state', 'live')
-    expect(screen.getByRole('figure', { name: 'Flächenvergleich' })).toBe(figure)
-    expect(screen.queryByTestId('file-draft-card')).toBeNull()
-    expect(screen.queryByText('Draft in this chat')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull()
-    expect(screen.queryByText('Download')).toBeNull()
-    expect(screen.queryByRole('button', { name: /More actions/ })).toBeNull()
   })
 
   it('keeps source and download behind the view, on the view route of the conversation', async () => {

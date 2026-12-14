@@ -17,7 +17,7 @@ export const POST = internalApiRoute(
       })
     }
     const session = await requirePinnedSession(context)
-    return withTenant({ organizationId: context.organizationId }, async () => {
+    return withTenant({ organizationId: context.organizationId, userId: session.userId }, async () => {
       const row = await createProposal(session, {
         projectId,
         kind: body.kind,

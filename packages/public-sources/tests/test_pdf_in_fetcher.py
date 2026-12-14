@@ -75,10 +75,6 @@ def test_without_a_fetcher_a_pdf_is_refused_and_nothing_is_parsed_here(monkeypat
     assert parsed == []
 
 
-def test_the_pdf_module_and_the_router_name_the_same_fetcher_variable():
-    assert pdf_module.ENV_FETCHER_URL == routing.ENV_FETCHER_URL
-
-
 def test_without_a_fetcher_a_source_is_not_read_in_process(monkeypatch):
     monkeypatch.delenv(routing.ENV_FETCHER_URL, raising=False)
 

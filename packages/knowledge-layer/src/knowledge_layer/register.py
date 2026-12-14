@@ -29,8 +29,8 @@ SCOPE_PARAGRAPH = (
     "message. Narrow with `file_name=` (an indexed name from the inventory or the user; never invent one), "
     "`folder=` (a path as the inventory prints it after 'Ordner:'; includes everything filed beneath it; never "
     "invent one), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, "
-    "office or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a "
-    "folder or one file. "
+    "office, personal or base; omitted, every shelf is read), or with `path=` as a hit's "
+    "`Path:` line names a place, a folder or one file. "
 )
 
 
@@ -329,7 +329,7 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
 
 
 def _setup_backend(config: KnowledgeRetrievalConfig, summary_llm_obj=None) -> tuple[str, dict]:
-    from knowledge_layer.ingest import LlamaIndexIngestor  # noqa: F401
+    from knowledge_layer.catalog import KnowledgeCatalog  # noqa: F401
     from knowledge_layer.search import LlamaIndexRetriever  # noqa: F401
 
     backend_config: dict = {

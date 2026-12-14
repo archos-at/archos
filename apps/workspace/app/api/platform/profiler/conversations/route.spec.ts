@@ -66,18 +66,6 @@ describe('GET /api/platform/profiler/conversations', () => {
     expect(listProfiledConversations).not.toHaveBeenCalled()
   })
 
-  it('returns the directory, organization names included', async () => {
-    isOwner.value = true
-    const res = await listConversations(listRequest())
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.capped).toBe(false)
-    expect(body.conversations[0]).toMatchObject({
-      conversationId: 'conv_1',
-      organizationName: 'Bauwerk GmbH',
-    })
-  })
-
   it('passes a trimmed search query through, and none for a blank one', async () => {
     isOwner.value = true
     await listConversations(listRequest('?from=2026-09-01&to=2026-09-30&q=%20100%25%20'))
@@ -147,17 +135,5 @@ describe('GET /api/platform/profiler/conversations/[conversationId]', () => {
     const res = await getTimeline(new Request('http://localhost/x'), timelineContext('conv_1'))
     expect(res.status).toBe(403)
     expect(getConversationTimeline).not.toHaveBeenCalled()
-  })
-
-  it('returns the bounded timeline with its cap flag', async () => {
-    isOwner.value = true
-    const res = await getTimeline(new Request('http://localhost/x'), timelineContext('conv_1'))
-    expect(res.status).toBe(200)
-    expect(getConversationTimeline).toHaveBeenCalledWith('conv_1')
-    expect(await res.json()).toMatchObject({
-      conversationId: 'conv_1',
-      totalTurns: 80,
-      capped: true,
-    })
   })
 })

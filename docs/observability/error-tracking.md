@@ -94,6 +94,25 @@ version); `lib/analytics/request-error.ts` builds it with our configuration:
   or 404, thrown in a page render or a server action) are dropped, and each fingerprint (route, error name,
   message) gets 5 events per 5 minutes, through `@posthog/core`'s
   `BucketedRateLimiter`.
+- A database outage is one issue per code, not one per page and query. Drizzle's
+  `Failed query` message carries the whole SQL text, so every page that rendered
+  during a restart would mint its own issue. An unreachable database
+  (`databaseUnavailableCode`) gets the fixed `$exception_fingerprint`
+  `database-unavailable|<code>`, the API wrapper's `[db] database unavailable
+  (<code>)` as `$issue_name`, `database_unavailable_code`, and one budget per
+  code across every route. A query that is wrong keeps the default grouping.
+  Only a failure a database error carries counts: a socket errno under
+  Drizzle's `Failed query`, on an error postgres.js rejected a query with, or
+  under `TransactionFailed` (a transaction the driver failed outside its body:
+  at the connect, at `COMMIT`, or when its connection dropped, which
+  `namingTransactionFailures` in `workers/database-unavailable.js` names on
+  every client we create). A `fetch` that failed with the same errno is no
+  database outage, inside a transaction body or out of one.
+- A file service the BFF cannot reach (`FilesUnreachable`, `bff/files/refusal.ts`)
+  is one issue per reason: `$exception_fingerprint`
+  `files-unreachable|<reason>`, the API wrapper's
+  `[files] file service unreachable (<reason>)` as `$issue_name`,
+  `files_unreachable_reason` and `files_route`.
 
 `onRequestError` never sees an `ApiError`: `errorResponse` (`lib/api/handler.ts`)
 answers it, so it is not an error Next caught. Most of them are answers about
@@ -153,7 +172,7 @@ from spending it:
 |---|---|
 | Python, per fingerprint (exception type, logger, innermost frame) | burst of 3, then 1 per 5 minutes (about 9K a month at the very worst) |
 | Python, per process | burst of 20, then 1 per minute |
-| BFF, per fingerprint (route, error name, message) | 5 per 5 minutes |
+| BFF, per fingerprint (route, error name, message; a database outage: its code alone) | 5 per 5 minutes |
 | Both | authorization denials are never counted |
 
 A dropped record is still logged everywhere else; it is only not counted again.

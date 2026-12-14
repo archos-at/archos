@@ -77,7 +77,7 @@ The agent runtime is extended with:
 | Agent-host worker | `apps/agent-host/` | Async job processing with SSE streaming |
 | Knowledge layer | `packages/knowledge-layer/` | LlamaIndex-backed RAG with Qdrant (ADR-0115) |
 | Custom auth utils | `packages/agent/src/agent/auth/` | JWT extraction, WorkOS token validation |
-| OIB sync | `packages/agent/src/agent/oib_sync.py`, `packages/agent/src/agent/corpus_store.py` | Base corpus in object storage + the `oib_corpus_files` table; queues one ingest-queue job for each file the index was not built from (SHA-256, chunk-format version); the ingest workers run it |
+| OIB sync | `packages/agent/src/agent/oib_sync.py`, `packages/agent/src/agent/corpus_store.py` | Base corpus in the file service + the `oib_corpus_files` table; declares to the file service each file the index was not built from (SHA-256, corpus round); the file service reads it |
 
 ### Data Flow
 
@@ -110,14 +110,15 @@ Browser
 Next.js BFF
   │  1. Validates file type and size
   │  2. Uploads to SeaweedFS (grid-documents bucket)
-  │  3. Calls backend /api/v1/ingest
+  │  3. Declares the document to the file service
+  ▼
+File service (apps/files)
+  │  4. Reads, splits and embeds the document
+  │  5. Qdrant persists vectors
+  │  6. Pushes what it learned to POST /v1/documents/learned
   ▼
 Python FastAPI
-  │  4. LlamaIndex ingestor chunks and embeds document
-  │  5. Qdrant persists vectors
-  │  6. Document summary stored in PostgreSQL (document_metadata table)
-  ▼
-Return: job_id for status polling
+  │  7. Document summary stored in PostgreSQL (document_metadata table)
 ```
 
 ### Infrastructure Services

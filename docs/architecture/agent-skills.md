@@ -206,7 +206,7 @@ committed in this repo and served to the fleet through Langfuse with git as the
 source of truth, so changing a house rule is a prompt edit rather than a
 published row. An organization's standing preferences are its
 bounded instruction block (`organization_instructions`, migration 0087, 1500
-characters, sent per turn as `X-Grid-Org-Instructions`). Both cost no tool call
+characters, sent per turn as `X-Org-Instructions`). Both cost no tool call
 and cannot be half-applied.
 
 Migration 0088 is what makes it a fact rather than a convention:
@@ -259,8 +259,9 @@ A published platform skill has one of two audiences, its `delivery`:
 | `offer` | Listed on every office's Skills tab with a switch, OFF until the office switches it on. |
 
 The execute and office skills, `ifc-spatial-reasoning` and `excalidraw-sketch`
-are `always` (migration 0278), and so is `plan-checks` (migration 0291), the six
-ways of checking plans and how a started plan check is worked. The eleven builtins not carried over
+are `always` (migration 0278), and so is `reading-drawings` (migration 0291 as
+`plan-checks`; 0315 renamed it and kept four cases when plan checks went): a new
+index, a count, a site photo against the open marks, and the sheet list. The eleven builtins not carried over
 (`requirement-check`, `submission-check`, `existing-building`,
 `inspection-report-writer`, `data-table-analysis`, `lightweight-calculation`,
 `forecast-analysis`, `prediction-report-writer`, `long-form-report-writer`,
@@ -280,6 +281,9 @@ snapshot and the organization's switch all pass a name through
 `canonical_skill_name` / `canonicalSkillName`; nothing writes an old name again.
 The German and topic names migration 0169 and ADR-0203 aliased
 (`einreichcheck`, `fire-safety`, …) went with the skills they pointed at.
+An `always` skill's old name needs no entry: nobody types it, no activation or
+pinned skill holds it, so 0315 renamed `plan-checks` to `reading-drawings`
+without one.
 
 The split is enforced on both tiers, and both must agree:
 
@@ -422,7 +426,7 @@ skill onto a turn: not the request, not the deployment, not a job.
   the JOB's `output`, never anything read off the skill.
 - Standing instructions are not skills. What must hold on every answer is
   prompt text: the platform prompt, and the office's own bounded block
-  (`X-Grid-Org-Instructions` → `## Office instructions`, rendered in the
+  (`X-Org-Instructions` → `## Office instructions`, rendered in the
   turn context, never a source and never above the rules it may not
   override).
 
@@ -440,7 +444,7 @@ an in-memory, read-only filesystem mounted at `/skills/` behind a
 |---|---|
 | `/skills/<name>/SKILL.md` | the validated model rendered back (frontmatter, then body); the catalog lists this path |
 | `/skills/<name>/<path>` | any other file of the skill's folder, fetched on first read |
-| `/skills/office/<name>/…` | the old layout, an alias for one release (`skills/legacy_paths.py`, `drop after release 2026-W51`): checkpointed conversations still name it |
+| `/skills/office/<name>/…` | the old layout, an alias for one release (`skills/legacy_paths.py`, `drop after release 2027-W02`): checkpointed conversations still name it |
 
 - **The folder.** `ls` and `glob` under `/skills/<name>/` list the manifest, without
   fetching: a platform row's `files`, an office row's `SKILL.md` alone. A platform row's files come from
@@ -849,7 +853,7 @@ not a skill route, and here because it is where forcing went:
   same gate as `/api/organization/settings`). An empty body clears the block,
   which deletes the row. The service caps at 1500 characters, the CHECK caps
   again, and `server.js` sends the result on every WS upgrade as
-  `X-Grid-Org-Instructions` (base64url) beside the project context.
+  `X-Org-Instructions` (base64url) beside the project context.
 - `POST /api/skills/review` — ask the backend reviewer what is wrong with a
   draft. Deliberately looser validation than the create schema (the point is to
   review something not yet valid) and always 200 with `{ findings, error? }` —
@@ -892,7 +896,7 @@ from the job row itself, and it never throws for a skip:
    context, Bundesland, **the project-memory digest** (ranked against the
    fire prompt, the way a chat turn's digest is ranked against its question)
    and **the organization's memory-reflection flag** — exactly what the
-   interactive path attaches. The signed `X-Grid-Request-Context` envelope is
+   interactive path attaches. The signed `X-Request-Context` envelope is
    built from those same values through the shared builder, so the job path's
    wire format cannot drift from the interactive one. The digest travels as
    the worker's FALLBACK: the worker fetches a live one first (a queued job
@@ -1052,18 +1056,15 @@ got wrong). When both arrive and disagree, `output` wins and the disagreement
 is logged. Delete `execution` and the `resolved_output` fallback once every BFF
 sending `output` is deployed.
 
-**Both internal-token header spellings are accepted**
-(`routes/internal_auth.py::_TOKEN_HEADERS`: `x-grid-internal-token` first, then
-`x-internal-token`, with every candidate compared even after one matches so the
-comparison count does not depend on which spelling arrived). This is a bug fix,
-and worth remembering: the guard used to read `x-internal-token` **only**,
-while every caller in the repo — the BFF's skill submit and model-config fetch,
-and the nine Python clients under `packages/agent/src/agent` — sends
-`x-grid-internal-token`. So `/v1/internal/skills/submit` 403'd every real
+**The internal token travels as `x-internal-token`**
+(`routes/internal_auth.py::_TOKEN_HEADERS`). This is worth remembering: the
+guard once read `x-internal-token` **only**, while every caller in the repo —
+the BFF's skill submit and model-config fetch, and the nine Python clients
+under `packages/agent/src/agent` — sent the old product-prefixed name. So `/v1/internal/skills/submit` 403'd every real
 request and scheduled runs never worked in a deployment. Nothing caught it
 because the two sides are tested separately and each test pinned its own
 spelling, and because the ASGI envelope middleware
-(`context_envelope._INTERNAL_TOKEN_HEADER_NAMES`) already accepted both — so a
+(`context_envelope._INTERNAL_TOKEN_HEADER_NAMES`) already accepted the old name — so a
 request got far enough to look healthy before the route guard refused it.
 
 ### Writing the run into its conversation
@@ -1391,7 +1392,7 @@ history surfaces, and the run-history link and job-glyph rendering that
   `packages/agent/tests/turn/test_payload_parsing.py` — the envelope parsing,
   including that a `skills` array from an older client is dropped rather than
   obeyed.
-- BFF vitest, toolbox: `lib/skills/service.spec.ts` (authz, tenant filters,
+- BFF specs, toolbox: `lib/skills/service.spec.ts` (authz, tenant filters,
   snapshot and targeting semantics — pinned against the Python cases — plus the
   `a published platform row, after the standard tier was retired` block, which
   asserts that such a row is an ordinary offer: it starts off, an org row of the
@@ -1402,7 +1403,7 @@ history surfaces, and the run-history link and job-glyph rendering that
   the country check included), `features/skills/lib/slash-command.spec.ts`,
   `agent-scope.spec.ts`, `card-catalog.spec.ts`, `skill-document.spec.ts` and
   `components/skills-transparency.spec.tsx`.
-- BFF vitest, jobs: `lib/jobs/service.spec.ts` (the fire path, the skill pair,
+- BFF specs, jobs: `lib/jobs/service.spec.ts` (the fire path, the skill pair,
   the conversation creation and its best-effort contract),
   `lib/jobs/types.spec.ts`, `lib/jobs/schedule.spec.ts` (cron + min interval +
   timezone) and `lib/jobs/backend-client.spec.ts`.

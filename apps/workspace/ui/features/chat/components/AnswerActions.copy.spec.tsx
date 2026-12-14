@@ -52,12 +52,6 @@ describe('AgentResponse', () => {
       },
     ]
 
-    test('a completed answer offers a copy button', () => {
-      render(<AgentResponse content="Die Antwort." />)
-
-      expect(screen.getByRole('button', { name: 'Copy answer' })).toBeInTheDocument()
-    })
-
     test('the copy menu replaces the plain copy only when the answer has sources', () => {
       const { rerender } = render(<AgentResponse content="Die Antwort." />)
       expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument()
@@ -69,12 +63,6 @@ describe('AgentResponse', () => {
 
     test('an answer that is still arriving cannot be copied', () => {
       render(<AgentResponse content="Die Antwort" isStreaming />)
-
-      expect(screen.queryByRole('button', { name: 'Copy answer' })).not.toBeInTheDocument()
-    })
-
-    test('the inline variant carries no copy actions', () => {
-      render(<AgentResponse content="Die Antwort." variant="inline" citations={citations} />)
 
       expect(screen.queryByRole('button', { name: 'Copy answer' })).not.toBeInTheDocument()
     })

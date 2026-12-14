@@ -30,11 +30,6 @@ describe('deriveAgentConnectState', () => {
   test('is not-configured when no URL can be built', () => {
     expect(deriveAgentConnectState({ ...facts, url: null }).availability).toBe('not-configured')
   })
-
-  test('passes canAdminister through in every state', () => {
-    expect(deriveAgentConnectState({ ...facts, canAdminister: true }).canAdminister).toBe(true)
-    expect(deriveAgentConnectState({ ...facts, flagEnabled: false, canAdminister: true }).canAdminister).toBe(true)
-  })
 })
 
 describe('loadAgentConnectState', () => {

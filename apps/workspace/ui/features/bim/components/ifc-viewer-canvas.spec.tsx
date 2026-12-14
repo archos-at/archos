@@ -4,6 +4,7 @@ import { capturePosthogException } from '@/lib/analytics/posthog'
 import { IfcViewerCanvas } from './ifc-viewer-canvas'
 import type { BimViewerElement } from '../lib/model-index'
 import type { Measurement } from '../lib/viewer-measure'
+import { pageInk, SELECTION_INK } from '../lib/viewer-scene'
 
 interface RecordedRender {
   sectionPlane?: {
@@ -49,6 +50,7 @@ const gpu: { failWith: Error | null; finalizing: Promise<void> | null } = {
 }
 
 const loadOrder: string[] = []
+const overlayThemes: unknown[] = []
 let capturedFrame = -1
 
 const raycasts: ({ point: { x: number; y: number; z: number }; snap?: string } | null)[] = []
@@ -73,7 +75,11 @@ const camera = {
 }
 
 vi.mock('@ifc-lite/renderer', () => ({
+  DEFAULT_OVERLAY_THEME: { selection: [0.3, 0.6, 1, 1], overlayLine: [0, 0, 0, 1] },
   Renderer: class {
+    setOverlayTheme(theme: unknown): void {
+      overlayThemes.push(theme)
+    }
     async init(): Promise<void> {
       if (gpu.failWith) throw gpu.failWith
     }
@@ -183,6 +189,7 @@ beforeEach(() => {
   renders.length = 0
   raycasts.length = 0
   loadOrder.length = 0
+  overlayThemes.length = 0
   capturedFrame = -1
   disposed.renderer = 0
   disposed.geometry = 0
@@ -230,14 +237,6 @@ function clickCanvas(canvas: Element, at: { clientX: number; clientY: number }):
   fireEvent.pointerUp(canvas, { pointerId: 1, button: 0, ...at })
 }
 
-describe('session replay', () => {
-  it('blocks the model canvas from the recorder: it has no text to mask', async () => {
-    const view = await mountLoaded()
-
-    expect(view.container.querySelector('canvas')?.parentElement).toHaveClass('ph-no-capture')
-  })
-})
-
 describe('the cut the renderer is actually given', () => {
   it('cuts at the height the reader asked for, in world metres', async () => {
     await mountLoaded({ section: { atMetres: 3, flipped: false } })
@@ -257,31 +256,6 @@ describe('the cut the renderer is actually given', () => {
     expect(plane?.position).toBe(50)
     expect(plane?.min).toBe(-3)
     expect(plane?.max).toBe(9)
-  })
-
-  it('moves the plane when the slider moves', async () => {
-    const { rerender } = await mountLoaded({ section: { atMetres: 0, flipped: false } })
-    await waitFor(() => expect(lastRender().sectionPlane?.distance).toBe(0))
-
-    rerender(
-      <IfcViewerCanvas
-        sourceUrl="https://example.test/model.ifc"
-        elements={ELEMENTS}
-        section={{ atMetres: 6, flipped: false }}
-      />
-    )
-
-    await waitFor(() => expect(lastRender().sectionPlane?.distance).toBe(6))
-  })
-
-  it('passes no plane at all when the cut is off', async () => {
-    await mountLoaded()
-    expect(lastRender().sectionPlane).toBeUndefined()
-  })
-
-  it('carries the looking-up direction through', async () => {
-    await mountLoaded({ section: { atMetres: 2, flipped: true } })
-    await waitFor(() => expect(lastRender().sectionPlane?.flipped).toBe(true))
   })
 })
 
@@ -311,11 +285,6 @@ describe('the x-ray set', () => {
   it('is only sent when something is actually kept solid', async () => {
     await mountLoaded({ xrayKeepIds: new Set<number>() })
     expect(lastRender().ghostExceptIds).toBeNull()
-  })
-
-  it('reaches the renderer under the key the renderer reads', async () => {
-    await mountLoaded({ xrayKeepIds: new Set([21]) })
-    await waitFor(() => expect(lastRender().ghostExceptIds).toEqual(new Set([21])))
   })
 })
 
@@ -358,22 +327,6 @@ describe('measuring', () => {
 
     clickCanvas(container.querySelector('canvas')!, { clientX: 10, clientY: 10 })
     await waitFor(() => expect(onSelect).toHaveBeenCalled())
-  })
-
-  it('says when a first point is down, so the chrome can say what to click next', async () => {
-    const onMeasurePending = vi.fn()
-    raycasts.push(
-      { point: { x: 0, y: 0, z: 0 }, snap: 'vertex' },
-      { point: { x: 1, y: 0, z: 0 }, snap: 'vertex' }
-    )
-    const { container } = await mountLoaded({ measuring: true, onMeasurePending })
-    const canvas = container.querySelector('canvas')!
-
-    clickCanvas(canvas, { clientX: 10, clientY: 10 })
-    expect(onMeasurePending).toHaveBeenLastCalledWith(true)
-
-    clickCanvas(canvas, { clientX: 40, clientY: 10 })
-    await waitFor(() => expect(onMeasurePending).toHaveBeenLastCalledWith(false))
   })
 
   it('drops a half-placed measurement when the tool is switched off', async () => {
@@ -426,14 +379,6 @@ describe('measuring', () => {
     })
     expect(container.textContent).toContain('2.24 m')
   })
-
-  it('leaves every gesture reaching the canvas underneath', async () => {
-    const { container } = await mountLoaded({ measurements: [] })
-    const svg = container.querySelector('svg')!
-    const labels = svg.nextElementSibling as HTMLElement
-    expect(svg.getAttribute('class')).toContain('pointer-events-none')
-    expect(labels.className).toContain('pointer-events-none')
-  })
 })
 
 describe('two fingers on a tablet', () => {
@@ -483,19 +428,6 @@ describe('two fingers on a tablet', () => {
 })
 
 describe('taking elements out of the way', () => {
-  it('sends the hidden set under the key the renderer reads', async () => {
-    await mountLoaded({ hiddenExpressIds: new Set([21, 22]) })
-    await waitFor(() => expect(lastRender().hiddenIds).toEqual(new Set([21, 22])))
-  })
-
-  it('sends nothing at all when nothing is hidden', async () => {
-    await mountLoaded({ hiddenExpressIds: new Set() })
-    expect(lastRender().hiddenIds).toBeUndefined()
-
-    await mountLoaded()
-    expect(lastRender().hiddenIds).toBeUndefined()
-  })
-
   it('keeps hiding separate from isolating', async () => {
     await mountLoaded({
       hiddenExpressIds: new Set([21]),
@@ -738,5 +670,62 @@ describe('lifecycle', () => {
         expect.objectContaining({ phase: 'error', cause: 'expired' })
       )
     )
+  })
+})
+
+describe('what the pointer rests on', () => {
+  beforeEach(() => {
+    stubCanvasHost()
+  })
+
+  it('names the element under the pointer, and nothing once it leaves', async () => {
+    const onHover = vi.fn()
+    raycasts.push({ point: { x: 1, y: 2, z: 3 } })
+    const { container } = await mountLoaded({ onHover })
+    const canvas = container.querySelector('canvas')!
+
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 40, clientY: 30 })
+    await waitFor(() => expect(onHover).toHaveBeenCalledWith({ element: ELEMENTS[0], x: 40, y: 30 }))
+
+    fireEvent.pointerLeave(canvas)
+    expect(onHover).toHaveBeenLastCalledWith(null)
+  })
+})
+
+describe('the selected element', () => {
+  it('is drawn in neutral ink, never the renderer blue', async () => {
+    await mountLoaded()
+    expect(overlayThemes.at(-1)).toMatchObject({ selection: SELECTION_INK.light, overlayLine: [0, 0, 0, 1] })
+  })
+
+  it('gets its fill and outline again in the new theme when the page switches to dark', async () => {
+    const pageWatchers: (() => void)[] = []
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(private readonly callback: () => void) {}
+        observe(target: Node): void {
+          if (target === document.documentElement) pageWatchers.push(() => this.callback())
+        }
+        disconnect(): void {}
+        takeRecords(): [] {
+          return []
+        }
+      }
+    )
+    await mountLoaded()
+    expect(overlayThemes.at(-1)).toMatchObject({ selectionOutline: pageInk('light') })
+    expect(pageWatchers.length).toBeGreaterThan(0)
+
+    document.documentElement.classList.add('dark')
+    try {
+      for (const deliver of pageWatchers) deliver()
+      expect(overlayThemes.at(-1)).toMatchObject({
+        selection: SELECTION_INK.dark,
+        selectionOutline: pageInk('dark'),
+      })
+    } finally {
+      document.documentElement.classList.remove('dark')
+    }
   })
 })

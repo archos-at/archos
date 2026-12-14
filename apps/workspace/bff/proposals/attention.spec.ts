@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn(),
   resolveInboxItemsAnchoredOn: vi.fn(),
@@ -113,12 +112,6 @@ describe('onProposalCreated', () => {
     await onProposalCreated({ ...created, summary: '  ' })
 
     expect(emitted().payload).toEqual({ variant: 'move' })
-  })
-
-  it.each(['rename', 'memory', 'project_profile'] as const)('carries what it changes (%s) as the row’s wording', async (variant) => {
-    await onProposalCreated({ ...created, variant })
-
-    expect(emitted().payload).toMatchObject({ variant })
   })
 
   it('never throws into the write that stored the proposal', async () => {

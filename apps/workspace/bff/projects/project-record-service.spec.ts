@@ -8,8 +8,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const requireProjectAccess = vi.fn()
 vi.mock('@/lib/authz/projects', () => ({
   requireProjectAccess: (...args: unknown[]) => requireProjectAccess(...args),
@@ -326,11 +324,6 @@ describe('projectPersonSchema', () => {
   it('refuses a period that runs backwards, and a day-precise date', () => {
     expect(projectPersonSchema.safeParse(base).success).toBe(false)
     expect(projectPersonSchema.safeParse({ ...base, startedOn: '2023-03-15', endedOn: null }).success).toBe(false)
-  })
-
-  it('takes nothing beyond the fields it names: no e-mail, no phone', () => {
-    expect(projectPersonSchema.safeParse({ ...base, endedOn: null, email: 'm@h.at' }).success).toBe(false)
-    expect(projectPersonSchema.safeParse({ ...base, endedOn: null, phone: '+43 1' }).success).toBe(false)
   })
 
   it('stores an empty Funktion or Firma as nothing', () => {

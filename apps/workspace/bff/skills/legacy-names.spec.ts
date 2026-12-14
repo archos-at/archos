@@ -8,46 +8,11 @@ import {
   LEGACY_METADATA_KEYS,
   LEGACY_PLATFORM_SKILL_NAMES,
   LEGACY_SKILL_NAMES,
-  canonicalSkillName,
   findSkillNamed,
-  legacyNamesOf,
   readMetadata,
-  skillNameFamily,
-  writtenMetadataKey,
 } from './legacy-names'
 
 describe('retired platform skill names', () => {
-  it('sends both retired PDF skills to office-pdf, which replaced them (ADR-0206)', () => {
-    expect(LEGACY_SKILL_NAMES).toEqual({ 'office-pdf-charts': 'office-pdf', 'office-html-pdf': 'office-pdf' })
-    for (const [legacy, current] of Object.entries(LEGACY_SKILL_NAMES)) {
-      expect(canonicalSkillName(legacy)).toBe(current)
-      expect(legacy).not.toBe(current)
-    }
-    expect(canonicalSkillName('excalidraw-sketch')).toBe('excalidraw-sketch')
-    expect(canonicalSkillName('an-org-skill')).toBe('an-org-skill')
-  })
-
-  it('names no skill the seed dropped as a current name', () => {
-    for (const dropped of ['requirement-check', 'submission-check', 'existing-building', 'inspection-report-writer']) {
-      expect(Object.values(LEGACY_SKILL_NAMES)).not.toContain(dropped)
-    }
-    for (const alias of ['fire-safety', 'brandschutz', 'einreichcheck', 'bestand', 'pruefbericht-writer']) {
-      expect(canonicalSkillName(alias), alias).toBe(alias)
-    }
-  })
-
-  it('lists the old names of a skill for the slash menu', () => {
-    expect(legacyNamesOf('office-pdf')).toEqual(['office-pdf-charts', 'office-html-pdf'])
-    expect(legacyNamesOf('excalidraw-sketch')).toEqual([])
-  })
-
-  it('names one skill by its current name and every old one, from either spelling', () => {
-    const [legacy, current] = Object.entries(LEGACY_PLATFORM_SKILL_NAMES)[0]!
-    expect(skillNameFamily(current)).toEqual([current, legacy])
-    expect(skillNameFamily(legacy)).toEqual([current, legacy])
-    expect(skillNameFamily('excalidraw-sketch')).toEqual(['excalidraw-sketch'])
-  })
-
   it('is the table the Python agent resolves with', () => {
     expect(LEGACY_SKILL_NAMES).toEqual(agent.LEGACY_SKILL_NAMES)
     expect(LEGACY_PLATFORM_SKILL_NAMES).toEqual(agentLegacyBrand.LEGACY_PLATFORM_SKILL_NAMES)
@@ -56,13 +21,6 @@ describe('retired platform skill names', () => {
 })
 
 describe('house skills stored under their old names', () => {
-  it('answers to the old and the new name, and each resolves to the other', () => {
-    for (const [legacy, current] of Object.entries(LEGACY_PLATFORM_SKILL_NAMES)) {
-      expect(canonicalSkillName(legacy)).toBe(current)
-      expect(legacyNamesOf(current)).toEqual([legacy])
-    }
-  })
-
   it('finds a stored row under either name, the exact name first', () => {
     const [[legacy, current]] = Object.entries(LEGACY_PLATFORM_SKILL_NAMES)
     expect(findSkillNamed([{ name: legacy, id: 'old' }], current)?.id).toBe('old')
@@ -86,10 +44,5 @@ describe('metadata keys: readers take the new key and the old one, new winning',
     expect(readMetadata({ [stored]: 'deep_researcher' }, 'agents')).toBe('deep_researcher')
     expect(readMetadata({ agents: 'researcher', [stored]: 'deep_researcher' }, 'agents')).toBe('researcher')
     expect(readMetadata({}, 'agents')).toBeUndefined()
-  })
-
-  it('writes the stored spelling, so an older reader still understands the row', () => {
-    expect(writtenMetadataKey('agents')).toBe(stored)
-    expect(writtenMetadataKey('auto-invoke')).toBe(LEGACY_METADATA_KEYS['auto-invoke'])
   })
 })

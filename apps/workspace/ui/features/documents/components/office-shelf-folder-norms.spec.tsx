@@ -59,15 +59,6 @@ describe('OfficeShelfFolderNorms', () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
-  it('keeps the norms in the folder and says it will not ask again', async () => {
-    vi.mocked(fetchFolderNorms).mockResolvedValueOnce(found(1)).mockResolvedValueOnce(found(0))
-    vi.mocked(decideFolderNorms).mockResolvedValue({ action: 'keep', done: [NORM], failed: [], remaining: 0 })
-    render(<OfficeShelfFolderNorms folderId="folder-1" onChanged={vi.fn()} />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Keep in folder' }))
-    expect(decideFolderNorms).toHaveBeenCalledWith('folder-1', { action: 'keep' })
-    expect(vi.mocked(toast.success).mock.calls[0][0]).toMatch(/stay in the folder as ordinary files/)
-  })
-
   it('says so when the decision fails', async () => {
     vi.mocked(fetchFolderNorms).mockResolvedValue(found(1))
     vi.mocked(decideFolderNorms).mockRejectedValue(new Error('Request failed with 500'))

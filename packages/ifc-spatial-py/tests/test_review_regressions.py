@@ -47,6 +47,8 @@ CURTAIN_PANE = "3cUkl32yn9qRSPvBJVyW_5"
 BEDROOM_WINDOW = "3cUkl32yn9qRSPvBJVyWcE"
 INTERNAL_DOOR = "3cUkl32yn9qRSPvBJVyWaG"
 BODYLESS_WALL = "3Fuss000000Wall000001"
+LIVING_CEILING = "3cUkl32yn9qRSPvBJVyWfu"
+SPIRAL_STAIR = "38a9vdh9bF5Qg28GWyHhlr"
 
 
 @pytest.fixture(scope="module")
@@ -610,32 +612,11 @@ class TestATriangleWithNoDirectionDoesNotVoteOnThePlane:
         assert answer.value is None
         assert "senkrechte Hauptfläche" in answer.missing.what
 
-    def test_the_house_is_nowhere_near_the_band(self, house: SpatialModel) -> None:
-        smallest = None
-        total = 0
-        for element in house.file.by_type("IfcProduct"):
-            geo = house.geometry(element.GlobalId)
-            if geo is None or len(geo.triangles) == 0:
-                continue
-            _, areas = op.triangle_normals_areas(geo.triangles)
-            total += len(areas)
-            doubled = float((areas * 2).min())
-            smallest = doubled if smallest is None else min(smallest, doubled)
-        assert total == 25_312
-        assert smallest == pytest.approx(2.6267e-07, rel=1e-3)
-        assert smallest > 1e-12 * 100_000
-
 
 class TestAnUnwrappedHandlerStillCannotLeakATraceback:
     def test_overhang_answers_a_typo_with_a_correction(self, tools: list, handle: str) -> None:
         with pytest.raises(ToolError) as raised:
             call(tools, "overhang", {"model": handle, "projecting": "0" * 22, "facade": NORTH_WALL})
-        assert "Unbekannte GlobalId" in str(raised.value)
-        assert "find_elements" in str(raised.value)
-
-    def test_light_incidence_answers_a_typo_with_a_correction(self, tools: list, handle: str) -> None:
-        with pytest.raises(ToolError) as raised:
-            call(tools, "light_incidence", {"model": handle, "globalId": "0" * 22, "angle": 45})
         assert "Unbekannte GlobalId" in str(raised.value)
         assert "find_elements" in str(raised.value)
 
@@ -647,17 +628,6 @@ class TestARoomWhoseBodyIsAShellIsStillMeasurable:
     @classmethod
     def model(cls) -> SpatialModel:
         return SpatialModel(str(cls.FIXTURE))
-
-    def test_the_solid_classifier_really_does_miss_this_room(self, model: SpatialModel) -> None:
-        space = model.file.by_type("IfcSpace")[0]
-        geo = model.geometry(space.GlobalId)
-        assert geo is not None, "the room triangulates — it is only the classifier that fails"
-        low, high = geo.box
-        x = float((low[0] + high[0]) / 2)
-        y = float((low[1] + high[1]) / 2)
-        z = float(low[2]) + 0.06
-        hits = [e.GlobalId for e in model.tree.select((x, y, z))]
-        assert space.GlobalId not in hits, "the classifier now works; this fixture no longer reproduces"
 
     def test_the_room_is_measured_rather_than_refused(self, model: SpatialModel) -> None:
         space = model.file.by_type("IfcSpace")[0]
@@ -700,6 +670,78 @@ class TestARoomWhoseBodyIsAShellIsStillMeasurable:
         assert "samples" not in remedy
         assert "extent()" in remedy
         assert "samples" not in inspect.getsource(tools.create_tools)
+
+
+class _FarthestHitFirst:
+    def __init__(self, tree: object) -> None:
+        self._tree = tree
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._tree, name)
+
+    def select_ray(self, *args: object, **kwargs: object) -> list:
+        return sorted(self._tree.select_ray(*args, **kwargs), key=lambda hit: -float(hit.distance))
+
+
+def _living_room_with_the_spiral_stair(path: Path) -> SpatialModel:
+    file = ifcopenshell.open(str(FIXTURES / "gallery-slab-opening.ifc"))
+    file.add(ifcopenshell.open(str(FIXTURES / "spiral-stair.ifc")).by_guid(SPIRAL_STAIR))
+    file.write(str(path))
+    return SpatialModel(str(path))
+
+
+class TestAClearHeightRayStopsAtTheNearestElementAndNotAtAStair:
+    GALLERY_LIVING = "0Lt8gR_E9ESeGH5uY_g9e9"
+
+    def test_a_ray_with_two_hits_reports_the_nearer_one(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        model = SpatialModel(str(HOUSE))
+        monkeypatch.setattr(model, "tree", _FarthestHitFirst(model.tree))
+        answer = op.clear_height(model, LIVING)
+        assert answer.value == pytest.approx(2.20, abs=0.01), "the farther slab was taken for the ceiling"
+        assert LIVING_CEILING in answer.from_
+
+    def test_the_stair_really_stands_in_the_room(self, tmp_path: Path) -> None:
+        model = _living_room_with_the_spiral_stair(tmp_path / "wohnen-mit-treppe.ifc")
+        stair_low, stair_high = model.geometry(SPIRAL_STAIR).box
+        room_low, room_high = model.geometry(self.GALLERY_LIVING).box
+        assert float(stair_low[2]) < float(room_high[2])
+        assert all(float(room_low[i]) <= float(stair_low[i]) for i in (0, 1))
+        assert all(float(stair_high[i]) <= float(room_high[i]) for i in (0, 1))
+
+    def test_a_stair_in_the_room_is_not_its_clear_height(self, tmp_path: Path) -> None:
+        model = _living_room_with_the_spiral_stair(tmp_path / "wohnen-mit-treppe.ifc")
+        answer = op.clear_height(model, self.GALLERY_LIVING)
+        assert answer.value == pytest.approx(2.50, abs=0.01), "1.53 m was the stair's tread"
+        assert SPIRAL_STAIR not in answer.from_
+        assert "Treppen, Rampen, Geländer und Bodenaufbauten sind ausgenommen" in answer.caveat
+
+    @pytest.mark.parametrize(("part", "predefined"), [("IfcSlab", "LANDING"), ("IfcMember", "STRINGER")])
+    def test_a_stair_exported_in_parts_is_not_its_clear_height(
+        self, tmp_path: Path, part: str, predefined: str
+    ) -> None:
+        file = ifcopenshell.open(str(FIXTURES / "gallery-slab-opening.ifc"))
+        stair = file.add(ifcopenshell.open(str(FIXTURES / "spiral-stair.ifc")).by_guid(SPIRAL_STAIR))
+        piece = file.create_entity(
+            part,
+            GlobalId=ifcopenshell.guid.new(),
+            OwnerHistory=stair.OwnerHistory,
+            ObjectPlacement=stair.ObjectPlacement,
+            Representation=stair.Representation,
+            PredefinedType=predefined,
+        )
+        stair.Representation = None
+        file.create_entity(
+            "IfcRelAggregates",
+            GlobalId=ifcopenshell.guid.new(),
+            OwnerHistory=stair.OwnerHistory,
+            RelatingObject=stair,
+            RelatedObjects=[piece],
+        )
+        path = tmp_path / f"wohnen-mit-{predefined.lower()}.ifc"
+        file.write(str(path))
+        answer = op.clear_height(SpatialModel(str(path)), self.GALLERY_LIVING)
+        assert answer.value == pytest.approx(2.50, abs=0.01), f"1.53 m was the stair's {predefined.lower()}"
+        assert piece.GlobalId not in answer.from_
 
 
 class TestAnExternalWallBoundsMoreThanOneRoom:

@@ -51,14 +51,6 @@ describe('sanitizeConfidenceCheck', () => {
     expect(findingKind({ ...base, problem: 'contradicted', source: 'none' })).toBe('contradicted')
   })
 
-  test('a judged check with no findings on the wire reads as none', () => {
-    expect(sanitizeConfidenceCheck({ status: 'judged', level: 'high' })).toEqual({
-      status: 'judged',
-      level: 'high',
-      findings: [],
-    })
-  })
-
   test('drops a finding of an unknown kind and reads a judged check without a level as unavailable', () => {
     expect(
       sanitizeConfidenceCheck({

@@ -9,7 +9,6 @@ import {
   MAIL_LANE,
   MAIL_LANE_LABEL,
   OFFICE_MAIL_LANE,
-  KIND_TO_SIGNAL,
   CITATION_KEY_QUALIFIERS,
   SHELVES,
   accentForLane,
@@ -37,18 +36,6 @@ describe('asSourceKind', () => {
     expect(asSourceKind('')).toBeUndefined()
     expect(asSourceKind(null)).toBeUndefined()
     expect(asSourceKind(undefined)).toBeUndefined()
-  })
-})
-
-describe('KIND_TO_SIGNAL', () => {
-  test('maps the OIB corpus + RIS (building_law) to the law tint family', () => {
-    expect(KIND_TO_SIGNAL.building_law).toBe('law')
-  })
-
-  test('maps office/project/web to their families', () => {
-    expect(KIND_TO_SIGNAL.office).toBe('office')
-    expect(KIND_TO_SIGNAL.project).toBe('project')
-    expect(KIND_TO_SIGNAL.web).toBe('auto')
   })
 })
 

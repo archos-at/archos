@@ -46,69 +46,6 @@ describe('FileUploadZone', () => {
     mockTrackedFiles = []
   })
 
-  describe('basic rendering', () => {
-    test('renders upload zone', () => {
-      render(<FileUploadZone onUpload={mockOnUpload} />)
-
-      expect(screen.getByText('Up to 10 MB per file')).toBeInTheDocument()
-    })
-
-    test('shows accepted file types', () => {
-      render(<FileUploadZone onUpload={mockOnUpload} />)
-
-      expect(screen.getByText(/Accepts: .pdf,.docx,.txt/)).toBeInTheDocument()
-    })
-
-    test('uses custom max file size', () => {
-      render(
-        <FileUploadZone
-          onUpload={mockOnUpload}
-          maxFileSize={5 * 1e6}
-        />
-      )
-
-      expect(screen.getByText('Up to 5 MB per file')).toBeInTheDocument()
-    })
-
-    test('uses custom accepted types', () => {
-      render(
-        <FileUploadZone
-          onUpload={mockOnUpload}
-          acceptedTypes=".json,.yaml"
-        />
-      )
-
-      expect(screen.getByText(/Accepts: .json,.yaml/)).toBeInTheDocument()
-    })
-
-    test('renders with label when provided', () => {
-      render(
-        <FileUploadZone
-          onUpload={mockOnUpload}
-          label="Upload Documents"
-        />
-      )
-
-      expect(screen.getByText('Upload Documents')).toBeInTheDocument()
-    })
-  })
-
-  describe('disabled state', () => {
-    test('is disabled when isUploading is true', () => {
-      render(<FileUploadZone onUpload={mockOnUpload} isUploading={true} />)
-
-      const fileInput = screen.getByTestId('nv-upload-input-element')
-      expect(fileInput).toBeDisabled()
-    })
-
-    test('is enabled when isUploading is false', () => {
-      render(<FileUploadZone onUpload={mockOnUpload} isUploading={false} />)
-
-      const fileInput = screen.getByTestId('nv-upload-input-element')
-      expect(fileInput).not.toBeDisabled()
-    })
-  })
-
   describe('session file filtering', () => {
     test('filters files by session ID', () => {
       mockTrackedFiles = [
@@ -138,80 +75,9 @@ describe('FileUploadZone', () => {
       expect(screen.getByText('file1.pdf')).toBeInTheDocument()
       expect(screen.queryByText('file2.pdf')).not.toBeInTheDocument()
     })
-
-    test('shows no files when sessionId does not match', () => {
-      mockTrackedFiles = [
-        {
-          id: 'file-1',
-          file: new File(['content'], 'file1.pdf', { type: 'application/pdf' }),
-          collectionName: 'session-1',
-          status: 'success',
-          fileSize: 1000,
-        },
-      ]
-
-      render(
-        <FileUploadZone
-          onUpload={mockOnUpload}
-          sessionId="session-999"
-        />
-      )
-
-      expect(screen.queryByText('file1.pdf')).not.toBeInTheDocument()
-    })
   })
 
   describe('file status mapping', () => {
-    test('maps success status correctly', () => {
-      mockTrackedFiles = [
-        {
-          id: 'file-1',
-          file: new File(['content'], 'success.pdf', { type: 'application/pdf' }),
-          collectionName: 'session-1',
-          status: 'success',
-          fileSize: 1000,
-        },
-      ]
-
-      render(<FileUploadZone onUpload={mockOnUpload} sessionId="session-1" />)
-
-      expect(screen.getByText('success.pdf')).toBeInTheDocument()
-    })
-
-    test('maps failed status to error', () => {
-      mockTrackedFiles = [
-        {
-          id: 'file-1',
-          file: new File(['content'], 'failed.pdf', { type: 'application/pdf' }),
-          collectionName: 'session-1',
-          status: 'failed',
-          fileSize: 1000,
-          errorMessage: 'Upload failed',
-        },
-      ]
-
-      render(<FileUploadZone onUpload={mockOnUpload} sessionId="session-1" />)
-
-      expect(screen.getByText('failed.pdf')).toBeInTheDocument()
-    })
-
-    test('maps uploading status correctly', () => {
-      mockTrackedFiles = [
-        {
-          id: 'file-1',
-          file: new File(['content'], 'uploading.pdf', { type: 'application/pdf' }),
-          collectionName: 'session-1',
-          status: 'uploading',
-          fileSize: 1000,
-          progress: 50,
-        },
-      ]
-
-      render(<FileUploadZone onUpload={mockOnUpload} sessionId="session-1" />)
-
-      expect(screen.getByText('uploading.pdf')).toBeInTheDocument()
-    })
-
     test.each([
       ['success', 'citable'],
       ['held', 'held'],

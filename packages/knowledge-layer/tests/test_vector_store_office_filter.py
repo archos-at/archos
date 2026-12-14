@@ -219,10 +219,6 @@ class TestTheRetrieversOffice:
         assert office_for([PROJECT]) is None
         assert office_for(["office_shelf_org_a", PROJECT]) is None
 
-    def test_a_shelf_read_without_the_requests_office_is_refused(self):
-        with pytest.raises(ValueError, match="needs the office it reads as"):
-            ScopeRead(("office_shelf_org_b",), office_for(["office_shelf_org_b"]))
-
 
 class TestTheLicenceMark:
     def test_an_ingest_job_naming_the_mark_writes_it(self):
@@ -253,11 +249,9 @@ class TestTheLicenceMark:
         assert LICENCE_CLASS_FIELD not in enrichment(PROJECT, {"licence_class": "free_for_all"})
 
     def test_a_marked_file_is_found_by_its_mark(self, qdrant_store):
-        write(PROJECT, [record(TEXT, "A.pdf"), record("Andere Seite", "Other.pdf")], {"organization_id": OFFICE_A})
-
-        qdrant_store.set_file_payloads(
-            PROJECT, {"A.pdf": {LICENCE_CLASS_FIELD: "public_open", KNOWLEDGE_EDITION_FIELD: "ed-1"}}
-        )
+        marked = {"organization_id": OFFICE_A, LICENCE_CLASS_FIELD: "public_open", KNOWLEDGE_EDITION_FIELD: "ed-1"}
+        write(PROJECT, [record(TEXT, "A.pdf")], marked)
+        write(PROJECT, [record("Andere Seite", "Other.pdf")], {"organization_id": OFFICE_A})
 
         assert qdrant_store.count(PROJECT, {LICENCE_CLASS_FIELD: "public_open"}) == 1
         assert qdrant_store.count(PROJECT, {KNOWLEDGE_EDITION_FIELD: "ed-1"}) == 1

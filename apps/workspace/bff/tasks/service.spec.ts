@@ -4,7 +4,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./repository', () => ({
   insertRun: vi.fn(),
   findRunByBackendJobId: vi.fn(),
@@ -373,25 +372,6 @@ describe('recordRunOutcome', () => {
       expect(JSON.stringify(captureServer.mock.calls)).not.toMatch(/Aktenvermerk|Budget exhausted|Bericht|owner@grid/)
     })
 
-    it('reports a null job id for a run with no definition behind it', async () => {
-      vi.mocked(emitInboxItems).mockResolvedValue(1)
-
-      await recordRunOutcome(delegated({ definitionId: null }), { status: 'success' })
-
-      expect(captureServer).toHaveBeenCalledWith(
-        expect.objectContaining({ properties: expect.objectContaining({ job_id: null }) }),
-      )
-    })
-
-    it('sends no duration rather than a wrong one when the run has no start', async () => {
-      vi.mocked(emitInboxItems).mockResolvedValue(1)
-
-      await recordRunOutcome(delegated(), { status: 'success' })
-
-      const [[sent]] = captureServer.mock.calls as unknown as [[{ properties: Record<string, unknown> }]]
-      expect(sent.properties.duration_ms).toBeUndefined()
-    })
-
     it('reports once: a worker’s retried report finds the run already ended', async () => {
       vi.mocked(emitInboxItems).mockResolvedValue(1)
 
@@ -476,16 +456,6 @@ describe('recordRunOutcome', () => {
       expect(vi.mocked(settleRunLedger).mock.calls[0]?.[1]).toEqual({ status: 'success' })
     })
 
-    it('closes the row before it settles the block, so the block is only ever told the ending that won', async () => {
-      const row = storedRow({ status: 'running' })
-      vi.mocked(settleRunLedger).mockImplementation(async () => {
-        expect(row().status).toBe('interrupted')
-        return true
-      })
-      await recordRunOutcome(run, { status: 'interrupted' })
-      expect(settleRunLedger).toHaveBeenCalledWith(expect.objectContaining({ id: 'run-1' }), { status: 'interrupted' }, expect.any(Date))
-    })
-
     it('a worker repeating the report it already delivered reaches the filing and the inbox again', async () => {
       vi.mocked(emitInboxItems).mockResolvedValue(1)
       const row = storedRow({ status: 'succeeded', finishedAt: new Date(0) })
@@ -537,21 +507,6 @@ describe('recordRunOutcome', () => {
       expect(repository.updateRun).not.toHaveBeenCalled()
       expect(recordAuditEvent).not.toHaveBeenCalled()
       expect(emitInboxItems).not.toHaveBeenCalled()
-    })
-
-    it('settles the block even when the row had already ended — a closed run is never left „läuft"', async () => {
-      storedRow({ status: 'failed', error: 'Job timed out', finishedAt: new Date(0) })
-      await recordRunOutcome(run, { status: 'failure', error: 'Job timed out' }, { onlyIfActive: true })
-      expect(settleRunLedger).toHaveBeenCalledWith(run, { status: 'failure', error: 'Job timed out' }, new Date(0))
-    })
-
-    it('the worker’s own report closes by the same compare-and-set, and a repeated one reaches the inbox', async () => {
-      vi.mocked(emitInboxItems).mockResolvedValue(1)
-      storedRow({ status: 'succeeded' })
-      const result = await recordRunOutcome({ ...run, status: 'succeeded' } as TaskRun, { status: 'success' })
-      expect(repository.closeActiveRun).toHaveBeenCalledTimes(1)
-      expect(repository.updateRun).not.toHaveBeenCalled()
-      expect(result).toMatchObject({ notified: true, closed: true })
     })
   })
 })

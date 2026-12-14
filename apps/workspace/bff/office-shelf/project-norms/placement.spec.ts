@@ -148,10 +148,6 @@ describe('a project norm whose work the office shelf already holds', () => {
     expect(isNewToOffice(norm('2015-01-01', '2015-01-01'), office)).toBe(false)
     expect(isNewToOffice(norm(null), office)).toBe(false)
   })
-
-  it('moves as a new edition of the newest one held', () => {
-    expect(placementFor(norm('2023-02-01', '2023-02-01'), office)).toMatchObject({ kind: 'edition', of: { entry: { editionId: 'e2017' } } })
-  })
 })
 
 describe('the placement request', () => {

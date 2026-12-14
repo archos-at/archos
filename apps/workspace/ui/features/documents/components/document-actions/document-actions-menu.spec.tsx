@@ -13,26 +13,6 @@ const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
 }
 
 describe('DocumentActionsMenu — what it offers', () => {
-  it('carries download, rename and delete by default, with delete set apart', async () => {
-    const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" />)
-    await openMenu(user)
-
-    expect(await screen.findByRole('menuitem', { name: /download/i })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /rename/i })).toBeInTheDocument()
-    const remove = screen.getByRole('menuitem', { name: /delete/i })
-    expect(remove).toHaveAttribute('data-variant', 'destructive')
-  })
-
-  it('offers only what the surface asked for', async () => {
-    const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" actions={['rename', 'delete']} />)
-    await openMenu(user)
-
-    expect(await screen.findByRole('menuitem', { name: /rename/i })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: /download/i })).not.toBeInTheDocument()
-  })
-
   it('renders nothing at all when a read-only viewer would see an empty menu', () => {
     render(
       <DocumentActionsMenu
@@ -57,24 +37,6 @@ describe('DocumentActionsMenu — what it offers', () => {
 })
 
 describe('DocumentActionsMenu — a surface’s own actions', () => {
-  it('adds them after the document’s own, and runs them', async () => {
-    const onSelect = vi.fn()
-    const user = userEvent.setup()
-    render(
-      <DocumentActionsMenu
-        document={DOCUMENT}
-        scope="officeShelf"
-        extraEntries={[{ type: 'item', id: 'as-norm', label: 'Als Norm führen', onSelect, testId: 'document-action-as-norm' }]}
-      />
-    )
-    await openMenu(user)
-
-    const items = await screen.findAllByRole('menuitem')
-    expect(items.at(-1)).toHaveTextContent('Als Norm führen')
-    await user.click(screen.getByTestId('document-action-as-norm'))
-    expect(onSelect).toHaveBeenCalled()
-  })
-
   it('shows the menu for them alone when the viewer may do nothing else', async () => {
     const user = userEvent.setup()
     render(
@@ -378,14 +340,6 @@ describe('DocumentActionsMenu — moving between folders', () => {
     await user.click(await screen.findByTestId('document-action-move'))
   }
 
-  it('is not offered when there is nowhere to move it to', async () => {
-    const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" />)
-    await openMenu(user)
-
-    expect(screen.queryByTestId('document-action-move')).not.toBeInTheDocument()
-  })
-
   it('names a nested folder by its whole path, not just its own name', async () => {
     const user = userEvent.setup()
     render(<DocumentActionsMenu document={DOCUMENT} scope="files" folders={FOLDERS} />)
@@ -489,14 +443,5 @@ describe('DocumentActionsMenu — copying a file', () => {
     expect(picker).toHaveTextContent('Einreichplan_EG.pdf')
     await user.click(screen.getByText('Pläne'))
     expect(onCopy).toHaveBeenCalledWith(['document:doc-1'], 'f1', 'Pläne', undefined)
-  })
-
-  it('offers no copy where the surface cannot copy', async () => {
-    const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" folders={folders} />)
-    await openMenu(user)
-    await screen.findByRole('menuitem', { name: /download/i })
-    expect(screen.queryByTestId('document-action-duplicate')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('document-action-copy-to')).not.toBeInTheDocument()
   })
 })

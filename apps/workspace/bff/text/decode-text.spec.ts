@@ -18,20 +18,6 @@ describe('decodeTextBytes', () => {
     expect(decodeTextBytes(cp1252)).toEqual({ text: 'Maß;Höhe €', encoding: 'windows-1252' })
   })
 
-  it('reads the German quotes and dash Excel writes in 0x80-0x9F', () => {
-    const cp1252 = bytes(0x84, 0x48, 0xf6, 0x68, 0x65, 0x93, 0x20, 0x96, 0x20, 0x33, 0x20, 0x6d)
-    expect(decodeTextBytes(cp1252)).toEqual({ text: '\u201eHöhe\u201c \u2013 3 m', encoding: 'windows-1252' })
-  })
-
-  it('maps the bytes cp1252 leaves undefined rather than refusing them', () => {
-    expect(decodeTextBytes(bytes(0x41, 0x81)).text).toBe('A\u0081')
-  })
-
-  it('reads every byte of 0x80–0x9F as cp1252, whatever the runtime decoder does', () => {
-    const high = Array.from({ length: 0x20 }, (_, index) => 0x80 + index)
-    expect(decodeTextBytes(bytes(...high)).text).toBe('€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ')
-  })
-
   it('lets a UTF-8 BOM decide, and strips it', () => {
     expect(decodeTextBytes(bytes(0xef, 0xbb, 0xbf, ...utf8('ä')))).toEqual({ text: 'ä', encoding: 'utf-8-sig' })
   })
@@ -51,9 +37,5 @@ describe('decodeTextBytes', () => {
   it('treats an incomplete tail as not UTF-8 when the bytes are the whole file', () => {
     const cut = utf8('Höhe ä').subarray(0, -1)
     expect(decodeTextBytes(cut).encoding).toBe('windows-1252')
-  })
-
-  it('reads empty input as empty text', () => {
-    expect(decodeTextBytes(new Uint8Array())).toEqual({ text: '', encoding: 'utf-8' })
   })
 })

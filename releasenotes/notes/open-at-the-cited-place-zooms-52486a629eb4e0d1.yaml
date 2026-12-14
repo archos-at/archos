@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    „An dieser Stelle öffnen“ on a source zooms the plan to the cited place and
+    marks that place, instead of a faint grey line on the whole sheet.

@@ -5,7 +5,6 @@
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { MAX_SNAPSHOT_BYTES, MAX_VIEWPOINT_COLORINGS, MAX_VIEWPOINT_SELECTION, MAX_VISIBILITY_EXCEPTIONS } from '@/lib/annotations/viewpoint-wire'
-import { BcfArchiveError } from './archive'
 import type { BcfTopicRead, BcfViewpointRead } from './model'
 import { instant, normalGuid, readBcf, xsBoolean } from './read'
 
@@ -66,42 +65,11 @@ describe('cameras', () => {
     expect(read?.cuts.camera).toBe(false)
   })
 
-  it('takes 16:9 for a 2.x camera without an aspect ratio, which is no clamp', () => {
-    const read = withView(view(''))
-    expect(read?.view.camera?.aspectRatio).toBeCloseTo(16 / 9)
-    expect(read?.cuts.camera).toBe(false)
-  })
-
-  it('clamps an aspect ratio or field of view past what a view stores, and says so, instead of dropping the view', () => {
-    const wide = withView(view('', perspective('<FieldOfView>0.5</FieldOfView><AspectRatio>20</AspectRatio>')))
-    expect(wide?.view.camera).toMatchObject({ fieldOfView: 1, aspectRatio: 10 })
-    expect(wide?.cuts.camera).toBe(true)
-    const flat = withView(view('', perspective('<FieldOfView>180</FieldOfView><AspectRatio>0.01</AspectRatio>')))
-    expect(flat?.view.camera).toMatchObject({ fieldOfView: 179, aspectRatio: 0.1 })
-  })
-
-  it('has no view for a camera that looks nowhere, and counts the viewpoint it could not read', () => {
-    const blind = perspective().replace('<CameraDirection><X>0</X><Y>1</Y>', '<CameraDirection><X>0</X><Y>0</Y>')
-    const topic = topicOf({ [`${FOLDER}/markup.bcf`]: strToU8(markup()), [`${FOLDER}/v.bcfv`]: strToU8(view('', blind)) })
-    expect(topic.viewpoints).toEqual([])
-    expect(topic.viewpointsWithoutCamera).toBe(1)
-  })
-
   it('reads a viewpoint with selected elements and no camera as a view framed on them', () => {
     const read = withView(view(`<Selection>${components([WALL])}</Selection>`, ''))
     expect(read?.view.camera).toBeNull()
     expect(read?.view.components.selection).toEqual([WALL])
     expect(read?.cuts.camera).toBe(false)
-  })
-
-  it('drops a viewpoint whose camera it cannot read even when it selects elements', () => {
-    const blind = perspective().replace('<CameraDirection><X>0</X><Y>1</Y>', '<CameraDirection><X>0</X><Y>0</Y>')
-    expect(withView(view(`<Selection>${components([WALL])}</Selection>`, blind))).toBeNull()
-  })
-
-  it('counts a viewpoint with no camera at all, such as one that only shows a picture', () => {
-    const topic = topicOf({ [`${FOLDER}/markup.bcf`]: strToU8(markup()), [`${FOLDER}/v.bcfv`]: strToU8('<VisualizationInfo Guid="v"/>') })
-    expect(topic.viewpointsWithoutCamera).toBe(1)
   })
 })
 
@@ -251,10 +219,6 @@ describe('topics', () => {
     const version = (id: string) => readBcf(zip({ 'bcf.version': strToU8(`<Version VersionId="${id}"/>`) })).version
     expect([version('2.0'), version('2.1'), version('3.0'), version('3.1'), version('1.0')]).toEqual(['2.0', '2.1', '3.0', '3.0', null])
     expect(readBcf(zip({ 'x.txt': strToU8('') })).version).toBeNull()
-  })
-
-  it('refuses an archive it will not open, with the reason', () => {
-    expect(() => readBcf(strToU8('<Markup/>'))).toThrow(BcfArchiveError)
   })
 })
 

@@ -42,13 +42,6 @@ describe('SheetContent focus on open', () => {
     expect(screen.getByRole('dialog')).toHaveFocus()
   })
 
-  it('lands on the first control with a mouse or a keyboard', () => {
-    pointer(false)
-    renderSheet()
-
-    expect(screen.getByRole('button', { name: 'Wohnbau Seestadt' })).toHaveFocus()
-  })
-
   it('leaves the focus to a caller that directs it', () => {
     pointer(true)
     renderSheet((event) => {

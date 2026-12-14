@@ -183,15 +183,6 @@ describe('gateway WS-upgrade scope memoisation', () => {
     expect(scopeHits).toBe(2)
   })
 
-  it('pays per upgrade when the memo is disabled', async () => {
-    const port = await startGateway({ WS_SCOPE_CACHE_TTL_MS: '0' })
-    scopeHits = 0
-
-    for (let i = 0; i < 5; i += 1) await upgrade(port, 'session=alpha')
-
-    expect(scopeHits).toBe(5)
-  })
-
   it('coalesces concurrent upgrades for one session (single-flight)', async () => {
     const port = await startGateway()
     slowScope = true

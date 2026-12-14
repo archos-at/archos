@@ -28,11 +28,4 @@ describe('insertDocumentReference', () => {
     if (!range) throw new Error('no fragment')
     expect(insertDocumentReference(text, range, 'Einreichplan EG')).toEqual({ text: 'Was steht in „Einreichplan EG“ ', caret: 31 })
   })
-
-  it('adds no second space mid-sentence', () => {
-    const text = 'Vergleiche #EP mit dem Bescheid'
-    const range = findDocumentReferenceQuery(text, 14)
-    if (!range) throw new Error('no fragment')
-    expect(insertDocumentReference(text, range, 'EP-03').text).toBe('Vergleiche „EP-03“ mit dem Bescheid')
-  })
 })

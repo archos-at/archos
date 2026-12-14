@@ -394,12 +394,6 @@ class TestLangfuseSeesEveryDecision:
         [(_, _, body_out)] = spans
         assert body_out["detail"] == "http_400: Image too small for this model"
 
-    async def test_a_decision_that_did_not_run_says_why(self, spans):
-        await decide("s", QUESTIONS, slot="turn", transport=_transport(lambda request: httpx.Response(500)))
-
-        [(slot, _, body_out)] = spans
-        assert slot == "turn" and body_out == {"decided": 0, "skipped": "error", "detail": "http_500"}
-
 
 class TestADeadline:
     async def test_a_call_still_running_at_the_deadline_is_cut_and_its_state_left_undecided(self, records):

@@ -38,6 +38,15 @@ const round = [
   inRound('guest_andreas', 'Andreas Lang', 'follows', 'Client', true),
 ]
 
+describe('the mention picker of a review without the office directory (no collaboration)', () => {
+  it('offers only the round’s office people, as holders, and nobody outside it', () => {
+    const mentions = reviewMentions({ agent: null, directory: null, round, namesAssignee: true }, words)
+    expect(mentions.candidates.map((candidate) => [candidate.targetId, candidate.isParticipant])).toEqual([['user_anna', true]])
+    expect(mentions.secondaryOf(mentions.candidates[0]!)).toBe('drafts · becomes assignee')
+    expect(mentions.external).toBe(false)
+  })
+})
+
 describe('the mention picker of a review (v2)', () => {
   const mentions = reviewMentions(
     { agent, directory: [person('user_miriam', 'Miriam Hofer'), person('user_anna', 'Anna Berger')], round, namesAssignee: true },

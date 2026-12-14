@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from agent.cards.card_examples import CARD_EXAMPLES
-from agent.cards.model_cards import REFUSED_NOT_AN_OBJECT
 from agent.cards.model_cards import REFUSED_RETIRED_TYPE
 from agent.cards.model_cards import REFUSED_SHAPE
 from agent.cards.model_cards import REFUSED_SYSTEM_TYPE
@@ -38,11 +37,6 @@ class TestTheOneValidator:
         assert validated is None
         assert refusal is not None and refusal.kind == REFUSED_RETIRED_TYPE
         assert "the answer's first sentence" in refusal.message
-
-    def test_a_non_object_is_refused_by_kind(self):
-        validated, refusal = validate_model_card("calculation")
-        assert validated is None
-        assert refusal is not None and refusal.kind == REFUSED_NOT_AN_OBJECT
 
 
 class TestTheRenderedShapeIsTheValidatedShape:

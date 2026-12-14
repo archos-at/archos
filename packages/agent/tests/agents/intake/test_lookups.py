@@ -26,10 +26,6 @@ def test_every_native_lookup_is_the_tool_the_catalog_names(operations):
         assert operations[operation]["agent"] == f"native:{tool}"
 
 
-def test_the_tools_are_the_map_one_to_one():
-    assert [tool.name for tool in lookups.make_intake_lookup_tools()] == list(lookups.INTAKE_LOOKUPS)
-
-
 async def test_a_lookup_runs_its_operation_as_the_run_s_person(monkeypatch):
     calls: list[tuple[str, dict[str, object]]] = []
 

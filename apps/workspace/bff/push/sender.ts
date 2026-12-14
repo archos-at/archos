@@ -1,6 +1,6 @@
 import 'server-only'
 import { parse as legacyParse } from 'node:url'
-import webpush, { type PushSubscription } from 'web-push'
+import { sendNotification, type PushSubscription } from 'web-push'
 import type { PushUrgency } from '@/lib/inbox/push-categories'
 import type { WebPushConfig } from './config'
 import { isPushServiceEndpoint } from './endpoint'
@@ -27,6 +27,10 @@ export interface PushSender {
   send(target: PushTarget, payload: string, options: PushSendOptions): Promise<PushSendOutcome>
 }
 
+export interface PushLibrary {
+  sendNotification: typeof sendNotification
+}
+
 const SEND_TIMEOUT_MS = 10_000
 
 export function outcomeForStatus(status: number): PushSendOutcome {
@@ -47,7 +51,7 @@ export function isSendableEndpoint(endpoint: string): boolean {
   return legacyParse(endpoint).hostname === new URL(endpoint).hostname
 }
 
-export function createWebPushSender(config: WebPushConfig, lib: typeof webpush = webpush): PushSender {
+export function createWebPushSender(config: WebPushConfig, lib: PushLibrary = { sendNotification }): PushSender {
   const vapidDetails = { subject: config.subject, publicKey: config.publicKey, privateKey: config.privateKey }
   return {
     async send(target, payload, options) {

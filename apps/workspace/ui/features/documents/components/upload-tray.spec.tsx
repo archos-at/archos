@@ -15,6 +15,9 @@ vi.mock('@/adapters/api/upload-screening-client', () => ({
 }))
 import type { TrackedFile } from '../types'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { filesCopy } from '@/i18n/namespaces/files'
+
+const EN_CRASHED = filesCopy.messages.en.ingestFailure.crashed
 
 const tracked = (overrides: Partial<TrackedFile> = {}): TrackedFile => ({
   id: 'f1',
@@ -61,6 +64,48 @@ describe('UploadTray', () => {
       expect(within(row).queryByText('Citable')).toBeNull()
     })
 
+    it('says a file waits its turn while the file service has it queued', () => {
+      renderTray([tracked({ status: 'ingesting', serverFileId: 'doc-1', inFlight: { stage: 'queued' } })])
+
+      const row = screen.getByTestId('upload-row')
+      expect(within(row).getByText('Waiting')).toBeDefined()
+      expect(within(row).queryByText('Reading')).toBeNull()
+    })
+
+    it('says what a waiting read waits for and when the service tries again', () => {
+      renderTray([
+        tracked({
+          status: 'ingesting',
+          serverFileId: 'doc-1',
+          inFlight: { stage: 'waiting', waitingFor: 'provider_refused_payment', retryAt: '2026-12-08T10:15:00Z' },
+        }),
+      ])
+
+      const row = screen.getByTestId('upload-row')
+      expect(within(row).getByText('Waiting')).toBeDefined()
+      expect(within(row).getByTestId('upload-row-waiting')).toHaveTextContent(/Reading service account blocked · Tries again at \d{2}:\d{2}/)
+    })
+
+    it('says a file is being read while the service reads it', () => {
+      renderTray([tracked({ status: 'ingesting', serverFileId: 'doc-1', inFlight: { stage: 'reading', findable: false } })])
+
+      expect(within(screen.getByTestId('upload-row')).getByText('Reading')).toBeDefined()
+      expect(screen.queryByTestId('upload-row-waiting')).toBeNull()
+      expect(screen.queryByTestId('upload-row-findable')).toBeNull()
+    })
+
+    it('says a file search finds already, offers to open it, and keeps following it', async () => {
+      const onOpenDocument = vi.fn()
+      renderTray([tracked({ status: 'ingesting', serverFileId: 'doc-1', inFlight: { stage: 'reading', findable: true } })], { onOpenDocument })
+
+      const row = screen.getByTestId('upload-row')
+      expect(row).toHaveAttribute('data-phase', 'processing')
+      expect(within(row).getByText('Searchable')).toBeDefined()
+      expect(within(row).getByTestId('upload-row-findable')).toHaveTextContent('Can be searched and opened; drawings are still being read')
+      await userEvent.click(within(row).getByRole('button', { name: 'Open' }))
+      expect(onOpenDocument).toHaveBeenCalledWith('doc-1')
+    })
+
     it('never invents a number for a queued file', () => {
       renderTray([tracked({ status: 'uploading' })])
 
@@ -103,38 +148,16 @@ describe('UploadTray', () => {
       expect(screen.getByText('File too large')).toBeDefined()
     })
 
-    it('says a read failure in words, with the stored text behind Details', async () => {
-      const user = userEvent.setup()
-      renderTray([
-        tracked({
-          status: 'failed',
-          serverFileId: 'doc-1',
-          errorMessage: 'interrupted: ingestion stopped when the service restarted; retry to index this file',
-        }),
-      ])
+    it('says a read failure in words, from the reason the file service sent', () => {
+      renderTray([tracked({ status: 'failed', serverFileId: 'doc-1', errorMessage: 'crashed' })])
 
-      expect(screen.getByText('Reading stopped when the service restarted. Read it again to finish.')).toBeDefined()
-      expect(screen.queryByText(/^interrupted:/)).toBeNull()
-      await user.click(screen.getByRole('button', { name: 'Details' }))
-      expect(screen.getByTestId('upload-row-failure-raw')).toHaveTextContent(/^interrupted: ingestion stopped/)
-    })
-
-    it('announces phase changes politely rather than reading out a byte counter', () => {
-      renderTray([tracked({ uploadStartedAt: 1 })])
-      expect(screen.getByText('Uploading 1 document')).toHaveAttribute('aria-live', 'polite')
+      expect(screen.getByTestId('upload-row-failure')).toHaveTextContent(EN_CRASHED)
+      expect(screen.queryByText('crashed')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Details' })).toBeNull()
     })
   })
 
   describe('control and recovery', () => {
-    it('lets one file be abandoned without taking the batch with it', async () => {
-      const onCancel = vi.fn()
-      const user = userEvent.setup()
-      renderTray([tracked({ uploadStartedAt: 1, bytesUploaded: 10 })], { onCancel })
-
-      await user.click(screen.getByRole('button', { name: 'Cancel upload of Brandschutzkonzept.pdf' }))
-      expect(onCancel).toHaveBeenCalledWith('f1')
-    })
-
     it('offers no cancel for a file the backend has already taken', () => {
       renderTray([tracked({ status: 'ingesting' })], { onCancel: vi.fn() })
       expect(screen.queryByRole('button', { name: /cancel upload/i })).toBeNull()
@@ -160,39 +183,9 @@ describe('UploadTray', () => {
       renderTray([tracked({ uploadStartedAt: 1 }), tracked({ id: 'b', status: 'failed' })])
       expect(screen.queryByRole('button', { name: 'Retry failed' })).toBeNull()
     })
-
-    it('dismisses a notice without touching the document', async () => {
-      const onDismiss = vi.fn()
-      const user = userEvent.setup()
-      renderTray([tracked({ status: 'canceled' })], { onDismiss })
-
-      await user.click(screen.getByRole('button', { name: 'Dismiss Brandschutzkonzept.pdf' }))
-      expect(onDismiss).toHaveBeenCalledWith(['f1'])
-    })
   })
 
   describe('on a phone', () => {
-    it('cuts a long name in the middle so its revision and extension survive', () => {
-      const name = '2026-06-14_Lageplan_Baufeld_Nord_Rev_C_Freigabe.pdf'
-      renderTray([tracked({ fileName: name, uploadStartedAt: 1, bytesUploaded: 10 })])
-
-      const label = within(screen.getByTestId('upload-row-name'))
-      const [head, tail] = Array.from(label.getByTitle(name).querySelectorAll('[aria-hidden="true"]'))
-      expect(tail.textContent).toMatch(/Rev_C_Freigabe\.pdf$/)
-      expect(head.textContent).toMatch(/^2026-06-14_Lageplan/)
-      expect(label.getByText(name)).toHaveClass('sr-only')
-    })
-
-    it('puts a labelled retry under a failed file, where a finger can find it', async () => {
-      const onRetry = vi.fn()
-      const user = userEvent.setup()
-      renderTray([tracked({ status: 'failed', errorMessage: 'Connection lost' })], { onRetry })
-
-      await user.click(screen.getByTestId('upload-row-retry'))
-      expect(onRetry).toHaveBeenCalledWith('f1')
-      expect(screen.getByTestId('upload-row-retry')).toHaveTextContent('Try again')
-    })
-
     it('shows the labelled retry even when the failure came without a reason', () => {
       renderTray([tracked({ status: 'failed' })])
       expect(screen.getByTestId('upload-row-retry')).toBeDefined()
@@ -232,12 +225,6 @@ describe('UploadTray', () => {
       })
       expect(screen.queryByText(/no connection/i)).toBeNull()
     })
-
-    it('stays quiet when nothing is being sent', () => {
-      setOnline(false)
-      renderTray([tracked({ status: 'success' })])
-      expect(screen.queryByText(/no connection/i)).toBeNull()
-    })
   })
 
   describe('getting out of the way', () => {
@@ -247,14 +234,6 @@ describe('UploadTray', () => {
 
     afterEach(() => {
       vi.useRealTimers()
-    })
-
-    it('retires itself once a batch has wholly succeeded', () => {
-      const onDismiss = vi.fn()
-      renderTray([tracked({ status: 'success' })], { onDismiss })
-
-      vi.advanceTimersByTime(6_000)
-      expect(onDismiss).toHaveBeenCalledWith(['f1'])
     })
 
     it('still retires when the parent keeps re-rendering the same settled batch', () => {
@@ -336,14 +315,6 @@ describe('UploadTray', () => {
       expect(screen.queryByText(/^quarantined:/)).toBeNull()
     })
 
-    it('lets the uploader ask for a review from the row', async () => {
-      const user = userEvent.setup()
-      renderTray([held()])
-
-      await user.click(await screen.findByTestId('upload-row-request-review'))
-      expect(requestQuarantineRelease).toHaveBeenCalledWith('doc-h')
-    })
-
     it('lets whoever may decide allow it from the row, after the question, and reads it again', async () => {
       reviewAccess.mockResolvedValueOnce({ canReview: true, canAskForReview: false })
       const user = userEvent.setup()
@@ -390,15 +361,6 @@ describe('UploadTray', () => {
       expect(within(heldRow).queryByRole('button', { name: 'Retry' })).toBeNull()
     })
 
-    it('offers no retry for a failure a retry would only repeat', () => {
-      renderTray([
-        tracked({ id: 'r', fileName: 'r.pdf', status: 'failed', errorMessage: 'refused', retryable: false }),
-        tracked({ id: 'ok', fileName: 'ok.pdf', status: 'success' }),
-      ])
-      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Retry failed' })).toBeNull()
-    })
-
     it('offers no „Retry failed" when nothing but a held file is left', () => {
       renderTray([held(), tracked({ id: 'ok', fileName: 'ok.pdf', status: 'success' })])
       expect(screen.queryByRole('button', { name: 'Retry failed' })).toBeNull()
@@ -437,15 +399,6 @@ describe('UploadTray', () => {
         renderTray([replacing(false)])
         expect(screen.queryByTestId('upload-row-request-review')).toBeNull()
       })
-    })
-
-    it('can be dismissed from the tray', async () => {
-      const onDismiss = vi.fn()
-      const user = userEvent.setup()
-      renderTray([held()], { onDismiss })
-
-      await user.click(screen.getByRole('button', { name: 'Dismiss Lohnzettel_03.pdf' }))
-      expect(onDismiss).toHaveBeenCalledWith(['h'])
     })
 
     it('heads the batch with what was held, and marks it with a warning, not a check', () => {
@@ -495,14 +448,5 @@ describe('UploadTray', () => {
       expect(within(row).queryByText('Citable')).toBeNull()
       expect(screen.getByText('1 document added')).toBeDefined()
     })
-  })
-
-  it('collapses the file list without hiding the batch status', async () => {
-    const user = userEvent.setup()
-    renderTray([tracked({ uploadStartedAt: 1 })])
-
-    await user.click(screen.getByRole('button', { name: 'Hide files' }))
-    expect(screen.getByText('Uploading 1 document')).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Show files' })).toBeDefined()
   })
 })

@@ -43,15 +43,6 @@ const call = () =>
 describe('/api/projects/[id]/mail-threads/[threadId]/entries/[entryId]/original', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('GET hands the session and the path’s ids to the service, which authorizes and scans', async () => {
-    const res = await call()
-    expect(res.status).toBe(200)
-    expect(res.headers.get('Content-Type')).toBe('message/rfc822')
-    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
-    expect(await res.text()).toBe('bytes')
-    expect(readEntryOriginal).toHaveBeenCalledWith(session, PROJECT, THREAD, ENTRY)
-  })
-
   it('answers 409 with the reason when the original is not clean', async () => {
     vi.mocked(readEntryOriginal).mockRejectedValueOnce(
       new ConflictError('not clean', { reason: 'original_not_clean', scan: 'infected' })

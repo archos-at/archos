@@ -37,6 +37,7 @@ import { useCitationDownload } from './use-citation-download'
 import { useCitationStyles } from '../../hooks/use-citation-styles'
 import { LocusRail } from './locus-rail'
 import { CitedPassageBox } from './cited-passage-box'
+import { EVIDENCE_INK } from '@/shared/cards/look'
 
 export const CitationDocumentDialog: FC<{
   target: DocumentTarget
@@ -93,11 +94,12 @@ export const CitationDocumentDialog: FC<{
         documentName: beside.filename,
         page: page ?? null,
         passage,
-        box: regions?.[0]?.box ?? null,
+        regions,
       })
     )
     if (result.outcome === 'shown') closeDialog(false)
-    else toast.error(t(result.outcome === 'refused' ? `viewerActions.refused.${result.reason}` : 'viewerActions.status.failed'))
+    else if (result.outcome !== 'superseded')
+      toast.error(t(result.outcome === 'refused' ? `viewerActions.refused.${result.reason}` : 'viewerActions.status.failed'))
   }
   const similarRail = similar.request && (
     <SimilarPassagesPanel
@@ -125,7 +127,7 @@ export const CitationDocumentDialog: FC<{
       isImage={isImageTarget(target)}
       highlight={passage}
       regions={openedView ? undefined : regions}
-      highlightColor={`var(--source-${headerSignal})`}
+      highlightColor={!openedView && regions?.length ? EVIDENCE_INK : `var(--source-${headerSignal})`}
       quoteFormat={
         citation && !openedView
           ? ({ text, page: quotedPage }) =>
@@ -229,7 +231,9 @@ export const CitationDocumentDialog: FC<{
       }
       {...openedView}
     >
-      {!openedView && passage && !passageInRail && <CitedPassageBox snippet={passage} signal={headerSignal} />}
+      {!openedView && passage && !passageInRail && (
+        <CitedPassageBox snippet={passage} signal={headerSignal} reading={activeLocus?.snippet ? activeLocus.reading : undefined} />
+      )}
     </PdfViewerDialog>
   )
 }

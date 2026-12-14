@@ -73,6 +73,14 @@ tasks:
     cmds:
       - '{{.RELNOTES}} publish --no-translate'
 
+  release:artifacts:present:
+    desc: Build the release-note artifacts only when a checkout lacks them (verify:fast runs it; the UI's types and specs read them)
+    status:
+      - test -f apps/workspace/bff/release-notes/release-notes.generated.json
+      - test -f apps/website/src/data/changelog.json
+    cmds:
+      - task: release:artifacts
+
   release:changelog:
     desc: Regenerate the public changelog (website) and the customer list (app) from the notes
     cmds:
@@ -86,7 +94,7 @@ tasks:
   baselines:tighten:
     desc: Lower every shrink-only ratchet baseline to the tree, so a gain cannot be spent again
     cmds:
-      - for: [check_file_size, check_nesting, check_comments, check_brand_names, check_brand_prose, check_country_in_code]
+      - for: [check_file_size, check_nesting, check_comments, check_brand_names, check_brand_prose, check_country_in_code, check_domain_language]
         cmd: '{{.VENV_BIN}}/python{{.EXE}} scripts/{{.ITEM}}.py --update'
 
   lint:repo:
@@ -94,6 +102,11 @@ tasks:
     cmds:
       - '{{.VENV_BIN}}/prek{{.EXE}} run --all-files'
       - task: agents:audit
+
+  legacy:soon:
+    desc: 'Fail when a legacy marker expires within 7 days, the warning CI gives on every PR and daily on develop: task legacy:soon [-- --today YYYY-MM-DD]'
+    cmds:
+      - python3 scripts/check_legacy_expiry.py --within 7 {{.CLI_ARGS}}
 
   local:up:
     desc: 'Start the whole app locally (Postgres, Redis, fake WorkOS, backend api + chat, UI) and migrate; open http://localhost:3000 with `task local:session`'
@@ -124,6 +137,11 @@ tasks:
     desc: 'Browser check of a running local stack: anna adds a memory note, bert sees none (Playwright)'
     cmds:
       - bash scripts/local-stack/local-stack.sh smoke
+
+  local:smoke:ask:
+    desc: 'The chat path of a running local stack: anna asks in a new project through /api/agent-asks (agent-ask-create) and it must complete with an answer within SMOKE_ASK_SECONDS (60)'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh smoke-ask
 
   local:explore:
     desc: 'Bombadil explores a running local stack as anna from a path (`-- /app/projects`), checking scripts/local-stack/bombadil/spec.ts; EXPLORE_MINUTES (5) bounds it, the trace lands in the stack directory'

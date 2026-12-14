@@ -173,12 +173,6 @@ async function legacyRpc(method: string, params: object = {}) {
 }
 
 describe('the proposal card resource', () => {
-  it('is listed with the MCP Apps mime type and its CSP, for an outside agent', async () => {
-    const listed = ((await rpc(outside, 'search', 'resources/list')).result?.resources ?? []) as { uri: string; mimeType: string; _meta?: unknown }[]
-    const card = listed.find((resource) => resource.uri === PROPOSAL_CARD_URI)
-    expect(card).toMatchObject({ mimeType: 'text/html;profile=mcp-app', _meta: { ui: VIEW_UI_META } })
-  })
-
   it('is read as the built document, with the mime type and an empty CSP on the content', async () => {
     const read = (await rpc(outside, 'tools', 'resources/read', { uri: PROPOSAL_CARD_URI })).result as {
       contents: { uri: string; mimeType: string; text: string; _meta: { ui: typeof VIEW_UI_META } }[]
@@ -208,22 +202,6 @@ describe('the proposal card resource', () => {
 })
 
 describe('the tool that draws it', () => {
-  it.each(['search', 'tools'] as const)('is proposal-get, linked to the card in %s mode', async (mode) => {
-    const get = (await tools(outside, mode)).find((tool) => tool.name === 'proposal-get')
-    expect(get, 'proposal-get is listed').toBeDefined()
-    expect(getToolUiResourceUri(get as Listed)).toBe(PROPOSAL_CARD_URI)
-    expect(get?._meta?.['ui/resourceUri']).toBe(PROPOSAL_CARD_URI)
-    expect(get?.description).toContain('MCP Apps')
-  })
-
-  it('carries the route’s own answer as the structured content the card parses', async () => {
-    const result = await callTool(outside, 'search', 'proposal-get', { params: { id: PROPOSAL_ID } })
-    expect(result.isError).toBeFalsy()
-    expect(proposalResponseSchema.safeParse(result.structuredContent).success).toBe(true)
-    expect(result.content[0]?.text).toContain(PROPOSAL_ID)
-    expect(vi.mocked(callOperation).mock.calls[0]?.[0].name).toBe('proposal-get')
-  })
-
   it('is no view for the in-product agent: its proposal-get links to nothing', async () => {
     const get = (await tools(inProduct, 'tools')).find((tool) => tool.name === 'proposal-get')
     expect(get && getToolUiResourceUri(get)).toBeUndefined()
@@ -268,19 +246,6 @@ describe('the card’s buttons, app-only tools', () => {
     expect(vi.mocked(recordOperationCalled).mock.calls[0]?.[0]).toMatchObject({ decisionSource: 'app' })
   })
 
-  it('apply passes the one choice the card offers, a note kept in the project', async () => {
-    await callTool(outside, 'tools', 'proposal-card-apply', { id: PROPOSAL_ID, memoryScope: 'project' })
-    expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toEqual({ params: { id: PROPOSAL_ID }, body: { memoryScope: 'project' } })
-  })
-
-  it('dismiss runs proposal-dismiss, with no body', async () => {
-    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { proposal: proposal('dismissed') } })
-    await callTool(outside, 'tools', 'proposal-card-dismiss', { id: PROPOSAL_ID })
-    const [op, input] = vi.mocked(callOperation).mock.calls[0] ?? []
-    expect(op?.name).toBe('proposal-dismiss')
-    expect(input).toEqual({ params: { id: PROPOSAL_ID } })
-  })
-
   it('answer a refusal of the route with its status: 403 for a person without the right, 409 once decided', async () => {
     vi.mocked(callOperation).mockResolvedValueOnce({ status: 403, ok: false, body: { error: 'Forbidden', code: 'FORBIDDEN' } })
     const forbidden = await callTool(outside, 'search', 'proposal-card-apply', { id: PROPOSAL_ID })
@@ -288,12 +253,6 @@ describe('the card’s buttons, app-only tools', () => {
     vi.mocked(callOperation).mockResolvedValueOnce({ status: 409, ok: false, body: { error: 'Already decided', code: 'CONFLICT' } })
     const decided = await callTool(outside, 'search', 'proposal-card-dismiss', { id: PROPOSAL_ID })
     expect(decided).toMatchObject({ isError: true, structuredContent: { status: 409, code: 'CONFLICT' } })
-  })
-
-  it('refuse an input that is not one proposal id, before any route runs', async () => {
-    const result = await callTool(outside, 'search', 'proposal-card-apply', { id: 'not-a-uuid' })
-    expect(result.isError).toBe(true)
-    expect(callOperation).not.toHaveBeenCalled()
   })
 })
 

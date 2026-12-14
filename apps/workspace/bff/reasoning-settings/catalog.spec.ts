@@ -12,10 +12,6 @@ import {
 } from './catalog'
 
 describe('reasoning effort catalog', () => {
-  it("exposes OpenRouter's unified levels, cheapest first", () => {
-    expect(REASONING_EFFORTS).toEqual(['none', 'minimal', 'low', 'medium', 'high', 'xhigh'])
-  })
-
   it('has a translated label for every level in both dictionaries', async () => {
     const [de, en] = await Promise.all([
       import('@/i18n/dictionaries/de/platform'),
@@ -51,11 +47,6 @@ describe('reasoning effort catalog', () => {
 })
 
 describe('chat effort dial', () => {
-  it('offers every unified level but none, cheapest first', async () => {
-    const { CHAT_EFFORTS } = await import('./catalog')
-    expect(CHAT_EFFORTS).toEqual(REASONING_EFFORTS.filter((effort) => effort !== 'none'))
-  })
-
   it('reads the organization default and falls back on a stale value', async () => {
     const { chatEffortFromSettings } = await import('./catalog')
     expect(chatEffortFromSettings({ chatReasoningEffort: 'high' })).toBe('high')

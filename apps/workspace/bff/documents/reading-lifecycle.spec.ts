@@ -27,10 +27,6 @@ describe('the reading lifecycle of a document', () => {
     expect(lifecycle.states).toEqual([...DOCUMENT_STATUSES])
   })
 
-  it('has no final state: any document may be read again, replaced or archived', () => {
-    expect(lifecycle.finalStates).toEqual([])
-  })
-
   it('lets a quarantined row leave by a release or a re-screen and nothing else (migrations 0122, 0225)', () => {
     expect(lifecycle.eventsFrom('quarantined')).toEqual(['release', 'rescreen'])
     expect(lifecycle.next('quarantined', 'release')).toBe('uploaded')

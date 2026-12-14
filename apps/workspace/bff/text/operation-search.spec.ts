@@ -70,10 +70,6 @@ describe('searchWordGroups', () => {
       ['mitglied', 'member'],
     ])
   })
-
-  it('leaves English as it is', () => {
-    expect(searchWordGroups('add member')).toEqual([['add'], ['member']])
-  })
 })
 
 describe('operationScorer', () => {

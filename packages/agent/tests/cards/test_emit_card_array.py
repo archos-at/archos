@@ -44,14 +44,6 @@ class TestAnArrayRegistersEveryCard:
         assert "[[card:3]]" in message
         assert "[[card:1]]" not in message
 
-    async def test_an_array_of_one_is_an_array(self):
-        registry = CardRegistry()
-
-        message = await _emit(registry, [PICKER])
-
-        assert len(registry) == 1
-        assert "[[card:1]]" in message
-
 
 class TestARefusedElementNamesItself:
     async def test_the_valid_card_registers_and_the_refusal_carries_index_and_type(self):
@@ -116,11 +108,3 @@ class TestTheSingleObjectPathIsUnchanged:
             "card belongs, and it is drawn there instead of after the whole answer. Leave the marker "
             "out and the card lands at the end."
         )
-
-    async def test_a_bare_object_that_fails_validation_still_names_its_type_alone(self):
-        registry = CardRegistry()
-
-        message = await _emit(registry, {"type": "stair_diagram", "title": "Treppe"})
-
-        assert message.startswith("Error: card of type 'stair_diagram' failed validation:")
-        assert "Card at index" not in message

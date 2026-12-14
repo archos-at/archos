@@ -93,12 +93,6 @@ describe('computeNeeds', () => {
     expect(opened.findIndex((need) => !need.decisive)).toBeGreaterThan(opened.findLastIndex((need) => need.decisive))
   })
 
-  it('names the documents a value is usually in', () => {
-    const found = byKey(needs(profileWith(building)))
-    expect(found.get('storeys_above_ground@bldg1')?.foundIn).toContain('Einreichplan (Schnitt)')
-    expect(found.get('escape_level_m@bldg1')).toMatchObject({ unit: 'm', type: 'number_tri' })
-  })
-
   it('opens the Nutzungszonen of each use: Wohnungen for Wohnen, the garage area for a garage', () => {
     const wohnen = byKey(needs(profileWith({ ...building, 'uses@bldg1': ['residential'] })))
     expect(wohnen.get('dwelling_units@bldg1@residential')).toMatchObject({
@@ -277,6 +271,17 @@ describe('computeNeeds', () => {
   })
 })
 
+describe('procedure dates', () => {
+  it('lists the procedure dates for the reading, never as decisive, and not once a person answered or did not know', () => {
+    const open = byKey(needs(emptyProjectProfile()))
+    expect(open.get('filed_on@p1')).toMatchObject({ baseKey: 'filed_on', buildingId: null, decisive: false, state: 'open' })
+    expect(open.get('decided_on@p1')).toMatchObject({ state: 'open' })
+    const said = byKey(needs(profileWith({ 'filed_on@p1': '2024-11-14' }, {}, ['decided_on@p1'])))
+    expect(said.has('filed_on@p1')).toBe(false)
+    expect(said.has('decided_on@p1')).toBe(false)
+  })
+})
+
 describe('questionForKey', () => {
   const question = (key: string) => questionForKey(projectIntakeDefinitionV1, key)
 
@@ -319,6 +324,13 @@ describe('recordableKey', () => {
     expect(recordableKey(projectIntakeDefinitionV1, 'storeys_above_ground@bldg1', ['bldg1'])).not.toBeNull()
     expect(recordableKey(projectIntakeDefinitionV1, 'storeys_above_ground@bldg2', ['bldg1'])).toBeNull()
     expect(recordableKey(projectIntakeDefinitionV1, 'federal_state', [])).not.toBeNull()
+  })
+
+  it('takes the procedure dates step 1 asks, for the procedure the profile holds (ADR-0171)', () => {
+    for (const key of ['filed_on@p1', 'decided_on@p1', 'works_started_on@p1'])
+      expect(recordableKey(projectIntakeDefinitionV1, key, []), key).toMatchObject({ buildingId: null, zone: null, type: 'text' })
+    for (const key of ['filed_on', 'filed_on@p2', 'filed_on@bldg1', 'filed_on@p1@residential'])
+      expect(recordableKey(projectIntakeDefinitionV1, key, ['bldg1']), key).toBeNull()
   })
 })
 

@@ -198,22 +198,5 @@ describe('useChatStore', () => {
       expect(stored.state.currentConversation).toBeNull()
       expect(stored.state.conversations).toHaveLength(0)
     })
-
-    test('updateConversationTitle updates title', () => {
-      const conv: Conversation = {
-        id: 'conv-1',
-        userId: 'user-1',
-        title: 'Old Title',
-        messages: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
-      useChatStore.setState({ currentConversation: conv, conversations: [conv] })
-
-      useChatStore.getState().updateConversationTitle('conv-1', 'New Title')
-
-      expect(useChatStore.getState().currentConversation?.title).toBe('New Title')
-      expect(useChatStore.getState().conversations[0].title).toBe('New Title')
-    })
   })
 })

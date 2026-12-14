@@ -204,23 +204,6 @@ describe('ChatArea — placement and phase across inputs', () => {
     expect(setPending).not.toHaveBeenCalled()
   })
 
-  test("watches the composer's height on its ancestors before the composer has measured itself", () => {
-    const observe = vi.spyOn(MutationObserver.prototype, 'observe')
-    try {
-      use(thread('c1', [asked('m1')]))
-      render(
-        <div data-testid="column">
-          <ChatArea isAuthenticated onSignIn={vi.fn()} />
-        </div>
-      )
-      const column = screen.getByTestId('column')
-      expect(column.style.getPropertyValue('--composer-h')).toBe('')
-      expect(observe).toHaveBeenCalledWith(column, { attributes: true, attributeFilter: ['style'] })
-    } finally {
-      observe.mockRestore()
-    }
-  })
-
   describe("a colleague's turns, watched live", () => {
     let questionTop = 300
     let rect: ReturnType<typeof vi.spyOn>

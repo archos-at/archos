@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { changeFactsOf, changeItemOf, changeKindOf, changeTitle, movedBy } from './change-items'
-import type { BackendChange } from './revision-items-backend'
+import { changeFactsOf, changeItemOf, changeKindOf, changeTitle, movedBy, type BackendChange } from './change-items'
 
 const en = translatorFor(filesCopy, 'en')
-const de = translatorFor(filesCopy, 'de')
 
 const found = (overrides: Partial<BackendChange> = {}): BackendChange => ({
   page: 1,
@@ -39,10 +37,6 @@ describe('changeTitle', () => {
     ['linework only', found({ area: 'Stair' }), 'Stair: lines changed'],
   ])('%s', (_, change, title) => {
     expect(changeTitle(en, change, 'en')).toBe(title)
-  })
-
-  it('says it in German for a German reader', () => {
-    expect(changeTitle(de, found({ area: 'TOP 4', change: value('1.80', '2.10') }), 'de')).toBe('TOP 4: 2.10, war 1.80')
   })
 })
 

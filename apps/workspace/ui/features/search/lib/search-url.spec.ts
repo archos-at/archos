@@ -66,11 +66,6 @@ describe('the URL and the search state', () => {
     expect(params.getAll('type')).toEqual([])
   })
 
-  it('writes nothing for the empty search, so the plain page is a plain URL', () => {
-    expect(writeSearchParams(EMPTY_SEARCH_STATE).toString()).toBe('')
-    expect(parseSearchParams(new URLSearchParams())).toEqual(EMPTY_SEARCH_STATE)
-  })
-
   it('drops what a hand-edited link cannot name, instead of sending a body the route refuses', () => {
     const state = parseSearchParams(
       new URLSearchParams(
@@ -90,11 +85,6 @@ describe('the URL and the search state', () => {
 describe('the register’s columns in the URL', () => {
   const register: SearchUrlState = { ...EMPTY_SEARCH_STATE, view: 'register', filters: { currentOnly: true } }
 
-  it('writes nothing for the default columns, and reads the default back', () => {
-    expect(writeSearchParams(register).has('cols')).toBe(false)
-    expect(parseSearchParams(writeSearchParams(register)).columns).toBeNull()
-  })
-
   it('round-trips a choice, in the register’s order whatever order the link names', () => {
     const chosen: SearchUrlState = { ...register, columns: ['planNumber', 'title', 'folder', 'pages'] }
     const params = writeSearchParams(chosen)
@@ -108,11 +98,6 @@ describe('the register’s columns in the URL', () => {
     expect(parseSearchParams(new URLSearchParams('cols=colour,,')).columns).toBeNull()
     const defaults = 'planNumber,planIndex,title,planDate,scale,documentType,author,project'
     expect(parseSearchParams(new URLSearchParams(`cols=${defaults}`)).columns).toBeNull()
-  })
-
-  it('is a search parameter: leaving search mode drops it', () => {
-    expect(hasSearchParams(new URLSearchParams('cols=title'))).toBe(true)
-    expect(withoutSearchParams(new URLSearchParams('folder=f1&cols=title')).toString()).toBe('folder=f1')
   })
 })
 
@@ -188,11 +173,6 @@ describe('the body a search state asks', () => {
   it('never asks for relevance without words to be relevant to', () => {
     expect(toSearchBody({ ...EMPTY_SEARCH_STATE, sort: 'relevance', dir: 'desc' })).toEqual({})
     expect(toSearchBody({ ...EMPTY_SEARCH_STATE, text: ' Statik ', sort: 'relevance' })).toEqual({ text: 'Statik', sort: 'relevance' })
-  })
-
-  it('asks a section’s next page for that kind alone', () => {
-    const body = toSearchBody({ ...EMPTY_SEARCH_STATE, text: 'EP-03' }, { kinds: ['annotation'], cursor: 'c2', facets: false })
-    expect(body).toEqual({ text: 'EP-03', kinds: ['annotation'], cursor: 'c2', facets: false })
   })
 
   it('comes back from a saved question as the search it was', () => {

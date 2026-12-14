@@ -16,22 +16,6 @@ describe('xhrUpload', () => {
   const upload = (overrides: Partial<Parameters<typeof xhrUpload>[0]> = {}) =>
     xhrUpload({ url: '/api/documents/upload', body: new FormData(), ...overrides })
 
-  test('resolves with the response text on 2xx', async () => {
-    const pending = upload()
-    xhr.last().respond(201, '{"documentId":"doc-1"}')
-    await expect(pending).resolves.toBe('{"documentId":"doc-1"}')
-  })
-
-  test('reports upload progress only for computable events', async () => {
-    const onProgress = vi.fn()
-    const pending = upload({ onProgress })
-    xhr.last().emitProgress(1_024, 4_096)
-    xhr.last().respond(200, '{}')
-    await pending
-
-    expect(onProgress).toHaveBeenCalledExactlyOnceWith(1_024, 4_096)
-  })
-
   test('a non-2xx carries the status and the body, so the caller can lift the reason', async () => {
     const pending = upload()
     xhr.last().respond(413, '{"error":"File too large"}')

@@ -6,82 +6,16 @@ from unittest.mock import patch
 
 import pytest
 
-from agent.common import DEFAULT_DATA_SOURCES
 from agent.common import extract_messages_and_sources
-from agent.common import filter_tools_by_sources
-from agent.common import format_data_source_tools
 from agent.common import get_checkpointer
 from agent.common import is_postgres_dsn
-from agent.common import is_verbose
 from agent.common import parse_data_sources
 
 
-class TestIsVerbose:
-    def test_verbose_env_true_overrides_config_false(self):
-        with patch.dict(os.environ, {"AGENT_VERBOSE": "true"}):
-            assert is_verbose(config_verbose=False) is True
-
-    def test_verbose_env_1_overrides_config_false(self):
-        with patch.dict(os.environ, {"AGENT_VERBOSE": "1"}):
-            assert is_verbose(config_verbose=False) is True
-
-    def test_verbose_env_yes_overrides_config_false(self):
-        with patch.dict(os.environ, {"AGENT_VERBOSE": "yes"}):
-            assert is_verbose(config_verbose=False) is True
-
-    def test_verbose_env_false_overrides_config_true(self):
-        with patch.dict(os.environ, {"AGENT_VERBOSE": "false"}):
-            assert is_verbose(config_verbose=True) is False
-
-    def test_verbose_env_0_overrides_config_true(self):
-        with patch.dict(os.environ, {"AGENT_VERBOSE": "0"}):
-            assert is_verbose(config_verbose=True) is False
-
-    def test_verbose_env_no_overrides_config_true(self):
-        with patch.dict(os.environ, {"AGENT_VERBOSE": "no"}):
-            assert is_verbose(config_verbose=True) is False
-
-    def test_verbose_env_empty_uses_config_true(self):
-        with patch.dict(os.environ, {"AGENT_VERBOSE": ""}):
-            assert is_verbose(config_verbose=True) is True
-
-    def test_verbose_env_empty_uses_config_false(self):
-        with patch.dict(os.environ, {"AGENT_VERBOSE": ""}):
-            assert is_verbose(config_verbose=False) is False
-
-    def test_verbose_env_unset_uses_config_true(self):
-        with patch.dict(os.environ, clear=True):
-            os.environ.pop("AGENT_VERBOSE", None)
-            assert is_verbose(config_verbose=True) is True
-
-    def test_verbose_env_unset_uses_config_false(self):
-        with patch.dict(os.environ, clear=True):
-            os.environ.pop("AGENT_VERBOSE", None)
-            assert is_verbose(config_verbose=False) is False
-
-    def test_verbose_env_uppercase_true(self):
-        with patch.dict(os.environ, {"AGENT_VERBOSE": "TRUE"}):
-            assert is_verbose(config_verbose=False) is True
-
-    def test_verbose_env_random_value_uses_config(self):
-        with patch.dict(os.environ, {"AGENT_VERBOSE": "maybe"}):
-            assert is_verbose(config_verbose=True) is True
-            assert is_verbose(config_verbose=False) is False
-
-
 class TestDataSourcesExports:
-    def test_default_data_sources_exported(self):
-        assert DEFAULT_DATA_SOURCES is not None
-        assert isinstance(DEFAULT_DATA_SOURCES, list)
-        assert "web_search" in DEFAULT_DATA_SOURCES
-
     def test_parse_data_sources_exported(self):
         result = parse_data_sources(["web_search"])
         assert result == ["web_search"]
-
-    def test_filter_tools_by_sources_exported(self):
-        result = filter_tools_by_sources([], None)
-        assert result == []
 
     def test_extract_messages_and_sources_exported(self):
         from langchain_core.messages import HumanMessage
@@ -90,21 +24,6 @@ class TestDataSourcesExports:
         result_messages, result_sources = extract_messages_and_sources(messages)
         assert result_messages == messages
         assert result_sources is None
-
-    def test_format_data_source_tools_exported(self):
-        result = format_data_source_tools(["web_search"])
-        assert len(result) == 1
-        assert result[0]["name"] == "Web Search"
-
-    def test_get_all_tool_refs_exported(self):
-        from agent.common import get_all_tool_refs
-
-        assert callable(get_all_tool_refs)
-
-    def test_get_source_id_for_tool_exported(self):
-        from agent.common import get_source_id_for_tool
-
-        assert callable(get_source_id_for_tool)
 
 
 class TestIsPostgresDsn:

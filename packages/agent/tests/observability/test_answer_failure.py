@@ -5,7 +5,6 @@ import pytest
 
 from agent.common.cost_tracking import BudgetExceededError
 from agent.observability import answer_failure
-from agent.observability import posthog_client
 
 
 class _Status(Exception):
@@ -41,10 +40,3 @@ def test_reason_for_text():
     assert answer_failure.reason_for_text("Error code: 402 - Insufficient credits") == "provider_credits"
     assert answer_failure.reason_for_text("turn_deadline_exceeded: 300s") == "timeout"
     assert answer_failure.reason_for_text(None) == "workflow_error"
-
-
-def test_capture_sends_the_event_with_message_id(monkeypatch):
-    sent = []
-    monkeypatch.setattr(posthog_client, "capture", lambda event, **kw: sent.append((event, kw)) or True)
-    answer_failure.capture_answer_failed(message_id="m1", reason="timeout", distinct_id="u1", error_type=None)
-    assert sent == [("answer_failed", {"distinct_id": "u1", "properties": {"message_id": "m1", "reason": "timeout"}})]

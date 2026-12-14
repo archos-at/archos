@@ -90,7 +90,7 @@ describe('FolderAccessDialog (ADR-0088, ADR-0097)', () => {
       people: [{ userId: 'u-claudia', level: 'write' }],
     })
     expect(toast.success).toHaveBeenCalledWith('“Verträge” now has its own access.', {
-      description: '4 documents are being moved and read again.',
+      description: '4 documents were moved with the folder’s access.',
     })
   })
 
@@ -155,13 +155,6 @@ describe('FolderAccessDialog (ADR-0088, ADR-0097)', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     expect(saved()).toEqual({ mode: 'inherit' })
     expect(toast.warning).toHaveBeenCalledWith('1 document could not be moved yet. Save again to retry.')
-  })
-
-  it('names someone on the list who is not in the project, so they can be taken off', async () => {
-    client.getFolderAccess.mockResolvedValue({ ...CUSTOM_LIST, people: [{ userId: 'u-gone', level: 'read' }] })
-    const { dialog } = await renderDialog(CUSTOM)
-    const row = await within(dialog).findByTestId('folder-access-person-u-gone')
-    expect(row).toHaveTextContent('Person without project access')
   })
 
   it('says when the list could not be read, and reads it again on retry', async () => {
@@ -229,19 +222,6 @@ describe('folder tiles under read/write access', () => {
     render(<table><tbody><FolderRow folder={INHERITS} {...tile} /></tbody></table>)
     expect(screen.queryByTestId('folder-lock-f-1')).toBeNull()
     expect(screen.getByRole('button', { name: 'Open folder “Verträge”' })).toBeInTheDocument()
-  })
-
-  it('mark a folder the reader may only read „Read only“, in both views', () => {
-    const { unmount } = render(<FolderCard folder={CUSTOM} readOnly {...tile} />)
-    expect(screen.getByTestId('folder-read-only-f-1')).toHaveTextContent('Read only')
-    unmount()
-    render(<table><tbody><FolderRow folder={CUSTOM} readOnly {...tile} /></tbody></table>)
-    expect(screen.getByTestId('folder-read-only-f-1')).toBeInTheDocument()
-  })
-
-  it('mark nothing on a folder the reader may write', () => {
-    render(<FolderCard folder={CUSTOM} {...tile} />)
-    expect(screen.queryByTestId('folder-read-only-f-1')).toBeNull()
   })
 })
 

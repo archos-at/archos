@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 from agent_testing.deep_chat import ScriptedChatModel
 from agent_testing.deep_chat import deep_harness
 from langchain_core.messages import AIMessage
@@ -12,9 +10,6 @@ from langgraph.graph import END
 from langgraph.graph import START
 from langgraph.graph import MessagesState
 from langgraph.graph import StateGraph
-
-from agent.core import conversation_register as register_mod
-from agent.core.deep.harness import DeepChatHarness
 
 
 def _spoken(request) -> list[tuple[str, str]]:
@@ -64,16 +59,3 @@ async def test_a_conversation_already_on_deep_is_not_seeded_again():
 
     humans = [content for kind, content in _spoken(model.requests[-1]) if kind == "human"]
     assert humans == ["Erste Frage?", "Zweite Frage?"]
-
-
-async def test_the_chat_agent_is_the_deep_harness(monkeypatch):
-    built = deep_harness(ScriptedChatModel()).agent.chat
-
-    async def deep(_config, _builder):
-        return built
-
-    monkeypatch.setattr(register_mod, "build_deep_chat", deep)
-
-    agent = await register_mod._build_agent(register_mod.ChatDeepResearcherConfig(), SimpleNamespace())
-
-    assert isinstance(agent, DeepChatHarness) and agent.chat is built

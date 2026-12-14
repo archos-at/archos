@@ -55,12 +55,3 @@ async def test_file_draft_updates_the_document_the_turn_read(monkeypatch, calls)
     assert payload["versionId"] == "ver-1"
     assert payload["ifMatch"] == "hash-1"
     assert "filed" in answer.lower()
-
-
-async def test_the_turn_writes_a_path_file_draft_can_find(monkeypatch, calls) -> None:
-    monkeypatch.setattr(subject_document, "get_document_version_content", lambda *_: dict(BODY))
-    step = await subject_document.load_subject_document(SUBJECT, conversation_id=CONVERSATION, organization_id="org_1")
-    path = str(step.detail["path"])
-
-    monkeypatch.setattr(filing_tools, "post_document_version", _responder([{"documentId": "doc-1"}], calls))
-    assert "gibt es keinen Entwurf" not in await filing_tools.run_file_draft(path)

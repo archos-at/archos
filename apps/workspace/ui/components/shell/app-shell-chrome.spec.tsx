@@ -139,22 +139,3 @@ describe('AppShellChrome — one chrome on every page', () => {
     expect(screen.getByTestId('rail')).toHaveAttribute('data-project-id', 'personal')
   })
 })
-
-describe('AppShellChrome — height', () => {
-  test("the frame's bottom stands on the iOS keyboard while it is up, 100dvh otherwise", () => {
-    const { container } = render(<AppShellChrome {...baseProps}>page</AppShellChrome>)
-    const frame = container.querySelector('.overflow-hidden')
-    expect(frame?.className).toContain('h-[var(--visual-viewport-bottom,100dvh)]')
-  })
-})
-
-describe('AppShellChrome — the keyboard', () => {
-  test('zeroes the inset a composer pads for while the keyboard is up', () => {
-    keyboardUp = true
-    const { container } = render(<AppShellChrome {...baseProps}>page</AppShellChrome>)
-    const frame = container.querySelector('[data-phone-page]')!
-    expect(frame).toHaveAttribute('data-keyboard', 'up')
-    expect(frame.className).toContain('[--shell-inset-bottom:env(safe-area-inset-bottom)]')
-    expect(frame.className).toContain('data-[keyboard=up]:[--shell-inset-bottom:0px]')
-  })
-})

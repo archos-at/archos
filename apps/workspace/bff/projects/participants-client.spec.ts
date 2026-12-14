@@ -48,9 +48,4 @@ describe('createParticipantsClient', () => {
     ])
     expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual(person)
   })
-
-  test('parses the Steckbrief rather than casting it', async () => {
-    const client = createParticipantsClient(async () => reply({ people: 'nobody' }))
-    await expect(client.peopleRecord('p1')).rejects.toThrow()
-  })
 })

@@ -38,6 +38,22 @@ export const intakeProfileStep = {
     inputs: 'Worked out from',
     suggestedMark: 'suggestion',
     buildings: 'Show the class of',
+    shift: {
+      from: 'Up from GK {value} of the existing building',
+      crossed: '{input} {change}, limit {limit}',
+      change: '{existing} → {planned}',
+    },
+    input: {
+      buildingType: 'Type of structure',
+      buildingPosition: 'Position of the building',
+      accessThreeSides: 'Fire brigade access from three sides',
+      storeysAboveGround: 'Storeys above ground',
+      escapeLevel: 'Escape level',
+      grossFloorArea: 'Gross floor area above ground',
+      units: 'Units',
+      unitOver400: 'A unit over 400 m² gross floor area',
+      uses: 'Uses',
+    },
     reason: {
       escapeLevel: 'Escape level {value}',
       storeysAboveGround: '{value} storeys above ground',
@@ -96,6 +112,10 @@ export const intakeProfileStep = {
       empty: 'The records name no binding law for this site yet.',
     },
     basis: 'From the site and the platform’s reviewed records, as {productName} reads them in the chat.',
+    asOf: {
+      filed_on: 'As of {date} · from the filing date; the law in force that day applies',
+      today: 'As of today, {date} · no filing date known',
+    },
     disclaimer: 'Not legal advice.',
     ask: 'Ask {productName}',
     askQuestion: 'What does {name} require for this project?',

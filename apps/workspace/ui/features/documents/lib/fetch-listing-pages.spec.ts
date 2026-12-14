@@ -23,12 +23,6 @@ describe('fetchListingPages', () => {
     expect(urls).toEqual(['/api/documents?projectId=p&limit=500'])
   })
 
-  it('keeps a limit the caller named', async () => {
-    const { fetcher, urls } = pages({ documents: [], nextCursor: null })
-    await fetchListingPages<string>('/api/documents?limit=20', { fetcher })
-    expect(urls).toEqual(['/api/documents?limit=20'])
-  })
-
   it('follows the cursor, appending it to an existing query or starting one', async () => {
     const withQuery = pages({ documents: ['a'], nextCursor: 'x/y' }, { documents: ['b'] })
     const result = await fetchListingPages<string>('/api/documents?projectId=p', { fetcher: withQuery.fetcher })

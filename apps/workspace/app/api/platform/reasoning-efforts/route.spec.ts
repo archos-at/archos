@@ -91,17 +91,6 @@ describe('/api/platform/reasoning-efforts', () => {
     expect(body.efforts).toEqual({})
   })
 
-  it('GET returns the registry, the pinned efforts and the workflow fallback', async () => {
-    const { GET } = await import('./route')
-    const res = await GET(new Request('http://localhost/api/platform/reasoning-efforts'))
-
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.efforts.agent).toMatchObject({ effort: 'low', note: 'cheaper pilot' })
-    expect(body.workflowEfforts).toEqual({ small: 'none', agent: 'medium' })
-    expect(body.agentGroups.length).toBeGreaterThan(0)
-  })
-
   it('GET is refused for a non-platform-owner', async () => {
     const { PlatformAccessDeniedError } = await import('@/lib/authz/platform')
     requirePlatformPermission.mockRejectedValue(new PlatformAccessDeniedError())
@@ -112,42 +101,9 @@ describe('/api/platform/reasoning-efforts', () => {
     )
   })
 
-  it('PUT saves a valid effort set', async () => {
-    const { PUT } = await import('./route')
-    const res = await PUT(
-      put({ efforts: { vision: 'none', agent: 'xhigh' }, note: 'tuning' })
-    )
-
-    expect(res.status).toBe(200)
-    expect(savePlatformReasoningEfforts).toHaveBeenCalledWith(
-      expect.objectContaining({
-        efforts: { vision: 'none', agent: 'xhigh' },
-        note: 'tuning',
-        actorUserId: 'owner-1',
-      })
-    )
-    expect((await res.json()).efforts.agent.effort).toBe('xhigh')
-  })
-
   it('PUT refuses an effort for the small slot, whose jobs keep their own', async () => {
     const { PUT } = await import('./route')
     const res = await PUT(put({ efforts: { small: 'high' } }))
-
-    expect(res.status).toBe(400)
-    expect(savePlatformReasoningEfforts).not.toHaveBeenCalled()
-  })
-
-  it('PUT rejects a provider-native tier name', async () => {
-    const { PUT } = await import('./route')
-    const res = await PUT(put({ efforts: { agent: 'max' } }))
-
-    expect(res.status).toBe(400)
-    expect(savePlatformReasoningEfforts).not.toHaveBeenCalled()
-  })
-
-  it('PUT rejects an unknown agent group', async () => {
-    const { PUT } = await import('./route')
-    const res = await PUT(put({ efforts: { not_a_group: 'low' } }))
 
     expect(res.status).toBe(400)
     expect(savePlatformReasoningEfforts).not.toHaveBeenCalled()

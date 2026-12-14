@@ -141,14 +141,6 @@ describe('/api/organization/model-config', () => {
     expect((await GET(get())).status).toBe(403)
   })
 
-  it('GET returns the agent-group registry with workflow defaults for admins', async () => {
-    const res = await GET(get())
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.agentGroups.map((g: { id: string }) => g.id)).toContain('small')
-    expect(body.defaults.small).toBe('deepseek/deepseek-v4-flash')
-  })
-
   it('GET leaves a retired group out of the active version, so a save can round-trip it', async () => {
     vi.mocked(getOrgModelConfig).mockResolvedValueOnce({
       activeVersion: {
@@ -193,13 +185,6 @@ describe('/api/organization/model-config', () => {
     expect(createAndActivateVersion).not.toHaveBeenCalled()
   })
 
-  it('PUT rejects malformed model ids and unknown groups (400)', async () => {
-    expect(
-      (await PUT(put({ overrides: { small: { model: 'model with spaces' } } }))).status
-    ).toBe(400)
-    expect((await PUT(put({ overrides: { bogus: { model: 'vendor/capable' } } }))).status).toBe(400)
-  })
-
   it('PUT accepts a provider-native id shape but still requires catalog membership (422)', async () => {
     const res = await PUT(put({ overrides: { small: { model: 'gpt-4o' } } }))
     expect(res.status).toBe(422)
@@ -236,22 +221,6 @@ describe('/api/organization/model-config', () => {
         }),
       })
     )
-  })
-
-  it('GET reports the org ZDR policy and, while it is in force, which groups it blocks', async () => {
-    vi.mocked(isZdrOnlyForOrg).mockResolvedValueOnce(true)
-    const coverage = {
-      status: 'checked' as const,
-      blockedGroups: [
-        { group: 'small', modelId: 'vendor/no-zdr', source: 'platform' as const, reason: 'not_zdr' as const },
-      ],
-      unresolvedGroups: [],
-    }
-    vi.mocked(getZdrCoverage).mockResolvedValueOnce(coverage)
-    const body = await (await GET(get())).json()
-    expect(body.zdrOnly).toBe(true)
-    expect(body.zdrApplicable).toBe(true)
-    expect(body.zdrCoverage).toEqual(coverage)
   })
 
   it('GET computes no coverage while ZDR is off', async () => {

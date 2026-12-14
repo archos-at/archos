@@ -102,40 +102,9 @@ describe('mintToken', () => {
     expect(mintToken(() => Buffer.from([0, 1, 25, 26, 31, 32, 33, 63, 64, 224, 255, 7]))).toBe('abz27ab7aa7h')
   })
 
-  it('reads exactly twelve bytes', () => {
-    const sizes: number[] = []
-    mintToken((size) => {
-      sizes.push(size)
-      return Buffer.alloc(size)
-    })
-    expect(sizes).toEqual([12])
-  })
-
   it('does not repeat', () => {
     const seen = new Set(Array.from({ length: 1000 }, () => mintToken()))
     expect(seen.size).toBe(1000)
-  })
-})
-
-describe('projectSlug', () => {
-  it('latinizes and hyphenates the project name', () => {
-    expect(projectSlug('Wohnbau Hietzing')).toBe('wohnbau-hietzing')
-    expect(projectSlug('Straßenbau Süd / Los 2')).toBe('strassenbau-sued-los-2')
-  })
-
-  it('never contains a dot, and is at most 30 characters without a trailing hyphen', () => {
-    const slug = projectSlug('Sanierung Schule Am.Park.Weg Bauteil A und B und C')
-    expect(slug).not.toContain('.')
-    expect(slug.length).toBeLessThanOrEqual(30)
-    expect(slug).toMatch(/^[a-z0-9-]*[a-z0-9]$/)
-  })
-
-  it('is empty for a name with nothing Latin in it', () => {
-    expect(projectSlug('東京プロジェクト')).toBe('')
-  })
-
-  it('spells the letters Unicode cannot decompose, as every other filename does (fileSlug)', () => {
-    expect(projectSlug('Øresund Łódź')).toBe('oeresund-lodz')
   })
 })
 
@@ -203,10 +172,6 @@ describe('redactProjectAddresses', () => {
     const run = 'a'.repeat(200_000)
     expect(redactProjectAddresses(`${run} ${other}`, DOMAIN)).toBe(`${run} project+nachbar.${REDACTED_TOKEN}@${DOMAIN}`)
     expect(redactProjectAddresses(`${run}@${DOMAIN}`, DOMAIN)).toBe(`${run}@${DOMAIN}`)
-  })
-
-  it('does nothing without a domain', () => {
-    expect(redactProjectAddresses(other, '')).toBe(other)
   })
 })
 

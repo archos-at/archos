@@ -74,11 +74,6 @@ describe('oauth-protected-resource', () => {
     expect(body.resource).toBe('https://app.example.test/api/mcp')
   })
 
-  it('answers 503 while AuthKit is not configured', () => {
-    vi.stubEnv('WORKOS_AUTHKIT_DOMAIN', undefined)
-    expect(GET(at()).status).toBe(503)
-  })
-
   describe('after a domain move (MCP_FORMER_ORIGINS)', () => {
     beforeEach(() => {
       vi.stubEnv('MCP_FORMER_ORIGINS', 'https://app.old.test')

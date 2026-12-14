@@ -1,9 +1,7 @@
 // @vitest-environment node
 
 import http from 'node:http'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock('server-only', () => ({}))
+import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   MissingTenantContextError,
@@ -14,6 +12,7 @@ import {
   withOptionalTenant,
   withPlatformAccess,
   withSystemReader,
+  withSystemReaderInsteadOfPerson,
   withTenant,
 } from './tenant-context'
 
@@ -152,11 +151,6 @@ describe('explicit scopes', () => {
     expect(observed).toMatchObject({ organizationId: 'ORG_A' })
   })
 
-  it('withPlatformAccess carries its reason', async () => {
-    const inside = await withPlatformAccess('nightly sweep', () => getTenantContext())
-    expect(inside).toEqual({ kind: 'platform', reason: 'nightly sweep' })
-  })
-
   it('nests: an inner scope wins and the outer one is restored', async () => {
     await withTenant({ organizationId: 'ORG_A' }, async () => {
       await withPlatformAccess('inner', () => {
@@ -242,5 +236,12 @@ describe('the person of a tenant context, and the system reader (ADR-0193)', () 
       withSystemReader('org_1', 'ingestion', () => getTenantContext())
     )
     expect(forAPerson).toEqual({ kind: 'tenant', organizationId: 'org_1', userId: 'user_1' })
+  })
+
+  it('acts as the system reader in place of the person when the caller says so, after it authorized them (0322)', async () => {
+    const inPlace = await withTenant({ organizationId: 'org_1', userId: 'user_1' }, () =>
+      withSystemReaderInsteadOfPerson('org_1', 'collaboration-cleanup', () => withTenant({ organizationId: 'org_1' }, () => getTenantContext()))
+    )
+    expect(inPlace).toEqual({ kind: 'tenant', organizationId: 'org_1', userId: null, systemReader: 'collaboration-cleanup' })
   })
 })

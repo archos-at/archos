@@ -68,60 +68,25 @@ def _by_id(store: DocumentMetadataStore) -> dict[str, object]:
     return {doc.document_id: doc for doc in store.get_all(COLLECTION)}
 
 
-@pytest.mark.parametrize(
-    ("suffix", "body", "field", "value"),
-    [
-        ("tags", {"tags": ["Schnitt"]}, "tags", ["Schnitt"]),
-        ("display-title", {"display_title": "Entwurf, Stand März"}, "display_title", "Entwurf, Stand März"),
-        ("folder-path", {"folder_path": "Einreichung"}, "folder_path", "Einreichung"),
-    ],
-)
-async def test_an_edit_by_id_touches_only_that_document_of_a_shared_name(app, store, suffix, body, field, value):
-    before = getattr(_by_id(store)[BESTAND], field)
+async def test_an_edit_by_id_touches_only_that_document_of_a_shared_name(app, store):
+    before = _by_id(store)[BESTAND].display_title
 
-    response = await _patch(app, f"{BY_ID}/{DRAFT}/{suffix}", body)
+    response = await _patch(app, f"{BY_ID}/{DRAFT}/display-title", {"display_title": "Entwurf, Stand März"})
 
     assert response.status_code == 200
     assert response.json()["document_id"] == DRAFT and response.json()["file_name"] == "Plan.pdf"
     documents = _by_id(store)
-    assert getattr(documents[DRAFT], field) == value
-    assert getattr(documents[BESTAND], field) == before
+    assert documents[DRAFT].display_title == "Entwurf, Stand März"
+    assert documents[BESTAND].display_title == before
 
 
 async def test_an_unknown_id_is_a_404_naming_the_id(app, store, monkeypatch):
     monkeypatch.setattr(document_edits, "stored_file_name", lambda collection, document_id: "")
     unknown = "cccccccc-0000-4000-8000-00000000000c"
 
-    response = await _patch(app, f"{BY_ID}/{unknown}/tags", {"tags": ["Schnitt"]})
+    response = await _patch(app, f"{BY_ID}/{unknown}/display-title", {"display_title": "Schnitt"})
 
     assert response.status_code == 404 and unknown in response.json()["detail"]
-
-
-async def test_an_id_that_is_no_document_id_never_reaches_the_name_routes(app, store):
-    response = await _patch(app, f"{BY_ID}/Plan.pdf/tags", {"tags": ["Schnitt"]})
-
-    assert response.status_code == 422
-
-
-async def test_the_file_name_of_one_document_is_rewritten_by_its_id(app, store, monkeypatch):
-    renamed: list[tuple[str, str, str, str | None]] = []
-    monkeypatch.setattr("agent.knowledge.factory._rename_points", lambda *arguments: renamed.append(arguments) or None)
-
-    response = await _patch(app, f"{BY_ID}/{DRAFT}/file-name", {"file_name": "Plan 2.pdf"})
-
-    assert response.status_code == 200
-    assert response.json() == {"collection_name": COLLECTION, "document_id": DRAFT, "file_name": "Plan 2.pdf"}
-    documents = _by_id(store)
-    assert (documents[DRAFT].file_name, documents[BESTAND].file_name) == ("Plan 2.pdf", "Plan.pdf")
-    assert renamed == [(COLLECTION, DRAFT, "Plan 2.pdf", "Plan.pdf")]
-
-
-async def test_visual_details_by_id_ask_the_index_for_that_document(app, store, ingestor):
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        response = await client.get(f"{BY_ID}/{DRAFT}/visual-details")
-
-    assert response.json() == {"details": [{"page": 2}]}
-    ingestor.get_document_visual_details.assert_called_once_with(COLLECTION, "", document_id=DRAFT)
 
 
 async def test_the_name_route_still_edits_a_document_whose_name_is_its_own(app, tmp_path, monkeypatch):
@@ -131,21 +96,10 @@ async def test_the_name_route_still_edits_a_document_whose_name_is_its_own(app, 
     store = DocumentMetadataStore(db_url)
     store.register(COLLECTION, "Schnitt.pdf", "Ein Schnitt.", ["Schnitt"])
 
-    response = await _patch(app, f"/v1/collections/{COLLECTION}/documents/Schnitt.pdf/tags", {"tags": ["Grundriss"]})
+    response = await _patch(
+        app, f"/v1/collections/{COLLECTION}/documents/Schnitt.pdf/display-title", {"display_title": "Schnitt A"}
+    )
 
     assert response.status_code == 200 and "document_id" not in response.json()
     (document,) = store.get_all(COLLECTION)
-    assert document.tags == ["Grundriss"]
-
-
-async def test_a_row_written_before_rows_carried_their_id_keeps_its_name(app, store, monkeypatch):
-    legacy = "cccccccc-0000-4000-8000-00000000000c"
-    store.register(COLLECTION, "Schnitt.pdf", "Ein Schnitt ohne Id.")
-    monkeypatch.setattr(document_edits, "stored_file_name", lambda collection, document_id: "Schnitt.pdf")
-    monkeypatch.setattr("agent.knowledge.factory._rename_points", lambda *arguments: None)
-
-    response = await _patch(app, f"{BY_ID}/{legacy}/file-name", {"file_name": "Schnitt 2.pdf"})
-
-    assert response.status_code == 200
-    names = sorted(doc.file_name for doc in store.get_all(COLLECTION))
-    assert names == ["Plan.pdf", "Plan.pdf", "Schnitt.pdf"]
+    assert document.display_title == "Schnitt A"

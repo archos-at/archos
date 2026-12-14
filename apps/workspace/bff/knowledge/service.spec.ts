@@ -13,53 +13,11 @@ import {
   getKnowledgeBaseStatus,
   getReleasedKnowledgeBaseStatus,
   reingestKnowledgeBaseDocuments,
-  syncKnowledgeBase,
   uploadKnowledgeBaseDocument,
   withdrawCorpusFile,
 } from './service'
 
 const fetchMock = vi.fn()
-
-const backendPayload = {
-  collection_name: 'base_corpus',
-  collection_exists: true,
-  collection_updated_at: '2026-07-01T00:00:00Z',
-  summary: {
-    total_files: 2,
-    ingested: 1,
-    stale: 0,
-    pending: 1,
-    failed: 0,
-    removed: 0,
-    inconsistent: 0,
-    total_chunks: 42,
-  },
-  files: [
-    {
-      file_name: 'oib-rl_1_ausgabe_mai_2023.pdf',
-      state: 'ingested',
-      size_bytes: 1234,
-      chunk_count: 42,
-      ingested_sha256: 'abc',
-      current_sha256: 'abc',
-      country_id: 'AT',
-      ingested_at: '2026-06-30T12:00:00Z',
-      summary: 'Brandschutz.',
-      display_title: 'OIB-Richtlinie 1, Ausgabe Mai 2023',
-      doc_class_suggestion: 'oib_guideline',
-    },
-    {
-      file_name: 'new.pdf',
-      state: 'pending',
-      size_bytes: 99,
-      chunk_count: 0,
-      ingested_sha256: null,
-      current_sha256: 'def',
-      ingested_at: null,
-      summary: null,
-    },
-  ],
-}
 
 describe('getKnowledgeBaseStatus', () => {
   beforeEach(() => {
@@ -69,43 +27,6 @@ describe('getKnowledgeBaseStatus', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-  })
-
-  it('maps the backend snake_case payload to the UI camelCase shape', async () => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify(backendPayload), { status: 200 }))
-
-    const status = await getKnowledgeBaseStatus()
-
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(String(fetchMock.mock.calls[0][0])).toContain('/v1/oib/status')
-    expect(status.collectionName).toBe('base_corpus')
-    expect(status.collectionExists).toBe(true)
-    expect(status.summary).toEqual({
-      totalFiles: 2,
-      ingested: 1,
-      stale: 0,
-      pending: 1,
-      failed: 0,
-      removed: 0,
-      inconsistent: 0,
-      totalChunks: 42,
-    })
-    expect(status.files[0]).toEqual({
-      fileName: 'oib-rl_1_ausgabe_mai_2023.pdf',
-      state: 'ingested',
-      sizeBytes: 1234,
-      chunkCount: 42,
-      ingestedSha256: 'abc',
-      currentSha256: 'abc',
-      countryId: 'AT',
-      ingestedAt: '2026-06-30T12:00:00Z',
-      summary: 'Brandschutz.',
-      docClass: null,
-      docClassSuggestion: 'oib_guideline',
-      displayTitle: 'OIB-Richtlinie 1, Ausgabe Mai 2023',
-    })
-    expect(status.files[1].state).toBe('pending')
-    expect(status.files[1].sizeBytes).toBe(99)
   })
 
   it('tolerates missing/malformed fields with safe defaults', async () => {
@@ -140,51 +61,6 @@ describe('getKnowledgeBaseStatus', () => {
     fetchMock.mockResolvedValue(new Response('not json', { status: 200 }))
 
     await expect(getKnowledgeBaseStatus()).rejects.toBeInstanceOf(UpstreamError)
-  })
-
-  it('maps the removed state of an indexed file the corpus no longer lists', async () => {
-    fetchMock.mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          collection_exists: true,
-          summary: { removed: 1 },
-          files: [{ file_name: 'a.pdf', state: 'removed', chunk_count: 5 }],
-        }),
-        { status: 200 },
-      ),
-    )
-
-    const status = await getKnowledgeBaseStatus()
-
-    expect(status.summary.removed).toBe(1)
-    expect(status.files[0]).toMatchObject({ state: 'removed', chunkCount: 5 })
-    expect(status.files[0]).not.toHaveProperty('origin')
-  })
-
-  it('maps the failed state of a file whose ingest job did not finish', async () => {
-    fetchMock.mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          collection_exists: true,
-          summary: { failed: 1 },
-          files: [{ file_name: 'a.pdf', state: 'failed', chunk_count: 0 }],
-        }),
-        { status: 200 },
-      ),
-    )
-
-    const status = await getKnowledgeBaseStatus()
-
-    expect(status.summary.failed).toBe(1)
-    expect(status.files[0]).toMatchObject({ state: 'failed' })
-  })
-
-  it('reads a state it does not know as pending', async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ files: [{ file_name: 'a.pdf', state: 'snapshot' }] }), { status: 200 }),
-    )
-
-    expect((await getKnowledgeBaseStatus()).files[0].state).toBe('pending')
   })
 })
 
@@ -231,14 +107,6 @@ describe('knowledge admin operations', () => {
     fetchMock.mockResolvedValue(new Response('nope', { status: 404 }))
 
     await expect(deleteKnowledgeBaseDocument('missing.pdf')).rejects.toBeInstanceOf(NotFoundError)
-  })
-
-  it('returns sync counts', async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ files_added: 3, files_total: 42, message: 'ok' }), { status: 200 }),
-    )
-
-    await expect(syncKnowledgeBase()).resolves.toEqual({ filesAdded: 3, filesTotal: 42, message: 'ok' })
   })
 })
 

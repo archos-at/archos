@@ -1,12 +1,9 @@
 // @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 import {
   fromPosthogMarkdown,
   maskedTicketText,
-  plainExcerptText,
   readFeedbackMarkdown,
 } from './feedback-images'
 
@@ -66,12 +63,6 @@ describe('the text the ticket gets', () => {
     expect(plainText).toContain(`[Bild 1](https://app.piloti.at/api/feedback/images/${other})`)
     expect(plainText).not.toContain(ID)
   })
-
-  test('reads lists, links and code as plain text', async () => {
-    const { plainText } = await maskedTicketText('- eins\n- [Plan](https://x.test/p)\n\n`code`', config, maskTerms)
-
-    expect(plainText).toBe('- eins\n- Plan (https://x.test/p)\n\ncode')
-  })
 })
 
 describe('around the ticket', () => {
@@ -81,11 +72,5 @@ describe('around the ticket', () => {
     )
     expect(fromPosthogMarkdown(`![](https://eu.posthog.com/uploaded_media/${ID})`, config)).toBe(`![](/api/feedback/team-images/${ID})`)
     expect(fromPosthogMarkdown(`[Bild](https://elsewhere.test/api/feedback/images/${ID})`, config)).toContain('elsewhere.test')
-  })
-
-  test('reads as plain words where only an excerpt fits, without escapes or blank-paragraph entities', () => {
-    expect(plainExcerptText(`## Upload\n\n- **bleibt** bei [99 %](https://x.test)\n\nHaus\\_Sonne\n\n&nbsp;\n\n${own()}`)).toBe(
-      'Upload\n\n- bleibt bei 99 % (https://x.test)\n\nHaus_Sonne'
-    )
   })
 })

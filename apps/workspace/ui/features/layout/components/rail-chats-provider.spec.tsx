@@ -114,15 +114,6 @@ describe('RailChatsProvider', () => {
     expect(loadServerConversations).toHaveBeenCalledWith(undefined, 'personal')
   })
 
-  test('a shared chat says so', () => {
-    useChatStore.setState({ conversations: [conversation('shared', day(9), { shared: true }), conversation('mine', day(8))] })
-    show('/app/projects/p1/files')
-    expect(captured?.items.map((item) => [item.id, item.shared])).toEqual([
-      ['shared', true],
-      ['mine', false],
-    ])
-  })
-
   test('lists at most RAIL_CHAT_LIMIT, the newest', () => {
     const many = Array.from({ length: RAIL_CHAT_LIMIT + 5 }, (_, i) => conversation(`m${i}`, day(i + 1)))
     useChatStore.setState({ conversations: many })
@@ -153,12 +144,6 @@ describe('RailChatsProvider', () => {
     expect(selectConversation).not.toHaveBeenCalled()
     captured?.onOpen?.('c4')
     expect(selectConversation).toHaveBeenCalledWith('c4')
-  })
-
-  test('„Alle Chats“ opens the history sheet', () => {
-    show('/app/projects/p1/files')
-    captured?.onOpenAll?.()
-    expect(useLayoutStore.getState().isSessionsPanelOpen).toBe(true)
   })
 
   test('outside a project there is no source', () => {

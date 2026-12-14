@@ -40,6 +40,22 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
     inputs: 'Gerechnet aus',
     suggestedMark: 'Vorschlag',
     buildings: 'Gebäudeklasse zeigen für',
+    shift: {
+      from: 'Bisher GK {value} im Bestand',
+      crossed: '{input} {change}, Grenze {limit}',
+      change: '{existing} → {planned}',
+    },
+    input: {
+      buildingType: 'Bauwerkstyp',
+      buildingPosition: 'Gebäudestellung',
+      accessThreeSides: 'Von mindestens drei Seiten für die Feuerwehr zugänglich',
+      storeysAboveGround: 'Anzahl oberirdischer Geschoße',
+      escapeLevel: 'Fluchtniveau',
+      grossFloorArea: 'Brutto-Grundfläche der oberirdischen Geschoße',
+      units: 'Anzahl Nutzungseinheiten',
+      unitOver400: 'Eine Nutzungseinheit über 400 m² BGF',
+      uses: 'Nutzungen',
+    },
     reason: {
       escapeLevel: 'Fluchtniveau {value}',
       storeysAboveGround: '{value} oberirdische Geschoße',
@@ -98,6 +114,10 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
       empty: 'Für diesen Standort nennen die Einträge noch kein verbindliches Recht.',
     },
     basis: 'Aus dem Standort und den geprüften Einträgen der Plattform, wie {productName} es auch im Chat liest.',
+    asOf: {
+      filed_on: 'Stand {date} · aus der Einreichung; es gilt, was an diesem Tag in Kraft war',
+      today: 'Stand heute, {date} · kein Einreichdatum bekannt',
+    },
     disclaimer: 'Keine Rechtsberatung.',
     ask: '{productName} fragen',
     askQuestion: 'Was regelt {name} für dieses Projekt?',

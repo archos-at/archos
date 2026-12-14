@@ -1,14 +1,13 @@
 'use client'
 
 import { type Dispatch, type JSX, type ReactNode, type SetStateAction } from 'react'
-import { ExternalLink, Link2, MoreHorizontal, PanelRight, ScanSearch, TableProperties, UserPlus, X } from 'lucide-react'
+import { ExternalLink, Link2, MoreHorizontal, PanelRight, ScanSearch, UserPlus, X } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { roomScheduleCopy } from '@/i18n/namespaces/room-schedule'
 import type { DocumentReview as ReviewState } from '../../../hooks/use-document-review'
 import { hasLiveMarks, openMarksLabel, openMarksShortLabel } from '../../open-marks-chip'
 import type { useReviewList } from '../review-list'
@@ -19,7 +18,6 @@ import { GuestAccessBadge } from '../guests/guest-access'
 export function ReviewHeader({
   review,
   documentName,
-  revisionLabel,
   close,
   following,
   setFollowing,
@@ -28,10 +26,8 @@ export function ReviewHeader({
   copyText,
   list,
   exportMenu,
-  planCheckAction = null,
   walkProposals,
   agentOffered,
-  onRoomSchedule,
   onInvite,
   revisionMenu = null,
   changesControl = null,
@@ -41,7 +37,6 @@ export function ReviewHeader({
 }: {
   review: ReviewState
   documentName: string
-  revisionLabel?: string | null
   close: () => void
   following: string | null
   setFollowing: Dispatch<SetStateAction<string | null>>
@@ -50,10 +45,8 @@ export function ReviewHeader({
   copyText: (text: string) => void
   list: ReturnType<typeof useReviewList>
   exportMenu: ReactNode
-  planCheckAction?: ReactNode
   walkProposals: () => void
   agentOffered: boolean
-  onRoomSchedule?: () => void
   /** Starts a review round, or invites into the open one. */
   onInvite?: () => void
   /** "Revision 4 ▾": the revisions of this sheet. */
@@ -65,7 +58,6 @@ export function ReviewHeader({
   sheetMore?: ReactNode
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const schedule = useTranslations(roomScheduleCopy)
   const { locale } = useLocale()
   const { room } = review
   const { beside: listBeside } = list
@@ -100,9 +92,6 @@ export function ReviewHeader({
           },
         ]
       : []),
-    ...(onRoomSchedule
-      ? [{ type: 'item' as const, id: 'schedule', label: schedule('action'), icon: TableProperties, testId: 'review-room-schedule', attr: 'review-room-schedule', onSelect: onRoomSchedule }]
-      : []),
   ]
   return (
     <header className="flex min-h-13 shrink-0 items-center gap-3 border-b px-3 pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-0">
@@ -126,12 +115,11 @@ export function ReviewHeader({
         <DialogTitle className="text-foreground flex min-w-0 text-lg leading-7 font-semibold">
           <MiddleTruncate text={documentName} tail={12} />
         </DialogTitle>
-        {revisionMenu ?? (revisionLabel && <span className="text-foreground shrink-0 text-base">{revisionLabel}</span>)}
+        {revisionMenu}
         {changesControl}
         {meeting?.status}
         <DialogDescription className="sr-only">
           {[
-            revisionLabel,
             review.revision?.replacedBy
               ? t('review.replacedBy', { name: review.revision.replacedBy.filename })
               : review.revision?.replaces[0]
@@ -155,7 +143,6 @@ export function ReviewHeader({
           </span>
         )}
         {meeting ? meeting.people : !sheet && <Presence review={review} following={following} onFollow={setFollowing} />}
-        {planCheckAction}
         {listBeside && !sheet && exportMenu}
         {agentOffered && <AgentReview review={review} onWalk={walkProposals} primary={sheet} />}
         {onInvite && !meeting && (

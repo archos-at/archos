@@ -15,7 +15,6 @@ import {
   backendRefusal,
   BACKEND_OPERATIONS,
   callBackendOperation,
-  findBackendOperation,
   toMcpContent,
 } from './backend-operations'
 import { MAX_TEXT_BYTES } from './dispatch'
@@ -356,10 +355,5 @@ describe('toMcpContent', () => {
       { type: 'text', text: 'Seite 3' },
       { type: 'image', mimeType: 'image/jpeg', data: 'QUJD' },
     ])
-  })
-
-  it('finds every operation by name', () => {
-    expect(findBackendOperation('ifc-measure')?.tool).toBe('ifc_measure')
-    expect(findBackendOperation('nope')).toBeUndefined()
   })
 })

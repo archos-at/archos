@@ -1,32 +1,40 @@
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import type { FileItem } from './project-file-workspace'
 
-const pane = vi.hoisted(() => ({ mounts: 0, props: {} as Record<string, unknown> }))
+const view = vi.hoisted(() => ({ mounts: 0, props: {} as Record<string, unknown> }))
 const nav = vi.hoisted(() => ({ pathname: '/app/projects/p1/files' }))
 const mobile = vi.hoisted(() => ({ is: false }))
 
 vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }))
 
 vi.mock('@/hooks/use-is-mobile', () => ({
   useIsMobile: () => mobile.is,
 }))
 
-vi.mock('./file-preview-pane', async () => {
+vi.mock('./document-view/document-view', async () => {
   const React = await import('react')
   return {
-    FilePreviewPane: function FilePreviewPaneMock(props: Record<string, unknown>) {
-      pane.props = props
+    DocumentView: function DocumentViewMock(props: Record<string, unknown>) {
+      view.props = props
       React.useEffect(() => {
-        pane.mounts += 1
+        view.mounts += 1
       }, [])
-      return React.createElement('div', { 'data-testid': 'file-preview-pane' }, [
-        React.createElement('button', { key: 'a', type: 'button' }, 'pane first'),
-        React.createElement('button', { key: 'b', type: 'button' }, 'pane last'),
+      const press = (name: string, onClick: unknown, key: string) =>
+        typeof onClick === 'function'
+          ? React.createElement('button', { key, type: 'button', onClick }, name)
+          : null
+      return React.createElement('div', { 'data-testid': 'document-view' }, [
+        React.createElement('button', { key: 'a', type: 'button' }, 'view first'),
+        press('Open as a page', props.onExpand, 'expand'),
+        press('Close preview', props.onClose, 'close'),
+        React.createElement('button', { key: 'b', type: 'button' }, 'view last'),
       ])
     },
   }
@@ -34,7 +42,6 @@ vi.mock('./file-preview-pane', async () => {
 
 import { FilePreviewBridge, FilePreviewHost, METADATA_GRACE_POLLS, useFilePeekBesideChat } from './file-preview-host'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 const FILE: FileItem = {
   id: 'doc-1',
@@ -42,7 +49,7 @@ const FILE: FileItem = {
   displayName: null,
   fileSize: 12,
   contentType: 'application/x-step',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   errorMessage: null,
@@ -57,7 +64,7 @@ const FILE: FileItem = {
 
 describe('FilePreviewHost', () => {
   beforeEach(() => {
-    pane.mounts = 0
+    view.mounts = 0
     nav.pathname = '/app/projects/p1/files'
     mobile.is = false
     useFilePreviewStore.setState({
@@ -67,8 +74,6 @@ describe('FilePreviewHost', () => {
       handoff: false,
       peekWidth: 320,
       context: {},
-      peekDetails: false,
-      peekFullScreen: null,
     })
   })
 
@@ -82,38 +87,27 @@ describe('FilePreviewHost', () => {
     })
   })
 
-  it('hands the review’s tally of the marks to the open file and to the listing behind it', () => {
-    const onMarksChanged = vi.fn()
-    useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1', onMarksChanged })
-    render(<FilePreviewHost />)
-
-    const tally = { open: 0, proposed: 1, forYou: 0 }
-    act(() => (pane.props.onMarksChanged as (id: string, marks: typeof tally) => void)('doc-1', tally))
-
-    expect(useFilePreviewStore.getState().file?.marks).toEqual(tally)
-    expect(onMarksChanged).toHaveBeenCalledWith('doc-1', tally)
-  })
-
-  it('keeps the pane mounted (parked) when Ask flips to peek while still on Files', () => {
+  it('keeps the view mounted (parked) when Ask flips to peek while still on Files', () => {
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     render(<FilePreviewHost />)
 
-    expect(screen.getByTestId('file-preview-pane')).toBeInTheDocument()
+    expect(screen.getByTestId('document-view')).toBeInTheDocument()
     expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'parked')
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(pane.mounts).toBe(1)
+    expect(view.mounts).toBe(1)
   })
 
-  it('does not remount the pane when the chat route lands', () => {
+  it('does not remount the view when the chat route lands', () => {
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     const { rerender } = render(
       <FilePreviewBridge>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
-    expect(pane.mounts).toBe(1)
+    expect(view.mounts).toBe(1)
     expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'parked')
+    expect(view.props.visible).toBe(false)
 
     nav.pathname = '/app/projects/p1/chat'
     rerender(
@@ -122,8 +116,9 @@ describe('FilePreviewHost', () => {
       </FilePreviewBridge>,
     )
 
-    expect(pane.mounts).toBe(1)
+    expect(view.mounts).toBe(1)
     expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'peek')
+    expect(view.props.visible).toBe(true)
     expect(screen.getByRole('complementary')).toBeInTheDocument()
     expect(screen.getByText('chat transcript')).toBeVisible()
   })
@@ -143,30 +138,17 @@ describe('FilePreviewHost', () => {
     expect(screen.getByRole('separator')).toBeInTheDocument()
   })
 
-  it('still shows the Files modal and unmounts only when the file is closed', () => {
-    useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
-    const { rerender } = render(<FilePreviewHost />)
-
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'modal')
-
-    useFilePreviewStore.getState().close()
-    rerender(<FilePreviewHost />)
-
-    expect(screen.queryByTestId('file-preview-host')).not.toBeInTheDocument()
-  })
-
-  it('does not show peek chrome on Settings after Ask; the pane stays parked', () => {
+  it('does not show the view on Settings after Ask; it stays parked', () => {
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     nav.pathname = '/app/projects/p1/settings'
     render(<FilePreviewHost />)
 
     expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'parked')
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
-    expect(screen.getByTestId('file-preview-pane')).toBeInTheDocument()
+    expect(screen.getByTestId('document-view')).toBeInTheDocument()
   })
 
-  it('hides the split and parks the pane without dropping the file', () => {
+  it('hides the split and parks the view without dropping the file', () => {
     nav.pathname = '/app/projects/p1/chat'
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     const { rerender } = render(
@@ -187,10 +169,10 @@ describe('FilePreviewHost', () => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
     expect(screen.getByText('chat transcript')).toBeVisible()
     expect(screen.queryByRole('separator')).not.toBeInTheDocument()
-    expect(pane.mounts).toBe(1)
+    expect(view.mounts).toBe(1)
   })
 
-  it('expands on chat as a dialog overlay, not a split', () => {
+  it('opens on chat as a page over the conversation, not a split', () => {
     nav.pathname = '/app/projects/p1/chat'
     useFilePreviewStore.getState().open(FILE, 'expanded', { projectId: 'p1' })
     render(
@@ -200,45 +182,17 @@ describe('FilePreviewHost', () => {
     )
 
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'expanded')
+    expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'page')
     expect(screen.getByText('chat transcript')).toBeVisible()
     expect(screen.queryByRole('separator')).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
 
-  describe('the peek says what the reader needs to know', () => {
+  describe('the open file settles while it is on screen', () => {
     const peekOnChat = (status: string, versionCount: number | null = null): void => {
       nav.pathname = '/app/projects/p1/chat'
       useFilePreviewStore.getState().open({ ...FILE, status, versionCount }, 'peek', { projectId: 'p1' })
     }
-
-    it('says a single-version file that failed cannot be cited', () => {
-      peekOnChat('failed', 1)
-      render(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-
-      expect(screen.getByRole('status')).toHaveTextContent(new RegExp(String.raw`${PRODUCT_NAME} cannot cite this file`, 'i'))
-      fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Details' }))
-      expect(useFilePreviewStore.getState().peekDetails).toBe(true)
-      expect(useFilePreviewStore.getState().mode).toBe('peek')
-    })
-
-    it('says a failed re-upload is still cited through the previous version', () => {
-      peekOnChat('failed', 2)
-      render(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-
-      const strip = screen.getByRole('status')
-      expect(strip).toHaveTextContent(/still citing the previous revision/i)
-      expect(strip).not.toHaveTextContent(/cannot cite/i)
-      expect(within(strip).getByRole('button', { name: 'Details' })).toBeInTheDocument()
-    })
 
     it('picks up the version count from the settling poll after a re-upload', async () => {
       const fetchMock = vi.fn().mockResolvedValue({
@@ -260,39 +214,17 @@ describe('FilePreviewHost', () => {
         })
 
         expect(useFilePreviewStore.getState().file).toMatchObject({ status: 'failed', versionCount: 2 })
-        expect(screen.getByRole('status')).toHaveTextContent(/still citing the previous revision/i)
+        expect(view.props.file).toMatchObject({ status: 'failed', versionCount: 2 })
       } finally {
         vi.useRealTimers()
         vi.unstubAllGlobals()
       }
     })
 
-    it('carries the status of a file the agent cannot cite yet', () => {
-      peekOnChat('processing')
-      render(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-
-      expect(screen.getByRole('status')).toHaveTextContent(/cannot cite this file until it has been read/i)
-    })
-
-    it('stays quiet about a file that is ready', () => {
-      peekOnChat('ready')
-      render(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-
-      expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    })
-
     it('settles a still-indexing file on screen instead of leaving a stale badge', async () => {
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ id: 'doc-1', status: 'ready' }),
+        json: async () => ({ id: 'doc-1', status: 'completed' }),
       })
       vi.stubGlobal('fetch', fetchMock)
       vi.useFakeTimers()
@@ -309,7 +241,7 @@ describe('FilePreviewHost', () => {
         })
 
         expect(fetchMock).toHaveBeenCalledWith('/api/documents/doc-1/status')
-        expect(useFilePreviewStore.getState().file?.status).toBe('ready')
+        expect(useFilePreviewStore.getState().file?.status).toBe('completed')
       } finally {
         vi.useRealTimers()
         vi.unstubAllGlobals()
@@ -318,7 +250,7 @@ describe('FilePreviewHost', () => {
 
     const statusBody = (overrides: Record<string, unknown>) => ({
       ok: true,
-      json: async () => ({ id: 'doc-1', filename: 'model.ifc', status: 'ready', ...overrides }),
+      json: async () => ({ id: 'doc-1', filename: 'model.ifc', status: 'completed', ...overrides }),
     })
 
     const settle = async (ticks: number): Promise<void> => {
@@ -352,7 +284,7 @@ describe('FilePreviewHost', () => {
         await settle(1)
 
         expect(useFilePreviewStore.getState().file).toMatchObject({
-          status: 'ready',
+          status: 'completed',
           summary: 'Ein Brandschutzkonzept.',
           pageCount: 12,
           chunkCount: 40,
@@ -393,7 +325,7 @@ describe('FilePreviewHost', () => {
         await settle(10)
 
         expect(fetchMock).toHaveBeenCalledTimes(1 + METADATA_GRACE_POLLS)
-        expect(useFilePreviewStore.getState().file?.status).toBe('ready')
+        expect(useFilePreviewStore.getState().file?.status).toBe('completed')
       } finally {
         vi.useRealTimers()
         vi.unstubAllGlobals()
@@ -442,10 +374,10 @@ describe('FilePreviewHost', () => {
     })
   })
 
-  describe('the peek’s toolbar', () => {
-    const renderPeek = (): void => {
+  describe('one view, told where it stands', () => {
+    const renderOnChat = (mode: 'peek' | 'expanded'): void => {
       nav.pathname = '/app/projects/p1/chat'
-      useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
+      useFilePreviewStore.getState().open(FILE, mode, { projectId: 'p1' })
       render(
         <FilePreviewBridge>
           <div>chat transcript</div>
@@ -453,44 +385,54 @@ describe('FilePreviewHost', () => {
       )
     }
 
-    it('offers the details behind ⓘ, beside download, full screen and close, and says whether they are open', () => {
-      renderPeek()
-      const info = screen.getByTestId('file-peek-details-toggle')
-      expect(info).toHaveAccessibleName('Details')
-      expect(info).toHaveAttribute('aria-expanded', 'false')
-      expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument()
-      expect(screen.getByTestId('file-peek-full-screen')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /close preview/i })).toBeInTheDocument()
+    it('sits beside the conversation with no way back to name, and opens as a page from there', () => {
+      renderOnChat('peek')
+      expect(view.props).toMatchObject({ placement: 'beside', placeLabel: undefined })
 
-      fireEvent.click(info)
-      expect(useFilePreviewStore.getState().peekDetails).toBe(true)
-      expect(info).toHaveAttribute('aria-expanded', 'true')
-
-      fireEvent.click(info)
-      expect(useFilePreviewStore.getState().peekDetails).toBe(false)
-    })
-
-    it('opens the review full screen when the pane offers it, and stays the peek behind it', () => {
-      const openReview = vi.fn()
-      renderPeek()
-      act(() => useFilePreviewStore.getState().setPeekFullScreen(openReview))
-      const fullScreen = screen.getByTestId('file-peek-full-screen')
-      expect(fullScreen).toHaveAccessibleName('Open review')
-
-      fireEvent.click(fullScreen)
-
-      expect(openReview).toHaveBeenCalledTimes(1)
-      expect(useFilePreviewStore.getState().mode).toBe('peek')
-    })
-
-    it('enlarges the pane for a document the review cannot hold', () => {
-      renderPeek()
-      const fullScreen = screen.getByTestId('file-peek-full-screen')
-      expect(fullScreen).toHaveAccessibleName('Open larger')
-
-      fireEvent.click(fullScreen)
+      fireEvent.click(screen.getByRole('button', { name: 'Open as a page' }))
 
       expect(useFilePreviewStore.getState().mode).toBe('expanded')
+      expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'page')
+      expect(view.props).toMatchObject({ placement: 'page', placeLabel: 'Chat', onExpand: undefined })
+      expect(view.mounts).toBe(1)
+    })
+
+    it('goes back beside the conversation when the page opened from it closes', () => {
+      renderOnChat('expanded')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close preview' }))
+
+      expect(useFilePreviewStore.getState().mode).toBe('peek')
+      expect(useFilePreviewStore.getState().file?.id).toBe('doc-1')
+    })
+
+    it('names the place a page opened from Documents goes back to, and closes there', () => {
+      useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+      render(<FilePreviewHost />)
+      expect(view.props).toMatchObject({ placement: 'page', placeLabel: 'Documents' })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close preview' }))
+
+      expect(useFilePreviewStore.getState().file).toBeNull()
+    })
+
+    it('names the personal shelf for a file opened from it', () => {
+      useFilePreviewStore.getState().open(FILE, 'modal', { scope: 'personal' })
+      render(<FilePreviewHost />)
+      expect(view.props).toMatchObject({ placeLabel: 'My files' })
+    })
+
+    it('keeps the page open on Escape, which belongs to what is inside it', () => {
+      useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+      render(<FilePreviewHost />)
+      const inside = screen.getByRole('button', { name: 'view first' })
+      inside.focus()
+
+      fireEvent.keyDown(inside, { key: 'Escape' })
+      fireEvent.keyDown(document, { key: 'Escape' })
+
+      expect(useFilePreviewStore.getState().file?.id).toBe('doc-1')
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
     })
   })
 
@@ -501,7 +443,7 @@ describe('FilePreviewHost', () => {
       render(
         <FilePreviewBridge>
           <div>chat transcript</div>
-          {/* Stands in for the composer's "Asking about …" bar, which is what
+          {/* Stands in for the composer's "About …" bar, which is what
               appears in the same commit the peek goes away in. */}
           <button type="button" data-testid="composer-show-file">
             Datei anzeigen
@@ -547,65 +489,7 @@ describe('FilePreviewHost', () => {
     })
   })
 
-  describe('the pane announces its own arrival', () => {
-    const renderBridge = () =>
-      render(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-
-    it('animates on every arrival, not only the first', () => {
-      useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
-      const { rerender } = renderBridge()
-      const host = () => screen.getByTestId('file-preview-host')
-      expect(host().className).not.toContain('animate-in')
-
-      nav.pathname = '/app/projects/p1/chat'
-      rerender(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-      expect(host().className).toContain('animate-in')
-
-      fireEvent.animationEnd(host())
-      expect(host().className).not.toContain('animate-in')
-
-      useFilePreviewStore.getState().hide()
-      rerender(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-      useFilePreviewStore.getState().peek()
-      rerender(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-
-      expect(host().className).toContain('animate-in')
-    })
-
-    it('animates when a citation swaps one document for another', () => {
-      nav.pathname = '/app/projects/p1/chat'
-      useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
-      const { rerender } = renderBridge()
-      fireEvent.animationEnd(screen.getByTestId('file-preview-host'))
-
-      useFilePreviewStore.getState().open({ ...FILE, id: 'doc-2' }, 'peek', { projectId: 'p1' })
-      rerender(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-
-      expect(screen.getByTestId('file-preview-host').className).toContain('animate-in')
-    })
-  })
-
-  describe('the enlarged view keeps the promise `aria-modal` makes', () => {
+  describe('the page keeps the promise `aria-modal` makes', () => {
     const renderExpanded = () => {
       nav.pathname = '/app/projects/p1/chat'
       useFilePreviewStore.getState().open(FILE, 'expanded', { projectId: 'p1' })
@@ -618,22 +502,22 @@ describe('FilePreviewHost', () => {
 
     it('wraps Tab at the end back to the beginning', () => {
       renderExpanded()
-      const last = screen.getByRole('button', { name: 'pane last' })
+      const last = screen.getByRole('button', { name: 'view last' })
       last.focus()
 
       fireEvent.keyDown(document, { key: 'Tab' })
 
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'pane first' }))
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'view first' }))
     })
 
     it('wraps Shift+Tab at the beginning back to the end', () => {
       renderExpanded()
-      const first = screen.getByRole('button', { name: 'pane first' })
+      const first = screen.getByRole('button', { name: 'view first' })
       first.focus()
 
       fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
 
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'pane last' }))
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'view last' }))
     })
 
     it('leaves Tab alone in the peek, which is not modal', () => {
@@ -666,8 +550,9 @@ describe('FilePreviewHost', () => {
       rerender(<FilePreviewHost />)
 
       expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'peek')
-      expect(pane.mounts).toBe(1)
+      expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'page')
+      expect(view.props).toMatchObject({ placement: 'page' })
+      expect(view.mounts).toBe(1)
     })
 
     it('hands over the moment the conversation is on screen, and lets go', () => {
@@ -689,7 +574,7 @@ describe('FilePreviewHost', () => {
       expect(screen.getByRole('complementary')).toBeInTheDocument()
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(useFilePreviewStore.getState().handoff).toBe(false)
-      expect(pane.mounts).toBe(1)
+      expect(view.mounts).toBe(1)
     })
 
     it('still parks when the reader simply walks away', () => {
@@ -734,13 +619,6 @@ describe('FilePreviewHost', () => {
 
       expect(useFilePreviewStore.getState().hidden).toBe(false)
       expect(screen.getByRole('complementary')).toBeInTheDocument()
-      expect(screen.queryByTestId('file-peek-restore')).not.toBeInTheDocument()
-    })
-
-    it('does not leave one where the pane could not have been anyway', () => {
-      nav.pathname = '/app/projects/p1/files'
-      renderSplit()
-
       expect(screen.queryByTestId('file-peek-restore')).not.toBeInTheDocument()
     })
   })

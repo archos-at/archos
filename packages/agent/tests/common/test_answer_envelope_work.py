@@ -3,8 +3,6 @@ from __future__ import annotations
 import json
 import pathlib
 
-from agent.common.answer_envelope import WORK_ITEMS_MAX
-from agent.common.answer_envelope import WORK_TEXT_MAX_CHARS
 from agent.common.answer_envelope import AnswerMeta
 from agent.common.envelope_gates import gate_answer_meta
 
@@ -26,18 +24,6 @@ def test_a_work_report_survives_only_on_a_work_turn() -> None:
     assert "work" not in (_gate({"kind": "walkthrough", "work": work}) or {})
     assert "work" not in (_gate({"work": work}) or {})
     assert _gate({"kind": "work", "work": work}) == {"v": 1, "kind": "work", "work": work}
-
-
-def test_each_list_is_bounded_and_a_paragraph_is_not_a_line() -> None:
-    lines = [{"text": f"Schritt {n}"} for n in range(WORK_ITEMS_MAX + 3)]
-    paragraph = {"text": "x" * (WORK_TEXT_MAX_CHARS + 1)}
-    long_ref = {"text": "Mitglied aufnehmen", "ref": "r" * 200, "who": "Lena Berger"}
-    payload = _gate({"kind": "work", "work": {"next": [paragraph, *lines], "proposed": [long_ref], "done": []}})
-    assert payload is not None
-    assert len(payload["work"]["next"]) == WORK_ITEMS_MAX
-    assert payload["work"]["next"][0] == {"text": "Schritt 0"}
-    assert payload["work"]["proposed"] == [{"text": "Mitglied aufnehmen", "who": "Lena Berger"}]
-    assert "done" not in payload["work"]
 
 
 def test_a_work_turn_never_keeps_a_verdict() -> None:

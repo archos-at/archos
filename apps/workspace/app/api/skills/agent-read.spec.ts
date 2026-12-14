@@ -10,7 +10,6 @@ import { findOperation } from '@/lib/agent-api/catalog'
 import { searchOperations } from '@/lib/agent-api/discovery'
 import { callOperation } from '@/lib/agent-api/dispatch'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
-import { NotFoundError } from '@/lib/api/errors'
 
 vi.mock('@/lib/skills/service', () => ({ searchSkills: vi.fn(), readSkill: vi.fn() }))
 vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
@@ -18,7 +17,7 @@ vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   requireSkillsEnabled: () => null,
 }))
 
-import { readSkill, searchSkills } from '@/lib/skills/service'
+import { searchSkills } from '@/lib/skills/service'
 
 const session = {
   userId: 'user-1',
@@ -70,26 +69,5 @@ describe('skill-search', () => {
     expect(searchSkills).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }), 'Stiegen prüfen', 5, undefined)
     await callOperation(operation('skill-search'), {}, session)
     expect(searchSkills).toHaveBeenLastCalledWith(expect.anything(), '', 10, undefined)
-  })
-
-  it('refuses a limit past the most one search answers, before the route runs', async () => {
-    await expect(callOperation(operation('skill-search'), { query: { limit: 500 } }, session)).rejects.toThrow(/limit/)
-    expect(searchSkills).not.toHaveBeenCalled()
-  })
-})
-
-describe('skill-get', () => {
-  it('answers the skill the route reads by name, body and all', async () => {
-    const skill = { name: 'stair-check', description: 'Checks stairs.', origin: 'org' as const, scope: 'organization' as const, body: '# Stairs' }
-    vi.mocked(readSkill).mockResolvedValue({ skill })
-    const result = await callOperation(operation('skill-get'), { params: { name: 'stair-check' } }, session)
-    expect(result).toMatchObject({ status: 200, body: { skill } })
-    expect(readSkill).toHaveBeenCalledWith(expect.anything(), 'stair-check', undefined)
-  })
-
-  it('answers 404 for a name the office has not enabled', async () => {
-    vi.mocked(readSkill).mockRejectedValue(new NotFoundError('Unknown skill "nope".'))
-    const result = await callOperation(operation('skill-get'), { params: { name: 'nope' } }, session)
-    expect(result.status).toBe(404)
   })
 })

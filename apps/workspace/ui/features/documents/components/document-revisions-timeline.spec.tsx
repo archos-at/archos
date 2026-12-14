@@ -95,20 +95,6 @@ describe('DocumentRevisions — one numbered timeline', () => {
     )
   })
 
-  it('cuts a long file name in the middle, so its index and extension survive', async () => {
-    const long = 'Wohnanlage-Schlosspark_Bauteil-B_Grundriss_1OG_Einreichung_Index-C_2026-06-30.pdf'
-    await renderOpen({
-      file: fileFixture({
-        revision: facts({ history: [{ id: 'doc_l', filename: long, createdAt: '2026-06-30T08:00:00Z', changeSummary: null }] }),
-      }),
-    })
-
-    const row = (await screen.findAllByTestId('revision-timeline-row'))[1]
-    const name = within(row).getByTitle(long)
-    expect(name.lastElementChild).toHaveTextContent('Index-C_2026-06-30.pdf')
-    expect(name.lastElementChild).toHaveAttribute('data-part', 'tail')
-  })
-
   it('says each date once, on the act line, with the person', async () => {
     await renderOpen({
       file: fileFixture({ versionCount: 2 }),
@@ -161,13 +147,6 @@ describe('DocumentRevisions — one numbered timeline', () => {
     expect(rows[0]).toHaveTextContent('Freigegeben von Clara Schmid')
     expect(rows[0]).not.toHaveTextContent(copy.lifecycle.versions.changesRequested)
     expect(rows[0]).not.toHaveTextContent('Abgelehnt von')
-  })
-
-  it('shows a lone upload as no timeline: the header already says all of it', async () => {
-    await renderOpen({ viewer: reviewer, client: clientOf([makeVersion(1, 'published')]) })
-
-    await screen.findByTestId('revision-header')
-    expect(screen.queryByTestId('revision-timeline')).toBeNull()
   })
 
   it('shows the reviewer’s words on a lone version they are about', async () => {

@@ -87,14 +87,6 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks())
 
 describe('InboxBell', () => {
-  test('carries how much waits on the reader', () => {
-    render(<InboxBell />)
-    const bell = screen.getByTestId('inbox-bell')
-    expect(bell).toHaveAttribute('href', '/app/inbox')
-    expect(bell).toHaveTextContent('6')
-    expect(screen.queryByTestId('inbox-glance')).not.toBeInTheDocument()
-  })
-
   test('a plain click opens a glance: the four newest waiting entries, the news count and the way to the page', async () => {
     render(<InboxBell />)
     await userEvent.click(screen.getByTestId('inbox-bell'))

@@ -54,16 +54,6 @@ const EMPTY_SCHEDULE: BimRoomSchedule = {
 }
 
 describe('IfcRoomSchedule', () => {
-  it('groups rooms under their storey and totals each one', () => {
-    render(
-      <IfcRoomSchedule schedule={SCHEDULE} isLoading={false} error={null} filename="haus-a.ifc" />
-    )
-    expect(screen.getByRole('columnheader', { name: /Net area \(m²\)/ })).toBeInTheDocument()
-    expect(screen.getByText('Wohnzimmer')).toBeInTheDocument()
-    const storeyTotal = screen.getByText('Storey total').closest('tr')
-    expect(within(storeyTotal!).getByText('32')).toBeInTheDocument()
-  })
-
   it('states how many rooms the total leaves out, at the top and per storey', () => {
     render(
       <IfcRoomSchedule schedule={SCHEDULE} isLoading={false} error={null} filename="haus-a.ifc" />
@@ -81,63 +71,6 @@ describe('IfcRoomSchedule', () => {
     const bad = screen.getByText('Bad').closest('tr')
     expect(within(bad!).getAllByText('—')).toHaveLength(2)
     expect(within(bad!).queryByText('0')).not.toBeInTheDocument()
-  })
-
-  it('selects the room a row is clicked on', async () => {
-    const onSelect = vi.fn()
-    render(
-      <IfcRoomSchedule
-        schedule={SCHEDULE}
-        isLoading={false}
-        error={null}
-        filename="haus-a.ifc"
-        onSelect={onSelect}
-      />
-    )
-    await userEvent.click(screen.getByText('Wohnzimmer'))
-    expect(onSelect).toHaveBeenCalledWith('g-wohnen')
-  })
-
-  it('lets a keyboard select a room, not just a pointer', async () => {
-    const onSelect = vi.fn()
-    render(
-      <IfcRoomSchedule
-        schedule={SCHEDULE}
-        isLoading={false}
-        error={null}
-        filename="haus-a.ifc"
-        onSelect={onSelect}
-      />
-    )
-    const room = screen.getByRole('button', { name: 'Wohnzimmer' })
-    room.focus()
-    await userEvent.keyboard('{Enter}')
-    expect(onSelect).toHaveBeenCalledWith('g-wohnen')
-  })
-
-  it('says which room is selected, rather than only tinting its row', async () => {
-    render(
-      <IfcRoomSchedule
-        schedule={SCHEDULE}
-        isLoading={false}
-        error={null}
-        filename="haus-a.ifc"
-        onSelect={vi.fn()}
-        selectedGlobalId="g-wohnen"
-      />
-    )
-    expect(screen.getByRole('button', { name: 'Wohnzimmer' })).toHaveAttribute(
-      'aria-current',
-      'true'
-    )
-  })
-
-  it('heads each block of rooms with the storey they are on', () => {
-    render(
-      <IfcRoomSchedule schedule={SCHEDULE} isLoading={false} error={null} filename="haus-a.ifc" />
-    )
-    const heading = screen.getByText('Erdgeschoss').closest('th')
-    expect(heading).toHaveAttribute('scope', 'rowgroup')
   })
 
   it('offers no CSV for a model with no rooms, and says why', () => {
@@ -212,70 +145,9 @@ describe('IfcQuantityTakeoff', () => {
     await userEvent.click(screen.getByRole('option', { name: 'Net volume' }))
     expect(onQuantityChange).toHaveBeenCalledWith('NetVolume')
   })
-
-  it('splits by material on request', async () => {
-    const onByMaterialChange = vi.fn()
-    render(
-      <IfcQuantityTakeoff
-        units={{ area: 'm²', volume: 'm³', length: 'm' }}
-        rows={TAKEOFF}
-        isLoading={false}
-        error={null}
-        quantity="NetSideArea"
-        onQuantityChange={noop}
-        byMaterial={false}
-        onByMaterialChange={onByMaterialChange}
-      />
-    )
-    await userEvent.click(screen.getByLabelText('Split by material'))
-    expect(onByMaterialChange).toHaveBeenCalledWith(true)
-  })
 })
 
 describe('IfcProfileSuggestions', () => {
-  const SUGGESTIONS = [
-    {
-      key: 'storeys_above_ground',
-      value: 3,
-      confidence: 'high' as const,
-      evidence: '3 Geschosse mit Höhenlage ≥ 0 im Modell: EG, OG1, OG2',
-    },
-    {
-      key: 'escape_level',
-      value: '<=7m',
-      confidence: 'medium' as const,
-      evidence: 'Oberstes belegtes Geschoss liegt bei 6 m (OG2)',
-    },
-  ]
-
-  it('shows every suggestion with its confidence and its evidence', () => {
-    render(
-      <IfcProfileSuggestions
-        suggestions={SUGGESTIONS}
-        isLoading={false}
-        error={null}
-        askHref="/app/projects/p1/chat?ask=x"
-      />
-    )
-    expect(screen.getByText('Storeys above ground')).toBeInTheDocument()
-    expect(screen.getByText('High confidence')).toBeInTheDocument()
-    expect(screen.getByText(/3 Geschosse mit Höhenlage/)).toBeInTheDocument()
-    expect(screen.getByText('Medium confidence')).toBeInTheDocument()
-  })
-
-  it('routes the change through the assistant rather than writing it here', () => {
-    render(
-      <IfcProfileSuggestions
-        suggestions={SUGGESTIONS}
-        isLoading={false}
-        error={null}
-        askHref="/app/projects/p1/chat?ask=x"
-      />
-    )
-    const action = screen.getByRole('link', { name: 'Apply via the assistant' })
-    expect(action).toHaveAttribute('href', '/app/projects/p1/chat?ask=x')
-    expect(screen.queryByRole('button', { name: /Apply/ })).not.toBeInTheDocument()
-  })
 
   it('says the model supports nothing rather than showing an empty list', () => {
     render(

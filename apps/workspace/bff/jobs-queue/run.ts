@@ -19,14 +19,12 @@ export class SliceAbortedError extends Error {
 }
 
 export const SYSTEM_READER_JOBS: Partial<Record<string, SystemReader>> = {
-  office_rendition: 'rendition',
   bim_extract: 'rendition',
   search_facets_sync: 'search-projection',
-  revision_notice: 'document-notices',
+  reading_settled: 'ingestion',
   revision_changes: 'document-notices',
-  document_check: 'document-notices',
+  revision_told: 'document-notices',
   annotation_due_reminders: 'document-notices',
-  purge_binned_chunks: 'bin-purge',
 }
 
 export async function runHandler(job: {

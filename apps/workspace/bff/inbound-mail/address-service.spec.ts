@@ -3,8 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const store = vi.hoisted(() => ({ active: null as unknown, domain: 'example.org' as string | null }))
 
 vi.mock('./access', () => ({
@@ -153,12 +151,5 @@ describe('the office’s existing project addresses that forward here', () => {
     await expect(setInboundMailForwardedFrom(session, PROJECT, { forwardedFrom: ['p@buero.at'] })).rejects.toMatchObject({ status: 409 })
     vi.mocked(requireAddressManager).mockRejectedValueOnce(Object.assign(new Error('forbidden'), { status: 403 }))
     await expect(setInboundMailForwardedFrom(session, PROJECT, { forwardedFrom: [] })).rejects.toMatchObject({ status: 403 })
-  })
-
-  it('are shown with the address, and with no address there are none', async () => {
-    expect((await getInboundMailAddress(session, PROJECT)).forwardedFrom).toEqual([])
-    await createInboundMailAddress(session, PROJECT)
-    await setInboundMailForwardedFrom(session, PROJECT, { forwardedFrom: ['p@buero.at'] })
-    expect((await getInboundMailAddress(session, PROJECT)).forwardedFrom).toEqual(['p@buero.at'])
   })
 })

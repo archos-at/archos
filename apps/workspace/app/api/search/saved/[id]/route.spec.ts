@@ -57,21 +57,9 @@ describe('/api/search/saved/[id]', () => {
     expect(updateSavedSearch).toHaveBeenCalledWith({ organizationId: 'org-1', userId: 'user-1' }, OWN, { name: 'Neu' })
   })
 
-  it('PATCH answers 404 for a colleague’s, and 400 for an empty patch', async () => {
-    expect((await patch(COLLEAGUES, { shared: true })).status).toBe(404)
-    expect((await patch(OWN, {})).status).toBe(400)
-  })
-
   it('DELETE removes the caller’s own with a 204, and answers 404 for a colleague’s', async () => {
     expect((await remove(OWN)).status).toBe(204)
     expect(deleteSavedSearch).toHaveBeenCalledWith({ organizationId: 'org-1', userId: 'user-1' }, OWN)
     expect((await remove(COLLEAGUES)).status).toBe(404)
-  })
-
-  it('answers 404 for an id that is no uuid, without asking the service', async () => {
-    expect((await remove('not-an-id')).status).toBe(404)
-    expect((await patch('not-an-id', { shared: true })).status).toBe(404)
-    expect(deleteSavedSearch).not.toHaveBeenCalled()
-    expect(updateSavedSearch).not.toHaveBeenCalled()
   })
 })

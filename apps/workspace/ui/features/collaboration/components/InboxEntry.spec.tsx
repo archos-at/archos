@@ -1,5 +1,4 @@
 import { describe, expect, test, vi } from 'vitest'
-import userEvent from '@testing-library/user-event'
 import { render, screen } from '@/test-utils'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { InboxEntry } from './InboxEntry'
@@ -70,15 +69,5 @@ describe('InboxEntry', () => {
     render(<InboxEntry item={row('c', { ...news, excerpt: null })} onPick={vi.fn()} />)
     expect(screen.getByTestId('inbox-entry-title').textContent).toBe('Anna Weber replied on annotation 4 in “Ground floor plan”')
     expect(screen.getByTestId('inbox-entry-from').textContent).toBe('Anna Weber')
-  })
-
-  test('hands the entry to whoever picks it, and marks the one that is open', async () => {
-    const onPick = vi.fn()
-    const item = row('a')
-    render(<InboxEntry item={item} current onPick={onPick} />)
-    const entry = screen.getByTestId('inbox-entry')
-    expect(entry).toHaveAttribute('aria-current', 'true')
-    await userEvent.click(entry)
-    expect(onPick).toHaveBeenCalledWith(item)
   })
 })

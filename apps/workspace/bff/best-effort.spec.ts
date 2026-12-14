@@ -5,10 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bestEffort, bestEffortInBackground } from './best-effort'
 import { requireTenantContext, withTenant } from './db/tenant-context'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/analytics/posthog-server', () => ({
   getPosthogServer: () => null,
-  serverEventIdentity: () => ({ distinctId: 'system', properties: {} }),
+  serverEventIdentity: () => ({ distinctId: 'system', properties: {}, options: { process_person_profile: false } }),
 }))
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))

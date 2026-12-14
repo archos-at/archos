@@ -7,7 +7,6 @@ import {
   htmlViewResponsePolicy,
   stripDocumentOverrides,
 } from './compose'
-import { VIEW_FONTS } from './libraries'
 import { HTML_VIEW_DEFAULT_THEMES } from './theme'
 
 const NONCE = 'AbCdEfGhIjKlMnOpQrStUvWx'
@@ -97,13 +96,6 @@ describe("the app's faces", () => {
     }
     expect(directives(htmlViewResponsePolicy({ trust: 'foreign', nonce: NONCE }))).toContain('font-src data:')
   })
-
-  it('declares General Sans and Geist Mono from the staged files in an agent view only', () => {
-    const agent = composeHtmlView('<p>a</p>', { trust: 'agent' })
-    for (const font of VIEW_FONTS) expect(agent).toContain(`@font-face{font-family:"${font.family}";src:url(${font.url})`)
-    expect(VIEW_FONTS.map((font) => font.family)).toEqual(['General Sans', 'Geist Mono'])
-    expect(composeHtmlView('<p>a</p>', { trust: 'foreign', nonce: NONCE })).not.toContain('@font-face')
-  })
 })
 
 describe('stripDocumentOverrides', () => {
@@ -174,16 +166,6 @@ describe('composeHtmlView', () => {
     expect(base).toBeGreaterThan(theme)
     expect(boot).toBeGreaterThan(base)
     expect(mine).toBeGreaterThan(boot)
-  })
-
-  it('keeps a leading doctype first and adds one when missing', () => {
-    expect(composeHtmlView('  <!DOCTYPE html PUBLIC "x"><p>a</p>', { trust: 'agent' })).toMatch(
-      /^\s*<!DOCTYPE html PUBLIC "x"><meta charset="utf-8">/
-    )
-    expect(
-      composeHtmlView('<p>a</p>', { trust: 'agent' }).startsWith('<!doctype html><meta charset')
-    ).toBe(true)
-    expect(composeHtmlView('<p>a</p>', { trust: 'agent' }).match(/<!doctype/gi)).toHaveLength(1)
   })
 
   it('strips base and refresh from the author content, in the output', () => {

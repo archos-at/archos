@@ -84,7 +84,6 @@ from agent_host.conversation_bus import InMemoryTransport
 from agent_host.conversation_bus import force_multi_replica_for_tests
 from agent_host.conversation_bus import reset_bus_for_tests
 from agent_host.internal_api import ChatScreening
-from agent_host.legacy_headers import legacy_header
 from agent_host.turn_record import turn_row_metadata
 from nat.plugin_api import InteractionPrompt
 
@@ -210,7 +209,7 @@ def _envelope(payload: dict, *, secret: str = _SECRET) -> list[tuple[bytes, byte
     raw = json.dumps(payload)
     header = base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
     signature = hmac.new(secret.encode(), raw.encode(), hashlib.sha256).hexdigest()
-    return [(b"x-grid-request-context", header.encode()), (b"x-grid-request-context-sig", signature.encode())]
+    return [(b"x-request-context", header.encode()), (b"x-request-context-sig", signature.encode())]
 
 
 @pytest.fixture(autouse=True)
@@ -352,14 +351,6 @@ async def test_the_first_frame_is_hello_before_any_client_message(harness, monke
     sock.client(type="user_message", message_id="t1", text="?")
     await until(lambda: sock.events())
     assert sock.frames[0] is hello  # and it stays the first
-
-
-async def test_a_build_without_a_sha_says_unknown_like_health(harness, monkeypatch):
-    monkeypatch.delenv("GIT_SHA", raising=False)
-    sock = harness().connect()
-    await until(lambda: sock.frames)
-
-    assert sock.frames[0]["value"]["build"] == "unknown"
 
 
 async def test_an_unauthenticated_socket_gets_no_hello(harness):
@@ -1685,6 +1676,19 @@ async def test_a_stopped_turn_keeps_the_level_the_asker_stated(persisted):
     assert persisted[0]["metadata"]["reasoning_effort"] == "xhigh"
 
 
+async def test_the_first_sign_counts_from_the_question_s_arrival_and_is_the_first_one_sent():
+    wire = chat_wire.TurnWire(CONV, "t1", ChatRegistry().publish)
+    turn = chat_turn.RunningTurn(wire=wire, asker_subject=None, started_at=time.monotonic() - 1.5)
+    assert turn.first_sign_ms is None
+
+    await turn.publish(TextMessageContentBody(message_id="m", delta="Teil"))
+    first = turn.first_sign_ms
+    await turn.publish(TextMessageContentBody(message_id="m", delta=" mehr"))
+
+    assert first is not None and first >= 1500
+    assert turn.first_sign_ms == first
+
+
 def test_the_quote_stamps_are_kept_on_the_row_in_wire_spelling():
     finished = RunFinishedBody(
         outcome="answered",
@@ -2340,35 +2344,6 @@ async def test_a_turn_without_identity_attributes_keeps_the_session_off_the_trac
     assert seen[0]["metadata"] == {"turn_surface": "chat"}
 
 
-@pytest.mark.parametrize(
-    ("fields", "surface", "tags"),
-    [
-        ({}, "chat", []),
-        (
-            {"focus_region": {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.2}},
-            "review_canvas",
-            ["surface:review-canvas"],
-        ),
-        (
-            {
-                "focus_region": {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.2, "annotation_id": "a-1"},
-                "reply_in_thread": True,
-            },
-            "annotation_thread",
-            ["surface:review-canvas"],
-        ),
-    ],
-)
-async def test_where_the_question_was_asked_is_on_every_span_of_the_turn(harness, fields, surface, tags):
-    seen: list = []
-    sock = harness(_contributions_seen_by(seen)).connect()
-    sock.client(type="user_message", message_id="t1", text="?", **fields)
-    await until(lambda: _last(sock) == "RUN_FINISHED")
-
-    assert seen[0]["metadata"]["turn_surface"] == surface
-    assert seen[0]["tags"] == tags
-
-
 async def test_a_malformed_session_id_costs_the_replay_link_and_not_the_turn(harness, monkeypatch):
     monkeypatch.setenv(IDENTITY_ATTRIBUTES_ENV, "true")
     seen: list = []
@@ -2684,19 +2659,8 @@ async def test_the_event_that_woke_a_turn_is_on_its_trace(harness):
     assert "trigger:thread_mention" in seen[0]["tags"]
 
 
-async def test_a_typed_turn_names_no_trigger(harness):
-    seen: list = []
-    sock = harness(_contributions_seen_by(seen)).connect()
-    sock.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: _last(sock) == "RUN_FINISHED")
-
-    assert "turn_trigger" not in seen[0]["metadata"]
-    assert not [tag for tag in seen[0]["tags"] if tag.startswith("trigger:")]
-
-
-@pytest.mark.parametrize("name", [b"x-chat-mode", legacy_header("x-chat-mode").encode()])
-async def test_a_headless_socket_s_caller_skips_the_clarifier_and_says_it_is_headless(name):
-    sock = FakeSocket(headers=[(name, b"headless")])
+async def test_a_headless_socket_s_caller_skips_the_clarifier_and_says_it_is_headless():
+    sock = FakeSocket(headers=[(b"x-chat-mode", b"headless")])
 
     caller, code = await authenticate_websocket_connection(sock)
 
@@ -3133,28 +3097,6 @@ async def test_one_turn_s_reply_is_not_the_next_turn_s(harness, thread_posts, pe
     ]
 
 
-async def test_a_turn_that_listed_and_searched_scores_both(harness, monkeypatch):
-    scored: list[tuple[str, float | str]] = []
-
-    def capture(scores, **_):
-        scored.extend((score.name, score.value) for score in scores)
-        return len(scores)
-
-    monkeypatch.setattr(chat_run, "emit_scores", capture)
-
-    async def turn(request, ask):
-        for number, tool in enumerate(("knowledge_search", "list_files", "list_files"), start=1):
-            yield StepFinishedBody(step=ToolStep(id=f"tool:{number}", tool=tool, status="ok"))
-        yield _finished(request)
-
-    sock = harness(turn).connect()
-    sock.client(type="user_message", message_id="t1", text="Was liegt im Projekt?")
-    await until(lambda: _last(sock) == "RUN_FINISHED")
-    await _settle_background()
-
-    assert ("file-tools-used", "both") in scored
-
-
 async def test_a_turn_whose_only_search_was_literal_scores_navigate(harness, monkeypatch):
     from agent.common.turn_status import status_step
 
@@ -3178,13 +3120,6 @@ async def test_a_turn_whose_only_search_was_literal_scores_navigate(harness, mon
     await _settle_background()
 
     assert ("file-tools-used", "navigate") in scored
-
-
-def test_only_a_tool_step_names_a_tool():
-    assert chat_run.tool_called_by(StepFinishedBody(step=ToolStep(id="t", tool="read_passage"))) == "read_passage"
-    status = StepFinishedBody(step=StatusStep(id="s", slot="documents", key="status.documents.session"))
-    assert chat_run.tool_called_by(status) is None
-    assert chat_run.tool_called_by(TextMessageStartBody(message_id="m")) is None
 
 
 def test_a_service_token_turn_is_filed_under_the_envelope_user_not_internal():

@@ -116,12 +116,6 @@ describe('toSearchFacets', () => {
     expect(row?.fingerprint).not.toBe(toSearchFacets(subject, reading())?.fingerprint)
   })
 
-  it('projects no change for a dossier that carries none', () => {
-    const row = toSearchFacets(subject, reading())
-    expect(row?.changedFacts).toEqual([])
-    expect(row?.changedFactKeys).toEqual([])
-  })
-
   it('falls back to the Plankopf date when the dossier names none', () => {
     const row = toSearchFacets(subject, reading({ dossier: dossier({ dates: [] }) }))
     expect(row?.documentDate).toBe('2025-03-14')

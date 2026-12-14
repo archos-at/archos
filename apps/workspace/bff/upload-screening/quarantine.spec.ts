@@ -2,14 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
 import {
-  describeNameMatch,
   describeQuarantineReason,
-  explainQuarantineReason,
   findingsOf,
   firstFinding,
   heldSentenceKey,
   quarantineNoticePayload,
-  quarantineReasonHead,
   quarantineVerdictOf,
   reportsQuarantine,
   storedQuarantineVerdictOf,
@@ -17,7 +14,6 @@ import {
   AUDITED_REASONS_CUT_MARK,
   AUDITED_REASONS_MAX_CHARS,
 } from './quarantine'
-import { classifyIngestFailure } from '@/features/documents/lib/ingest-failure'
 
 const t = translatorFor(filesCopy, 'de')
 
@@ -100,21 +96,6 @@ describe('the legacy message', () => {
     expect(parseQuarantine('quarantined:{"reasons":[{"count":1}]}')).toBeNull() // a reason with no kind is damage, not a new rule
     expect(parseQuarantine(null)).toBeNull()
   })
-
-  it('reads a reason whose page list the job cut', () => {
-    const cut = parseQuarantine(
-      'quarantined:{"reasons":[{"kind":"term","term":"Lohnzettel","count":80,"pages":[1,2,3],"pages_truncated":true}]}'
-    )
-    expect(cut?.reasons[0]).toEqual({ kind: 'term', term: 'Lohnzettel', count: 80, pages: [1, 2, 3], pages_truncated: true })
-    expect(parseQuarantine(stored)?.reasons[0].pages_truncated).toBeUndefined()
-    expect(
-      parseQuarantine('quarantined:{"reasons":[{"kind":"term","term":"L","pages":[1],"pages_truncated":"yes"}]}')
-    ).toBeNull()
-  })
-
-  it('is classified as a quarantine, not as an unknown failure', () => {
-    expect(classifyIngestFailure(stored)?.kind).toBe('quarantined')
-  })
 })
 
 describe('a verdict this build only half knows', () => {
@@ -125,31 +106,6 @@ describe('a verdict this build only half knows', () => {
     expect(verdict?.reasons.map((reason) => reason.kind)).toEqual(['other', 'term'])
     const [unknown] = verdict?.reasons ?? []
     expect(describeQuarantineReason(unknown, t)).toBe('Eine Regel, die hier nicht näher beschrieben ist · Seite 4')
-  })
-
-  it('reads how many reasons the job left out', () => {
-    expect(parseQuarantine('quarantined:{"reasons":[],"omitted":5}')?.omitted).toBe(5)
-    expect(parseQuarantine('quarantined:{"reasons":[]}')?.omitted).toBeUndefined()
-  })
-})
-
-describe('explaining a reason', () => {
-  it('says whose rule a term is', () => {
-    expect(explainQuarantineReason({ kind: 'term', term: 'Lohnzettel' }, t)).toBe(
-      'Dieser Begriff steht auf der Liste, die Ihr Büro als sensibel eingestuft hat.'
-    )
-  })
-
-  it('says what a number had to pass, so a look-alike is not mistaken for one', () => {
-    for (const kind of ['iban', 'at_svnr', 'credit_card'] as const) {
-      expect(explainQuarantineReason({ kind }, t)).toMatch(/rechnerisch gültig/)
-    }
-  })
-
-  it('claims nothing for a rule it does not know', () => {
-    expect(explainQuarantineReason({ kind: 'other' }, t)).toBe(
-      'Die Inhaltsprüfung hat eine Regel angewandt, die hier nicht näher beschrieben ist.'
-    )
   })
 })
 
@@ -175,17 +131,6 @@ describe('describing a reason', () => {
       'quarantined:{"reasons":[{"kind":"term","term":"Lohnzettel","count":80,"pages":[1,3],"pages_truncated":true}]}'
     )
     expect(cut && describeQuarantineReason(cut.reasons[0], t)).toBe('„Lohnzettel“ im Text · Seiten 1, 3, …')
-  })
-
-  it('says the reason without its pages where the pages are buttons', () => {
-    const verdict = parseQuarantine(stored)
-    expect(verdict && quarantineReasonHead(verdict.reasons[0], t)).toBe('„Lohnzettel“ im Text')
-  })
-
-  it('names the folder for a name match on a folder', () => {
-    expect(describeNameMatch({ term: 'Personal', segment: 'Personalunterlagen', kind: 'folder' }, t)).toBe(
-      'Ordner „Personalunterlagen“ enthält „Personal“'
-    )
   })
 })
 

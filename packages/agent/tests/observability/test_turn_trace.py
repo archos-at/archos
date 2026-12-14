@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import uuid
 
-from agent.observability.turn_trace import TRACE_ID_METADATA_KEY
 from agent.observability.turn_trace import current_trace_id_hex
 from agent.observability.turn_trace import pinned_trace
 from agent.observability.turn_trace import trace_id_for_message
@@ -55,7 +54,3 @@ def test_no_pin_without_an_id():
     before = state.workflow_trace_id.get()
     with pinned_trace(None):
         assert state.workflow_trace_id.get() == before
-
-
-def test_the_metadata_key_is_the_one_the_bff_reads():
-    assert TRACE_ID_METADATA_KEY == "trace_id"

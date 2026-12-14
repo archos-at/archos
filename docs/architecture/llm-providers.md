@@ -68,7 +68,7 @@ The YAML remains the *default* layer. On top of it, org admins can re-point
 each **model slot** (agent, small, vision) at a different OpenRouter model at
 runtime — per tenant, versioned, validated against the OpenRouter catalog,
 no restart. The BFF forwards the active configuration as the
-`x-grid-model-overrides` header on the WS upgrade; the backend applies it
+`x-model-overrides` header on the WS upgrade; the backend applies it
 request-scoped (only the model id changes — `base_url`, keys, `max_tokens`,
 `reasoning_effort` still come from the YAML). Absent/invalid overrides fall
 back to the YAML defaults. See
@@ -103,6 +103,19 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   sending unauthenticated requests.
 - The legacy Kimi config is **unmaintained/broken** — do
   not use it as a starting point; base new configs on the OpenRouter reference.
+- **A structured reply is never healed by OpenRouter when its schema is
+  strict.** Every OpenRouter chat model carries the `response-healing` plugin
+  (`apply_openrouter_structured_defaults`), and `llm_factory.prepare_request`
+  leaves it off any request whose `response_format` is a strict `json_schema`
+  (`strict_json_response_format`). OpenRouter may route such a request to an
+  endpoint that treats the schema as a hint, and healing the malformed reply
+  turned every object inside an array into a string of its parser's state
+  (`{"completionState":"incomplete","entries":[…],"type":"Object"}`), which no
+  reply model reads: a folder card on production on 2026-12-09, three
+  `document-dossier` generations on dev that week. A reply that does not parse
+  now reaches the caller's own `extract_json` as the model wrote it.
+  `provider.require_parameters` stays off: forcing it fleet-wide answered
+  `404 No endpoints found` on a model override (2026-07-16).
 - **Prompt caching** is set per call in `common/prompt_caching.py`, through
   `llm_factory.prepare_request`, on every OpenRouter call of an agent: a
   `session_id` + `prompt_cache_key` so a turn's calls land on the endpoint that

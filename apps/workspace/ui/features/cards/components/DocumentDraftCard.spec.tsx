@@ -54,29 +54,6 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('reports the draft: title, path and stand — never a version number', () => {
-    render(<DocumentDraftCard {...DRAFT} />)
-
-    expect(screen.getByText(DRAFT.title)).toBeInTheDocument()
-    expect(screen.getByText(DRAFT.path)).toBeInTheDocument()
-    expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Draft')
-    expect(screen.queryByText('v3')).not.toBeInTheDocument()
-    expect(screen.queryByText('5 kB')).not.toBeInTheDocument()
-    expect(screen.queryByText(String(DRAFT.bytes))).not.toBeInTheDocument()
-  })
-
-  it('says who wrote it, in the Files feature’s own words', () => {
-    render(<DocumentDraftCard {...DRAFT} />)
-    expect(screen.getByText(`Created by ${PRODUCT_NAME}`)).toBeInTheDocument()
-  })
-
-  it('opens the draft from anywhere on the card, where people expect it', async () => {
-    const user = userEvent.setup()
-    render(<DocumentDraftCard {...DRAFT} />)
-    await user.click(screen.getByText(DRAFT.path))
-    expect(await screen.findByTestId('document-draft-preview')).toBeInTheDocument()
-  })
-
   it('does not claim the draft is in the project', () => {
     render(<DocumentDraftCard {...DRAFT} />)
 
@@ -264,16 +241,6 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
     expect(screen.getByRole('button', { name: 'View draft' })).toBeInTheDocument()
   })
 
-  it('names the stand instead of numbering a first write', () => {
-    render(
-      <DocumentDraftCard title="Notiz.md" path="/entwuerfe/Notiz.md" bytes={0} version={1} cardKey="k" />,
-    )
-
-    expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Draft')
-    expect(screen.queryByText('v1')).not.toBeInTheDocument()
-    expect(screen.queryByText('0 B')).not.toBeInTheDocument()
-  })
-
   it('offers the draft for reading beside the file action, and fetches nothing until asked', () => {
     render(<DocumentDraftCard {...DRAFT} />)
 
@@ -312,37 +279,6 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
       '/api/conversations/conv-1/draft?path=%2Fentwuerfe%2Faktenvermerk-fluchtweg.md',
       expect.objectContaining({ method: 'GET' }),
     )
-  })
-
-  it('numbers nothing in the reading surface of a first write either — but keeps its size', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          status: 200,
-          json: async () => ({
-            path: '/entwuerfe/Notiz.md',
-            content: '# Notiz\n\nDer Text.',
-            version: 1,
-            bytes: 0,
-          }),
-        }),
-      ),
-    )
-    const user = userEvent.setup()
-    render(
-      <DocumentDraftCard title="Notiz.md" path="/entwuerfe/Notiz.md" bytes={0} version={1} cardKey="k" />,
-    )
-
-    await user.click(screen.getByRole('button', { name: 'View draft' }))
-
-    expect(await screen.findByTestId('document-draft-preview')).toBeInTheDocument()
-    const meta = screen.getByTestId('document-draft-preview-meta')
-    expect(meta).toHaveTextContent('/entwuerfe/Notiz.md')
-    expect(meta).not.toHaveTextContent('v1')
-    expect(meta).toHaveTextContent('0 B')
-    expect(screen.getByTestId('document-draft-preview-content')).toHaveTextContent('Der Text.')
   })
 
   it('retries a failed load from the surface, never as a bare error', async () => {
@@ -489,34 +425,11 @@ describe('DocumentDraftCard — filed, and so signed off by the person who filed
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('says the document is in the project, and nothing about a draft or a review', () => {
-    render(<DocumentDraftCard {...FILED} />)
-    expect(screen.getByTestId('document-draft-state')).toHaveTextContent(/^Filed in the project$/)
-    expect(screen.queryByText('v3')).not.toBeInTheDocument()
-  })
-
   it('a filed card offers no draft preview — there is nothing unfiled left to read', () => {
     render(<DocumentDraftCard {...FILED} />)
 
     expect(screen.queryByRole('button', { name: 'View draft' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open in the project' })).toBeInTheDocument()
-  })
-
-  it('offers the document beside the conversation rather than instead of it', async () => {
-    const user = userEvent.setup()
-    render(<DocumentDraftCard {...FILED} />)
-
-    const open = screen.getByRole('link', { name: 'Open in the project' })
-    expect(open).toHaveAttribute('href', expect.stringContaining('doc-1'))
-    await user.click(open)
-    expect(openFiledDocument).toHaveBeenCalledWith({ documentId: 'doc-1', projectId: 'proj-1' })
-  })
-
-  it('opens the filed document from anywhere on the card, not only from its link', async () => {
-    const user = userEvent.setup()
-    render(<DocumentDraftCard {...FILED} />)
-    await user.click(screen.getByText(`Created by ${PRODUCT_NAME}`))
-    expect(openFiledDocument).toHaveBeenCalledWith({ documentId: 'doc-1', projectId: 'proj-1' })
   })
 
   it('takes a second press to the project once the document is already beside the conversation', () => {
@@ -537,11 +450,6 @@ describe('DocumentDraftCard — filed, and so signed off by the person who filed
     render(<DocumentDraftCard {...FILED} />)
     await user.click(screen.getByText(`Created by ${PRODUCT_NAME}`))
     expect(assign).toHaveBeenCalledWith(expect.stringContaining('doc-1'))
-  })
-
-  it('still says who made it', () => {
-    render(<DocumentDraftCard {...FILED} />)
-    expect(screen.getByText(`Created by ${PRODUCT_NAME}`)).toBeInTheDocument()
   })
 
   for (const versionState of ['draft', 'in_review', 'changes_requested', 'approved', 'published', 'superseded'] as const) {

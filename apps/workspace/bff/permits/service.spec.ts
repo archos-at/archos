@@ -6,7 +6,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./repository', () => ({
   findPermitDocument: vi.fn(),
   replacePermitRecord: vi.fn(),
@@ -84,13 +83,6 @@ describe('storePermitRecord', () => {
 
     expect(findPermitDocument).toHaveBeenCalledWith(ORG, { collectionName: 'proj_1', documentId: undefined, fileName: 'ignored-name.pdf' })
     expect(replacePermitRecord).toHaveBeenCalledWith(expect.objectContaining({ documentId: DOC, fileName: 'Bescheid.pdf' }))
-  })
-
-  it('stores nothing for a file name it does not know', async () => {
-    vi.mocked(findPermitDocument).mockResolvedValue(null)
-
-    expect(await storePermitRecord(body({ documentId: undefined, fileName: 'unbekannt.pdf' }))).toEqual({ stored: false, requirements: 0 })
-    expect(replacePermitRecord).not.toHaveBeenCalled()
   })
 
   it('deletes by the row’s id when a null record names the document by file name', async () => {

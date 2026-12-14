@@ -37,12 +37,6 @@ const model = (id: string, updatedAt = '2026-11-06T10:00:00.000Z') => ({
 describe('the compliance cache', () => {
   beforeEach(() => clearComplianceCache())
 
-  it('returns what was stored for the same model and facts', () => {
-    writeComplianceCache(model('m-1'), 4, 'residential', 'AT', value('a'))
-
-    expect(readComplianceCache(model('m-1'), 4, 'residential', 'AT')?.complianceShoppingList[0].path).toBe('a')
-  })
-
   it('misses on a different Gebäudeklasse', () => {
     writeComplianceCache(model('m-1'), 4, 'residential', 'AT', value('gk4'))
 

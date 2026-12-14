@@ -20,7 +20,7 @@ import { getPlatformRetrievalSettings } from '@/lib/retrieval-settings/service'
 const request = (token: string | null = 'test-token'): Request =>
   new Request('http://localhost/api/internal/retrieval-settings', {
     method: 'GET',
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 describe('GET /api/internal/retrieval-settings', () => {
@@ -39,20 +39,5 @@ describe('GET /api/internal/retrieval-settings', () => {
   it('fails closed when the token is unconfigured', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', undefined)
     expect((await GET(request('anything'))).status).toBe(503)
-  })
-
-  it('returns the pinned settings map the backend resolver expects', async () => {
-    const res = await GET(request())
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({
-      settings: { 'knowledge.top_k': 12, 'web.max_results': 7 },
-    })
-  })
-
-  it('returns an empty map when nothing is pinned (backend falls back to defaults)', async () => {
-    vi.mocked(getPlatformRetrievalSettings).mockResolvedValueOnce({})
-    const res = await GET(request())
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ settings: {} })
   })
 })

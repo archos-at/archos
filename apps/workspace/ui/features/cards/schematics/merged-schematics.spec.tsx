@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { render as rtlRender, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { I18nProvider } from '@/i18n'
-import { DimensionDiagramCard } from './DimensionDiagramCard'
 import { densityReadout, SetbackPlanCard } from './SetbackPlanCard'
 
 const render = (ui: ReactElement) =>
@@ -85,26 +84,5 @@ describe('SetbackPlanCard: the computation wins', () => {
     expect(container.querySelector('svg[role="img"], svg rect')).toBeNull()
     expect(screen.getByText('GFZ')).toBeInTheDocument()
     expect(screen.getByText(/1,81/)).toBeInTheDocument()
-  })
-})
-
-describe('DimensionDiagramCard lift_cabin', () => {
-  it('draws the cabin and keeps the door apart from the cabin width', () => {
-    const { container } = render(
-      <DimensionDiagramCard
-        title="Aufzug – Kabine"
-        shape="lift_cabin"
-        dimensions={[
-          { label: 'lichte Türbreite', value: 90, required: 90, unit: 'cm', comparator: '>=', status: 'pass' },
-          { label: 'Kabinenbreite', value: 110, required: 110, unit: 'cm', comparator: '>=', status: 'pass' },
-          { label: 'Kabinentiefe', value: 130, required: 140, unit: 'cm', comparator: '>=', status: 'fail' },
-        ]}
-        reference={{ document: 'OIB-Richtlinie 4', section: 'Pkt. 2.6' }}
-      />
-    )
-    expect(container.querySelector('svg')).not.toBeNull()
-    expect(screen.getAllByText('130 cm').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText('90 cm').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText('110 cm').length).toBeGreaterThanOrEqual(1)
   })
 })

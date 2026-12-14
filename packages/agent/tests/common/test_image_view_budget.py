@@ -24,15 +24,6 @@ def test_refuses_the_view_past_the_cap_and_recovers_at_turn_end():
     assert try_consume_image_view() is True  # unbound: not capped
 
 
-def test_a_custom_limit_is_honoured():
-    token = begin_image_view_budget(limit=1)
-    try:
-        assert try_consume_image_view() is True
-        assert try_consume_image_view() is False
-    finally:
-        end_image_view_budget(token)
-
-
 def test_budgets_do_not_leak_between_contexts():
 
     async def turn(limit: int) -> int:

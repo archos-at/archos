@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { RootSortRequestError } from '@/lib/filing/root-sort-client'
 import type { RootSortRunStatus, RootSortRunView, RootSortSummary } from '@/lib/filing/root-sort-types'
-import { isSortConflict, isWorking, phaseOf } from './root-sort-phase'
+import { isSortConflict, phaseOf } from './root-sort-phase'
 
 function runWith(status: RootSortRunStatus): RootSortRunView {
   return {
@@ -57,44 +57,6 @@ describe('phaseOf', () => {
 
   it('shows a run the dialog follows before the root has been read', () => {
     expect(phaseOf(null, runWith('grouping'), false)).toBe('working')
-  })
-
-  it.each(['judging', 'grouping', 'applying', 'undoing'] as const)('is working for %s', (status) => {
-    expect(phaseOf(summaryWith(null), runWith(status), false)).toBe('working')
-  })
-
-  it('is review for a run that waits on the person', () => {
-    expect(phaseOf(summaryWith(null), runWith('ready'), false)).toBe('review')
-  })
-
-  it('is done for an applied run', () => {
-    expect(phaseOf(summaryWith(null), runWith('applied'), false)).toBe('done')
-  })
-
-  it('is undone for an undone run', () => {
-    expect(phaseOf(summaryWith(null), runWith('undone'), false)).toBe('undone')
-  })
-
-  it('is cancelled for a cancelled run', () => {
-    expect(phaseOf(summaryWith(null), runWith('cancelled'), false)).toBe('cancelled')
-  })
-
-  it('is failed for a failed run', () => {
-    expect(phaseOf(summaryWith(null), runWith('failed'), false)).toBe('failed')
-  })
-})
-
-describe('isWorking', () => {
-  it('is true for the four statuses the server works and false for the rest', () => {
-    expect(isWorking('judging')).toBe(true)
-    expect(isWorking('grouping')).toBe(true)
-    expect(isWorking('applying')).toBe(true)
-    expect(isWorking('undoing')).toBe(true)
-    expect(isWorking('ready')).toBe(false)
-    expect(isWorking('applied')).toBe(false)
-    expect(isWorking('undone')).toBe(false)
-    expect(isWorking('cancelled')).toBe(false)
-    expect(isWorking('failed')).toBe(false)
   })
 })
 

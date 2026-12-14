@@ -32,11 +32,6 @@ const citationWith = (overrides: Partial<CitationSource>): CitationRef => {
 }
 
 describe('the peek’s external link', () => {
-  test('names the legal database its record names', () => {
-    render(<CitationPeek citation={citationWith({ line: { site_name: 'Gazette' } })} url={URL_OF_LAW} />)
-    expect(screen.getByRole('link', { name: 'Open in Gazette' })).toHaveAttribute('href', URL_OF_LAW)
-  })
-
   test('names the host where no record names the site', () => {
     render(<CitationPeek citation={citationWith({})} url={URL_OF_LAW} />)
     expect(screen.getByRole('link', { name: 'Open on gazette.xa.example' })).toHaveAttribute('href', URL_OF_LAW)

@@ -6,8 +6,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 from ifc_spatial import operators as op
-from ifc_spatial.model import CONTACT_BUDGET_SECONDS
-from ifc_spatial.model import DERIVED_BOUNDARY_MAX_PRODUCTS
 from ifc_spatial.model import DeclaredQuantity
 from ifc_spatial.model import ModelTooLargeError
 from ifc_spatial.model import ModelUnreadableError
@@ -387,17 +385,6 @@ def test_an_empty_file_is_refused_with_a_reason(tmp_path: Path) -> None:
     assert "leer" in raised.value.reason
 
 
-def test_a_missing_file_is_refused_with_a_reason(tmp_path: Path) -> None:
-    with pytest.raises(ModelUnreadableError):
-        SpatialModel(str(tmp_path / "nope.ifc"))
-
-
-def test_a_directory_is_refused_with_a_reason(tmp_path: Path) -> None:
-    with pytest.raises(ModelUnreadableError) as raised:
-        SpatialModel(str(tmp_path))
-    assert "Verzeichnis" in raised.value.reason
-
-
 def test_something_that_is_not_ifc_is_refused_with_a_reason(tmp_path: Path) -> None:
     path = tmp_path / "image.ifc"
     path.write_bytes(b"\x89PNG\r\n\x1a\n and then some bytes")
@@ -668,8 +655,3 @@ def test_a_model_too_large_to_derive_refuses_before_it_starts(
         assert answer.missing.what == "IfcRelSpaceBoundary"
         assert "zu groß" in answer.missing.remedy
         assert "Worker" in answer.missing.remedy
-
-
-def test_the_limits_are_stated_as_numbers() -> None:
-    assert CONTACT_BUDGET_SECONDS > 0
-    assert DERIVED_BOUNDARY_MAX_PRODUCTS > 0

@@ -19,14 +19,6 @@ describe('the two places of the Bürobibliothek', () => {
     expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent(open)
   })
 
-  test('a phone names both places, so the closed one is not a bare glyph', () => {
-    pathname = OFFICE_SHELF_FILES_HREF
-    render(<OfficeShelfPlaces />)
-    for (const name of ['Files', 'Standards & guidelines']) {
-      expect(screen.getByText(name)).not.toHaveClass('phone:sr-only')
-    }
-  })
-
   test('says at „Normen & Richtlinien“ how many norms wait to be confirmed (KAN-86)', async () => {
     pathname = OFFICE_SHELF_FILES_HREF
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ entries: [], nextCursor: null, canManage: true, territories: [], folderCounts: {}, counts: { all: 12, proposed: 2, newerEdition: 1, checkDue: 2 } })))

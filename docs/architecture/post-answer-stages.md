@@ -324,7 +324,7 @@ primitive gives them one.
 `memoryReflectionEnabled` is decided **once per WebSocket upgrade**, at
 `app/api/auth/websocket-scope/route.ts:57-62` via `isMemoryReflectionEnabled`
 (`lib/workos/feature-flags.ts:80-87`), forwarded as
-`x-grid-feature-memory-reflection` and read fail-closed on the agent side
+`x-feature-memory-reflection` and read fail-closed on the agent side
 (`project_context.py:265-271`, field at `:295`, parse at `:332`).
 
 - With `ENFORCE_FEATURE_FLAGS=true`: the per-org WorkOS `memory-reflection`
@@ -405,7 +405,7 @@ emitted_card_types: frozenset[str], answer_confidence
 ```
 
 > **[as built]** Two corrections. `locale` is **not** a field: there is no locale
-> in the signed request-context envelope or in any `X-Grid-*` header, so it could
+> in the signed request-context envelope or in any context header, so it could
 > only ever have been `None` — and a fact that is always absent is worse than no
 > field, because a gate can be written against it and never fire. `federal_state` is
 > there and is real. One field was added: `enabled_stages: frozenset[str] | None`,
@@ -911,8 +911,9 @@ generous against a ~2.3k-token prompt returning ≤4 short strings.
 The handler is a strict-JSON structured-output call over
 `(query, answer, project profile)` with `FollowUpsPayload` as the schema —
 the same mechanism as `ReflectionOutput` (`reflection.py:71-81`,
-`strict_json_response_format`, `reflection.py:320`) and the same
-response-healing fallback (`reflection.py:322-324`).
+`strict_json_response_format`, `reflection.py:320`). Its request goes out
+without OpenRouter's response-healing plugin, as every strict-schema request
+does ([`llm-providers.md`](llm-providers.md#caveats)).
 
 **Its prompt is the existing rules, not new ones.** `_FOLLOW_UPS_RULE`
 (`cards/catalog.py:135-140`), the anchoring-and-spread paragraph

@@ -163,12 +163,6 @@ describe('real mermaid output', () => {
     expect(() => accepted()).not.toThrow()
   })
 
-  it('carries paint, not just geometry', () => {
-    expect(REAL_MERMAID.toLowerCase()).toContain('fill="#ececff"')
-    expect(REAL_MERMAID).not.toContain('<style')
-    expect(REAL_MERMAID).not.toContain('foreignObject')
-  })
-
   it('draws an arrowhead on a directed edge, and none on an undirected one', async () => {
     const fills = (pdf: Uint8Array) => contentStreams(pdf).join('\n').match(/\bf\b/g)?.length ?? 0
     const directed = await pdfFor(

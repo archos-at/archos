@@ -159,11 +159,11 @@ def test_a_second_kind_the_question_accepts_holds(tmp_path):
 
 
 def test_a_question_about_a_guideline_the_corpus_lacks_is_skipped_by_name(tmp_path, monkeypatch):
-    from agent import corpus_store
-    from tests.object_corpus_fakes import install
+    from tests.corpus_fakes import install
+    from tests.corpus_fakes import list_file
 
     install(monkeypatch, tmp_path)
-    corpus_store.put("oib-rl_2_ausgabe_mai_2023.pdf", b"%PDF")
+    list_file("oib-rl_2_ausgabe_mai_2023.pdf", b"%PDF")
     families = suite_preflight.corpus_families()
     assert families == {"2"}
     assert suite_preflight.lacking_family({"family": "OIB-RL 5"}, families) == "OIB-RL 5"
@@ -621,38 +621,39 @@ def test_a_corpus_in_the_store_reads_as_ready(qdrant_store):
     assert suite_preflight._corpus_ready()
 
 
-def _ingest_in_this_process(monkeypatch, tmp_path, *, succeed: bool):
+def _corpus_the_file_service_reads(monkeypatch, tmp_path, *, state: str):
     from agent import corpus_store
     from agent import oib_sync
-    from tests.corpus_job_fakes import FakeIngestor
-    from tests.corpus_job_fakes import finish
-    from tests.object_corpus_fakes import install
+    from tests.corpus_fakes import install
+    from tests.file_service_fakes import install as install_file_service
 
     install(monkeypatch, tmp_path)
-    ingestor = FakeIngestor()
-    ran: list = []
-    ingestor.run_prepared = lambda prepared, still_owner=None: ran.append(finish(prepared, succeed=succeed))
-    monkeypatch.setattr(oib_sync, "_get_oib_ingestor", lambda: ingestor)
-    corpus_store.put("a.pdf", b"%PDF-1.4 a")
-    return (
-        ran,
-        ingestor,
-        lambda: corpus_store.get_file("a.pdf").needs_ingestion(oib_sync.CHUNK_FORMAT_VERSION),
-    )
+    service = install_file_service(monkeypatch)
+    declare = service.declare
+
+    def declare_and_read(organization_id, document_id, declared):
+        document = declare(organization_id, document_id, declared)
+        service.settle(state)
+        return document
+
+    monkeypatch.setattr("agent.common.file_service.declare", declare_and_read)
+    service.keep("a.pdf", b"%PDF-1.4 a")
+    return service, lambda: corpus_store.get_file("a.pdf").needs_ingestion(oib_sync.CORPUS_ROUND)
 
 
-def test_ingest_runs_the_corpus_jobs_in_this_process(monkeypatch, tmp_path):
-    ran, _ingestor, needs_ingestion = _ingest_in_this_process(monkeypatch, tmp_path, succeed=True)
+def test_ingest_has_the_file_service_read_the_corpus_and_writes_what_it_learned(monkeypatch, tmp_path):
+    service, needs_ingestion = _corpus_the_file_service_reads(monkeypatch, tmp_path, state="searchable")
 
     assert suite_preflight._ingest_corpus(poll_seconds=0) is None
-    assert len(ran) == 1
+    assert service.declared_names == ["a.pdf"]
+    assert [document.name for document in service.learned] == ["a.pdf"]
     assert not needs_ingestion()
 
 
-def test_ingest_reports_a_file_whose_job_failed_instead_of_waiting_for_it(monkeypatch, tmp_path):
-    _attach, _ingestor, needs_ingestion = _ingest_in_this_process(monkeypatch, tmp_path, succeed=False)
+def test_ingest_reports_a_file_the_service_could_not_read_instead_of_waiting_for_it(monkeypatch, tmp_path):
+    _service, needs_ingestion = _corpus_the_file_service_reads(monkeypatch, tmp_path, state="failed")
 
-    assert suite_preflight._ingest_corpus(poll_seconds=0) == "1 file(s) could not be ingested"
+    assert suite_preflight._ingest_corpus(poll_seconds=0) == "1 file(s) could not be read"
     assert needs_ingestion()
 
 
@@ -667,36 +668,30 @@ def test_the_turn_decisions_precedent_is_read_off_its_log_line():
     assert turn_observation.precedent_of("") is None
 
 
-def test_a_local_corpus_directory_is_ingested_without_a_bff_or_an_object_store(monkeypatch, tmp_path):
+def test_a_local_corpus_directory_is_stored_in_the_file_service_and_read_there(monkeypatch, tmp_path):
     from agent import corpus_store
     from agent import oib_sync
-    from tests.corpus_job_fakes import FakeIngestor
-    from tests.corpus_job_fakes import finish
-    from tests.object_corpus_fakes import install
+    from tests.corpus_fakes import install
+    from tests.file_service_fakes import install as install_file_service
 
-    seams = ("_request_upload_url", "_put_object", "_delete_object", "_download_object")
-    real = {seam: getattr(corpus_store, seam) for seam in seams}
     install(monkeypatch, tmp_path)
-    for seam in seams:
-        monkeypatch.setattr(corpus_store, seam, real[seam])
-    monkeypatch.delenv("FRONTEND_INTERNAL_URL", raising=False)
     corpus = tmp_path / "oib"
     corpus.mkdir()
     (corpus / "oib-rl_2_ausgabe_mai_2023.pdf").write_bytes(b"%PDF-1.4 rl2")
     (corpus / "README.md").write_text("not a PDF")
-    ingestor = FakeIngestor()
-    monkeypatch.setattr(oib_sync, "_get_oib_ingestor", lambda: ingestor)
-    downloaded: list[bytes] = []
-    ingestor.run_prepared = lambda prepared, still_owner=None: finish(prepared, downloaded=downloaded)
+    service = install_file_service(monkeypatch)
 
     assert suite_preflight.use_local_corpus(corpus) == 1
-    assert suite_preflight._ingest_corpus(poll_seconds=0) is None
+    assert service.declared_names == ["oib-rl_2_ausgabe_mai_2023.pdf"]
+    service.settle()
+    monkeypatch.setattr(suite_preflight.time, "sleep", lambda _seconds: service.settle())
+    assert suite_preflight._ingest_corpus(poll_seconds=0, timeout_seconds=5) is None
 
     row = corpus_store.get_file("oib-rl_2_ausgabe_mai_2023.pdf")
-    assert row is not None and not row.needs_ingestion(oib_sync.CHUNK_FORMAT_VERSION)
-    assert downloaded == [b"%PDF-1.4 rl2"]
+    assert row is not None and not row.needs_ingestion(oib_sync.CORPUS_ROUND)
+    assert [stored.content for stored in service.files.values()] == [b"%PDF-1.4 rl2"]
     assert suite_preflight.use_local_corpus(corpus) == 1
-    assert not corpus_store.get_file("oib-rl_2_ausgabe_mai_2023.pdf").needs_ingestion(oib_sync.CHUNK_FORMAT_VERSION)
+    assert not corpus_store.get_file("oib-rl_2_ausgabe_mai_2023.pdf").needs_ingestion(oib_sync.CORPUS_ROUND)
 
 
 def test_corpus_without_ingest_is_refused():

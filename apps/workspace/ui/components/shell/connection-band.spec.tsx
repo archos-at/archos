@@ -30,15 +30,6 @@ describe('ConnectionBand', () => {
     expect(band).not.toHaveClass('sr-only')
   })
 
-  it('is a line of the header’s band by default, with no rule of its own', () => {
-    presence = 'offline'
-    const { container } = render(<ConnectionBand />)
-
-    const band = container.querySelector('[data-slot="connection-band"]')
-    expect(band).toHaveClass('h-7')
-    expect(band).not.toHaveClass('border-t')
-  })
-
   it('offers to try again while reconnecting, and not while offline', async () => {
     presence = 'reconnecting'
     const { rerender } = render(<ConnectionBand appearance="rail" />)

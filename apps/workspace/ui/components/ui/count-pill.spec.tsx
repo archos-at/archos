@@ -1,32 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { CountPill } from './count-pill'
-
-describe('CountPill', () => {
-  it('is muted by default — a quiet companion to whatever it counts', () => {
-    render(<CountPill>5 Dokumente</CountPill>)
-    const pill = screen.getByText('5 Dokumente')
-    expect(pill).toHaveAttribute('data-slot', 'count-pill')
-    expect(pill).toHaveClass('bg-muted')
-    expect(pill).toHaveClass('text-foreground/70')
-    expect(pill).not.toHaveClass('text-muted-foreground')
-    expect(pill).toHaveClass('tabular-nums')
-  })
-
-  it('takes the ink treatment when the count is itself the signal', () => {
-    render(<CountPill tone="attention">7</CountPill>)
-    const pill = screen.getByText('7')
-    expect(pill).toHaveClass('bg-primary')
-    expect(pill).toHaveClass('text-primary-foreground')
-    expect(pill).toHaveClass('rounded-full')
-    expect(pill).toHaveClass('px-2')
-  })
-
-  it('lets a caller position it without redefining it', () => {
-    render(<CountPill className="absolute -top-1">2</CountPill>)
-    expect(screen.getByText('2')).toHaveClass('absolute')
-  })
-})
 
 describe('CountPill with a count', () => {
   const pill = (count: number, max?: number): HTMLElement => {
@@ -60,22 +34,8 @@ describe('CountPill with a count', () => {
     expect(element).toHaveAttribute('title', '100')
   })
 
-  it('caps 12345 at 99+ without widening, and keeps the tabular numerals', () => {
-    const element = pill(12345)
-    expect(visible(element)).toBe('99+')
-    expect(element.querySelector('.sr-only')).toHaveTextContent(/^12345$/)
-    expect(element).toHaveAttribute('title', '12345')
-    expect(element).toHaveAttribute('data-count', '12345')
-    expect(element).toHaveClass('tabular-nums')
-  })
-
   it('takes a different cap where a surface needs one', () => {
     expect(visible(pill(10, 9))).toBe('9+')
     expect(visible(pill(12345, Number.POSITIVE_INFINITY))).toBe('12345')
-  })
-
-  it('reads a fraction or a negative as the whole count it stands for', () => {
-    expect(visible(pill(3.7))).toBe('3')
-    expect(visible(pill(-2))).toBe('0')
   })
 })

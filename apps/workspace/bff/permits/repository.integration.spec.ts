@@ -30,7 +30,6 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 let queryVector: number[] | null = null
 const MODEL = 'test-embedder'
@@ -82,9 +81,9 @@ describe.skipIf(!url)('permit records against live Postgres', () => {
     return first(
       await inOrg(organizationId, () =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome)
-          values (${organizationId}, ${projectId}::uuid, 'project', ${filename}, ${`k/${STAMP}/${filename}`},
+          values (${organizationId}, ${projectId}::uuid, 'project', ${filename}, gen_random_uuid(),
                   ${`proj_prm_${projectId}`}, ${USER}, 'completed', 'clean') returning id`)
       )
     )

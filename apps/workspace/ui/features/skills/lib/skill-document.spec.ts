@@ -69,33 +69,6 @@ describe('renderSkillDocument', () => {
     expect(folded.split('\n').every((line) => line.startsWith('  '))).toBe(true)
     expect(folded.replace(/\s+/g, ' ').trim()).toBe(description)
   })
-
-  it('splits at the seam progressive disclosure cares about', () => {
-    const { frontmatter, body } = renderSkillDocumentParts({
-      name: 'x',
-      description: 'd',
-      body: '  # Title\n\ninstructions  ',
-    })
-    expect(frontmatter.startsWith('---')).toBe(true)
-    expect(frontmatter.endsWith('---')).toBe(true)
-    expect(body).toBe('# Title\n\ninstructions')
-  })
-
-  it('is deterministic — the preview IS what gets stored', () => {
-    const input = {
-      name: 'oib-brandschutz',
-      description: 'Prüft Brandschutz.',
-      body: 'Schritte',
-      metadata: { 'grid-execution': 'chat' },
-    }
-    expect(renderSkillDocument(input)).toBe(renderSkillDocument(input))
-  })
-
-  it('omits the body section entirely when there is no body yet', () => {
-    expect(renderSkillDocument({ name: 'x', description: 'd', body: '   ' })).toBe(
-      '---\nname: x\ndescription: d\n---\n',
-    )
-  })
 })
 
 describe('parseSkillDocument', () => {

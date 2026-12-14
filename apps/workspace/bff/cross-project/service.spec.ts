@@ -5,8 +5,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Project } from '@/lib/db/schema/projects'
 
-vi.mock('server-only', () => ({}))
-
 const state = vi.hoisted(() => ({
   reachable: [] as Project[],
   outOfReach: [] as Project[],
@@ -367,44 +365,6 @@ describe('searchAcrossProjects', () => {
     await searchAcrossProjects(caller(state.reachable[2].id), search({}))
 
     expect(state.planned).toEqual([state.reachable[1].id, state.reachable[0].id])
-  })
-
-  it('says each hit’s Bundesland, so the agent can tell a precedent decided under another Bauordnung', async () => {
-    state.reachable = [
-      project(1, {
-        profile: {
-          facts: { federal_state: { value: 'styria', confidence: 'confirmed', source: 'onboarding', updatedAt: '' } },
-          goals: {},
-          unknowns: [],
-          assumptions: {},
-        },
-      }),
-    ]
-    state.hits.set(state.reachable[0].id, [hit('a', 0.5)])
-
-    const result = await searchAcrossProjects(caller(), search({}))
-
-    expect(result.hits[0].project.federal_state).toBe('styria')
-  })
-
-  it('says a project abroad as ausserhalb_oesterreichs, so the agent can label it outside Austria', async () => {
-    state.reachable = [
-      project(1, {
-        profile: {
-          facts: {
-            federal_state: { value: 'outside_austria', confidence: 'confirmed', source: 'onboarding', updatedAt: '' },
-          },
-          goals: {},
-          unknowns: [],
-          assumptions: {},
-        },
-      }),
-    ]
-    state.hits.set(state.reachable[0].id, [hit('a', 0.5)])
-
-    const result = await searchAcrossProjects(caller(), search({}))
-
-    expect(result.hits[0].project.federal_state).toBe('outside_austria')
   })
 
   it('makes a project out of chat reach invisible, even when named', async () => {

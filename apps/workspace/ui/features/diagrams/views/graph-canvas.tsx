@@ -15,11 +15,10 @@ import {
   type Edge,
   type EdgeProps,
   type Node,
-  type NodeChange,
+  type NodeChangeset,
   type NodeTypes,
   ReactFlow,
   ReactFlowProvider,
-  applyNodeChanges,
   useNodesInitialized,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -207,7 +206,7 @@ function Canvas({
   const [rfNodes, setRfNodes] = useState<Node[]>(initial)
   const [layout, setLayout] = useState<Layout | null>(null)
   const initialized = useNodesInitialized()
-  const onNodesChange = useCallback((changes: NodeChange[]) => setRfNodes((prev) => applyNodeChanges(changes, prev)), [])
+  const onNodesChange = useCallback((changes: NodeChangeset) => setRfNodes((prev) => changes.applyTo(prev)), [])
 
   const [builtFrom, setBuiltFrom] = useState(initial)
   if (builtFrom !== initial) {
@@ -284,6 +283,7 @@ function Canvas({
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
+          forceColorMode="light"
           defaultViewport={{ x: 0, y: 0, zoom: 1 }}
           minZoom={1}
           maxZoom={1}

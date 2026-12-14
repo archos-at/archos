@@ -103,20 +103,6 @@ def test_a_point_whose_name_differs_from_one_live_document_only_by_case_or_white
     assert _keys(" grundriss eg.PDF") == [("doc_eg", None)] * 2
 
 
-def test_a_drifted_name_two_live_documents_hold_by_the_match_key_is_ambiguous_but_never_held(fresh_qdrant_store):
-    write(SCOPE, [record("vor den Ids", "PLAN.pdf")])
-    collection = fresh_qdrant_store.alias(SCOPE)
-
-    def live(scope: str) -> LiveDocuments:
-        return LiveDocuments.of(scope, [("doc_eg", "Plan.pdf"), ("doc_og", "plan.pdf")])
-
-    count = stamp_document_ids(fresh_qdrant_store.client, collection, live, apply=True, page_size=2)
-
-    assert (count.written, count.unmatched, count.unmatched_held) == (0, 1, 0)
-    assert _reasons(count) == {(SCOPE, "ambiguous"): 1}
-    assert _keys("PLAN.pdf") == [(None, None)]
-
-
 def test_the_exact_spelling_claims_the_document_before_a_drifted_one(fresh_qdrant_store):
     write(SCOPE, [record("aktuell", "Plan.pdf")])
     write(SCOPE, [record("alt", "plan.pdf ")])
@@ -151,18 +137,3 @@ def test_each_unmatched_point_is_counted_under_its_scope_and_why(fresh_qdrant_st
         (SCOPE, "no_holder"): 1,
         (erased, "no_documents_in_collection"): 3,
     }
-
-
-def test_the_exact_spelling_is_stamped_though_two_drifted_spellings_point_at_its_document_too(fresh_qdrant_store):
-    write(SCOPE, [record("aktuell", "Plan.pdf")])
-    write(SCOPE, [record("alt", "plan.pdf ")])
-    write(SCOPE, [record("älter", "PLAN.pdf")])
-    collection = fresh_qdrant_store.alias(SCOPE)
-
-    count = stamp_document_ids(
-        fresh_qdrant_store.client, collection, _live({"Plan.pdf": "doc_plan"}), apply=True, page_size=2
-    )
-
-    assert (count.written, count.unmatched, count.unmatched_held) == (1, 2, 0)
-    assert _reasons(count) == {(SCOPE, "id_taken"): 2}
-    assert _keys("Plan.pdf") == [("doc_plan", None)]

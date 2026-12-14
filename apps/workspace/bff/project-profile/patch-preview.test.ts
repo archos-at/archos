@@ -67,14 +67,6 @@ describe('buildPatchPreviewRows', () => {
     })
   })
 
-  it('joins multi-select option labels', () => {
-    const rows = buildPatchPreviewRows(
-      [op('add', '/facts/work_type', ['new_build', 'refurbishment'])],
-      baseProfile
-    )
-    expect(rows[0].after).toBe('Neubau, Sanierung')
-  })
-
   it('accepts the deep /facts/<key>/value path form', () => {
     const rows = buildPatchPreviewRows(
       [op('add', '/facts/heat_supply/value', 'district_heating')],

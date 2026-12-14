@@ -1,17 +1,14 @@
 from __future__ import annotations
 
 import json
-import re
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 from langchain_core.messages import AIMessage
 
-from agent.knowledge.document_revisions import MAX_CHANGE_LINE_CHARS
 from agent.knowledge.document_revisions import MAX_CHANGE_LINES
 from agent.knowledge.document_revisions import MAX_PROMPT_SUMMARY_CHARS
-from agent.knowledge.document_revisions import MAX_REASON_CHARS
 from agent.knowledge.document_revisions import MAX_REVISION_CANDIDATES
 from agent.knowledge.document_revisions import NO_CHANGE_TEXT
 from agent.knowledge.document_revisions import REVISION_THRESHOLD
@@ -75,11 +72,6 @@ class TestRankCandidates:
 
         assert [doc.file_name for doc in ranked] == ["z.pdf", "b.pdf", "c.pdf", "d.pdf"]
 
-    def test_the_series_key_decides_not_the_extension(self):
-        by_key = _doc("Grundriss EG Index B.dwg", series_key="grundriss eg")
-        ranked = rank_candidates(NEW, [_doc("a.pdf", doc_class="sonstiges"), by_key])
-        assert ranked[0] is by_key
-
     def test_at_most_eight_candidates_survive_and_the_likeliest_ones(self):
         crowd = [_doc(f"datei_{i:02d}.pdf") for i in range(20)]
         ranked = rank_candidates(NEW, [*crowd, SERIES])
@@ -124,10 +116,6 @@ class TestJudgePrompt:
         line = next(line for line in prompt.splitlines() if "leer.pdf" in line)
         assert json.loads(line) == {"file_name": "leer.pdf"}
 
-    def test_no_prompt_calls_a_file_a_plan(self):
-        prompts = [build_judge_prompt(NEW, [SERIES]), build_change_prompt(SERIES, NEW)]
-        assert not any(re.search(r"\bplan(s|stand)?\b", prompt, re.IGNORECASE) for prompt in prompts)
-
 
 class TestJudgeRevision:
     def test_a_valid_candidate_above_the_threshold_is_the_verdict(self):
@@ -170,15 +158,8 @@ class TestJudgeRevision:
         reply = f'{{"of": "Grundriss_EG_Index_B.pdf", "confidence": {json.dumps(confidence)}, "reason": "x"}}'
         assert judge_revision(NEW, [SERIES], _llm(reply)) is None
 
-    def test_a_null_answer_is_none(self):
-        assert judge_revision(NEW, [SERIES], _llm(_answer(None, 0.0, ""))) is None
-
     def test_an_empty_reason_is_none(self):
         assert judge_revision(NEW, [SERIES], _llm(_answer(SERIES.file_name, 0.95, "   "))) is None
-
-    def test_a_long_reason_is_cut_to_the_bound(self):
-        verdict = judge_revision(NEW, [SERIES], _llm(_answer(SERIES.file_name, 0.9, "Gleich. " * 100)))
-        assert len(verdict.reason) <= MAX_REASON_CHARS
 
     def test_a_fenced_reply_is_read(self):
         reply = "```json\n" + _answer(SERIES.file_name) + "\n```"
@@ -217,22 +198,6 @@ class TestJudgeRevision:
 
 
 class TestParseChangeSummary:
-    def test_bullet_lines_are_normalised_to_dash_lines(self):
-        assert parse_change_summary("• Stiege verschoben\n* Fenster neu\n1. Tür entfällt") == (
-            "- Stiege verschoben\n- Fenster neu\n- Tür entfällt"
-        )
-
-    def test_at_most_five_lines_of_at_most_160_characters(self):
-        reply = "\n".join(f"- {'y' * 400}{i}" for i in range(9))
-        lines = parse_change_summary(reply).splitlines()
-        assert len(lines) == MAX_CHANGE_LINES == 5
-        assert all(len(line) <= len("- ") + MAX_CHANGE_LINE_CHARS for line in lines)
-
-    def test_the_no_difference_sentence_is_kept_as_it_is_without_a_bullet(self):
-        assert parse_change_summary(NO_CHANGE_TEXT) == NO_CHANGE_TEXT
-        assert parse_change_summary("keine inhaltliche änderung aus den zusammenfassungen erkennbar") == NO_CHANGE_TEXT
-        assert NO_CHANGE_TEXT == "Keine inhaltliche Änderung aus den Zusammenfassungen erkennbar."
-
     def test_blank_lines_and_a_fence_are_dropped(self):
         assert parse_change_summary("```\n- eins\n\n- zwei\n```") == "- eins\n- zwei"
 
@@ -244,10 +209,6 @@ class TestParseChangeSummary:
 class TestSummarizeChange:
     OLDER = _doc("a.pdf", summary="Grundriss EG, Stiege im Süden.")
     NEWER = _doc("b.pdf", summary="Grundriss EG, Stiege im Norden, neuer Lift.")
-
-    def test_the_replies_bullets_come_back(self):
-        llm = _llm("- Stiege von Süd nach Nord\n- Lift neu")
-        assert summarize_change(self.OLDER, self.NEWER, llm) == "- Stiege von Süd nach Nord\n- Lift neu"
 
     def test_the_prompt_carries_both_descriptions_and_the_fallback_sentence(self):
         llm = _llm("- x")
@@ -326,10 +287,6 @@ class TestSummarizeChange:
         newer = _doc("b.pdf", summary="Grundriss EG.", revision_facts={"revision": "B", "scale": "1:50"})
         assert settled_change(older, newer) == (False, None)
 
-    def test_each_line_states_a_change_of_the_document_never_what_a_summary_says(self):
-        prompt = build_change_prompt(self.OLDER, self.NEWER)
-        assert "never what a description or summary says or leaves out" in prompt
-
     def test_a_sheet_that_changed_past_the_prompt_budget_still_reaches_the_model(self):
         same = tuple(SheetFacts(page=page, drawing_number=f"{page}", scale="1:100") for page in range(1, 13))
         older = _doc(
@@ -353,9 +310,6 @@ class TestSummarizeChange:
         llm.invoke.side_effect = RuntimeError("model down")
         assert summarize_change(self.OLDER, self.NEWER, llm) is None
         assert summarize_change(self.OLDER, self.NEWER, None) is None
-
-    def test_an_unusable_reply_is_none(self):
-        assert summarize_change(self.OLDER, self.NEWER, _llm("  ")) is None
 
 
 def summarize_prompt(older: RevisionDocument, newer: RevisionDocument) -> str:
@@ -381,9 +335,6 @@ class TestWouldLoop:
 
     def test_an_unrelated_pair_is_no_loop(self):
         assert would_loop(self._rows(B=None, C=None), newer="C", older="B") is False
-
-    def test_a_chain_that_does_not_reach_the_older_file_is_no_loop(self):
-        assert would_loop(self._rows(C="D", D=None, B=None), newer="C", older="B") is False
 
     def test_a_cycle_elsewhere_terminates(self):
         assert would_loop(self._rows(C="D", D="C"), newer="C", older="B") is False

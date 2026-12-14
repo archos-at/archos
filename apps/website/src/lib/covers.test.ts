@@ -35,10 +35,6 @@ function posts() {
 }
 
 describe('blog covers', () => {
-  test('there are covers', () => {
-    expect(covers.length).toBeGreaterThan(0);
-  });
-
   for (const file of covers) {
     describe(file, () => {
       const svg = readFileSync(join(COVERS, file), 'utf8');
@@ -60,11 +56,6 @@ describe('blog covers', () => {
           }
         }
       });
-
-      test('has its solid element: what the cover is about', () => {
-        const solids = all.filter((tag) => tag.attributes.some((a) => a.key === 'class' && a.value.split(/\s+/).includes('solid')));
-        expect(solids.length).toBeGreaterThan(0);
-      });
     });
   }
 
@@ -79,10 +70,5 @@ describe('blog covers', () => {
         expect({ post: post.slug, shares: other.slug, twins }).toEqual({ post: post.slug, shares: other.slug, twins: true });
       }
     }
-  });
-
-  test('every cover belongs to a post', () => {
-    const used = new Set(posts().map((post) => post.cover));
-    for (const file of covers) expect({ file, used: used.has(file.replace(/\.svg$/, '')) }).toEqual({ file, used: true });
   });
 });

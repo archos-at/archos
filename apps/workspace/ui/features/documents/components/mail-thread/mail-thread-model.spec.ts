@@ -25,10 +25,6 @@ describe('the viewer’s follow', () => {
     expect(viewerFollow(thread({ followed: true, follows: [follow({ userId: 'other' }), own] }), VIEWER_ID, FIXTURE_NOW)).toEqual({ kind: 'following', follow: own, renewable: false })
   })
 
-  it('is followed without a date where the surface does not know the viewer', () => {
-    expect(viewerFollow(thread({ followed: true, follows: [follow({ userId: VIEWER_ID })] }), null)).toEqual({ kind: 'following', follow: null, renewable: false })
-  })
-
   it('is none when the server says the viewer does not follow', () => {
     expect(viewerFollow(thread({ followed: false, follows: [follow({ userId: 'other' })] }), VIEWER_ID)).toEqual({ kind: 'none' })
   })

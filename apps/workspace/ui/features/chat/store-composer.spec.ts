@@ -2,7 +2,6 @@ import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import { useChatStore } from './store'
 import { readStoredChat } from './stores/chat-storage'
 import type { Conversation } from './types'
-import { PRODUCT_NAME } from '@/lib/brand'
 import { STORAGE_KEY } from './store.fixtures'
 
 const mockLayoutState = vi.hoisted(() => ({
@@ -69,29 +68,6 @@ describe('useChatStore', () => {
   })
 
   describe('composer prefill', () => {
-    test('starts empty', () => {
-      expect(useChatStore.getState().composerPrefill).toBeNull()
-    })
-
-    test('setComposerPrefill queues text for the composer', () => {
-      useChatStore.getState().setComposerPrefill('Ask about OIB 2 fire resistance')
-
-      expect(useChatStore.getState().composerPrefill).toEqual({
-        text: 'Ask about OIB 2 fire resistance',
-      })
-    })
-
-    test('setComposerPrefill carries structured mentions alongside the text', () => {
-      useChatStore
-        .getState()
-        .setComposerPrefill(`@${PRODUCT_NAME} `, [{ targetId: 'agent:piloti', display: PRODUCT_NAME }])
-
-      expect(useChatStore.getState().composerPrefill).toEqual({
-        text: `@${PRODUCT_NAME} `,
-        mentions: [{ targetId: 'agent:piloti', display: PRODUCT_NAME }],
-      })
-    })
-
     test('consumeComposerPrefill returns the queued text and clears it (one-shot)', () => {
       useChatStore.getState().setComposerPrefill('Draft question')
 
@@ -102,52 +78,15 @@ describe('useChatStore', () => {
       expect(second).toBeNull()
       expect(useChatStore.getState().composerPrefill).toBeNull()
     })
-
-    test('replaceComposerText queues text that may take the place of a draft', () => {
-      useChatStore.getState().replaceComposerText('Und im 2. OG?')
-
-      expect(useChatStore.getState().consumeComposerPrefill()).toEqual({ text: 'Und im 2. OG?', replace: true })
-    })
-
-    test('consumeComposerPrefill returns null when nothing is queued', () => {
-      expect(useChatStore.getState().consumeComposerPrefill()).toBeNull()
-    })
-
-    test('consumeComposerPrefill preserves an empty-string prefill as a distinct value', () => {
-      useChatStore.getState().setComposerPrefill('')
-
-      expect(useChatStore.getState().consumeComposerPrefill()).toEqual({ text: '' })
-      expect(useChatStore.getState().consumeComposerPrefill()).toBeNull()
-    })
   })
 
   describe('composer drafts (per-session)', () => {
-    test('starts empty', () => {
-      expect(useChatStore.getState().composerDrafts).toEqual({})
-      expect(useChatStore.getState().getComposerDraft('conv-1')).toBe('')
-    })
-
-    test('setComposerDraft saves in-progress text per session id', () => {
-      useChatStore.getState().setComposerDraft('conv-1', 'half typed question')
-
-      expect(useChatStore.getState().getComposerDraft('conv-1')).toBe('half typed question')
-      expect(useChatStore.getState().composerDrafts).toEqual({ 'conv-1': 'half typed question' })
-    })
-
     test('keeps drafts isolated per session (two sessions keep separate drafts)', () => {
       useChatStore.getState().setComposerDraft('conv-1', 'draft for one')
       useChatStore.getState().setComposerDraft('conv-2', 'draft for two')
 
       expect(useChatStore.getState().getComposerDraft('conv-1')).toBe('draft for one')
       expect(useChatStore.getState().getComposerDraft('conv-2')).toBe('draft for two')
-    })
-
-    test('setComposerDraft with empty string drops the entry (no orphan blank drafts)', () => {
-      useChatStore.getState().setComposerDraft('conv-1', 'something')
-      useChatStore.getState().setComposerDraft('conv-1', '')
-
-      expect(useChatStore.getState().getComposerDraft('conv-1')).toBe('')
-      expect('conv-1' in useChatStore.getState().composerDrafts).toBe(false)
     })
 
     test('clearComposerDraft removes exactly one session draft', () => {

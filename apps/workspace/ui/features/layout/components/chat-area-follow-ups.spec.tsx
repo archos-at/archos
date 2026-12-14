@@ -2,7 +2,6 @@ import { render, screen } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatArea } from './ChatArea'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
-import type { ChatMessage } from '@/features/chat/types'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { TurnView } from '@/lib/turns/turn-fold'
@@ -10,7 +9,6 @@ import { useAnswerRevealStore } from '@/features/chat/stores/answer-reveal-store
 import { useChatStore } from '@/features/chat/store'
 
 type ChatStoreFixture = DeepPartial<ChatStoreWithHydration>
-type MessageFixture = DeepPartial<ChatMessage>
 
 const mockRespondToPrompt = vi.fn()
 const mockDismissErrorCard = vi.fn()
@@ -203,67 +201,6 @@ describe('ChatArea — the Aktenvermerk chip sits under its answer', () => {
     useAnswerRevealStore.setState({ revealingId: 'answer-1' })
     use(state(false))
     render(<ChatArea isAuthenticated={true} />)
-    expect(screen.queryByTestId('follow-ups-rail')).not.toBeInTheDocument()
-  })
-})
-
-describe('ChatArea — the follow-ups rail sits below the answer', () => {
-  const answerWithChips = (extra: MessageFixture[] = []): ChatStoreFixture => ({
-    currentConversation: {
-      id: 'c1',
-      messages: [
-        { id: 'user-1', role: 'user', content: 'Was ist das Fluchtniveau?', messageType: 'user' },
-        {
-          id: 'answer-1',
-          role: 'assistant',
-          content: 'Das Fluchtniveau ist …',
-          messageType: 'agent_response',
-          stages: { followUps: { items: [{ question: 'Und bei Hanglage?' }] } },
-        },
-        ...extra,
-      ],
-    },
-    isLoading: false,
-    hasHydrated: true,
-    isStreaming: false,
-    respondToPrompt: mockRespondToPrompt,
-    dismissErrorCard: mockDismissErrorCard,
-    setComposerPrefill: mockSetComposerPrefill,
-  })
-
-  const renderWith = (state: ChatStoreFixture) => {
-    vi.mocked(useChatStore).mockImplementation(
-      (selector?: StoreSelector<ChatStoreWithHydration>) =>
-        selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-    )
-    return render(<ChatArea isAuthenticated={true} />)
-  }
-
-  test('renders the rail outside the answer, as its sibling', () => {
-    renderWith(answerWithChips())
-
-    const rail = screen.getByTestId('follow-ups-rail')
-    const answer = screen.getByTestId('agent-response')
-    expect(rail).toBeInTheDocument()
-    expect(answer.contains(rail)).toBe(false)
-    expect(answer.compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  test('is the LAST element in its message column, so growing it moves nothing', () => {
-    renderWith(answerWithChips())
-
-    const rail = screen.getByTestId('follow-ups-rail')
-    const column = document.getElementById('message-answer-1')
-    expect(column).not.toBeNull()
-    expect(column!.contains(rail)).toBe(true)
-    expect(column!.lastElementChild!.contains(rail)).toBe(true)
-  })
-
-  test('renders no rail for an answer no stage addressed', () => {
-    const state = answerWithChips()
-    state.currentConversation!.messages![1]!.stages = undefined
-    renderWith(state)
-
     expect(screen.queryByTestId('follow-ups-rail')).not.toBeInTheDocument()
   })
 })

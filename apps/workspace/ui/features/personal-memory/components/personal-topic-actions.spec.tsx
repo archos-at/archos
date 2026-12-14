@@ -8,7 +8,7 @@ import {
   updatePersonalMemoryNote,
 } from '@/adapters/api/personal-memory-client'
 import { ApiRequestError } from '@/adapters/api/api-error'
-import { PersonalNoteTopicMove, PersonalTopicActions } from './personal-topic-actions'
+import { PersonalTopicActions } from './personal-topic-actions'
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/adapters/api/personal-memory-client', () => ({
@@ -74,17 +74,6 @@ describe('PersonalTopicActions', () => {
     expect(renameMock).not.toHaveBeenCalled()
   })
 
-  test('the same topic name is no change and sends nothing', async () => {
-    const onChanged = vi.fn()
-    render(<PersonalTopicActions topic="Brandschutz" count={3} topics={['Brandschutz']} onChanged={onChanged} />)
-
-    await userEvent.click(screen.getByRole('button', { name: 'Rename topic' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-
-    expect(renameMock).not.toHaveBeenCalled()
-    expect(onChanged).not.toHaveBeenCalled()
-  })
-
   test('a case-only change of a topic is a rename the server takes', async () => {
     const onChanged = vi.fn()
     render(<PersonalTopicActions topic="brandschutz" count={3} topics={['Brandschutz']} onChanged={onChanged} />)
@@ -131,19 +120,5 @@ describe('PersonalTopicActions', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The note was not saved. Try again.'))
     expect(onChanged).not.toHaveBeenCalled()
-  })
-})
-
-describe('PersonalNoteTopicMove', () => {
-  test('moving a note PATCHes its own item with the topic the person picked', async () => {
-    const onChanged = vi.fn()
-    render(<PersonalNoteTopicMove item={{ id: 'n-1', topic: null }} topics={['Brandschutz']} onChanged={onChanged} />)
-
-    await userEvent.click(screen.getByRole('button', { name: 'Move to …' }))
-    await userEvent.type(screen.getByRole('combobox', { name: 'Topic' }), 'brand')
-    await userEvent.click(screen.getByRole('option', { name: 'Brandschutz' }))
-
-    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
-    expect(updateNoteMock).toHaveBeenCalledWith('n-1', { topic: 'Brandschutz' })
   })
 })

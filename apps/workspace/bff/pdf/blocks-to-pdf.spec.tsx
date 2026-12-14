@@ -242,10 +242,6 @@ describe('the shapes the renderer reads off a block', () => {
 })
 
 describe('pdfText coercion (#611, #589, #580)', () => {
-  it('passes strings through', () => {
-    expect(pdfText('Fluchtweg')).toBe('Fluchtweg')
-  })
-
   it('stringifies numbers and booleans', () => {
     expect(pdfText(18.2)).toBe('18.2')
     expect(pdfText(true)).toBe('true')

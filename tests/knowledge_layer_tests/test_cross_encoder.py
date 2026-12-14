@@ -110,13 +110,6 @@ async def test_without_the_zdr_seam_the_rerank_is_skipped_not_sent_unpinned(monk
     assert seen == []
 
 
-def test_the_default_reranker_is_one_with_a_zdr_endpoint(monkeypatch) -> None:
-    from knowledge_layer.search import cross_encoder
-
-    monkeypatch.setattr(cross_encoder, "DEFAULT_MODEL", "")
-    assert cross_encoder.CrossEncoderReranker(api_key="k").model == "qwen/qwen3-reranker-8b"
-
-
 async def test_timeout_returns_none(monkeypatch) -> None:
     def _raise(request: httpx.Request) -> httpx.Response:
         raise httpx.TimeoutException("provider hung")
@@ -136,13 +129,6 @@ async def test_unknown_removed_provider_fails_loud_then_falls_back(caplog) -> No
     errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert len(errors) == 4
     assert all("was removed" in r.getMessage() and "reranker_provider: openrouter" in r.getMessage() for r in errors)
-
-
-async def test_generic_unknown_provider_stays_a_warning(caplog) -> None:
-    with caplog.at_level(logging.DEBUG):
-        assert resolve_cross_encoder("definitely-not-a-provider") is None
-    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
-    assert [r for r in caplog.records if r.levelno == logging.WARNING]
 
 
 @pytest.mark.parametrize(

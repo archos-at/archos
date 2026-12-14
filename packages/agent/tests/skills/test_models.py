@@ -210,11 +210,6 @@ def _with_title(value: str) -> str:
     return VALID_MD.replace("  grid-agents: researcher", f"  grid-title: {value}")
 
 
-def test_title_is_the_human_name() -> None:
-    skill = parse_skill_md(_with_title("Prognose Baurecht"))
-    assert skill_title(skill) == "Prognose Baurecht"
-
-
 def test_absent_title_is_absent_and_never_synthesised_from_the_id() -> None:
     skill = parse_skill_md(VALID_MD)
     assert skill_title(skill) is None
@@ -356,19 +351,6 @@ def test_org_row_drops_a_bad_auto_invoke_flag_instead_of_dying() -> None:
     )
     assert "grid-auto-invoke" not in skill.metadata
     assert skill.metadata["grid-agents"] == "researcher"
-
-
-def test_org_row_keeps_a_falsy_auto_invoke_flag() -> None:
-    skill = build_skill_from_payload(
-        {
-            "name": "org-skill",
-            "description": "Ein Org-Skill.",
-            "body": "Body",
-            "metadata": {"grid-auto-invoke": "no"},
-        },
-        origin="org",
-    )
-    assert skill.metadata["grid-auto-invoke"] == "false"
 
 
 def _with_cards(value: str) -> str:

@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { isMinor, NO_VISIBLE_CHANGE, revisionCompareBodySchema, parseRevisionVisualChanges } from './revision-compare-types'
+import { isMinor, NO_VISIBLE_CHANGE, parseRevisionVisualChanges } from './revision-compare-types'
 
 const REGION = { page: 1, x: 0.2, y: 0.3, w: 0.1, h: 0.25, label: 'Wand verschoben' }
 
@@ -94,19 +94,4 @@ describe('parseRevisionVisualChanges', () => {
     expect(parsed.regions).toHaveLength(12)
     expect(parsed.summary).toHaveLength(8)
   })
-})
-
-describe('revisionCompareBodySchema', () => {
-  const OLDER = '2f1c6e0e-4f0a-4c53-9a3e-0f2b7d8f6a11'
-
-  it('defaults the page to 1', () => {
-    expect(revisionCompareBodySchema.parse({ older: OLDER })).toEqual({ older: OLDER, page: 1 })
-  })
-
-  it.each([{ older: 'x' }, { older: OLDER, page: 0 }, { older: OLDER, page: 2.5 }, { older: OLDER, page: 2001 }])(
-    'refuses %j',
-    (body) => {
-      expect(revisionCompareBodySchema.safeParse(body).success).toBe(false)
-    },
-  )
 })

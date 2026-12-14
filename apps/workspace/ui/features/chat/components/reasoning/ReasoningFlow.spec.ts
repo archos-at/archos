@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, test, expect } from 'vitest'
-import { animateFrontier, buildGraph, keepEdgeIdentity } from './flow/build-graph'
+import { animateFrontier, buildGraph } from './flow/build-graph'
 import type { SpineFolding } from './flow/round-kind'
 import { planFan } from './flow/flow-layout'
 import type { ReasoningFlowProps } from './flow/reasoning-flow-props'
@@ -40,38 +40,6 @@ describe('buildGraph — parallel wiring (P1-4)', () => {
       expect(g.edges).toContainEqual(expect.objectContaining({ source: cid, target: 'findings' }))
     }
     expect(columnToColumnEdges(g)).toHaveLength(0)
-  })
-
-  test('one retrieval round keeps the old fan — no round nodes', () => {
-    const steps = [retrievalStep(0, 'Fluchtweg GK4')]
-    const cards = [card('a'), card('b')]
-    const g = buildGraph(
-      { ...base, steps, answerConfidence: 'high' },
-      t,
-      planFan(DESKTOP_W, 2),
-      cards
-    )
-    expect(g.nodes.filter((n) => n.type === 'round')).toHaveLength(0)
-    expect(g.edges).toContainEqual(expect.objectContaining({ source: 'framing', target: 'col-0' }))
-  })
-
-  test('two retrieval rounds become a spine, then the fan', () => {
-    const steps = [retrievalStep(0, 'OIB 3 Pkt. 3.4.2'), retrievalStep(1, 'Überhang Dachrand')]
-    const cards = [card('a'), card('b')]
-    const g = buildGraph(
-      { ...base, steps, answerConfidence: 'high' },
-      t,
-      planFan(DESKTOP_W, 2),
-      cards
-    )
-    expect(g.nodes.map((n) => n.id)).toEqual(['framing', 'round-0', 'round-1', 'findings'])
-    expect(g.edges).toContainEqual(expect.objectContaining({ source: 'framing', target: 'round-0' }))
-    expect(g.edges).toContainEqual(expect.objectContaining({ source: 'round-0', target: 'round-1' }))
-    expect(g.edges).toContainEqual(expect.objectContaining({ source: 'round-1', target: 'findings' }))
-    expect(g.nodes.filter((n) => n.type === 'sourceColumn')).toHaveLength(0)
-    expect(g.edges.filter((e) => e.source === 'framing' && e.target.includes('col-'))).toHaveLength(0)
-    expect(columnToColumnEdges(g)).toHaveLength(0)
-    expect(g.rows).toEqual([['framing'], ['round-0'], ['round-1'], ['findings']])
   })
 
   test('each checkpoint hangs the files THAT fetch returned', () => {
@@ -279,13 +247,6 @@ describe('the live frontier: only the connectors into the newest row march', () 
     expect(animateFrontier(g.edges, []).some((e) => e.animated)).toBe(false)
     expect(g.edges.some((e) => e.animated)).toBe(false)
   })
-
-  test('an unchanged edge keeps its object across a rebuild', () => {
-    const cards = [card('a'), card('b')]
-    const first = buildGraph(liveSpine(), t, planFan(DESKTOP_W, 2), cards).edges
-    const again = keepEdgeIdentity(first, buildGraph(liveSpine(), t, planFan(DESKTOP_W, 2), cards).edges)
-    expect(again).toBe(first)
-  })
 })
 
 describe('a ledger round draws its own fan', () => {
@@ -424,18 +385,6 @@ describe('a ledger round draws its own fan', () => {
     expect(
       (legacy.nodes.find((n) => n.id === 'round-0')!.data as { sub: string }).sub
     ).not.toBe('thinking.node.stepKindNoHits')
-  })
-
-  test.each(['de', 'en'])('%s spells the Öffnen layer', (locale) => {
-    const translator = createTranslator(locale === 'de' ? de : en, 'chat') as Translator
-    const g = buildGraph(
-      { ...base, steps, answerConfidence: 'high', retrievalLedger: ledger },
-      translator,
-      planFan(DESKTOP_W, 2),
-      [card('a'), card('b')]
-    )
-    const sub = (g.nodes.find((n) => n.id === 'round-1')!.data as { sub: string }).sub
-    expect(sub).toBe(locale === 'de' ? 'Öffnen' : 'Open')
   })
 
   test('a folded ledger round folds to the locus IT read, never the turn aggregate', () => {

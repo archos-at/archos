@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { fillSubject, mailBody, mailtoHref } from './mailto';
+import { mailBody, mailtoHref } from './mailto';
 
 describe('mailto hand-off', () => {
   test('spaces are %20 and line breaks CRLF, so mail programs show the text as typed', () => {
@@ -28,14 +28,5 @@ describe('mailto hand-off', () => {
       'Wir planen ein Wohnprojekt.\n',
     );
     expect(body).toBe('Name: Ada Muster\nE-Mail: ada@example.test\n\nWir planen ein Wohnprojekt.');
-  });
-
-  test('a body without a message has no trailing blank line', () => {
-    expect(mailBody([{ label: 'Land', value: 'Österreich' }])).toBe('Land: Österreich');
-  });
-
-  test('the subject takes form values and drops tokens that stayed empty', () => {
-    expect(fillSubject('Demo-Anfrage: {office}', { office: 'Büro Nord' })).toBe('Demo-Anfrage: Büro Nord');
-    expect(fillSubject('Anfrage von {name} {office}', { name: 'Ada', office: '' })).toBe('Anfrage von Ada');
   });
 });

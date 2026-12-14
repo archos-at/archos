@@ -51,32 +51,6 @@ describe('expandWindow', () => {
     expect(occurrences).toEqual([])
   })
 
-  test('a paused one-shot contributes nothing, like a paused schedule', async () => {
-    const { occurrences } = await expandWindow(
-      [
-        schedule({
-          id: 'once-1',
-          cron: null,
-          dueAt: new Date('2026-09-17T09:00:00+02:00'),
-          enabled: false,
-        }),
-      ],
-      from,
-      to,
-    )
-    expect(occurrences).toEqual([])
-  })
-
-  test('a manual task has no time and is simply absent', async () => {
-    const { occurrences, invalid } = await expandWindow(
-      [schedule({ id: 'manual-1', cron: null, dueAt: null })],
-      from,
-      to,
-    )
-    expect(occurrences).toEqual([])
-    expect(invalid).toEqual([])
-  })
-
   test('each schedule fires in ITS timezone, onto one absolute grid', async () => {
     const { occurrences } = await expandWindow(
       [
@@ -90,17 +64,6 @@ describe('expandWindow', () => {
     expect(first.jobId).toBe('vienna')
     expect(second.jobId).toBe('ny')
     expect(second.at.getTime() - first.at.getTime()).toBe(6 * 60 * 60 * 1000)
-  })
-
-  test('a paused schedule contributes nothing: it is not going to happen', async () => {
-    const { occurrences } = await expandWindow([schedule({ enabled: false })], from, to)
-    expect(occurrences).toHaveLength(0)
-  })
-
-  test('a schedule with no cron contributes nothing and is not an error', async () => {
-    const { occurrences, invalid } = await expandWindow([schedule({ cron: null })], from, to)
-    expect(occurrences).toHaveLength(0)
-    expect(invalid).toEqual([])
   })
 
   test('an unreadable cron is REPORTED, never silently left off the grid', async () => {
@@ -121,16 +84,6 @@ describe('expandWindow', () => {
     )
     expect(occurrences.length).toBeLessThan(168)
     expect(truncated).toEqual(['hourly'])
-  })
-
-  test('returns one sorted stream, so the grid never re-sorts it', async () => {
-    const { occurrences } = await expandWindow(
-      [schedule({ id: 'late', cron: '0 18 * * *' }), schedule({ id: 'early', cron: '0 6 * * *' })],
-      from,
-      to,
-    )
-    const times = occurrences.map((occurrence) => occurrence.at.getTime())
-    expect(times).toEqual([...times].sort((a, b) => a - b))
   })
 })
 

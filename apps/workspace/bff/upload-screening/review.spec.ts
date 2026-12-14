@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({
@@ -14,12 +13,7 @@ vi.mock('@/lib/documents/repository', () => ({
   markScreeningReleased: vi.fn(),
   QUARANTINE_LIST_LIMIT: 3,
 }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn().mockResolvedValue({ jobId: 'job-9', status: 'pending' as const }),
-}))
-vi.mock('@/lib/documents/folder-path', () => ({
-  resolveDocumentFolderPath: vi.fn().mockResolvedValue('Verwaltung'),
-}))
+vi.mock('../files/declaration', () => ({ declareDocuments: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/upload-batches/settle', () => ({ quarantineReviewersOf: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn().mockResolvedValue(0),
@@ -33,13 +27,12 @@ import { folderReadOnlyError } from '@/lib/authz/folder-access-rule'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { findDocumentInOrg, listQuarantinedDocuments, markScreeningReleased } from '@/lib/documents/repository'
 import { mayReadDocument } from '@/lib/documents/document-reader'
-import { dispatchDocument } from '@/lib/documents/document-dispatch'
+import { declareDocuments } from '../files/declaration'
 import { emitInboxItems, resolveInboxItemsAnchoredOn } from '@/lib/inbox/service'
 import { quarantineReviewersOf } from '@/lib/upload-batches/settle'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { makeDocument } from '@/test-utils/db-fixtures'
-import { DOCUMENT_TYPE_TAGS } from '@/lib/documents/tag-vocabulary'
 import {
   listQuarantineQueue,
   mayReviewQuarantine,
@@ -68,7 +61,6 @@ const quarantined = makeDocument({
   status: 'quarantined' as const,
   errorMessage: verdict,
   contentHash: 'sha256:abc',
-  storageKey: 'org/org-1/project/proj-1/doc/doc-q/x.pdf',
   filename: 'Lohnzettel 03.pdf',
 })
 
@@ -119,79 +111,20 @@ describe('mayReviewQuarantine and restricted folders (ADR-0087)', () => {
 })
 
 describe('releaseQuarantinedDocument', () => {
-  const OLDER_ID = '0b6c8a52-3f1e-4c7a-9d2b-5e8f1a2b3c4d'
-  const heldWithChoice = {
-    ...quarantined,
-    metadata: {
-      ingestJobId: 'job-1',
-      ingestContentHash: 'sha256:abc',
-      filingChoice: { documentType: DOCUMENT_TYPE_TAGS[0], revisionOfId: OLDER_ID },
-    },
-  }
-  const olderVersion = makeDocument({ id: OLDER_ID, filename: 'EG_Grundriss_Index_B.pdf' })
-  const holding = (older: typeof olderVersion | null) =>
-    vi.mocked(findDocumentInOrg).mockImplementation(async (id, _org, reader) => {
-      const row = id === OLDER_ID ? older : heldWithChoice
-      return row && mayReadDocument(row, reader) ? row : null
-    })
+  it('releases the exact bytes, declares them to be read again, and audits kinds and terms only', async () => {
+    vi.mocked(findDocumentInOrg)
+      .mockResolvedValueOnce(quarantined)
+      .mockResolvedValueOnce({ ...quarantined, status: 'pending' as const, errorMessage: null })
 
-  it("sends the uploader's document type and Fassung again, as the held reading's dispatch recorded them", async () => {
-    holding(olderVersion)
-
-    await releaseQuarantinedDocument(orgAdmin, 'doc-q', new Request('http://x'))
-
-    expect(dispatchDocument).toHaveBeenCalledWith(
-      expect.objectContaining({ documentType: DOCUMENT_TYPE_TAGS[0], revisionOf: 'EG_Grundriss_Index_B.pdf' })
-    )
-  })
-
-  it("sends the older document's name as it is at the release, not as it was at upload", async () => {
-    holding({ ...olderVersion, filename: 'EG_Grundriss_Index_B_rev.pdf' })
-
-    await releaseQuarantinedDocument(orgAdmin, 'doc-q', new Request('http://x'))
-
-    expect(dispatchDocument).toHaveBeenCalledWith(expect.objectContaining({ revisionOf: 'EG_Grundriss_Index_B_rev.pdf' }))
-  })
-
-  it.each([
-    ['was deleted', null],
-    ['was archived', { ...olderVersion, lifecycle: 'archived' as const }],
-    ['is now held itself', { ...olderVersion, status: 'quarantined' as const }],
-    ['moved to another collection', { ...olderVersion, collectionName: 'proj_restricted' }],
-  ])('drops the Fassung when the older document %s, and still sends the type', async (_, older) => {
-    holding(older)
-
-    await releaseQuarantinedDocument(orgAdmin, 'doc-q', new Request('http://x'))
-
-    const input = vi.mocked(dispatchDocument).mock.calls[0]?.[0]
-    expect(input).toMatchObject({ documentType: DOCUMENT_TYPE_TAGS[0] })
-    expect(input).not.toHaveProperty('revisionOf')
-  })
-
-  it('sends no choice that was recorded for other bytes than the ones released', async () => {
-    const replaced = {
-      ...quarantined,
-      metadata: { ingestJobId: 'job-1', ingestContentHash: 'sha256:older', filingChoice: { documentType: DOCUMENT_TYPE_TAGS[0] } },
-    }
-    vi.mocked(findDocumentInOrg).mockImplementation(async (_id, _org, reader) => (mayReadDocument(replaced, reader) ? replaced : null))
-
-    await releaseQuarantinedDocument(orgAdmin, 'doc-q', new Request('http://x'))
-
-    const input = vi.mocked(dispatchDocument).mock.calls[0]?.[0]
-    expect(input).not.toHaveProperty('documentType')
-    expect(input).not.toHaveProperty('revisionOf')
-  })
-
-  it('releases the exact bytes, re-dispatches, and audits kinds and terms only', async () => {
     const result = await releaseQuarantinedDocument(orgAdmin, 'doc-q', new Request('http://x'))
 
-    expect(result).toEqual({ id: 'doc-q', status: 'pending' as const, jobId: 'job-9' })
+    expect(result).toEqual({ id: 'doc-q', status: 'pending' as const })
     expect(markScreeningReleased).toHaveBeenCalledWith(
       'doc-q',
       'org-1',
       expect.objectContaining({ contentHash: 'sha256:abc', releasedBy: 'user-admin' })
     )
-    expect(dispatchDocument).toHaveBeenCalledWith(expect.objectContaining({ documentId: 'doc-q', folderPath: 'Verwaltung' }))
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-q'], { readAgain: true })
     const audit = vi.mocked(recordAuditEvent).mock.calls[0]?.[0]
     expect(audit).toMatchObject({
       action: 'document.quarantine_released',
@@ -230,13 +163,13 @@ describe('releaseQuarantinedDocument', () => {
     })
     expect(requireFolderWrite).toHaveBeenCalledWith(orgAdmin, 'proj-1', ['f-read-only'])
     expect(markScreeningReleased).not.toHaveBeenCalled()
-    expect(dispatchDocument).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
   })
 
   it('answers a non-reviewer as if the document did not exist', async () => {
     await expect(releaseQuarantinedDocument(member, 'doc-q', new Request('http://x'))).rejects.toBeInstanceOf(NotFoundError)
     expect(markScreeningReleased).not.toHaveBeenCalled()
-    expect(dispatchDocument).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
   })
 
   it('refuses a document that is not quarantined', async () => {
@@ -244,7 +177,7 @@ describe('releaseQuarantinedDocument', () => {
     await expect(releaseQuarantinedDocument(orgAdmin, 'doc-q', new Request('http://x'))).rejects.toMatchObject({
       status: 409,
     })
-    expect(dispatchDocument).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -257,7 +190,7 @@ describe('releaseQuarantinedDocument', () => {
       id: 'doc-q',
     })
     expect(markScreeningReleased).toHaveBeenCalledWith('doc-q', 'org-1', expect.objectContaining({ contentHash: 'sha256:abc' }))
-    expect(dispatchDocument).toHaveBeenCalled()
+    expect(declareDocuments).toHaveBeenCalled()
   })
 
   it('refuses a held file still in flight: its own job decides it', async () => {
@@ -275,12 +208,12 @@ describe('releaseQuarantinedDocument', () => {
     })
   })
 
-  it('does not dispatch when a re-upload replaced the bytes in the meantime', async () => {
+  it('does not declare when a re-upload replaced the bytes in the meantime', async () => {
     vi.mocked(markScreeningReleased).mockResolvedValue(false)
     await expect(releaseQuarantinedDocument(orgAdmin, 'doc-q', new Request('http://x'))).rejects.toMatchObject({
       status: 409,
     })
-    expect(dispatchDocument).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
   })
 })
 
@@ -367,7 +300,7 @@ describe('requestQuarantineRelease („Freigabe anfragen")', () => {
       payload: { subject: 'Lohnzettel 03.pdf' },
     })
     expect(markScreeningReleased).not.toHaveBeenCalled()
-    expect(dispatchDocument).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
   })
 
   it('does not count the uploader among the reviewers it told', async () => {

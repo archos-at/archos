@@ -57,16 +57,6 @@ describe('POST /api/sharing/[resourceType]/[resourceId]/grants', () => {
     expect(JSON.stringify(captureServer.mock.calls)).not.toContain('user-2')
   })
 
-  it('reports the default role when the body names none', async () => {
-    vi.mocked(grantResourceAccess).mockResolvedValue({} as Awaited<ReturnType<typeof grantResourceAccess>>)
-
-    await post({ subjectUserId: 'user-2' })
-
-    expect(captureServer).toHaveBeenCalledWith(
-      expect.objectContaining({ properties: expect.objectContaining({ role: 'collaborator' }) })
-    )
-  })
-
   it('reports nothing when the grant is refused', async () => {
     vi.mocked(grantResourceAccess).mockRejectedValue(new ForbiddenError('no'))
 

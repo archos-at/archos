@@ -7,6 +7,7 @@ AZIMUTH_TOLERANCE_DEGREES = 3
 TESSELLATION_TOLERANCE = 0.005
 BOX_TOLERANCE = 0.05
 MIN_INTRUSION = 0.005
+COINCIDENT_FACES = 1e-6
 CONTACT = 0.05
 OUTWARD_MIN_DOT = 0.15
 OUTWARD_MIN_SPAN = 0.25
@@ -23,6 +24,7 @@ FENESTRATION = {
 
 FURNISHING = ("IfcFurnishingElement", "IfcFurniture", "IfcSystemFurnitureElement")
 
+CLEAR_HEIGHT_TRANSPARENT = (*FURNISHING, "IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight", "IfcRailing")
 _RELATIONS = {
     "voids": ("IfcRelVoidsElement", "Öffnungen und Füllungen mitexportieren"),
     "fills": ("IfcRelFillsElement", "Öffnungen und Füllungen mitexportieren"),

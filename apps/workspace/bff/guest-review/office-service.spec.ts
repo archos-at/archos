@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 
-vi.mock('server-only', () => ({}))
 const requireWritableDocument = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/annotations/annotation-access', () => ({ requireWritableDocument }))
 

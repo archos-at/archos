@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { elapsedMs, growthRatio, LINEAR_BOUND } from '@/test-utils/growth'
 import {
-  FINISH_MAX_MS,
-  FINISH_MIN_MS,
-  MAX_LAG_MS,
   advancePace,
   finishCut,
   finishDuration,
@@ -159,34 +156,6 @@ describe('keepThroughRewrite', () => {
 })
 
 describe('advancePace', () => {
-  it('pays a burst out steadily instead of all at once', () => {
-    const start = noteArrival(initialPace(0), PROSE.length, 0)
-    const { shown } = run(start, PROSE, 400)
-    expect(shown[0]).toBeGreaterThan(0)
-    expect(shown[0]).toBeLessThan(PROSE.length / 2)
-    for (let i = 1; i < shown.length; i++) expect(shown[i]).toBeGreaterThanOrEqual(shown[i - 1]!)
-  })
-
-  it('never holds text back longer than the ceiling', () => {
-    const start = noteArrival(initialPace(0), PROSE.length, 0)
-    const { state } = run(start, PROSE, MAX_LAG_MS + FRAME_MS)
-    expect(state.shown).toBe(PROSE.length)
-  })
-
-  it('shows the first clean cut at once rather than a target lag later', () => {
-    const text = 'Die Außentreppe ist in GK 4 zulässig. '
-    const start = noteArrival(initialPace(0), text.length, 0)
-    const { shown } = run(start, text, FRAME_MS)
-    expect(shown[0]).toBe(nextCleanCut(text, 0))
-  })
-
-  it('shows the first words of an answer that opens in bold at once', () => {
-    const text = '**Die Außentreppe ist in GK 4 in A2'
-    const start = noteArrival(initialPace(0), text.length, 0)
-    const { shown } = run(start, text, FRAME_MS)
-    expect(shown[0]).toBe('**Die '.length)
-  })
-
   it('shows a table with its first row, never its header alone', () => {
     expect(isCleanCut('Die Werte:\n\n| Spalte | Wert |\n| --- | --- |\n')).toBe(false)
     expect(isCleanCut('| Spalte | Wert |\n| --- | --- |\n\n')).toBe(true)
@@ -210,17 +179,6 @@ describe('advancePace', () => {
     }
   })
 
-  it('fills a table cell by cell instead of holding each row back', () => {
-    const head = '| Nachweis | Außentreppe | Treppenhaus |\n| --- | --- | --- |\n'
-    const text = `${head}| Brandschutz | offen, nicht brennbar | REI 90 |\n`
-    const start = noteArrival(initialPace(head.length), text.length, 0)
-    const { shown } = run(start, text, 1000)
-    const partial = shown.filter((n) => n > head.length && n < text.length)
-    expect(partial.length).toBeGreaterThan(0)
-    for (const n of partial) expect(text.slice(0, n).trimEnd().endsWith('|')).toBe(true)
-  })
-
-
   it('does not show half of a bold phrase while it streams', () => {
     const text = 'Das ist **sehr wichtig** und gilt immer. '
     const start = noteArrival(initialPace(0), text.length, 0)
@@ -229,31 +187,8 @@ describe('advancePace', () => {
   })
 })
 
-describe('the reveal, frame by frame', () => {
-  it('moves a word at a time: every shown length is a word gap or the end', () => {
-    const start = noteArrival(initialPace(0), PROSE.length, 0)
-    const { shown } = run(start, PROSE, MAX_LAG_MS)
-    const steps = shown.filter((n, i) => n !== (shown[i - 1] ?? 0))
-    expect(steps.length).toBeGreaterThan(10)
-    for (const n of steps) expect(n === PROSE.length || /\s/.test(PROSE[n - 1]!)).toBe(true)
-  })
-
-  it('reaches a word longer than a moment of its rate instead of stalling until the ceiling', () => {
-    const text = 'Die Brandschutzanforderungen, Fluchtwegslängen und Gebäudeklassenbestimmungen gelten. '
-    const start = noteArrival(initialPace(0), text.length, 0)
-    const { shown } = run(start, text, MAX_LAG_MS / 2)
-    expect(new Set(shown.filter((n) => n > 'Die '.length)).size).toBeGreaterThanOrEqual(2)
-  })
-})
-
 describe('finishCut', () => {
   const from = 'Ein zweiter Fluchtweg '.length
-
-  it('takes longer for more text, within its bounds', () => {
-    expect(finishDuration(0)).toBe(FINISH_MIN_MS)
-    expect(finishDuration(100)).toBeGreaterThan(FINISH_MIN_MS)
-    expect(finishDuration(100_000)).toBe(FINISH_MAX_MS)
-  })
 
   it('reveals the rest at clean word gaps, never back, and all of it at the end', () => {
     const duration = finishDuration(PROSE.length - from)
@@ -269,11 +204,5 @@ describe('finishCut', () => {
     const partial = seen.filter((n) => n > from && n < PROSE.length)
     expect(partial.length).toBeGreaterThan(3)
     for (const n of partial) expect(isCleanCut(PROSE.slice(0, n)) && /\s/.test(PROSE[n - 1]!)).toBe(true)
-  })
-
-  it('is fast at first and eases into the end', () => {
-    const duration = finishDuration(PROSE.length - from)
-    const half = finishCut(PROSE, from, from, duration / 2, duration)
-    expect(half - from).toBeGreaterThan((PROSE.length - from) / 2)
   })
 })

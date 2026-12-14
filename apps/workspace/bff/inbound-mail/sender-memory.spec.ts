@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FILE_PART_ID, filePart, heldMail, textPart } from './__fixtures__/review'
+import { filePart, heldMail, textPart } from './__fixtures__/review'
 import { dominantSenderFolder, modelSuggestion, senderMemoryAddress, senderMemoryFallback } from './sender-memory'
 
 const FACADE = '5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d'
@@ -48,11 +48,6 @@ describe('senderMemoryFallback', () => {
     ]) {
       expect(senderMemoryFallback([part], folders)(part)).toBeNull()
     }
-  })
-
-  it('offers nothing without a dominant folder', () => {
-    const part = filePart({ id: FILE_PART_ID })
-    expect(senderMemoryFallback([part], [folder(FACADE, 'Fassade', 1)])(part)).toBeNull()
   })
 })
 

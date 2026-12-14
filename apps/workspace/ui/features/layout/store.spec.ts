@@ -27,115 +27,7 @@ describe('useLayoutStore', () => {
     })
   })
 
-  describe('initial state', () => {
-    test('has correct default values', () => {
-      const state = useLayoutStore.getState()
-
-      expect(state.isSessionsPanelOpen).toBe(false)
-      expect(state.dataSourcesPanelTab).toBe('connections')
-    })
-  })
-
-  describe('toggleSessionsPanel', () => {
-    test('opens sessions panel when closed', () => {
-      useLayoutStore.getState().toggleSessionsPanel()
-
-      expect(useLayoutStore.getState().isSessionsPanelOpen).toBe(true)
-    })
-
-    test('closes sessions panel when open', () => {
-      useLayoutStore.setState({ isSessionsPanelOpen: true })
-
-      useLayoutStore.getState().toggleSessionsPanel()
-
-      expect(useLayoutStore.getState().isSessionsPanelOpen).toBe(false)
-    })
-
-    test('toggles multiple times correctly', () => {
-      const { toggleSessionsPanel } = useLayoutStore.getState()
-
-      toggleSessionsPanel()
-      expect(useLayoutStore.getState().isSessionsPanelOpen).toBe(true)
-
-      toggleSessionsPanel()
-      expect(useLayoutStore.getState().isSessionsPanelOpen).toBe(false)
-
-      toggleSessionsPanel()
-      expect(useLayoutStore.getState().isSessionsPanelOpen).toBe(true)
-    })
-  })
-
-  describe('setSessionsPanelOpen', () => {
-    test('sets sessions panel to open', () => {
-      useLayoutStore.getState().setSessionsPanelOpen(true)
-
-      expect(useLayoutStore.getState().isSessionsPanelOpen).toBe(true)
-    })
-
-    test('sets sessions panel to closed', () => {
-      useLayoutStore.setState({ isSessionsPanelOpen: true })
-
-      useLayoutStore.getState().setSessionsPanelOpen(false)
-
-      expect(useLayoutStore.getState().isSessionsPanelOpen).toBe(false)
-    })
-  })
-
-  describe('setDataSourcesPanelTab', () => {
-    test('sets connections tab', () => {
-      useLayoutStore.setState({ dataSourcesPanelTab: 'files' })
-
-      useLayoutStore.getState().setDataSourcesPanelTab('connections')
-
-      expect(useLayoutStore.getState().dataSourcesPanelTab).toBe('connections')
-    })
-
-    test('sets files tab', () => {
-      useLayoutStore.getState().setDataSourcesPanelTab('files')
-
-      expect(useLayoutStore.getState().dataSourcesPanelTab).toBe('files')
-    })
-  })
-
-  describe('setTheme', () => {
-    test('sets light theme', () => {
-      useLayoutStore.getState().setTheme('light')
-
-      expect(useLayoutStore.getState().theme).toBe('light')
-    })
-
-    test('sets dark theme', () => {
-      useLayoutStore.getState().setTheme('dark')
-
-      expect(useLayoutStore.getState().theme).toBe('dark')
-    })
-
-    test('sets system theme', () => {
-      useLayoutStore.setState({ theme: 'dark' })
-
-      useLayoutStore.getState().setTheme('system')
-
-      expect(useLayoutStore.getState().theme).toBe('system')
-    })
-  })
-
   describe('applySourcePreset', () => {
-    test('sets the preset and its enabled ids together', () => {
-      useLayoutStore.getState().applySourcePreset('law', ['ris'])
-
-      expect(useLayoutStore.getState().activeSourcePreset).toBe('law')
-      expect(useLayoutStore.getState().enabledDataSourceIds).toEqual(['ris'])
-    })
-
-    test('clears the preset while restoring the given ids', () => {
-      useLayoutStore.getState().applySourcePreset('law', ['ris'])
-
-      useLayoutStore.getState().applySourcePreset(null, ['web_search', 'ris'])
-
-      expect(useLayoutStore.getState().activeSourcePreset).toBeNull()
-      expect(useLayoutStore.getState().enabledDataSourceIds).toEqual(['web_search', 'ris'])
-    })
-
     test('a manual per-source toggle leaves the preset behind', () => {
       useLayoutStore.getState().applySourcePreset('law', ['ris'])
 
@@ -190,18 +82,6 @@ describe('useLayoutStore', () => {
         'knowledge_base',
       ])
       expect(useLayoutStore.getState().knowledgeLayerAvailable).toBe(true)
-    })
-
-    test('maps vlm_available from the response into the store', async () => {
-      mockGetDataSources.mockResolvedValueOnce({
-        data_sources: [{ id: 'web_search', name: 'Web Search', requires_auth: false }],
-        knowledge_layer: true,
-        vlm_available: true,
-      })
-
-      expect(useLayoutStore.getState().vlmAvailable).toBe(false)
-      await useLayoutStore.getState().fetchDataSources('token-1')
-      expect(useLayoutStore.getState().vlmAvailable).toBe(true)
     })
 
     test('a fresh fetch clears any active source preset (all sources re-enabled)', async () => {

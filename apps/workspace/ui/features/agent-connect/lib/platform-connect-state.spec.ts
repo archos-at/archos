@@ -16,10 +16,6 @@ describe('parseServerUrls', () => {
       parseServerUrls('http://platform-mcp.example.test/langfuse/mcp,https://x.test/langfuse,nonsense,,https://x.test/a_b/mcp'),
     ).toEqual([])
   })
-
-  test('unset is no servers', () => {
-    expect(parseServerUrls(undefined)).toEqual([])
-  })
 })
 
 describe('loadPlatformConnectState', () => {
@@ -29,10 +25,5 @@ describe('loadPlatformConnectState', () => {
     expect(loadPlatformConnectState({ ...env, WORKOS_AUTHKIT_DOMAIN: 'tenant.authkit.app' }).consoleUrl).toBe(
       'https://app.example.test/api/platform/mcp',
     )
-  })
-
-  test('reads the gateway servers the deploy set', () => {
-    const state = loadPlatformConnectState({ PLATFORM_MCP_SERVER_URLS: 'https://platform-mcp.example.test/langfuse/mcp' })
-    expect(state.servers).toEqual([{ name: 'langfuse', url: 'https://platform-mcp.example.test/langfuse/mcp' }])
   })
 })

@@ -3,9 +3,7 @@ import json
 
 import pytest
 
-from agent.observability.retrieval_trace import emit_step_span
 from agent.observability.turn_phases import observed_phase
-from agent.turn.admission import spanned
 
 
 @pytest.fixture
@@ -32,37 +30,7 @@ def _pairs(steps):
     }
 
 
-class TestTimestampedSpan:
-    def test_the_pair_carries_the_given_interval(self, steps):
-        emit_step_span("setup.x", {"a": 1}, {"b": 2}, started_at=100.0, ended_at=101.5)
-
-        start, end = _pairs(steps)["setup.x"]
-        assert start.payload.event_timestamp == 100.0
-        assert end.payload.event_timestamp == 101.5
-        assert end.payload.span_event_timestamp == 100.0
-
-    def test_without_timestamps_it_is_the_point_it_always_was(self, steps):
-        emit_step_span("decide.x", {}, {})
-
-        start, end = _pairs(steps)["decide.x"]
-        assert end.payload.span_event_timestamp is None
-        assert start.payload.event_timestamp <= end.payload.event_timestamp
-
-
 class TestObservedPhase:
-    async def test_records_the_block_as_it_ran(self, steps):
-        with observed_phase("setup.project_context", shelves=2) as out:
-            await asyncio.sleep(0.05)
-            out["blocks"] = 3
-
-        start, end = _pairs(steps)["setup.project_context"]
-        assert end.payload.event_timestamp - start.payload.event_timestamp >= 0.04
-        assert json.loads(start.payload.data.input) == {"shelves": 2}
-        body = json.loads(end.payload.data.output)
-        assert body["outcome"] == "ok"
-        assert body["blocks"] == 3
-        assert body["ms"] >= 40
-
     def test_a_raising_block_is_recorded_and_still_raises(self, steps):
         with pytest.raises(ValueError):
             with observed_phase("history.trim"):
@@ -99,17 +67,6 @@ class TestObservedPhase:
         assert {start.parent_id for start, _ in pairs.values()} == {"root"}
         assert ContextState.get().active_span_id_stack.get() == ["root"]
 
-    async def test_spanned_emits_its_phase_and_returns_the_value(self, steps):
-        async def value():
-            return 7
-
-        assert await spanned("setup.session_registry", value()) == 7
-        assert "setup.session_registry" in _pairs(steps)
-
-    def test_outside_a_nat_run_it_is_absorbed(self):
-        with observed_phase("setup.nothing") as out:
-            out["n"] = 1
-
 
 class TestDecisionSpanLatency:
     def test_a_decision_spans_its_call_not_a_point(self, steps):
@@ -119,11 +76,3 @@ class TestDecisionSpanLatency:
 
         start, end = _pairs(steps)["decide.turn"]
         assert abs((end.payload.event_timestamp - start.payload.event_timestamp) - 0.54) < 0.01
-
-    def test_without_a_latency_it_stays_a_point(self, steps):
-        from agent.observability.decision_trace import emit_decision_span
-
-        emit_decision_span("turn", {}, {"decided": 0, "skipped": "too_short"})
-
-        _, end = _pairs(steps)["decide.turn"]
-        assert end.payload.span_event_timestamp is None

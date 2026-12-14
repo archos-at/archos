@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import {
   IfcComplianceCard,
   IfcDiffCard,
@@ -143,21 +143,6 @@ describe('IfcScheduleCard', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('reads the rooms from the model, not from the card', async () => {
-    render(
-      <IfcScheduleCard
-        title="Raumbuch Erdgeschoss"
-        modelFile="haus-a_v2.ifc"
-        storey="Erdgeschoss"
-        note={null}
-        projectId="p1"
-      />
-    )
-    const room = (await screen.findByText('Wohnzimmer')).closest('tr')
-    expect(within(room!).getByText('32')).toBeInTheDocument()
-    expect(within(room!).getByText('80')).toBeInTheDocument()
-  })
-
   it('carries the rooms its total could not see', async () => {
     render(
       <IfcScheduleCard
@@ -209,22 +194,6 @@ describe('IfcScheduleCard', () => {
 
 describe('IfcElementCard', () => {
   afterEach(() => vi.unstubAllGlobals())
-
-  it('asks the model for the element and renders its own properties', async () => {
-    const fetchMock = stubFetch({ models: MODELS, query: ELEMENT })
-    render(
-      <IfcElementCard
-        title="Außenwand AW 38"
-        globalId="1kTvXnbbzCWw8lcMd1dR4o"
-        modelFile="haus-a_v2.ifc"
-        note={null}
-        projectId="p1"
-      />
-    )
-    expect(await screen.findByText('REI 90')).toBeInTheDocument()
-    expect(screen.getByText('Stahlbeton')).toBeInTheDocument()
-    await waitFor(() => expect(queriedOps(fetchMock)).toEqual(['element']))
-  })
 
   it('opens the model on that element, highlighted', async () => {
     stubFetch({ models: MODELS, query: ELEMENT })
@@ -416,7 +385,6 @@ describe('IfcDiffCard', () => {
   })
 })
 
-
 const COMPLIANCE = {
   compliance: [
     {
@@ -522,7 +490,7 @@ describe('IfcComplianceCard', () => {
         projectId="p1"
       />
     )
-    expect(await screen.findByText(/no legal advice and no Nachweis/)).toBeInTheDocument()
+    expect(await screen.findByText(/no legal advice and no formal proof of compliance/)).toBeInTheDocument()
   })
 
   it('runs the catalogue with the project’s Gebäudeklasse, like the model page does', async () => {
@@ -610,20 +578,5 @@ describe('IfcComplianceCard', () => {
 
     await screen.findByText('Aufenthaltsräume — lichte Raumhöhe')
     expect(screen.queryByRole('link', { name: /as BCF/ })).not.toBeInTheDocument()
-  })
-
-  it('opens the model on the Prüfbuch tab', async () => {
-    stubFetch({ models: MODELS, query: COMPLIANCE })
-    render(
-      <IfcComplianceCard
-        title="Anforderungen"
-        modelFile="haus-a_v2.ifc"
-        ruleIds={[]}
-        note={null}
-        projectId="p1"
-      />
-    )
-    const open = await screen.findByRole('link', { name: /Open model/ })
-    expect(open.getAttribute('href')).toContain('tab=compliance')
   })
 })

@@ -10,6 +10,8 @@ import { Panel } from '../document-draft-card/file-examples'
 
 const PATH = '/drafts/Raumbuch.xlsx'
 
+const REFILED_PATH = '/drafts/Raumbuch vom Agenten abgelegt.xlsx'
+
 const FOLDERS = [
   { id: '00000000-0000-4000-8000-0000000000f1', name: '02 Einreichung', parentId: null, path: '02 Einreichung', access: 'write' },
   { id: '00000000-0000-4000-8000-0000000000f2', name: 'Berichte', parentId: null, path: 'Berichte', access: 'write' },
@@ -21,6 +23,9 @@ const answer = (status: number, body: unknown): Response =>
 function stubbedFetch(real: typeof fetch): typeof fetch {
   return async (input, init) => {
     const url = String(input instanceof Request ? input.url : input)
+    if (url.includes(`/draft?path=${encodeURIComponent(REFILED_PATH)}`)) {
+      return answer(200, { path: REFILED_PATH, version: 2, bytes: 9_604, filedAtVersion: 2 })
+    }
     if (url.endsWith('/folders')) return answer(200, { folders: FOLDERS, rootAccess: 'write' })
     if (url.startsWith('/api/documents/')) return answer(200, { document: { id: 'doc-raumbuch', folderId: FOLDERS[0].id } })
     if (url.includes('/draft/file') && String(init?.body ?? '').includes('Mitwirkende')) {
@@ -93,6 +98,23 @@ export default function DraftCardStatesPreview() {
             versionState="published"
             filedDraftVersion={1}
             cardKey="state-changed"
+          />
+        </Panel>
+
+        <Panel
+          title="Vom Agenten neu abgelegt, nach dem Neuladen"
+          note="Der Agent hat v2 selbst ins Projekt gelegt; die gespeicherte Karte kennt nur v1. Das Arbeitsverzeichnis sagt v2, also zeigt die Karte „abgelegt“ und kein „Im Projekt aktualisieren“."
+        >
+          <FileDraftCard
+            title="Raumbuch.xlsx"
+            path={REFILED_PATH}
+            bytes={9_604}
+            version={2}
+            documentId="00000000-0000-4000-8000-000000000004"
+            versionId="00000000-0000-4000-8000-0000000000a4"
+            versionState="published"
+            filedDraftVersion={1}
+            cardKey="state-refiled-by-agent"
           />
         </Panel>
 

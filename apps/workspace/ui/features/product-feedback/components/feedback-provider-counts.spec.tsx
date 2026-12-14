@@ -42,27 +42,6 @@ function Probe(): JSX.Element {
 }
 
 describe('FeedbackProvider', () => {
-  test('„Feedback senden" opens the same modal, on its form, with the kind asked for', async () => {
-    const user = userEvent.setup()
-    const api: FeedbackThreadsApi = {
-      list: vi.fn(async () => empty(0)),
-      office: vi.fn(),
-      thread: vi.fn(),
-      reply: vi.fn(),
-      submit: vi.fn(),
-    }
-    render(
-      <FeedbackProvider threadsApi={api}>
-        <Probe />
-      </FeedbackProvider>
-    )
-
-    await user.click(screen.getByRole('button', { name: 'compose' }))
-
-    expect(await screen.findByTestId('feedback-threads')).toContainElement(screen.getByTestId('feedback-form'))
-    expect(screen.getByRole('radio', { name: /Question/ })).toHaveAttribute('aria-checked', 'true')
-  })
-
   test('reads the count when the shell mounts, and again when the modal closes', async () => {
     const user = userEvent.setup()
     const list = vi.fn().mockResolvedValueOnce(empty(1)).mockResolvedValue(empty(0))

@@ -56,21 +56,6 @@ describe('PdfDocumentView', () => {
     expect(mark.closest('[data-page]')?.getAttribute('data-page')).toBe('2')
   })
 
-  it('wears the provenance tint it was handed', async () => {
-    state.pages = [{ items: [run('Die Frist betraegt vier Wochen', 700, 180)] }]
-    render(
-      <PdfDocumentView
-        src="/api/doc.pdf"
-        title="doc.pdf"
-        page={1}
-        highlight="Die Frist betraegt vier Wochen"
-        highlightColor="var(--source-law)"
-      />,
-    )
-    const mark = await screen.findByTestId('passage-mark')
-    expect(mark.style.getPropertyValue('--passage-tint')).toBe('var(--source-law)')
-  })
-
   it('wears the fuzzy dress when the match is a guess, and not when it is the passage', async () => {
     state.pages = [
       {

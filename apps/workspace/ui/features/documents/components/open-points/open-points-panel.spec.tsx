@@ -15,7 +15,7 @@ import { render, screen, within } from '@/test-utils'
 import { captureDownloads } from '@/test-utils/downloads'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import type { ProjectMarksResponse, ProjectMarkView } from '@/lib/annotations/project-types'
-import { ProjectSectionFrame, SectionActionsInline } from '@/components/shell/project-section-frame'
+import { SectionActionsInline } from '@/components/shell/project-section-frame'
 import { OpenPointsPanel } from './open-points-panel'
 import { TOOL_ROW_SEARCH_CLASS } from '../file-search-bar'
 
@@ -109,7 +109,7 @@ describe('OpenPointsPanel', () => {
     expect(rows[0]).toHaveTextContent('Fluchttür zu schmal')
     expect(rows[0]).toHaveTextContent('Bernd Huber')
     expect(rows[0]).toHaveTextContent('Page 2')
-    const whole = within(documents[1]).getByRole('link', { name: 'Open the review of “Schnitt A-A.pdf”' })
+    const whole = within(documents[1]).getByRole('link', { name: 'Open “Schnitt A-A.pdf”' })
     expect(whole.getAttribute('href')).toContain('/app/projects/proj_1/files?doc=doc_b&review=1')
     expect(backOf(whole.getAttribute('href'))).toBe(HERE)
   })
@@ -157,8 +157,8 @@ describe('OpenPointsPanel', () => {
 
     const rows = screen.getAllByTestId('open-point-row')
     expect(rows[0].querySelector('[data-slot="comment-pin"]')).toHaveAttribute('aria-hidden')
-    expect(rows[0]).toHaveAccessibleName(/^Annotation 1: Correction\. Fluchttür zu schmal/)
-    expect(rows[1]).toHaveAccessibleName(/^Annotation 4: Question · proposal\. /)
+    expect(rows[0]).toHaveAccessibleName(/^Annotation 1\. Fluchttür zu schmal/)
+    expect(rows[1]).toHaveAccessibleName(/^Annotation 4 · proposal\. /)
   })
 
   it('reads the list again for „For you" and says when nothing is in that selection', async () => {
@@ -331,18 +331,6 @@ describe('filing the project’s Protokoll', () => {
       await user.type(field, 'huber')
       expect(rows()).toEqual([expect.stringContaining('Fluchttür zu schmal')])
       expect(screen.getAllByTestId('open-points-document')).toHaveLength(1)
-    })
-
-    it('fills the head’s tool row from its start on the desk, the protocol at its end', () => {
-      render(
-        <ProjectSectionFrame projectId="proj_1" projectName="Wohnhaus Lend" inboundMail>
-          <OpenPointsPanel projectId="proj_1" currentUserId="user_anna" initial={PAGE} />
-        </ProjectSectionFrame>
-      )
-      const tools = screen.getByTestId('open-points-tools')
-      expect(within(screen.getByTestId('files-tool-row')).getByTestId('shelf-head-tools').firstElementChild).toBe(tools)
-      expect(tools.firstElementChild).toBe(screen.getByRole('textbox', { name: 'Filter open points by text, document or assignee' }).closest('form'))
-      expect(within(tools).getByRole('button', { name: 'Export open points' }).closest('.ml-auto')).not.toBeNull()
     })
 
     it('says in its own empty state that nothing matches, and its button or Escape clears the search', async () => {

@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   applyRootSortRun,
   fetchRootSortSummary,
-  RootSortRequestError,
   rootSortPath,
   startRootSort,
   type RootSortFetch,
@@ -59,12 +58,5 @@ describe('the run', () => {
   it('refuses an answer that is not the contract', async () => {
     const run: RootSortFetch = async () => respond(200, { files: 'many' })
     await expect(fetchRootSortSummary({ kind: 'office_shelf' }, run)).rejects.toThrow()
-  })
-
-  it('carries the server refusal', async () => {
-    const run: RootSortFetch = async () => respond(409, { error: 'A sort of this shelf is already running.' })
-    await expect(startRootSort({ kind: 'office_shelf' }, run)).rejects.toEqual(
-      new RootSortRequestError(409, 'A sort of this shelf is already running.')
-    )
   })
 })

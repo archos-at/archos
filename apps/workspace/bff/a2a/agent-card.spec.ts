@@ -3,7 +3,6 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { findOperation } from '@/lib/agent-api/catalog'
 import { a2aEndpointUrl, agentCardResponse, buildAgentCard, A2A_SECURITY_SCHEME } from './agent-card'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -46,12 +45,6 @@ describe('buildAgentCard', () => {
     })
     expect(card?.securityRequirements).toEqual([{ schemes: { [A2A_SECURITY_SCHEME]: { list: [] } } }])
   })
-
-  it('offers one skill, consult, and leads with the workspace for architects', () => {
-    const card = buildAgentCard(ENV)
-    expect(card?.skills.map((skill) => skill.id)).toEqual(['consult'])
-    expect(card?.description).toMatch(new RegExp(String.raw`^${PRODUCT_NAME} is the workspace for architects`))
-  })
 })
 
 describe('agentCardResponse', () => {
@@ -60,16 +53,6 @@ describe('agentCardResponse', () => {
   })
   afterEach(() => {
     vi.unstubAllEnvs()
-  })
-
-  it('says a project is read only when the message names its id, and no example asks one without it', () => {
-    const skill = buildAgentCard(ENV)?.skills[0]
-    expect(skill?.description).toMatch(/projectId/)
-    expect(skill?.description).toMatch(/reads no project's files/)
-    for (const example of skill?.examples ?? []) {
-      if (/project/i.test(example)) expect(example, example).toMatch(/projectId/)
-    }
-    expect(findOperation('agent-ask-create')?.description).toContain(`without it ${PRODUCT_NAME} answers for the office`)
   })
 
   it('answers the card in the 1.0 JSON serialization, public and cacheable', async () => {

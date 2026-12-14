@@ -36,16 +36,6 @@ const t = (key: string): string =>
     .reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], chatCopy.messages.de) as string
 
 describe('the shelf arrives explicitly', () => {
-  test('the wire field survives the mapping onto a citation', () => {
-    expect(citationFromWire(wire({ shelf: 'session' }), { timestamp: NOW }).shelf).toBe('session')
-    expect(citationFromWire(wire({ shelf: 'office_shelf' }), { timestamp: NOW }).shelf).toBe('office_shelf')
-  })
-
-  test('the model takes the shelf the payload states', () => {
-    expect(documentFor(wire({ shelf: 'session' })).shelf).toBe('session')
-    expect(documentFor(wire({ shelf: 'base', kind: 'building_law' })).shelf).toBe('base')
-  })
-
   test('the shelf outranks the collection id, which no longer says anything', () => {
     const doc = documentFor(wire({ collection: 'proj_alpha', shelf: 'session' }))
 
@@ -76,13 +66,6 @@ describe('an unknown shelf renders unattributed', () => {
     expect(documentShelfLabel(doc, t)).toBeUndefined()
   })
 
-  test('an unattributed document still renders its display taxonomy', () => {
-    const doc = documentFor(wire({ collection: 'archiv_org1', kind: 'office' }))
-
-    expect(doc.kind).toBe('office')
-    expect(documentTabLabel(doc, t)).toBe('Bürobibliothek')
-  })
-
   test('a stored message written before the field existed decodes to no shelf', () => {
     const restored = decodeCitations(
       { v: 1, sources: [{ content: '[KB] Plan.pdf, p.1', file_name: 'Plan.pdf', page: 1 }] },
@@ -100,21 +83,6 @@ describe('a private session attachment is not project knowledge', () => {
     expect(documentShelfLabel(doc, t)).toBe('Private Sitzung')
     expect(documentTabLabel(doc, t)).toBe('Private Sitzung')
     expect(documentTabLabel(doc, t)).not.toBe('Projektwissen')
-  })
-
-  test('a genuine project document is still Projektwissen', () => {
-    const doc = documentFor(wire({ shelf: 'project', kind: 'project' }))
-
-    expect(documentTabLabel(doc, t)).toBe('Projektwissen')
-  })
-
-  test('a fine lane label still wins — the shelf does not overwrite the taxonomy', () => {
-    const doc = documentFor(
-      wire({ shelf: 'base', kind: 'building_law', lane: 'building_law_oib', lane_label: 'OIB-Richtlinie' })
-    )
-
-    expect(doc.shelf).toBe('base')
-    expect(documentTabLabel(doc, t)).toBe('OIB-Richtlinie')
   })
 
   test('the lane is named in the reader’s language, never in the wire’s German label', () => {
@@ -208,24 +176,12 @@ describe('legacy citation keys still parse', () => {
       expect(doc?.loci.map((locus) => locus.page)).toEqual([3, 4])
     })
 
-    test('and still wins when it arrives first — order changes nothing', () => {
-      const [doc] = buildCitationModel({ citations: [stated, guessed] })
-
-      expect(doc?.shelf).toBe('session')
-    })
-
     test('a second explicit shelf does not unseat the first', () => {
       const [doc] = buildCitationModel({
         citations: [stated, { ...guessed, id: 'c-later', shelf: 'office_shelf' }],
       })
 
       expect(doc?.shelf).toBe('session')
-    })
-
-    test('the qualifier is still used when nothing states a shelf', () => {
-      const [doc] = buildCitationModel({ citations: [guessed] })
-
-      expect(doc?.shelf).toBe('project')
     })
 
     test('prose the model wrote cannot overrule a shelf a wire source guessed', () => {

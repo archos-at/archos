@@ -43,11 +43,6 @@ describe("the web Deployment", () => {
     await new Promise((resolve) => web.deployment.id.apply(resolve));
   });
 
-  it("leaves the entry command to the image", () => {
-    expect(container?.name).toBe("web");
-    expect(container).not.toHaveProperty("command");
-  });
-
   it("probes the health route the website's server answers, not a page", async () => {
     const { WEB_HEALTH_PATH } = await import("./web");
     const headers = await import(pathToFileURL(join(webDir, "runtime", "security-headers.mjs")).href);
@@ -62,11 +57,6 @@ describe("the web Deployment", () => {
 });
 
 describe("the web Deployment's PostHog env", () => {
-  const POSTHOG = {
-    "grid-oib:posthogHost": "https://eu.i.posthog.com",
-    "grid-oib:posthogProjectToken": "phc_test_token", // pragma: allowlist secret
-  };
-
   async function webEnv(values: Record<string, string>) {
     pulumi.runtime.setAllConfig({ ...baseStackConfig(), "grid-oib:observabilityEnabled": "false", ...values });
     const { loadConfig } = await import("../config");
@@ -76,21 +66,6 @@ describe("the web Deployment's PostHog env", () => {
     await new Promise((resolve) => web.deployment.id.apply(resolve));
     return (container?.env ?? []).filter((e) => e.name.startsWith("PUBLIC_POSTHOG_"));
   }
-
-  it("carries the pair the stack configures", async () => {
-    expect(await webEnv(POSTHOG)).toEqual([
-      { name: "PUBLIC_POSTHOG_HOST", value: "https://eu.i.posthog.com" },
-      { name: "PUBLIC_POSTHOG_PROJECT_TOKEN", value: "phc_test_token" },
-    ]);
-  });
-
-  it("carries the platform's project when the stack sets nothing", async () => {
-    const { POSTHOG_DEFAULT_HOST, POSTHOG_DEFAULT_PROJECT_TOKEN } = await import("../config/posthog");
-    expect(await webEnv({})).toEqual([
-      { name: "PUBLIC_POSTHOG_HOST", value: POSTHOG_DEFAULT_HOST },
-      { name: "PUBLIC_POSTHOG_PROJECT_TOKEN", value: POSTHOG_DEFAULT_PROJECT_TOKEN },
-    ]);
-  });
 
   it.each([
     ["host", { "grid-oib:posthogHost": "" }],

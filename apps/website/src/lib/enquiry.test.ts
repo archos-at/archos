@@ -73,12 +73,6 @@ describe('the two mails', () => {
     expect(mail.html).toContain('&lt;script&gt;');
   });
 
-  test('the light theme colours the page and the dark theme the footer', () => {
-    expect(look.light.surface).toBe('#fafaf9');
-    expect(look.dark.surface).toBe('#0f0e0d');
-    expect(() => mailLook(':root { --surface: #fff; }')).toThrow(/tokens.css has no/);
-  });
-
   test('the confirmation comes from the contact address and repeats nothing the visitor typed', () => {
     const mail = confirmation(enquiry(), look);
     expect(mail.from.address).toBe(identity.email);

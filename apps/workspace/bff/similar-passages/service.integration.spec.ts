@@ -30,7 +30,6 @@ import { sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PROJECT_PERMISSION_SPECS } from '@/lib/authz/catalog'
 
-vi.mock('server-only', () => ({}))
 
 const GRANTED = new Set<string>()
 const CLEARED_FOLDERS = new Set<string>()
@@ -145,7 +144,6 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
     )
   }
 
-  let keys = 0
   async function document(
     projectId: string | null,
     filename: string,
@@ -158,10 +156,10 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
     return idOf(
       await inOrg(organizationId, () =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome, folder_id)
           values (${organizationId}, ${projectId}::uuid, ${projectId ? 'project' : 'office_shelf'}, ${filename},
-                  ${`k/${STAMP}/${(keys += 1)}`}, ${collection}, ${extra.createdBy ?? COLLEAGUE}, ${status},
+                  gen_random_uuid(), ${collection}, ${extra.createdBy ?? COLLEAGUE}, ${status},
                   ${outcome}, ${extra.folderId ?? null}::uuid) returning id`)
       )
     )

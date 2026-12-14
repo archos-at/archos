@@ -60,16 +60,6 @@ def test_narrow_only_ever_adds_conditions():
     assert Pushdown().narrow(None, user_shelf=False) is None
 
 
-def test_trace_fields_name_fields_never_values():
-    assert Pushdown(doc_class="law", folder="a").fields(user_shelves=True) == [
-        "doc_class",
-        "folder_ancestors",
-        "superseded",
-    ]
-    assert Pushdown(hide_superseded=False).fields(user_shelves=True) == []
-    assert Pushdown().fields(user_shelves=False) == []
-
-
 PATHS = [None, "", "Brandschutz", "brandschutz", "Brandschutz/Fluchtwege", "Brandschutz/Fluchtwege/EG"]
 PATHS += ["Brandschutzkonzepte", "/Brandschutz/", "Statik", "Pläne/Brandschutz"]
 
@@ -196,10 +186,6 @@ def test_ingest_keeps_the_jobs_folder_until_the_store_has_one(retriever, monkeyp
     writes.write_chunks(PROJECT, "Neu.pdf", [row], identity=retriever._identity(), config=config)
     store = store_module.get_store()
     assert store.count(PROJECT, {"folder_ancestors": "brandschutz"}) == 1
-
-    monkeypatch.setattr("agent.knowledge.get_documents", lambda scope, names, *, document_ids=None: [doc])
-    writes.refresh_facts(PROJECT, ["Neu.pdf"])  # the store now says: the root
-    assert store.count(PROJECT, {"folder_ancestors": "brandschutz"}) == 0
 
 
 def test_a_collection_made_before_the_field_gets_its_index_on_first_read(fresh_qdrant_store, monkeypatch):

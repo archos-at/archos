@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { BinEntryRun } from '@/lib/db/schema/bin-entry-runs'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./repository', () => ({ findBinEntryRun: vi.fn(), updateBinEntryRun: vi.fn() }))
 vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({})) }))
 vi.mock('@/lib/projects/document-bin', () => ({ restoreDocumentFromBin: vi.fn() }))

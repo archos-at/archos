@@ -35,16 +35,6 @@ describe('instrumentation', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
-  test("onRequestError hands the error to @posthog/next's handler on the node runtime", async () => {
-    vi.stubEnv('NEXT_RUNTIME', 'nodejs')
-    const { onRequestError } = await import('./instrumentation')
-    const failure = new Error('boom')
-
-    await onRequestError(failure, request, context)
-
-    expect(reportRequestError).toHaveBeenCalledWith(failure, request, context)
-  })
-
   test('onRequestError does nothing while PostHog is off', async () => {
     vi.stubEnv('NEXT_RUNTIME', 'nodejs')
     posthogConfigured = false
@@ -84,16 +74,6 @@ describe('instrumentation', () => {
     expect(hooks).toHaveLength(1)
     await hooks[0]!()
     expect(shutdownPosthogServer).toHaveBeenCalledTimes(1)
-  })
-
-  test('with a collector it bridges logs', async () => {
-    vi.stubEnv('NEXT_RUNTIME', 'nodejs')
-    vi.stubEnv('OTEL_EXPORTER_OTLP_ENDPOINT', 'http://otel-collector:4318')
-    const { register } = await import('./instrumentation')
-
-    await register()
-
-    expect(initOtelLogs).toHaveBeenCalledTimes(1)
   })
 
   test('without a collector it bridges nothing', async () => {

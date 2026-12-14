@@ -50,6 +50,7 @@ def test_the_word_split_reads_identifiers_not_substrings():
     assert german_words("GebaeudeklasseInput") == ["gebaeudeklasse"]
     assert german_words("federal_state") == []
     assert german_words("archived_at") == []
+    assert german_words("archiving_policy") == []
     assert german_words("archiv_scope") == ["archiv"]
 
 

@@ -192,14 +192,6 @@ class TestVerdicts:
         [decision] = await R.restriction_decisions(["x"], evidence, llm=judge)
         assert decision == RestrictionDecision((CONTRACTS,))
 
-    def test_the_payload_names_collections_only(self):
-        verdict = JudgeVerdict("drawn", (CONTRACTS, PERSONNEL), (CONTRACTS,))
-        assert verdict.as_payload() == {
-            "verdict": "drawn",
-            "judgedCollections": [CONTRACTS, PERSONNEL],
-            "drawnCollections": [CONTRACTS],
-        }
-
 
 class TestParse:
     def test_a_fenced_reply_parses(self):

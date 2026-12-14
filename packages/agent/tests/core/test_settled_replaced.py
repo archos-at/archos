@@ -18,7 +18,6 @@ from agent.core import conversation_register as cr
 from agent.turn import answer_stream
 from agent.turn.admission import TurnOutcome
 from agent.turn.payload import TurnInputs
-from agent.turn.streaming import note_settled_replaced
 
 
 def _snapshot(text: str) -> StateSnapshotBody:
@@ -27,22 +26,6 @@ def _snapshot(text: str) -> StateSnapshotBody:
 
 def _terminal(text: str) -> RunFinishedBody:
     return RunFinishedBody(outcome="answered", result=TurnResult(message_id="m1", text=text))
-
-
-def test_a_terminal_that_repeats_the_settled_text_is_not_a_change(caplog):
-    with caplog.at_level(logging.INFO):
-        assert note_settled_replaced("R 90 [1].\n", "R 90 [1].") is False
-    assert "replaced the settled answer" not in caplog.text
-
-
-def test_a_terminal_that_differs_is_logged_for_the_suite_to_count(caplog):
-    with caplog.at_level(logging.INFO):
-        assert note_settled_replaced("R 90 [1].", "R 90 [1] [nicht wörtlich].") is True
-    assert "terminal frame replaced the settled answer" in caplog.text
-
-
-def test_nothing_settled_is_nothing_replaced():
-    assert note_settled_replaced(None, "Antwort.") is False
 
 
 @pytest.fixture

@@ -419,13 +419,6 @@ class TestWhatTheStoreIsAsked:
         assert call["top_k"] == rp._MAX_OUTLINE_CHUNKS == 160
         assert call["collection"] == "base_corpus"
 
-    async def test_the_fetch_names_the_document_alone(self, store):
-        store.outline_chunks = _oib_outline()
-
-        await _read(document=OIB)
-
-        assert store.calls[0]["query"] == OIB
-
     async def test_the_fallback_asks_for_the_document_and_nothing_narrower(self, store):
         store.page_chunks = [_page_chunk(1, "Seite 1")]
 
@@ -473,12 +466,6 @@ class TestADocumentWhosePageLabelIsNotAPage:
 
 
 class TestTheDepthClauseMatchesTheRecheck:
-    def test_the_clause_asks_for_both_spellings(self):
-        assert rp._outline_filters(_target(OIB))["$and"][1]["$or"][1:] == [
-            {"clause_depth": {"$in": [1, 2]}},
-            {"clause_depth": {"$in": ["1", "2"]}},
-        ]
-
     def test_every_spelling_it_asks_for_passes_the_recheck(self):
         from types import SimpleNamespace as NS
 

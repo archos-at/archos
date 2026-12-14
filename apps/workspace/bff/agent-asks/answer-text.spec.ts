@@ -59,8 +59,4 @@ describe('answerTextForAgent', () => {
       'Klasse building_class.'
     )
   })
-
-  it('returns plain prose unchanged', () => {
-    expect(answerTextForAgent('Das Vorhaben ist ein Zubau [1].')).toBe('Das Vorhaben ist ein Zubau [1].')
-  })
 })

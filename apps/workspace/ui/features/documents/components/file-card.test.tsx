@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@/test-utils'
+import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
@@ -14,7 +14,7 @@ function file(id: string, filename: string, contentType: string | null): FileIte
     displayName: null,
     fileSize: 1024,
     contentType,
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-01T00:00:00Z',
     errorMessage: null,
@@ -89,6 +89,19 @@ describe('ThumbnailWithFallback', () => {
     server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 })))
 
     render(<ThumbnailWithFallback file={file('i3', 'Bild.jpg', 'image/jpeg')} />)
+
+    await waitFor(() =>
+      expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')
+    )
+  })
+
+  it('draws the kind sketch when the signed image answers no thumbnail', async () => {
+    server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({ url: '/api/documents/i5/image?v=thumb' })))
+
+    const { container } = render(<ThumbnailWithFallback file={file('i5', 'Ansicht.png', 'image/png')} />)
+
+    await waitFor(() => expect(container.querySelector('img')).toBeInTheDocument())
+    fireEvent.error(container.querySelector('img') as HTMLImageElement)
 
     await waitFor(() =>
       expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')
@@ -183,7 +196,7 @@ describe('ThumbnailWithFallback', () => {
       expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')
     )
 
-    rerender(<ThumbnailWithFallback file={{ ...uploading, status: 'ready' }} />)
+    rerender(<ThumbnailWithFallback file={{ ...uploading, status: 'completed' }} />)
 
     await waitFor(() => expect(container.querySelector('img')).toBeInTheDocument())
     expect(hits).toBe(2)
@@ -229,33 +242,12 @@ describe('ThumbnailWithFallback', () => {
 describe('FileCard while the document is still being read', () => {
   const unsettled: FileItem = { ...file('c1', 'Schnitt.pdf', 'application/pdf'), status: 'processing' }
 
-  it('sets the meta line right under the name, not at the foot of the cell', () => {
-    render(<FileCard file={unsettled} isSelected={false} onSelect={() => {}} locale="de" />)
-
-    const card = screen.getByTestId('file-card')
-    const footer = screen.getByTestId('file-card-footer')
-    expect(card.nextElementSibling).toBe(footer)
-    expect(footer.className.split(/\s+/)).not.toContain('flex-1')
-    expect(footer.className).not.toContain('content-end')
-  })
-
-  it('carries no description on a Dateien tile: the sheet, the name and one meta line', () => {
-    const summarized: FileItem = { ...unsettled, status: 'ready', summary: 'Perspektivischer Schnitt, Bauteil A.' }
-    const { unmount } = render(<FileCard file={summarized} isSelected={false} onSelect={() => {}} locale="de" />)
-    expect(screen.queryByText('Perspektivischer Schnitt, Bauteil A.')).not.toBeInTheDocument()
-    expect(screen.getByTestId('file-card-footer')).toHaveTextContent('PDF')
-    unmount()
-
-    render(<FileCard file={unsettled} isSelected={false} onSelect={() => {}} locale="de" />)
-    expect(screen.queryByTestId('file-card-summary-skeleton')).not.toBeInTheDocument()
-  })
-
   it('keeps the summary as the second line of a card without a meta line (the chat), holding its slot while it is read', () => {
     const { unmount } = render(<FileCard file={unsettled} isSelected={false} onSelect={() => {}} locale="de" hideFooter />)
     expect(screen.getByTestId('file-card-summary-skeleton')).toHaveAttribute('aria-hidden')
     unmount()
 
-    const summarized: FileItem = { ...unsettled, status: 'ready', summary: 'Perspektivischer Schnitt, Bauteil A.' }
+    const summarized: FileItem = { ...unsettled, status: 'completed', summary: 'Perspektivischer Schnitt, Bauteil A.' }
     render(<FileCard file={summarized} isSelected={false} onSelect={() => {}} locale="de" hideFooter />)
     expect(screen.queryByTestId('file-card-summary-skeleton')).not.toBeInTheDocument()
     expect(screen.getByText('Perspektivischer Schnitt, Bauteil A.')).toBeInTheDocument()
@@ -269,38 +261,17 @@ describe('FileCard while the document is still being read', () => {
     expect(screen.queryByTestId('file-card-summary-skeleton')).not.toBeInTheDocument()
     const line = screen.getByTestId('file-card-failure')
     expect(line).toHaveTextContent(new RegExp(`${PRODUCT_NAME} (couldn't read|konnte dieses Dokument nicht lesen)`))
-    expect(line).toHaveAttribute('title', 'Verschlüsseltes PDF')
+    expect(line).not.toHaveTextContent('Verschlüsseltes PDF')
   })
 
-  it('says why in words when the failure carries a known backend prefix', () => {
-    const failed: FileItem = {
-      ...unsettled,
-      status: 'failed',
-      errorMessage: 'pdf_pages_unreadable: 7 of 12 pages could not be read',
-    }
+  it('says in words the reason the file service sent', () => {
+    const failed: FileItem = { ...unsettled, status: 'failed', errorMessage: 'encrypted' }
 
     render(<FileCard file={failed} isSelected={false} onSelect={() => {}} locale="de" />)
 
     const line = screen.getByTestId('file-card-failure')
-    expect(line).toHaveTextContent(/^7 (of|von) 12/)
-    expect(line).not.toHaveTextContent('pdf_pages_unreadable')
-    expect(line).toHaveAttribute('title', 'pdf_pages_unreadable: 7 of 12 pages could not be read')
-  })
-
-  it('omits the size · time strip when hideFooter is set', () => {
-    render(
-      <FileCard
-        file={file('c2', 'Schnitt.pdf', 'application/pdf')}
-        isSelected={false}
-        onSelect={() => {}}
-        locale="en"
-        hideFooter
-      />,
-    )
-
-    const card = screen.getByTestId('file-card')
-    expect(card.lastElementChild?.className).toContain('flex-1')
-    expect(screen.queryByText(/KB|MB/)).not.toBeInTheDocument()
+    expect(line).toHaveTextContent(/(password|Passwort)/)
+    expect(line).not.toHaveTextContent('encrypted')
   })
 
   it('shows the rename, and still reads the format from the file itself', () => {
@@ -338,7 +309,7 @@ describe('FileCard for a report the agent wrote', () => {
 
   it('stays silent about authorship for an uploaded file', () => {
     render(
-      <FileCard file={{ ...generated, authoredBy: 'user', status: 'ready' }} isSelected={false} onSelect={() => {}} locale="de" />,
+      <FileCard file={{ ...generated, authoredBy: 'user', status: 'completed' }} isSelected={false} onSelect={() => {}} locale="de" />,
     )
 
     expect(screen.queryByText(`Created by ${PRODUCT_NAME}`)).not.toBeInTheDocument()
@@ -354,24 +325,6 @@ describe('FileCard for a report the agent wrote', () => {
 
 describe('FileCard headlines carry no version numbers', () => {
   const uploaded = file('u1', 'Einreichplan.pdf', 'application/pdf')
-
-  it('numbers nothing on a single version — the state word stands alone, never Vn', () => {
-    render(
-      <FileCard
-        file={{ ...uploaded, versionState: 'published', versionCount: 1 }}
-        isSelected={false}
-        onSelect={() => {}}
-        locale="de"
-      />,
-    )
-
-    const card = screen.getByTestId('file-card')
-    const footer = screen.getByTestId('file-card-footer')
-    expect(card.textContent).not.toMatch(/\bv\d+\b/i)
-    expect(footer.textContent).not.toMatch(/\bv\d+\b/i)
-    expect(footer.textContent).toMatch('1 kB')
-    expect(footer.querySelector('time')).toBeInTheDocument()
-  })
 
   it('states the word once the document has a history — and still no number', () => {
     render(
@@ -446,19 +399,6 @@ describe('FileCard and the version state badge', () => {
     )
 
     expect(screen.queryByTestId('document-version-badge')).not.toBeInTheDocument()
-  })
-
-  it('speaks once the document has a history', () => {
-    render(
-      <FileCard
-        file={{ ...uploaded, versionState: 'in_review', versionCount: 2 }}
-        isSelected={false}
-        onSelect={() => {}}
-        locale="de"
-      />,
-    )
-
-    expect(screen.getByTestId('document-version-badge')).toHaveTextContent('In review')
   })
 
   it('stays silent on a first draft the agent wrote — one version is no history', () => {

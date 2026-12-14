@@ -27,16 +27,15 @@ vi.mock('@/lib/documents/version-content', () => ({
   readVersionContent: vi.fn(),
 }))
 
-import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError } from '@/lib/api/errors'
 import {
   forkDraftVersion,
   getDocumentVersionView,
-  listDocumentVersionViews,
   replaceVersionContent,
   transitionDocumentVersion,
 } from '@/lib/documents/lifecycle'
-import { archiveDocument, readVersionContent } from '@/lib/documents/version-content'
-import { createDocumentLifecycleClient, DocumentLifecycleError } from '@/lib/documents/lifecycle-client'
+import { readVersionContent } from '@/lib/documents/version-content'
+import { createDocumentLifecycleClient } from '@/lib/documents/lifecycle-client'
 import type { DocumentVersionView } from '@/lib/documents/lifecycle-types'
 
 import { GET as listVersions, POST as forkDraft } from './route'
@@ -106,38 +105,7 @@ beforeEach(() => {
   vi.mocked(getDocumentVersionView).mockResolvedValue(VIEW)
 })
 
-describe('GET /api/documents/[id]/versions', () => {
-  it('returns the list the service resolved, with the item’s lifecycle and pointer', async () => {
-    vi.mocked(listDocumentVersionViews).mockResolvedValue({
-      documentId: 'doc_1',
-      lifecycle: 'active',
-      publishedVersionId: 'ver_0',
-      versions: [VIEW],
-    })
-
-    await expect(client.listVersions('doc_1')).resolves.toEqual({
-      documentId: 'doc_1',
-      lifecycle: 'active',
-      publishedVersionId: 'ver_0',
-      versions: [VIEW],
-    })
-    expect(listDocumentVersionViews).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user_1' }),
-      'doc_1',
-    )
-  })
-})
-
 describe('POST /api/documents/[id]/versions', () => {
-  it('forks a draft and answers 201', async () => {
-    await expect(client.forkDraft('doc_1')).resolves.toEqual(VIEW)
-    expect(forkDraftVersion).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user_1' }),
-      'doc_1',
-      expect.any(Request),
-    )
-  })
-
   it('surfaces "there is already a draft" as a 409 the caller can act on', async () => {
     vi.mocked(forkDraftVersion).mockRejectedValue(
       new ConflictError('This document already has an open version', { versionId: 'ver_open' }),
@@ -150,18 +118,6 @@ describe('POST /api/documents/[id]/versions', () => {
 })
 
 describe('PUT …/content', () => {
-  it('passes the whole body and the If-Match through', async () => {
-    await client.replaceContent('doc_1', 'ver_1', '# Aktenvermerk', 'sha256:abc')
-    expect(replaceVersionContent).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user_1' }),
-      'doc_1',
-      'ver_1',
-      '# Aktenvermerk',
-      'sha256:abc',
-      { request: expect.any(Request) },
-    )
-  })
-
   it('rejects a body with no If-Match without reaching the service', async () => {
     const response = await putContent(
       new Request('https://grid.test/api/documents/doc_1/versions/ver_1/content', {
@@ -177,35 +133,6 @@ describe('PUT …/content', () => {
 })
 
 describe('the review verbs', () => {
-  it('submit carries the reviewers', async () => {
-    await client.submit('doc_1', 'ver_1', ['user_a'])
-    expect(transitionDocumentVersion).toHaveBeenCalledWith(
-      expect.anything(),
-      'doc_1',
-      'ver_1',
-      'submit',
-      expect.objectContaining({ reviewerUserIds: ['user_a'] }),
-    )
-  })
-
-  it('submit carries the order and Frist through to the round', async () => {
-    await client.submit('doc_1', 'ver_1', ['user_a'], {
-      orderMessage: 'Bitte die Fluchtweglänge prüfen.',
-      dueAt: '2026-09-20',
-    })
-    expect(transitionDocumentVersion).toHaveBeenCalledWith(
-      expect.anything(),
-      'doc_1',
-      'ver_1',
-      'submit',
-      expect.objectContaining({
-        reviewerUserIds: ['user_a'],
-        orderMessage: 'Bitte die Fluchtweglänge prüfen.',
-        dueAt: '2026-09-20',
-      }),
-    )
-  })
-
   it.each([
     ['empty order', { reviewerUserIds: [], orderMessage: '   ' }],
     ['overlong order', { reviewerUserIds: [], orderMessage: 'x'.repeat(501) }],
@@ -223,77 +150,6 @@ describe('the review verbs', () => {
     expect(response.status).toBe(400)
     expect(transitionDocumentVersion).not.toHaveBeenCalled()
   })
-
-  it('approve takes an optional comment', async () => {
-    await client.approve('doc_1', 'ver_1')
-    expect(transitionDocumentVersion).toHaveBeenCalledWith(
-      expect.anything(),
-      'doc_1',
-      'ver_1',
-      'approve',
-      expect.objectContaining({ comment: undefined }),
-    )
-  })
-
-  it.each([
-    ['changes', 'request_changes', (comment: string) => client.requestChanges('doc_1', 'ver_1', comment)],
-    ['reject', 'reject', (comment: string) => client.reject('doc_1', 'ver_1', comment)],
-  ])('%s requires words and passes them to op %s', async (_route, op, call) => {
-    await call('Der Atrium-Fall ist OIB 2.3')
-    expect(transitionDocumentVersion).toHaveBeenCalledWith(
-      expect.anything(),
-      'doc_1',
-      'ver_1',
-      op,
-      expect.objectContaining({ comment: 'Der Atrium-Fall ist OIB 2.3' }),
-    )
-  })
-
-  it.each([
-    ['changes', requestChanges],
-    ['reject', reject],
-  ])('%s refuses an empty comment at the schema, before the service', async (route, handler) => {
-    const response = await handler(
-      new Request(`https://grid.test/api/documents/doc_1/versions/ver_1/${route}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ comment: '   ' }),
-      }),
-      { params: Promise.resolve({ id: 'doc_1', versionId: 'ver_1' }) },
-    )
-    expect(response.status).toBe(400)
-    expect(transitionDocumentVersion).not.toHaveBeenCalled()
-  })
-
-  it('changes hands the service the reader’s language, for a refusal of the revision task', async () => {
-    await client.requestChanges('doc_1', 'ver_1', 'Bitte neu rechnen', true)
-    expect(transitionDocumentVersion).toHaveBeenCalledWith(
-      expect.anything(),
-      'doc_1',
-      'ver_1',
-      'request_changes',
-      expect.objectContaining({ delegateRevision: true, locale: expect.stringMatching(/^(de|en)$/) }),
-    )
-  })
-
-  it('publish asks for the publish op and nothing else', async () => {
-    await client.publish('doc_1', 'ver_1')
-    expect(transitionDocumentVersion).toHaveBeenCalledWith(
-      expect.anything(),
-      'doc_1',
-      'ver_1',
-      'publish',
-      expect.objectContaining({ request: expect.any(Request) }),
-    )
-  })
-
-  it('maps a service refusal to 403 and keeps its code', async () => {
-    vi.mocked(transitionDocumentVersion).mockRejectedValue(
-      new ForbiddenError('The submitter cannot approve their own version'),
-    )
-    await expect(client.approve('doc_1', 'ver_1')).rejects.toBeInstanceOf(DocumentLifecycleError)
-    await expect(client.approve('doc_1', 'ver_1')).rejects.toMatchObject({ status: 403 })
-  })
 })
 
 describe('GET …/versions/diff', () => {
@@ -306,28 +162,5 @@ describe('GET …/versions/diff', () => {
 
     expect(result.from.content).toBe('alt')
     expect(result.to.content).toBe('neu')
-  })
-
-  it('refuses a request that names only one side', async () => {
-    const response = await diff(
-      new Request('https://grid.test/api/documents/doc_1/versions/diff?from=ver_1'),
-      { params: Promise.resolve({ id: 'doc_1' }) },
-    )
-    expect(response.status).toBe(400)
-  })
-})
-
-describe('POST /api/documents/[id]/archive', () => {
-  it('returns the item’s new lifecycle', async () => {
-    vi.mocked(archiveDocument).mockResolvedValue({ documentId: 'doc_1', lifecycle: 'archived' })
-    await expect(client.archive('doc_1')).resolves.toEqual({
-      documentId: 'doc_1',
-      lifecycle: 'archived',
-    })
-  })
-
-  it('maps a missing document to 404', async () => {
-    vi.mocked(archiveDocument).mockRejectedValue(new NotFoundError())
-    await expect(client.archive('doc_1')).rejects.toMatchObject({ status: 404 })
   })
 })

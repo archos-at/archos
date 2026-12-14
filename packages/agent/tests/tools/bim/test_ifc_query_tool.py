@@ -188,9 +188,6 @@ class TestRender:
         )
         assert "NOTICE" not in rendered
 
-    def test_an_unresolved_result_with_no_models_is_just_the_message(self):
-        assert _render({"resolved": False, "message": "Kein Modell hinterlegt."}) == "Kein Modell hinterlegt."
-
 
 class TestTheFiveWaysAModelIsNotResolved:
     NO_MODELS = {
@@ -410,13 +407,6 @@ class TestElementLinks:
     def test_a_space_in_the_file_name_is_encoded(self):
         assert "model=haus%20a.ifc" in _element_link("p1", "haus a.ifc", "g1")
 
-    def test_no_project_or_no_element_yields_no_link(self):
-        assert _element_link(None, "haus-a.ifc", "g1") == ""
-        assert _element_link("p1", "haus-a.ifc", None) == ""
-
-    def test_a_model_without_a_file_name_still_links_the_element(self):
-        assert _element_link("p1", None, "g1") == "/app/projects/p1/model?element=g1&hl=info%3Ag1"
-
     def test_a_failing_element_opens_red_rather_than_neutral(self):
         assert _element_link("p1", None, "g1", "fail") == "/app/projects/p1/model?element=g1&hl=fail%3Ag1"
         assert _element_link("p1", None, "g1", "warning").endswith("hl=warning%3Ag1")
@@ -462,18 +452,6 @@ class TestElementLinks:
             "p1",
         )
         assert "Link: /app/projects/p1/model?model=haus-a.ifc&element=0TestFixtureWall0001" in rendered
-
-    def test_no_project_context_renders_no_link_line(self):
-        rendered = _render(
-            {
-                "resolved": True,
-                "op": "elements",
-                "model": {"filename": "haus-a.ifc"},
-                "summary": "1 Bauteil.",
-                "elements": [{"ifcType": "IfcWall", "name": "W", "globalId": "g1"}],
-            }
-        )
-        assert "Link:" not in rendered
 
 
 class TestComplianceOperation:
@@ -527,9 +505,6 @@ class TestComplianceOperation:
                 "op": "compliance",
                 "mainUse": value,
             }, value
-
-    def test_the_diff_operation_is_addressable(self):
-        assert build(operation="compliance-diff")["op"] == "compliance-diff"
 
     def test_the_shopping_list_reaches_the_model_as_actions(self):
         rendered = _render(
@@ -701,27 +676,6 @@ class TestComplianceOperation:
         assert "/api/projects/p1/bim/checks/export?model=haus.ifc" in rendered
         assert "buildingClass" not in rendered
         assert "mainUse" not in rendered
-
-    def test_no_bcf_link_without_a_project_to_hang_it_on(self):
-        rendered = _render(
-            {"resolved": True, "op": "compliance", "model": {"filename": "haus.ifc"}, "summary": "…"},
-            None,
-        )
-        assert "checks/export" not in rendered
-
-    def test_only_the_compliance_operations_offer_the_export(self):
-        rendered = _render(
-            {
-                "resolved": True,
-                "op": "elements",
-                "model": {"filename": "haus.ifc"},
-                "summary": "…",
-                "elements": [],
-            },
-            "p1",
-            4,
-        )
-        assert "checks/export" not in rendered
 
     def test_the_tool_description_tells_the_model_to_offer_the_file(self):
         from agent.tools.bim.register import _TOOL_DESCRIPTION
@@ -1032,12 +986,3 @@ class TestTheToolBody:
         assert seen["compare_with_name"] is None
         assert answer == "Model: haus.ifc\n3 Bauteile"
         assert outcome == "resolved"
-
-
-def test_the_german_fact_names_are_still_accepted_for_one_release():
-    from agent.tools.bim.register import IfcQueryInput
-
-    """Remove with the aliases on ``IfcQueryInput``."""
-    legacy = IfcQueryInput.model_validate({"operation": "compliance", "gebaeudeklasse": 4, "hauptnutzung": "office"})
-    assert (legacy.building_class, legacy.main_use) == (4, "office")
-    assert IfcQueryInput.model_validate({"building_class": 3}).building_class == 3

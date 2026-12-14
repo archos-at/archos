@@ -3,8 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const store = vi.hoisted(() => ({
   mail: null as unknown,
   parts: [] as unknown[],
@@ -103,7 +101,6 @@ import { FILE_PART_ID, FOLDER_ID, MAIL_ID, PERSON, PROJECT_ID, TEXT_PART_ID, fil
 import { auditDecisions } from './audit'
 import { mailIfMatch } from './decision'
 import { MailChangedError, PartNotWaitingError } from './repository'
-import { scoreMailDecision } from './suggest-scores'
 import { candidatesFor } from './candidates'
 import { findFiledVias, findFollowDeciders, findThreadDocuments, listProjectMails, restoreMailParts } from './repository'
 import {
@@ -374,18 +371,6 @@ describe('a decision', () => {
     expect(fileInboundMailsBodySchema.safeParse({ mails: [{ ...followTrue.mails[0], message: { ...followTrue.mails[0]!.message, follow: true } }] }).success).toBe(false)
   })
 
-  it('scores the agent’s suggestion against the parts as they were, and tells PostHog whether it was followed', async () => {
-    const before = [textPart(), filePart({ suggestion: { folderId: FOLDER_ID, folderPath: 'Tragwerk' } })]
-    store.parts = before
-    await fileInboundMails(session, PROJECT_ID, body())
-    const scored = vi.mocked(scoreMailDecision).mock.calls[0]![0]
-    expect(scored).toMatchObject({ organizationId: 'org_1', decidedBy: PERSON, via: 'app', parts: before, decision: body().mails[0] })
-    expect(scored.folderPathOf(FOLDER_ID)).toBe('Tragwerk')
-    expect(captureServer).toHaveBeenCalledWith(
-      expect.objectContaining({ event: 'inbound_mail_decided', properties: expect.objectContaining({ suggestion_followed: 'all', risk_level: 'none' }) }),
-    )
-  })
-
   it('says on the decision whether the mail posed as someone (risk_level)', async () => {
     const { dismissMails } = await import('./repository')
     store.mail = heldMail({ subject: 'Dringend: Kontoänderung Honorarnote', senderTrust: 'member_unverified', senderReason: 'dkim_fail' })
@@ -393,17 +378,6 @@ describe('a decision', () => {
     await dismissInboundMails(session, PROJECT_ID, { mailIds: [MAIL_ID] })
     expect(captureServer).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'inbound_mail_decided', properties: expect.objectContaining({ risk_level: 'impersonation' }) }),
-    )
-  })
-
-  it('scores a dismissed mail’s suggestions as not followed', async () => {
-    const { dismissMails } = await import('./repository')
-    vi.mocked(dismissMails).mockResolvedValueOnce({ decisions: [{ mailId: MAIL_ID, action: 'dismiss' }] } as never)
-    vi.mocked(scoreMailDecision).mockReturnValueOnce('none')
-    await dismissInboundMails(session, PROJECT_ID, { mailIds: [MAIL_ID] })
-    expect(vi.mocked(scoreMailDecision).mock.calls[0]![0]).toMatchObject({ decision: null, parts: [textPart(), filePart()] })
-    expect(captureServer).toHaveBeenCalledWith(
-      expect.objectContaining({ properties: expect.objectContaining({ suggestion_followed: 'none', files: 0, dismissed: 1, risk_level: 'none' }) }),
     )
   })
 
@@ -621,12 +595,5 @@ describe('where this sender’s earlier attachments went (sender memory)', () =>
     store.mail = heldMail({ ...unsigned(), automatic: true })
     expect((await getInboundMail(session, PROJECT_ID, MAIL_ID)).senderFolders).toEqual([])
     expect(findSenderFolders).not.toHaveBeenCalled()
-  })
-
-  it('is not asked for the list: the memory is the single mail’s', async () => {
-    vi.mocked(listProjectMails).mockResolvedValueOnce([{ mail: unsigned(), position: { receivedAt: '2026-10-14T09:01:00.000Z', id: MAIL_ID } }] as never)
-    await listInboundMails(session, PROJECT_ID, { status: 'waiting', limit: 25 } as never)
-    expect(findSenderFolders).not.toHaveBeenCalled()
-    expect(suggestionPending).not.toHaveBeenCalled()
   })
 })

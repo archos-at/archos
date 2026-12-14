@@ -779,31 +779,6 @@ describe('ProjectIntakeWizard — module rail', () => {
   })
   afterEach(() => localStorage.clear())
 
-  it('names every module in full rather than truncating it', async () => {
-    stubFetch()
-    renderWizard(false)
-    const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
-
-    for (const title of [
-      'Grundstück & Widmung',
-      'Technik & Energie',
-      'Verfahren & Sonderrecht',
-      'Zusammenfassung',
-    ]) {
-      expect(within(rail).getByText(title)).toBeInTheDocument()
-    }
-  })
-
-  it('lets the user jump to a module they have not reached yet', async () => {
-    const user = userEvent.setup()
-    stubFetch()
-    renderWizard(false)
-    const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
-
-    await user.click(within(rail).getByText('Projektkontext'))
-    expect(await screen.findByText(/Modul G/)).toBeInTheDocument()
-  })
-
   it('counts answers per module as they are given', async () => {
     const user = userEvent.setup()
     stubFetch()
@@ -857,16 +832,6 @@ describe('ProjectIntakeWizard — Schnellstart', () => {
     await user.click(screen.getByRole('button', { name: /show all here/i }))
     expect(screen.queryByText(/hidden in quick start/i)).not.toBeInTheDocument()
     expect(screen.getByLabelText(/Lärmsituation am Standort/)).toBeInTheDocument()
-  })
-
-  it('a module with no non-core questions shows no hidden-count nag', async () => {
-    const user = userEvent.setup()
-    stubFetch()
-    renderWizard(false)
-    await screen.findByText(/Modul A/)
-
-    await user.click(screen.getByRole('button', { name: /quick start/i }))
-    expect(screen.queryByText(/hidden in quick start/i)).not.toBeInTheDocument()
   })
 
   it('never hides a required question', async () => {

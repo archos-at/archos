@@ -15,6 +15,8 @@ import type { ConflictChoice } from '@/features/documents/lib/name-conflict'
 import type { ConflictChange } from '@/features/documents/hooks/use-upload-decision'
 import type { RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
 import type { FileItem, FolderItem } from '@/features/documents/components/project-file-workspace'
+import { uploadRefusal } from '@/features/documents/validation'
+import type { FileUploadConfig } from '@/shared/context'
 
 function pathed(relativePath: string, size: number): File {
   const name = relativePath.split('/').pop()!
@@ -31,7 +33,7 @@ function doc(filename: string, extra: Partial<FileItem> = {}): FileItem {
     displayName: null,
     fileSize: 1_000,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     originPath: null,
     contentHash: null,
@@ -88,6 +90,37 @@ function resyncPlan(): FolderUploadPlan {
       ...unchanged.map((file) => [file, IDENTICAL] as const),
       ...corrected.map((file) => [file, `sha256:${'b'.repeat(64)}`] as const),
     ]),
+  })
+}
+
+const REFUSING: FileUploadConfig = {
+  acceptedTypes: '.pdf',
+  acceptedMimeTypes: [],
+  maxTotalSizeMB: 100,
+  maxFileSize: 50_000_000,
+  maxIfcFileSize: 0,
+  maxTotalSize: 100_000_000,
+  maxFileCount: 100,
+  fileExpirationCheckIntervalHours: 0,
+}
+
+const DEEP_ON_WINDOWS =
+  'Wohnbau Nord/Einreichung/2026-11 Baubewilligung Bauteil B Stiege 2/Beilagen zum Bescheid der Baubehörde/Stellungnahmen der Sachverständigen'
+
+function refusedPlan(): FolderUploadPlan {
+  return buildFolderUploadPlan({
+    files: [
+      pathed('Wohnbau Nord/Pläne/EG.pdf', 1_000),
+      pathed('Wohnbau Nord/Pläne/OG.pdf', 1_000),
+      pathed(`${DEEP_ON_WINDOWS}/Stellungnahme Brandschutz.pdf`, 0),
+      pathed(`${DEEP_ON_WINDOWS}/Stellungnahme Statik.pdf`, 0),
+      pathed('Wohnbau Nord/CAD/EG.dwg', 4_000),
+      pathed('Wohnbau Nord/Pläne/Lageplan Scan.pdf', 80_000_000),
+    ],
+    documents: [],
+    folders: [],
+    currentFolderId: null,
+    refusalOf: (file) => uploadRefusal(file, REFUSING),
   })
 }
 
@@ -412,7 +445,7 @@ export default function FolderUploadPreviewPage(): JSX.Element {
             : variant === 'single-conflict'
               ? singleConflictInput
               : null
-  const plan = variant === 'planning' ? null : variant === 'first' ? firstPlan() : resyncPlan()
+  const plan = variant === 'planning' ? null : variant === 'first' ? firstPlan() : variant === 'refused' ? refusedPlan() : resyncPlan()
 
   return (
     <main className="min-h-dvh bg-background px-4 py-10" data-testid="folder-upload-preview">

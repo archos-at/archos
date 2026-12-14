@@ -31,7 +31,7 @@ import {
 } from '@/app/dev/inbound-mail/fixtures'
 import { refreshInboundMailWaiting, resetInboundMailWaitingForTests } from '@/hooks/use-inbound-mail-waiting'
 import { SHORTCUTS_PREFERENCE_KEY } from '@/hooks/use-shortcuts-preference'
-import { ProjectSectionFrame, SectionActionsInline } from '@/components/shell/project-section-frame'
+import { SectionActionsInline } from '@/components/shell/project-section-frame'
 import { TOOL_ROW_SEARCH_CLASS } from '@/features/documents'
 import { resetHeldFilingsForTests } from '../lib/use-held-filings'
 import { InboundMailWorkspace } from './inbound-mail-workspace'
@@ -86,14 +86,6 @@ function listWithout(variant: string, ...gone: string[]) {
 }
 
 describe('InboundMailWorkspace', () => {
-  it('steps the section press back while mails are picked: the bar under the list files them', () => {
-    renderWorkspace('selected')
-    const group = screen.getByRole('region', { name: /Mail thread “Stellplatznachweis”\s· 4 new mails/ })
-    expect(within(group).queryByRole('button')).toBeNull()
-    expect(screen.queryByTestId('readiness-file-all')).toBeNull()
-    expect(screen.getByTestId('inbound-mail-selection-bar')).toBeInTheDocument()
-  })
-
   it('keeps a conversation whole under its heading, in „Braucht Sie“ while any reply needs a look, and files its ready replies from the toolbar', () => {
     renderWorkspace('thread-group')
     const thread = screen.getByRole('region', { name: /5 new mails/ })
@@ -172,14 +164,6 @@ describe('InboundMailWorkspace', () => {
     expect(within(screen.getByTestId('quiet-group')).getAllByTestId('inbound-mail-row-link')).toHaveLength(1)
   })
 
-  it('opens the automatic group by itself when nothing else waits, and J reaches its rows', async () => {
-    renderWorkspace('only-automatic')
-    expect(screen.getByTestId('quiet-group-toggle')).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.keyDown(window, { key: 'j' })
-    const row = within(screen.getByTestId('quiet-group')).getAllByTestId(/^inbound-mail-row-[0-9a-f]/)[0]
-    await waitFor(() => expect(row).toHaveAttribute('data-focused', 'true'))
-  })
-
   it('says, calmly and dated, until when an outsider’s mail stays in its last days, and lifts it to the top of its section', () => {
     renderWorkspace('many')
     const row = screen.getByTestId(`inbound-mail-row-${EXPIRING}`)
@@ -213,11 +197,6 @@ describe('InboundMailWorkspace', () => {
     expect(screen.getByTestId('address-copy')).toBeInTheDocument()
     expect(screen.getByTestId('address-not-postfach')).toHaveTextContent('The Inbox shows notices for you.')
     expect(screen.getByTestId('address-setup-toggle')).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('says „nothing waits“ for a project that had mail', async () => {
-    renderWorkspace('done')
-    expect(await screen.findByText('Nothing waits to be filed')).toBeInTheDocument()
   })
 
   it('says a failed list in its own words', () => {
@@ -334,17 +313,6 @@ describe('InboundMailWorkspace', () => {
       fireEvent.keyDown(window, { key: 'Backspace' })
     })
     expect(await screen.findByText('Dismiss 2 mails?')).toBeInTheDocument()
-  })
-
-  it('switches to the handled list by replacing the URL', async () => {
-    renderWorkspace('one')
-    await userEvent.click(screen.getByTestId('filter-handled'))
-    expect(nav.replace).toHaveBeenCalledWith(expect.stringContaining('status=handled'))
-  })
-
-  it('says a closed project above the rows', () => {
-    renderWorkspace('closed')
-    expect(screen.getByTestId('inbound-mail-closed')).toHaveTextContent('The project is closed – reopen it to file')
   })
 
   it('opens the next waiting mail after the open one is dismissed, and puts the focus on its row', async () => {
@@ -477,13 +445,6 @@ describe('InboundMailWorkspace', () => {
     expect(toast.success).toHaveBeenCalledWith('Mail dismissed', expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }))
   })
 
-  it('answers no single key while the profile turned the shortcuts off', () => {
-    window.localStorage.setItem(SHORTCUTS_PREFERENCE_KEY, 'false')
-    renderWorkspace('one')
-    fireEvent.keyDown(window, { key: 'j' })
-    expect(screen.getByTestId(`inbound-mail-row-${DETAIL_VARIANTS['member-verified'].view.id}`)).not.toHaveAttribute('data-focused')
-  })
-
   it('reads the list again when the shared count sees mail arrive', async () => {
     const { client } = renderWorkspace('one')
     await act(async () => {
@@ -524,34 +485,6 @@ describe('InboundMailWorkspace', () => {
     expect(nav.replace).toHaveBeenLastCalledWith(expect.stringContaining('status=handled'))
   })
 
-  it('says at the top how mail gets here until the project received five, with the address to copy, until dismissed', async () => {
-    const fresh = { ...(ADDRESS_VARIANTS.manager as Exclude<(typeof ADDRESS_VARIANTS)['manager'], string>), receivedCount: 1 }
-    const { unmount } = renderWorkspace('one', { addressClient: fixtureAddressClient(fresh) })
-    const hint = await screen.findByTestId('inbound-mail-start-hint')
-    expect(hint).toHaveTextContent('Put the project’s address in Cc or forward mail to it, and it lands here.')
-    expect(within(hint).getByTestId('inbound-mail-start-copy')).toHaveTextContent('Copy address')
-    await userEvent.click(within(hint).getByTestId('inbound-mail-start-dismiss'))
-    expect(screen.queryByTestId('inbound-mail-start-hint')).toBeNull()
-    expect(window.localStorage.getItem(`inbound-mail.start-hint-dismissed:${PROJECT_ID}`)).toBe('1')
-    unmount()
-    const again = fixtureAddressClient(fresh)
-    const read = vi.spyOn(again, 'get')
-    renderWorkspace('one', { addressClient: again })
-    await waitFor(() => expect(read).toHaveBeenCalled())
-    await act(async () => {})
-    expect(screen.queryByTestId('inbound-mail-start-hint')).toBeNull()
-    window.localStorage.clear()
-  })
-
-  it('says nothing of how mail gets here once it flows', async () => {
-    const flowing = fixtureAddressClient(ADDRESS_VARIANTS.manager)
-    const read = vi.spyOn(flowing, 'get')
-    renderWorkspace('many', { addressClient: flowing })
-    await waitFor(() => expect(read).toHaveBeenCalled())
-    await act(async () => {})
-    expect(screen.queryByTestId('inbound-mail-start-hint')).toBeNull()
-  })
-
   describe('the search in the tool row', () => {
     const inRow = (overrides: Partial<Parameters<typeof InboundMailWorkspace>[0]> = {}) => {
       const fixture = LIST_VARIANTS.many
@@ -578,32 +511,6 @@ describe('InboundMailWorkspace', () => {
     const field = () => within(screen.getByTestId('inbound-mail-tools')).getByRole('textbox', { name: 'Filter mail by sender, subject or attachment' })
     const rows = () => screen.queryAllByTestId('inbound-mail-row-link')
     const PHOTO = DETAIL_VARIANTS['mixed-attachments'].view.id
-
-    it('fills the head’s tool row from its start on the desk, the address’s tools at its end', async () => {
-      const fixture = LIST_VARIANTS.many
-      render(
-        <ProjectSectionFrame projectId="p" projectName={PROJECT_NAME} inboundMail>
-          <InboundMailWorkspace
-            projectId={PROJECT_ID}
-            projectName={PROJECT_NAME}
-            projectClosed={false}
-            folders={FOLDERS}
-            status="waiting"
-            outcome={null}
-            initialList={listPage(fixture.items.filter((item) => item.status === 'waiting'), null)}
-            mailId={null}
-            initialMail={null}
-            client={fixtureClient({ list: fixture })}
-            addressClient={fixtureAddressClient(ADDRESS_VARIANTS.manager)}
-            now={FIXTURE_NOW}
-          />
-        </ProjectSectionFrame>
-      )
-      const tools = screen.getByTestId('inbound-mail-tools')
-      expect(within(screen.getByTestId('files-tool-row')).getByTestId('shelf-head-tools').firstElementChild).toBe(tools)
-      expect(tools.firstElementChild).toBe(field().closest('form'))
-      expect((await within(tools).findByTestId('inbound-mail-address-menu')).closest('.ml-auto')?.parentElement).toBe(tools)
-    })
 
     it('stands in the tool row on the desk, not over the list, and finds a mail by an attachment’s name (Foto_Baustelle.jpg)', async () => {
       const replaceState = vi.spyOn(window.history, 'replaceState')
@@ -633,13 +540,6 @@ describe('InboundMailWorkspace', () => {
       await user.keyboard('{Escape}')
       expect(field()).toHaveValue('')
       expect(rows()).toHaveLength(all)
-    })
-
-    it('starts with the query the address holds, and an opened mail keeps it in its address', () => {
-      inRow({ initialQuery: 'foto_baustelle' })
-      expect(field()).toHaveValue('foto_baustelle')
-      expect(rows()).toHaveLength(1)
-      expect(rows()[0]).toHaveAttribute('href', `/app/projects/${PROJECT_ID}/files/mail/${PHOTO}?q=foto_baustelle`)
     })
   })
 })

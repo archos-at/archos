@@ -7,7 +7,6 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 const pruneExpiredInboxItems = vi.fn<() => Promise<{ deleted: number; cutoff: string }>>()
 const sweepOrphanedCollaborationRows = vi.fn<() => Promise<{ grants: number; requests: number; inboxItems: number }>>()
 vi.mock('@/lib/collaboration/retention', () => ({ pruneExpiredInboxItems: () => pruneExpiredInboxItems() }))
@@ -80,17 +79,5 @@ describe('sweepPlatformLessons', () => {
 
     runScheduledLessonSweep.mockRejectedValueOnce(new Error('database away'))
     await expect(sweepPlatformLessons()).rejects.toThrow('database away')
-  })
-})
-
-describe('sweepFristReminder', () => {
-  it('queues the reminders whenever it runs: the hour is the cron\'s, not a gate here', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {})
-    const { sweepFristReminder } = await import('./sweeps')
-    const afternoon = new Date('2026-07-15T13:00:00Z')
-
-    await sweepFristReminder(afternoon)
-
-    expect(enqueueDueReminders).toHaveBeenCalledWith(afternoon)
   })
 })

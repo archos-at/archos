@@ -1,0 +1,12 @@
+---
+# area: bim
+# date: 2026-12-06
+improvements:
+  - >
+    A point ARCHOS or a colleague sets on model elements now opens with a saved view
+    that frames those elements, the same in every viewer. A BCF 3.0 export now includes
+    these views as well.
+operators:
+  - >
+    Run bun run frame:camera-less-views once after this release (from apps/workspace,
+    after bun run build:jobs) to give views stored without a camera their camera.

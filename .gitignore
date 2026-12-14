@@ -159,6 +159,8 @@ apm_modules/
 !.claude/hooks/
 !.claude/settings.json
 .agents/
+# The MCP servers listed in apm.yml, which `apm install` writes for Claude Code.
+.mcp.json
 
 # The trivy layer-analysis cache, if you reproduce the `image-scan` job locally.
 .trivy-cache/

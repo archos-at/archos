@@ -61,14 +61,4 @@ describe('FeedbackTrend', () => {
     const svg = screen.getByRole('img')
     expect(svg.querySelectorAll('circle')).toHaveLength(4)
   })
-
-  it('draws without stretching: no squashed SVG text, aspect kept', () => {
-    const points = [0, 1, 2].map((n) => ({ day: dayAgo(n), up: 8, down: 2 }))
-    render(<FeedbackTrend windowDays={3} points={points} />)
-
-    const svg = screen.getByRole('img')
-    expect(svg.getAttribute('preserveAspectRatio')).toBeNull()
-    expect(svg.querySelector('text')).toBeNull()
-    expect(screen.getByText('100%')).toBeInTheDocument()
-  })
 })

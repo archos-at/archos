@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { dueOnOf, kindOf, statusOf, textOf, titleOf, topicKey } from './bcf-map'
+import { dueOnOf, kindOf, statusOf, textOf, topicKey } from './bcf-map'
 import { MAX_ANNOTATION_BODY } from './types'
 
 describe('kindOf and statusOf', () => {
-  it('read our own words exactly and nothing as the default', () => {
-    expect(kindOf('Defect')).toEqual({ value: 'defect', exact: true })
-    expect(kindOf(null)).toEqual({ value: 'hint', exact: true })
-    expect(statusOf('Resolved')).toEqual({ value: 'resolved', exact: true })
-    expect(statusOf('  ')).toEqual({ value: 'open', exact: true })
-  })
-
   it('map another tool’s words to the nearest of ours and say they were not ours', () => {
     expect(kindOf('Clash')).toEqual({ value: 'defect', exact: false })
     expect(kindOf('RFI')).toEqual({ value: 'question', exact: false })
@@ -36,11 +29,6 @@ describe('textOf and titleOf', () => {
     const long = textOf(null, 'x'.repeat(MAX_ANNOTATION_BODY + 10), 'BCF topic')
     expect(long.cut).toBe(true)
     expect(long.body).toHaveLength(MAX_ANNOTATION_BODY)
-  })
-
-  it('names a mark without a title by its first line', () => {
-    expect(titleOf({ title: null, body: '\nBearing missing\nat axis C' })).toBe('Bearing missing')
-    expect(titleOf({ title: ' Beam ', body: 'x' })).toBe('Beam')
   })
 })
 

@@ -9,13 +9,6 @@ const withScale = (scale?: string) => pulumi.runtime.setAllConfig(scale === unde
 describe("cpuRequest", () => {
   afterEach(() => withScale());
 
-  it("returns the quantity as written when the knob is unset", () => {
-    withScale();
-    expect(cpuRequest("1")).toBe("1");
-    expect(cpuRequest("250m")).toBe("250m");
-    expect(cpuUtilizationTarget(70)).toBe(70);
-  });
-
   it("scales to whole millicores, rounding up, with a 10m floor that never raises a request", () => {
     withScale("0.25");
     expect(cpuRequest("1")).toBe("250m");

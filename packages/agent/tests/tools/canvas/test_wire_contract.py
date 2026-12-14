@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -157,13 +156,6 @@ async def test_a_named_document_validates_on_every_annotation_op(annotations, mo
 
     _validator(annotations, "InternalAnnotationRequest").validate(calls[0][0])
     assert "documentId" in calls[0][0]
-
-
-async def test_every_annotation_body_names_the_answer_this_turn_writes_as_a_uuid(monkeypatch, calls) -> None:
-    answering(monkeypatch, calls, LIST_BODY)
-    await run_marks()
-
-    uuid.UUID(calls[0][0]["answerMessageId"])
 
 
 async def test_every_room_op_validates(annotations, monkeypatch, calls) -> None:

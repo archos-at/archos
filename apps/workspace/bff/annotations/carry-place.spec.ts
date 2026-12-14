@@ -3,7 +3,6 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend' }))
 vi.mock('@/lib/documents/revision-compare-service', () => ({ postToBackend: vi.fn() }))
 

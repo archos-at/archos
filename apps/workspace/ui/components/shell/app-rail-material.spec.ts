@@ -4,8 +4,7 @@ import { render } from '@/test-utils'
 import { parseSource, productionSources, walk, ts } from '@/test-utils/source-ast'
 import { AppSidebar } from './app-sidebar'
 import { ProjectSectionFrame } from './project-section-frame'
-import { ProjectSwitcher } from './project-switcher'
-import { RAIL_CHAT_LIMIT, RailChatList, RailChatsSource, type RailChats } from './rail-chats'
+import { RailChatsSource, type RailChats } from './rail-chats'
 import { phoneBackTarget } from './phone-back'
 import { useShellOverlays } from './shell-overlays'
 import { PhonePlaceProvider } from './phone-floating-bar'
@@ -45,14 +44,6 @@ vi.mock('@/hooks/use-is-mobile', async (importOriginal) => ({
 const PROJECT = { id: 'p1', name: 'Project One' }
 const PROJECTS = [PROJECT, { id: 'p2', name: 'Project Two' }]
 const BASE_PROPS = { projectId: 'p1', projects: PROJECTS, authRequired: false, canAccessInbox: true }
-const CHATS: RailChats = {
-  items: [
-    { id: 'c1', title: 'Erste Frage', href: '/app/projects/p1/chat/c1', current: true },
-    { id: 'c2', title: 'Zweite Frage', href: '/app/projects/p1/chat/c2', current: false, activity: 'working' },
-  ],
-  allHref: '/app/projects/p1/chats',
-  more: true,
-}
 
 function renderRail(props: Partial<typeof BASE_PROPS> = {}, chats: RailChats | null = null) {
   return render(
@@ -221,53 +212,6 @@ describe('the app rail’s material', () => {
     expect(chat.querySelector('[data-testid="phone-new-chat"]')).toHaveAttribute('href', '/app/projects/p1/chat?new=1')
 
     expect(productionSources().some((path) => /^ui\/components\/shell\/(phone-tab-bar|phone-more-sheet|phone-project-list|project-crumb)\./.test(path))).toBe(false)
-  })
-
-  it('sets a row at 13px, muted at 440 at rest and ink at 500 where the reader is: never 14px or 600', () => {
-    shell.pathname = '/app/projects/p1/files'
-    const { container } = renderRail({}, { ...CHATS, items: CHATS.items.map((chat) => ({ ...chat, current: false })) })
-    const labels = [...container.querySelectorAll('[data-slot="rail-nav-label"]')]
-    const rest = labels.find((el) => el.textContent === 'New chat')!.closest('a') as HTMLElement
-    expect(classesOf(rest)).toEqual(expect.arrayContaining(['text-muted-foreground', 'h-9', 'text-[13px]', 'font-normal']))
-    const active = container.querySelector('nav a[aria-current="page"]') as HTMLElement
-    expect(classesOf(active)).toEqual(expect.arrayContaining(['font-medium', 'data-[active=true]:font-medium']))
-    expect(allClasses(container)).not.toContain('font-semibold')
-
-    const { container: switcher } = render(createElement(ProjectSwitcher, { projects: PROJECTS, activeProjectId: 'p1', collapsed: true }))
-    expect(allClasses(switcher).filter((cls) => cls === 'font-semibold')).toHaveLength(1)
-    const title = render(createElement(ProjectSwitcher, { projects: PROJECTS, activeProjectId: 'p1' })).container.querySelector('[title="Project One"]') as HTMLElement
-    expect(classesOf(title)).toEqual(expect.arrayContaining(['text-[13px]', 'font-medium']))
-
-    const { container: list } = render(createElement(RailChatList, { chats: CHATS }))
-    expect(allClasses(list).filter((cls) => /^text-(sm|name)$/.test(cls))).toEqual([])
-  })
-
-  it('lists the last chats under the sections as the one part that scrolls, between two parts that stand still', () => {
-    const { container } = renderRail({}, CHATS)
-    const chatList = container.querySelector('[data-testid="rail-chats"]') as HTMLElement
-    const chatSection = chatList.closest('section') as HTMLElement
-    const sectionNav = chatSection.previousElementSibling as HTMLElement
-    expect(sectionNav.tagName).toBe('NAV')
-    expect(sectionNav.compareDocumentPosition(chatSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(classesOf(sectionNav)).toContain('mt-3')
-    const side = sectionNav.parentElement as HTMLElement
-    expect(side.getAttribute('data-slot')).toBe('rail-side')
-    expect(classesOf(side)).toEqual(expect.arrayContaining(['min-h-0', 'flex-1', 'flex-col']))
-    expect(classesOf(side.parentElement as HTMLElement)).toEqual(expect.arrayContaining(['min-h-0', 'flex-1', 'gap-0', 'overflow-hidden']))
-
-    expect(classesOf(chatList)).toEqual(expect.arrayContaining(['overflow-y-auto', '-mx-px', 'p-px']))
-    expect(RAIL_CHAT_LIMIT).toBeGreaterThan(0)
-    expect(RAIL_CHAT_LIMIT).toBeLessThanOrEqual(12)
-
-    const last = chatList.lastElementChild as HTMLElement
-    expect(classesOf(last)).toContain('shrink-0')
-    const allChats = last.querySelector('[data-testid="rail-all-chats"]') as HTMLElement
-    expect(classesOf(allChats)).toEqual(expect.arrayContaining(['text-meta', 'font-medium']))
-
-    const toggle = container.querySelector('[data-testid="rail-chats-toggle"]') as HTMLElement
-    expect(toggle.textContent).not.toBe('')
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    expect(toggle.getAttribute('aria-controls')).toBe(chatList.id)
   })
 
   it('sets its labels at 12px or larger: no 10.5px or 11px fine print', () => {

@@ -3,7 +3,6 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./viewpoint-service', () => ({ snapshotBytes: vi.fn(), storeSnapshot: vi.fn() }))
 vi.mock('./viewpoint-repository', () => ({ findViewpoint: vi.fn(), insertViewpoint: vi.fn() }))
 vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn() }))

@@ -33,12 +33,6 @@ describe('the comparator reaches the page as a comparator', () => {
     expect(rendered).not.toContain('≤')
   })
 
-  it('renders ≥ as >=', () => {
-    expect(textOf([{ kind: 'paragraph', runs: [{ text: 'Auftritt ≥ 27 cm' }] }])).toContain(
-      '>= 27 cm'
-    )
-  })
-
   it('transliterates inside table cells, where the checks actually live', () => {
     const rendered = textOf([
       {

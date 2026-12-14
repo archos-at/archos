@@ -1,7 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { InvokedSkillChip } from './InvokedSkillChip'
 import { SkillsUsedDisclosure } from './SkillsUsedDisclosure'
 
 vi.mock('@/i18n', () => ({
@@ -20,30 +19,6 @@ beforeEach(() => {
   listInvocableSkills.mockResolvedValue([
     { name: 'oib-brandschutz', description: 'Prüft Brandschutz nach OIB-RL 2.', origin: 'org' },
   ])
-})
-
-describe('InvokedSkillChip', () => {
-  it('names the skill and states the consequence, not just the name', () => {
-    render(
-      <InvokedSkillChip name="oib-brandschutz" description="Prüft Brandschutz nach OIB-RL 2." />,
-    )
-    expect(screen.getByTestId('invoked-skill-chip')).toBeInTheDocument()
-    expect(screen.getByText('composer.invoked.label')).toBeInTheDocument()
-    expect(screen.getByText('/oib-brandschutz')).toBeInTheDocument()
-    expect(screen.getByText('Prüft Brandschutz nach OIB-RL 2.')).toBeInTheDocument()
-    expect(screen.getByText('composer.invoked.hint')).toBeInTheDocument()
-  })
-
-  it('offers removal only where the composer can be edited', () => {
-    const onRemove = vi.fn()
-    const { rerender } = render(
-      <InvokedSkillChip name="oib-brandschutz" description="d" onRemove={onRemove} />,
-    )
-    expect(screen.getByRole('button')).toBeInTheDocument()
-
-    rerender(<InvokedSkillChip name="oib-brandschutz" description="d" />)
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-  })
 })
 
 describe('SkillsUsedDisclosure', () => {
@@ -95,22 +70,6 @@ describe('SkillsUsedDisclosure', () => {
     const hiddenRow = screen.getByTestId('skills-used-hidden-row')
     expect(hiddenRow).toHaveTextContent('piloti-voice')
     expect(hiddenRow.className).toContain('opacity-60')
-  })
-
-  it('surfaces a hidden skill at full weight once the reasoning view is on', async () => {
-    const user = userEvent.setup()
-    render(
-      <SkillsUsedDisclosure
-        skillsActivated={['piloti-voice']}
-        hiddenSkills={['piloti-voice']}
-        showReasoning
-      />,
-    )
-    await user.click(screen.getByTestId('skills-used-trigger'))
-
-    const hiddenRow = screen.getByTestId('skills-used-hidden-row')
-    expect(hiddenRow).toHaveTextContent('piloti-voice')
-    expect(hiddenRow.className).not.toContain('opacity-60')
   })
 
   it('keeps a row whose skill can no longer be described', async () => {

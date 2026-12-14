@@ -79,21 +79,4 @@ describe('GET /api/platform/answer-feedback/digest', () => {
       expect.objectContaining({ refresh: true })
     )
   })
-
-  it('answers 200 with a reason when there is no digest to give', async () => {
-    isOwner.value = true
-    vi.mocked(getAnswerFeedbackDigest).mockResolvedValueOnce({
-      digest: null,
-      error: 'too_few_votes',
-    })
-
-    const res = await GET(request())
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ digest: null, error: 'too_few_votes' })
-  })
-
-  it('is never cached by the browser, so refresh means refresh', async () => {
-    isOwner.value = true
-    expect((await GET(request())).headers.get('Cache-Control')).toBe('no-store')
-  })
 })

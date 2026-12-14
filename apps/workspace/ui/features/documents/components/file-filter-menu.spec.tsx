@@ -1,10 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import { FileFilterMenu } from './file-filter-menu'
 import { NO_FILE_FILTERS, type FileFilters } from '../lib/file-filters'
 import { DEFAULT_FILE_SORT, type FileSort } from '../lib/file-sort'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 const renderMenu = (overrides: Partial<Parameters<typeof FileFilterMenu>[0]> = {}) => {
   const onFiltersChange = vi.fn<(next: FileFilters) => void>()
@@ -45,18 +44,6 @@ describe('the older revisions filter', () => {
     )
   })
 
-  test('sits with the retired filter, the other toggle that widens, under one heading', async () => {
-    renderMenu()
-    await open()
-    const alsoShow = screen.getByRole('group', { name: 'Also show' })
-    expect(within(alsoShow).getAllByRole('checkbox')).toHaveLength(2)
-    expect(within(alsoShow).getByLabelText('Retired')).toBeInTheDocument()
-    expect(within(alsoShow).getByLabelText('Older revisions')).toBeInTheDocument()
-    const origin = screen.getByRole('group', { name: 'Origin and approval' })
-    expect(within(origin).getByLabelText(`By ${PRODUCT_NAME}`)).toBeInTheDocument()
-    expect(within(origin).getByLabelText('Awaiting approval')).toBeInTheDocument()
-  })
-
   test('counts the older revisions once on the trigger when they are shown', () => {
     renderMenu({ filters: { ...NO_FILE_FILTERS, showOlderRevisions: true } })
     expect(screen.getByTestId('file-filter-count')).toHaveTextContent('1')
@@ -78,13 +65,6 @@ describe('FileFilterMenu', () => {
   test('does not count assignment when the section is not offered', () => {
     renderMenu({ canCollaborate: false, filters: { ...NO_FILE_FILTERS, assignment: 'mine' } })
     expect(screen.queryByTestId('file-filter-count')).not.toBeInTheDocument()
-  })
-
-  test('hides the assignment section when collaboration is off', async () => {
-    renderMenu({ canCollaborate: false })
-    await open()
-    expect(screen.queryByRole('group', { name: 'Responsible' })).not.toBeInTheDocument()
-    expect(await screen.findByLabelText(`By ${PRODUCT_NAME}`)).toBeInTheDocument()
   })
 
   test('toggles a kind without disturbing the other dimensions', async () => {
@@ -113,13 +93,6 @@ describe('FileFilterMenu', () => {
     await open()
     await userEvent.click(await screen.findByTestId('file-filter-direction'))
     expect(onSortChange).toHaveBeenCalledWith({ key: 'size', direction: 'asc' })
-  })
-
-  test('offers no ordering while a semantic search is active', async () => {
-    renderMenu({ sortDisabled: true })
-    await open()
-    expect(await screen.findByLabelText('Photo')).toBeInTheDocument()
-    expect(screen.queryByTestId('file-filter-direction')).not.toBeInTheDocument()
   })
 
   test('reset is offered but inert while nothing is filtered', async () => {

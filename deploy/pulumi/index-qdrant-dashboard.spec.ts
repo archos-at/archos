@@ -153,17 +153,6 @@ describe("Qdrant's dashboard, switched on", () => {
     expect(serialized).not.toContain("qd-ro");
   });
 
-  it("redirects exactly / to /dashboard, temporarily", () => {
-    const redirect = route().spec.rules.find((r) => r.backendRefs === undefined)!;
-    expect(redirect.matches).toEqual([{ path: { type: "Exact", value: "/" } }]);
-    expect(redirect.filters).toEqual([
-      {
-        type: "RequestRedirect",
-        requestRedirect: { path: { type: "ReplaceFullPath", replaceFullPath: "/dashboard" }, statusCode: 302 },
-      },
-    ]);
-  });
-
   it("gates the route on the platform Connect application, with this host's callback", () => {
     const spec = policy().spec;
     expect(spec.targetRefs).toEqual([

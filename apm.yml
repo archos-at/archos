@@ -12,6 +12,7 @@ dependencies:
     - ./skills/verify-locally
     - ./skills/querying-product-analytics
     - ./skills/updating-tickets
+    - ./skills/agents-board
 
     - mattpocock/skills/skills/productivity/writing-for-agents#5863806dd4e15c63174bee4e7515a4256792ecfa
 
@@ -42,7 +43,14 @@ dependencies:
     - GoogleChrome/modern-web-guidance/skills/modern-web-guidance#4dd968349e54ca45a05dd5c818fb035c9054b022
 
     - emilkowalski/skills/skills/emil-design-eng#64eb3deb9a5fbfa041faf783e0bc3fd635872e9c
-  mcp: []
+  mcp:
+    - name: slack
+      registry: false
+      transport: http
+      url: https://mcp.slack.com/mcp
+      oauth:
+        clientId: '1601185624273.8899143856786'
+        callbackPort: 3118
 
 includes: auto
 scripts: {}

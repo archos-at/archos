@@ -23,14 +23,6 @@ afterEach(() => {
 })
 
 describe('getAnswerFeedbackDigest', () => {
-  it('reads the digest for the query it is given', async () => {
-    const body = { digest: null, error: 'digest_unavailable' }
-    fetchMock.mockResolvedValueOnce(Response.json(body))
-
-    await expect(getAnswerFeedbackDigest('days=7&locale=de')).resolves.toEqual(body)
-    expect(fetchMock).toHaveBeenCalledWith('/api/platform/answer-feedback/digest?days=7&locale=de')
-  })
-
   it('throws the typed error with the status when the read fails', async () => {
     fetchMock.mockResolvedValueOnce(new Response('nope', { status: 500 }))
 

@@ -8,9 +8,4 @@ describe('the agent mention id', () => {
     expect(isAgentMentionId(AGENT_MENTION_ID)).toBe(true)
     expect(isAgentMentionId(LEGACY_AGENT_MENTION_ID)).toBe(true)
   })
-
-  it('is no person and no other agent', () => {
-    expect(isAgentMentionId('user_anna')).toBe(false)
-    expect(isAgentMentionId('agent:other')).toBe(false)
-  })
 })

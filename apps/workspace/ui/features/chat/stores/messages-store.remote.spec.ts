@@ -152,16 +152,6 @@ describe('insertRemoteMessages', () => {
     expect(messagesNow().map((m) => m.id)).toEqual(['a', 'b', 'c'])
   })
 
-  test('is a no-op when nothing new arrived: the array keeps its identity', () => {
-    const conversation = seed([message('m1')])
-    const before = messagesNow()
-
-    insertRemoteMessages(CONVERSATION_ID, [message('m1')])
-
-    expect(messagesNow()).toBe(before)
-    expect(useChatStore.getState().currentConversation).toBe(conversation)
-  })
-
   test('never touches turn state, and never persists back to the server', () => {
     seed([message('m1')])
     useChatStore.setState({

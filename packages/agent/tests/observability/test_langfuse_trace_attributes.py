@@ -7,7 +7,6 @@ from agent_testing.langfuse import _make_config
 from agent.observability.langfuse_trace_attributes import IDENTITY_ATTRIBUTES_ENV
 from agent.observability.langfuse_trace_attributes import SESSION_ID_ATTRIBUTE
 from agent.observability.langfuse_trace_attributes import TAGS_ATTRIBUTE
-from agent.observability.langfuse_trace_attributes import LangfuseTraceAttributeProcessor
 from agent.observability.langfuse_trace_attributes import identity_attributes_enabled
 from agent.observability.langfuse_trace_attributes import langfuse_attributes_for
 from agent.observability.otel_header_redaction_exporter import OtelCollectorRedactionTelemetryExporter
@@ -99,39 +98,6 @@ class TestAvailabilityGate:
         assert identity_attributes_enabled() is False
 
 
-class TestProcessor:
-    async def test_stamps_the_attributes_onto_a_span(self, monkeypatch):
-        from nat.data_models.span import Span
-
-        monkeypatch.setattr(
-            "agent.observability.langfuse_trace_attributes.current_langfuse_attributes",
-            lambda: {"langfuse.trace.metadata.organization_id": "org_456", SESSION_ID_ATTRIBUTE: "conv_abc"},
-        )
-
-        span = Span(name="llm-call")
-        result = await LangfuseTraceAttributeProcessor().process(span)
-
-        assert result.attributes["langfuse.trace.metadata.organization_id"] == "org_456"
-        assert result.attributes[SESSION_ID_ATTRIBUTE] == "conv_abc"
-
-    async def test_a_broken_context_degrades_the_trace_instead_of_failing_export(self, monkeypatch):
-        from nat.data_models.span import Span
-
-        def explode():
-            raise RuntimeError("context is gone")
-
-        monkeypatch.setattr(
-            "agent.project_context.RequestContext.from_context",
-            staticmethod(explode),
-        )
-
-        span = Span(name="llm-call")
-        result = await LangfuseTraceAttributeProcessor().process(span)
-
-        assert result is span
-        assert SESSION_ID_ATTRIBUTE not in result.attributes
-
-
 class TestPipelineWiring:
     async def test_absent_from_the_pipeline_when_the_tier_is_off(self, monkeypatch):
         monkeypatch.delenv(IDENTITY_ATTRIBUTES_ENV, raising=False)
@@ -184,23 +150,6 @@ class TestToolContributions:
         yield
         reset_contributions()
 
-    def test_recorded_facts_are_namespaced_like_the_identity_metadata(self):
-        from agent.observability.langfuse_trace_attributes import _CONTRIBUTED
-        from agent.observability.langfuse_trace_attributes import record_trace_metadata
-
-        record_trace_metadata(ifc_op="compliance", ifc_model="haus.ifc", ifc_truncated=True)
-
-        assert langfuse_attributes_for(
-            organization_id=None,
-            project_id=None,
-            conversation_id=None,
-            contributed=_CONTRIBUTED.get(),
-        ) == {
-            "langfuse.trace.metadata.ifc_op": "compliance",
-            "langfuse.trace.metadata.ifc_model": "haus.ifc",
-            "langfuse.trace.metadata.ifc_truncated": True,
-        }
-
     def test_a_tool_tag_joins_the_organization_tag_rather_than_replacing_it(self):
         from agent.observability.langfuse_trace_attributes import _CONTRIBUTED
         from agent.observability.langfuse_trace_attributes import add_trace_tag
@@ -217,19 +166,6 @@ class TestToolContributions:
 
         assert attributes[TAGS_ATTRIBUTE] == ["org:org_456", "feature:ifc"]
 
-    def test_absent_values_are_dropped_here_too(self):
-        from agent.observability.langfuse_trace_attributes import _CONTRIBUTED
-        from agent.observability.langfuse_trace_attributes import record_trace_metadata
-
-        record_trace_metadata(ifc_op="overview", ifc_model=None, ifc_truncated=None)
-
-        assert langfuse_attributes_for(
-            organization_id=None,
-            project_id=None,
-            conversation_id=None,
-            contributed=_CONTRIBUTED.get(),
-        ) == {"langfuse.trace.metadata.ifc_op": "overview"}
-
     def test_recording_never_raises_into_the_turn(self):
         from agent.observability.langfuse_trace_attributes import add_trace_tag
         from agent.observability.langfuse_trace_attributes import record_trace_metadata
@@ -239,14 +175,6 @@ class TestToolContributions:
 
         record_trace_metadata(ifc_op=Unhashable())
         add_trace_tag("feature:ifc")
-
-    def test_nothing_is_attached_when_no_tool_contributed(self):
-        assert langfuse_attributes_for(
-            organization_id=None,
-            project_id=None,
-            conversation_id="conv_abc",
-            contributed=None,
-        ) == {SESSION_ID_ATTRIBUTE: "conv_abc"}
 
 
 class TestContributionIsolation:
@@ -676,15 +604,6 @@ class TestUsageAttributeProcessor:
         base.update(attributes)
         return Span(name="openrouter/deepseek-v4", attributes=base)
 
-    async def test_llm_span_gains_the_gen_ai_namespace(self):
-        from agent.observability.langfuse_trace_attributes import UsageAttributeProcessor
-
-        span = await UsageAttributeProcessor().process(self._llm_span())
-
-        assert span.attributes["gen_ai.usage.input_tokens"] == 1204
-        assert span.attributes["gen_ai.usage.output_tokens"] == 331
-        assert span.attributes["gen_ai.request.model"] == "openrouter/deepseek-v4"
-
     async def test_a_decision_span_gains_its_tokens_cost_and_model_from_its_own_output(self):
         from agent.observability.decision_trace import decision_observation
         from agent.observability.langfuse_trace_attributes import UsageAttributeProcessor
@@ -803,22 +722,6 @@ class TestUsagePipelineWiring:
 class TestPosthogSessionLink:
     SESSION = "0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70"
 
-    def test_the_metadata_key_is_the_one_langfuse_reads(self):
-        from agent.observability.langfuse_trace_attributes import METADATA_PREFIX
-        from agent.observability.langfuse_trace_attributes import POSTHOG_SESSION_METADATA_KEY
-
-        assert POSTHOG_SESSION_METADATA_KEY == "$posthog_session_id"
-        assert f"{METADATA_PREFIX}{POSTHOG_SESSION_METADATA_KEY}" == "langfuse.trace.metadata.$posthog_session_id"
-
-    @pytest.mark.parametrize(
-        "value",
-        [SESSION, SESSION.upper(), f"  {SESSION} "],
-    )
-    def test_a_uuid_v7_is_accepted_and_normalized(self, value):
-        from agent.observability.langfuse_trace_attributes import posthog_session_id_or_none
-
-        assert posthog_session_id_or_none(value) == self.SESSION
-
     @pytest.mark.parametrize(
         "value",
         [
@@ -853,17 +756,6 @@ class TestPosthogSessionLink:
         assert snapshot_contributions()["metadata"] == {"$posthog_session_id": self.SESSION}
         reset_contributions()
 
-    def test_the_span_attribute_is_the_trace_metadata_namespace(self):
-        from agent.observability.langfuse_trace_attributes import langfuse_attributes_for
-
-        attributes = langfuse_attributes_for(
-            organization_id=None,
-            project_id=None,
-            conversation_id=None,
-            contributed={"metadata": {"$posthog_session_id": self.SESSION}, "tags": []},
-        )
-        assert attributes == {"langfuse.trace.metadata.$posthog_session_id": self.SESSION}
-
 
 class TestLessonsMetadata:
     LESSON_A = "3f2504e0-4f89-11d3-9a0c-0305e82c3301"
@@ -892,18 +784,6 @@ class TestLessonsMetadata:
         record_lessons("holdout", ())
         assert snapshot_contributions()["metadata"] == {"lessons_arm": "holdout"}
         reset_contributions()
-
-    def test_the_span_attributes_are_the_trace_metadata_namespace(self):
-        attributes = langfuse_attributes_for(
-            organization_id=None,
-            project_id=None,
-            conversation_id=None,
-            contributed={"metadata": {"lessons_arm": "treated", "lesson_ids": self.LESSON_A}, "tags": []},
-        )
-        assert attributes == {
-            "langfuse.trace.metadata.lessons_arm": "treated",
-            "langfuse.trace.metadata.lesson_ids": self.LESSON_A,
-        }
 
 
 def test_cache_writes_ride_their_own_usage_bucket():

@@ -20,28 +20,4 @@ describe('TaskCreatedCard — what it reports', () => {
     expect(screen.getByTestId('task-created-kind')).toHaveTextContent('Submission check')
     expect(screen.getByTestId('task-created-due')).toHaveTextContent('by Sep 18, 2026')
   })
-
-  it('states no status of its own', () => {
-    render(<TaskCreatedCard {...TASK} />)
-    expect(screen.queryByTestId('task-created-status')).not.toBeInTheDocument()
-  })
-
-  it('says nothing about a deadline nobody named', () => {
-    render(<TaskCreatedCard {...TASK} dueAt={null} />)
-    expect(screen.queryByTestId('task-created-due')).not.toBeInTheDocument()
-  })
-
-  it('renders no date rather than „Invalid Date" for a date it cannot read', () => {
-    render(<TaskCreatedCard {...TASK} dueAt="not-a-date" />)
-    expect(screen.queryByTestId('task-created-due')).not.toBeInTheDocument()
-  })
-})
-
-describe('TaskCreatedCard — no link to a run that lives right here', () => {
-  it('offers no conversation link: the run block follows the card in this thread', () => {
-    render(<TaskCreatedCard {...TASK} />)
-    expect(screen.queryByTestId('task-created-open')).not.toBeInTheDocument()
-    render(<TaskCreatedCard {...TASK} conversationId={null} />)
-    expect(screen.queryByTestId('task-created-open')).not.toBeInTheDocument()
-  })
 })

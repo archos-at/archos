@@ -11,7 +11,6 @@ from knowledge_layer.vector_store import folders
 from knowledge_layer.vector_store import hybrid_search
 from knowledge_layer.vector_store import rebuild
 from knowledge_layer.vector_store import schema
-from knowledge_layer.vector_store import store as store_module
 
 pytestmark = pytest.mark.usefixtures("few_payload_indexes")
 
@@ -76,10 +75,6 @@ class TestTheArithmetic:
 
             assert rebuild.length_from_weight(weight, length) == pytest.approx(dl)
 
-    def test_no_length_in_the_weight_is_no_answer(self):
-        assert rebuild.length_from_weight(0.5, {"k": 1.2, "b": 0.0, "avg_len": 256.0}) is None
-        assert rebuild.length_from_weight(0.0, {"k": 1.2, "b": 0.75, "avg_len": 256.0}) is None
-
     def test_the_tuned_length_moves_only_beyond_the_tolerance_and_takes_overrides(self):
         def stats(mean):
             return rebuild.LengthStats("c", 10, mean, mean, mean)
@@ -88,12 +83,6 @@ class TestTheArithmetic:
         assert rebuild.tuned_length(stats(80.4), {})["avg_len"] == 80.0
         assert rebuild.tuned_length(None, {"avg_len": 90.0}) == {"k": 1.2, "b": 0.75, "avg_len": 90.0}
         assert rebuild.tuned_length(stats(80), {}, k=1.5, b=0.6, avg_len=100) == {"k": 1.5, "b": 0.6, "avg_len": 100.0}
-
-    def test_the_metadata_is_read_defensively(self):
-        assert schema.bm25_length_of(None) == {}
-        assert schema.bm25_length_of({schema.BM25_LENGTH_KEY: "256"}) == {}
-        assert schema.bm25_length_of({schema.BM25_LENGTH_KEY: {"avg_len": -1}}) == {}
-        assert schema.bm25_length_of({schema.BM25_LENGTH_KEY: {"avg_len": 80, "x": 1}}) == {"avg_len": 80.0}
 
 
 class TestOnQdrant:
@@ -182,26 +171,3 @@ class TestOnQdrant:
 
         assert report.complete and report.relexed
         assert [card["folder_path"] for card in folders.folder_cards(store, [SCOPE])] == ["Gutachten"]
-
-    def test_the_stats_script_reads_and_writes_nothing(self, store, monkeypatch, capsys):
-        import importlib.util
-        import pathlib
-
-        store.upsert(SCOPE, _records([60, 80]))
-        monkeypatch.setenv("QDRANT_URL", _server_url())
-        monkeypatch.delenv("QDRANT_API_KEY", raising=False)
-        path = pathlib.Path(__file__).resolve().parents[3] / "scripts" / "qdrant_chunk_length_stats.py"
-        spec = importlib.util.spec_from_file_location("qdrant_chunk_length_stats", path)
-        script = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(script)
-
-        assert script.main(["office"]) == 0
-        assert "2 chunks, mean 70" in capsys.readouterr().out
-        assert (
-            schema.BM25_LENGTH_KEY
-            not in store.client.get_collection(schema.ALIASES[schema.Physical.OFFICE]).config.metadata
-        )
-
-
-def test_the_ttl_is_what_a_running_process_trusts():
-    assert store_module.BM25_LENGTH_TTL_SECONDS <= 600

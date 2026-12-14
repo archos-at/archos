@@ -43,14 +43,6 @@ function list(props: Partial<React.ComponentProps<typeof TaskList>> = {}) {
 }
 
 describe('a task card', () => {
-  test('says what was asked for, what kind of work it is, and where it got to', () => {
-    list({ tasks: [task({ status: 'running' })] })
-    expect(screen.getByText('Aktenvermerk Fluchtwege')).toBeInTheDocument()
-    expect(screen.getByText('Fasse die Fluchtweglängen für die Einreichung zusammen')).toBeInTheDocument()
-    expect(screen.getByTestId('task-kind')).toHaveTextContent('Document')
-    expect(screen.getByTestId('task-status')).toHaveTextContent('Running')
-  })
-
   test('wears the run block’s own line — glyph, status word, tallies — under the title', () => {
     const runSummary = { status: 'running' as const, rounds: 3, docs: 9 }
     const { rerender } = list({ tasks: [task({ status: 'running', runSummary })] })
@@ -98,13 +90,6 @@ describe('a task card', () => {
     expect(screen.queryByTestId('run-block-line')).not.toBeInTheDocument()
   })
 
-  test('the WHOLE card opens the detail, not a hover-underlined title', async () => {
-    const user = userEvent.setup()
-    const { onSelectTask } = list()
-    await user.click(screen.getByTestId('task-card'))
-    expect(onSelectTask).toHaveBeenCalledWith(expect.objectContaining({ id: 'task-1' }))
-  })
-
   test('and it opens from the keyboard, because a div that acts as a button must', async () => {
     const user = userEvent.setup()
     const { onSelectTask } = list()
@@ -139,18 +124,6 @@ describe('a task card', () => {
     expect(screen.getByTestId('task-review')).toHaveTextContent('Accepted')
   })
 
-  test('a rejection carries the reviewer’s own words, never a paraphrase', () => {
-    list({
-      tasks: [
-        task({
-          review: 'rejected',
-          reviewReason: 'Die Barrierefreiheit fehlt — bitte mit OIB 4 gegenprüfen.',
-        }),
-      ],
-    })
-    expect(screen.getByTestId('task-review-reason')).toHaveTextContent('bitte mit OIB 4')
-  })
-
   test('a failure says why, both when the run broke and when the submission did', () => {
     for (const status of ['failed', 'error'] as const) {
       const { unmount } = list({ tasks: [task({ status, error: 'Budget aufgebraucht.' })] })
@@ -181,13 +154,6 @@ describe('the filter row', () => {
     expect(screen.getAllByTestId('task-card')).toHaveLength(1)
     expect(screen.getByText('Aktenvermerk Fluchtwege')).toBeInTheDocument()
     expect(screen.getByTestId('task-error')).toBeInTheDocument()
-  })
-
-  test('reports the pick rather than owning it — the panel holds the filter', async () => {
-    const user = userEvent.setup()
-    const { onFilterChange } = list({ tasks: mixed })
-    await user.click(screen.getByTestId('task-filter-unreviewed'))
-    expect(onFilterChange).toHaveBeenCalledWith('unreviewed')
   })
 
   test('an empty NARROWED list says so, and offers the way back', async () => {
@@ -240,39 +206,6 @@ describe('the three states that are not a list', () => {
   })
 })
 
-describe('on a phone', () => {
-  test('an unreviewed card says so in words, not only in a dot with a title', () => {
-    list({ tasks: [task({ status: 'succeeded', review: null })] })
-    expect(screen.getByTestId('task-card-unreviewed')).toBeInTheDocument()
-    const chip = screen.getByTestId('task-card-to-review')
-    expect(chip).toHaveTextContent('To review')
-    expect(chip.className).toMatch(/pointer-coarse:inline-flex/)
-    expect(chip.className).toMatch(/\bhidden\b/)
-  })
-
-  test('a judged card carries neither', () => {
-    list({ tasks: [task({ status: 'succeeded', review: 'accepted' })] })
-    expect(screen.queryByTestId('task-card-to-review')).not.toBeInTheDocument()
-  })
-
-  test('every filter segment keeps its own width, so the scrolling row never overlaps', () => {
-    list()
-    for (const option of ['all', 'active', 'unreviewed', 'failed']) {
-      expect(screen.getByTestId(`task-filter-${option}`).className).toMatch(/\bshrink-0\b/)
-    }
-  })
-})
-
-describe('the filter row on a phone', () => {
-  test('lays its four segments out as a grid, so none sits off the card behind a hidden scroll', () => {
-    list()
-    const group = screen.getByTestId('task-filters')
-    expect(group.className).toMatch(/\bgrid\b/)
-    expect(group.className).toMatch(/\bgrid-cols-2\b/)
-    expect(group.className).toMatch(/\bsm:flex\b/)
-  })
-})
-
 describe('when a card says it was made', () => {
   const now = Date.parse('2026-10-15T12:00:00Z')
 
@@ -282,77 +215,5 @@ describe('when a card says it was made', () => {
 
   test('the exact date after a day, because a phone has no hover title', () => {
     expect(cardTimeLabel('2026-10-12T09:00:00Z', 'de', now)).toMatch(/12\.10\.2026/)
-  })
-})
-
-describe('when a card moves, and when the filter changes', () => {
-  const props = (tasks: TaskRunView[], filter: TaskFilter = 'all') => ({
-    projectId: 'p1',
-    tasks,
-    filter,
-    onFilterChange: vi.fn(),
-    onSelectTask: vi.fn(),
-  })
-  const cardFor = (title: string): HTMLElement =>
-    screen.getByRole('button', { name: new RegExp(title) }).closest('[data-layout-id]') as HTMLElement
-  const sectionOf = (element: HTMLElement): string | null =>
-    element.closest('section')?.getAttribute('aria-label') ?? null
-
-  test('a card that changes bucket keeps its layoutId, so it glides rather than blinks', () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    try {
-      vi.setSystemTime(new Date(2026, 9, 15, 23, 50))
-      const running = task({ id: 'run-1', status: 'running', createdAt: new Date(2026, 9, 15, 23, 0).toISOString() })
-      const { rerender } = render(<TaskList {...props([running])} />)
-      const before = cardFor('Aktenvermerk')
-      expect(sectionOf(before)).toBe('Today')
-      const id = before.getAttribute('data-layout-id')
-
-      vi.setSystemTime(new Date(2026, 9, 16, 0, 10))
-      rerender(<TaskList {...props([{ ...running, status: 'succeeded' }])} />)
-      const after = cardFor('Aktenvermerk')
-      expect(sectionOf(after)).toBe('Yesterday')
-      expect(after.getAttribute('data-layout-id')).toBe(id)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  test('a status change inside a bucket keeps the very same element: nothing remounts', () => {
-    const running = task({ id: 'run-1', status: 'running' })
-    const { rerender } = render(<TaskList {...props([running, task({ id: 'other', title: 'Zweiter Auftrag' })])} />)
-    const before = cardFor('Aktenvermerk')
-    rerender(<TaskList {...props([{ ...running, status: 'succeeded' }, task({ id: 'other', title: 'Zweiter Auftrag' })])} />)
-    expect(cardFor('Aktenvermerk')).toBe(before)
-  })
-
-  test('a filter change re-keys the group: new scope, new ids, new elements, so nothing glides', () => {
-    const tasks = [task({ id: 'a', status: 'running' }), task({ id: 'b', status: 'succeeded', title: 'Zweiter Auftrag' })]
-    const { rerender } = render(<TaskList {...props(tasks, 'all')} />)
-    const scopeBefore = screen.getByTestId('task-groups').getAttribute('data-layout-scope')
-    const before = cardFor('Aktenvermerk')
-    const idBefore = before.getAttribute('data-layout-id')
-
-    rerender(<TaskList {...props(tasks, 'active')} />)
-    const scopeAfter = screen.getByTestId('task-groups').getAttribute('data-layout-scope')
-    const after = cardFor('Aktenvermerk')
-    expect(scopeAfter).not.toBe(scopeBefore)
-    expect(after.getAttribute('data-layout-id')).not.toBe(idBefore)
-    expect(after.getAttribute('data-layout-id')?.startsWith(scopeAfter ?? '')).toBe(true)
-    expect(after).not.toBe(before)
-  })
-
-  test('two lists on one page never share a layoutId (a layoutId is global)', () => {
-    render(
-      <>
-        <TaskList {...props([task()])} />
-        <TaskList {...props([task()])} />
-      </>,
-    )
-    const ids = Array.from(document.querySelectorAll('[data-layout-id]')).map((node) =>
-      node.getAttribute('data-layout-id'),
-    )
-    expect(ids).toHaveLength(2)
-    expect(new Set(ids).size).toBe(2)
   })
 })

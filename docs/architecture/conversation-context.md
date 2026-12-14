@@ -62,7 +62,7 @@ one. A signed envelope without a kind reads as `chat` (envelopes signed before t
 |---|---|---|---|---|---|
 | `chat` | a turn in a conversation, including a wake turn and an agent's ask in a chat | yes | what every reader may read | when `solo` | when `solo` and the chat has no project |
 | `run` | tasks and deep research; with a conversation in the run's own project, that chat's audience; a chat in another project or in none counts as no conversation | yes, with the office shelf | none, with or without a conversation: a run's decision lives up to an hour | as `chat` when it has a conversation, otherwise no | no: a run's decision lives up to an hour, past a share |
-| `headless` | document check, project intake, wake stop, jobs that serve no reader | the project only; its workspace read is the one document it serves and the project's facts | none | no | no |
+| `headless` | project intake, wake stop, jobs that serve no reader | the project only; its workspace read is the one document it serves and the project's facts | none | no | no |
 | `external` | the `mcp`, `a2a` and `platform` doors and `script` sessions; the built-in agent's door is `chat`, `run` or `headless` by what started it | yes, with the caller's rights, through the agent-api | through the agent-api's per-target checks | no | never drawn into a context; through the `mcp` door the person's own agent may upload to, list, search and read their own shelf, through `a2a` and `platform` nothing |
 
 **The predicates.** Each is defined once, in `types.ts`.
@@ -234,7 +234,7 @@ These rules apply to reads that shape an answer:
   `INTERNAL_API_TOKEN` is unset.
 - `project_context.from_context`, `from_headers` and
   `scoping._raw_collection_scope_from_header` stop falling back to plain
-  `x-grid-*` headers.
+  context headers.
 
 Before any of this lands, local development gets a dev token and tests get a
 signing helper. About 25 test files inject plain headers today.
@@ -380,7 +380,7 @@ What slice 1 fixes, so no builder has to guess:
    plain-header fallbacks and `begin_restricted_use`. The gate is a fact, not a
    clock: no run that started before step 2 was deployed is still active, and no
    queued `/v1/jobs/async` job holds an old envelope. This goes in step with the
-   header rename that `legacy_headers.py` already schedules. The gate is
+   header rename, whose old names are already gone. The gate is
    checked by `scripts/conversation_context_gate.py`, following
    [the runbook](../deployment/conversation-context-gate-runbook.md).
 

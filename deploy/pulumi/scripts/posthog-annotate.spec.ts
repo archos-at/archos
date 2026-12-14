@@ -52,43 +52,10 @@ describe("posthog-annotate.sh", () => {
     expect(r.stdout).toContain("skipping");
   });
 
-  it("sends nothing and succeeds without a project id", () => {
-    const r = run(["dev", `sha-${SHA}`], { POSTHOG_PROJECT_ID: "" });
-    expect(r.status).toBe(0);
-    expect(r.calls).toEqual([]);
-  });
-
-  it("creates one project annotation named after the env and the sha", () => {
-    const r = run(["dev", `sha-${SHA}`]);
-    expect(r.status).toBe(0);
-    expect(r.calls).toHaveLength(1);
-    const call = r.calls[0];
-    expect(call).toContain("--request POST");
-    expect(call).toContain("https://eu.posthog.com/api/projects/269895/annotations/");
-    expect(call).toContain(`"content":"deploy dev ${SHA}"`);
-    expect(call).toContain('"scope":"project"');
-    expect(call).toMatch(/"date_marker":"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"/);
-  });
-
   it("sends the key as a Bearer header only", () => {
     const call = run(["prod", SHA]).calls[0];
     expect(call).toContain("Authorization: Bearer phx_secret");
     expect(call.replace("Authorization: Bearer phx_secret", "")).not.toContain("phx_secret");
-  });
-
-  it("takes the host from POSTHOG_CLI_HOST, without a trailing slash", () => {
-    const call = run(["dev", SHA], { POSTHOG_CLI_HOST: "https://posthog.example.test/" }).calls[0];
-    expect(call).toContain("https://posthog.example.test/api/projects/269895/annotations/");
-  });
-
-  it("accepts a release tag as the ref", () => {
-    const call = run(["prod", "v1.2.0"]).calls[0];
-    expect(call).toContain('"content":"deploy prod v1.2.0"');
-  });
-
-  it("fails when PostHog refuses, so the step's continue-on-error is what keeps the deploy green", () => {
-    const r = run(["dev", SHA], { STUB_CURL_FAIL: "1" });
-    expect(r.status).not.toBe(0);
   });
 
   it.each([

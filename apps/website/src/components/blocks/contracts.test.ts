@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BLOCK_PARSERS, SOURCE_KINDS, parseCell, parseChart, parseChartTable, parseCompare, parseContentBlock, parseKeyFigures, parseKeyTakeaways, parseQaExcerpt } from './contracts';
+import { BLOCK_PARSERS, SOURCE_KINDS, parseCell, parseChart, parseChartTable, parseCompare, parseContentBlock, parseKeyFigures, parseQaExcerpt } from './contracts';
 
 const image = (width = 1600, height = 1000) => ({ src: '/a.png', alt: 'Grundriss', width, height });
 const issues = (parsed: { ok: boolean; issues?: string[] }) => (parsed.ok ? [] : parsed.issues ?? []);
@@ -64,12 +64,6 @@ describe('parseChart', () => {
     );
     expect(issues(parseChart({ ...chart, sourceUrl: 'javascript:alert(1)' }))).toContain('chart: sourceUrl must be an https address');
   });
-
-  test('drops what does not apply: stacking of one series, startAtZero of bars', () => {
-    const parsed = parseChart({ ...chart, stacking: 'stacked', startAtZero: false });
-    expect(parsed.ok && parsed.value.stacking).toBeUndefined();
-    expect(parsed.ok && parsed.value.startAtZero).toBeUndefined();
-  });
 });
 
 describe('the other blocks', () => {
@@ -91,12 +85,6 @@ describe('the other blocks', () => {
     expect(parseQaExcerpt(qa).ok).toBe(true);
     expect(issues(parseQaExcerpt({ ...qa, sources: [{ kind: 'law', title: 'x' }] }))[0]).toContain('kind must be one of');
     expect(issues(parseQaExcerpt({ ...qa, sourceCount: 0 }))[0]).toContain('between 1 and 999');
-  });
-
-  test('key takeaways: three to five, as strings or as rows with a text', () => {
-    expect(parseKeyTakeaways({ items: ['a', 'b', 'c'] })).toEqual({ ok: true, value: { items: ['a', 'b', 'c'] } });
-    expect(parseKeyTakeaways({ items: [{ text: 'a' }, { text: 'b' }, { text: 'c' }] }).ok).toBe(true);
-    expect(issues(parseKeyTakeaways({ items: ['a', 'b'] }))[0]).toContain('needs 3 to 5');
   });
 
   test('an unknown block type is refused, not guessed', () => {

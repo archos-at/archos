@@ -156,12 +156,4 @@ describe('a caller’s W3C trace context', () => {
     expect(traceIdOf('00-00000000000000000000000000000000-f1ac1027947a45e6-01')).toBeNull()
     expect(traceIdOf(undefined)).toBeNull()
   })
-
-  it('puts the call’s protocol facts in the metadata', () => {
-    const batch = toolCallBatch(
-      { ...call, protocol: { protocol_era: 'modern', client_tasks: true, via: 'tasks/get', trace_linked: true } },
-      { traceId: 't', observationId: 'o', eventIds: ['e1', 'e2'] },
-    )
-    expect((batch.batch[0]!.body as { metadata: object }).metadata).toMatchObject({ protocol_era: 'modern', client_tasks: true, via: 'tasks/get' })
-  })
 })

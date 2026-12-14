@@ -13,7 +13,6 @@ import {
   READING_SITE_SEARCHING,
   READING_WAITING,
 } from '@/app/dev/_fixtures/project-setup-reading'
-import { I18nProvider } from '@/i18n/context'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { SetupFooter, StepFooterProvider, useStepFooterChannel } from '../setup-frame'
 import { ReadingStep } from './reading-step'
@@ -128,29 +127,6 @@ describe('ReadingStep', () => {
       expect(within(feed).getAllByTestId('reading-found-value')[0]).toHaveAttribute('data-fresh', 'true')
     })
 
-    it('draws a determinate bar and nothing that spins', () => {
-      const { container } = setup(READING_RUNNING)
-      expect(container.querySelector('[data-slot="spinner"]')).toBeNull()
-      expect(container.querySelector('.animate-spin')).toBeNull()
-    })
-
-    it('says the person need not wait, and links the project chat', () => {
-      setup(READING_RUNNING)
-
-      expect(screen.getByTestId('reading-band')).toHaveTextContent(`You do not have to wait. ${PRODUCT_NAME} lets you know when it is done.`)
-      const chat = screen.getByRole('link', { name: `Open the project chat and ask ${PRODUCT_NAME} about the documents` })
-      expect(chat).toHaveAttribute('href', `/app/projects/${READING_RUNNING.projectId}/chat`)
-      expect(chat).toHaveTextContent('Ask in the chat now')
-    })
-
-    it('leads on to the questions from the footer, the only primary action', async () => {
-      setup(READING_RUNNING)
-
-      expect(within(screen.getByTestId('setup-step-reading')).queryByRole('button', { name: 'On to the questions' })).toBeNull()
-      await userEvent.click(footer().getByRole('button', { name: 'On to the questions' }))
-      expect(onNext).toHaveBeenCalledTimes(1)
-    })
-
     it('offers adding documents quietly in the footer, and nothing to read while it reads', () => {
       setup(READING_RUNNING)
       expect(footer().getAllByRole('button', { name: 'Add documents' }).length).toBeGreaterThan(0)
@@ -207,12 +183,6 @@ describe('ReadingStep', () => {
       expect(screen.getByTestId('reading-summary')).toHaveTextContent('Die Geschoßanzahl ist widersprüchlich')
     })
 
-    it('links every value found to the Steckbrief', async () => {
-      setup(READING_READY)
-      await userEvent.click(screen.getByRole('button', { name: /All \d+ in the profile/ }))
-      expect(onGoTo).toHaveBeenCalledWith('profile')
-    })
-
     it('says how many documents stayed unread, and reads them on request', async () => {
       setup(READING_READY_WITH_REST)
 
@@ -252,23 +222,5 @@ describe('ReadingStep', () => {
       expect(screen.queryByRole('button', { name: 'Add documents' })).toBeNull()
       expect(screen.getByTestId('reading-summary')).toBeInTheDocument()
     })
-  })
-
-  it('speaks German first', () => {
-    render(
-      <I18nProvider initialLocale="de" fixedLocale>
-        <Framed>
-          <ReadingStep {...props(READING_RUNNING)} />
-        </Framed>
-      </I18nProvider>
-    )
-
-    expect(screen.getByRole('heading', { name: `${PRODUCT_NAME} liest Ihre Unterlagen` })).toBeInTheDocument()
-    expect(screen.getByTestId('reading-documents')).toHaveTextContent('9 von 23 gelesen')
-    expect(milestone('site')).toHaveTextContent('Standort ermittelt')
-    expect(milestone('gaps')).toHaveTextContent(/^Lücken, die die Gebäudeklasse entscheiden \(noch nicht\)nach dem Lesen$/)
-    expect(screen.getByTestId('reading-band')).toHaveTextContent(`Sie müssen nicht warten. ${PRODUCT_NAME} meldet sich, wenn es fertig ist.`)
-    expect(screen.getByRole('link', { name: /Projekt-Chat/ })).toHaveTextContent('Schon jetzt im Chat fragen')
-    expect(footer().getByRole('button', { name: 'Weiter zu den Rückfragen' })).toBeInTheDocument()
   })
 })

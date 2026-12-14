@@ -21,7 +21,6 @@ from agent.agents.intake.agent import ProjectIntakeAgent
 from agent.agents.intake.models import IntakeAgentState
 from agent.agents.intake.read_log import current_read_log
 from agent.common import LLMProvider
-from agent.common.brand import PRODUCT_NAME
 from agent.common.cost_tracking import BudgetExceededError
 
 
@@ -97,31 +96,6 @@ def needs_covered_after_record():
 
 
 class TestTheRunnerContract:
-    def test_it_declares_its_state_and_writes_no_report(self):
-        from agent_host.jobs.report_passes import _produces_report
-
-        agent = _agent(ScriptedModel([AIMessage(content="x")]))
-        assert type(agent).state_model is IntakeAgentState
-        assert _produces_report(ProjectIntakeAgent) is False
-
-    def test_the_runner_constructs_it_the_way_it_constructs_every_agent(self):
-        from agent_host.jobs.agent_construction import _create_agent_instance
-
-        agent = _create_agent_instance(
-            ProjectIntakeAgent, LLMProvider(), None, [], object(), verbose=False, callbacks=[], job_id=JOB
-        )
-        assert isinstance(agent, ProjectIntakeAgent)
-
-    def test_the_runner_hands_it_the_budgets_its_config_names(self):
-        from agent.agents.intake.register import ProjectIntakeAgentConfig
-        from agent_host.jobs.agent_construction import _create_agent_instance
-
-        config = ProjectIntakeAgentConfig(llm="research_llm", max_tool_steps=12, max_run_seconds=90)
-        agent = _create_agent_instance(
-            ProjectIntakeAgent, LLMProvider(), None, [], config, verbose=False, callbacks=[], job_id=JOB
-        )
-        assert (agent.max_tool_steps, agent.max_run_seconds, agent._job_id) == (12, 90, JOB)
-
     def test_the_config_defaults_are_the_agents(self):
         from agent.agents.intake.agent import DEFAULT_MAX_RUN_SECONDS
         from agent.agents.intake.agent import DEFAULT_MAX_TOOL_STEPS
@@ -131,17 +105,6 @@ class TestTheRunnerContract:
         assert (config.max_tool_steps, config.max_run_seconds) == (DEFAULT_MAX_TOOL_STEPS, DEFAULT_MAX_RUN_SECONDS)
         assert (DEFAULT_MAX_TOOL_STEPS, DEFAULT_MAX_RUN_SECONDS) == (80, 1200)
         assert DEFAULT_MAX_RUN_SECONDS < 30 * 60, "a run ends before the BFF reconciles a reading (30 minutes)"
-
-    async def test_the_result_is_the_summary_the_runner_reports(
-        self, signed_run, route, project, needs_covered_after_record
-    ):
-        from agent_host.jobs.run_result import extract_result
-
-        route(record=recorded_all(), needs=needs_covered_after_record)
-        result = await _agent(
-            ScriptedModel([*READ_AND_RECORD, _call("finish_intake", summary="Drei Geschoße gefunden.")])
-        ).run(_state())
-        assert extract_result(result) == "Drei Geschoße gefunden."
 
 
 class TestTheLoop:
@@ -309,34 +272,6 @@ class TestTheOpening:
 
 
 class TestThePrompt:
-    def test_the_product_framing_scan_reads_this_prompt(self):
-        from agent_testing.product_framing import FILE_AS_PLAN
-        from agent_testing.product_framing import OLD_FRAME
-        from agent_testing.product_framing import PROMPTS
-
-        assert "packages/agent/src/agent/agents/intake/prompts/system.j2" in PROMPTS
-        from agent.agents.intake.agent import system_prompt
-
-        rendered = system_prompt()
-        assert not FILE_AS_PLAN.search(rendered) and not OLD_FRAME.search(rendered)
-        assert "workspace" in rendered and PRODUCT_NAME in rendered
-
-    @pytest.mark.parametrize("phrase", ["Never guess", "Zielzustand", "newest Fassung", "Never compute it"])
-    def test_the_rules_the_tools_cannot_carry_are_in_it(self, phrase):
-        from agent.agents.intake.agent import system_prompt
-
-        assert phrase in system_prompt()
-
-    def test_it_prescribes_no_procedure(self):
-        import re
-
-        from agent.agents.intake.agent import system_prompt
-
-        rendered = system_prompt()
-        assert "<loop>" not in rendered
-        assert not re.search(r"^\s*\d+\.\s", rendered, re.MULTILINE), "no numbered steps"
-        assert "yours to choose" in rendered
-
     def test_it_names_every_tool_once_and_states_the_budget_as_information(self):
         from agent.agents.intake.agent import system_prompt
 
@@ -353,10 +288,3 @@ class TestThePrompt:
             "finish_intake",
         ):
             assert f"`{tool}`" in rendered, tool
-
-    def test_it_says_the_run_is_unattended_and_the_summary_is_grounded(self):
-        from agent.agents.intake.agent import system_prompt
-
-        rendered = system_prompt()
-        assert "nobody can answer" in rendered and "Do not end a turn with a plan" in rendered
-        assert "rests on something a tool returned in this run" in rendered

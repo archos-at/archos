@@ -77,12 +77,6 @@ class ScreeningRules:
 DETECTORS_ONLY: ScreeningRules = ScreeningRules(detectors=DETECTORS)
 
 
-def screening_config_unusable(raw: object) -> bool:
-    if raw is None or (isinstance(raw, Mapping) and not raw.get("content_terms") and not raw.get("detectors")):
-        return False
-    return not is_screening_config(raw) or ScreeningRules.from_config(raw) is None
-
-
 def is_screening_config(raw: object) -> bool:
     if not isinstance(raw, Mapping):
         return False
@@ -111,7 +105,7 @@ def find_spans(text: str, rules: ScreeningRules) -> list[Span]:
     reading = _read(text)
     spans = list(_term_spans(reading.text, rules))
     for name in rules.detectors:
-        spans.extend(_DETECTOR_SPANS[name](reading.text, reading.soft))
+        spans.extend(_DETECTOR_SPANS[name](reading))
     original = [_in_original(span, reading) for span in _outside_ibans(spans)]
     return [span for span in original if not _overlaps_any(span, protected)]
 

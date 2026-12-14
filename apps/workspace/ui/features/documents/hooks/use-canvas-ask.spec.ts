@@ -94,7 +94,7 @@ describe('asking the agent on the canvas', () => {
     expect(result.current.asks[0]).toMatchObject({ id: asked, status: 'thinking', backend: 'canvas', intent: 'what' })
     expect(result.current.openId).toBe(asked)
     expect(made[0].asked[0]).toMatchObject({ turnId: asked, question: { text: 'Was ist das?', region: REGION } })
-    expect(made[0].options.title).toBe('Grundriss.pdf · Review')
+    expect(made[0].options.title).toBe('Grundriss.pdf')
 
     act(() => made[0].options.onTurn(finished(asked, 'Eine Brandschutztür.')))
     expect(result.current.asks[0]).toMatchObject({ status: 'answered', view: { text: 'Eine Brandschutztür.' } })
@@ -114,7 +114,7 @@ describe('asking the agent on the canvas', () => {
     expect(second.made[0].options.conversationId).toBe('s_thread_doc_1')
     expect(second.made[0].options.conversationId).toBe(first.made[0].options.conversationId)
     expect(second.made[0].options.conversationExists).toBe(true)
-    expect(resolveThread).toHaveBeenCalledWith('doc_1', 'Grundriss.pdf · Review')
+    expect(resolveThread).toHaveBeenCalledWith('doc_1', 'Grundriss.pdf')
 
     const other = fakeClients()
     const c = hook({ createClient: other.createClient, documentId: 'doc_2' })
@@ -123,21 +123,14 @@ describe('asking the agent on the canvas', () => {
     expect(other.made[0].options.conversationId).toBe('s_thread_doc_2')
   })
 
-  it('asks the agent a reply under the turn id the server would give it', async () => {
+  it('names the thread after the name the person gave the document, and still asks about its file', async () => {
     const { made, createClient } = fakeClients()
-    const { result } = hook({ createClient })
-    act(() => {
-      result.current.ask({
-        text: '@Agent stimmt das?',
-        region: REGION,
-        annotationId: 'ann_3',
-        replyInThread: true,
-        turnId: 'turn-of-the-reply',
-      })
-    })
+    const { result } = hook({ createClient, shownName: 'Grundriss Erdgeschoss' })
+    act(() => void result.current.ask({ text: 'Was ist das?', region: REGION }))
     await flush()
-    expect(made[0].asked[0].turnId).toBe('turn-of-the-reply')
-    expect(result.current.asks[0].turnId).toBe('turn-of-the-reply')
+    expect(resolveThread).toHaveBeenCalledWith('doc_1', 'Grundriss Erdgeschoss')
+    expect(made[0].options.title).toBe('Grundriss Erdgeschoss')
+    expect(made[0].asked[0]).toMatchObject({ question: { fileName: 'Grundriss.pdf' } })
   })
 
   it('names the Anmerkung a box belongs to, and drops a thread reply once its turn ended', async () => {
@@ -199,12 +192,6 @@ describe('asking the agent on the canvas', () => {
     await flush()
     expect(made).toHaveLength(1)
     expect(result.current.asks[0].backend).toBe('canvas')
-  })
-
-  it('offers nothing without a project to ask in', () => {
-    const { createClient } = fakeClients()
-    const { result } = hook({ createClient, projectId: null })
-    expect(result.current.available).toBe(false)
   })
 })
 

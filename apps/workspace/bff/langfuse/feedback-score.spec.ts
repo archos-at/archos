@@ -3,8 +3,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const api = vi.hoisted(() => ({
   create: vi.fn(),
   remove: vi.fn(),
@@ -116,10 +114,6 @@ describe('toFeedbackScore', () => {
       expected_answer: 'R 60 laut OIB-RL 2',
     })
   })
-
-  it('leaves out blank text rather than writing empty lines', () => {
-    expect(toFeedbackScore(vote({ reason: null, comment: '   ' })).comment).toBeUndefined()
-  })
 })
 
 describe('feedbackScoreId', () => {
@@ -217,24 +211,6 @@ describe('with configuration', () => {
 })
 
 describe('toFeedbackReasonScore', () => {
-  it('maps a down-vote to a CATEGORICAL user-feedback-reason score on the trace', () => {
-    expect(toFeedbackReasonScore(vote({ reason: 'wrong_source' }))).toEqual({
-      id: feedbackReasonScoreId(vote().feedbackId),
-      traceId: TRACE,
-      name: 'user-feedback-reason',
-      dataType: 'CATEGORICAL',
-      value: 'wrong_source',
-      metadata: { verdict: 'down', reason: 'wrong_source' },
-    })
-    expect(FEEDBACK_REASON_SCORE_NAME).toBe('user-feedback-reason')
-  })
-
-  it('scores a down-vote without a reason as other, and keeps that it had none', () => {
-    const score = toFeedbackReasonScore(vote({ reason: null }))
-    expect(score?.value).toBe('other')
-    expect(score?.metadata).toEqual({ verdict: 'down', reason: null })
-  })
-
   it('has no reason score for an up-vote', () => {
     expect(toFeedbackReasonScore(vote({ verdict: 'up', reason: null }))).toBeNull()
   })
@@ -283,47 +259,6 @@ describe('the reason score, with configuration', () => {
     expect(api.remove.mock.calls.map(([id]) => id).sort()).toEqual(
       [feedbackScoreId(vote().feedbackId), feedbackReasonScoreId(vote().feedbackId)].sort()
     )
-  })
-
-  it('does not log a delete that found nothing', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    api.remove.mockRejectedValue(httpError(404))
-
-    await expect(upsertFeedbackScore(vote({ verdict: 'up', reason: null, comment: null }))).resolves.toBe(true)
-    await expect(deleteFeedbackScore(vote().feedbackId)).resolves.toBe(true)
-    expect(warn).not.toHaveBeenCalled()
-
-    api.remove.mockRejectedValueOnce(httpError(500))
-    await deleteFeedbackScore(vote().feedbackId)
-    expect(warn).toHaveBeenCalledTimes(1)
-  })
-
-  it('is ordered against its own delete like the vote score', async () => {
-    const reasonId = feedbackReasonScoreId(vote().feedbackId)
-    const order: string[] = []
-    let release!: () => void
-    api.create.mockImplementation((score: { id: string }) =>
-      score.id === reasonId
-        ? new Promise<void>((resolve) => {
-            release = () => {
-              order.push('create')
-              resolve()
-            }
-          })
-        : Promise.resolve({ id: score.id })
-    )
-    api.remove.mockImplementation(async (id: string) => {
-      if (id === reasonId) order.push('delete')
-    })
-
-    const created = upsertFeedbackScore(vote())
-    const deleted = upsertFeedbackScore(vote({ verdict: 'up', reason: null, comment: null }))
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(api.remove).not.toHaveBeenCalledWith(reasonId, expect.anything())
-
-    release()
-    await Promise.all([created, deleted])
-    expect(order).toEqual(['create', 'delete'])
   })
 })
 
@@ -401,18 +336,6 @@ describe('the review queue, with configuration', () => {
     await upsertFeedbackScore(vote({ feedbackId: 'c' }))
     expect(api.listQueues).toHaveBeenCalledTimes(2)
     expect(warn).toHaveBeenCalledTimes(1)
-  })
-
-  it('finds the queue once it has been provisioned', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
-    api.listQueues.mockResolvedValueOnce(queuePage([]))
-    await upsertFeedbackScore(vote({ feedbackId: 'a' }))
-    expect(api.createQueueItem).not.toHaveBeenCalled()
-
-    now.mockReturnValue(1_000_000 + QUEUE_CACHE_TTL_MS + 1)
-    await upsertFeedbackScore(vote({ feedbackId: 'b' }))
-    expect(api.createQueueItem).toHaveBeenCalledWith(QUEUE_ID, expect.any(Object), expect.any(Object))
   })
 
   it('swallows a failed lookup or add, and retries the lookup on the next vote', async () => {

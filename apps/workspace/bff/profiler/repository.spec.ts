@@ -185,22 +185,6 @@ describe('findProfiledConversation', () => {
     expect(params).toEqual(expect.arrayContaining(['org_1', 'conv_9']))
     expect(limit).toHaveBeenCalledWith(1)
   })
-
-  it('shapes the row like the list does', async () => {
-    mockSelect([
-      {
-        conversationId: 'conv_9',
-        organizationId: 'org_1',
-        title: null,
-        turnCount: 3,
-        totalDurationMsRaw: '900',
-        lastActiveAt: '2026-09-12T08:00:00.000Z',
-      },
-    ])
-    const row = await findProfiledConversation(SEPTEMBER, 'conv_9')
-    expect(row).toMatchObject({ conversationId: 'conv_9', turnCount: 3, totalDurationMs: 900 })
-    expect(row?.lastActiveAt).toBeInstanceOf(Date)
-  })
 })
 
 describe('getSpansForConversation', () => {
@@ -238,16 +222,5 @@ describe('getSpansForConversation', () => {
     expect(result.spans).toHaveLength(TIMELINE_SPAN_CAP)
     expect(result.spans[0].spanId).toBe('span_1')
     expect(result.spans.at(-1)?.spanId).toBe(`span_${TIMELINE_SPAN_CAP}`)
-  })
-
-  it('makes no span query for a conversation with no turns', async () => {
-    const { select } = mockTimelineSelects([], [])
-
-    expect(await getSpansForConversation('conv_none')).toEqual({
-      spans: [],
-      totalTurns: 0,
-      capped: false,
-    })
-    expect(select).toHaveBeenCalledTimes(1)
   })
 })

@@ -14,7 +14,6 @@ import {
 import {
   decisiveInputs,
   deriveBuildingClass,
-  BUILDING_CLASS_DERIVATION,
   BUILDING_CLASS_INPUTS,
   possibleBuildingClasses,
 } from './derivations.oracle'
@@ -144,13 +143,6 @@ describe('decisiveInputs', () => {
 })
 
 describe('the definition', () => {
-  it('cites the Begriffsbestimmungen it encodes', () => {
-    expect(BUILDING_CLASS_DERIVATION.citation).toBe(
-      'OIB-Richtlinien, Begriffsbestimmungen (Ausgabe Mai 2023), Gebäudeklassen'
-    )
-    expect(BUILDING_CLASS_DERIVATION.inputs).toEqual(BUILDING_CLASS_INPUTS)
-  })
-
   it('reads only keys the wizard writes, and every question that feeds it is one of its inputs', () => {
     const questions = flattenIntakeQuestions(projectIntakeDefinitionV1)
     const written = new Set(

@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 const requireResourceAccess = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess }))
 const fetchDraftFromBackend = vi.hoisted(() => vi.fn())
@@ -11,7 +10,6 @@ vi.mock('./draft-backend', () => ({ fetchDraftFromBackend }))
 
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { draftFileType } from './draft-media'
 import { downloadConversationDraft, viewConversationDraft } from './draft-file'
 
 const session = { organizationId: 'org-1', userId: 'u-1' } as AuthorizedSession
@@ -57,12 +55,5 @@ describe('viewConversationDraft', () => {
     const res = await downloadConversationDraft(session, 'conv-1', '/drafts/ansicht.html')
     expect(res.headers.get('content-type')).toBe('text/plain')
     expect(res.headers.get('content-disposition')).toMatch(/^attachment;/)
-  })
-})
-
-describe('draftFileType for html', () => {
-  it('previews as html yet is never filed', () => {
-    expect(draftFileType('/drafts/a.html')).toMatchObject({ format: 'html', preview: 'html', filing: 'refused', contentType: 'text/plain' })
-    expect(draftFileType('/drafts/a.htm')?.preview).not.toBe('html')
   })
 })

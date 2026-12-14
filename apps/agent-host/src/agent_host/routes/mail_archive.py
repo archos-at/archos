@@ -2,35 +2,54 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from typing import Self
 from urllib.parse import quote
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Response
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from pydantic import Field
+from pydantic import model_validator
 
+from ..file_reference import OrganizationId
 from ..mail_archive.archives import use_archive
 from ..mail_archive.reader import ArchiveError
 from ..mail_archive.reader import ArchiveMessage
 from ..mail_archive.reader import AttachmentInfo
 from ..mail_archive.reader import AttachmentTooLargeError
 from ..mail_archive.reader import UnreadableItemError
+from ..mail_archive.remote_file import ArchiveParts
+from ..mail_archive.remote_file import MissingPartError
 from ..mail_archive.remote_file import RemoteFileError
-from ..object_store_url import ObjectStoreUrl
-from ..object_store_url import object_store_request_url
 from .internal_auth import _require_internal_token
 
 logger = logging.getLogger(__name__)
 
 MAX_ATTACHMENT_BYTES = 512 * 1024 * 1024
 
+MAX_PARTS = 4096
+
 
 class ArchiveRef(BaseModel):
-    key: str | None = Field(default=None, max_length=1024)
-    url: ObjectStoreUrl
+    model_config = ConfigDict(extra="forbid")
+
+    organization_id: OrganizationId
+    parts: list[UUID] = Field(min_length=1, max_length=MAX_PARTS)
+    part_size: int = Field(gt=0)
     size: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _the_parts_hold_the_size(self) -> Self:
+        if len(self.parts) != -(-self.size // self.part_size):
+            raise ValueError("size bytes in parts of part_size do not fill exactly the named parts")
+        return self
+
+    def stored(self) -> ArchiveParts:
+        return ArchiveParts(self.organization_id, tuple(str(part) for part in self.parts), self.part_size, self.size)
 
 
 class MessagesRequest(BaseModel):
@@ -82,7 +101,7 @@ def add_mail_archive_routes(router: APIRouter) -> None:
 async def _read(operation, ref: ArchiveRef):  # noqa: ANN001, ANN202 - a closure over the open archive
 
     def run():  # noqa: ANN202
-        with use_archive(object_store_request_url(ref.url, field="archive.url"), ref.size) as archive:
+        with use_archive(ref.stored()) as archive:
             return operation(archive)
 
     try:
@@ -93,8 +112,11 @@ async def _read(operation, ref: ArchiveRef):  # noqa: ANN001, ANN202 - a closure
         raise HTTPException(status_code=409, detail=str(error)) from error
     except ArchiveError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    except MissingPartError as error:
+        logger.warning("mail archive of %s: a part is gone from the file service: %s", ref.organization_id, error)
+        raise HTTPException(status_code=410, detail="A part of the archive is missing from storage.") from error
     except RemoteFileError as error:
-        logger.warning("mail archive %s: object store read failed: %s", ref.key, error)
+        logger.warning("mail archive of %s: the file service gave no bytes: %s", ref.organization_id, error)
         raise HTTPException(status_code=502, detail="The archive could not be read from storage.") from error
 
 

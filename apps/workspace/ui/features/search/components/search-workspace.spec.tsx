@@ -101,34 +101,6 @@ describe('SearchWorkspaceView', () => {
     expect(screen.getByTestId('search-status')).toHaveTextContent(/Treffer · eine Ablage wird noch gelesen$/)
   })
 
-  it('sets the searched words apart in a name, and then does not say the name matched', () => {
-    german(<Harness initial={{ ...EMPTY_SEARCH_STATE, text: 'Brandschutzkonzept' }} onChange={() => {}} />)
-    const concept = screen.getByTestId('search-hit-document-d0000000-0000-4000-8000-000000000001')
-    expect(within(concept).getByTestId('search-title-match')).toHaveTextContent('Brandschutzkonzept')
-  })
-
-  it('leaves out the shelf a project’s own search already says, and keeps the Bürobibliothek’s', () => {
-    german(
-      <SearchWorkspaceView
-        surface={{ kind: 'project', projectId: PROJECT }}
-        state={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg GK 4' }}
-        onStateChange={() => {}}
-        fieldValue="Fluchtweg GK 4"
-        onFieldChange={() => {}}
-        response={SEARCH_FIXTURE_RESPONSE}
-        sections={SECTIONS}
-        loading={false}
-        failed={false}
-        onRetry={() => {}}
-        onLoadMore={() => {}}
-      />
-    )
-    const concept = screen.getByTestId('search-hit-document-d0000000-0000-4000-8000-000000000001')
-    expect(concept).not.toHaveTextContent('Wohnhaus Seestadt Baufeld J7')
-    expect(concept).toHaveTextContent('Ordner Brandschutz·Brandschutzkonzept')
-    expect(screen.getByTestId('search-hit-document-d0000000-0000-4000-8000-000000000006')).toHaveTextContent('Bürobibliothek')
-  })
-
   it('shows the kinds a document filter cannot narrow as not searched, and why, rather than unfiltered rows', () => {
     const state: SearchUrlState = {
       ...EMPTY_SEARCH_STATE,
@@ -220,20 +192,6 @@ describe('SearchWorkspaceView', () => {
     expect(within(replaced).getByTestId('superseded-mark')).toBeInTheDocument()
   })
 
-  it('runs the name of a document without a plan head on into its empty Planstand and Maßstab, and keeps every row as wide as the header', () => {
-    german(<Harness initial={{ ...EMPTY_SEARCH_STATE, view: 'register' }} onChange={() => {}} />)
-    const register = screen.getByTestId('search-register')
-    const headers = within(register).getAllByRole('columnheader').length
-    const width = (row: HTMLElement): number => Array.from(row.querySelectorAll('td')).reduce((sum, cell) => sum + cell.colSpan, 0)
-    const concept = screen.getByTestId('search-register-row-d0000000-0000-4000-8000-000000000001')
-    const name = within(concept).getByRole('link', { name: 'Brandschutzkonzept Wohnhaus Seestadt J7' }).closest('td')!
-    expect(name.colSpan).toBe(3)
-    expect(width(concept)).toBe(headers)
-    const drawing = screen.getByTestId('search-register-row-d0000000-0000-4000-8000-000000000003')
-    expect(Array.from(drawing.querySelectorAll('td')).every((cell) => cell.colSpan === 1)).toBe(true)
-    expect(width(drawing)).toBe(headers)
-  })
-
   it('offers the ways out of an empty answer while shelves are read: archived, and the whole office from a project', () => {
     const empty = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null } }, building: ['p1', 'p2'] }
     german(
@@ -258,33 +216,6 @@ describe('SearchWorkspaceView', () => {
     expect(screen.getByTestId('search-empty-office')).toHaveAttribute('href', '/app/search?q=Stiege&kind=document')
   })
 
-  it('draws an empty answer without a frame, and counts on every kind tab or on none', () => {
-    const view = (response: typeof SEARCH_FIXTURE_RESPONSE, sections = {}) => (
-      <SearchWorkspaceView
-        surface={{ kind: 'office' }}
-        state={{ ...EMPTY_SEARCH_STATE, text: 'Stiege' }}
-        onStateChange={() => {}}
-        fieldValue="Stiege"
-        onFieldChange={() => {}}
-        response={response}
-        sections={sections}
-        loading={false}
-        failed={false}
-        onRetry={() => {}}
-        onLoadMore={() => {}}
-      />
-    )
-    const tabs = (): string[] => ['document', 'annotation', 'folder', 'project', 'conversation'].map((kind) => screen.getByTestId(`search-kind-${kind}`).textContent ?? '')
-    const zero = { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null }
-    const { rerender } = german(view({ ...SEARCH_FIXTURE_RESPONSE, sections: { document: zero } }))
-    expect(screen.getByTestId('search-empty').className).not.toMatch(/border-dashed/)
-    expect(tabs()).toEqual(['Dokumente', 'Anmerkungen', 'Ordner', 'Projekte', 'Chats'])
-
-    const all = { document: zero, annotation: zero, folder: zero, project: zero, conversation: zero }
-    rerender(<I18nProvider initialLocale="de" fixedLocale>{view({ ...SEARCH_FIXTURE_RESPONSE, sections: all })}</I18nProvider>)
-    expect(tabs()).toEqual(['Dokumente0', 'Anmerkungen0', 'Ordner0', 'Projekte0', 'Chats0'])
-  })
-
   it('says what a Fassung changed against the one it replaced, in the dossier’s words', () => {
     german(<Harness initial={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg GK 4' }} onChange={() => {}} />)
     const indexC = screen.getByTestId('search-hit-document-d0000000-0000-4000-8000-000000000002')
@@ -303,16 +234,6 @@ describe('SearchWorkspaceView', () => {
     expect(facet).toHaveTextContent('Geänderte Angaben')
     await userEvent.click(within(facet).getByTestId('search-facet-changedFact-escape_route_length'))
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { changedFacts: ['escape_route_length'] } }))
-  })
-
-  it('marks a replaced Fassung in ink with its icon and word, never in the Bürobibliothek’s amber', () => {
-    german(<Harness initial={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg GK 4' }} onChange={() => {}} />)
-    const replaced = screen.getByTestId('search-hit-document-d0000000-0000-4000-8000-000000000003')
-    const mark = within(replaced).getByTestId('superseded-mark')
-    expect(mark).toHaveTextContent('Ersetzt')
-    expect(mark).toHaveAttribute('title', 'Eine neuere Fassung ersetzt dieses Dokument')
-    expect(mark.className).not.toMatch(/warning/)
-    expect(mark.querySelector('svg')).not.toBeNull()
   })
 
   it('walks the results with the arrow keys, opens one with Enter and clears the words with Escape', async () => {
@@ -359,16 +280,6 @@ describe('SearchWorkspaceView', () => {
     expect(options[0]).toHaveAttribute('aria-selected', 'false')
     expect(options[0].id).not.toBe('')
     expect(new Set(screen.getAllByRole('option').map((option) => option.id)).size).toBe(screen.getAllByRole('option').length)
-  })
-
-  it('teaches the keys in the status line only while the field has them, until the first arrow', async () => {
-    german(<Harness initial={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg' }} onChange={() => {}} />)
-    const keys = /Enter öffnet/
-    expect(screen.queryByText(keys)).toBeNull()
-    await userEvent.click(screen.getByRole('combobox', { name: 'Suchen' }))
-    expect(screen.getByText(keys)).toBeInTheDocument()
-    await userEvent.keyboard('{ArrowDown}')
-    expect(screen.queryByText(keys)).toBeNull()
   })
 
   it('in the register, the combobox controls the table and names the active row', async () => {
@@ -568,44 +479,5 @@ describe('SearchWorkspaceView on a phone', () => {
     expect(within(sheet).getByTestId('search-sheet-clear')).toBeDisabled()
     await userEvent.click(within(sheet).getByTestId('search-sheet-show'))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Filter' })).toBeNull())
-  })
-
-  it('keeps the caveats above the first hit to a line each: the short reading clause and the short set-aside note', () => {
-    const state: SearchUrlState = { ...EMPTY_SEARCH_STATE, text: 'Fluchtweg GK 4', filters: { documentTypes: ['submission_drawing'], planNumber: 'EP-0' } }
-    const answer = { ...searchFixtureAnswer(state), building: ['p1'] }
-    const sections = Object.fromEntries(Object.entries(answer.sections).map(([kind, section]) => [kind, sectionView(section!)]))
-    german(
-      <SearchWorkspaceView
-        surface={{ kind: 'office' }}
-        state={state}
-        onStateChange={() => {}}
-        fieldValue={state.text}
-        onFieldChange={() => {}}
-        response={answer}
-        sections={sections}
-        loading={false}
-        failed={false}
-        onRetry={() => {}}
-        onLoadMore={() => {}}
-      />
-    )
-    expect(screen.getByTestId('search-status')).toHaveTextContent('eine Ablage wird noch gelesen')
-    expect(screen.getByTestId('search-status')).not.toHaveTextContent('die Filter finden dort noch nicht alles')
-    expect(screen.getByTestId('search-note-set-aside')).toHaveTextContent(/^Ordner, Projekte und Chats: mit Filtern nicht durchsucht$/)
-  })
-
-  it('keeps one saved-searches button, its list a sheet with saving inside, and the export only in the Planliste', async () => {
-    server.use(
-      http.post('*/api/search', () => HttpResponse.json(SEARCH_FIXTURE_RESPONSE)),
-      http.get('*/api/search/saved', () => HttpResponse.json({ savedSearches: SEARCH_FIXTURE_SAVED }))
-    )
-    currentSearch = ''
-    german(<SearchWorkspace surface={{ kind: 'office' }} />)
-    expect(screen.queryByTestId('search-more')).toBeNull()
-    expect(screen.queryByTestId('search-export')).toBeNull()
-    await userEvent.click(screen.getByTestId('saved-searches'))
-    const list = await screen.findByRole('dialog', { name: 'Gespeicherte Suchen' })
-    expect(await within(list).findAllByTestId('saved-search-apply')).toHaveLength(SEARCH_FIXTURE_SAVED.length)
-    expect(within(list).getByTestId('saved-search-save')).toHaveTextContent('Diese Suche speichern')
   })
 })

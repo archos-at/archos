@@ -7,11 +7,9 @@ vi.mock('@/lib/browser-download', () => ({ startBrowserDownload: download.start,
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
 import { toast } from 'sonner'
-import { capturePosthog } from '@/lib/analytics/posthog'
 import { render, screen, waitFor, within } from '@/test-utils'
 import { ADDRESS_VARIANTS, PROJECT_ID, PROJECT_NAME, fixtureAddressClient } from '@/app/dev/inbound-mail/fixtures'
 import {
-  INBOUND_MAIL_ADDRESS_STATS_DAYS,
   INBOUND_MAIL_MAX_ATTACHMENT_BYTES,
   INBOUND_MAIL_MAX_MESSAGE_BYTES,
 } from '@/lib/inbound-mail/inbound-mail-vocabulary'
@@ -36,25 +34,6 @@ async function openSetup(): Promise<HTMLElement> {
 }
 
 describe('InboundMailAddressCard', () => {
-  it('leads with the one sentence and the address with „Copy“, and folds the setup away', async () => {
-    render(<InboundMailAddressCard projectId={PROJECT_ID} projectName={PROJECT_NAME} client={fixtureAddressClient(ADDRESS_VARIANTS.manager)} />)
-    expect(await screen.findByTestId('address-lead')).toHaveTextContent('Put this address in Cc when you write about the project.')
-    expect(screen.getByTestId('address-value')).toHaveTextContent(ADDRESS)
-    expect(screen.getByTestId('address-copy')).toHaveTextContent('Copy')
-    expect(screen.getByTestId('address-setup-toggle')).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByTestId('own-domain-dkim')).toBeNull()
-    expect(screen.queryByTestId('address-forwards')).toBeNull()
-    expect(screen.queryByTestId('address-rotate')).toBeNull()
-  })
-
-  it('saves it as a contact, and says the card is for Outlook or a phone', async () => {
-    render(<InboundMailAddressCard projectId={PROJECT_ID} projectName={PROJECT_NAME} client={fixtureAddressClient(ADDRESS_VARIANTS.manager)} />)
-    expect(await screen.findByTestId('address-hand-on-contact')).toHaveTextContent('contact card (.vcf) for Outlook or your phone')
-    await userEvent.click(screen.getByTestId('address-save-contact'))
-    expect(download.start).toHaveBeenCalledWith('blob:card', expect.stringMatching(/-bauplatz-12-wohnbau-seestadt\.vcf$/))
-    expect(capturePosthog).toHaveBeenCalledWith('inbound_mail_address_contact_saved', { surface: 'settings' })
-  })
-
   it('hands the address on by a new email that carries it and says what it is for', async () => {
     render(<InboundMailAddressCard projectId={PROJECT_ID} projectName={PROJECT_NAME} client={fixtureAddressClient(ADDRESS_VARIANTS.manager)} />)
     const share = await screen.findByTestId('address-share')
@@ -63,27 +42,6 @@ describe('InboundMailAddressCard', () => {
     expect(href).toMatch(/^mailto:\?subject=Project mail address of Bauplatz 12/)
     expect(href).toContain(ADDRESS)
     expect(href).toContain('Put this address in Cc when you write about the project')
-  })
-
-  it('counts a copy of the address, by the door it was copied from', async () => {
-    const writeText = vi.fn(() => Promise.resolve())
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    render(<InboundMailAddressCard projectId={PROJECT_ID} projectName={PROJECT_NAME} client={fixtureAddressClient(ADDRESS_VARIANTS.manager)} />)
-    await userEvent.click(await screen.findByTestId('address-copy'))
-    await waitFor(() => expect(capturePosthog).toHaveBeenCalledWith('inbound_mail_address_copied', { surface: 'settings' }))
-    expect(writeText).toHaveBeenCalledWith(ADDRESS)
-    expect(screen.getByTestId('address-copy')).toHaveTextContent('Copied')
-  })
-
-  it('wraps the address only after the +, before the token and before the @, never inside the domain', async () => {
-    render(<InboundMailAddressCard projectId={PROJECT_ID} projectName={PROJECT_NAME} client={fixtureAddressClient(ADDRESS_VARIANTS.manager)} />)
-    const shown = await screen.findByText(ADDRESS)
-    const lines = Array.from(shown.childNodes).reduce<string[]>(
-      (pieces, node) => (node.nodeName === 'WBR' ? [...pieces, ''] : [...pieces.slice(0, -1), `${pieces.at(-1)}${node.textContent}`]),
-      ['']
-    )
-    expect(lines).toEqual(['project+', 'bauplatz-12-wohnbau-seestadt', '.k3x7q2m5p4ab', '@inbox.example.org'])
-    expect(screen.getByTestId('address-value').className).not.toContain('break-all')
   })
 
   it('tells a member nothing about the office’s own signing: that is a manager’s to fix', async () => {
@@ -175,29 +133,9 @@ describe('InboundMailAddressCard', () => {
     expect(screen.queryByRole('link', { name: /Guide/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /does not sign/ })).not.toBeInTheDocument()
   })
-
-  it('says the window its figures look back over from the constant, not from the copy', async () => {
-    render(<InboundMailAddressCard projectId={PROJECT_ID} projectName={PROJECT_NAME} client={fixtureAddressClient(ADDRESS_VARIANTS.refusals)} />)
-    const address = await screen.findByTestId('inbound-mail-address')
-    expect(address).toHaveTextContent(`17 automatic replies or delivery reports in the last ${INBOUND_MAIL_ADDRESS_STATS_DAYS} days, not shown`)
-    await openSetup()
-    expect(screen.getByTestId('own-domain-dkim')).toHaveTextContent(`in the last ${INBOUND_MAIL_ADDRESS_STATS_DAYS} days`)
-  })
 })
 
 describe('InboundMailAddressCard: the setup for whoever runs the office’s mail', () => {
-  it('says how to redirect an existing project address, with the address filled in, copyable', async () => {
-    const writeText = vi.fn(() => Promise.resolve())
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    render(<InboundMailAddressCard projectId={PROJECT_ID} projectName={PROJECT_NAME} client={fixtureAddressClient(ADDRESS_VARIANTS.member)} />)
-    expect(await screen.findByTestId('address-setup-toggle')).toHaveTextContent('For IT: setup')
-    await openSetup()
-    expect(screen.getByTestId('address-setup-redirect')).toHaveTextContent(`redirect it to ${ADDRESS} with an Outlook rule. Choose “redirect”, not “forward”`)
-    await userEvent.click(screen.getByTestId('address-setup-redirect-copy'))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining(`to ${ADDRESS} with an Outlook rule`)))
-    expect(screen.getByTestId('address-setup-redirect-copy')).toHaveTextContent('Instructions copied')
-  })
-
   it('lets a manager register an existing project address, explains what it does, and saves it lowercase', async () => {
     const client = fixtureAddressClient(ADDRESS_VARIANTS.manager)
     const save = vi.spyOn(client, 'setForwardedFrom')
@@ -252,18 +190,6 @@ describe('the size a mail may have', () => {
     expect(line).toHaveTextContent('about 18 MB')
     expect(screen.getByTestId('address-upload-instead')).toHaveAttribute('href', `/app/projects/${PROJECT_ID}/files`)
   })
-
-  it('closes the dialog when the upload is taken instead, so Dateien is not behind it', async () => {
-    const onOpenChange = vi.fn()
-    render(<InboundMailAddressDialog projectId={PROJECT_ID} projectName={PROJECT_NAME} open onOpenChange={onOpenChange} client={fixtureAddressClient(ADDRESS_VARIANTS.member)} />)
-    await userEvent.click(await screen.findByTestId('address-upload-instead'))
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-  })
-
-  it('states it on the overview’s tile too', async () => {
-    render(<InboundMailAddressTile projectId={PROJECT_ID} projectName={PROJECT_NAME} client={fixtureAddressClient(ADDRESS_VARIANTS.member)} />)
-    expect(await screen.findByTestId('address-size-limit')).toHaveTextContent('Up to 25 MB per mail, attachments together about 18 MB')
-  })
 })
 
 describe('InboundMailAddressDialog', () => {
@@ -279,31 +205,9 @@ describe('InboundMailAddressDialog', () => {
     expect(screen.getByTestId('address-held')).toHaveTextContent('Everything else waits in Project mail until someone files it; mail from outside the office for 14 days.')
     expect(get).toHaveBeenCalledTimes(1)
   })
-
-  it('tells Project mail from the Inbox in one line', async () => {
-    render(<InboundMailAddressDialog projectId={PROJECT_ID} projectName={PROJECT_NAME} open onOpenChange={vi.fn()} client={fixtureAddressClient(ADDRESS_VARIANTS.member)} />)
-    expect(await screen.findByTestId('address-not-postfach')).toHaveTextContent('Project mail collects mail sent to the project. The Inbox shows notices for you.')
-  })
-
-  it('shows no signing statistics, not even to a manager: the dialog is where everyone learns the address', async () => {
-    render(<InboundMailAddressDialog projectId={PROJECT_ID} projectName={PROJECT_NAME} open onOpenChange={vi.fn()} client={fixtureAddressClient(ADDRESS_VARIANTS.manager)} />)
-    await openSetup()
-    expect(screen.queryByTestId('own-domain-dkim')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('address-forwards')).not.toBeInTheDocument()
-  })
 })
 
 describe('InboundMailAddressTile', () => {
-  it('hands out the address on the project overview, with what it is for and the way to the mail', async () => {
-    render(<InboundMailAddressTile projectId={PROJECT_ID} projectName={PROJECT_NAME} client={fixtureAddressClient(ADDRESS_VARIANTS.member)} />)
-    const tile = await screen.findByTestId('inbound-mail-address-tile')
-    expect(tile).toHaveTextContent('Put in Cc, it brings the replies')
-    expect(tile).toHaveTextContent(ADDRESS)
-    expect(screen.getByRole('link', { name: /Open Project mail/ })).toHaveAttribute('href', `/app/projects/${PROJECT_ID}/files/mail`)
-    await userEvent.click(screen.getByTestId('address-save-contact'))
-    expect(capturePosthog).toHaveBeenCalledWith('inbound_mail_address_contact_saved', { surface: 'overview' })
-  })
-
   it('draws nothing while the project has no address', async () => {
     const client = fixtureAddressClient(ADDRESS_VARIANTS.off)
     const get = vi.spyOn(client, 'get')

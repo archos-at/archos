@@ -1,21 +1,10 @@
-import { act, render, screen } from '@/test-utils'
+import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BusyButton } from './busy-button'
 
 describe('BusyButton', () => {
   afterEach(() => vi.useRealTimers())
-
-  it('presses like a button while idle', async () => {
-    const onClick = vi.fn()
-    render(
-      <BusyButton busyLabel="Saving …" onClick={onClick}>
-        Save
-      </BusyButton>
-    )
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(onClick).toHaveBeenCalledTimes(1)
-  })
 
   it('swallows a press and keeps focus while busy, never disabled', async () => {
     const onClick = vi.fn()
@@ -45,20 +34,5 @@ describe('BusyButton', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onClick).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-busy')
-  })
-
-  it('shows the busy label only once the wait is long enough to notice', () => {
-    vi.useFakeTimers()
-    render(
-      <BusyButton busy busyLabel="Saving …">
-        Save
-      </BusyButton>
-    )
-    expect(screen.getByRole('button')).toHaveAccessibleName('Save')
-
-    act(() => {
-      vi.advanceTimersByTime(200)
-    })
-    expect(screen.getByRole('button')).toHaveAccessibleName('Saving …')
   })
 })

@@ -54,14 +54,6 @@ async def test_posts_the_outcome_by_backend_job_id() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_run_the_bff_does_not_know_is_not_an_error() -> None:
-    _Client.status_code = 404
-    with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Client):
-        accepted = await notify_job_outcome(job_id="job-2", usage_context=USAGE, status="success")
-    assert accepted is False
-
-
-@pytest.mark.asyncio
 async def test_skips_without_a_tenant_or_a_token(monkeypatch) -> None:
     with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Client):
         assert await notify_job_outcome(job_id="job-3", usage_context={}, status="success") is False

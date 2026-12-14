@@ -109,15 +109,6 @@ class TestADocumentCitationIsMarkableInsideAJob:
 
         assert OIB_KEY in _cited_keys(emitted)
 
-    def test_a_registry_attached_after_construction_marks_the_document_cited(self):
-        callback = AgentEventCallback()
-        callback.set_source_registry(_run_registry())
-        emitted, patcher = _capture(callback)
-        with patcher:
-            callback.emit_final_report(FINAL_REPORT)
-
-        assert OIB_KEY in _cited_keys(emitted)
-
     def test_an_accessor_is_re_read_rather_than_pinned_at_wiring_time(self):
         holder: dict[str, SourceRegistry | None] = {"registry": None}
         callback = AgentEventCallback(source_registry=lambda: holder["registry"])

@@ -17,11 +17,6 @@ describe('the subject', () => {
     expect(subjectKey('Room 000')).toBe('room 0')
   })
 
-  it('keeps long numbers apart that a floating-point number would merge', () => {
-    expect(subjectKey('Door 9007199254740993')).not.toBe(subjectKey('Door 9007199254740992'))
-    expect(subjectKey('Door 009007199254740993')).toBe(subjectKey('door 9007199254740993'))
-  })
-
   it('keeps 1.04 and 1.40 apart, and reads an empty subject as none', () => {
     expect(subjectKey('1.04')).not.toBe(subjectKey('1.40'))
     expect(subjectKey('  ')).toBeNull()

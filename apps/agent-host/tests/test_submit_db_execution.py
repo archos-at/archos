@@ -6,8 +6,6 @@ import json
 from agent_host.jobs.agent_job import run_agent_job
 from agent_host.jobs.submit import _build_run_agent_payload
 
-LEGACY_PARAMETERS = {"agent_class_path"}  # drop after release 2026-W50
-
 
 def _sample_payload():
     return _build_run_agent_payload(
@@ -37,15 +35,8 @@ def _sample_payload():
 
 def test_payload_keys_match_run_agent_job_signature():
     payload = _sample_payload()
-    params = set(inspect.signature(run_agent_job).parameters) - LEGACY_PARAMETERS
+    params = set(inspect.signature(run_agent_job).parameters)
     assert set(payload.keys()) == params
-
-
-def test_the_payload_names_the_agent_by_its_registry_key():
-    payload = _sample_payload()
-
-    assert payload["agent_type"] == "researcher"
-    assert "agent_class_path" not in payload
 
 
 def test_payload_is_json_serializable():

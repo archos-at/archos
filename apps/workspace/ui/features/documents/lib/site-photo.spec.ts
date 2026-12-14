@@ -1,7 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import {
-  documentsOnlyAccept,
   isGenericPhotoName,
   isHeic,
   photoBaseName,
@@ -33,12 +32,6 @@ describe('photoIntake', () => {
     const config = getFileUploadConfigFromEnv({}, { imageUploadEnabled: false, vlmAvailable: true })
 
     expect(photoIntake(config)).toEqual({ available: false, reason: 'not-enabled' })
-  })
-})
-
-describe('documentsOnlyAccept', () => {
-  test('drops the image types and keeps every other entry', () => {
-    expect(documentsOnlyAccept('.pdf,.docx,.png,.jpg,.jpeg,.webp,.ifc')).toBe('.pdf,.docx,.ifc')
   })
 })
 
@@ -90,14 +83,6 @@ describe('prepareSitePhotos', () => {
 
     expect(files[0]).toBe(named)
     expect(files[1]!.name).toBe('Foto 2026-10-15 14-32-05.png')
-  })
-
-  test('a document passes through untouched', async () => {
-    const pdf = new File(['%PDF'], 'Einreichplan.pdf', { type: 'application/pdf' })
-
-    const { files } = await prepareSitePhotos([pdf], { ...base, source: 'picker' })
-
-    expect(files).toEqual([pdf])
   })
 
   test('a HEIC is re-encoded as JPEG under its own name', async () => {

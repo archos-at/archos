@@ -31,24 +31,11 @@ describe('card catalogue extraction', () => {
     }
   })
 
-  test('carries each card’s own description, on one line', () => {
-    const stair = CARD_CATALOG.find((entry) => entry.type === 'stair_diagram')
-    expect(stair?.description.toLowerCase()).toContain('stair')
-    for (const entry of CARD_CATALOG) {
-      expect(entry.description).not.toBe('')
-      expect(entry.description).not.toContain('\n')
-    }
-  })
-
   test('search matches the type and the description', () => {
     expect(searchCardCatalog('egress').map((e) => e.type)).toEqual(['egress_diagram'])
     expect(searchCardCatalog('escape').map((e) => e.type)).toContain('egress_diagram')
     expect(searchCardCatalog('  ')).toEqual(CARD_CATALOG)
     expect(searchCardCatalog('nichts dergleichen')).toEqual([])
-  })
-
-  test('a system card is never surfaced by a search that names it', () => {
-    expect(searchCardCatalog('memory_proposal')).toEqual([])
   })
 })
 

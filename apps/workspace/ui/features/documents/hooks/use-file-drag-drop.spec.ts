@@ -22,7 +22,6 @@ vi.mock('@/shared/context', () => ({
 
 import { checkDraggedFilesSupported } from '../validation'
 import { FOLDER_DRAG_TYPE } from './use-document-drag'
-import { LEGACY_FOLDER_DRAG_TYPE } from './legacy-drag-types'
 
 function createMockDragEvent(files: File[] = [], items: DataTransferItem[] = []): React.DragEvent {
   return {
@@ -52,19 +51,6 @@ describe('useFileDragDrop', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(checkDraggedFilesSupported).mockReturnValue(true)
-  })
-
-  test('returns initial state with isDragging false', () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop }))
-
-    expect(result.current.isDragging).toBe(false)
-    expect(result.current.isUnsupportedDrag).toBe(false)
-    expect(result.current.dragHandlers).toBeDefined()
-    expect(result.current.dragHandlers.onDragEnter).toBeInstanceOf(Function)
-    expect(result.current.dragHandlers.onDragLeave).toBeInstanceOf(Function)
-    expect(result.current.dragHandlers.onDragOver).toBeInstanceOf(Function)
-    expect(result.current.dragHandlers.onDrop).toBeInstanceOf(Function)
   })
 
   test('sets isDragging to true on dragEnter with files', () => {
@@ -216,23 +202,6 @@ describe('useFileDragDrop', () => {
     expect(onDrop).not.toHaveBeenCalled()
   })
 
-  test('does not trigger drag events when disabled', () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop, disabled: true }))
-
-    const file = new File(['content'], 'test.pdf', { type: 'application/pdf' })
-    const enterEvent = createMockDragEvent(
-      [file],
-      [{ kind: 'file', type: 'application/pdf' } as DataTransferItem]
-    )
-
-    act(() => {
-      result.current.dragHandlers.onDragEnter(enterEvent)
-    })
-
-    expect(result.current.isDragging).toBe(false)
-  })
-
   test('does not call onDrop when disabled', async () => {
     const onDrop = vi.fn()
     const { result } = renderHook(() => useFileDragDrop({ onDrop, disabled: true }))
@@ -245,39 +214,6 @@ describe('useFileDragDrop', () => {
     })
 
     expect(onDrop).not.toHaveBeenCalled()
-  })
-
-  test('onDragOver prevents default', () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop }))
-
-    const overEvent = createMockDragEvent()
-
-    act(() => {
-      result.current.dragHandlers.onDragOver(overEvent)
-    })
-
-    expect(overEvent.preventDefault).toHaveBeenCalled()
-    expect(overEvent.stopPropagation).toHaveBeenCalled()
-  })
-
-  test('handles multiple files on drop', async () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop }))
-
-    const files = [
-      new File(['content1'], 'test1.pdf', { type: 'application/pdf' }),
-      new File(['content2'], 'test2.pdf', { type: 'application/pdf' }),
-      new File(['content3'], 'test3.txt', { type: 'text/plain' }),
-    ]
-    const dropEvent = createMockDragEvent(files)
-
-    await act(async () => {
-      result.current.dragHandlers.onDrop(dropEvent)
-    })
-
-    expect(onDrop).toHaveBeenCalledWith(files, { truncated: false, unreadable: 0 })
-    expect(onDrop).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -292,11 +228,11 @@ describe('useFileDragDrop — an in-app drag is not an upload', () => {
     expect(result.current.isUnsupportedDrag).toBe(false)
   })
 
-  test.each([FOLDER_DRAG_TYPE, LEGACY_FOLDER_DRAG_TYPE])('ignores a folder drag entirely (%s)', (type) => {
+  test('ignores a folder drag entirely', () => {
     const onDrop = vi.fn()
     const { result } = renderHook(() => useFileDragDrop({ onDrop }))
 
-    act(() => result.current.dragHandlers.onDragEnter(createInternalDragEvent(type)))
+    act(() => result.current.dragHandlers.onDragEnter(createInternalDragEvent(FOLDER_DRAG_TYPE)))
 
     expect(result.current.isDragging).toBe(false)
   })

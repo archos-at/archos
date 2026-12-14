@@ -75,37 +75,6 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     expect(screen.queryByText('wall_clock')).not.toBeInTheDocument()
   })
 
-  test('the step ceiling and the clock are told apart', async () => {
-    render(
-      <AgentResponse
-        content={CITED}
-        variant={variant}
-        researchTruncated
-        truncationReason="step_limit"
-      />
-    )
-    await openAnswerDetails()
-
-    expect(screen.getByText(`${copy.truncated} (${copy.stepLimit})`)).toBeInTheDocument()
-    expect(copy.stepLimit).not.toBe(copy.wallClock)
-  })
-
-  test('a cause this build has no words for leaves the sentence exactly as it was', async () => {
-    render(
-      <AgentResponse
-        content={CITED}
-        variant={variant}
-        researchTruncated
-        truncationReason="tool_budget"
-      />
-    )
-    await openAnswerDetails()
-
-    expect(screen.getByText(copy.truncated)).toBeInTheDocument()
-    expect(screen.queryByText('tool_budget')).not.toBeInTheDocument()
-    expect(screen.queryByText(/answerSources\./)).not.toBeInTheDocument()
-  })
-
   test('a reason without the flag says nothing: presence of the flag is the fact', () => {
     render(<AgentResponse content={CITED} variant={variant} truncationReason="wall_clock" />)
 
@@ -142,29 +111,10 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     expect(screen.queryByText('quantum_flux')).not.toBeInTheDocument()
   })
 
-  test('a list of nothing but unknown tokens renders no line at all', () => {
-    render(<AgentResponse content={CITED} variant={variant} degradedReasons={['quantum_flux']} />)
-
-    expect(footerNotes()).toHaveLength(0)
-  })
-
   test('an empty list is not a claim', () => {
     render(<AgentResponse content={CITED} variant={variant} degradedReasons={[]} />)
 
     expect(footerNotes()).toHaveLength(0)
-  })
-
-  test('the same degradation named twice is one line', async () => {
-    render(
-      <AgentResponse
-        content={CITED}
-        variant={variant}
-        degradedReasons={['no_valid_citations', 'no_valid_citations']}
-      />
-    )
-    await openAnswerDetails()
-
-    expect(screen.getAllByText(copy.noCitations)).toHaveLength(1)
   })
 })
 

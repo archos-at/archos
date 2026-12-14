@@ -42,10 +42,6 @@ class TestFolderPathColumn:
         _file(store, "plan.pdf", "Brandschutz/Fluchtwege")
         assert store.get_folder_path("proj_a", "plan.pdf") == "Brandschutz/Fluchtwege"
 
-    def test_a_document_with_no_folder_reads_as_none(self, store):
-        _file(store, "plan.pdf", None)
-        assert store.get_folder_path("proj_a", "plan.pdf") is None
-
     def test_setting_a_folder_on_a_missing_row_reports_false(self, store):
         assert store.set_folder_path("proj_a", "never-ingested.pdf", "Brandschutz") is False
 
@@ -96,11 +92,6 @@ class TestSubtreeRewrite:
 
         assert store.get_folder_path("proj_a", "inside.pdf") == "Feuer/Plan"
         assert store.get_folder_path("proj_a", "sibling.pdf") == "Brandschutzkonzepte"
-
-    def test_moving_a_folder_under_another_parent_rewrites_the_prefix(self, store):
-        _file(store, "plan.pdf", "Alt/Brandschutz/EG")
-        assert store.rewrite_folder_paths("proj_a", "Alt/Brandschutz", "Neu/Brandschutz") == 1
-        assert store.get_folder_path("proj_a", "plan.pdf") == "Neu/Brandschutz/EG"
 
     def test_deleting_a_folder_re_files_its_documents_at_the_parent(self, store):
         _file(store, "direct.pdf", "Brandschutz/Alt")

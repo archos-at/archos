@@ -11,10 +11,6 @@ describe('pointOnPage', () => {
   it('clamps a click on the page edge onto the page', () => {
     expect(pointOnPage(1, rect, 0, 500)).toEqual({ page: 1, x: 0, y: 1 })
   })
-
-  it('has no point on a page with no size yet', () => {
-    expect(pointOnPage(1, { ...rect, width: 0 }, 60, 45)).toBeNull()
-  })
 })
 
 describe('offsetInContent', () => {

@@ -113,15 +113,6 @@ describe('a locus excerpt', () => {
     expect(margin.getByText('p. 5')).toBeInTheDocument()
   })
 
-  test('opens the cited document in the app, from the margin, in one click', async () => {
-    const user = userEvent.setup()
-    const { container } = renderAnswer()
-    const figure = container.querySelector('figure[data-excerpt="1"]') as HTMLElement
-    const open = await within(figure).findByText('Open at this passage', {}, { timeout: 5000 })
-    await user.click(open)
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
-  })
-
   test('offers no open when the cited file is on no shelf the reader can reach', async () => {
     fetchMock.mockImplementation(() => Promise.resolve(jsonResponse({ files: [], documents: [] })))
     const { container } = renderAnswer()

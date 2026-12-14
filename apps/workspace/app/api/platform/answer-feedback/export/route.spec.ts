@@ -5,12 +5,9 @@ import { Workbook } from 'exceljs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { feedbackExport, feedbackWeeklyRecord } from '@/test-utils/feedback-export-fixtures'
 import type { FeedbackQuery } from '@/lib/feedback/filters'
-import { legacyHeaderName } from '@/lib/http/legacy-header-names'
 
 const isOwner = { value: false }
 const locale = { value: 'de' as 'de' | 'en' }
-
-vi.mock('server-only', () => ({}))
 
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue({
@@ -180,15 +177,6 @@ describe('GET /api/platform/answer-feedback/export', () => {
         expect.objectContaining({ withSummary: true })
       )
     })
-
-    it('labels the sheets in English for an English reader', async () => {
-      isOwner.value = true
-      locale.value = 'en'
-      const workbook = new Workbook()
-      await workbook.xlsx.load(Buffer.from(await bytesOf(await GET(request('?format=xlsx')))) as unknown as ArrayBuffer)
-
-      expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Votes', 'Weeks', 'Overview', 'Columns'])
-    })
   })
 
   it('says so, in a header and the file name, when the export hit its row cap', async () => {
@@ -197,7 +185,6 @@ describe('GET /api/platform/answer-feedback/export', () => {
     const res = await GET(request('?format=xlsx'))
 
     expect(res.headers.get('X-Export-Truncated')).toBe('5000')
-    expect(res.headers.get(legacyHeaderName('X-Export-Truncated'))).toBe('5000')
     expect(res.headers.get('Content-Disposition')).toMatch(/_erste-5000\.xlsx"$/)
   })
 
@@ -206,7 +193,6 @@ describe('GET /api/platform/answer-feedback/export', () => {
     const res = await GET(request())
 
     expect(res.headers.get('X-Export-Truncated')).toBeNull()
-    expect(res.headers.get(legacyHeaderName('X-Export-Truncated'))).toBeNull()
     expect(res.headers.get('Content-Disposition')).not.toContain('erste-')
   })
 
@@ -254,7 +240,6 @@ describe('GET /api/platform/answer-feedback/export', () => {
       const res = await GET(request('?summary=weekly'))
 
       expect(res.headers.get('X-Export-Truncated')).toBe('5000')
-      expect(res.headers.get(legacyHeaderName('X-Export-Truncated'))).toBe('5000')
       expect(res.headers.get('Content-Disposition')).toMatch(/_erste-5000\.csv"$/)
     })
 
@@ -262,7 +247,6 @@ describe('GET /api/platform/answer-feedback/export', () => {
       isOwner.value = true
       const res = await GET(request('?summary=weekly&verdict=down&reason=inaccurate&topic=structural'))
       expect(res.headers.get('X-Export-Ignored-Filters')).toBe('verdict,reason')
-      expect(res.headers.get(legacyHeaderName('X-Export-Ignored-Filters'))).toBe('verdict,reason')
     })
   })
 })

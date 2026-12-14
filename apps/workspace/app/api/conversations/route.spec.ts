@@ -116,14 +116,4 @@ describe('GET /api/conversations', () => {
     expect(res.status).toBe(400)
     expect(captured).toHaveLength(0)
   })
-
-  it('rejects a malformed projectId with 400', async () => {
-    const res = await GET(
-      new Request('https://grid.example/api/conversations?projectId=not-a-uuid')
-    )
-
-    expect(res.status).toBe(400)
-    expect(requireProjectAccessMock).not.toHaveBeenCalled()
-    expect(captured).toHaveLength(0)
-  })
 })

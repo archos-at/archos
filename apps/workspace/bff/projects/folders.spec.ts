@@ -6,7 +6,6 @@ import {
   buildFolderPath,
   normalizeFolderName,
   normalizeFolderPath,
-  pathSegments,
   validateFolderName,
 } from './folders'
 
@@ -37,9 +36,5 @@ describe('folder utilities', () => {
     expect(normalizeFolderPath(' /Plans//Fire Safety/ ')).toBe('Plans/Fire Safety')
     expect(normalizeFolderPath('../Plans/./Fire')).toBe('Plans/Fire')
     expect(normalizeFolderPath('')).toBe('')
-  })
-
-  it('returns normalized path segments', () => {
-    expect(pathSegments('Plans/Fire Safety/Level 01')).toEqual(['Plans', 'Fire Safety', 'Level 01'])
   })
 })

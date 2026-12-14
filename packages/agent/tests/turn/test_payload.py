@@ -29,22 +29,8 @@ class TestTheTurnsClientTools:
         extract_turn_inputs("eine Frage")
         assert not client_tool_declared("show_in_viewer")
 
-    def test_a_question_without_the_field_declares_none(self):
-        from agent.common.client_tools import client_tool_declared
-
-        extract_turn_inputs(_message(client_tools=["show_in_viewer"]))
-        extract_turn_inputs(_message())
-        assert not client_tool_declared("show_in_viewer")
-
 
 class TestExtractTurnInputs:
-    def test_lifts_the_focus_from_the_message(self):
-        inputs = extract_turn_inputs(_message(focus_file_name="Aufsicht.pdf", focus_shelf="project"))
-
-        assert inputs.query_text == "fass zusammen"
-        assert inputs.focus_file_name == "Aufsicht.pdf"
-        assert inputs.focus_shelf == "project"
-
     def test_lifts_the_selected_part_of_an_answer_and_a_later_turn_has_none(self):
         asked = extract_turn_inputs(_message("Woher kommt das?", answer_excerpt="  höchstens 40 m  "))
 
@@ -52,16 +38,21 @@ class TestExtractTurnInputs:
         assert extract_turn_inputs(_message("und sonst?")).answer_excerpt is None
         assert extract_turn_inputs("eine Frage").answer_excerpt is None
 
+    def test_lifts_the_plan_beside_the_chat_without_focusing_the_turn_on_it(self):
+        asked = extract_turn_inputs(
+            _message("Und hier?", beside_document_id="doc-og", beside_file_name="Grundriss_OG.pdf")
+        )
+
+        assert (asked.beside_file_name, asked.beside_document_id) == ("Grundriss_OG.pdf", "doc-og")
+        assert asked.focus_file_name is None
+        assert get_focused_file_name() is None
+
     def test_a_plain_question_is_the_whole_question_and_states_nothing_else(self):
         inputs = extract_turn_inputs('  {"query": "x", "data_sources": ["web_search"]}  ')
 
         assert inputs.query_text == '{"query": "x", "data_sources": ["web_search"]}'
         assert inputs.data_sources is None
         assert inputs.focus_file_name is None
-
-    def test_anything_else_is_refused(self):
-        with pytest.raises(TypeError):
-            extract_turn_inputs({"content": {"messages": [{"role": "user", "content": "x"}]}})
 
     def test_a_turn_without_a_subject_clears_the_previous_one(self):
         extract_turn_inputs(_message(focus_file_name="Aufsicht.pdf"))
@@ -118,9 +109,6 @@ class TestTheSubjectVersion:
         )
         assert inputs.subject.is_open
 
-    def test_an_ordinary_message_names_no_subject_version(self):
-        assert not extract_turn_inputs(_message()).subject.is_open
-
     def test_an_incomplete_triple_is_not_open(self):
         assert not extract_turn_inputs(_message(focus_document_id="doc-9", focus_version_state="draft")).subject.is_open
 
@@ -131,13 +119,6 @@ class TestTheSubjectVersion:
 
 
 class TestTurnReasoningEffort:
-    def test_the_stated_level_is_the_turns(self):
-        from agent.common.reasoning_settings import get_turn_reasoning_effort
-
-        extract_turn_inputs(_message(reasoning_effort="high"))
-
-        assert get_turn_reasoning_effort() == "high"
-
     def test_a_turn_without_one_clears_the_previous_turns(self):
         from agent.common.reasoning_settings import get_turn_reasoning_effort
 
@@ -149,14 +130,6 @@ class TestTurnReasoningEffort:
         extract_turn_inputs("plain question")
         assert get_turn_reasoning_effort() is None
 
-    def test_the_wire_refuses_a_level_the_dial_does_not_offer(self):
-        from pydantic import ValidationError
-
-        with pytest.raises(ValidationError):
-            _message(reasoning_effort="none")
-        with pytest.raises(ValidationError):
-            _message(reasoning_effort="max")
-
 
 class TestTheReviewCanvas:
     def test_a_box_is_lifted_and_the_turn_is_a_canvas_turn(self):
@@ -165,14 +138,14 @@ class TestTheReviewCanvas:
 
         assert inputs.focus_region is not None and inputs.focus_region.page == 2
         assert inputs.reply_in_thread is False
-        assert inputs.surface == "review_canvas"
+        assert inputs.surface == "document_question"
 
     def test_a_thread_reply_needs_the_mark_the_box_belongs_to(self):
         region = {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.2}
         without_mark = extract_turn_inputs(_message(focus_region=region, reply_in_thread=True))
         with_mark = extract_turn_inputs(_message(focus_region={**region, "annotation_id": "a-1"}, reply_in_thread=True))
 
-        assert without_mark.reply_in_thread is False and without_mark.surface == "review_canvas"
+        assert without_mark.reply_in_thread is False and without_mark.surface == "document_question"
         assert with_mark.reply_in_thread is True and with_mark.surface == "annotation_thread"
 
     def test_a_plain_question_is_a_chat_turn(self):

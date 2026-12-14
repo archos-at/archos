@@ -22,10 +22,6 @@ describe('composeTransform', () => {
   it('composes translation through a flip', () => {
     expect(composeTransform(VIEWPORT, [1, 0, 0, 1, 10, 20])).toEqual([1, 0, 0, -1, 10, 780])
   })
-
-  it('treats a short matrix as zeroes rather than producing NaN', () => {
-    expect(composeTransform([], []).every(Number.isFinite)).toBe(true)
-  })
 })
 
 describe('textItemToChunk', () => {
@@ -45,25 +41,9 @@ describe('textItemToChunk', () => {
     expect(chunk.width).toBe(240)
     expect(chunk.height).toBe(24)
   })
-
-  it('falls back to the reported height when the matrix has no vertical scale', () => {
-    const flat = { str: 'x', width: 10, height: 9, transform: [1, 0, 0, 0, 0, 0] }
-    expect(textItemToChunk(flat, VIEWPORT).height).toBe(9)
-  })
 })
 
 describe('pageTextChunks', () => {
-  it('drops runs that cannot carry a highlight', () => {
-    const items = [
-      run('Der Bescheid'),
-      { ...run('   '), str: '   ' },
-      { ...run('unsichtbar'), width: 0 },
-    ]
-    const chunks = pageTextChunks(items, VIEWPORT)
-    expect(chunks).toHaveLength(1)
-    expect(chunks[0]!.text).toBe('Der Bescheid')
-  })
-
   it('keeps page order so adjacent runs stay adjacent in the search stream', () => {
     const chunks = pageTextChunks(
       [run('Der', 72), run('Bescheid', 100), run('ist', 160)],

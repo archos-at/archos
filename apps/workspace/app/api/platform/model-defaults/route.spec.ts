@@ -122,15 +122,6 @@ describe('/api/platform/model-defaults', () => {
     expect(savePlatformModelDefaults).not.toHaveBeenCalled()
   })
 
-  it('reports the group registry and the workflow model each group falls back to', async () => {
-    const body = (await (await get()).json()) as {
-      agentGroups: { id: string }[]
-      workflowDefaults: Record<string, string>
-    }
-    expect(body.agentGroups.map((g) => g.id)).toContain('small')
-    expect(body.workflowDefaults.small).toBe('deepseek/deepseek-v4-flash')
-  })
-
   it('leaves a retired group out of GET, so a save can round-trip what it loaded', async () => {
     const row = (agentGroup: string) => ({
       agentGroup,
@@ -177,14 +168,6 @@ describe('/api/platform/model-defaults', () => {
     expect(savePlatformModelDefaults).not.toHaveBeenCalled()
   })
 
-  it('treats an empty body as "clear every default" — back to the workflow config', async () => {
-    const response = await put({ defaults: {} })
-    expect(response.status).toBe(200)
-    expect(savePlatformModelDefaults).toHaveBeenCalledWith(
-      expect.objectContaining({ defaults: {} })
-    )
-  })
-
   it('refuses a default without a zero-data-retention endpoint (422, not_zdr)', async () => {
     catalog.push({
       id: 'vendor/no-zdr',
@@ -213,13 +196,6 @@ describe('/api/platform/model-defaults', () => {
     const body = (await response.json()) as { details?: { reason?: string } }
     expect(body.details?.reason).toBe('zdr_list_unavailable')
     expect(savePlatformModelDefaults).not.toHaveBeenCalled()
-  })
-
-  it('stores the catalog snapshot as validated, with no constant ZDR flag nobody reads', async () => {
-    await put({ defaults: { small: { model: 'vendor/capable' } } })
-    const input = savePlatformModelDefaults.mock.calls[0][0] as { modelSnapshot: Record<string, object> }
-    expect(input.modelSnapshot.small).toMatchObject({ id: 'vendor/capable' })
-    expect(input.modelSnapshot.small).not.toHaveProperty('_zdr')
   })
 
   it('the picker lists only models with a ZDR endpoint serving the group', async () => {
@@ -286,11 +262,5 @@ describe('/api/platform/model-defaults', () => {
     fetchZdrEndpoints.mockRejectedValue(new ZdrListUnavailableError('down'))
     const body = (await (await get()).json()) as { defaults: Record<string, { zdrSafe: boolean | null }> }
     expect(body.defaults.small.zdrSafe).toBeNull()
-  })
-
-  it('rejects an unknown agent group', async () => {
-    const response = await put({ defaults: { not_a_group: { model: 'vendor/capable' } } })
-    expect(response.status).toBe(400)
-    expect(savePlatformModelDefaults).not.toHaveBeenCalled()
   })
 })

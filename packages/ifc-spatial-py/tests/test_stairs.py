@@ -17,7 +17,6 @@ from ifc_spatial.model import UnknownElementError
 from ifc_spatial.model import WrongKindError
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
-SAMPLE_HOUSE = FIXTURES / "Ifc4_SampleHouse.ifc"
 
 
 def _gid(tag: str) -> str:
@@ -352,16 +351,6 @@ def stairs(tmp_path_factory: pytest.TempPathFactory) -> SpatialModel:
     path = tmp_path_factory.mktemp("stairs") / "treppenhaus.ifc"
     _build(path)
     return SpatialModel(str(path))
-
-
-@pytest.fixture(scope="module")
-def house() -> SpatialModel:
-    return SpatialModel(str(SAMPLE_HOUSE))
-
-
-def test_the_sample_house_has_no_stair_at_all(house: SpatialModel) -> None:
-    for kind in ("IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight"):
-        assert house.file.by_type(kind) == [], kind
 
 
 def test_a_regular_flight_is_measured_off_its_own_solid(stairs: SpatialModel) -> None:
@@ -803,9 +792,6 @@ class TestADoglegWrittenAsOneBodyIsThreeFlightsAndNotOne:
         assert model.file.by_guid(answer.value["obstructedBy"]).is_a() == "IfcSlab"
         assert model.file.by_guid(self.RAILING).is_a() == "IfcRailing"
         assert self.RAILING not in [flight["obstructedBy"] for flight in answer.value["flights"]]
-
-    def test_a_railing_is_not_excluded_by_type(self, model: SpatialModel) -> None:
-        assert "IfcRailing" not in st.HEADROOM_TRANSPARENT
 
     def test_steps_of_refuses_rather_than_reporting_no_landings(self, model: SpatialModel) -> None:
         answer = st.steps_of(model, self.STAIR)

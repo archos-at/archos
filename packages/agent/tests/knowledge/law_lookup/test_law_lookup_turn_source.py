@@ -130,14 +130,3 @@ async def test_a_record_this_build_cannot_read_falls_back_and_answers(break_it, 
 
     assert output.output.startswith("No RIS passage answered")
     assert any("[law_source_record_unreadable=true]" in r.message for r in caplog.records)
-
-
-def test_the_span_names_the_record_that_answered_and_how_it_was_reached():
-    from agent.knowledge.law_lookup.address import Address
-    from agent.knowledge.law_lookup.telemetry import _span_context
-    from agent.knowledge.law_lookup.trace import LookupTrace
-
-    trace = LookupTrace(source="at-ris-ogd", source_revision="r1", source_origin="turn")
-    context = _span_context("q", Address(), trace, [], "ris_lookup")
-
-    assert (context["source"], context["source_revision"], context["source_origin"]) == ("at-ris-ogd", "r1", "turn")

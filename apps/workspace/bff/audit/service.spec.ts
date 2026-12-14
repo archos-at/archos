@@ -3,8 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const createEvent = vi.fn()
 const generateLink = vi.fn()
 
@@ -46,7 +44,6 @@ interface EmittedEvent {
 }
 
 const lastEvent = (): EmittedEvent => createEvent.mock.calls[0][1] as unknown as EmittedEvent
-
 
 describe('recordAuditEvent (WorkOS-native audit trail)', () => {
   beforeEach(() => {
@@ -284,19 +281,6 @@ describe('further targets', () => {
     expect(lastEvent().metadata).toEqual({ op: 'update', markNumber: 4 })
   })
 
-  it('sends an agent action under its own name', async () => {
-    await recordAuditEvent({
-      organizationId: 'org_1',
-      actor: { userId: 'user_1', email: 'anna@acme.at' },
-      action: 'agent.change.applied',
-      targetType: 'document_annotation',
-      targetId: 'mark_1',
-      metadata: { op: 'update', markNumber: 4, messageId: null },
-    })
-
-    expect(lastEvent().action).toBe('agent.change.applied')
-  })
-
   it('come before what produced an agent-authored event', async () => {
     await recordAuditEvent({
       organizationId: 'org_1',
@@ -319,19 +303,6 @@ describe('recordAuditEventOrThrow (the events whose absence is the failure)', ()
   beforeEach(() => {
     vi.clearAllMocks()
     createEvent.mockResolvedValue(undefined)
-  })
-
-  it('emits the same event as the swallowing path', async () => {
-    await recordAuditEventOrThrow({
-      organizationId: 'org_1',
-      actor: { type: 'agent', userId: 'user_1', ref: { kind: 'agent_run', id: 'run_7' } },
-      action: 'document.generated',
-      filedIn: null,
-      targetType: 'document',
-      targetId: 'doc_9',
-    })
-    expect(createEvent).toHaveBeenCalledTimes(1)
-    expect(lastEvent().targets).toContainEqual({ type: 'agent_run', id: 'run_7' })
   })
 
   it('throws AuditEmitError, carrying the WorkOS failure as the cause', async () => {

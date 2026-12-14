@@ -7,6 +7,7 @@ import { binOperations } from './bins'
 import { collaborationOperations } from './collaboration'
 import { consultOperations } from './consult'
 import { conversationsOperations } from './conversations'
+import { documentRoomOperations } from './document-rooms'
 import { documentsOperations } from './documents'
 import { foldersOperations } from './folders'
 import { knowledgeOperations } from './knowledge'
@@ -16,7 +17,6 @@ import { platformOperations } from './platform'
 import { platformKnowledgeOperations } from './platform-knowledge'
 import { platformSkillOperations } from './platform-skills'
 import { platformSourceOperations } from './platform-sources'
-import { planCheckOperations } from './plan-checks'
 import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
@@ -43,8 +43,8 @@ export type OperationName = (
   | typeof reviewGuestOperations
   | typeof sheetRevisionOperations
   | typeof drawingReviewOperations
+  | typeof documentRoomOperations
   | typeof reviewMeetingOperations
-  | typeof planCheckOperations
   | typeof sitePhotoOperations
   | typeof conversationsOperations
   | typeof consultOperations
@@ -77,8 +77,8 @@ const unordered: readonly AgentOperation[] = [
   ...reviewGuestOperations,
   ...sheetRevisionOperations,
   ...drawingReviewOperations,
+  ...documentRoomOperations,
   ...reviewMeetingOperations,
-  ...planCheckOperations,
   ...sitePhotoOperations,
   ...conversationsOperations,
   ...consultOperations,

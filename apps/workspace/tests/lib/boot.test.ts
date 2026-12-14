@@ -14,7 +14,7 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { bootLine, deployedSha, flagSource, formatBootLine, UNKNOWN_SHA } from '@/lib/boot'
+import { bootLine, deployedSha, flagSource, formatBootLine } from '@/lib/boot'
 import { bootLogLine } from '@/lib/boot-line.js'
 
 const CASES: Array<{ name: string; env: Record<string, string>; expected: string }> = [
@@ -63,11 +63,6 @@ describe('the boot line', () => {
     const typed = env as unknown as NodeJS.ProcessEnv
     expect(formatBootLine({ sha: deployedSha(typed), flags: flagSource(typed) })).toBe(expected)
     expect(bootLine(typed)).toBe(expected)
-  })
-
-  it('names an unstamped image `unknown` rather than leaving the field empty', () => {
-    expect(deployedSha({} as NodeJS.ProcessEnv)).toBe(UNKNOWN_SHA)
-    expect(bootLine({} as NodeJS.ProcessEnv)).toContain(`sha=${UNKNOWN_SHA}`)
   })
 
   it('keeps every field on ONE line — the operator greps for it', () => {

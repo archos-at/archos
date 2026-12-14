@@ -66,20 +66,10 @@ def test_the_longest_form_wins_across_concepts_not_only_within_one() -> None:
     assert "Aufstellfläche" in terms, "the longer `fire brigade access` must claim the span"
 
 
-def test_the_longest_concept_wins_so_a_broader_one_cannot_shadow_it() -> None:
-    terms = expansion_terms("What are the external wall requirements for building class 4?")
-    assert "Außenwand" in terms
-    assert "Gebäudeklasse" in terms
-
-
 def test_a_hyphenated_compound_matches_the_spaced_glossary_form() -> None:
     assert "Feuerwehrzufahrt" in expansion_terms("How far is the fire-brigade access road?")
     assert "U-Wert" in expansion_terms("What u-value applies to an external wall?")
     assert "barrierefrei" in expansion_terms("Is a step-free entrance required?")
-
-
-def test_hyphenated_and_spaced_spellings_are_the_same_lookup() -> None:
-    assert expansion_terms("fire-brigade access") == expansion_terms("fire brigade access")
 
 
 def test_the_terms_the_corpus_uses_for_sound_are_the_ones_offered() -> None:

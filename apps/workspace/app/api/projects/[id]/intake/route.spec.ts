@@ -4,8 +4,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const SESSION = vi.hoisted(() => ({
   userId: 'user_1',
   organizationId: 'org_1',
@@ -23,16 +21,25 @@ vi.mock('@/lib/project-intake/service', () => ({
   applyIntakeDecisions: vi.fn(),
   applyBuildingOperation: vi.fn(),
   completeIntake: vi.fn(),
+  saveSetupStep: vi.fn(),
 }))
 
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import { createProjectIntakeClient, ProjectIntakeRequestError } from '@/lib/project-intake/client'
-import { applyBuildingOperation, applyIntakeDecisions, completeIntake, getIntakeView, startIntakeRun } from '@/lib/project-intake/service'
+import {
+  applyBuildingOperation,
+  applyIntakeDecisions,
+  completeIntake,
+  getIntakeView,
+  saveSetupStep,
+  startIntakeRun,
+} from '@/lib/project-intake/service'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { GET, POST as start } from './route'
 import { POST as decide } from './decisions/route'
 import { POST as changeBuilding } from './buildings/route'
 import { POST as complete } from './complete/route'
+import { PUT as saveStep } from './step/route'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -42,6 +49,7 @@ const ROUTES: Array<{ pattern: RegExp; method: string; handler: Handler }> = [
   { pattern: /^\/api\/projects\/([^/]+)\/intake\/decisions$/, method: 'POST', handler: decide },
   { pattern: /^\/api\/projects\/([^/]+)\/intake\/buildings$/, method: 'POST', handler: changeBuilding },
   { pattern: /^\/api\/projects\/([^/]+)\/intake\/complete$/, method: 'POST', handler: complete },
+  { pattern: /^\/api\/projects\/([^/]+)\/intake\/step$/, method: 'PUT', handler: saveStep },
 ]
 
 const run = async (path: string, init?: RequestInit) => {
@@ -135,58 +143,11 @@ describe('GET /api/projects/[id]/intake', () => {
 })
 
 describe('POST /api/projects/[id]/intake', () => {
-  it('starts a reading with its scope', async () => {
-    expect((await client.start(PROJECT, { scope: 'all' })).status).toBe('reading')
-    expect(startIntakeRun).toHaveBeenCalledWith(SESSION, PROJECT, { scope: 'all' })
-  })
-
-  it('refuses a scope it does not know, and any other field', async () => {
-    const unknown = await run(`/api/projects/${PROJECT}/intake`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ scope: 'everything' }),
-    })
-    expect(unknown.status).toBe(400)
-    const extra = await run(`/api/projects/${PROJECT}/intake`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ scope: 'new', projectId: 'other' }),
-    })
-    expect(extra.status).toBe(400)
-    expect(startIntakeRun).not.toHaveBeenCalled()
-  })
-
   it('carries the refusal’s reason to the client', async () => {
     vi.mocked(startIntakeRun).mockRejectedValue(new ConflictError('closed', { reason: 'project-closed' }))
     const refused = client.start(PROJECT, { scope: 'new' })
     await expect(refused).rejects.toBeInstanceOf(ProjectIntakeRequestError)
     await expect(refused).rejects.toMatchObject({ status: 409, code: 'CONFLICT', reason: 'project-closed' })
-  })
-})
-
-describe('POST /api/projects/[id]/intake/decisions', () => {
-  it('applies the decisions and answers a result each and the review after them', async () => {
-    const answer = await client.decide(PROJECT, [
-      { key: 'building_type@bldg1', action: 'confirm' },
-      { key: 'escape_level_m@bldg1', action: 'answer', value: 7.2 },
-    ])
-
-    expect(answer).toEqual({ results: [{ key: 'building_type@bldg1', ok: true }], intake: VIEW })
-    expect(applyIntakeDecisions).toHaveBeenCalledWith(SESSION, PROJECT, [
-      { key: 'building_type@bldg1', action: 'confirm' },
-      { key: 'escape_level_m@bldg1', action: 'answer', value: 7.2 },
-    ])
-  })
-
-  it('refuses an empty batch and a decision of the wrong shape', async () => {
-    await expect(client.decide(PROJECT, [])).rejects.toMatchObject({ status: 400 })
-    const wrong = await run(`/api/projects/${PROJECT}/intake/decisions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ decisions: [{ key: 'x', action: 'confirm', value: 3 }] }),
-    })
-    expect(wrong.status).toBe(400)
-    expect(applyIntakeDecisions).not.toHaveBeenCalled()
   })
 })
 
@@ -229,9 +190,20 @@ describe('POST /api/projects/[id]/intake/buildings', () => {
   })
 })
 
-describe('POST /api/projects/[id]/intake/complete', () => {
-  it('finishes the review and answers it', async () => {
-    expect((await client.complete(PROJECT)).status).toBe('completed')
-    expect(completeIntake).toHaveBeenCalledWith(SESSION, PROJECT, expect.any(Request))
+describe('PUT /api/projects/[id]/intake/step', () => {
+  it('saves the step the setup is on, for the project', async () => {
+    vi.mocked(saveSetupStep).mockResolvedValue({ step: 'questions' })
+    expect(await client.saveStep(PROJECT, 'questions')).toBe('questions')
+    expect(saveSetupStep).toHaveBeenCalledWith(SESSION, PROJECT, 'questions')
+  })
+
+  it('refuses a step the setup does not have', async () => {
+    const response = await run(`/api/projects/${PROJECT}/intake/step`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ step: 'documents' }),
+    })
+    expect(response.status).toBe(400)
+    expect(saveSetupStep).not.toHaveBeenCalled()
   })
 })

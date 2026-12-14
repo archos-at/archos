@@ -4,13 +4,12 @@
  * What a guest's browser may receive of a sheet's items (ADR-0214). Every
  * negative here is a leak the server must not make: the client never filters.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Document } from '@/lib/db/schema/documents'
 import type { AnnotationRecord } from '@/lib/annotations/repository'
 import type { ReviewRecord } from '@/lib/drawing-reviews/repository'
 import { changeSummary, guestItemView, guestItems, guestRoundView, guestSight, type GuestViewContext } from './visibility'
 
-vi.mock('server-only', () => ({}))
 
 const LENA = 'guest_00000000-0000-4000-8000-00000000000a'
 const JAKOB = 'guest_00000000-0000-4000-8000-00000000000b'

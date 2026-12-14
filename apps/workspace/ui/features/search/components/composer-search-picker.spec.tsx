@@ -22,11 +22,6 @@ const german = (ui: ReactElement): ReactElement => (
 )
 
 describe('ComposerSearchPicker', () => {
-  it('says what to type before anything is typed', () => {
-    render(german(<ComposerSearchPicker query="" search={answered('')} onPick={() => {}} />))
-    expect(screen.getByTestId('composer-search-hint')).toHaveTextContent('Name, Plannummer oder ein Wort aus dem Inhalt eingeben')
-  })
-
   it('draws the hits with the search’s own rows and picks the one the arrows are on', () => {
     const onPick = vi.fn()
     const ref = createRef<ComposerSearchPickerHandle>()

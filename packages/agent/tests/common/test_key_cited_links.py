@@ -64,14 +64,6 @@ def test_a_leading_link_takes_its_separator_with_it():
     assert line == "- [1] [RIS] Bauordnung für Wien, § 63"
 
 
-def test_a_link_label_goes_with_its_link():
-    report = f"Abstand [1].\n\n## Quellen\n- [1] Bauordnung für Wien, § 63 – Source: <{LAW}>\n"
-    result = verify_citations(report, _registry())
-    assert result.removed_citations == []
-    line = result.verified_report.split("## Quellen\n", 1)[1].strip()
-    assert line == "- [1] [RIS] Bauordnung für Wien, § 63"
-
-
 def test_drop_url_leaves_no_dangling_separator_or_label():
     from agent.citations.references import drop_url
 

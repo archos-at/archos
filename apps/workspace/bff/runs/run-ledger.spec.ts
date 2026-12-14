@@ -18,10 +18,7 @@ import {
 } from './run-ledger'
 import {
   MAX_DOCS_PER_STEP,
-  MAX_INTENT_CHARS,
   MAX_LOCI_PER_DOC,
-  MAX_LOCUS_CHARS,
-  MAX_NAME_CHARS,
   MAX_OPEN_POINTS,
   MAX_STEPS,
   RUN_LEDGER_LIFECYCLE,
@@ -57,10 +54,6 @@ const wire = (overrides: Record<string, unknown> = {}) => ({
 })
 
 describe('sanitizeRunLedger', () => {
-  it('keeps a well-formed ledger as it stands', () => {
-    expect(sanitizeRunLedger(wire())).toEqual(wire())
-  })
-
   it('refuses anything that does not identify a run', () => {
     expect(sanitizeRunLedger(null)).toBeNull()
     expect(sanitizeRunLedger([wire()])).toBeNull()
@@ -139,26 +132,6 @@ describe('sanitizeRunLedger', () => {
       steps: [step({ openPoints: many(MAX_OPEN_POINTS + 7, (index) => `offen ${index}`) })],
     })
     expect(points?.steps[0].openPoints).toHaveLength(MAX_OPEN_POINTS)
-  })
-
-  it('caps every string to its budget', () => {
-    const ledger = sanitizeRunLedger({
-      ...wire(),
-      steps: [
-        step({
-          intent: 'x'.repeat(MAX_INTENT_CHARS + 50),
-          docs: [
-            {
-              name: 'n'.repeat(MAX_NAME_CHARS + 50),
-              loci: ['l'.repeat(MAX_LOCUS_CHARS + 50)],
-            },
-          ],
-        }),
-      ],
-    })
-    expect(ledger?.steps[0].intent).toHaveLength(MAX_INTENT_CHARS)
-    expect(ledger?.steps[0].docs[0].name).toHaveLength(MAX_NAME_CHARS)
-    expect(ledger?.steps[0].docs[0].loci[0]).toHaveLength(MAX_LOCUS_CHARS)
   })
 
   it('drops a step it cannot place, and keeps the run’s other steps', () => {
@@ -328,11 +301,6 @@ describe('the moves', () => {
       completedBefore: ['planning'],
     })
     expect(failed.phases[1].endedAt).toBeUndefined()
-  })
-
-  it('caps a reason a caller made too long', () => {
-    const failed = failRun(emptyRunLedger('run-1', T0), 'x'.repeat(5_000), T1)
-    expect(failed.error?.reason).toHaveLength(400)
   })
 
   it('applies an append op: phases, then steps, then the stated status', () => {

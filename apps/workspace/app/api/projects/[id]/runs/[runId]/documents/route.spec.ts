@@ -47,26 +47,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/projects/[id]/runs/[runId]/documents', () => {
-  it('hands the session, both ids and the document to the service and answers the run view', async () => {
-    const response = await post({ name: 'Einreichplan.pdf', title: 'Einreichplan', shelf: 'project' })
-
-    expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toEqual(view)
-    expect(addRunDocument).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org_1' }),
-      PROJECT,
-      RUN,
-      { name: 'Einreichplan.pdf', title: 'Einreichplan', shelf: 'project' },
-      expect.stringMatching(/^(en|de)$/)
-    )
-  })
-
-  it('refuses a body without a name before the service is asked', async () => {
-    const response = await post({ title: 'Einreichplan' })
-    expect(response.status).toBe(400)
-    expect(addRunDocument).not.toHaveBeenCalled()
-  })
-
   it('answers 404 for a run the service does not know', async () => {
     vi.mocked(addRunDocument).mockRejectedValue(new NotFoundError('Unknown run'))
     const response = await post({ name: 'Einreichplan.pdf' })

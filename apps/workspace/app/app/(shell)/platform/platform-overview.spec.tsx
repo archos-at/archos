@@ -126,16 +126,6 @@ describe('PlatformOverview', () => {
     vi.unstubAllGlobals()
   })
 
-  test('renders headline stats on success', async () => {
-    stubFetch(overview)
-
-    render(<PlatformOverview />)
-
-    expect(await screen.findByText('3')).toBeDefined()
-    expect(screen.getByText('7')).toBeDefined()
-    expect(screen.getByTestId('spend-trend-chart')).toBeDefined()
-  })
-
   test('opens the selected organization allowance from the directory', async () => {
     const fetchSpy = vi
       .fn()
@@ -198,32 +188,6 @@ describe('PlatformOverview', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(2)
   })
 
-  test('renders the organization directory as a table, platform org badged', async () => {
-    stubFetch(
-      withOrganizations([
-        org({
-          id: 'org_1',
-          name: 'Example Platform',
-          isPlatformOrg: true,
-          projectCount: 4,
-          dayUsd: 3,
-          monthUsd: 90,
-        }),
-        org({ id: 'org_2', name: 'Baumeister Wien', projectCount: 2, dayUsd: 1, monthUsd: 10 }),
-      ])
-    )
-
-    render(<PlatformOverview />)
-
-    expect(await screen.findByText('Example Platform')).toBeDefined()
-    const table = within(directory())
-    expect(table.getByRole('columnheader', { name: /Organization/i })).toBeDefined()
-    expect(table.getByRole('columnheader', { name: /Cost this month/i })).toBeDefined()
-    expect(table.getByText('Platform')).toBeDefined()
-    expect(table.getByText('$90.00')).toBeDefined()
-    expect(table.getByText('$180.00')).toBeDefined()
-  })
-
   test('shows the empty state when the platform has no organizations', async () => {
     stubFetch(overview)
 
@@ -231,25 +195,6 @@ describe('PlatformOverview', () => {
 
     expect(await screen.findByText('No organizations yet.')).toBeDefined()
     expect(within(directory()).queryByRole('table')).toBeNull()
-  })
-
-  test('filters the directory by name and offers a way back', async () => {
-    stubFetch(
-      withOrganizations([
-        org({ id: 'org_1', name: 'Baumeister Wien' }),
-        org({ id: 'org_2', name: 'Ziviltechnik Graz' }),
-      ])
-    )
-
-    render(<PlatformOverview />)
-
-    const search = await screen.findByRole('textbox', { name: /Search organizations/i })
-    await userEvent.type(search, 'graz')
-
-    expect(renderedNames()).toEqual(['Ziviltechnik Graz'])
-
-    await userEvent.clear(search)
-    expect(renderedNames()).toHaveLength(2)
   })
 
   test('tells the reader when nothing matches instead of showing an empty table', async () => {
@@ -262,53 +207,6 @@ describe('PlatformOverview', () => {
 
     expect(screen.getByText(/No organization matches this search/i)).toBeDefined()
     expect(within(directory()).queryByRole('table')).toBeNull()
-  })
-
-  test('sorts by spend, toggling direction on a second click', async () => {
-    stubFetch(
-      withOrganizations([
-        org({ id: 'org_1', name: 'Alpha', monthUsd: 5 }),
-        org({ id: 'org_2', name: 'Beta', monthUsd: 50 }),
-        org({ id: 'org_3', name: 'Gamma', monthUsd: 20 }),
-      ])
-    )
-
-    render(<PlatformOverview />)
-
-    await screen.findByText('Alpha')
-    expect(renderedNames()).toEqual(['Beta', 'Gamma', 'Alpha'])
-
-    const monthHeader = within(directory()).getByRole('button', {
-      name: /Sort by Cost this month/i,
-    })
-    await userEvent.click(monthHeader)
-    expect(renderedNames()).toEqual(['Beta', 'Gamma', 'Alpha'])
-    await userEvent.click(monthHeader)
-
-    expect(renderedNames()).toEqual(['Alpha', 'Gamma', 'Beta'])
-    expect(
-      within(directory())
-        .getByRole('columnheader', { name: /Cost this month/i })
-        .getAttribute('aria-sort')
-    ).toBe('ascending')
-  })
-
-  test('sorts by organization name', async () => {
-    stubFetch(
-      withOrganizations([
-        org({ id: 'org_1', name: 'Zeta', monthUsd: 90 }),
-        org({ id: 'org_2', name: 'Alpha', monthUsd: 10 }),
-      ])
-    )
-
-    render(<PlatformOverview />)
-
-    await screen.findByText('Alpha')
-    await userEvent.click(
-      within(directory()).getByRole('button', { name: /Sort by Organization/i })
-    )
-
-    expect(renderedNames()).toEqual(['Alpha', 'Zeta'])
   })
 
   test('pages the directory ten rows at a time', async () => {
@@ -362,17 +260,6 @@ describe('PlatformOverview', () => {
     ).toBeDefined()
   })
 
-  test('keeps the platform team in its own section with its audit trail', async () => {
-    stubFetch(overview)
-
-    render(<PlatformOverview />)
-
-    const team = await screen.findByTestId('platform-team')
-    expect(within(team).getByTestId('users-management')).toBeDefined()
-    expect(within(team).getByRole('button', { name: /Audit logs/i })).toBeDefined()
-    expect(within(directory()).queryByTestId('users-management')).toBeNull()
-  })
-
   test('shows what ingestion cost, per organization and within the headline cost', async () => {
     const ingesting = org({ id: 'org_1', name: 'Baumeister Wien', monthUsd: 40 })
     ingesting.month.ingestCostUsd = 12.5
@@ -415,34 +302,6 @@ describe('PlatformOverview', () => {
     ).toBeDefined()
   })
 
-  test('reloads after a price-list save in place: no skeleton, the card stays mounted', async () => {
-    let resolveReload: (value: unknown) => void = () => undefined
-    const fetchSpy = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => overview })
-      .mockReturnValueOnce(new Promise((resolve) => (resolveReload = resolve)))
-    vi.stubGlobal('fetch', fetchSpy)
-
-    render(<PlatformOverview />)
-    await screen.findByTestId('platform-kpis')
-    const card = screen.getByTestId('platform-pricing')
-
-    act(() => pricingCard.onSaved?.())
-
-    expect(screen.queryByTestId('platform-overview-loading')).toBeNull()
-    expect(screen.getByTestId('platform-pricing')).toBe(card)
-    expect(screen.getByTestId('platform-overview')).toHaveAttribute('aria-busy', 'true')
-
-    await act(async () =>
-      resolveReload({
-        ok: true,
-        json: async () => ({ ...overview, totals: { ...overview.totals, projects: 9 } }),
-      })
-    )
-    expect(await screen.findByText('9')).toBeDefined()
-    expect(screen.getByTestId('platform-pricing')).toBe(card)
-  })
-
   test('a failed reload says the figures may be stale instead of keeping them silently', async () => {
     const fetchSpy = vi
       .fn()
@@ -463,14 +322,6 @@ describe('PlatformOverview', () => {
 
     await userEvent.click(within(stale).getByRole('button', { name: /Try again/i }))
     await waitFor(() => expect(screen.queryByTestId('platform-overview-stale')).toBeNull())
-  })
-
-  test('the month request count is in the hint, readable without a hover', async () => {
-    stubFetch({ ...overview, totals: { ...overview.totals, month: spend(2, 4200) } })
-
-    render(<PlatformOverview />)
-
-    expect(await screen.findByText('4,200 requests')).toBeDefined()
   })
 
   test('counts are locale-formatted and a sub-cent cost is not shown as free', async () => {

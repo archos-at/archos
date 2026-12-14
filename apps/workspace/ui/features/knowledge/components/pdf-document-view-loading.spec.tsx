@@ -53,21 +53,6 @@ describe('PdfDocumentView', () => {
     expect(capturePosthog).toHaveBeenCalledWith('document_opened', { kind: 'pdf', library: 'pdfjs' })
   })
 
-  it('reports a hand-over to the browser\'s viewer as its own renderer', async () => {
-    state.fail = true
-    render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-    fireEvent.click(await screen.findByRole('link', { name: 'Open in browser' }))
-    expect(capturePosthog).toHaveBeenCalledWith('document_opened', { kind: 'pdf', library: 'browser' })
-  })
-
-  it('renders one frame per page of the document', async () => {
-    state.pages = [{ items: [] }, { items: [] }, { items: [] }]
-    render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-    await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(3))
-    expect(screen.getByRole('group', { name: 'Page 3' })).toBeTruthy()
-    expect(await screen.findByText('Page 1 of 3')).toBeTruthy()
-  })
-
   it('says it could not open the document, offers the browser at the right page, and retries', async () => {
     state.fail = true
     state.pages = [{ items: [] }]

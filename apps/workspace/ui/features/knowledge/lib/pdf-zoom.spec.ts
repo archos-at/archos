@@ -3,7 +3,6 @@ import {
   ABSOLUTE_MAX_ZOOM,
   MAX_ZOOM,
   anchoredTransform,
-  clampPage,
   clampZoom,
   doubleTapZoom,
   fitWidth,
@@ -130,20 +129,8 @@ describe('anchoredTransform', () => {
   })
 })
 
-describe('clampPage', () => {
-  it('holds a page to the document', () => {
-    expect(clampPage(0, 5)).toBe(1)
-    expect(clampPage(9, 5)).toBe(5)
-    expect(clampPage(2.7, 5)).toBe(2)
-  })
-})
-
 describe('fitWidth', () => {
   const frame = { frameWidth: 1024, frameHeight: 600, aspect: Math.SQRT2, gutter: 24, verticalPadding: 80 }
-
-  it('fills the width less the gutter', () => {
-    expect(fitWidth({ ...frame, mode: 'width' })).toBe(1000)
-  })
 
   it('fits a portrait page whole by its height', () => {
     expect(fitWidth({ ...frame, mode: 'page' })).toBeCloseTo(520 / Math.SQRT2)

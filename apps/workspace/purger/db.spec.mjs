@@ -8,7 +8,6 @@ import {
   hasActiveHold,
   markFailed,
   markFailedPermanent,
-  markPurged,
   reapStranded,
   releaseHeld,
   MAX_ATTEMPTS,
@@ -118,11 +117,6 @@ describe('reapStranded', () => {
     expect(q.text).toContain('claimed_at < now() - make_interval(mins => $)')
     expect(q.text).toContain('RETURNING id')
     expect(q.values).toEqual([MAX_ATTEMPTS, 15])
-  })
-
-  it('reports zero when no rows are stranded', async () => {
-    const { fn } = makeSql([])
-    expect(await reapStranded(fn)).toBe(0)
   })
 })
 

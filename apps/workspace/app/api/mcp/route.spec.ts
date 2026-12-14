@@ -27,7 +27,6 @@ vi.mock('@/lib/limits', async (importOriginal) => ({
 
 import { TooManyRequestsError } from '@/lib/api/errors'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
-import { LEGACY_MODE_HEADER } from '@/lib/agent-api/legacy-names'
 import { MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
 import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 import { DELETE, GET, POST } from './route'
@@ -53,7 +52,7 @@ function signedMcpHeaders(): Record<string, string> {
     SECRET,
   )
   return {
-    'x-grid-internal-token': SECRET,
+    'x-internal-token': SECRET,
     [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT]: header,
     [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG]: signature ?? '',
   }
@@ -240,23 +239,9 @@ describe('MCP round trip as the agent', () => {
     ])
   })
 
-  it('lists one tool per operation in tools mode, chosen by the query or the legacy header', async () => {
+  it('lists one tool per operation in tools mode, chosen by the query', async () => {
     const expected = ['project-list', 'project-member-add', 'project-delete', 'workspace-search', 'report-missing-operation']
     expect(await toolNames(`${URL_}?mode=tools`)).toEqual(expected)
-    expect(await toolNames(URL_, { [LEGACY_MODE_HEADER]: 'tools' })).toEqual(expected)
-  })
-
-  it('serves the instructions that say what the agent is', async () => {
-    const response = await POST(
-      rpc('initialize', {
-        protocolVersion: '2025-06-18',
-        capabilities: {},
-        clientInfo: { name: 'spec', version: '1' },
-      }, signedMcpHeaders()),
-    )
-    const body = await messageOf<{ result: { instructions: string } }>(response)
-    expect(body.result.instructions).toMatch(/workspace for architects/)
-    expect(body.result.instructions).not.toMatch(/compliance/i)
   })
 
   it('searches the catalog through tools/call', async () => {

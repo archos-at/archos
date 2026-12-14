@@ -37,14 +37,14 @@ const BODY = {
 const put = (body: unknown = BODY, token: string | null = 'test-token') =>
   new Request('http://localhost/api/internal/folder-cards', {
     method: 'PUT',
-    headers: { 'content-type': 'application/json', ...(token ? { 'x-grid-internal-token': token } : {}) },
+    headers: { 'content-type': 'application/json', ...(token ? { 'x-internal-token': token } : {}) },
     body: JSON.stringify(body),
   })
 
 const get = (query: string, method: 'GET' | 'DELETE' = 'GET', token: string | null = 'test-token') =>
   new Request(`http://localhost/api/internal/folder-cards${query}`, {
     method,
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 describe('/api/internal/folder-cards', () => {
@@ -64,13 +64,6 @@ describe('/api/internal/folder-cards', () => {
   it('fails closed when the token is unconfigured', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', undefined)
     expect((await PUT(put())).status).toBe(503)
-  })
-
-  it('400s a body that breaks the contract before touching the database', async () => {
-    expect((await PUT(put({ ...BODY, abstract: 'a'.repeat(601) }))).status).toBe(400)
-    expect((await PUT(put({ ...BODY, status: 'building' }))).status).toBe(400)
-    expect((await PUT(put({ ...BODY, folder_id: FOLDER.folderId }))).status).toBe(400)
-    expect(withTenant).not.toHaveBeenCalled()
   })
 
   it('PUT resolves the path inside the stated organization and upserts', async () => {

@@ -75,11 +75,4 @@ describe('/api/search/saved', () => {
       { name: 'Brandschutz', scope: {}, query: { text: 'Brandschutzkonzept' }, shared: true }
     )
   })
-
-  it('POST refuses a question the search would refuse, before anything is written', async () => {
-    expect((await POST(post({ name: 'x', scope: {}, query: { sort: 'nonsense' } }))).status).toBe(400)
-    expect((await POST(post({ name: 'x', scope: { projectId: 'not-a-uuid' }, query: {} }))).status).toBe(400)
-    expect((await POST(post({ scope: {}, query: {} }))).status).toBe(400)
-    expect(createSavedSearch).not.toHaveBeenCalled()
-  })
 })

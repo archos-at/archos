@@ -3,7 +3,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./dispatch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./dispatch')>()),
   callOperation: vi.fn(async () => ({ status: 200, ok: true, body: {} })),
@@ -16,13 +15,21 @@ vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationM
 
 import { callBackendOperation } from './backend-operations'
 import { callOperation } from './dispatch'
-import { recordOperationCalled } from './telemetry'
 import { callOperationTool, describeOperation, searchOperations } from './discovery'
 import { visibleBackendOperations, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 
-const MEASURING = ['document-measure', 'document-rooms-keep', 'drawing-measure'] as const
+const MEASURING = [
+  'document-measure',
+  'document-room-correction-revert',
+  'document-room-update',
+  'document-rooms-export',
+  'document-rooms-keep',
+  'document-rooms-list',
+  'document-rooms-read',
+  'drawing-measure',
+] as const
 const DOCUMENT = '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e'
 
 const personOf = (featureFlags: string[]): AgentPrincipal => ({
@@ -100,14 +107,5 @@ describe('an operation behind a feature flag on the door', () => {
     await callOperationTool(ctx(holding), { name: 'drawing-measure', input: { projectId: 'p1' } })
     expect(callBackendOperation).toHaveBeenCalledWith('drawing-measure', expect.anything(), holding.session, expect.anything())
     expect(describeOperation(ctx(holding), { name: 'document-rooms-keep' }).isError).toBeUndefined()
-  })
-
-  it('records a describe refused for the flag as 403, and an unknown name still as 404', () => {
-    describeOperation(ctx(without), { name: 'document-measure' })
-    describeOperation(ctx(without), { name: 'no-such-operation' })
-    expect(vi.mocked(recordOperationCalled).mock.calls.map(([, event]) => [event.operation, event.status])).toEqual([
-      ['describe-operation', 403],
-      ['describe-operation', 404],
-    ])
   })
 })

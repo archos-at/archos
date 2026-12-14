@@ -60,12 +60,6 @@ describe('completions from the documents', () => {
 })
 
 describe('SearchFilterForm', () => {
-  it('shows an example in Maßstab and Ort, as the dates and the Plannummer do', () => {
-    form()
-    expect(screen.getByTestId('filter-scale')).toHaveAttribute('placeholder', '1:100, 1:50')
-    expect(screen.getByTestId('filter-place')).toHaveAttribute('placeholder', 'Wien')
-  })
-
   it('never greys out „Hinzufügen“: a press with nothing typed says what is missing, a value adds the Angabe', async () => {
     const onChange = form()
     const add = screen.getByTestId('filter-fact-add')

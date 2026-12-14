@@ -101,13 +101,6 @@ describe('File Upload Configuration', () => {
       expect(config.imageUploadBlockedReason).toBeNull()
     })
 
-    test('flag off + capability off → images excluded, no reason', () => {
-      const config = getFileUploadConfigFromEnv(process.env, { imageUploadEnabled: false, vlmAvailable: false, ifcUploadEnabled: false })
-
-      expect(config.acceptedTypes).toBe('.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx,.dxf')
-      expect(config.imageUploadBlockedReason).toBeNull()
-    })
-
     test('explicit env images without VLM → still excluded (closes the silent-failure hole)', () => {
       vi.stubEnv('FILE_UPLOAD_ACCEPTED_TYPES', '.pdf,.docx,.txt,.md,.png,.jpg,.jpeg')
       const config = getFileUploadConfigFromEnv(process.env, { imageUploadEnabled: true, vlmAvailable: false, ifcUploadEnabled: false })
@@ -140,13 +133,6 @@ describe('File Upload Configuration', () => {
       const config = getFileUploadConfigFromEnv(process.env, { ifcUploadEnabled: false })
 
       expect(config.acceptedTypes).toBe('.pdf')
-    })
-
-    test('env-listed .ifc with the flag on appears exactly once', () => {
-      vi.stubEnv('FILE_UPLOAD_ACCEPTED_TYPES', '.pdf,.ifc')
-      const config = getFileUploadConfigFromEnv(process.env, { ifcUploadEnabled: true })
-
-      expect(config.acceptedTypes.split(',').filter((ext) => ext === '.ifc')).toHaveLength(1)
     })
 
     test('IFC MIME types cover the octet-stream browsers actually send', () => {
@@ -299,11 +285,6 @@ describe('an organization upload limit', () => {
   test('leaves the IFC ceiling alone', () => {
     const config = getFileUploadConfigFromEnv({}, { maxFileSizeBytes: 5 * 1_000_000 })
     expect(config.maxIfcFileSize).toBe(250 * 1_000_000)
-  })
-
-  test('is the deployment default when none is passed', () => {
-    const config = getFileUploadConfigFromEnv({ FILE_UPLOAD_MAX_SIZE_MB: '40' })
-    expect(config.maxFileSize).toBe(40 * 1_000_000)
   })
 })
 

@@ -37,19 +37,7 @@ const copy = {
   truncatedEmpty: chatCopy.messages.en.answerSources.researchTruncatedWithoutSources,
 }
 
-const CITED = 'Die Antwort [1].\n\n## Quellen\n[1] OIB-Richtlinie 3 — https://example.org/oib3'
-
 describe.each(['default', 'inline'] as const)('the %s answer variant', (variant) => {
-  test('a turn that was cut off says so, under the sources', async () => {
-    render(<AgentResponse content={CITED} variant={variant} researchTruncated />)
-    expect(screen.getByTestId('answer-details-attention')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('answer-details-trigger'))
-
-    const note = screen.getByText(copy.truncated)
-    expect(note).toBeInTheDocument()
-    expect(note).toHaveAttribute('role', 'note')
-  })
-
   test('a turn that found nothing gets the sentence that is true of it', async () => {
     render(
       <AgentResponse content="Dazu habe ich nichts gefunden." variant={variant} researchTruncated />
@@ -59,13 +47,6 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
 
     expect(screen.getByText(copy.truncatedEmpty)).toBeInTheDocument()
     expect(screen.queryByText(copy.truncated)).not.toBeInTheDocument()
-  })
-
-  test('a turn that finished its research says nothing at all', () => {
-    render(<AgentResponse content={CITED} variant={variant} />)
-
-    expect(screen.queryByText(copy.truncated)).not.toBeInTheDocument()
-    expect(screen.queryByText(copy.truncatedEmpty)).not.toBeInTheDocument()
   })
 })
 

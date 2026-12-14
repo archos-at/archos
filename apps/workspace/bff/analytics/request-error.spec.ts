@@ -14,6 +14,7 @@ import {
   requestErrorOptions,
   resetRequestErrorHandlerForTests,
 } from './request-error'
+import { FilesUnreachable } from '@/lib/files/refusal'
 import { scrubServerEvent } from './scrub-server-event'
 import {
   ConflictError,
@@ -127,15 +128,6 @@ describe('request errors through @posthog/next', () => {
     expect(beforeCapture(capture(new Error('Failed to find the project'), '/app/projects'))).not.toBe(false)
   })
 
-  test('adds where it came from, and takes a thrown non-Error value', () => {
-    vi.stubEnv('OTEL_SERVICE_NAME', 'grid-ui')
-
-    expect(beforeCapture(capture('plain string'))).toMatchObject({
-      source: 'bff-on-request-error',
-      service: 'grid-ui',
-    })
-  })
-
   test('one fingerprint gets a burst per window, then nothing until the window ends', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_000_000)
@@ -156,5 +148,71 @@ describe('request errors through @posthog/next', () => {
 
     expect(beforeCapture(capture(new Error('b')))).not.toBe(false)
     expect(beforeCapture(capture(new Error('a'), '/other'))).not.toBe(false)
+  })
+
+  describe('a file service it cannot reach', () => {
+    const unreached = (route: 'adoptable_object' | 'file', code = 'ENOTFOUND'): Error =>
+      new FilesUnreachable(route, code, new TypeError('fetch failed', { cause: Object.assign(new Error(`getaddrinfo ${code} files`), { code }) }))
+
+    test('is one issue per reason that names the file service, never the database', () => {
+      const adopting = beforeCapture(capture(unreached('adoptable_object'), '/api/internal/maintenance/adopt-stored-objects'))
+      const reading = beforeCapture(capture(unreached('file'), '/app/projects/[projectId]'))
+
+      expect(adopting).toMatchObject({
+        $exception_fingerprint: 'files-unreachable|ENOTFOUND',
+        $issue_name: '[files] file service unreachable (ENOTFOUND)',
+        files_unreachable_reason: 'ENOTFOUND',
+        files_route: 'adoptable_object',
+      })
+      expect(reading).toMatchObject({ $exception_fingerprint: 'files-unreachable|ENOTFOUND' })
+      expect(adopting).not.toHaveProperty('database_unavailable_code')
+    })
+
+    test('a bare fetch failure is no database outage', () => {
+      const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED 10.0.0.9:8700'), { code: 'ECONNREFUSED' }) })
+
+      const captured = beforeCapture(capture(fetchFailed))
+
+      expect(captured).not.toHaveProperty('database_unavailable_code')
+      expect(captured).not.toHaveProperty('$issue_name')
+    })
+  })
+
+  describe('a database outage', () => {
+    const outage = (query: string, code = 'EHOSTUNREACH'): Error =>
+      new Error(`Failed query: ${query}\nparams: `, {
+        cause: Object.assign(new Error(`connect ${code} 10.0.0.1:5432`), { code }),
+      })
+
+    test('is one issue per code, whatever the route and the query', () => {
+      const projects = beforeCapture(capture(outage('select "id" from "projects"'), '/app/projects'))
+      const files = beforeCapture(capture(outage('select "id" from "documents"'), '/app/projects/[projectId]'))
+
+      expect(projects).toMatchObject({
+        $exception_fingerprint: 'database-unavailable|EHOSTUNREACH',
+        $issue_name: '[db] database unavailable (EHOSTUNREACH)',
+        database_unavailable_code: 'EHOSTUNREACH',
+      })
+      expect(files).toMatchObject({ $exception_fingerprint: 'database-unavailable|EHOSTUNREACH' })
+      expect(beforeCapture(capture(outage('select 1', '57P03')))).toMatchObject({
+        $exception_fingerprint: 'database-unavailable|57P03',
+      })
+    })
+
+    test('shares one burst per window across every route and query', () => {
+      const admitted = Array.from({ length: REQUEST_ERROR_BURST + 5 }, (_, i) =>
+        beforeCapture(capture(outage(`select ${i}`), `/route-${i}`))
+      ).filter((result) => result !== false)
+
+      expect(admitted).toHaveLength(REQUEST_ERROR_BURST)
+    })
+
+    test('a query that is wrong keeps the default grouping', () => {
+      const wrong = new Error('Failed query: select nope\nparams: ', {
+        cause: Object.assign(new Error('column "nope" does not exist'), { code: '42703' }),
+      })
+
+      expect(beforeCapture(capture(wrong))).not.toHaveProperty('$exception_fingerprint')
+    })
   })
 })

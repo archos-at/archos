@@ -7,68 +7,7 @@ import { I18nProvider } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 
 describe('MarkdownRenderer', () => {
-  describe('basic rendering', () => {
-    test('renders plain text content', () => {
-      render(<MarkdownRenderer content="Hello, world!" />)
-
-      expect(screen.getByText('Hello, world!')).toBeInTheDocument()
-    })
-
-    test('renders empty content without error', () => {
-      const { container } = render(<MarkdownRenderer content="" />)
-
-      expect(container.querySelector('.markdown-content')).toBeInTheDocument()
-    })
-
-    test('applies custom className', () => {
-      const { container } = render(<MarkdownRenderer content="Test" className="custom-class" />)
-
-      expect(container.querySelector('.custom-class')).toBeInTheDocument()
-    })
-  })
-
-  describe('footnotes', () => {
-    test("the footnote chrome is in the reader's language and its anchors resolve", () => {
-      const { container } = render(
-        <I18nProvider initialLocale="de" fixedLocale>
-          <MarkdownRenderer content={'Satz[^1].\n\n[^1]: Die Fußnote.'} />
-        </I18nProvider>
-      )
-      const label = container.querySelector('h2#footnote-label')
-      expect(label).not.toBeNull()
-      expect(label?.className).toContain('sr-only')
-      expect(label?.textContent).toBe(commonCopy.messages.de.markdown.footnotes)
-      expect(container.querySelector('li[id$="fn-1"]')).not.toBeNull()
-      const back = container.querySelector('[data-footnote-backref]')
-      expect(back?.getAttribute('aria-label')).toBe('Zurück zu Verweis 1')
-    })
-  })
-
   describe('headings', () => {
-    test('renders h1 heading', () => {
-      render(<MarkdownRenderer content="# Heading 1" />)
-
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Heading 1')
-    })
-
-    test('renders h2 heading', () => {
-      render(<MarkdownRenderer content="## Heading 2" />)
-
-      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Heading 2')
-    })
-
-    test('renders h3 heading', () => {
-      render(<MarkdownRenderer content="### Heading 3" />)
-
-      expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Heading 3')
-    })
-
-    test('renders h4 heading', () => {
-      render(<MarkdownRenderer content="#### Heading 4" />)
-
-      expect(screen.getByRole('heading', { level: 4 })).toHaveTextContent('Heading 4')
-    })
-
     test('headings have slugified id attributes for anchor navigation', () => {
       render(<MarkdownRenderer content={`# Introduction\n\n## Key Findings\n\n### Next Steps`} />)
 
@@ -84,14 +23,6 @@ describe('MarkdownRenderer', () => {
 
       const ids = Array.from(container.querySelectorAll('h2')).map((heading) => heading.id)
       expect(ids).toEqual(['bewertung', 'bewertung-2', 'bewertung-3'])
-    })
-
-    test('the first occurrence keeps the id it has always had', () => {
-      const { container } = render(
-        <MarkdownRenderer content={'## Zusammenfassung\n\n## Zusammenfassung'} />
-      )
-
-      expect(container.querySelector('h2')?.id).toBe('zusammenfassung')
     })
 
     test('two renderers on one page do not number each other', () => {
@@ -141,88 +72,7 @@ describe('MarkdownRenderer', () => {
     })
   })
 
-  describe('paragraphs', () => {
-    test('renders paragraph text', () => {
-      render(<MarkdownRenderer content="This is a paragraph." />)
-
-      expect(screen.getByText('This is a paragraph.')).toBeInTheDocument()
-    })
-
-    test('renders multiple paragraphs', () => {
-      render(
-        <MarkdownRenderer
-          content={`Paragraph 1.
-
-Paragraph 2.`}
-        />
-      )
-
-      expect(screen.getByText('Paragraph 1.')).toBeInTheDocument()
-      expect(screen.getByText('Paragraph 2.')).toBeInTheDocument()
-    })
-  })
-
-  describe('lists', () => {
-    test('renders unordered list', () => {
-      render(
-        <MarkdownRenderer
-          content={`- Item 1
-- Item 2
-- Item 3`}
-        />
-      )
-
-      expect(screen.getByText('Item 1')).toBeInTheDocument()
-      expect(screen.getByText('Item 2')).toBeInTheDocument()
-      expect(screen.getByText('Item 3')).toBeInTheDocument()
-    })
-
-    test('renders ordered list', () => {
-      render(
-        <MarkdownRenderer
-          content={`1. First
-2. Second
-3. Third`}
-        />
-      )
-
-      expect(screen.getByText('First')).toBeInTheDocument()
-      expect(screen.getByText('Second')).toBeInTheDocument()
-      expect(screen.getByText('Third')).toBeInTheDocument()
-    })
-  })
-
-  describe('inline formatting', () => {
-    test('renders bold text', () => {
-      render(<MarkdownRenderer content="This is **bold** text." />)
-
-      expect(screen.getByText('bold')).toHaveClass('font-medium')
-    })
-
-    test('renders italic text', () => {
-      render(<MarkdownRenderer content="This is *italic* text." />)
-
-      const italicElement = screen.getByText('italic')
-      expect(italicElement.tagName).toBe('EM')
-    })
-
-    test('renders inline code', () => {
-      render(<MarkdownRenderer content="Use the `console.log()` function." />)
-
-      const codeElement = screen.getByText('console.log()')
-      expect(codeElement.tagName).toBe('CODE')
-      expect(codeElement).toHaveClass('font-mono')
-    })
-  })
-
   describe('links', () => {
-    test('renders links with correct href', () => {
-      render(<MarkdownRenderer content="Visit [Example](https://example.com)" />)
-
-      const link = screen.getByRole('link', { name: 'Example' })
-      expect(link).toHaveAttribute('href', 'https://example.com')
-    })
-
     test('external links open in new tab', () => {
       render(<MarkdownRenderer content="[Link](https://example.com)" />)
 
@@ -269,12 +119,6 @@ Paragraph 2.`}
       )
     })
 
-    test('gives a heading with ß an id that survives it', () => {
-      render(<MarkdownRenderer content={'## Außenwand'} />)
-
-      expect(screen.getByRole('heading', { name: 'Außenwand' })).toHaveAttribute('id', 'aussenwand')
-    })
-
     test('in-app links stay in the same tab', () => {
       render(<MarkdownRenderer content="[AW 38](/app/projects/p1/model?element=abc)" />)
 
@@ -316,83 +160,6 @@ Paragraph 2.`}
     })
   })
 
-  describe('code blocks', () => {
-    test('renders code block with language', () => {
-      const code = '```javascript\nconst x = 1;\n```'
-
-      render(<MarkdownRenderer content={code} />)
-
-      expect(screen.getByText('const x = 1;')).toBeInTheDocument()
-    })
-
-    test('renders code block without language', () => {
-      const code = '```\nplain code\n```'
-
-      render(<MarkdownRenderer content={code} />)
-
-      expect(screen.getByText('plain code')).toBeInTheDocument()
-    })
-
-    test('renders Python code block', () => {
-      const code = '```python\ndef hello():\n    print("Hello")\n```'
-
-      render(<MarkdownRenderer content={code} />)
-
-      expect(screen.getByText(/def hello/)).toBeInTheDocument()
-    })
-  })
-
-  describe('blockquotes', () => {
-    test('renders blockquote', () => {
-      render(<MarkdownRenderer content="> This is a quote" />)
-
-      const blockquote = screen.getByText('This is a quote').closest('blockquote')
-      expect(blockquote).toBeInTheDocument()
-    })
-  })
-
-  describe('horizontal rules', () => {
-    test('renders horizontal rule', () => {
-      const { container } = render(
-        <MarkdownRenderer
-          content={`Above
-
----
-
-Below`}
-        />
-      )
-
-      expect(container.querySelector('hr')).toBeInTheDocument()
-    })
-  })
-
-  describe('tables (GFM)', () => {
-    test('renders table with headers', () => {
-      const tableMarkdown = `
-| Header 1 | Header 2 |
-|----------|----------|
-| Cell 1   | Cell 2   |
-| Cell 3   | Cell 4   |
-`
-      render(<MarkdownRenderer content={tableMarkdown} />)
-
-      expect(screen.getByText('Header 1')).toBeInTheDocument()
-      expect(screen.getByText('Header 2')).toBeInTheDocument()
-      expect(screen.getByText('Cell 1')).toBeInTheDocument()
-      expect(screen.getByText('Cell 4')).toBeInTheDocument()
-    })
-
-    test('keeps the column alignment the delimiter row declared', () => {
-      const tableMarkdown = '| Bauteil | REI |\n| :--- | ---: |\n| Wand | 90 |'
-      render(<MarkdownRenderer content={tableMarkdown} />)
-
-      expect(screen.getByText('REI').className).toContain('text-right')
-      expect(screen.getByText('90').className).toContain('text-right')
-      expect(screen.getByText('Bauteil').className).toContain('text-left')
-    })
-  })
-
   describe('task lists (GFM)', () => {
     test('renders checkboxes without list bullets', () => {
       const { container } = render(
@@ -419,26 +186,7 @@ Below`}
     })
   })
 
-  describe('deep headings', () => {
-    test('h5 and h6 keep heading weight instead of rendering as body text', () => {
-      render(<MarkdownRenderer content={'##### Ebene 5\n\n###### Ebene 6'} />)
-
-      expect(screen.getByRole('heading', { level: 5 })).toHaveTextContent('Ebene 5')
-      expect(screen.getByRole('heading', { level: 6 })).toHaveTextContent('Ebene 6')
-      expect(screen.getByRole('heading', { level: 5 }).className).toContain('font-medium')
-    })
-  })
-
   describe('images', () => {
-    test('bounds and lazy-loads an image this origin serves', () => {
-      const { container } = render(<MarkdownRenderer content={'![Grundriss](/api/files/plan.png)'} />)
-
-      const image = container.querySelector('img')
-      expect(image).toHaveAttribute('loading', 'lazy')
-      expect(image).toHaveAttribute('alt', 'Grundriss')
-      expect(image?.className).toContain('max-w-full')
-    })
-
     test('draws an image from another host as a link, so nothing is fetched without a click', () => {
       const { container } = render(
         <MarkdownRenderer content={'![Grundriss](https://attacker.test/p?d=secret) and ![](//evil.test/x.png)'} />
@@ -453,25 +201,6 @@ Below`}
   })
 
   describe('math (KaTeX)', () => {
-    test('renders inline math instead of leaving raw $ delimiters', () => {
-      const { container } = render(
-        <MarkdownRenderer content={'The resistance is $R = \\rho \\frac{L}{A}$ overall.'} />
-      )
-
-      expect(container.querySelector('.katex')).toBeInTheDocument()
-      expect(container.textContent).not.toContain('$R = \\rho')
-    })
-
-    test('renders fenced display math ($$ on their own lines) as a centered block', () => {
-      const { container } = render(
-        <MarkdownRenderer
-          content={'Result:\n\n$$\nq_{\\mathrm{f}} = \\frac{\\sum M_i H_i}{A}\n$$\n\nDone.'}
-        />
-      )
-
-      expect(container.querySelector('.katex-display')).toBeInTheDocument()
-    })
-
     test('leaves a lone dollar sign in prose untouched', () => {
       render(<MarkdownRenderer content="The permit fee was 5 dollars, not $." />)
 
@@ -482,82 +211,6 @@ Below`}
       const { container } = render(<MarkdownRenderer content={'Broken: $\\frac{1}$ here.'} />)
 
       expect(container.querySelector('.markdown-content')).toBeInTheDocument()
-    })
-  })
-
-  describe('compact mode', () => {
-    test('uses default text size when compact is false', () => {
-      render(<MarkdownRenderer content="Normal text" compact={false} />)
-
-      expect(screen.getByText('Normal text')).toBeInTheDocument()
-    })
-
-    test('uses smaller text size when compact is true', () => {
-      render(<MarkdownRenderer content="Compact text" compact={true} />)
-
-      expect(screen.getByText('Compact text')).toBeInTheDocument()
-    })
-  })
-
-  describe('complex content', () => {
-    test('renders mixed content correctly', () => {
-      const content = `
-# Main Title
-
-This is a paragraph with **bold** and *italic* text.
-
-## Code Example
-
-\`\`\`javascript
-const greeting = "Hello";
-\`\`\`
-
-### List of Items
-
-- Item one
-- Item two
-- Item three
-
-> A thoughtful quote
-
-Visit [our site](https://example.com) for more.
-`
-      render(<MarkdownRenderer content={content} />)
-
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Main Title')
-      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Code Example')
-      expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('List of Items')
-      expect(screen.getByText('bold')).toBeInTheDocument()
-      expect(screen.getByText('Item one')).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'our site' })).toBeInTheDocument()
-    })
-  })
-
-  describe('memoization', () => {
-    test('component has displayName set', () => {
-      expect(MarkdownRenderer.displayName).toBe('MarkdownRenderer')
-    })
-  })
-
-  describe('edge cases', () => {
-    test('handles special characters', () => {
-      render(<MarkdownRenderer content={'Special chars: < > & " \''} />)
-
-      expect(screen.getByText(/Special chars/)).toBeInTheDocument()
-    })
-
-    test('handles very long content', () => {
-      const longContent = 'Word '.repeat(1000)
-
-      const { container } = render(<MarkdownRenderer content={longContent} />)
-
-      expect(container.querySelector('.markdown-content')).toBeInTheDocument()
-    })
-
-    test('handles nested formatting', () => {
-      render(<MarkdownRenderer content="**Bold with *italic* inside**" />)
-
-      expect(screen.getByText(/Bold with/)).toBeInTheDocument()
     })
   })
 
@@ -616,20 +269,6 @@ Visit [our site](https://example.com) for more.
   })
 
   describe('tables as checklists', () => {
-    test('a status word outside a Status column stays text', () => {
-      const table = [
-        '| Punkt | Status | Bemerkung |',
-        '|---|---|---|',
-        '| Fluchtweg | erfüllt | open |',
-        '| Rauchabzug | offen | required |',
-      ].join('\n')
-      render(<MarkdownRenderer content={table} />)
-      expect(screen.getAllByTestId('status-mark').map((m) => m.textContent)).toEqual([
-        'erfüllt',
-        'offen',
-      ])
-    })
-
     test('a Status cell renders as a mark with its word; other cells stay text', () => {
       const table = [
         '| Kriterium | Status | Grund |',

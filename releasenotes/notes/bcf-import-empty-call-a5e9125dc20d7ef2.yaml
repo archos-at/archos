@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2026-12-06
+fixes:
+  - >
+    Bringing a BCF file onto a model through a connected assistant without
+    naming a file used to be refused as too large. It now says what is
+    missing: the file, or a BCF document of the project.

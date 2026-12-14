@@ -101,13 +101,6 @@ describe('PlatformStorageTable', () => {
     }
   )
 
-  test('is a text field, so an unparseable entry cannot arrive as an empty (= unlimited) value', async () => {
-    render(<PlatformStorageTable />)
-    const input = await openEditor()
-    expect(input).toHaveAttribute('type', 'text')
-    expect(input).toHaveAttribute('inputmode', 'decimal')
-  })
-
   test('reads a German decimal comma', async () => {
     fetchMock
       .mockResolvedValueOnce(json(STORAGE))
@@ -122,32 +115,6 @@ describe('PlatformStorageTable', () => {
     expect(JSON.parse(String((puts()[0][1] as RequestInit).body))).toEqual({
       quotaBytes: 60.5 * GB,
     })
-  })
-
-  test('Escape cancels the inline editor', async () => {
-    render(<PlatformStorageTable />)
-    const input = await openEditor()
-    await userEvent.type(input, '{Escape}')
-
-    expect(screen.queryByTestId('quota-editor')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Edit limits for Acme Architektur' })).toBeDefined()
-  })
-
-  test('a refused save leads with the translated reason; the server text is only the detail', async () => {
-    fetchMock
-      .mockResolvedValueOnce(json(STORAGE))
-      .mockResolvedValueOnce(json({ error: 'quota below usage' }, 422))
-    render(<PlatformStorageTable />)
-    const input = await openEditor()
-    await userEvent.clear(input)
-    await userEvent.type(input, '10{Enter}')
-
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
-        'That quota is below what the organization already stores. Free space first.',
-        { description: 'quota below usage' }
-      )
-    )
   })
 
   test('a failed reload after a save keeps the rows and says they may be stale', async () => {

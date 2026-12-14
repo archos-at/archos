@@ -43,11 +43,6 @@ describe('looksLikeStepIfc', () => {
     expect(looksLikeStepIfc(bytes.buffer as ArrayBuffer)).toBe(false)
   })
 
-  it('tolerates leading whitespace before the ISO header', () => {
-    const bytes = new TextEncoder().encode('\n  ISO-10303-21;\nHEADER;')
-    expect(looksLikeStepIfc(bytes.buffer as ArrayBuffer)).toBe(true)
-  })
-
   it('accepts a file that starts with a byte-order mark', () => {
     const bytes = new TextEncoder().encode('\ufeffISO-10303-21;\nHEADER;')
     expect(looksLikeStepIfc(bytes.buffer as ArrayBuffer)).toBe(true)

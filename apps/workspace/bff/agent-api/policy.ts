@@ -3,7 +3,6 @@ import { AGENT_OPERATIONS, findOperation } from './catalog'
 import { type AgentDoor, audienceOf, isExposedTo, isOnDoor } from './exposure'
 import { AGENT_DOMAINS, type AgentDomain, type AgentOperation, type Sensitivity, annotationsOf } from './operation'
 import type { AgentPrincipal } from './principal'
-import { LEGACY_SENSITIVE_SCOPE } from './legacy-names'
 import { type KnownFeatureFlag, isFeatureEnabled } from '@/lib/authz/feature-flags'
 
 export const SENSITIVE_SCOPE = 'documents:sensitive'
@@ -46,8 +45,7 @@ export function maySeeSensitive(
   scopeEnforced: boolean = SENSITIVE_SCOPE_ENFORCED_BY_WORKOS,
 ): boolean {
   if (principal.actor !== 'external_agent') return false
-  const holdsScope = principal.scopes.includes(SENSITIVE_SCOPE) || principal.scopes.includes(LEGACY_SENSITIVE_SCOPE)
-  return (principal.sensitiveOptIns ?? []).includes(sensitivity) && scopeEnforced && holdsScope
+  return (principal.sensitiveOptIns ?? []).includes(sensitivity) && scopeEnforced && principal.scopes.includes(SENSITIVE_SCOPE)
 }
 
 export function visibleDomains(door: AgentDoor = 'office'): readonly AgentDomain[] {
@@ -83,5 +81,5 @@ export function findVisibleBackendOperation(principal: AgentPrincipal, name: str
 
 export function callDecision(principal: AgentPrincipal, op: AgentOperation): CallDecision {
   if (principal.actor === 'external_agent') return 'run'
-  return annotationsOf(op).readOnlyHint || op.agentRecordsOwnWork ? 'run' : 'propose'
+  return annotationsOf(op).readOnlyHint ? 'run' : 'propose'
 }

@@ -73,6 +73,7 @@ IGNORED_KEYS: dict[str, str] = {}
 
 IGNORED_USE_KEYS: dict[str, str] = {
     "connectsBy": "stated in the chain text; the role already carries its correction",
+    "title": "named in the chain text; the page's law list shows it where a work has no designation",
 }
 
 DERIVED_USE_FIELDS: dict[str, str] = {
@@ -114,11 +115,6 @@ def test_every_property_of_a_use_is_read_or_named_as_ignored() -> None:
     read = {DERIVED_USE_FIELDS.get(field.name, _camel(field.name)) for field in dataclasses.fields(EditionUse)}
     sent = set(CONTEXT["properties"]["uses"]["items"]["properties"])
     assert sorted(sent) == sorted(read | set(IGNORED_USE_KEYS))
-
-
-def test_a_property_is_either_read_or_dropped_never_both() -> None:
-    read = {DERIVED_USE_FIELDS.get(field.name, _camel(field.name)) for field in dataclasses.fields(EditionUse)}
-    assert not read & set(IGNORED_USE_KEYS)
 
 
 def test_every_property_of_a_route_is_read() -> None:

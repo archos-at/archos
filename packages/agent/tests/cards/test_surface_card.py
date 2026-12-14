@@ -49,12 +49,6 @@ class TestAValidSurface:
         card = answer_card_adapter.validate_python(_tabs())
         assert [component["id"] for component in card.components] == ["root", "a", "b"]
 
-    def test_a_card_inside_is_normalised_by_its_own_model(self):
-        leaf = answer_card_adapter.validate_python(_tabs()).components[1]
-        assert leaf["id"] == "a" and leaf["component"] == "ifc_model_picker"
-        assert "type" not in leaf
-        assert leaf["title"] == "Haus A"
-
     def test_nested_containers_validate(self):
         card = _tabs()
         card["components"][0] = {"id": "root", "component": "Column", "children": ["row", "c"]}
@@ -113,11 +107,6 @@ class TestTheCardsInsideAreCardChecked:
         card["components"][1] = {"id": "a", "component": excluded}
         assert "cannot sit inside a surface" in _refusal(card)
 
-    def test_a_component_the_catalog_does_not_have_is_refused(self):
-        card = _tabs()
-        card["components"][1]["component"] = "Carousel"
-        assert _refusal(card)
-
     def test_one_card_is_not_a_surface(self):
         card = _tabs()
         card["components"] = [
@@ -147,9 +136,6 @@ class TestTextLeaves:
 
     def test_an_empty_text_is_refused(self):
         assert "empty" in _refusal(self._variants(_text("a", "  "), BASIS_B))
-
-    def test_text_takes_no_other_prop(self):
-        assert "takes only `text`" in _refusal(self._variants(_text("a", "x", variant="h1"), BASIS_B))
 
 
 class TestTextCitations:
@@ -307,32 +293,11 @@ class TestSurfaceIntegrity:
         )
         assert "'a' is referenced more than once" in _refusal(card)
 
-    def test_two_tabs_on_one_leaf_are_refused(self):
-        root = {
-            "id": "root",
-            "component": "Tabs",
-            "tabs": [{"title": "GK 4", "child": "a"}, {"title": "GK 5", "child": "a"}, {"title": "B", "child": "b"}],
-        }
-        card = _tabs(components=[root, copy.deepcopy(BASIS_A), copy.deepcopy(BASIS_B)])
-        assert "'a' is referenced more than once" in _refusal(card)
-
     def test_a_leaf_in_a_tab_and_in_a_row_is_refused(self):
         root = {"id": "root", "component": "Tabs", "tabs": [{"title": "A", "child": "a"}, {"title": "R", "child": "r"}]}
         row = {"id": "r", "component": "Row", "children": ["a", "b"]}
         card = _tabs(components=[root, row, copy.deepcopy(BASIS_A), copy.deepcopy(BASIS_B)])
         assert "'a' is referenced more than once" in _refusal(card)
-
-    def test_a_cycle_is_reported_as_a_cycle(self):
-        card = _tabs(
-            components=[
-                {"id": "root", "component": "Row", "children": ["c1", "a"]},
-                {"id": "c1", "component": "Column", "children": ["root", "a"]},
-                _text("a", "x"),
-            ]
-        )
-        refusal = _refusal(card)
-        assert "Circular reference" in refusal
-        assert "cards or Text blocks" not in refusal
 
 
 class TestWhereASurfaceIsTaught:
@@ -525,11 +490,3 @@ def test_a_tab_title_is_plain_text_like_every_other_card_string():
         ],
     )
     assert [tab["title"] for tab in card.components[0]["tabs"]] == ["A", "B"]
-
-
-def test_a_second_root_is_refused_as_a_duplicate_not_as_a_bad_root():
-    card = _tabs()
-    card["components"].append({**copy.deepcopy(BASIS_A), "id": "root"})
-    refusal = _refusal(card)
-    assert "Duplicate component ID: root" in refusal
-    assert "must be a Row, Column or Tabs" not in refusal

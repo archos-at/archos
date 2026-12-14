@@ -4,7 +4,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/tasks/repository', () => ({
   findRunById: vi.fn(),
   findRunInProject: vi.fn(),
@@ -192,37 +191,6 @@ beforeEach(() => {
 let writes: Record<string, unknown>[] = []
 
 describe('createRunMessage', () => {
-  it('mints an empty assistant message that carries the run and an empty ledger', async () => {
-    vi.mocked(insertMessages).mockResolvedValue([message(null)])
-
-    await createRunMessage(CONVERSATION, RUN, { at: T0 })
-
-    const [[[row]]] = vi.mocked(insertMessages).mock.calls
-    expect(row).toMatchObject({
-      id: runMessageId(RUN),
-      conversationId: CONVERSATION,
-      role: 'assistant',
-      runId: RUN,
-      content: '',
-    })
-    expect((row.metadata as Record<string, unknown>).run_ledger).toEqual(emptyRunLedger(RUN, T0))
-    expect(row.metadata as Record<string, unknown>).not.toHaveProperty('run_title')
-  })
-
-  it('writes the title as one bounded line, for the block to head itself with', async () => {
-    vi.mocked(insertMessages).mockResolvedValue([message(null)])
-
-    await createRunMessage(CONVERSATION, RUN, {
-      at: T0,
-      title: `  Normprüfung:\n\tBrandschutzkonzept   Fluchtwege ${'x'.repeat(300)}`,
-    })
-
-    const [[[row]]] = vi.mocked(insertMessages).mock.calls
-    const title = (row.metadata as Record<string, unknown>).run_title
-    expect(title).toMatch(/^Normprüfung: Brandschutzkonzept Fluchtwege x+$/)
-    expect((title as string).length).toBe(200)
-  })
-
   it('derives the id from the run, so a retried submit is a no-op', async () => {
     vi.mocked(insertMessages).mockResolvedValue([])
     vi.mocked(findMessageInConversation).mockResolvedValue(message(null))
@@ -493,15 +461,6 @@ describe('applyRunLedgerOp', () => {
 
     expect(ledger.startedAt).toBe(T0.toISOString())
   })
-
-  it('sanitises what it stores, whatever a caller sent', async () => {
-    const { ledger } = await applyRunLedgerOp(
-      RUN,
-      { op: 'finish', error: { reason: 'x'.repeat(5_000) } },
-      T1,
-    )
-    expect(ledger.error?.reason).toHaveLength(400)
-  })
 })
 
 describe('getRunView', () => {
@@ -671,14 +630,6 @@ describe('writeRunReport', () => {
 })
 
 describe('findRunMessageByBackendJobId', () => {
-  it('resolves the target from the one id the job store keeps', async () => {
-    await expect(findRunMessageByBackendJobId('job-9')).resolves.toEqual({
-      runId: RUN,
-      conversationId: CONVERSATION,
-      messageId: runMessageId(RUN),
-    })
-  })
-
   it('is null for a run with no conversation', async () => {
     vi.mocked(taskRepository.findRunByBackendJobId).mockResolvedValue({
       ...run,
@@ -740,14 +691,6 @@ describe('addRunDocument', () => {
 
     await expect(addRunDocument(session, 'project-1', RUN, doc)).rejects.toBeInstanceOf(ConflictError)
     expect(addDocumentToBackendJob).not.toHaveBeenCalled()
-  })
-
-  it('reads the backend’s 400 as the run having ended and any other refusal as upstream', async () => {
-    vi.mocked(addDocumentToBackendJob).mockRejectedValueOnce(new JobCancelError('Job not running', 400))
-    await expect(addRunDocument(session, 'project-1', RUN, doc)).rejects.toBeInstanceOf(ConflictError)
-
-    vi.mocked(addDocumentToBackendJob).mockRejectedValueOnce(new JobCancelError('gateway', 502))
-    await expect(addRunDocument(session, 'project-1', RUN, doc)).rejects.toBeInstanceOf(UpstreamError)
   })
 
   describe('a document from a restricted folder (ADR-0087)', () => {

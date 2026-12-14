@@ -8,11 +8,14 @@ from typing import Any
 
 import httpx
 import pytest
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import ORGANISATION
 from langgraph.store.memory import InMemoryStore
 
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
+from agent.common.stored_file import StoredFile
 from agent.tools.documents.draft_store import DERIVED_FROM_KEY
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import FILED_DOCUMENT_KEY
@@ -130,9 +133,6 @@ async def _enter(lock: Any) -> None:
 
 
 class TestARun:
-    async def test_without_a_runner_nothing_runs(self, store) -> None:
-        assert await run.execute("", "export default () => 1") == run.NO_RUNNER
-
     async def test_without_a_conversation_nothing_runs(self, store, monkeypatch) -> None:
         from nat.plugin_api import Context
 
@@ -238,12 +238,12 @@ async def test_a_resolved_document_is_read_by_its_id(store, monkeypatch) -> None
 
     def locate(collection, name, headers, document_id=None):
         located.append(document_id)
-        return ("bucket", "key")
+        return StoredFile(ORGANISATION, FILE_ID)
 
     monkeypatch.setattr(run, "resolve_document", resolve)
     monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
     monkeypatch.setattr(run, "locate_stored_file", locate)
-    monkeypatch.setattr(run, "read_stored_file", lambda bucket, key, budget: b"%PDF-1.7")
+    monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: b"%PDF-1.7")
     _runner(monkeypatch, _ok({}), [])
 
     await run.execute(RUNNER, "export default () => 1", documents=["Entwurf/Plan.pdf"])
@@ -261,9 +261,11 @@ async def test_a_named_document_reports_its_collection(store, monkeypatch) -> No
     monkeypatch.setattr(run, "resolve_document", resolve)
     monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
     monkeypatch.setattr(
-        run, "locate_stored_file", lambda collection, name, headers, document_id=None: ("bucket", "key")
+        run,
+        "locate_stored_file",
+        lambda collection, name, headers, document_id=None: StoredFile(ORGANISATION, FILE_ID),
     )
-    monkeypatch.setattr(run, "read_stored_file", lambda bucket, key, budget: b"%PDF-1.7")
+    monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: b"%PDF-1.7")
     seen: list[dict] = []
     _runner(monkeypatch, _ok({}), seen)
     reads: set[str] = set()
@@ -290,9 +292,9 @@ def _documents(monkeypatch: pytest.MonkeyPatch, named: dict[str, tuple[str, str,
     monkeypatch.setattr(
         run,
         "locate_stored_file",
-        lambda collection, name, headers, document_id=None: ("bucket", f"{collection}/{name}"),
+        lambda collection, name, headers, document_id=None: StoredFile(ORGANISATION, f"{collection}/{name}"),
     )
-    monkeypatch.setattr(run, "read_stored_file", lambda bucket, key, budget: by_key[key])
+    monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: by_key[stored.file_id])
 
 
 class TestInputPaths:
@@ -461,18 +463,6 @@ class TestDeletingAndDeriving:
         item = store.get(draft_namespace(CONVERSATION), f"{DRAFT_ROOT}Flaechen.xlsx")
         assert DERIVED_FROM_KEY not in item.value
 
-    async def test_a_new_file_of_another_type_is_not_a_copy_of_the_input(self, store, monkeypatch) -> None:
-        async def document(name: str, budget: int) -> tuple[str, str, bytes, str | None]:
-            return "proj_p1", "Raumbuch.xlsx", b"PK", "doc-raumbuch"
-
-        monkeypatch.setattr(run, "_document_bytes", document)
-        _runner(monkeypatch, _ok({"/workspace/Bericht.pdf": b"%PDF"}), [])
-
-        await run.execute(RUNNER, 'writeFile("/workspace/Bericht.pdf", b)', documents=["Raumbuch.xlsx"])
-
-        item = store.get(draft_namespace(CONVERSATION), f"{DRAFT_ROOT}Bericht.pdf")
-        assert DERIVED_FROM_KEY not in item.value
-
 
 class TestPresentingFromInsideARun:
     @pytest.fixture
@@ -592,7 +582,7 @@ class TestLargeInputs:
         from agent.common.stored_file import StoredFileUnavailable
         from agent.tools.execute.workspace_files import MAX_FILE_BYTES
 
-        def too_large(bucket: str, key: str, budget: int) -> bytes:
+        def too_large(stored: StoredFile, budget: int) -> bytes:
             raise StoredFileUnavailable("too_large", size=MAX_FILE_BYTES + 1)
 
         _documents(monkeypatch, {"a": ("proj_a", "Bestand.ifc", b"")})
@@ -609,7 +599,7 @@ class TestLargeInputs:
     async def test_a_file_the_remaining_budget_cannot_take_says_so(self, store, monkeypatch) -> None:
         from agent.common.stored_file import StoredFileUnavailable
 
-        def too_large(bucket: str, key: str, budget: int) -> bytes:
+        def too_large(stored: StoredFile, budget: int) -> bytes:
             raise StoredFileUnavailable("too_large", size=budget + 1024 * 1024)
 
         monkeypatch.setattr(run, "MAX_INPUT_BYTES", 2 * 1024 * 1024)
@@ -689,84 +679,31 @@ class TestTheTrace:
         assert scores[("execute-runs-to-file", "run:1")].value == 1.0
         assert traced["scores"][0][1] == "execute"
 
-    async def test_an_error_carries_the_first_stderr_line_and_the_tries_are_counted(
-        self, store, monkeypatch, registry, traced
-    ) -> None:
-        answers = iter(
-            [
-                {**_ok({}), "status": "error", "stderr": "\nTypeError: docx.Tabel is not a constructor\n    at run"},
-                _ok({"/workspace/a.docx": b"PK1"}),
-                _ok({"/workspace/a.docx": b"PK2"}),
-            ]
-        )
-        _runner(monkeypatch, lambda request: httpx.Response(200, json=next(answers)), [])
 
-        for _ in range(3):
-            await run.execute(RUNNER, "export default () => 1")
+async def test_a_document_named_for_a_script_is_read_from_the_file_service(store, monkeypatch) -> None:
+    from agent_testing.bff import fake_bff
+    from agent_testing.file_service import TOKEN
+    from agent_testing.file_service import stand_in_file_service
 
-        assert traced["spans"][0][2]["stderr_first_line"] == "TypeError: docx.Tabel is not a constructor"
-        assert "stderr_first_line" not in traced["spans"][1][2]
-        scores = self._scores(traced)
-        assert scores[("execute-status", "run:1")].value == "error"
-        assert ("execute-runs-to-file", "run:1") not in scores
-        assert scores[("execute-runs-to-file", "run:2")].value == 2.0
-        assert scores[("execute-runs-to-file", "run:3")].value == 1.0
-        assert scores[("execute-files-made", "run:3")].value == 0.0
+    from agent.tools.look.resolve import Resolved
 
-    async def test_an_unreachable_runner_is_unavailable(self, store, monkeypatch, registry, traced) -> None:
-        def refuse(request: httpx.Request) -> httpx.Response:
-            raise httpx.ConnectError("refused", request=request)
+    async def resolve(name: str) -> Resolved:
+        return Resolved(file_name="Raumbuch.xlsx", collection="proj_abc")
 
-        _runner(monkeypatch, refuse, [])
+    service = stand_in_file_service(monkeypatch)
+    monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
+    service.hold(data=b"PK raumbuch", media="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    bff = fake_bff(monkeypatch, {"documentId": "doc-1", "fileId": FILE_ID, "versionId": "ver-1"})
+    monkeypatch.setattr(run, "resolve_document", resolve)
+    monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
+    seen: list[dict] = []
+    _runner(monkeypatch, _ok({}), seen)
 
-        await run.execute(RUNNER, "export default () => 1")
+    await run.execute(RUNNER, "export default () => 1", documents=["Raumbuch.xlsx"])
 
-        scores = self._scores(traced)
-        assert (scores[("execute-status", "run:1")].value, scores[("execute-status", "run:1")].comment) == (
-            "unavailable",
-            "unreachable",
-        )
-        assert ("execute-files-made", "run:1") not in scores
-
-    async def test_no_runner_and_a_refused_document_are_recorded(self, store, monkeypatch, registry, traced) -> None:
-        async def resolve(name: str) -> str:
-            return f"No document called {name}."
-
-        monkeypatch.setattr(run, "resolve_document", resolve)
-
-        await run.execute("", "export default () => 1")
-        await run.execute(RUNNER, "export default () => 1", documents=["Raumbuch.pdf"])
-
-        scores = self._scores(traced)
-        assert (scores[("execute-status", "run:1")].value, scores[("execute-status", "run:1")].comment) == (
-            "unavailable",
-            "no_runner",
-        )
-        assert (scores[("execute-status", "run:2")].value, scores[("execute-status", "run:2")].comment) == (
-            "refused",
-            "unresolved",
-        )
-        assert traced["spans"][1][1]["documents"] is True
-
-    async def test_a_kept_file_is_marked_as_made_by_a_run(self, store, monkeypatch) -> None:
-        _runner(monkeypatch, _ok({"/workspace/flaechen.xlsx": b"PK"}), [])
-
-        await run.execute(RUNNER, "export default () => 1")
-
-        backend = DraftBackend(store=store, conversation_id=CONVERSATION)
-        assert (await backend.ausage(f"{DRAFT_ROOT}flaechen.xlsx")).made_by == "execute"
-
-
-def test_the_file_type_is_the_lowercased_extension() -> None:
-    assert [trace.file_type(p) for p in ("/w/a.DOCX", "/w/README", "/w/.env", "/w/x.tar.gz")] == [
-        "docx",
-        "none",
-        "none",
-        "gz",
+    assert [call.path for call in bff.calls] == ["/api/internal/document-file"]
+    assert [(asked.route, asked.path) for asked in service.asked] == [
+        ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes")
     ]
-
-
-def test_a_filed_run_file_counts_once_per_path() -> None:
-    first, again = trace.filed_scores("/drafts/a.docx"), trace.filed_scores("/drafts/a.docx")
-    assert first[0].name == "execute-files-filed"
-    assert first[0].item == again[0].item != trace.filed_scores("/drafts/b.docx")[0].item
+    assert service.asked[0].headers["x-organization-id"] == ORGANISATION
+    assert [f["path"] for f in seen[0]["files"]] == [f"{run.INPUT_DIR}Raumbuch.xlsx"]

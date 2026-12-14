@@ -2,13 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   classifyPushSupport,
   closeNotifications,
-  deviceOfSubscription,
   forgetThisDevice,
   readCapabilities,
-  urlBase64ToBytes,
   type PushCapabilities,
 } from './browser'
-import { LEGACY_WORKER_MESSAGES } from './legacy-worker-names'
 import type { PushDeviceView } from './types'
 
 const caps = (overrides: Partial<PushCapabilities> = {}): PushCapabilities => ({
@@ -66,20 +63,6 @@ describe('reading the capabilities', () => {
       isIos: false,
       isStandalone: false,
     })
-  })
-})
-
-describe('keys and devices', () => {
-  it('decodes a URL-safe base64 key', () => {
-    expect(Array.from(urlBase64ToBytes('AQID'))).toEqual([1, 2, 3])
-  })
-
-  it('finds this browser among the person’s devices by its endpoint', () => {
-    const device = (endpoint: string) => ({ id: endpoint, endpoint }) as PushDeviceView
-    const devices = [device('https://a'), device('https://b')]
-    expect(deviceOfSubscription(devices, { endpoint: 'https://b' } as PushSubscription)?.id).toBe('https://b')
-    expect(deviceOfSubscription(devices, { endpoint: 'https://c' } as PushSubscription)).toBeNull()
-    expect(deviceOfSubscription(devices, null)).toBeNull()
   })
 })
 
@@ -160,6 +143,5 @@ describe('asking the worker to close notifications', () => {
     })
     await closeNotifications({ itemIds: ['item-1'] })
     expect(postMessage).toHaveBeenCalledWith({ type: 'close-notifications', itemIds: ['item-1'] })
-    expect(postMessage).toHaveBeenCalledWith({ type: LEGACY_WORKER_MESSAGES.closeNotifications, itemIds: ['item-1'] })
   })
 })

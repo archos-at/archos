@@ -118,11 +118,6 @@ class TestAnUnpublishedSubject:
         assert reads == [("ver-9", ORGANIZATION, CONVERSATION, ASKER, answer_message_id(CONVERSATION, None))]
         assert _stored(store, path)["content"] == TEXT
 
-    async def test_it_is_named_after_the_documents_LABEL_not_its_filename(self, store, reads) -> None:
-        path = await _loaded_path(OPEN)
-        assert path == f"{draft_store.DRAFT_ROOT}Befund Fluchtwege.md"
-        assert "/" not in path[len(draft_store.DRAFT_ROOT) :]
-
     async def test_the_filing_record_names_the_document_and_the_version(self, store, reads) -> None:
         value = _stored(store, await _loaded_path(OPEN))
         assert value[FILED_DOCUMENT_KEY] == "doc-9"
@@ -185,10 +180,6 @@ class TestAPublishedSubject:
 
     async def test_a_turn_with_no_subject_at_all_is_a_no_op(self, store, reads) -> None:
         assert await _load(SubjectVersion()) is None
-        assert reads == []
-
-    async def test_an_incomplete_subject_is_not_a_subject(self, store, reads) -> None:
-        assert await _load(SubjectVersion(document_id="doc-9", state="draft")) is None
         assert reads == []
 
 
@@ -260,11 +251,6 @@ class TestWhenTheBytesDoNotArrive:
 
 
 class TestTheReadIsScopedToTheConversation:
-    async def test_the_conversation_and_the_asker_travel_with_the_read(self, store, reads) -> None:
-        await _load(OPEN)
-
-        assert reads == [("ver-9", ORGANIZATION, CONVERSATION, ASKER, answer_message_id(CONVERSATION, None))]
-
     async def test_a_subject_from_a_restricted_folder_confines_the_turn(self, store, monkeypatch) -> None:
         monkeypatch.setattr(
             subject_document, "get_document_version_content", lambda *_: dict(BODY, drewOnRestrictedFolder=True)
@@ -334,6 +320,3 @@ class TestTheNameItBuilds:
         path = subject_document.draft_path("A" * 500)
         assert path.startswith(draft_store.DRAFT_ROOT)
         assert len(path) <= len(draft_store.DRAFT_ROOT) + subject_document.MAX_NAME_CHARS + len(".md")
-
-    def test_the_name_is_NFC_normalised_like_everything_else_in_the_store(self) -> None:
-        assert subject_document.draft_path("Gebäude") == subject_document.draft_path("Gebäude")

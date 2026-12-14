@@ -25,7 +25,6 @@ import {
   type ShelfReader,
 } from './document-reader'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_quarantine_${Date.now()}`
@@ -57,9 +56,9 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
     await inTenant(() =>
       db.execute(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, conversation_id)
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, conversation_id)
         VALUES
-          (${ORG}, ${createdBy}, ${filename}, ${`k/${shelf}/${filename}`}, ${collection}, ${status}, ${shelf},
+          (${ORG}, ${createdBy}, ${filename}, gen_random_uuid(), ${collection}, ${status}, ${shelf},
            ${shelf === 'project' ? projectId : null}::uuid, ${shelf === 'session' ? conversationId : null})
       `)
     )
@@ -203,10 +202,10 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
   })
 
   it("never resolves a held file for the agent's byte lookup", async () => {
-    await expect(repo.findStorageKeysByCollectionAndFilename(COLLECTION, 'project-own.pdf', ORG)).resolves.toEqual([])
-    await expect(repo.findStorageKeysByCollectionAndFilename(COLLECTION, 'project-pending.pdf', ORG)).resolves.toEqual([])
-    await expect(repo.findStorageKeysByCollectionAndFilename(COLLECTION, 'project-ready.pdf', ORG)).resolves.toMatchObject([{
-      storageKey: 'k/project/project-ready.pdf',
+    await expect(repo.findStoredFilesByCollectionAndFilename(COLLECTION, 'project-own.pdf', ORG)).resolves.toEqual([])
+    await expect(repo.findStoredFilesByCollectionAndFilename(COLLECTION, 'project-pending.pdf', ORG)).resolves.toEqual([])
+    await expect(repo.findStoredFilesByCollectionAndFilename(COLLECTION, 'project-ready.pdf', ORG)).resolves.toMatchObject([{
+      fileId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     }])
   })
 
@@ -214,11 +213,10 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
     const versions = await inTenant(() =>
       db.execute<{ id: string; state: string }>(sql`
         INSERT INTO document_versions
-          (organization_id, document_id, project_id, version_number, state, origin, storage_key, created_by)
-        SELECT organization_id, id, project_id, n, state, 'upload', key, created_by
+          (organization_id, document_id, project_id, version_number, state, origin, file_id, created_by)
+        SELECT organization_id, id, project_id, n, state, 'upload', CASE WHEN state = 'published' THEN file_id ELSE gen_random_uuid() END, created_by
         FROM documents,
-          (VALUES (1, 'superseded', 'k/project/old-project-ready.pdf'),
-                  (2, 'published', 'k/project/project-ready.pdf')) AS v(n, state, key)
+          (VALUES (1, 'superseded'), (2, 'published')) AS v(n, state)
         WHERE organization_id = ${ORG} AND filename = 'project-ready.pdf'
         RETURNING id, state
       `)
@@ -230,12 +228,12 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
         WHERE organization_id = ${ORG} AND filename = 'project-ready.pdf'
       `)
     )
-    await expect(repo.findStorageKeysByCollectionAndFilename(COLLECTION, 'project-ready.pdf', ORG)).resolves.toMatchObject([{
-      storageKey: 'k/project/project-ready.pdf',
+    await expect(repo.findStoredFilesByCollectionAndFilename(COLLECTION, 'project-ready.pdf', ORG)).resolves.toMatchObject([{
+      fileId: expect.stringMatching(/^[0-9a-f-]{36}$/),
       versionId: String(published?.id),
     }])
     await expect(
-      repo.findStorageKeysByCollectionAndFilename(`archiv_${ORG}`, 'office_shelf-ready.pdf', ORG)
+      repo.findStoredFilesByCollectionAndFilename(`archiv_${ORG}`, 'office_shelf-ready.pdf', ORG)
     ).resolves.toMatchObject([{ versionId: null }])
   })
 

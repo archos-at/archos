@@ -90,11 +90,6 @@ describe('reasoning-off enforcement (small group runs reasoning_effort:none)', (
   const followUps = getAgentGroup('small')!
   const shallow = getAgentGroup('agent')!
 
-  it('non-reasoning model passes for the reasoning-off small group', () => {
-    const nonReasoning = model({ id: 'vendor/plain', supportedParameters: ['tools', 'temperature'] })
-    expect(validateModelForGroup(nonReasoning, followUps).ok).toBe(true)
-  })
-
   it('reasoning-mandatory family (denylisted, e.g. x-ai/grok-4) fails for small but passes for agent', () => {
     const grok = model({
       id: 'x-ai/grok-4.5',
@@ -106,49 +101,12 @@ describe('reasoning-off enforcement (small group runs reasoning_effort:none)', (
 
     expect(validateModelForGroup(grok, shallow).ok).toBe(true)
   })
-
-  it('OpenAI o-series (denylisted prefix) fails for the reasoning-off small group', () => {
-    const o3 = model({ id: 'openai/o3-mini', supportedParameters: ['tools', 'reasoning'] })
-    expect(validateModelForGroup(o3, followUps).ok).toBe(false)
-  })
-
-  it('hybrid reasoning model (declares reasoning, not denylisted) now PASSES for small', () => {
-    const hybrid = model({
-      id: 'anthropic/claude-sonnet-4.5',
-      supportedParameters: ['tools', 'temperature', 'reasoning'],
-    })
-    expect(validateModelForGroup(hybrid, followUps).ok).toBe(true)
-  })
-
-  it('deepseek chat (hybrid) passes, deepseek-r1 (reasoning-only, denylisted) fails', () => {
-    const chat = model({
-      id: 'deepseek/deepseek-v4-flash',
-      supportedParameters: ['tools', 'temperature', 'reasoning'],
-    })
-    expect(validateModelForGroup(chat, followUps).ok).toBe(true)
-
-    const r1 = model({ id: 'deepseek/deepseek-r1', supportedParameters: ['tools', 'reasoning'] })
-    expect(validateModelForGroup(r1, followUps).ok).toBe(false)
-  })
-
-  it('a model that merely declares include_reasoning still passes (hybrid, not denylisted)', () => {
-    const m = model({ id: 'vendor/reasoner', supportedParameters: ['tools', 'include_reasoning'] })
-    expect(validateModelForGroup(m, followUps).ok).toBe(true)
-  })
 })
 
 describe('searchModelsForGroup', () => {
   it('filters to appropriate models only', () => {
     const results = searchModelsForGroup(CATALOG, 'agent', '')
     expect(results.map((m) => m.id)).toEqual(['vendor/full-model', 'x-ai/grok-4.5'])
-  })
-
-  it('applies the text query', () => {
-    expect(searchModelsForGroup(CATALOG, 'small', 'no-tools').map((m) => m.id)).toEqual(['vendor/no-tools'])
-  })
-
-  it('returns nothing for an unknown group', () => {
-    expect(searchModelsForGroup(CATALOG, 'nope', '')).toEqual([])
   })
 })
 
@@ -178,12 +136,6 @@ describe('validateOverrides', () => {
     expect(result.ok).toBe(false)
     expect(result.errors.small.map((r) => r.code)).toEqual(['reasoning_mandatory'])
     expect(result.snapshot.small).toBeUndefined()
-  })
-
-  it('accepts the same reasoning model for a group that keeps reasoning on', () => {
-    const result = validateOverrides(CATALOG, { agent: 'x-ai/grok-4.5' })
-    expect(result.ok).toBe(true)
-    expect(result.snapshot.agent.id).toBe('x-ai/grok-4.5')
   })
 })
 

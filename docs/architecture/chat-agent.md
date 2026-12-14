@@ -184,6 +184,33 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   turn binds the same set (`test_deep_harness_resume.py`). The full results live in a turn
   ContextVar only, so a turn resumed in another process settles from the (possibly evicted)
   messages in the checkpoint.
+- **A place a question carries is shown before the first call.** With a `focus_region` and
+  `look` bound, `prepare_turn` runs the place's look after the static prompt's stamp, in the
+  turn's own context so the trace keeps what the stamp records, and
+  appends it after the question as a `look` call already answered (`tools/look/place_look.py`,
+  `register.run_place_look`): the place outlined with its dimmed surroundings, its printed
+  text and a locator of the whole page. The model answers in its first call instead of spending
+  one on looking, and the look's step streams at once. The pair is stored like any tool round,
+  so the next turn's prefix keeps it byte for byte.
+- **The answer carries its places; it does not point them out in a round.** With a document
+  open, the turn note asks the answer to name each spot as `:place[A]{page=… x=… y=… w=… h=…}`
+  (a point without `w` and `h`) where its sentence names it (`core/prompt.answer_places_line`).
+  Settle keeps each letter's first place as a lettered `answer` item on that document's look
+  card (`tools/look/cards.place_answer_places`), so the letters stay with the message; the
+  dialect leaves a letter with no place as plain text (`answer_dialect`, repair
+  `place_unread`). A place lands on this turn's look of its page, else on the newest look of
+  that page an earlier answer of the conversation kept, else on this turn's look of another
+  page of its document, and takes the Fassung of the look it lands on: settle stamps each
+  answer's looks, one per page with its Fassung, on the answer message
+  (`response_metadata["answer_looks"]`, never sent to the model), so a follow-up that does
+  not look again still letters the plan. A place without `doc=` is on the open document,
+  matched by its id (the turn's `focus_document_id`) before its file name, so another document
+  with the same file name never takes its place, else on the one document this turn looked at, and only with no document open on the one
+  whose page an earlier turn looked at. Any other place lands nowhere, and the client shows
+  its letter as plain text. A spot shown to the person who asked is named in the answer as
+  `:place`; `canvas__highlight` and `canvas__point` are for the others in the document, and an
+  answer that wrote no `:place` keeps the spots it highlighted as lettered places
+  (`shownSpotLetters`), so „im Plan markiert“ is never empty.
 - **A question ends the turn.** `ask_user` calls `interrupt()`; the
   harness starts every turn with `resume.turn_input` (a reply resumes the open interrupt, a
   typed message closes it as `NOT_ANSWERED` and follows it) and ends a turn on an open

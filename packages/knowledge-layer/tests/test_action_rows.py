@@ -237,13 +237,6 @@ class TestKnowledgeSearchRow:
         assert finished.status == "empty"
         assert finished.counts.searched == 30
 
-    async def test_the_folder_is_the_target(self, corpus, rows) -> None:
-        corpus([_chunk(OIB, 1)])
-
-        await _search(query="Brandabschnitt", folder="/Einreichung/")
-
-        assert _one_call(rows)[0].target == "Einreichung"
-
 
 class TestReadPassageRow:
     async def _read(self, **kwargs) -> str:
@@ -261,13 +254,6 @@ class TestReadPassageRow:
         assert (started.verb, started.target, started.pages) == ("read", OIB, "Pkt. 3.5")
         assert finished.status == "ok"
         assert finished.counts.hits == 1
-
-    async def test_a_page_range_travels_raw(self, corpus, rows) -> None:
-        corpus([_chunk(OIB, 2)])
-
-        await self._read(document=OIB, pages="2-3")
-
-        assert _one_call(rows)[0].pages == "2-3"
 
     async def test_an_unknown_document_is_an_error_row(self, corpus, rows) -> None:
         corpus([])

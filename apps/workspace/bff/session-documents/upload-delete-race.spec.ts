@@ -2,9 +2,7 @@
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PutObjectCommand } from '@aws-sdk/client-s3'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/compliance/repository', () => ({
   isCoveredByActiveHold: vi.fn().mockResolvedValue(false),
 }))
@@ -96,22 +94,12 @@ vi.mock('@/lib/conversations/engagement', () => ({
 }))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 
-const s3Send = vi.fn()
-vi.mock('@/lib/s3', async () => {
-  const actual = await vi.importActual<typeof import('@/lib/s3')>('@/lib/s3')
-  return {
-    ...actual,
-    s3Client: { send: (...args: unknown[]) => s3Send(...args) },
-    bucketAdminS3Client: { send: vi.fn() },
-  }
-})
-
-vi.mock('@/lib/storage/bucket', () => ({
-  ensureTenantBucketChecked: vi.fn().mockResolvedValue('grid-org-org1-abc'),
-  resolveDocumentBucket: (bucket: string | null) => bucket ?? 'grid-documents',
+const files = vi.hoisted(() => ({ forgetHome: vi.fn() }))
+vi.mock('@/lib/files/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/files/client')>()),
+  files,
 }))
 
-vi.mock('@/lib/bim/service', () => ({ deleteBimDerivedObjects: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/organizations/service', () => ({
   getOrgSettings: vi.fn(async () => ({ displayName: null, defaultLocale: 'de', settings: {} })),
@@ -119,9 +107,6 @@ vi.mock('@/lib/organizations/service', () => ({
 }))
 vi.mock('@/lib/documents/upload-type', () => ({ assertUploadTypeAllowed: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/storage/upload-limit', () => ({ assertFileSizeAllowed: vi.fn().mockResolvedValue(undefined) }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn().mockResolvedValue({ jobId: null, status: 'uploaded' }),
-}))
 vi.mock('@/lib/documents/reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
 
 const quotaGate = { release: () => {} }
@@ -159,11 +144,9 @@ vi.mock('./repository', () => ({
   SESSION_DOCUMENT_LIST_LIMIT: 100,
 }))
 
-import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { deleteConversation } from '@/lib/conversations/service'
-import { deleteConversationInOrg, markConversationDeleting } from '@/lib/conversations/repository'
-import { uploadSessionDocument } from './service'
+import { deleteConversationInOrg } from '@/lib/conversations/repository'
 
 const session = {
   userId: USER_ID,
@@ -174,16 +157,6 @@ const session = {
   permissions: [],
 } as unknown as AuthorizedSession
 
-function file(): File {
-  return new File([new Uint8Array([1, 2, 3])], 'brandschutz.pdf', { type: 'application/pdf' })
-}
-
-async function until(predicate: () => boolean): Promise<void> {
-  for (let i = 0; i < 200 && !predicate(); i += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-  if (!predicate()) throw new Error('condition never became true')
-}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -199,70 +172,11 @@ beforeEach(() => {
     engagement: null,
   }
   quotaGate.release = () => {}
-  s3Send.mockResolvedValue({})
+  files.forgetHome.mockResolvedValue(undefined)
   admitOrDiscard.mockResolvedValue(undefined)
   listSessionDocumentsForCleanup.mockResolvedValue([])
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200 }))
   vi.stubGlobal('crypto', { ...globalThis.crypto, randomUUID: () => 'doc-1' })
-})
-
-describe('an upload that races a conversation delete', () => {
-  it('is refused after the discard finished, before any byte is written', async () => {
-    const upload = uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
-    const settled = upload.catch((error: unknown) => error)
-    await until(() => assertWithinStorageQuota.mock.calls.length > 0)
-    expect(s3Send).not.toHaveBeenCalled()
-
-    await deleteConversation(session, CONVERSATION_ID)
-    expect(markConversationDeleting).toHaveBeenCalled()
-    expect(deleteConversationInOrg).toHaveBeenCalled()
-
-    quotaGate.release()
-    const outcome = await settled
-
-    expect(outcome).toBeInstanceOf(NotFoundError)
-    const puts = s3Send.mock.calls.filter((call) => call[0] instanceof PutObjectCommand)
-    expect(puts).toHaveLength(0)
-    expect(admitOrDiscard).not.toHaveBeenCalled()
-  })
-
-  it('is refused while the purge is still walking the attachments', async () => {
-    let releasePurge = (): void => {}
-    listSessionDocumentsForCleanup.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          releasePurge = () => resolve([])
-        }),
-    )
-
-    const upload = uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
-    const uploadSettled = upload.catch((error: unknown) => error)
-    await until(() => assertWithinStorageQuota.mock.calls.length > 0)
-
-    const discard = deleteConversation(session, CONVERSATION_ID)
-    await until(() => listSessionDocumentsForCleanup.mock.calls.length > 0)
-    expect(conversation?.deletedAt).toBeInstanceOf(Date)
-    expect(deleteConversationInOrg).not.toHaveBeenCalled()
-
-    quotaGate.release()
-    expect(await uploadSettled).toBeInstanceOf(ConflictError)
-    expect(s3Send.mock.calls.filter((call) => call[0] instanceof PutObjectCommand)).toHaveLength(0)
-
-    releasePurge()
-    await discard
-  })
-
-  it('still accepts an upload into a conversation nobody is deleting', async () => {
-    const upload = uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
-    await until(() => assertWithinStorageQuota.mock.calls.length > 0)
-    quotaGate.release()
-
-    const result = await upload
-
-    expect(result.filename).toBe('brandschutz.pdf')
-    expect(s3Send.mock.calls.filter((call) => call[0] instanceof PutObjectCommand)).toHaveLength(1)
-    expect(admitOrDiscard).toHaveBeenCalled()
-  })
 })
 
 describe('a discard whose cleanup fails', () => {
@@ -275,11 +189,10 @@ describe('a discard whose cleanup fails', () => {
         scope: 'session',
         filename: 'brandschutz.pdf',
         collectionName: CONVERSATION_ID,
-        storageKey: `org/${ORG_ID}/session/${CONVERSATION_ID}/doc/doc-1/brandschutz.pdf`,
-        storageBucket: 'grid-org-org1-abc',
+        fileId: 'file-1',
       },
     ])
-    s3Send.mockRejectedValue(new Error('SeaweedFS 500'))
+    files.forgetHome.mockRejectedValue(new Error('the file service answered 500'))
 
     await expect(deleteConversation(session, CONVERSATION_ID)).rejects.toThrow(/attachments failed/)
 
@@ -288,11 +201,12 @@ describe('a discard whose cleanup fails', () => {
     expect(conversation?.deletedAt).toBeInstanceOf(Date)
   })
 
-  it('lets the creator run the delete again once the store recovers', async () => {
+  it('lets the creator run the delete again once the file service recovers', async () => {
     conversation = { ...conversation!, deletedAt: new Date('2026-08-13T09:00:00Z') }
     listSessionDocumentsForCleanup.mockResolvedValue([])
 
     await expect(deleteConversation(session, CONVERSATION_ID)).resolves.toBeUndefined()
+    expect(files.forgetHome).toHaveBeenCalledWith(ORG_ID, `chat.${CONVERSATION_ID}`)
     expect(deleteConversationInOrg).toHaveBeenCalled()
   })
 

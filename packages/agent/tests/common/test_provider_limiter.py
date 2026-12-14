@@ -105,17 +105,6 @@ def test_inside_a_class_the_longest_waiter_goes_first(store, clock):
     assert poll("first", pl.INTERACTIVE)
 
 
-def test_a_later_chat_caller_goes_before_an_earlier_bulk_waiter(store, clock):
-    assert poll("holder", pl.BULK)
-    assert not poll("bulk", pl.BULK)
-    clock.advance(5)
-    assert not poll("chat", pl.CHAT)
-    pl.cache.eval_script(pl.lease_slots.RELEASE_LUA, [pl._keys(pl.POOL)["leases"]], ["holder"])
-    clock.advance(0.01)
-    assert not poll("bulk", pl.BULK)
-    assert poll("chat", pl.CHAT)
-
-
 def test_a_caller_does_not_pass_a_waiting_higher_class_even_into_a_free_slot(store, clock, monkeypatch):
     monkeypatch.setenv(pl._CEILING_ENV, "2")
     monkeypatch.setenv(pl._FLOOR_ENV, "2")
@@ -442,10 +431,6 @@ def test_other_errors_give_the_slot_back_without_touching_the_limit(store):
     assert leases(store) == {}
     keys = pl._keys(pl.POOL, "m")
     assert store.exists(keys["state"], keys["model_state"]) == 0
-
-
-def test_the_default_class_is_interactive():
-    assert pl.current_class() == pl.INTERACTIVE
 
 
 def test_a_class_scopes_a_block_and_the_tasks_it_starts():

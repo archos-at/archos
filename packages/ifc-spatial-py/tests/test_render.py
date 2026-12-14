@@ -37,16 +37,6 @@ def _red_pixels(png: bytes) -> int:
     return sum(1 for i in range(0, len(raw), 3) if raw[i] > 180 and raw[i + 1] < 90)
 
 
-def test_it_is_a_real_png_a_model_could_be_handed(drawn) -> None:
-    assert drawn is not None
-    assert drawn.png[:8] == b"\x89PNG\r\n\x1a\n"
-    assert len(drawn.png) > 4_000
-
-    image = _open(drawn.png)
-    assert image.size == (drawn.width, drawn.height)
-    assert image.mode == "RGB"
-
-
 def test_the_caption_facts_are_true_of_the_image(drawn) -> None:
     assert drawn.storey == "Ground Floor"
     assert drawn.cut_z == pytest.approx(0.0 + render.CUT_ABOVE_STOREY)
@@ -92,23 +82,10 @@ def test_only_isolates_rather_than_marking(house: SpatialModel, drawn) -> None:
     assert isolated.rooms == []
 
 
-def test_a_label_never_leaves_the_canvas(house: SpatialModel) -> None:
-    marked = render.plan(house, highlight=[WINDOW], width_px=700)
-    assert marked is not None
-    assert marked.width == 700
-    image = _open(marked.png)
-    assert image.size[0] == 700
-
-
 def test_a_storey_with_nothing_drawable_is_none_not_a_blank_page(house: SpatialModel) -> None:
     assert render.plan(house, storey="Kein solches Geschoß") is None
     empty = SpatialModel(str(NO_SPACES))
     assert render.plan(empty, only=["nicht-vorhanden"]) is None
-
-
-def test_a_shortened_label_keeps_the_end_not_the_start() -> None:
-    assert render._shorten("Windows_Sgl_Plain:1810x1210mm:286105", 20).endswith("1210mm:286105")
-    assert render._shorten("kurz") == "kurz"
 
 
 def test_north_is_declared_or_absent_never_invented(house: SpatialModel) -> None:

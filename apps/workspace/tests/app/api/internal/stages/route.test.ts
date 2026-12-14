@@ -30,7 +30,7 @@ const REAL_TOKEN = 'a-real-secret-token'
 
 function makeRequest(query: string, token?: string): Request {
   return new Request(`https://example.test/api/internal/stages${query}`, {
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 }
 
@@ -60,43 +60,6 @@ describe('GET /api/internal/stages', () => {
     vi.mocked(findProjectTenancy).mockResolvedValue({ organizationId: 'org_other', deletedAt: null, status: 'closed' })
     const foreign = await GET(makeRequest(`?organizationId=org_123&projectId=${PROJECT}`, REAL_TOKEN))
     await expect(foreign.json()).resolves.toMatchObject({ features: { tasks: true } })
-  })
-
-  it('serves the enabled stage ids for the organization', async () => {
-    const res = await GET(makeRequest('?organizationId=org_123', REAL_TOKEN))
-    expect(res.status).toBe(200)
-    await expect(res.json()).resolves.toEqual({
-      enabled: ['memory_reflection'],
-      features: { deepResearch: false, tasks: true, folderCards: false, licensedSeam: false, timeEditions: true },
-    })
-    expect(mockEnabled).toHaveBeenCalledWith('org_123')
-  })
-
-  it('serves each capability the answering agent may not offer', async () => {
-    mockTasks.mockResolvedValue(false)
-
-    const res = await GET(makeRequest('?organizationId=org_123', REAL_TOKEN))
-
-    await expect(res.json()).resolves.toMatchObject({
-      features: { tasks: false },
-    })
-    expect(mockTasks).toHaveBeenCalledWith('org_123')
-  })
-
-  it('withdraws tasks on their own', async () => {
-    mockTasks.mockResolvedValue(false)
-
-    const res = await GET(makeRequest('?organizationId=org_123', REAL_TOKEN))
-
-    await expect(res.json()).resolves.toMatchObject({
-      features: { tasks: false },
-    })
-  })
-
-  it('serves the org-less decision too, so a dev deployment is not stuck on the socket value', async () => {
-    const res = await GET(makeRequest('', REAL_TOKEN))
-    expect(res.status).toBe(200)
-    expect(mockEnabled).toHaveBeenCalledWith(undefined)
   })
 
   it('refuses without the internal token', async () => {

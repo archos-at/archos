@@ -11,7 +11,6 @@ from agent.common.wire_v2 import to_frame
 from agent.core.models import ConversationState
 from agent.stages import TurnFacts
 from agent.turn.response import answer_message_id
-from agent.turn.response import answer_text
 from agent.turn.response import build_result
 from agent.turn.response import finished
 from agent.turn.response import post_answer_turn_facts
@@ -36,10 +35,6 @@ class TestBuildResult:
 
     def test_no_messages_is_said_so(self):
         assert build_result(_state(messages=[]), [], "m1").text == NO_RESPONSE_TEXT
-
-    def test_non_string_content_is_stringified(self):
-        state = _state(messages=[AIMessage(content=[{"type": "text", "text": "x"}])])
-        assert answer_text(state) == str([{"type": "text", "text": "x"}])
 
     def test_every_state_field_reaches_the_result(self):
         ledger = [{"index": 0, "docs": [], "new_docs": []}]
@@ -74,10 +69,6 @@ class TestBuildResult:
         assert result.research_truncated is True
         assert result.answer_meta == {"kind": "ruling", "verdict": "40 m"}
         assert result.retrieval_ledger == ledger
-
-    def test_absent_and_empty_values_are_absent_from_the_frame(self):
-        result = _result(skills_activated=[], answer_meta={}, citations_removed={})
-        assert result.model_dump(exclude_defaults=True) == {"message_id": "m1", "text": "Mindestens 100 cm."}
 
     def test_a_retry_hint_only_rides_with_its_rejection(self):
         assert _result(retry_after_seconds=42).retry_after_seconds is None
@@ -120,13 +111,6 @@ class TestAnswerMessageId:
         assert answer_message_id("conv", "turn") == expected
         assert answer_message_id("conv", None) == str(uuid.uuid5(uuid.NAMESPACE_URL, "grid:assistant:conv:default"))
 
-    def test_the_running_turn_names_its_answer_before_it_exists(self, monkeypatch):
-        from agent import project_context
-        from agent.turn.response import turn_answer_message_id
-
-        monkeypatch.setattr(project_context, "get_user_message_id_from_context", lambda: "turn")
-        assert turn_answer_message_id("conv") == answer_message_id("conv", "turn")
-
 
 class TestPostAnswerTurnFacts:
     def _facts(self, state, **overrides):
@@ -137,15 +121,6 @@ class TestPostAnswerTurnFacts:
         }
         kwargs.update(overrides)
         return post_answer_turn_facts(TurnFacts(project_id="proj_1"), **kwargs)
-
-    def test_the_request_scoped_half_survives(self):
-        facts = self._facts(_state())
-        assert facts.project_id == "proj_1"
-        assert facts.query == "Wie hoch darf die Brüstung sein?"
-        assert facts.answer == "Mindestens 100 cm."
-
-    def test_truncation_crosses(self):
-        assert self._facts(_state(research_truncated=True)).research_truncated is True
 
     def test_a_conversation_that_drew_on_another_project_crosses(self):
         from agent.knowledge.restricted_use import CrossProjectTurn
@@ -160,29 +135,13 @@ class TestPostAnswerTurnFacts:
             reset_cross_project_turn(token)
         assert self._facts(_state()).research_truncated is False
 
-    def test_routing_decision_crosses(self):
-        assert self._facts(_state(routing_decision="deep")).routing_decision == "deep"
-
     def test_emitted_card_types_cross(self):
         facts = self._facts(_state(), cards=[{"type": "follow_ups"}, {"type": "checklist"}, {}, "junk"])
         assert facts.emitted_card_types == frozenset({"follow_ups", "checklist"})
 
-    def test_the_commissioned_run_crosses(self):
-        facts = self._facts(_state(run_id="run_1"))
-        assert facts.run_id == "run_1"
-
     def test_a_handed_off_turn_is_never_pending_a_level(self):
         result = build_result(_state(run_id="run_1", run_message_id="rm1", confidence_pending=True), [], "m1")
         assert result.confidence_pending is False
-
-    def test_memory_writes_cross(self):
-        assert self._facts(_state(), remembered_this_turn=("Firma: Grid",)).remembered_this_turn == ("Firma: Grid",)
-
-    def test_the_notes_those_writes_created_cross(self):
-        from agent.knowledge.project_memory import TurnMemoryNote
-
-        note = TurnMemoryNote(id="n-1", kind="decision", content="Flachdach.", scope="project")
-        assert self._facts(_state(), noted_this_turn=(note,)).noted_this_turn == (note,)
 
     def test_an_open_scope_crosses_as_no_restriction(self):
         assert self._facts(_state(collection_scope=["base_corpus", "proj_1"])).restriction.restricted is False

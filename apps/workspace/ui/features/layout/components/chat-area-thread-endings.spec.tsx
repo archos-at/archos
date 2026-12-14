@@ -219,17 +219,6 @@ describe('ChatArea — opening a thread, its endings and its dock', () => {
     expect(screen.queryByTestId('user-message')).not.toBeInTheDocument()
   })
 
-  test('messages that arrive after the skeleton are placed, not entered', () => {
-    use(thread([], { pendingMessagesFor: 'c1' }))
-    const { rerender } = render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-
-    use(thread([question(), answer('Antwort')]))
-    rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-
-    expect(document.getElementById('message-user-1')?.style.opacity).not.toBe('0')
-    expect(document.getElementById('message-answer-1')?.style.opacity).not.toBe('0')
-  })
-
   test('a turn handed to a run keeps its answer row: the run message takes the same node', () => {
     use(thread([question(), answer('Ich lege einen Auftrag an.')]))
     const { rerender } = render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)

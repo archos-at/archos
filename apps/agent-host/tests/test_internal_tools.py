@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from pydantic import Field
 
 from agent.common.backend_tools import BACKEND_READ_TOOLS
+from agent.common.backend_tools import writes_refused
 from agent.common.turn_file_kinds import turn_states
 from agent.project_context import RequestContext
 from agent.project_context import get_organization_id_from_context
@@ -67,8 +68,8 @@ class _FakeBuilder:
 def _envelope(payload: dict[str, Any], secret: str = TOKEN) -> dict[str, str]:
     raw = json.dumps(payload)
     return {
-        "x-grid-request-context": base64.urlsafe_b64encode(raw.encode()).rstrip(b"=").decode(),
-        "x-grid-request-context-sig": hmac.new(secret.encode(), raw.encode(), hashlib.sha256).hexdigest(),
+        "x-request-context": base64.urlsafe_b64encode(raw.encode()).rstrip(b"=").decode(),
+        "x-request-context-sig": hmac.new(secret.encode(), raw.encode(), hashlib.sha256).hexdigest(),
     }
 
 
@@ -107,7 +108,7 @@ def _post(client: TestClient, name: str, body: dict[str, Any], headers: dict[str
 
 
 def _headers(**payload: Any) -> dict[str, str]:
-    return {"x-grid-internal-token": TOKEN, **_envelope(_payload(**payload))}
+    return {"x-internal-token": TOKEN, **_envelope(_payload(**payload))}
 
 
 def test_it_runs_the_tool_for_the_person_the_envelope_names(client: TestClient, fake_function: _FakeFunction):
@@ -152,7 +153,7 @@ def test_it_answers_content_blocks_as_blocks(client: TestClient, fake_function: 
 
 
 def test_it_refuses_a_call_without_the_envelope(client: TestClient, fake_function: _FakeFunction):
-    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}}, {"x-grid-internal-token": TOKEN})
+    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}}, {"x-internal-token": TOKEN})
 
     assert response.status_code == 403
     assert response.json()["detail"]["error"] == "context_envelope_required"
@@ -161,17 +162,17 @@ def test_it_refuses_a_call_without_the_envelope(client: TestClient, fake_functio
 
 def test_it_refuses_individual_headers_in_place_of_the_envelope(client: TestClient, fake_function: _FakeFunction):
     headers = {
-        "x-grid-internal-token": TOKEN,
-        "x-grid-user-id": "user_1",
-        "x-grid-organization-id": "org_1",
-        "x-grid-project-id": "proj_1",
+        "x-internal-token": TOKEN,
+        "x-user-id": "user_1",
+        "x-organization-id": "org_1",
+        "x-project-id": "proj_1",
     }
     assert _post(client, "knowledge_search", {"arguments": {"query": "x"}}, headers).status_code == 403
     assert fake_function.calls == []
 
 
 def test_it_refuses_an_envelope_signed_with_another_secret(client: TestClient, fake_function: _FakeFunction):
-    headers = {"x-grid-internal-token": TOKEN, **_envelope(_payload(), secret="somebody-else")}
+    headers = {"x-internal-token": TOKEN, **_envelope(_payload(), secret="somebody-else")}
 
     assert _post(client, "knowledge_search", {"arguments": {"query": "x"}}, headers).status_code == 403
     assert fake_function.calls == []
@@ -191,7 +192,7 @@ def test_it_refuses_an_envelope_that_names_nobody_or_is_stale(
     client: TestClient, fake_function: _FakeFunction, payload: dict[str, Any]
 ):
     body = {key: value for key, value in _payload(**payload).items() if value is not None}
-    headers = {"x-grid-internal-token": TOKEN, **_envelope(body)}
+    headers = {"x-internal-token": TOKEN, **_envelope(body)}
 
     assert _post(client, "knowledge_search", {"arguments": {"query": "x"}}, headers).status_code == 403
     assert fake_function.calls == []
@@ -203,7 +204,7 @@ def test_it_refuses_a_caller_without_the_internal_token(client: TestClient, fake
     assert _post(client, "knowledge_search", {"arguments": {"query": "x"}}, envelope).status_code == 403
     assert (
         _post(
-            client, "knowledge_search", {"arguments": {"query": "x"}}, {**envelope, "x-grid-internal-token": "no"}
+            client, "knowledge_search", {"arguments": {"query": "x"}}, {**envelope, "x-internal-token": "no"}
         ).status_code
         == 403
     )
@@ -217,32 +218,17 @@ def test_it_refuses_a_tool_that_is_not_on_the_allowlist(client: TestClient):
         assert response.json()["detail"]["error"] == "unknown_tool"
 
 
-def test_an_allowlisted_tool_the_config_does_not_bind_is_not_found(client: TestClient):
-    response = _post(client, "law_lookup", {"arguments": {"question": "x"}}, _headers())
-
-    assert response.status_code == 404
-    assert response.json()["detail"]["error"] == "tool_not_configured"
-
-
-def test_it_rejects_arguments_the_tool_does_not_take(client: TestClient, fake_function: _FakeFunction):
-    response = _post(client, "knowledge_search", {"arguments": {"top_k": "many"}}, _headers())
-
-    assert response.status_code == 422
-    assert response.json()["detail"]["error"] == "invalid_arguments"
-    assert fake_function.calls == []
-
-
 def test_the_turn_context_does_not_outlive_the_call(client: TestClient):
     from nat.plugin_api import Context
 
     _post(client, "knowledge_search", {"arguments": {"query": "x"}}, _headers())
 
     assert get_project_id_from_context() is None
-    assert Context.get().metadata.headers is None or "x-grid-project-id" not in Context.get().metadata.headers
+    assert Context.get().metadata.headers is None or "x-project-id" not in Context.get().metadata.headers
 
 
 def test_a_header_set_beside_the_envelope_never_reaches_the_tool(client: TestClient, fake_function: _FakeFunction):
-    headers = {**_headers(), "x-grid-project-id": "proj_other", "x-grid-user-id": "user_other"}
+    headers = {**_headers(), "x-project-id": "proj_other", "x-user-id": "user_other"}
 
     _post(client, "knowledge_search", {"arguments": {"query": "x"}}, headers)
 
@@ -309,3 +295,21 @@ def test_it_states_the_file_kinds_the_bff_states_for_the_call(client: TestClient
 
     assert fake_function.states_pdf == [True, False]
     assert turn_states("pdf") is False
+
+
+def test_a_tool_run_through_the_door_may_not_write(
+    client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
+):
+    refused: list[bool] = []
+
+    async def read(value: _SearchInput) -> Any:
+        refused.append(writes_refused())
+        return "gelesen"
+
+    monkeypatch.setattr(fake_function, "ainvoke", read)
+
+    response = _post(client, "knowledge_search", {"arguments": {"query": "Türen"}}, _headers())
+
+    assert response.status_code == 200
+    assert refused == [True]
+    assert writes_refused() is False

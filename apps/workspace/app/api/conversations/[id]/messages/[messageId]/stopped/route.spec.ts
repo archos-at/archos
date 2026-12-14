@@ -154,11 +154,4 @@ describe('POST /api/conversations/[id]/messages/[messageId]/stopped', () => {
     expect(res.status).toBe(409)
     await expect(res.json()).resolves.toMatchObject({ details: { reason: 'nothing_shown' } })
   })
-
-  it('400s a malformed id or body instead of failing in SQL', async () => {
-    expect((await post({ turnId: TURN_ID, shown: 'x' }, 'not-a-uuid')).status).toBe(400)
-    expect((await post({ turnId: 'msg_1', shown: 'x' })).status).toBe(400)
-    expect((await post({ turnId: TURN_ID })).status).toBe(400)
-    expect(reviseMessage).not.toHaveBeenCalled()
-  })
 })

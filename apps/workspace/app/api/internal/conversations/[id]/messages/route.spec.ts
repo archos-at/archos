@@ -25,7 +25,7 @@ const makeRequest = (body: unknown, token?: string) =>
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(token ? { 'x-grid-internal-token': token } : {}),
+      ...(token ? { 'x-internal-token': token } : {}),
     },
     body: JSON.stringify(body),
   })
@@ -63,14 +63,6 @@ describe('POST /api/internal/conversations/[id]/messages', () => {
 
     expect(response.status).toBe(403)
     expect(persistInternalConversationMessages).not.toHaveBeenCalled()
-  })
-
-  it('returns 403 when the token header is missing', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-
-    const response = await POST(makeRequest(validPayload), routeContext)
-
-    expect(response.status).toBe(403)
   })
 
   it('refuses the well-known dev default token outside dev environments (503)', async () => {

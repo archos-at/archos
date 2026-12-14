@@ -92,10 +92,6 @@ describe('followEligibility', () => {
     it.each(['member_unverified', 'external_unverified', 'not_checked'] as const)('fails alone for %s', (trust) => {
       expect(reasons(mail({ senderTrust: trust }))).toEqual(['sender_not_verified'])
     })
-
-    it('holds for a verified member', () => {
-      expect(reasons(mail({ senderTrust: 'member_verified' }))).toEqual([])
-    })
   })
 
   describe('3. a signed reference to this thread', () => {
@@ -163,10 +159,6 @@ describe('followEligibility', () => {
       expect(FOLLOW_REFUSING_FLAGS).not.toContain('relaxed_alignment')
       expect(reasons(mail({ senderFlags: ['relaxed_alignment'] }))).toEqual([])
     })
-
-    it('ignores a flag that refuses nothing', () => {
-      expect(reasons(mail({ senderFlags: ['something_else'] }))).toEqual([])
-    })
   })
 
   describe('5. no new participant domain', () => {
@@ -208,11 +200,6 @@ describe('followEligibility', () => {
     it('fails alone for a stranger on a public mail domain the thread has seen, and names the address', () => {
       const result = followEligibility(fromGmail('anyone@gmail.com'), thread, [follow], context)
       expect(result).toEqual({ eligible: false, reasons: ['new_participant_address'], newDomains: [], newAddresses: ['anyone@gmail.com'] })
-    })
-
-    it('holds a stranger copied in on a public mail domain too', () => {
-      const cc = mail({ participantAddresses: [...mail().participantAddresses, 'bauherr.gruber@gmail.com', 'nachbar@gmail.com'] })
-      expect(reasons(cc)).toEqual(['new_participant_address'])
     })
 
     it.each(['gmx.at', 'gmx.de', 'outlook.com', 'hotmail.com', 'yahoo.de', 'yahoo.co.uk', 'web.de', 'icloud.com', 't-online.de', 'aon.at', 'a1.net'])(

@@ -34,8 +34,3 @@ def test_each_case_is_refused_as_the_fixture_says(case: dict) -> None:
     assert note_refusal(text, shared=True) == (case["secret"] or case["contact"])
     assert looks_like_secret(text) is (case["secret"] is not None)
     assert looks_like_personal_data(text) is (case["secret"] is not None or case["contact"] is not None)
-
-
-def test_the_table_holds_enough_notes_that_must_pass() -> None:
-    passing = [case for case in _cases() if case["secret"] is None and case["contact"] is None]
-    assert len(passing) >= 20

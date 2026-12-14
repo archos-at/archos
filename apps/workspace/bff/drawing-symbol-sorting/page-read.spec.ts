@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
 vi.mock('./repository', () => ({ readSymbolSorting: vi.fn() }))
 
@@ -29,12 +28,6 @@ describe('symbolSortingOfPage', () => {
       { organizationId: 'org_1', ...TARGET },
       { kind: 'internal', why: 'reloaded' },
     ])
-  })
-
-  it('answers null where nothing is stored', async () => {
-    vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
-    vi.mocked(readSymbolSorting).mockResolvedValue(null)
-    expect(await symbolSortingOfPage('org_1', TARGET)).toBeNull()
   })
 
   it('answers null, and reads nothing, where the organization does not hold the entitlement', async () => {

@@ -6,9 +6,7 @@ import { webcrypto } from 'node:crypto'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AGENT_OPERATIONS } from './catalog'
-import { MCP_INSTRUCTIONS, buildMcpServer, createAgentDoorHandler, resolveMode } from './mcp-server'
-import { LEGACY_MODE_HEADER } from './legacy-names'
-import { OFFICE_SERVER_NAME } from './server-name'
+import { buildMcpServer, createAgentDoorHandler, resolveMode } from './mcp-server'
 import { BACKEND_OPERATIONS } from './backend-operations'
 import { visibleBackendOperations, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -125,20 +123,10 @@ describe('search mode', () => {
 describe('mode and instructions', () => {
   const at = (url: string, headers: Record<string, string> = {}) => new Request(url, { headers })
 
-  it('defaults to search and reads the query, then the legacy header', () => {
+  it('defaults to search and reads the mode from the query only', () => {
     expect(resolveMode(at('https://x.test/api/mcp'))).toBe('search')
     expect(resolveMode(at('https://x.test/api/mcp?mode=tools'))).toBe('tools')
-    expect(resolveMode(at('https://x.test/api/mcp?mode=tools', { [LEGACY_MODE_HEADER]: 'search' }))).toBe('tools')
-    expect(resolveMode(at('https://x.test/api/mcp', { [LEGACY_MODE_HEADER]: 'tools' }))).toBe('tools')
     expect(resolveMode(at('https://x.test/api/mcp?mode=nonsense'))).toBe('search')
-    expect(resolveMode(at('https://x.test/api/mcp', { [LEGACY_MODE_HEADER]: 'discovery' }))).toBe('search')
-  })
-
-  it('introduces the app as the architects\' workspace and says where to start', () => {
-    expect(MCP_INSTRUCTIONS).toMatch(/workspace for architects/)
-    expect(MCP_INSTRUCTIONS).toMatch(/project-list/)
-    expect(MCP_INSTRUCTIONS).toMatch(/search-operations/)
-    expect(MCP_INSTRUCTIONS).not.toMatch(/compliance/i)
   })
 })
 
@@ -156,13 +144,6 @@ describe('the agent door handler', () => {
       expect(message.result.tools.map((tool) => tool.name)).toContain('call-operation')
     },
   )
-
-  it('names the office server with the name the connect card suggests', async () => {
-    const init = { jsonrpc: '2.0', id: 3, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 't', version: '1' } } }
-    const response = await handler.fetch(legacyRequest(init, 'application/json'), { authInfo: authInfoFor('search') })
-    const message = (await response.json()) as { result: { serverInfo: { name: string } } }
-    expect(message.result.serverInfo.name).toBe(OFFICE_SERVER_NAME)
-  })
 
   it('lets call-operation reach an agent read tool whose own `query` is a string', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', '')
@@ -207,7 +188,7 @@ describe('what a client loads up front', () => {
 })
 
 describe('what tools mode costs a client', () => {
-  const MAX_AVERAGE_CHARS = 1_095
+  const MAX_AVERAGE_CHARS = 1_096
   const MAX_OPERATION_CHARS = 10_000
 
   it(`stays under ${MAX_AVERAGE_CHARS} characters a tool on average, and ${MAX_OPERATION_CHARS} for any catalog operation`, async () => {

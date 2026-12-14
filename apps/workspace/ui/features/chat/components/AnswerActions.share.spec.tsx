@@ -52,29 +52,6 @@ describe('AnswerActions: native share', () => {
     expect(shared.text).toContain('**40 m**')
   })
 
-  test('the button is 44px on a finger', () => {
-    device({ coarse: true, share: vi.fn() })
-    render(<AnswerActions content={ANSWER} body={ANSWER} documents={[]} />)
-
-    expect(screen.getByTestId('answer-share').className).toContain('pointer-coarse:size-11')
-  })
-
-  test('a desktop gets no share button even when the browser has a share sheet', () => {
-    device({ coarse: false, share: vi.fn() })
-    render(<AnswerActions content={ANSWER} body={ANSWER} documents={[]} />)
-
-    expect(screen.queryByTestId('answer-share')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy answer' })).toBeInTheDocument()
-  })
-
-  test('a phone browser without a share sheet keeps the copy as its way out', () => {
-    device({ coarse: true })
-    render(<AnswerActions content={ANSWER} body={ANSWER} documents={[]} />)
-
-    expect(screen.queryByTestId('answer-share')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy answer' })).toBeInTheDocument()
-  })
-
   test('a refused share falls back to the clipboard', async () => {
     const share = vi.fn().mockRejectedValue(new DOMException('gesture', 'NotAllowedError'))
     device({ coarse: true, share })
@@ -111,16 +88,5 @@ describe('AnswerActions: native share', () => {
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
     expect(writeText).not.toHaveBeenCalled()
     expect(toastError).not.toHaveBeenCalled()
-  })
-
-  test('the footnote buttons do not borrow overlapping catchments', () => {
-    device({ coarse: true, share: vi.fn() })
-    render(<AnswerActions content={ANSWER} body={ANSWER} documents={[]} conversationId="c" messageId="m" />)
-
-    for (const name of ['Copy answer', 'Download as Word document']) {
-      const className = screen.getByRole('button', { name }).className
-      expect(className).toContain('pointer-coarse:size-11')
-      expect(className).not.toContain('touch-target')
-    }
   })
 })

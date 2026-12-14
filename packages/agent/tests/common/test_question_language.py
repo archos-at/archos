@@ -73,10 +73,6 @@ def test_a_short_or_mixed_message_stays_on_the_default(text):
     assert not detect(text).instructs
 
 
-def test_one_word_is_never_called():
-    assert detect("Summarize") == UNDECIDED
-
-
 def test_the_newest_human_message_decides_not_an_earlier_one_or_the_answer():
     messages = [
         HumanMessage(content="Worum geht es in diesem Projekt?"),

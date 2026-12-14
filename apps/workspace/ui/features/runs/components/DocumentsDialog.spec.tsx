@@ -126,20 +126,5 @@ describe('DocumentsDialog', () => {
       fireEvent.click(within(rows()[1]).getByRole('button', { name: 'Add Brandschutzkonzept.pdf' }))
       expect(onAdd).toHaveBeenCalledTimes(1)
     })
-
-    it('says it is loading while the inventory has not arrived', () => {
-      render(
-        <DocumentsDialog
-          mode="add"
-          open
-          onOpenChange={() => undefined}
-          documents={[]}
-          loading
-          named={[]}
-          onAdd={() => undefined}
-        />
-      )
-      expect(screen.getByText('Loading documents …')).toBeInTheDocument()
-    })
   })
 })

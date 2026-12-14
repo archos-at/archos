@@ -21,13 +21,9 @@ vi.mock('./repository', () => ({
   resolveOpenItemsAnchoredOn: vi.fn(),
   upsertInboxItems: vi.fn(),
 }))
-
-import type { InboxItemType } from '@/lib/db/schema/inbox'
 import { enqueueInboxPushes } from '@/lib/push/enqueue'
-import { publishToUser } from '@/lib/events/bus'
 import * as repository from './repository'
-import { emitInboxItems, markInboxItemsInertAnchoredOn, resolveInboxItemsAnchoredOn, upsertWaves } from './service'
-import { row } from './service.fixtures'
+import { emitInboxItems, upsertWaves } from './service'
 
 describe('emitInboxItems — repeated keys in one call', () => {
   it('splits rows so no wave repeats a (recipient, group) key, keeping order', () => {
@@ -73,44 +69,6 @@ describe('emitInboxItems — repeated keys in one call', () => {
   })
 })
 
-describe('resolveInboxItemsAnchoredOn', () => {
-  it('resolves through the repository and nudges each person whose badge moved, once', async () => {
-    vi.mocked(repository.resolveOpenItemsAnchoredOn).mockResolvedValue(['user_a', 'user_b'])
-    vi.mocked(publishToUser).mockClear()
-
-    const input = { organizationId: 'org_1', types: ['agent.asks_you'] as InboxItemType[], anchorId: 'ann_1' }
-    expect(await resolveInboxItemsAnchoredOn(input)).toBe(2)
-
-    expect(repository.resolveOpenItemsAnchoredOn).toHaveBeenCalledWith(input)
-    expect(publishToUser).toHaveBeenCalledTimes(2)
-    expect(publishToUser).toHaveBeenCalledWith('user_a', { kind: 'inbox.changed', pending: -1 })
-  })
-
-  it('nudges nobody when nothing was open', async () => {
-    vi.mocked(repository.resolveOpenItemsAnchoredOn).mockResolvedValue([])
-    vi.mocked(publishToUser).mockClear()
-
-    expect(
-      await resolveInboxItemsAnchoredOn({ organizationId: 'org_1', types: ['agent.asks_you'], anchorId: 'ann_1' }),
-    ).toBe(0)
-    expect(publishToUser).not.toHaveBeenCalled()
-  })
-})
-
-describe('markInboxItemsInertAnchoredOn', () => {
-  it('turns the rows inert through the repository and nudges each person whose badge moved', async () => {
-    vi.mocked(repository.markItemsInertAnchoredOn).mockResolvedValue(['user_a', 'user_b'])
-    vi.mocked(publishToUser).mockClear()
-
-    const input = { organizationId: 'org_1', types: ['annotation.activity'] as InboxItemType[], anchorId: 'ann_1' }
-    expect(await markInboxItemsInertAnchoredOn(input)).toBe(2)
-
-    expect(repository.markItemsInertAnchoredOn).toHaveBeenCalledWith(input)
-    expect(publishToUser).toHaveBeenCalledTimes(2)
-    expect(publishToUser).toHaveBeenCalledWith('user_b', { kind: 'inbox.changed', pending: -1 })
-  })
-})
-
 describe('emitInboxItems — system notifications (ADR-0112)', () => {
   const emission = {
     organizationId: 'org_1',
@@ -122,14 +80,6 @@ describe('emitInboxItems — system notifications (ADR-0112)', () => {
     actorUserId: 'user_2',
     groupKey: 'mention.requested:conversation:conv_1:m1',
   }
-
-  it('hands the stored rows to the push queue, after they are stored', async () => {
-    const stored = row({ id: 'stored', type: 'mention.requested' })
-    vi.mocked(repository.upsertInboxItems).mockResolvedValue([stored])
-    vi.mocked(enqueueInboxPushes).mockClear()
-    await emitInboxItems([emission])
-    expect(enqueueInboxPushes).toHaveBeenCalledWith([stored])
-  })
 
   it('does not queue a push for a notification about one’s own action', async () => {
     vi.mocked(enqueueInboxPushes).mockClear()

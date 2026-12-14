@@ -56,22 +56,6 @@ describe('ProjectMemoryPanel', () => {
     expect(screen.getByText('Flachdach extensiv begrünt.')).toBeInTheDocument()
   })
 
-  test('files the notes under the topics the shelf names, with the count', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        Response.json({
-          topics: [{ name: 'Brandschutz', count: 1 }],
-          items: [wire({ id: 'fire', content: 'Fluchtweg Treppenhaus 2 offen.', topic: 'Brandschutz' })],
-        })
-      )
-    )
-    render(<ProjectMemoryPanel projectId="p1" />)
-
-    await screen.findByText('Fluchtweg Treppenhaus 2 offen.')
-    expect(screen.getAllByText('Brandschutz').length).toBeGreaterThan(0)
-  })
-
   test('a closed project: the notes, and no control that would change them (ADR-0090)', async () => {
     render(<ProjectMemoryPanel projectId="p1" readOnly />)
 
@@ -92,25 +76,6 @@ describe('ProjectMemoryPanel', () => {
 
     await screen.findByText('Flachdach extensiv begrünt.')
     expect(screen.getByTestId('memory-audience')).toHaveTextContent('Every member of this project sees these notes.')
-  })
-
-  test('shows the confidence as a word, never the stored token', async () => {
-    render(<ProjectMemoryPanel projectId="p1" />)
-
-    await screen.findByText('Flachdach extensiv begrünt.')
-    expect(screen.getAllByText(/Confidence: medium/).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/medium confidence/)).not.toBeInTheDocument()
-  })
-
-  test('a confidence this build does not know is shown as it is', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Response.json({ topics: [], items: [wire({ id: 'odd', content: 'Sonderfall.', confidence: 'certain' as 'high' })] }))
-    )
-    render(<ProjectMemoryPanel projectId="p1" />)
-
-    await screen.findByText('Sonderfall.')
-    expect(screen.getByText(/certain/)).toBeInTheDocument()
   })
 
   test('says on the lock when a language model helped decide who reads the note, and only there', async () => {

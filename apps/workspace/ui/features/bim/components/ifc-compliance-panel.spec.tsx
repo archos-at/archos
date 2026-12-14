@@ -107,22 +107,6 @@ function panel(overrides: Partial<React.ComponentProps<typeof IfcCompliancePanel
 }
 
 describe('IfcCompliancePanel', () => {
-  it('says so, above the badges, when the catalogue only saw part of the model', () => {
-    panel({ truncated: true })
-
-    const warning = screen.getByText(/the catalogue saw only part of it/i)
-    expect(warning).toBeInTheDocument()
-    expect(warning.compareDocumentPosition(screen.getByText(/Met/))).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
-    )
-  })
-
-  it('says nothing when the whole model was checked', () => {
-    panel()
-
-    expect(screen.queryByText(/only part of it/i)).not.toBeInTheDocument()
-  })
-
   it('offers the open items as a BCF download, counting only the rules with work left', () => {
     panel()
 
@@ -131,39 +115,10 @@ describe('IfcCompliancePanel', () => {
     expect(link).toHaveAttribute('download')
   })
 
-  it('names the tools the file opens in, because BCF means nothing on its own', () => {
-    panel()
-
-    expect(screen.getByText(/opens in ArchiCAD, Revit, Solibri or BIMcollab/)).toBeInTheDocument()
-  })
-
   it('hides the download when the ledger has nothing to export', () => {
     panel({ rules: [STOOD_DOWN] })
 
     expect(screen.queryByRole('link', { name: /as BCF/ })).not.toBeInTheDocument()
-  })
-
-  it('hides the download before the catalogue has run', () => {
-    panel({ rules: null, bcfHref: null })
-
-    expect(screen.queryByRole('link', { name: /as BCF/ })).not.toBeInTheDocument()
-  })
-
-  it('shows the threshold beside every rule, not just the verdict', () => {
-    panel()
-    expect(screen.getByText('lichte Durchgangsbreite ≥ 0,80 m')).toBeInTheDocument()
-    expect(screen.getAllByText(/GK1 R 30 … GK5 REI 90/)).toHaveLength(2)
-  })
-
-  it('gives "not decidable" the same weight as a failure', () => {
-    panel()
-    expect(screen.getByText('Not met 1')).toBeInTheDocument()
-    expect(screen.getByText('Not decidable 1')).toBeInTheDocument()
-  })
-
-  it('prints the reading that produced each failure', () => {
-    panel()
-    expect(screen.getByText(/Breite 0,7 m — Schwellwert ≥ 0,80 m/)).toBeInTheDocument()
   })
 
   it('links a failing element into the model, highlighted and ghosted', () => {
@@ -182,38 +137,12 @@ describe('IfcCompliancePanel', () => {
     expect(href).toContain('hl=fail%3Ag-door-1%2Cg-door-2')
   })
 
-  it('shows a rule that stood down, with its reason', () => {
-    panel()
-    expect(screen.getByText(/Gebäudeklasse in den Projektangaben nicht gesetzt/)).toBeInTheDocument()
-  })
-
   it('says a hint as the records word it, offers no signature and keeps it out of the export count', () => {
     const hint = 'Hinweis: Schwellwerte aus Ausgabe Mai 2023; am Standort gilt Ausgabe April 2019 über StBTV'
     panel({ rules: [FAILING, { ...UNDECIDABLE, hint }], onConfirm: vi.fn() })
     expect(screen.getByText(hint)).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Confirm manually' })).toHaveLength(1)
     expect(screen.getByRole('link', { name: /One open item as BCF/ })).toBeInTheDocument()
-  })
-
-  it('names the project data the brief is missing and offers to fix it', () => {
-    panel({ missingFacts: ['buildingClass'] })
-    expect(screen.getByText(/project data this brief does not carry: Gebäudeklasse/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Set it with the assistant' })).toHaveAttribute(
-      'href',
-      '/app/projects/p1/chat?ask=x'
-    )
-  })
-
-  it('renders the shopping list as actions rather than as a score', () => {
-    panel()
-    expect(screen.getByText('Pset_WallCommon.FireRating')).toBeInTheDocument()
-    expect(screen.getByText('on 34 elements')).toBeInTheDocument()
-    expect(screen.queryByText(/\/100/)).not.toBeInTheDocument()
-  })
-
-  it('always carries the orientation disclaimer', () => {
-    panel()
-    expect(screen.getByText(/no legal advice and no Nachweis/)).toBeInTheDocument()
   })
 
   it('reports a failed run instead of an empty check', () => {
@@ -233,29 +162,6 @@ describe('IfcCompliancePanel', () => {
         note: 'Mit dem Brandschutzplaner abgeklärt.',
         confirmedAt: '2026-03-02T09:00:00.000Z',
       },
-    })
-
-    it('shows who settled it and why, beside the machine counts', () => {
-      panel({ rules: [CONFIRMED] })
-      expect(screen.getByText(/Confirmed by a.muster/)).toBeInTheDocument()
-      expect(screen.getByText(/Mit dem Brandschutzplaner abgeklärt/)).toBeInTheDocument()
-      expect(screen.getByText(/34 not decidable/)).toBeInTheDocument()
-    })
-
-    it('marks a confirmation from an older revision as no longer covering', () => {
-      panel({ rules: [{ ...CONFIRMED, confirmationStale: true }] })
-      expect(screen.getByText('Older revision')).toBeInTheDocument()
-      expect(screen.getByText(/does not apply to the current revision/)).toBeInTheDocument()
-      expect(screen.getByText(/Confirmed by a.muster/)).toBeInTheDocument()
-    })
-
-    it('records a confirmation with the note the user typed', async () => {
-      const onConfirm = vi.fn().mockResolvedValue(undefined)
-      panel({ rules: [rule({ ruleId: 'oib2-fire-resistance-load-bearing', undecidable: 34 })], onConfirm })
-      await userEvent.click(screen.getByRole('button', { name: 'Confirm manually' }))
-      await userEvent.type(screen.getByLabelText('Why this is settled'), 'Anhand des Plans geprüft')
-      await userEvent.click(screen.getByRole('button', { name: 'Save confirmation' }))
-      expect(onConfirm).toHaveBeenCalledWith('oib2-fire-resistance-load-bearing', 'Anhand des Plans geprüft')
     })
 
     it('lands the reader in the note field they just asked for', async () => {

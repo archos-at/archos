@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { buildIntakeProfile } from '@/lib/project-profile/intake-profile'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
-import { FINGERPRINT_KEYS, factLabel, fingerprintLabels, fingerprintOf, type FingerprintFact } from './fingerprint'
+import { FINGERPRINT_KEYS, fingerprintLabels, fingerprintOf, type FingerprintFact } from './fingerprint'
 
 type Answers = Record<string, ProjectPrimitiveValue>
 
@@ -115,11 +115,5 @@ describe('a value only the documents suggest', () => {
 
   it('is marked in the one-line summary the agent’s catalog prints', () => {
     expect(fingerprintLabels(withSuggestion())).toEqual(['Niederösterreich', 'GK 4 (aus den Unterlagen, unbestätigt)'])
-  })
-})
-
-describe('factLabel', () => {
-  it('shows a token no option names as it is', () => {
-    expect(factLabel('federal_state', 'atlantis')).toBe('atlantis')
   })
 })

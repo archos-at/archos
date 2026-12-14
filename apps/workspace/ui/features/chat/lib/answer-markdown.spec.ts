@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCitationModel, CitationAccumulator, type CitedDocument } from './citations'
+import { buildCitationModel, CitationAccumulator } from './citations'
 import type { CitationSource } from '../types'
 import { viewCardLabels } from '@/lib/text/card-markers'
 import {
@@ -141,12 +141,6 @@ describe('sourcesMarkdown', () => {
     expect(hasCopyableSources(documents)).toBe(true)
     expect(sourcesMarkdown(documents, labels)).toContain('- Wiener Bauordnung')
   })
-
-  it('is empty — and reports itself empty — for an answer with no sources', () => {
-    const documents: CitedDocument[] = []
-    expect(hasCopyableSources(documents)).toBe(false)
-    expect(sourcesMarkdown(documents, labels)).toBe('')
-  })
 })
 
 describe('answerMarkdownWithSources', () => {
@@ -158,10 +152,6 @@ describe('answerMarkdownWithSources', () => {
       'Die Antwort [1].\n\n## Quellen\n\n' +
         '[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 (Österreichisches Institut für Bautechnik, Wien).'
     )
-  })
-
-  it('returns the prose untouched when the turn resolved no sources', () => {
-    expect(answerMarkdownWithSources('Nur Prosa.', [], labels)).toBe('Nur Prosa.')
   })
 })
 

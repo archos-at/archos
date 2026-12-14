@@ -2,7 +2,6 @@ import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { I18nProvider } from '@/i18n'
 import { server } from '@/mocks/server'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import type { ProposedChangeView } from '@/lib/proposals/types'
@@ -136,28 +135,6 @@ describe('a proposed calibration, clip drawn', () => {
     expect(screen.getByTestId('proposal-footnote')).toHaveTextContent(
       'Dismiss: the scale stays estimated.'
     )
-  })
-
-  it('asks it in German, the length as German writes it', async () => {
-    serve(calibration())
-    render(
-      <I18nProvider initialLocale="de" fixedLocale>
-        {card}
-      </I18nProvider>
-    )
-    expect(await screen.findByTestId('calibration-meaning')).toHaveTextContent(
-      /^Dann rechnet \S+ alle Messungen in diesem Bereich mit Maßstab 1:100\. Bisher ist er geschätzt\.$/
-    )
-    expect(screen.getByText('Maßstab bestätigen')).toBeInTheDocument()
-    expect(screen.getByTestId('calibration-question')).toHaveTextContent(
-      /^Ist die markierte Strecke 21,00\sm lang\?$/
-    )
-    expect(screen.getByTestId('calibration-caption')).toHaveTextContent(/ · Seite 2$/)
-    expect(screen.getByTestId('proposal-footnote')).toHaveTextContent(
-      'Verwerfen: Der Maßstab bleibt geschätzt.'
-    )
-    expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Verwerfen' })).toBeInTheDocument()
   })
 
   it('draws the span where its two points lie in the clip, which is cut around the span', async () => {

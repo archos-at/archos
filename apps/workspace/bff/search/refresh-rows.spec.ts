@@ -3,19 +3,18 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-vi.mock('@/lib/documents/reconcile-status', () => ({ readCollectionReadings: vi.fn() }))
+vi.mock('@/lib/files/client', () => ({ files: { states: vi.fn() } }))
 vi.mock('./facets-projector', () => ({ projectReadings: vi.fn().mockResolvedValue(1) }))
 vi.mock('./facets-repository', () => ({ markShelvesStale: vi.fn().mockResolvedValue(undefined) }))
 
-import type { CollectionFileRef } from '@/lib/documents/collection-file-ref'
-import { readCollectionReadings, type ListedReading } from '@/lib/documents/reconcile-status'
+import { files } from '@/lib/files/client'
+import { documentFacts, filesDocument, learned, searchable } from '@/lib/files/files-document.fixtures'
 import { projectReadings } from './facets-projector'
 import { markShelvesStale } from './facets-repository'
 import { projectDocuments, refreshSearchRows } from './refresh-rows'
 
 const PROJECT = '11111111-1111-4111-8111-111111111111'
-const doc = (id: string, overrides: Partial<{ collectionName: string; authoredBy: 'user' | 'agent'; projectId: string | null; scope: string }> = {}) => ({
+const doc = (id: string, overrides: Partial<{ projectId: string | null; scope: string }> = {}) => ({
   id,
   filename: `${id}.pdf`,
   collectionName: 'proj_a',
@@ -28,76 +27,39 @@ const doc = (id: string, overrides: Partial<{ collectionName: string; authoredBy
   ...overrides,
 })
 
-const readingsOf = (refs: readonly CollectionFileRef[], documentId: string, reading: ListedReading) =>
-  new Map(refs.filter((ref) => ref.documentId === documentId).map((ref) => [ref, reading]))
-
 beforeEach(() => vi.clearAllMocks())
 
 describe('projectDocuments', () => {
-  it('reads each collection once and writes the rows its listing knows, superseded as the listing says', async () => {
-    vi.mocked(readCollectionReadings).mockImplementation(async (collectionName, refs) =>
-      collectionName === 'proj_a'
-        ? readingsOf(refs, 'older', { metadata: { summary: 's' }, superseded: true })
-        : readingsOf(refs, 'other', { metadata: { tags: ['Gutachten'] }, superseded: false })
-    )
+  it('writes the rows of the documents the file service has made searchable, with what it learned', async () => {
+    vi.mocked(files.states).mockResolvedValue([
+      filesDocument('read', searchable({ learned: learned(documentFacts('Ein Gutachten', 'Gutachten', ['Brandschutz'])) })),
+      filesDocument('waiting', { state: 'queued' }),
+      filesDocument('stored', searchable(), { wanted: 'kept' }),
+    ])
 
-    await projectDocuments('org-1', [doc('older'), doc('newer'), doc('other', { collectionName: 'proj_b' })])
+    await projectDocuments('org-1', [doc('read'), doc('waiting'), doc('stored')])
 
-    expect(readCollectionReadings).toHaveBeenCalledTimes(2)
+    expect(files.states).toHaveBeenCalledWith('org-1', ['read', 'waiting', 'stored'])
     expect(projectReadings).toHaveBeenCalledWith('org-1', [
-      { documentId: 'older', metadata: { summary: 's' }, superseded: true },
-      { documentId: 'other', metadata: { tags: ['Gutachten'] }, superseded: false },
+      {
+        documentId: 'read',
+        metadata: expect.objectContaining({ summary: 'Ein Gutachten', tags: ['Gutachten'], topics: ['Brandschutz'], pageCount: 2 }),
+        superseded: false,
+      },
     ])
   })
 
-  it('never asks the listing about a row a machine wrote', async () => {
-    await projectDocuments('org-1', [doc('report', { authoredBy: 'agent' })])
+  it('throws when the file service cannot be asked, so nothing is written as if nothing were known', async () => {
+    vi.mocked(files.states).mockRejectedValue(new Error('file service unreachable'))
 
-    expect(readCollectionReadings).not.toHaveBeenCalled()
-    expect(projectReadings).toHaveBeenCalledWith('org-1', [])
-  })
-
-  it('writes each of two same-named documents the reading listed under its own id', async () => {
-    vi.mocked(readCollectionReadings).mockImplementation(async (_collectionName, refs) =>
-      new Map(refs.map((ref) => [ref, { metadata: { summary: `reading of ${ref.documentId}` }, superseded: false }]))
-    )
-
-    await projectDocuments('org-1', [doc('entwurf'), doc('einreichung')].map((row) => ({ ...row, filename: 'Plan.pdf' })))
-
-    expect(projectReadings).toHaveBeenCalledWith('org-1', [
-      { documentId: 'entwurf', metadata: { summary: 'reading of entwurf' }, superseded: false },
-      { documentId: 'einreichung', metadata: { summary: 'reading of einreichung' }, superseded: false },
-    ])
-  })
-
-  it('throws when a listing is unreadable, so nothing is written as if nothing were known', async () => {
-    vi.mocked(readCollectionReadings).mockResolvedValue(null)
-
-    await expect(projectDocuments('org-1', [doc('a')])).rejects.toThrow(/unreadable/)
+    await expect(projectDocuments('org-1', [doc('a')])).rejects.toThrow(/unreachable/)
     expect(projectReadings).not.toHaveBeenCalled()
   })
 })
 
 describe('refreshSearchRows', () => {
-  it('writes the rows of the edited documents', async () => {
-    vi.mocked(readCollectionReadings).mockImplementation(async (_collectionName, refs) =>
-      readingsOf(refs, 'a', { metadata: { summary: 's' }, superseded: false })
-    )
-
-    await refreshSearchRows('org-1', [doc('a')])
-
-    expect(projectReadings).toHaveBeenCalledWith('org-1', [{ documentId: 'a', metadata: { summary: 's' }, superseded: false }])
-    expect(markShelvesStale).not.toHaveBeenCalled()
-  })
-
-  it('does nothing for no documents', async () => {
-    await refreshSearchRows('org-1', [])
-
-    expect(readCollectionReadings).not.toHaveBeenCalled()
-  })
-
-  it('never fails the edit: a listing that could not be read marks the shelves stale for the next search', async () => {
-    vi.mocked(readCollectionReadings).mockResolvedValue(null)
+  it('never fails the edit: a state that could not be read marks the shelves stale for the next search', async () => {
+    vi.mocked(files.states).mockRejectedValue(new Error('file service unreachable'))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     await expect(
@@ -110,7 +72,7 @@ describe('refreshSearchRows', () => {
 
   it('never fails the edit even when marking the shelves stale fails too', async () => {
     vi.mocked(projectReadings).mockRejectedValueOnce(new Error('db down'))
-    vi.mocked(readCollectionReadings).mockResolvedValue(new Map())
+    vi.mocked(files.states).mockResolvedValue([])
     vi.mocked(markShelvesStale).mockRejectedValueOnce(new Error('db down'))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 

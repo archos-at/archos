@@ -56,20 +56,6 @@ class TestNormalizeChatRequest:
         assert normalize_chat_request(messages) == messages
 
 
-class TestEndsOnModelTurn:
-    @pytest.mark.parametrize(
-        ("messages", "expected"),
-        [
-            ([], False),
-            ([HumanMessage(content="q")], False),
-            ([HumanMessage(content="q"), AIMessage(content="a")], True),
-            ([AIMessage(content="a"), HumanMessage(content="q")], False),
-        ],
-    )
-    def test_predicate(self, messages, expected):
-        assert ends_on_model_turn(messages) is expected
-
-
 class TestContractEnforcementAtTheLLMChokepoint:
     @pytest.mark.asyncio
     async def test_unprotected_model_rejects_a_trailing_assistant_turn(self, strict_provider_llm):
@@ -102,15 +88,6 @@ class TestContractEnforcementAtTheLLMChokepoint:
         assert result.content == "done"
 
     @pytest.mark.asyncio
-    async def test_bound_request_format_calls_are_protected(self, strict_provider_llm):
-        llm = strict_provider_llm(["done"])
-
-        bound = llm.bind(response_format={"type": "json_object"})
-        result = await bound.ainvoke([HumanMessage(content="q"), AIMessage(content="a")])
-
-        assert result.content == "done"
-
-    @pytest.mark.asyncio
     async def test_streaming_is_protected(self, strict_provider_llm):
         llm = strict_provider_llm(["streamed"])
 
@@ -132,11 +109,6 @@ class TestContractEnforcementAtTheLLMChokepoint:
         before = type(llm)
 
         assert type(enforce_chat_request_contract(llm)) is before
-
-    def test_enforcement_preserves_isinstance_checks(self, strict_provider_llm):
-        from langchain_core.language_models import BaseChatModel
-
-        assert isinstance(strict_provider_llm(), BaseChatModel)
 
     def test_enforcement_does_not_advertise_streaming_a_model_lacks(self):
         from langchain_core.language_models import BaseChatModel

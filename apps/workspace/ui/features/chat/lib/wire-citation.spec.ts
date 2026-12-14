@@ -8,7 +8,6 @@ import {
   dedupeBufferedCitations,
   mergeCitation,
   normalizeOrigin,
-  projectFromWire,
   sameCitation,
 } from './wire-citation'
 import type { WireCitationSource } from '../types'
@@ -43,16 +42,6 @@ describe('normalizeOrigin', () => {
 })
 
 describe('citationFromWire', () => {
-  test('carries the canonical taxonomy fields through', () => {
-    const citation = citationFromWire(KB_WIRE)
-    expect(citation.kind).toBe('building_law')
-    expect(citation.lane).toBe('building_law_oib')
-    expect(citation.laneLabel).toBe('OIB-Richtlinie')
-    expect(citation.number).toBe(1)
-    expect(citation.fileName).toBe('oib-rl_2_ausgabe_mai_2023.pdf')
-    expect(citation.page).toBe(12)
-  })
-
   test('narrows an unknown kind instead of passing it through', () => {
     expect(citationFromWire({ ...KB_WIRE, kind: 'nonsense' }).kind).toBeUndefined()
   })
@@ -60,12 +49,6 @@ describe('citationFromWire', () => {
   test('drops a non-positive or fractional citation number', () => {
     expect(citationFromWire({ ...KB_WIRE, number: 0 }).number).toBeUndefined()
     expect(citationFromWire({ ...KB_WIRE, number: 1.5 }).number).toBeUndefined()
-  })
-
-  test('keeps a real binding classification', () => {
-    expect(citationFromWire({ ...KB_WIRE, binding_status: 'declared_binding' }).bindingStatus).toBe(
-      'declared_binding',
-    )
   })
 
   test('reads the German binding statuses an older pod or a stored row still carries', () => {
@@ -187,10 +170,6 @@ describe('dedupeBufferedCitations', () => {
     )
     expect(rows).toHaveLength(2)
   })
-
-  test('an empty replay yields no rows', () => {
-    expect(dedupeBufferedCitations([], now)).toEqual([])
-  })
 })
 
 describe('citationsFromWireList', () => {
@@ -203,31 +182,5 @@ describe('citationsFromWireList', () => {
   test('an empty or absent list yields undefined', () => {
     expect(citationsFromWireList([])).toBeUndefined()
     expect(citationsFromWireList(undefined)).toBeUndefined()
-  })
-})
-
-describe('projectFromWire (ADR-0094)', () => {
-  test('carries the Land the agent stated, verbatim, warning included', () => {
-    const federalStateNote = 'Steiermark — nicht das Bundesland dieses Projekts: dort gilt eine andere Bauordnung'
-
-    expect(projectFromWire({ id: 'p9', name: 'Wohnbau Graz', status: 'closed', federalStateNote })).toEqual({
-      id: 'p9',
-      name: 'Wohnbau Graz',
-      status: 'closed',
-      federalStateNote,
-    })
-  })
-
-  test('reads an absent land note as null, as on messages from before it was sent', () => {
-    expect(projectFromWire({ id: 'p9', name: 'Wohnbau Graz', status: 'active' })).toEqual({
-      id: 'p9',
-      name: 'Wohnbau Graz',
-      status: 'active',
-      federalStateNote: null,
-    })
-  })
-
-  test('a blank land note is no land note', () => {
-    expect(projectFromWire({ id: 'p9', name: 'Wohnbau Graz', status: 'active', federalStateNote: '  ' })?.federalStateNote).toBeNull()
   })
 })

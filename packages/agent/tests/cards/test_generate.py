@@ -95,17 +95,6 @@ class TestGenerateCards:
         assert cards == [{"type": "ifc_model_picker", "title": "Überblick"}]
 
     @pytest.mark.asyncio
-    async def test_prose_wrapped_response_still_yields_cards(self):
-        llm = MagicMock()
-        llm.ainvoke = AsyncMock(
-            return_value=AIMessage(content="Sure! " + _ONE_CARD_OBJECT + " Let me know if you need more.")
-        )
-
-        cards = await generate_cards(llm, "Was ist GK4?", "Ein Gebäude der Klasse 4.")
-
-        assert cards == [{"type": "ifc_model_picker", "title": "Überblick"}]
-
-    @pytest.mark.asyncio
     async def test_invalid_cards_dropped_but_valid_kept(self):
         payload = (
             '{"cards": ['

@@ -18,8 +18,6 @@ vi.mock('@/lib/documents/version-content', () => ({ streamVersionFile: vi.fn() }
 vi.mock('@/lib/documents/document-delivery', () => ({
   streamDocumentFile: vi.fn(),
 }))
-
-import { NotFoundError } from '@/lib/api/errors'
 import { streamVersionFile } from '@/lib/documents/version-content'
 import { GET } from './route'
 
@@ -45,19 +43,5 @@ describe('GET /api/documents/[id]/file?versionId=', () => {
       'ver_1',
       { download: false },
     )
-  })
-
-  it('asks for an attachment only with download=1', async () => {
-    await call('&download=1')
-    expect(streamVersionFile).toHaveBeenLastCalledWith(expect.anything(), 'doc_1', 'ver_1', { download: true })
-
-    await call('&download=true')
-    expect(streamVersionFile).toHaveBeenLastCalledWith(expect.anything(), 'doc_1', 'ver_1', { download: false })
-  })
-
-  it('answers the 404 of a version that is not this document’s, a draft or a held document', async () => {
-    vi.mocked(streamVersionFile).mockRejectedValue(new NotFoundError('Version not found'))
-
-    expect((await call()).status).toBe(404)
   })
 })

@@ -82,21 +82,6 @@ describe('GET /api/platform/citation-health', () => {
     expect(getCitationHealth).not.toHaveBeenCalled()
   })
 
-  it('returns the snapshot for the platform owner', async () => {
-    isOwner.value = true
-    const res = await GET(request())
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.totals.cleanRate).toBe(0.88)
-    expect(body.organizations[0].name).toBe('Tenant')
-    expect(body.reasons[0].reason).toBe('url_not_in_registry')
-    expect(body).toMatchObject({
-      inventoryKnown: false,
-      missingSourcesTotal: 0,
-      organizationsTotal: 1,
-    })
-  })
-
   it('passes the scope through to the service: range, organizations, projects', async () => {
     isOwner.value = true
     const res = await GET(

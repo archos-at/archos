@@ -7,7 +7,6 @@ from typing import get_args
 
 import pytest
 from jsonschema import Draft202012Validator
-from pydantic import ValidationError
 
 from agent.common.run_ledger import MAX_DOCS_PER_STEP
 from agent.common.run_ledger import MAX_INTENT_CHARS
@@ -82,9 +81,6 @@ def _ledger() -> RunLedger:
 
 
 class TestTheWire:
-    def test_the_fixture_is_where_the_contract_lives(self, schema: dict[str, Any]) -> None:
-        assert "runLedger" in schema["$defs"]
-
     def test_a_built_ledger_validates(self, schema: dict[str, Any]) -> None:
         _validator(schema, "runLedger").validate(to_wire(_ledger()))
 
@@ -140,20 +136,6 @@ class TestTheWire:
 
 
 class TestTheClosedShape:
-    def test_a_step_may_not_name_a_tool(self) -> None:
-        with pytest.raises(ValidationError):
-            RunStep(
-                id="batch-1",
-                phase="researching",
-                intent="OIB-2 prüfen",
-                startedAt="2026-09-16T08:01:00.000Z",
-                tool="search_norms",
-            )
-
-    def test_the_schema_refuses_it_too(self, schema: dict[str, Any]) -> None:
-        step = to_wire(_ledger().steps[0]) | {"tool": "search_norms"}
-        assert not _validator(schema, "runLedger").is_valid(to_wire(_ledger()) | {"steps": [step]})
-
     def test_both_vocabularies_are_the_frontends(self, schema: dict[str, Any]) -> None:
         properties = schema["$defs"]["runLedger"]["properties"]
         assert set(get_args(RunStatus)) == set(properties["status"]["enum"])

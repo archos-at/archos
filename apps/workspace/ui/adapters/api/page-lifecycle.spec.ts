@@ -3,7 +3,6 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import {
-  ALWAYS_ACTIVE,
   FROZEN_SLACK_MS,
   browserPageLifecycle,
   isActive,
@@ -97,10 +96,6 @@ describe('browserPageLifecycle', () => {
     stop()
     doc.dispatchEvent(new Event('visibilitychange'))
     expect(resume).not.toHaveBeenCalled()
-  })
-
-  it('is always there without a page, as on the server', () => {
-    expect(browserPageLifecycle(null)).toBe(ALWAYS_ACTIVE)
   })
 })
 

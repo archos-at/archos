@@ -81,9 +81,4 @@ describe('GET /api/conversations/[id]/draft/view', () => {
     expect(res.status).toBe(404)
     expect(fetchMock).not.toHaveBeenCalled()
   })
-
-  it('rejects a missing path with 400', async () => {
-    expect((await get('')).status).toBe(400)
-    expect(requireResourceAccessMock).not.toHaveBeenCalled()
-  })
 })

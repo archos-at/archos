@@ -119,13 +119,6 @@ describe('CitationDocumentDialog and similar passages', () => {
     ])
   })
 
-  test('asks about a selection as selected text', async () => {
-    openCitation()
-    fireEvent.click(screen.getByRole('button', { name: 'select' }))
-    await screen.findByRole('button', { name: 'Open Bescheid.pdf, page 3' })
-    expect(asked[0]?.passage).toEqual({ text: 'Laufbreite der Fluchttreppe', page: 7, cited: false })
-  })
-
   test('opens a similar passage on the same stage, marked, and goes back to the citation', async () => {
     openCitation()
     fireEvent.click(screen.getByRole('button', { name: 'Check where your office has dealt with this passage' }))

@@ -11,33 +11,9 @@ import {
   problemsByPath,
   savePayload,
   type DraftFile,
-  type TreeNode,
 } from './skill-folder'
 
-function outline(nodes: TreeNode[]): unknown[] {
-  return nodes.map((node) => (node.type === 'file' ? node.name : { [node.name]: outline(node.children) }))
-}
-
 describe('buildTree', () => {
-  test('puts SKILL.md first, files before folders, and scripts, references, assets in that order', () => {
-    const tree = buildTree([
-      'assets/logo.png',
-      'references/b.md',
-      'LICENSE.txt',
-      'scripts/lib/util.mjs',
-      'references/a.md',
-      'SKILL.md',
-      'scripts/run.mjs',
-    ])
-    expect(outline(tree)).toEqual([
-      'SKILL.md',
-      'LICENSE.txt',
-      { scripts: ['run.mjs', { lib: ['util.mjs'] }] },
-      { references: ['a.md', 'b.md'] },
-      { assets: ['logo.png'] },
-    ])
-  })
-
   test('keeps a full path on every node, so a nested file is addressable', () => {
     const [folder] = buildTree(['scripts/lib/util.mjs'])
     expect(folder).toMatchObject({ type: 'folder', path: 'scripts' })

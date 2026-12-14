@@ -5,7 +5,7 @@ import * as pulumi from "@pulumi/pulumi";
 import { load } from "js-yaml";
 import { baseStackConfig } from "../test-support/stack-config";
 import { loadConfig } from '../config'
-import { QDRANT_ALERT_THRESHOLDS, qdrantAlertNames, qdrantAlertRules, quantityBytes } from "./qdrant-alerts";
+import { QDRANT_ALERT_THRESHOLDS, qdrantAlertRules, quantityBytes } from "./qdrant-alerts";
 
 pulumi.runtime.setMocks(
   { newResource: (args) => ({ id: `${args.name}-id`, state: args.inputs }), call: () => ({}) },
@@ -103,12 +103,6 @@ describe("Qdrant alert rules", () => {
     const stale = rules.find((r) => r.alert === "QdrantSnapshotsStale")!;
     expect(stale.expr).toContain("[1h]");
     expect(stale.for).toBe(`${QDRANT_ALERT_THRESHOLDS.snapshotStaleHours}h`);
-  });
-
-  it("drop the under-replication rule on a one-peer stack, which has one replica by design", () => {
-    pulumi.runtime.setAllConfig({ ...baseStackConfig(), "grid-oib:qdrantReplicas": "1" });
-    expect(qdrantAlertNames(loadConfig())).not.toContain("QdrantShardUnderReplicated");
-    expect(rules.map((r) => r.alert)).toContain("QdrantShardUnderReplicated");
   });
 });
 

@@ -4,11 +4,9 @@ import pytest
 
 from agent.citations.entries import SourceEntry
 from agent.citations.wire import source_entry_to_wire
-from agent.common.brand import PRODUCT_NAME
 from agent.common.legacy_lane_names import LEGACY_AGENT_AUTHORED_LANE
 from agent.common.legacy_lane_names import is_agent_lane
 from agent.common.source_kinds import AGENT_AUTHORED_LANE
-from agent.common.source_kinds import AGENT_AUTHORED_LANE_LABEL
 from agent.common.source_kinds import DEFAULT_SOURCE_KIND
 from agent.common.source_kinds import SHELF_QUALIFIERS
 from agent.common.source_kinds import SOURCE_KINDS
@@ -61,21 +59,6 @@ class TestKindForLane:
         assert kind_for_lane("BUILDING_LAW_OIB") == "building_law"
 
 
-class TestAgentAuthoredLane:
-    def test_it_is_a_lane_inside_the_office_kind(self):
-        assert AGENT_AUTHORED_LANE.startswith("office_")
-        assert kind_for_lane(AGENT_AUTHORED_LANE) == "office"
-
-    def test_the_lane_has_exactly_one_label_and_the_registry_carries_it(self):
-        from agent.common.norm_registry import _LANE_LABELS
-
-        assert _LANE_LABELS[AGENT_AUTHORED_LANE] == AGENT_AUTHORED_LANE_LABEL
-
-    def test_the_label_names_no_approver(self):
-        assert AGENT_AUTHORED_LANE_LABEL == f"{PRODUCT_NAME}-Dokument"
-        assert "{" not in AGENT_AUTHORED_LANE_LABEL
-
-
 class TestMailLanes:
     def test_the_project_thread_is_project_and_the_office_thread_is_office(self):
         from agent.common.source_kinds import MAIL_LANE
@@ -84,19 +67,8 @@ class TestMailLanes:
         assert kind_for_lane(MAIL_LANE) == "project"
         assert kind_for_lane(OFFICE_MAIL_LANE) == "office"
 
-    def test_both_lanes_carry_the_one_label(self):
-        from agent.common.norm_registry import _LANE_LABELS
-        from agent.common.source_kinds import MAIL_LANE
-        from agent.common.source_kinds import MAIL_LANE_LABEL
-        from agent.common.source_kinds import OFFICE_MAIL_LANE
-
-        assert _LANE_LABELS[MAIL_LANE] == _LANE_LABELS[OFFICE_MAIL_LANE] == MAIL_LANE_LABEL == "E-Mail"
-
 
 class TestSourceKindLookup:
-    def test_known_kind(self):
-        assert source_kind("office").label == "Bürobibliothek"
-
     def test_unknown_kind_fails_open(self):
         assert source_kind("nope").key == DEFAULT_SOURCE_KIND
 
@@ -148,9 +120,6 @@ class TestNoBindingNote:
 
 
 class TestShelf:
-    def test_the_enum_holds_exactly_the_five_shelves(self):
-        assert {shelf.value for shelf in Shelf} == {"office_shelf", "project", "session", "base", "personal"}
-
     @pytest.mark.parametrize(
         "value,expected",
         [

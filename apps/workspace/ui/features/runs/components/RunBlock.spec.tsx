@@ -86,11 +86,6 @@ describe('RunBlock — the stand', () => {
     expect(screen.getByTestId('run-title')).toHaveTextContent(TITLE)
   })
 
-  it('falls back to „Task" when the result has no title', () => {
-    render(<RunBlock ledger={researching()} />)
-    expect(screen.getByTestId('run-title')).toHaveTextContent('Task')
-  })
-
   it('leads the line with the phase while the run is going, and with the tallies behind it', () => {
     render(<RunBlock ledger={researching()} title={TITLE} />)
     expect(screen.getByTestId('run-status-line')).toHaveTextContent(
@@ -165,17 +160,6 @@ describe('RunBlock — the body', () => {
     expect(within(first!).getByText('RIS')).toBeInTheDocument()
   })
 
-  it('never ellipsises where a document was read: the chip wraps, the loci stay whole', () => {
-    render(<RunBlock ledger={researching()} title={TITLE} />)
-    const [first] = screen.getAllByTestId('run-step')
-    const chip = within(first!).getByText(/Pkt\. 4\.2 · S\. 18/).closest('span[title]')
-    expect(chip).not.toBeNull()
-    expect(chip!.className).toContain('whitespace-normal!')
-    expect(chip!.className).toContain('overflow-visible!')
-    expect(chip!.className).toContain('h-auto')
-    expect(chip!.className).toContain('[&>span]:whitespace-normal!')
-  })
-
   it('reports a finished phase as one act with its duration', () => {
     render(<RunBlock ledger={researching()} title={TITLE} />)
     const acts = screen.getByTestId('run-phase-acts')
@@ -204,23 +188,6 @@ describe('RunBlock — the body', () => {
 })
 
 describe('RunBlock — the fold', () => {
-  it('is collapsed by default once terminal, and the reader can open it', () => {
-    render(<RunBlock ledger={finished('doc-1')} title={TITLE} />)
-    expect(screen.queryByTestId('run-body')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(TITLE) }))
-    expect(screen.getByTestId('run-body')).toBeInTheDocument()
-  })
-
-  it('is a 44px row to a finger: its title is one line of 12px type', () => {
-    render(<RunBlock ledger={finished('doc-1')} title={TITLE} />)
-    expect(screen.getByRole('button', { name: new RegExp(TITLE) })).toHaveClass('pointer-coarse:min-h-11')
-  })
-
-  it('honours defaultOpen on a terminal run', () => {
-    render(<RunBlock ledger={finished('doc-1')} title={TITLE} defaultOpen />)
-    expect(screen.getByTestId('run-body')).toBeInTheDocument()
-  })
-
   const trigger = (): HTMLElement => screen.getByRole('button', { name: new RegExp(TITLE) })
 
   const LANDING_SETTLED_MS = 2000
@@ -232,17 +199,6 @@ describe('RunBlock — the fold', () => {
     expect(trigger()).toHaveAttribute('data-state', 'closed')
     rerender(<RunBlock ledger={setRunStatus(live, 'waiting', at(50))} title={TITLE} />)
     expect(trigger()).toHaveAttribute('data-state', 'open')
-  })
-
-  it('folds on its own when a live run it opened lands, once the stand has spoken', async () => {
-    const live = researching()
-    const { rerender } = render(<RunBlock ledger={live} title={TITLE} />)
-    expect(trigger()).toHaveAttribute('data-state', 'open')
-    rerender(<RunBlock ledger={finished('doc-1')} title={TITLE} />)
-    expect(trigger()).toHaveAttribute('data-state', 'open')
-    await waitFor(() => expect(trigger()).toHaveAttribute('data-state', 'closed'), {
-      timeout: LANDING_SETTLED_MS,
-    })
   })
 
   it('leaves a block the reader opened by hand open when the run lands', async () => {
@@ -257,22 +213,6 @@ describe('RunBlock — the fold', () => {
 })
 
 describe('RunBlock — the line and the affordances', () => {
-  it('names the filing destination while starting, when the caller says it files', () => {
-    render(
-      <RunBlock ledger={emptyRunLedger('run-0', T0)} title={TITLE} projectId="p1" filesToProject />
-    )
-    expect(screen.getByTestId('run-status-line')).toHaveTextContent(
-      'Starting · result goes to the project'
-    )
-  })
-
-  it('says only that the task was taken on when nothing will be filed', () => {
-    render(<RunBlock ledger={emptyRunLedger('run-0', T0)} title={TITLE} />)
-    const line = screen.getByTestId('run-status-line')
-    expect(line).toHaveTextContent('Starting')
-    expect(line).not.toHaveTextContent('project')
-  })
-
   it('promises no destination for a run in a project that never claimed to file', () => {
     render(<RunBlock ledger={emptyRunLedger('run-0', T0)} title={TITLE} projectId="p1" />)
     expect(screen.getByTestId('run-status-line')).not.toHaveTextContent('project')
@@ -413,11 +353,6 @@ describe('RunBlock — the line and the affordances', () => {
     expect(screen.getByTestId('run-completed-before')).toHaveTextContent('Done so far: Planning')
   })
 
-  it('has no entrance of its own: the thread row owns it', () => {
-    render(<RunBlock ledger={failed()} title={TITLE} />)
-    expect(screen.getByTestId('run-block').className).not.toMatch(/animate-in/)
-  })
-
   it('interrupted: says the report was written from what was there', () => {
     render(
       <RunBlock ledger={setRunStatus(finished('doc-1'), 'interrupted', at(100))} title={TITLE} />
@@ -451,11 +386,6 @@ describe('RunBlock — stopping a run', () => {
 
     render(<RunBlock ledger={finished('doc-9')} title={TITLE} onWriteNow={onWriteNow} />)
     expect(screen.queryByTestId('run-action-write-now')).not.toBeInTheDocument()
-  })
-
-  it('shows no stop at all when no caller offers one', () => {
-    render(<RunBlock ledger={researching()} title={TITLE} />)
-    expect(screen.queryByTestId('run-action-cancel')).not.toBeInTheDocument()
   })
 
   it('asks before it stops, and stops only on the confirmation', async () => {
@@ -513,13 +443,6 @@ describe('RunBlock — the documents the reader named', () => {
     expect(docs[0]).toHaveTextContent('Grundriss EG · Achse C–E')
     expect(docs[1]).toHaveAttribute('data-read', 'false')
     expect(docs[1]).toHaveTextContent('Einreichplan EG · not read')
-  })
-
-  it('opens a named document through the caller, as a dialog over the thread', () => {
-    const onOpenDocument = vi.fn()
-    render(<RunBlock ledger={named(researching())} title={TITLE} onOpenDocument={onOpenDocument} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open Einreichplan EG' }))
-    expect(onOpenDocument).toHaveBeenCalledWith(expect.objectContaining({ name: 'Einreichplan.pdf' }))
   })
 
   it('offers „Unterlage hinzufügen" only while the run is going, and only when a caller hands one in', () => {

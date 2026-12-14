@@ -60,32 +60,6 @@ describe('KeyboardShortcuts', () => {
     }
   })
 
-  test('org and sign-out entries follow their capability props', async () => {
-    render(<KeyboardShortcuts authRequired={false} canViewOrganization={false} />)
-
-    pressCmdK()
-
-    expect(await screen.findByText('New project')).toBeInTheDocument()
-    expect(screen.queryByText('Organization')).toBeNull()
-    expect(screen.queryByText('Sign out')).toBeNull()
-  })
-
-  test('? opens the shortcuts cheatsheet', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
-
-    fireEvent.keyDown(window, { key: '?', shiftKey: true })
-
-    expect(await screen.findByText('Keyboard shortcuts')).toBeInTheDocument()
-    for (const group of ['General', 'Jump to', 'Chat']) {
-      expect(screen.getByRole('heading', { level: 3, name: group })).toBeInTheDocument()
-    }
-    expect(screen.getByText('Open the search')).toBeInTheDocument()
-    expect(screen.getByText('Close a dialog or menu')).toBeInTheDocument()
-    expect(screen.getByText('Send message')).toBeInTheDocument()
-    expect(screen.getByText('New line')).toBeInTheDocument()
-    expect(screen.getByText('Pick a numbered option')).toBeInTheDocument()
-  })
-
   test('the cheatsheet documents every jump the handler actually binds', async () => {
     render(<KeyboardShortcuts authRequired canViewOrganization canAccessOfficeShelf />)
 
@@ -193,16 +167,6 @@ describe('KeyboardShortcuts', () => {
     fireEvent.keyDown(window, { key: 'p' })
     expect(push).not.toHaveBeenCalled()
     expect(useProjectOverview.getState().open).toBe(false)
-  })
-
-  test('a bare modifier keypress does not spend the armed leader', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
-
-    fireEvent.keyDown(window, { key: 'g' })
-    fireEvent.keyDown(window, { key: 'Shift', shiftKey: true })
-    fireEvent.keyDown(window, { key: 'p' })
-
-    await waitFor(() => expect(useProjectOverview.getState().open).toBe(true))
   })
 
   test('plain-key shortcuts do not fire while typing in an input', async () => {

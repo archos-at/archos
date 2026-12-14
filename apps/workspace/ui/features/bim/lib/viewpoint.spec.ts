@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { frameBox } from '@/lib/annotations/view-frame'
 import {
   captureViewpoint,
+  renderPoint,
   restoreViewpoint,
   type CameraSnapshot,
   type CaptureState,
@@ -73,13 +75,6 @@ function state(overrides: Partial<CaptureState> = {}): CaptureState {
     ...overrides,
   }
 }
-
-const hasNegativeZero = (value: unknown): boolean =>
-  typeof value === 'number'
-    ? Object.is(value, -0)
-    : value !== null && typeof value === 'object'
-      ? Object.values(value).some(hasNegativeZero)
-      : false
 
 describe('captureViewpoint truncation', () => {
   const many = (count: number) => {
@@ -163,21 +158,6 @@ describe('captureViewpoint camera', () => {
       )
     ).toBeLessThan(1e-9)
     expect(Math.hypot(camera.up.x, camera.up.y, camera.up.z)).toBeCloseTo(1, 9)
-  })
-
-  it('is the identity for a zero frame, with no negative zero anywhere', () => {
-    for (const frame of [null, {}, { originShift: null, wasmRtcOffset: null }]) {
-      const vp = captureViewpoint(
-        state({
-          frame,
-          camera: { ...PERSPECTIVE, position: { x: 0, y: 0, z: 0 }, target: { x: 0, y: 0, z: -1 } },
-          section: { atMetres: 0, flipped: false },
-        })
-      )
-      expect(vp.camera.position).toEqual({ x: 0, y: 0, z: 0 })
-      expect(vp.camera.direction).toEqual({ x: 0, y: 1, z: 0 })
-      expect(hasNegativeZero(vp)).toBe(false)
-    }
   })
 
   it('pins the orthographic convention: wire scale is the full height, 2 x getOrthoSize()', () => {
@@ -315,17 +295,45 @@ describe('restoreViewpoint', () => {
     expect(restored.missing).toBe(2)
   })
 
-  it('leaves the camera where it is for a view without one, and says the viewer frames its selection', () => {
+  it('leaves the camera where it is for a view without one when no element of it has a box', () => {
     const camera = fresh()
     const before = { ...camera.snapshot }
     const restored = restoreViewpoint(
       { camera: null, components: { selection: [ELEMENTS[0]!.globalId], defaultVisibility: true, exceptions: [], coloring: [] } },
       camera,
-      context
+      { ...context, boxOf: () => null }
     )
     expect(camera.snapshot).toEqual(before)
-    expect(restored.framed).toBe(true)
+    expect(restored.framed).toBe(false)
     expect(restored.selected).toEqual(new Set([11]))
+  })
+
+  it('opens a view without a camera at the camera the server frames on the same world box', () => {
+    const world = { min: { x: 2682996, y: 1245002.7, z: 0 }, max: { x: 2683004, y: 1245003, z: 3 } }
+    const a = renderPoint(world.min, RTC)
+    const b = renderPoint(world.max, RTC)
+    const render = {
+      min: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), z: Math.min(a.z, b.z) },
+      max: { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y), z: Math.max(a.z, b.z) },
+    }
+    const camera = fresh()
+    const restored = restoreViewpoint(
+      { camera: null, components: { selection: [ELEMENTS[0]!.globalId], defaultVisibility: true, exceptions: [], coloring: [] } },
+      camera,
+      { ...context, boxOf: (id) => (id === 11 ? render : null) }
+    )
+    const server = frameBox(world)
+    const position = renderPoint(server.position, RTC)
+
+    expect(restored.framed).toBe(true)
+    expect(camera.snapshot.position.x).toBeCloseTo(position.x, 6)
+    expect(camera.snapshot.position.y).toBeCloseTo(position.y, 6)
+    expect(camera.snapshot.position.z).toBeCloseTo(position.z, 6)
+    expect(camera.snapshot.fovRadians).toBeCloseTo((server.fieldOfView * Math.PI) / 180, 12)
+    const centre = renderPoint({ x: 2683000, y: 1245002.85, z: 1.5 }, RTC)
+    expect(camera.snapshot.target.x).toBeCloseTo(centre.x, 6)
+    expect(camera.snapshot.target.y).toBeCloseTo(centre.y, 6)
+    expect(camera.snapshot.target.z).toBeCloseTo(centre.z, 6)
     expect(restoreViewpoint(captureViewpoint(state()), fresh(), context).framed).toBe(false)
   })
 

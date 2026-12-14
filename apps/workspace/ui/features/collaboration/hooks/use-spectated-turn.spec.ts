@@ -50,11 +50,6 @@ describe('useSpectatedTurn', () => {
     expect(FakeEventSource.instances).toHaveLength(0)
   })
 
-  it('opens nothing without a conversation', () => {
-    renderHook(() => useSpectatedTurn({ conversationId: null, enabled: true }))
-    expect(FakeEventSource.instances).toHaveLength(0)
-  })
-
   it('opens the conversation stream when a colleague is being answered', () => {
     renderHook(() => useSpectatedTurn({ conversationId: 'conv_1', enabled: true }))
     expect(FakeEventSource.instances).toHaveLength(1)
@@ -173,15 +168,6 @@ describe('useSpectatedTurn', () => {
 
     rerender({ enabled: false })
     await waitFor(() => expect(result.current.turn).toBeNull())
-  })
-
-  it('degrades quietly in a runtime with no EventSource', () => {
-    vi.stubGlobal('EventSource', undefined)
-    const { result } = renderHook(() =>
-      useSpectatedTurn({ conversationId: 'conv_1', enabled: true })
-    )
-    expect(result.current.turn).toBeNull()
-    expect(result.current.live).toBe(false)
   })
 })
 

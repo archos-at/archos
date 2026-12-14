@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { IMMUTABLE, LONG_REVALIDATE, cacheControlFor } from './cache-control.mjs'
-
-test('hashed build assets are immutable', () => {
-  assert.equal(cacheControlFor('/_astro/BaseLayout.M30jRaNT.css'), IMMUTABLE)
-})
+import { LONG_REVALIDATE, cacheControlFor } from './cache-control.mjs'
 
 test('unhashed media revalidate after a week, never immutable', () => {
   assert.equal(cacheControlFor('/media/product-model-check.webp'), LONG_REVALIDATE)

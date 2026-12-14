@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
+from agent.common import files_grant
 from agent.common.plan_documents import PlanDocuments
 from agent.common.plan_documents import sanitize_plan_documents
 from agent.common.provider_limiter import RESEARCH
@@ -35,7 +36,6 @@ from .job_outcome import persist
 from .job_status import _current_job_status
 from .job_status import _finalize_cancelled_run
 from .job_status import _update_status_if_not_terminal
-from .legacy_agent_class_paths import agent_type_of
 from .report_passes import _bound_card_registry
 from .run_ledger_fold import RunLedgerFold
 
@@ -51,7 +51,7 @@ class JobRequest:
     job_id: str
     input_text: str
     agent_config_name: str
-    agent_type: str | None = None
+    agent_type: str
     parent_span_id: str | None = None
     parent_function_id: str | None = None
     parent_function_name: str | None = None
@@ -75,15 +75,6 @@ class JobRequest:
     documents: dict | None = None
     request_envelope: dict | None = None
     knowledge_context: dict | None = None
-    agent_class_path: str | None = None  # drop after release 2026-W50
-
-    @property
-    def registered_agent_type(self) -> str:
-        if self.agent_type is not None:
-            return self.agent_type
-        if self.agent_class_path is not None:
-            return agent_type_of(self.agent_class_path)
-        raise ValueError(f"job {self.job_id} names no agent_type")
 
     @property
     def identity(self) -> dict:
@@ -119,7 +110,7 @@ async def run_agent_job(
     job_id: str,
     input_text: str,
     agent_config_name: str,
-    agent_type: str | None = None,
+    agent_type: str,
     parent_span_id: str | None = None,
     parent_function_id: str | None = None,
     parent_function_name: str | None = None,
@@ -143,13 +134,15 @@ async def run_agent_job(
     documents: dict | None = None,
     request_envelope: dict | None = None,
     knowledge_context: dict | None = None,
-    agent_class_path: str | None = None,  # drop after release 2026-W50
 ):
     request = JobRequest(**{name: value for name, value in locals().items() if name not in _PROCESS_KNOBS})
     scope = JobScope()
     _prepare_process(scope, request, configure_logging, log_level)
+    from .research_workflow import execution_timeout
+
     try:
-        await _execute(scope, request)
+        with files_grant.run_until(time.time() + execution_timeout().total_seconds()):
+            await _execute(scope, request)
     except asyncio.CancelledError:
         await _finish_cancelled(scope, request)
     except Exception as exc:
@@ -208,7 +201,7 @@ def _prepare_process(scope: JobScope, request: JobRequest, configure_logging: bo
     install_step_stack_repair()
     logger.info(
         "Research worker received: agent=%s, config=%s, job_id=%s",
-        request.agent_type or request.agent_class_path,
+        request.agent_type,
         request.agent_config_name,
         request.job_id,
     )
@@ -228,7 +221,7 @@ async def _execute(scope: JobScope, request: JobRequest) -> None:
     clock = BootClock("research-job")  # paid by every job, not once per process
     with clock.phase("load_config"):
         config = load_config(request.config_file_path)
-    agent_cls = get_agent_config(request.registered_agent_type).load()
+    agent_cls = get_agent_config(request.agent_type).load()
 
     building = time.monotonic()
     async with WorkflowBuilder.from_config(config=config) as builder:

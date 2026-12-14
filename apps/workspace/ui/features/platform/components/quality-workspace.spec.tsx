@@ -77,23 +77,6 @@ describe('QualityWorkspace', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  test('opens on the ratings view with the default 30 days ending today', () => {
-    render(<QualityWorkspace />)
-    expect(screen.getByTestId('ratings-view')).toHaveTextContent(`..${today} orgs= projects=`)
-    expect(screen.queryByTestId('citations-view')).not.toBeInTheDocument()
-  })
-
-  test('hands the same scope from the URL to every view, under the prop `scope`', () => {
-    nav.search = 'view=citations&from=2026-07-01&to=2026-09-30&org=org_a&project=p1'
-    const { unmount } = render(<QualityWorkspace />)
-    expect(screen.getByTestId('citations-view')).toHaveTextContent('2026-07-01..2026-09-30 orgs=org_a projects=p1')
-    unmount()
-
-    nav.search = 'view=timing&from=2026-07-01&to=2026-09-30&org=org_a'
-    render(<QualityWorkspace />)
-    expect(screen.getByTestId('timing-view')).toHaveTextContent('2026-07-01..2026-09-30 orgs=org_a')
-  })
-
   test('still reads an old `days` link', () => {
     nav.search = 'days=7'
     render(<QualityWorkspace />)

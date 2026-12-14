@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { toast } from 'sonner'
-import { LEGACY_FOLDER_DRAG_TYPE } from './legacy-drag-types'
 import {
   DOCUMENT_DRAG_TYPE,
   DOCUMENT_IDS_DRAG_TYPE,
@@ -33,21 +32,6 @@ describe('telling an internal drag from an upload', () => {
 
   it('does not mistake an in-app document drag for one', () => {
     expect(isExternalFileDrag(transfer([DOCUMENT_DRAG_TYPE]))).toBe(false)
-  })
-
-  it('treats a missing dataTransfer as not-an-upload rather than throwing', () => {
-    expect(isExternalFileDrag(null)).toBe(false)
-  })
-})
-
-describe('documentDragProps', () => {
-  it('carries the document id under our own MIME type', () => {
-    const props = documentDragProps('doc-1')
-    const dt = transfer([])
-    props.onDragStart({ dataTransfer: dt } as unknown as React.DragEvent)
-
-    expect(dt.setData).toHaveBeenCalledWith(DOCUMENT_DRAG_TYPE, 'doc-1')
-    expect(dt.effectAllowed).toBe('copyMove')
   })
 })
 
@@ -288,31 +272,6 @@ describe('useFolderDropTarget', () => {
         dragEvent(
           transfer([FOLDER_DRAG_TYPE, `${FOLDER_DRAG_TYPE}:ok`], { [FOLDER_DRAG_TYPE]: 'ok' }),
         ),
-      ),
-    )
-    expect(onDropFolder).toHaveBeenCalledWith('ok', 'target')
-  })
-
-  it('takes a folder drag written under the type a tab one release old uses', () => {
-    const onDropFolder = vi.fn()
-    const { result } = renderHook(() =>
-      useFolderDropTarget({
-        folderId: 'target',
-        onDropDocument: vi.fn(),
-        onDropFolder,
-      }),
-    )
-
-    act(() =>
-      result.current.dropProps.onDragOver(
-        dragEvent(transfer([LEGACY_FOLDER_DRAG_TYPE, `${LEGACY_FOLDER_DRAG_TYPE}:ok`])),
-      ),
-    )
-    expect(result.current.isOver).toBe(true)
-
-    act(() =>
-      result.current.dropProps.onDrop(
-        dragEvent(transfer([LEGACY_FOLDER_DRAG_TYPE, `${LEGACY_FOLDER_DRAG_TYPE}:ok`], { [LEGACY_FOLDER_DRAG_TYPE]: 'ok' })),
       ),
     )
     expect(onDropFolder).toHaveBeenCalledWith('ok', 'target')

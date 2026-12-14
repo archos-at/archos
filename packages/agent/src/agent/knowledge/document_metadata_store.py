@@ -168,6 +168,9 @@ class DocumentMetadataStore:
     ) -> None:
         return records_impl.register(self, collection, filename, summary, tags, topics, document_id=document_id)
 
+    def adopt_document_id(self, collection: str, filename: str, document_id: str) -> bool:
+        return records_impl.adopt_document_id(self, collection, filename, document_id)
+
     def _take_back_retained(self, conn, collection: str, filename: str, *, document_id: str | None = None) -> None:
         return records_impl._take_back_retained(self, conn, collection, filename, document_id=document_id)
 

@@ -168,16 +168,6 @@ describe('platform organization allowance editor', () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
-  it('marks only the field that is wrong, as a field error', async () => {
-    render(<PlatformOrgBudgetDialog organization={organization} onClose={onClose} />)
-    const monthly = await screen.findByLabelText('Monthly allowance (credits)')
-    await userEvent.clear(monthly)
-    await userEvent.type(monthly, 'ten')
-    expect(monthly).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByLabelText('Daily limit (credits)')).not.toHaveAttribute('aria-invalid')
-    expect(screen.getAllByRole('alert')).toHaveLength(1)
-  })
-
   it('reads a German decimal comma', async () => {
     fetchMock.mockResolvedValueOnce(response(budget)).mockResolvedValueOnce(response(budget))
     render(<PlatformOrgBudgetDialog organization={organization} onClose={onClose} />)

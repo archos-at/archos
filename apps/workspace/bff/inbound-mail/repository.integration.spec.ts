@@ -18,9 +18,9 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { fileIdOf } from './__fixtures__/file-ids'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now().toString(36)
@@ -56,7 +56,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
     return Array.from(rows)[0] as T
   }
 
-  const keyOf = (mailId: string, name = 'raw.eml') => `org/${ORG}/project/${projectId}/_inbound-mail/${mailId}/${name}`
+  const fileOf = (mailId: string, name = 'raw.eml') => fileIdOf(`${projectId}/mail/${mailId}/${name}`)
 
   async function reception(mailId: string, bytes = 1000): Promise<void> {
     await inTenant(() =>
@@ -67,8 +67,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
         addressId,
         envelopeFrom: 'sender@example.org',
         rawSizeBytes: bytes,
-        stagingBucket: 'org-test-bucket',
-        rawStorageKey: keyOf(mailId),
+        rawFileId: fileOf(mailId),
         receivedAt: new Date(),
         expiresAt: new Date(Date.now() + 30 * 86_400_000),
       }),
@@ -185,7 +184,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
 
     const fields = (mailId: string) =>
       ({
-        readStorageKey: keyOf(mailId, 'read.json'),
+        readFileId: fileOf(mailId, 'read.json'),
         messageId: `m-${mailId}@example.org`,
         inReplyTo: [],
         referenceIds: [],
@@ -241,7 +240,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
         kind: 'attachment' as const,
         filename: 'S-101.pdf',
         contentType: 'application/pdf',
-        storageKey: keyOf(mailId, '1'),
+        fileId: fileOf(mailId, '1'),
         scanStatus: 'clean' as const,
         scanEngine: 'ClamAV 1.5.4/28157',
         scannedAt: new Date(),
@@ -295,14 +294,14 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
       expect(await inTenant(() => repo.findMailForReceive(erased))).toMatchObject({
         status: 'dropped',
         droppedReason: 'auto_reply',
-        rawStorageKey: null,
+        rawFileId: null,
         envelopeFrom: null,
       })
 
       const deferred = await received()
       await inTenant(() => repo.dropMail(deferred, { reason: 'delivery_report', erasureDeferred: true }))
       const row = await inTenant(() => repo.findMailForReceive(deferred))
-      expect(row).toMatchObject({ status: 'dropped', rawStorageKey: keyOf(deferred) })
+      expect(row).toMatchObject({ status: 'dropped', rawFileId: fileOf(deferred) })
       expect(row?.erasureDeferredAt).not.toBeNull()
     })
   })
@@ -315,14 +314,14 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
     beforeAll(async () => {
       documentId = (
         await one<{ id: string }>(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id,
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
                                  content_hash, screened_hash, screening_outcome)
-          VALUES (${ORG}, ${USER}, 'S-101_B.pdf', ${`k/inbound/${STAMP}/b`}, ${`coll_inbound_${STAMP}`}, 'completed', 'project',
+          VALUES (${ORG}, ${USER}, 'S-101_B.pdf', gen_random_uuid(), ${`coll_inbound_${STAMP}`}, 'completed', 'project',
                   ${projectId}::uuid, ${'b'.repeat(64)}, ${'b'.repeat(64)}, 'clean') RETURNING id`)
       ).id
       await one(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, content_hash)
-        VALUES (${ORG}, ${USER}, 'Gehalten.pdf', ${`k/inbound/${STAMP}/h`}, ${`coll_inbound_${STAMP}`}, 'quarantined', 'project',
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, content_hash)
+        VALUES (${ORG}, ${USER}, 'Gehalten.pdf', gen_random_uuid(), ${`coll_inbound_${STAMP}`}, 'quarantined', 'project',
                 ${projectId}::uuid, ${'c'.repeat(64)}) RETURNING id`)
       threadId = (
         await one<{ id: string }>(sql`
@@ -377,8 +376,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
     it('keeps the thread a reply cites among its candidates, however many newer threads share its subject', async () => {
       await one(sql`
         WITH docs AS (
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-          SELECT ${ORG}, ${USER}, 'Crowd ' || n || '.md', ${`k/inbound/${STAMP}/crowd/`} || n, ${`coll_inbound_${STAMP}`}, 'completed', 'project', ${projectId}::uuid
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+          SELECT ${ORG}, ${USER}, 'Crowd ' || n || '.md', gen_random_uuid(), ${`coll_inbound_${STAMP}`}, 'completed', 'project', ${projectId}::uuid
             FROM generate_series(1, 60) AS n
           RETURNING id)
         INSERT INTO mail_threads (organization_id, project_id, document_id, base_subject, locale, created_by, last_entry_at)
@@ -387,8 +386,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
       const guided = (
         await one<{ id: string }>(sql`
           WITH doc AS (
-            INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-            VALUES (${ORG}, ${USER}, 'Guided.md', ${`k/inbound/${STAMP}/guided`}, ${`coll_inbound_${STAMP}`}, 'completed', 'project', ${projectId}::uuid)
+            INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+            VALUES (${ORG}, ${USER}, 'Guided.md', gen_random_uuid(), ${`coll_inbound_${STAMP}`}, 'completed', 'project', ${projectId}::uuid)
             RETURNING id)
           INSERT INTO mail_threads (organization_id, project_id, document_id, base_subject, thread_index_guid, locale, created_by, last_entry_at)
           SELECT ${ORG}, ${projectId}::uuid, id, 'statik dach', '6f1d2c3b-4a5e-4f60-8172-839405a6b7c8', 'de', ${USER}, now() - interval '30 days' FROM doc
@@ -431,14 +430,14 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
     it('names the same plan number’s latest earlier index as a revision candidate, newest version first, screened and unmistakable only', async () => {
       const screened = async (filename: string, created: string, versionAt: string | null, seed: string): Promise<string> => {
         const { id } = await one<{ id: string }>(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id,
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
                                  content_hash, screened_hash, screening_outcome, created_at)
-          VALUES (${ORG}, ${USER}, ${filename}, ${`k/inbound/${STAMP}/plan-${seed}`}, ${`coll_inbound_${STAMP}`}, 'completed', 'project',
+          VALUES (${ORG}, ${USER}, ${filename}, gen_random_uuid(), ${`coll_inbound_${STAMP}`}, 'completed', 'project',
                   ${projectId}::uuid, ${seed.padEnd(64, '0')}, ${seed.padEnd(64, '0')}, 'clean', now() - ${created}::interval) RETURNING id`)
         if (versionAt) {
           await one(sql`
-            INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, created_at)
-            VALUES (${ORG}, ${id}::uuid, ${projectId}::uuid, 1, 'superseded', ${`k/inbound/${STAMP}/plan-${seed}/v1`}, ${USER}, now() - ${versionAt}::interval)
+            INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, created_at)
+            VALUES (${ORG}, ${id}::uuid, ${projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${USER}, now() - ${versionAt}::interval)
             RETURNING id`)
         }
         return id
@@ -454,8 +453,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
         INSERT INTO project_folders (organization_id, project_id, name, path)
         VALUES (${ORG}, ${projectId}::uuid, 'Eingang', 'Eingang') RETURNING id`)
       await one(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id, content_hash)
-        VALUES (${ORG}, ${USER}, 'tw-7_c.pdf', ${`k/inbound/${STAMP}/plan-held`}, ${`coll_inbound_${STAMP}`}, 'quarantined', 'project',
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id, content_hash)
+        VALUES (${ORG}, ${USER}, 'tw-7_c.pdf', gen_random_uuid(), ${`coll_inbound_${STAMP}`}, 'quarantined', 'project',
                 ${projectId}::uuid, ${heldFolderId}::uuid, ${'d7'.padEnd(64, '0')}) RETURNING id`)
 
       const found = await inTenant(() =>
@@ -499,7 +498,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
         repo.holdMail(
           mailId,
           {
-            readStorageKey: keyOf(mailId, 'read.json'),
+            readFileId: fileOf(mailId, 'read.json'),
             messageId: `<m-${mailId}@example.org>`,
             inReplyTo: [],
             referenceIds: [],
@@ -535,7 +534,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
               kind: 'attachment',
               filename: 'S-101.pdf',
               contentType: 'application/pdf',
-              storageKey: keyOf(mailId, '1'),
+              fileId: fileOf(mailId, '1'),
               scanStatus: 'clean',
               scanEngine: 'ClamAV 1.5.4/28157',
               scannedAt: new Date(),

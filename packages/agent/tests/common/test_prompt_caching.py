@@ -223,10 +223,6 @@ class TestTheMarkerIsOnTheWire:
             system = self._payload(model)["messages"][0]
             assert system["content"][-1][CACHE_CONTROL_FIELD] == {"type": "ephemeral"}, model
 
-    def test_the_responses_api_drops_it_which_is_why_the_chat_role_left_it(self):
-        system = self._payload("openai/gpt-6.1-terra", responses=True)["input"][0]
-        assert all(CACHE_CONTROL_FIELD not in block for block in system["content"])
-
 
 def test_the_chat_role_runs_on_chat_completions():
     from pathlib import Path

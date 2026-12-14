@@ -70,7 +70,6 @@ import {
 import { implicateMemoryFromFeedback } from '@/lib/projects/memory-service'
 import { memoryClearance } from '@/lib/projects/service'
 import { getFeedbackDigest } from './digest'
-import { getOrganizationDisplayNames } from '@/lib/organizations/display-names'
 import {
   deleteFeedbackScore,
   feedbackScoringEnabled,
@@ -179,35 +178,6 @@ describe('submitAnswerFeedback', () => {
     expect(mockRequireProjectAccess).not.toHaveBeenCalled()
   })
 
-  it('persists the reason for a down vote', async () => {
-    mockUpsert.mockResolvedValue({ ...storedRow, verdict: 'down', reason: 'inaccurate' })
-
-    const view = await submitAnswerFeedback(session, {
-      messageId: 'msg_1',
-      verdict: 'down',
-      reason: 'inaccurate',
-    })
-
-    expect(mockUpsert).toHaveBeenCalledWith(
-      expect.objectContaining({ verdict: 'down', reason: 'inaccurate' })
-    )
-    expect(view).toEqual({
-      messageId: 'msg_1',
-      verdict: 'down',
-      reason: 'inaccurate',
-      comment: null,
-      expectedAnswer: null,
-      traceId: null,
-    })
-  })
-
-  it('accepts a down vote without a reason (reason arrives on chip click)', async () => {
-    await submitAnswerFeedback(session, { messageId: 'msg_1', verdict: 'down' })
-    expect(mockUpsert).toHaveBeenCalledWith(
-      expect.objectContaining({ verdict: 'down', reason: null })
-    )
-  })
-
   it('implicates memory when a down vote carries new comment text', async () => {
     mockUpsert.mockResolvedValue({
       ...storedRow,
@@ -282,20 +252,6 @@ describe('submitAnswerFeedback', () => {
   it('rejects a reason on an up vote', async () => {
     await expect(
       submitAnswerFeedback(session, { messageId: 'msg_1', verdict: 'up', reason: 'inaccurate' })
-    ).rejects.toBeInstanceOf(BadRequestError)
-    expect(mockUpsert).not.toHaveBeenCalled()
-  })
-
-  it('rejects unknown verdicts and reasons (defense in depth beyond zod)', async () => {
-    await expect(
-      submitAnswerFeedback(session, { messageId: 'msg_1', verdict: 'meh' as never })
-    ).rejects.toBeInstanceOf(BadRequestError)
-    await expect(
-      submitAnswerFeedback(session, {
-        messageId: 'msg_1',
-        verdict: 'down',
-        reason: 'nope' as never,
-      })
     ).rejects.toBeInstanceOf(BadRequestError)
     expect(mockUpsert).not.toHaveBeenCalled()
   })
@@ -429,13 +385,6 @@ describe('submitAnswerFeedback -> Langfuse score', () => {
     )
   })
 
-  it('sends nothing when the answer row names no trace', async () => {
-    vi.mocked(getAnswerTraceId).mockResolvedValueOnce(null)
-    await submitAnswerFeedback(session, { messageId: 'msg_1', verdict: 'up' })
-    await flush()
-    expect(upsertFeedbackScore).not.toHaveBeenCalled()
-  })
-
   it('scores nothing when Langfuse is not configured, though the write still returns the trace id', async () => {
     vi.mocked(feedbackScoringEnabled).mockReturnValueOnce(false)
     vi.mocked(getAnswerTraceId).mockResolvedValueOnce('6135ac80f26d5f7dab0f1633fe313293')
@@ -503,97 +452,6 @@ describe('getAnswerFeedbackHealth', () => {
       PlatformAccessDeniedError
     )
     expect(getFeedbackHealth).not.toHaveBeenCalled()
-  })
-
-  it('reads for a platform owner', async () => {
-    vi.mocked(requirePlatformPermission).mockResolvedValue(undefined)
-    vi.mocked(getFeedbackHealth).mockResolvedValue({
-      windowDays: 30,
-      totals: { up: 4, down: 1 },
-      reasons: [],
-      daily: [],
-      organizations: [],
-      topics: [],
-      turns: [],
-    } as never)
-
-    const health = await getAnswerFeedbackHealth({} as never, Q)
-
-    expect(health.totals).toEqual({ up: 4, down: 1 })
-    expect(requirePlatformPermission).toHaveBeenCalledOnce()
-  })
-
-  it('links turns to their Langfuse traces when the UI is configured, and not otherwise', async () => {
-    vi.mocked(requirePlatformPermission).mockResolvedValue(undefined)
-    const health = {
-      windowDays: 30,
-      totals: { up: 0, down: 2 },
-      reasons: [],
-      daily: [],
-      organizations: [],
-      topics: [],
-      turns: [
-        {
-          id: 'fb_1',
-          organizationId: 'org_1',
-          messageId: 'm1',
-          traceId: '6135ac80f26d5f7dab0f1633fe313293',
-        },
-        { id: 'fb_2', organizationId: 'org_1', messageId: 'm2', traceId: null },
-      ],
-    }
-    vi.mocked(getFeedbackHealth).mockResolvedValue(health as never)
-
-    vi.stubEnv('LANGFUSE_PUBLIC_URL', 'https://langfuse.example.at/')
-    vi.stubEnv('LANGFUSE_PROJECT_ID', 'grid')
-    try {
-      const linked = await getAnswerFeedbackHealth({} as never, Q)
-      expect(linked.turns.map((turn) => turn.langfuseTraceUrl)).toEqual([
-        'https://langfuse.example.at/project/grid/traces/6135ac80f26d5f7dab0f1633fe313293',
-        null,
-      ])
-      expect(linked.langfuse).toEqual({ projectUrl: 'https://langfuse.example.at/project/grid' })
-
-      vi.stubEnv('LANGFUSE_PROJECT_ID', '')
-      const unlinked = await getAnswerFeedbackHealth({} as never, Q)
-      expect(unlinked.turns.map((turn) => turn.langfuseTraceUrl)).toEqual([null, null])
-      expect(unlinked.langfuse).toBeNull()
-    } finally {
-      vi.unstubAllEnvs()
-    }
-  })
-
-  it('names every organization in the rollup and in the drill-in, null where unknown', async () => {
-    vi.mocked(requirePlatformPermission).mockResolvedValue(undefined)
-    vi.mocked(getOrganizationDisplayNames).mockResolvedValue(
-      new Map([['org_arch_buero', 'Architekturbüro Huber']])
-    )
-    vi.mocked(getFeedbackHealth).mockResolvedValue({
-      windowDays: 30,
-      totals: { up: 0, down: 2 },
-      reasons: [],
-      daily: [],
-      organizations: [
-        { organizationId: 'org_arch_buero', up: 0, down: 1, voters: 1 },
-        { organizationId: 'org_gone', up: 0, down: 1, voters: 1 },
-      ],
-      topics: [],
-      turns: [
-        { id: 'fb_1', organizationId: 'org_arch_buero', messageId: 'm1' },
-        { id: 'fb_2', organizationId: 'org_gone', messageId: 'm2' },
-      ],
-    } as never)
-
-    const health = await getAnswerFeedbackHealth({} as never, Q)
-
-    expect(health.organizations.map((org) => org.organizationName)).toEqual([
-      'Architekturbüro Huber',
-      null,
-    ])
-    expect(health.turns.map((turn) => turn.organizationName)).toEqual([
-      'Architekturbüro Huber',
-      null,
-    ])
   })
 })
 

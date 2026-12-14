@@ -286,14 +286,6 @@ describe('restricted folders and the shared prompt view (ADR-0087)', () => {
     expect(rolesReaders).toEqual([null])
     expect(view).not.toContain('Honorarnote.pdf')
   })
-
-  it('builds the same shared view for every chat: listing a restricted document is not using it', async () => {
-    dbRows = rowFor('vienna', 'PROJECT_CONTEXT v1')
-
-    expect(await loadProjectPromptView('proj-1', 'org-1')).not.toContain('Honorarnote.pdf')
-    expect(await loadProjectPromptView('proj-1', 'org-1')).not.toContain('Honorarnote.pdf')
-    expect(rolesReaders).toEqual([null])
-  })
 })
 
 describe('unreadable documents ride beside the cached view', () => {

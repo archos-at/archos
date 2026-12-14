@@ -16,7 +16,7 @@ REPO_ROOT="$(cd "$UI_DIR/../.." && pwd)"
 # A port nobody holds, unless the caller names one. Parallel runs in one
 # container (two agents, two worktrees) each get their own: a fixed default made
 # the second die at `pg_ctl: could not start server` before any migration ran.
-# TCP on 127.0.0.1 rather than the unix socket alone, because the vitest suites
+# TCP on 127.0.0.1 rather than the unix socket alone, because the integration suites
 # below connect to 127.0.0.1:$PORT. The OS picks an ephemeral port and the
 # probe releases it; the window before `pg_ctl` binds it again is milliseconds.
 PORT="${RLS_TEST_PORT:-$(node -e '
@@ -154,6 +154,19 @@ release_databases() {
 }
 RELEASE_URLS="TEST_RELEASE_SOURCE_DATABASE_URL=postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app_release_source TEST_RELEASE_TARGET_DATABASE_URL=postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app_release_target TEST_CARRY_DATABASE_URL=postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app_carry_target"
 
+# `bun test` takes a file only as `./path` and fails on one that does not exist,
+# so a suite named before its file lands (below) is left out here.
+bun_test() {
+  local args=() arg
+  for arg in "$@"; do
+    case "$arg" in
+      -*) args+=("$arg") ;;
+      *) if [ -e "$arg" ]; then args+=("./${arg#./}"); fi ;;
+    esac
+  done
+  bun run test:specs "${args[@]}"
+}
+
 # `--only <spec…>`: the migrated cluster and the restricted role, for the specs
 # named and nothing else. For one suite while you work on it, and for the
 # measurements that are not part of the gate (`task workspace:search:latency`). The
@@ -164,10 +177,10 @@ if [ "${1:-}" = "--only" ]; then
   rename_rls_roles
   release_databases
   echo "==> running $* as app_rw"
-  env $RELEASE_URLS \
+  export $RELEASE_URLS
   TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
   TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_app" \
-    npx vitest run "$@"
+    bun_test "$@"
   exit 0
 fi
 
@@ -196,7 +209,7 @@ run_step() {
 # order. The inbound mail and mail thread suites (ADR-0137) are named there before
 # their files exist, one per package that writes one: the repository (D7, D8),
 # the sweeps (D12), the review-first ratchet (D9), append (D9), follow (D10)
-# and the archive (D11). A name vitest finds no file for filters nothing, and
+# and the archive (D11). `bun_test` leaves out a name with no file yet, and
 # `integration-suite-coverage.spec.ts` fails a spec that lands under any other
 # name, so a suite cannot arrive here unrun.
 echo "==> renaming the row-level-security roles as the deploy does, after the migrations"
@@ -219,19 +232,19 @@ release_databases
 #    the QUEUE_SHARDS shards has its own copy. `orchestrator.integration.spec.ts`
 #    skips without a Hatchet engine.
 QUEUE_SHARDS="${RLS_QUEUE_SHARDS:-4}"
-SOLO_STEPS="site-resolution editions-in-time onboarding-door synthetic-country pdf-source"
+SOLO_STEPS="site-resolution editions-in-time onboarding-door synthetic-country pdf-source files-adoption"
 app_url() { echo "postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/$1"; }
 clone_db() { $PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $1 TEMPLATE grid_app OWNER $OWNER;"; }
 for step in $SOLO_STEPS; do clone_db "grid_${step//-/_}"; done
 for shard in $(seq 1 "$QUEUE_SHARDS"); do clone_db "grid_queue_$shard"; done
 
-solo() { TEST_DATABASE_URL="$(app_url "grid_${1//-/_}")" run_step "$1" npx vitest run; }
-releases() { run_step release-transfer env $RELEASE_URLS npx vitest run && run_step carry env $RELEASE_URLS npx vitest run; }
+solo() { TEST_DATABASE_URL="$(app_url "grid_${1//-/_}")" run_step "$1" bun_test --parallel; }
+releases() { export $RELEASE_URLS; run_step release-transfer bun_test --parallel && run_step carry bun_test --parallel; }
 queue_shard() {
   TEST_DATABASE_URL="$(app_url "grid_queue_$1")" TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_queue_$1" \
-    run_step one-at-a-time npx vitest run --no-file-parallelism --passWithNoTests --shard="$1/$QUEUE_SHARDS"
+    run_step one-at-a-time bun_test --isolate --shard="$1/$QUEUE_SHARDS"
 }
-batch() { TEST_DATABASE_URL="$(app_url grid_app)" run_step batch npx vitest run; }
+batch() { TEST_DATABASE_URL="$(app_url grid_app)" run_step batch bun_test --parallel; }
 
 STEP_LOGS="$WORKDIR/steps"
 mkdir -p "$STEP_LOGS"
@@ -4386,13 +4399,12 @@ apply_in um_0244 0244_usage_events_model_once.down.sql
 apply_in um_0244 0244_usage_events_model_once.sql
 check_in um_0244 "$STATE_0244" "a-doubled=openai/gpt-6.1-terra,b-once=openai/gpt-6.1-terra,c-no-prefix=gpt-4ogpt-4o,d-none=null" "0244 applies again after its down and folds nothing twice"
 echo "==> 0244 model folded once and its down migration verified"
-# Migration 0245 and the step-1 backfills of deploy 2 (ADR-0182 phase 4).
-# 0245: current_org() and current_user_id() read app.* only; its down restores
-# 0241. The step-1 backfills of apps/workspace/backfills/ run through the
-# deploy Job's runner against seeded rows, twice each, and the mention and lane
-# rewrites are checked on literal values.
+
 # ---------------------------------------------------------------------------
-echo "==> verifying migration 0245 and the step-1 backfills on sn_0245"
+# Migration 0245 (ADR-0182 phase 4): current_org() and current_user_id() read
+# app.* only; its down restores 0241.
+# ---------------------------------------------------------------------------
+echo "==> verifying migration 0245 on sn_0245"
 migrate_before sn_0245 0245_app_session_settings_only
 apply_in sn_0245 0245_app_session_settings_only.sql
 apply_in sn_0245 0245_app_session_settings_only.sql   # up twice: idempotent
@@ -4403,46 +4415,7 @@ check_in sn_0245 "SELECT count(*) FROM pg_attrdef d JOIN pg_attribute a ON a.att
 apply_in sn_0245 0245_app_session_settings_only.down.sql
 check_in sn_0245 "SELECT current_org() FROM (SELECT set_config('grid.organization_id', 'org_old', false)) AS s" "org_old" "0245 down: current_org() falls back to grid.organization_id again"
 apply_in sn_0245 0245_app_session_settings_only.sql
-
-sql_in sn_0245 <<'SQL'
-INSERT INTO inbox_items (organization_id, recipient_user_id, type, resource_type, resource_id, anchor_id, group_key, actionable, count, created_at) VALUES
-  ('org_b1', 'user_b1', 'piloti.asks_you', 'document', 'doc_1', 'ann_1', 'piloti.asks_you:document:doc_1:ann_1', true, 2, '2026-11-01'),
-  ('org_b1', 'user_b1', 'agent.asks_you', 'document', 'doc_1', 'ann_1', 'agent.asks_you:document:doc_1:ann_1', true, 1, '2026-11-10'),
-  ('org_b1', 'user_b1', 'piloti.work_done', 'document', 'doc_1', 'ann_2', 'piloti.work_done:document:doc_1:ann_2', false, 1, '2026-11-02'),
-  ('org_b1', 'user_b1', 'mention.requested', 'document', 'doc_1', 'ann_3', 'mention.requested:document:doc_1:ann_3', true, 1, '2026-11-03');
-INSERT INTO projects (id, organization_id, name, created_by, collection_name)
-VALUES ('aaaaaaaa-0000-4000-8000-000000000245', 'org_b1', 'Backfill 0245', 'user_b1', 'proj_0245');
-INSERT INTO documents (id, organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-VALUES ('d1d1d1d1-0000-4000-8000-000000000245', 'org_b1', 'user_b1', 'a.pdf', 'k/0245/a', 'proj_0245', 'completed', 'project', 'aaaaaaaa-0000-4000-8000-000000000245');
-INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, w, h, kind, body, author_kind, status, created_by, mentions)
-VALUES ('org_b1', 'd1d1d1d1-0000-4000-8000-000000000245', 1, 1, 'region', 0.1, 0.1, 0.5, 0.5, 'question', 'Laufbreite?', 'piloti', 'proposed', 'user_b1',
-        '[{"targetId": "agent:piloti", "display": "agent:piloti"}, {"targetId": "user_b2", "display": "Ben"}]');
-INSERT INTO inbox_items (organization_id, recipient_user_id, type, resource_type, resource_id, anchor_id, group_key, actionable, payload) VALUES
-  ('org_b1', 'user_b2', 'mention.requested', 'document', 'doc_2', 'ann_9', 'mention.requested:document:doc_2:ann_9', true,
-   '{"note": "agent:piloti", "mentions": [{"targetId": "agent:piloti", "display": "Agent"}]}');
-INSERT INTO citation_events (organization_id, turn_id, agent, kind, severity, detail) VALUES
-  ('org_b1', 'turn_1', 'agent', 'health', 'info', '{"lanes": {"office_piloti": 2, "office_agent": 3, "project": 1}}'),
-  ('org_b1', 'turn_2', 'agent', 'health', 'info', '{"lanes": {"office_piloti": 4}}'),
-  ('org_b1', 'turn_3', 'agent', 'health', 'info', '{"lanes": {"project": 5}}');
-INSERT INTO conversations (id, organization_id, created_by) VALUES ('conv_0245', 'org_b1', 'user_b1');
-INSERT INTO messages (id, conversation_id, organization_id, role, content, metadata)
-VALUES ('e1e1e1e1-0000-4000-8000-000000000245', 'conv_0245', 'org_b1', 'user', '@agent:piloti office_piloti',
-        '{"mentions": [{"targetId": "agent:piloti", "display": "agent:piloti"}], "lane": "office_piloti", "lanes": ["office_piloti", "project"], "counts": {"office_piloti": 1}}');
-SQL
-run_backfill_twice sn_0245 actor-kind
-run_backfill_twice sn_0245 inbox-types
-check_in sn_0245 "SELECT string_agg(type || '=' || count || '@' || created_at::date, ',' ORDER BY type) FROM inbox_items WHERE recipient_user_id = 'user_b1'" "agent.asks_you=3@2026-11-01,agent.work_done=1@2026-11-02,mention.requested=1@2026-11-03" "backfill: an old inbox row folds into its twin or takes the new type, and others stay"
-check_in sn_0245 "SELECT count(*) FROM inbox_items WHERE group_key LIKE 'piloti.%'" "0" "backfill: no group key keeps the old type"
-run_backfill_twice sn_0245 mention-ids
-check_in sn_0245 "SELECT author_kind || ' ' || status FROM document_annotations WHERE document_id = 'd1d1d1d1-0000-4000-8000-000000000245'" "agent proposed" "backfill: the agent's proposal is the agent's, still proposed"
-check_in sn_0245 "SELECT mentions::text FROM document_annotations WHERE document_id = 'd1d1d1d1-0000-4000-8000-000000000245'" '[{"display": "agent:piloti", "targetId": "agent:core"}, {"display": "Ben", "targetId": "user_b2"}]' "backfill: a mark's agent mention takes the new id, a person's and the display text stay"
-check_in sn_0245 "SELECT payload::text FROM inbox_items WHERE anchor_id = 'ann_9'" '{"note": "agent:piloti", "mentions": [{"display": "Agent", "targetId": "agent:core"}]}' "backfill: an inbox payload's mention takes the new id, free text stays"
-run_backfill_twice sn_0245 lanes
-check_in sn_0245 "SELECT string_agg(detail -> 'lanes' ->> 'office_agent', ',' ORDER BY detail::text) FROM citation_events WHERE detail -> 'lanes' ? 'office_agent'" "4,5" "backfill: a lane count moves to the new key and adds to one already there"
-check_in sn_0245 "SELECT count(*) FROM citation_events WHERE detail -> 'lanes' ? 'office_piloti'" "0" "backfill: no lane count keeps the old key"
-check_in sn_0245 "SELECT metadata::text FROM messages WHERE id = 'e1e1e1e1-0000-4000-8000-000000000245'" '{"lane": "office_agent", "lanes": ["office_agent", "project"], "counts": {"office_piloti": 1}, "mentions": [{"display": "agent:piloti", "targetId": "agent:core"}]}' "backfill: a message's agent mention and lane values take the new names, its keys and display text stay"
-check_in sn_0245 "SELECT content FROM messages WHERE id = 'e1e1e1e1-0000-4000-8000-000000000245'" '@agent:piloti office_piloti' "backfill: a message's text stays as written"
-echo "==> migration 0245 and the step-1 backfills verified"
+echo "==> migration 0245 verified"
 
 echo "==> verifying migration 0246 and the step-3 rename on ns_0246"
 migrate_before ns_0246 0246_documents_live_name_by_producer
@@ -5156,3 +5129,81 @@ apply_in vp_0304 0304_annotation_viewpoints.sql
 apply_in vp_0304 0304_annotation_viewpoints.sql   # up twice: idempotent
 check_in vp_0304 "SELECT string_agg(anchor, ',') FROM document_annotations" "page" "0304 applies again after its down, every old mark on a page"
 echo "==> 0304 viewpoints, BCF import columns, their CHECKs and their down migration verified"
+
+# ---------------------------------------------------------------------------
+# 0310: a usage event is booked once per generation id of its organization. A
+# generation a row of before already holds twice keeps every row and its cost:
+# each booking but the first carries its own row id after the generation id. The
+# down drops the index and leaves those ids.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0310 once-per-generation index, its rows of before and its down migration on usage_0310"
+migrate_before usage_0310 0310_usage_events_once_per_generation
+sql_in usage_0310 <<'SQL'
+INSERT INTO llm_usage_events (id, organization_id, generation_id, cost_usd, created_at) VALUES
+  ('a1a1a1a1-0000-4000-8000-000000000310', 'org_0310', 'gen-twice', 0.10, '2026-12-01T10:00:00Z'),
+  ('a2a2a2a2-0000-4000-8000-000000000310', 'org_0310', 'gen-twice', 0.10, '2026-12-01T10:00:01Z'),
+  ('a3a3a3a3-0000-4000-8000-000000000310', 'org_0310', 'gen-twice', 0.10, '2026-12-01T10:00:02Z'),
+  ('a4a4a4a4-0000-4000-8000-000000000310', 'org_0310', 'gen-once',  0.20, '2026-12-01T10:00:03Z'),
+  ('a5a5a5a5-0000-4000-8000-000000000310', 'org_0310', NULL,        0.30, '2026-12-01T10:00:04Z'),
+  ('a6a6a6a6-0000-4000-8000-000000000310', 'org_0310', NULL,        0.30, '2026-12-01T10:00:05Z'),
+  ('a7a7a7a7-0000-4000-8000-000000000310', 'org_0310_other', 'gen-twice', 0.40, '2026-12-01T10:00:06Z');
+SQL
+apply_in usage_0310 0310_usage_events_once_per_generation.sql
+check_in usage_0310 "SELECT count(*) || ' rows, ' || sum(cost_usd)::numeric(10,2) FROM llm_usage_events" "7 rows, 1.50" "0310 keeps every row of before and its cost"
+check_in usage_0310 "SELECT string_agg(generation_id, ',' ORDER BY created_at) FROM llm_usage_events WHERE organization_id = 'org_0310' AND generation_id IS NOT NULL" \
+  "gen-twice,gen-twice#a2a2a2a2-0000-4000-8000-000000000310,gen-twice#a3a3a3a3-0000-4000-8000-000000000310,gen-once" \
+  "0310: the first booking keeps its generation id, each later one carries its row id"
+check_in usage_0310 "SELECT generation_id FROM llm_usage_events WHERE organization_id = 'org_0310_other'" "gen-twice" "0310: another organization's booking of the same generation is not a second one"
+U310="INSERT INTO llm_usage_events (organization_id, generation_id) VALUES"
+refused_in usage_0310 "$U310 ('org_0310', 'gen-twice')" "uniq_llm_usage_events_generation" "a generation was booked a second time"
+refused_in usage_0310 "$U310 ('org_0310', 'gen-new'), ('org_0310', 'gen-new')" "uniq_llm_usage_events_generation" "one statement booked a generation twice"
+sql_in usage_0310 <<<"$U310 ('org_0310', NULL), ('org_0310', NULL), ('org_0310_third', 'gen-twice')"
+apply_in usage_0310 0310_usage_events_once_per_generation.sql   # up twice: idempotent
+check_in usage_0310 "SELECT count(*) FROM llm_usage_events WHERE generation_id LIKE '%#%'" "2" "0310 applied twice appends nothing more"
+apply_in usage_0310 0310_usage_events_once_per_generation.down.sql
+check_in usage_0310 "SELECT count(*) FROM pg_indexes WHERE indexname = 'uniq_llm_usage_events_generation'" "0" "0310 down drops the index"
+sql_in usage_0310 <<<"$U310 ('org_0310', 'gen-once')"
+apply_in usage_0310 0310_usage_events_once_per_generation.sql
+check_in usage_0310 "SELECT count(*) FROM llm_usage_events WHERE organization_id = 'org_0310' AND generation_id LIKE 'gen-once%'" "2" "0310 applies again after its down, over a generation booked twice meanwhile"
+echo "==> 0310 once-per-generation index, its rows of before and its down migration verified"
+
+# ---------------------------------------------------------------------------
+# 0312: a document that names neither a file nor an old key fails as
+# bytes_missing. A row the copy job has not reached keeps its key and its
+# status, a row that names its file is left alone, and a quarantined one stays
+# with its reviewer.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0312 failing of documents without a file, run twice and its down migration on nofile_0312"
+migrate_before nofile_0312 0312_documents_without_a_file_failed
+sql_in nofile_0312 <<'SQL'
+INSERT INTO projects (id, organization_id, name, created_by, collection_name)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000312', 'org_0312', 'Files 0312', 'user_1', 'proj_0312');
+INSERT INTO documents (id, organization_id, created_by, filename, storage_key, file_id, collection_name, status, error_message, scope, project_id) VALUES
+  ('d1d1d1d1-0000-4000-8000-000000000312', 'org_0312', 'user_1', 'gone.pdf',      NULL,       NULL,                                   'proj_0312', 'completed',   NULL,         'project', 'aaaaaaaa-0000-4000-8000-000000000312'),
+  ('d2d2d2d2-0000-4000-8000-000000000312', 'org_0312', 'user_1', 'gone-read.pdf', NULL,       NULL,                                   'proj_0312', 'failed',      'gave_up',    'project', 'aaaaaaaa-0000-4000-8000-000000000312'),
+  ('d3d3d3d3-0000-4000-8000-000000000312', 'org_0312', 'user_1', 'waiting.pdf',   'k/0312/3', NULL,                                   'proj_0312', 'completed',   NULL,         'project', 'aaaaaaaa-0000-4000-8000-000000000312'),
+  ('d4d4d4d4-0000-4000-8000-000000000312', 'org_0312', 'user_1', 'moved.pdf',     NULL,       'f4f4f4f4-0000-4000-8000-000000000312', 'proj_0312', 'completed',   NULL,         'project', 'aaaaaaaa-0000-4000-8000-000000000312'),
+  ('d5d5d5d5-0000-4000-8000-000000000312', 'org_0312', 'user_1', 'held.pdf',      NULL,       NULL,                                   'proj_0312', 'quarantined', NULL,         'project', 'aaaaaaaa-0000-4000-8000-000000000312');
+SQL
+apply_in nofile_0312 0312_documents_without_a_file_failed.sql
+check_in nofile_0312 "SELECT string_agg(filename || ':' || status || ':' || coalesce(error_message, '-'), ',' ORDER BY id) FROM documents WHERE organization_id = 'org_0312'" \
+  "gone.pdf:failed:bytes_missing,gone-read.pdf:failed:bytes_missing,waiting.pdf:completed:-,moved.pdf:completed:-,held.pdf:quarantined:-" \
+  "0312 fails only the documents without a file or a key, and leaves a quarantined one"
+sql_in nofile_0312 <<<"UPDATE documents SET updated_at = '2026-01-01T00:00:00Z' WHERE organization_id = 'org_0312'"
+apply_in nofile_0312 0312_documents_without_a_file_failed.sql   # up twice: idempotent
+check_in nofile_0312 "SELECT count(*) FROM documents WHERE organization_id = 'org_0312' AND updated_at > '2026-01-01T00:00:00Z'" "0" "0312 applied twice writes no row again"
+apply_in nofile_0312 0312_documents_without_a_file_failed.down.sql
+check_in nofile_0312 "SELECT count(*) FROM documents WHERE organization_id = 'org_0312' AND error_message = 'bytes_missing'" "2" "0312 down leaves the documents failed"
+echo "==> 0312 failing of documents without a file verified"
+
+echo "==> verifying the 0322 private project chat policy and its down migration on ppc_0322"
+migrate_until ppc_0322 0322_private_project_chat_owner_only
+PPC0322="SELECT (SELECT (qual LIKE '%visibility <> %private%')::text FROM pg_policies WHERE schemaname = 'public' AND tablename = 'conversations') || ':' || (pg_get_functiondef('personal_conversation_hidden(text)'::regprocedure) LIKE '%visibility = ''private''%')::text || ':' || (SELECT prosecdef::text FROM pg_proc WHERE oid = 'legal_hold_blocks(text, text, text)'::regprocedure)"
+check_in ppc_0322 "$PPC0322" "true:true:true" "0322 holds a private chat in a project to its people, on conversations and every table that asks personal_conversation_hidden, and a legal hold reads past it"
+apply_in ppc_0322 0322_private_project_chat_owner_only.down.sql
+check_in ppc_0322 "$PPC0322" "false:false:false" "0322 down gives a private project chat back to the organization and the legal hold to its caller"
+check_in ppc_0322 "SELECT (qual LIKE '%current_system_reader%')::text FROM pg_policies WHERE schemaname = 'public' AND tablename = 'conversations'" "true" "0322 down keeps 0269's hold on a chat without a project"
+apply_in ppc_0322 0322_private_project_chat_owner_only.sql
+apply_in ppc_0322 0322_private_project_chat_owner_only.sql   # up twice: idempotent
+check_in ppc_0322 "$PPC0322" "true:true:true" "0322 applies again after its down, twice"
+echo "==> 0322 private project chat policy and its down migration verified"

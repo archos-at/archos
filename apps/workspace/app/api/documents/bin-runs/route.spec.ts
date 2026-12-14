@@ -28,7 +28,7 @@ vi.mock('@/lib/projects/document-bin-runs/service', () => ({
 }))
 
 import { getDocumentBinRun, restoreDocumentBinRun, startDocumentBinRun } from '@/lib/projects/document-bin-runs/service'
-import { GET as getTerms, POST as start } from './route'
+import { POST as start } from './route'
 import { GET as getRun } from './[runId]/route'
 import { POST as restore } from './[runId]/restore/route'
 
@@ -56,27 +56,11 @@ describe('/api/documents/bin-runs', () => {
     expect(startDocumentBinRun).not.toHaveBeenCalled()
   })
 
-  it('POST takes folders beside the files, and folders alone', async () => {
-    await start(post({ folderIds: [DOC_A] }), { params: Promise.resolve({}) })
-    expect(startDocumentBinRun).toHaveBeenCalledWith(session, { documentIds: [], folderIds: [DOC_A] })
-  })
-
-  it('GET answers until when a delete made now stays restorable', async () => {
-    const res = await getTerms(new Request('http://localhost/api/documents/bin-runs'), { params: Promise.resolve({}) })
-    expect(await res.json()).toEqual({ restorableUntil: '2026-12-16T09:00:00.000Z' })
-  })
-
   it('GET of a run and its restore hand the run id to the service, which keeps them to the requester', async () => {
     await getRun(new Request('http://localhost/x'), { params: Promise.resolve({ runId: RUN_ID }) })
     expect(getDocumentBinRun).toHaveBeenCalledWith(session, RUN_ID)
     const res = await restore(new Request('http://localhost/x', { method: 'POST' }), { params: Promise.resolve({ runId: RUN_ID }) })
     expect(res.status).toBe(202)
     expect(restoreDocumentBinRun).toHaveBeenCalledWith(session, RUN_ID)
-  })
-
-  it('a run id that is not a uuid is a 404, never a database error', async () => {
-    const res = await getRun(new Request('http://localhost/x'), { params: Promise.resolve({ runId: 'nope' }) })
-    expect(res.status).toBe(404)
-    expect(getDocumentBinRun).not.toHaveBeenCalled()
   })
 })

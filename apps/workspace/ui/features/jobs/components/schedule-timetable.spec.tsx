@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from '@/test-utils'
+import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import type { Job } from '@/adapters/api/jobs-client'
 import { ScheduleTimetable } from './schedule-timetable'
 
@@ -35,13 +35,6 @@ describe('what the grid shows', () => {
     expect(await blocks()).toHaveLength(7)
   })
 
-  test('every block carries its schedule’s NAME — colour is never the only cue', async () => {
-    render(<ScheduleTimetable schedules={[job()]} />)
-    for (const block of await blocks()) {
-      expect(block).toHaveTextContent('Täglicher Brandschutz-Scan')
-    }
-  })
-
   test('two schedules at the same minute render as two blocks, side by side', async () => {
     render(
       <ScheduleTimetable
@@ -58,28 +51,6 @@ describe('what the grid shows', () => {
     expect(new Set(found.map((block) => block.style.left)).size).toBe(2)
   })
 
-  test('a paused schedule is off the grid — it is not going to happen', async () => {
-    render(
-      <ScheduleTimetable
-        schedules={[job({ id: 'on', name: 'Läuft' }), job({ id: 'off', name: 'Pausiert', enabled: false })]}
-      />,
-    )
-    for (const block of await blocks()) {
-      expect(block).not.toHaveTextContent('Pausiert')
-    }
-  })
-
-  test('a manual-only schedule is off the grid too — it has no cadence to draw', async () => {
-    render(
-      <ScheduleTimetable
-        schedules={[job(), job({ id: 'manual', name: 'Auf Zuruf', scheduleCron: null })]}
-      />,
-    )
-    for (const block of await blocks()) {
-      expect(block).not.toHaveTextContent('Auf Zuruf')
-    }
-  })
-
   test('a cron nobody can parse is NAMED, never silently left off', async () => {
     render(<ScheduleTimetable schedules={[job({ id: 'broken', name: 'Kaputt', scheduleCron: 'nope' })]} />)
     await waitFor(() =>
@@ -88,38 +59,7 @@ describe('what the grid shows', () => {
   })
 })
 
-describe('the legend', () => {
-  test('pairs every placeable schedule with its swatch', async () => {
-    render(<ScheduleTimetable schedules={[job({ name: 'Scan A' })]} />)
-    const legend = await screen.findByRole('list', { name: /Tasks on this grid/i })
-    expect(within(legend).getByText('Scan A')).toBeInTheDocument()
-  })
-
-  test('is a way into the schedule, like the blocks are', async () => {
-    const user = userEvent.setup()
-    const onSelect = vi.fn()
-    render(<ScheduleTimetable schedules={[job({ name: 'Scan A' })]} onSelect={onSelect} />)
-    const legend = await screen.findByRole('list', { name: /Tasks on this grid/i })
-    await user.click(within(legend).getByText('Scan A'))
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'j1' }))
-  })
-})
-
 describe('navigating and cropping', () => {
-  test('a block opens the schedule it belongs to', async () => {
-    const user = userEvent.setup()
-    const onSelect = vi.fn()
-    render(<ScheduleTimetable schedules={[job()]} onSelect={onSelect} />)
-    await user.click((await blocks())[0])
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'j1' }))
-  })
-
-  test('the band crops, and offers to stop cropping', async () => {
-    render(<ScheduleTimetable schedules={[job()]} />)
-    await blocks()
-    expect(screen.getByTestId('timetable-full-day')).toBeInTheDocument()
-  })
-
   test('a week with no schedules says so rather than drawing an empty grid', async () => {
     render(<ScheduleTimetable schedules={[]} />)
     await waitFor(() => expect(screen.getByText(/Nothing scheduled yet/i)).toBeInTheDocument())

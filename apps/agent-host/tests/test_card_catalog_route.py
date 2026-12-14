@@ -5,7 +5,6 @@ from httpx import ASGITransport
 from httpx import AsyncClient
 
 from agent.cards.models import AnswerCard
-from agent_host.routes.cards import FEATURE_REQUEST_URL
 from agent_host.routes.cards import add_card_catalog_routes
 
 _CARD_TYPES = [getattr(c.model_fields["type"].annotation, "__args__", ("?",))[0] for c in AnswerCard.__args__]
@@ -32,27 +31,3 @@ async def catalog(app):
 async def test_lists_every_card_type_with_a_count(catalog):
     assert [card["type"] for card in catalog["cards"]] == _CARD_TYPES
     assert catalog["cardCount"] == len(_CARD_TYPES)
-
-
-async def test_each_card_carries_what_it_shows(catalog):
-    calculation = next(c for c in catalog["cards"] if c["type"] == "calculation")
-    assert calculation["summary"]
-    assert calculation["emittedBy"] == "agent"
-    assert calculation["interaction"] == "presentational"
-
-    fields = {field["name"]: field for field in calculation["fields"]}
-    assert fields["steps"]["type"] == "[CalculationStep]"
-    assert "CalculationStep" in catalog["buildingBlocks"]
-
-
-async def test_points_at_the_github_feature_request_form(catalog):
-    feature_request = catalog["featureRequest"]
-    assert feature_request["url"] == FEATURE_REQUEST_URL
-    assert feature_request["repository"] == "https://github.com/GRID-check/grid-oib-agent"
-    assert "template=02-enhancement.yml" in feature_request["url"]
-    assert feature_request["label"]
-
-
-async def test_the_route_is_json_serializable_end_to_end(catalog):
-    compliance = next(c for c in catalog["cards"] if c["type"] == "ifc_compliance")
-    assert compliance["example"]["type"] == "ifc_compliance"

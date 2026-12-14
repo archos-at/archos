@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import {
-  IBAN_LENGTHS,
+  IBAN_REGISTRY,
   SCREENING_PLACEHOLDERS,
   SCREENING_WHITESPACE,
   buildContentRules,
@@ -41,7 +41,7 @@ interface Fixture {
     classes_sha256: string
     fold_sha256: string
   }
-  iban_lengths: Record<string, number>
+  iban_registry: Record<string, string>
 }
 
 const FIXTURE_PATH = join(
@@ -135,12 +135,6 @@ describe('content screen: the character tables Python is held to too', () => {
   )
   const assignedSet = new Set(assigned)
 
-  it("runs on the fixture's Unicode version or a newer one", () => {
-    const [major, minor] = (process.versions.unicode ?? '0.0').split('.').map(Number)
-    const [wantMajor, wantMinor] = fixture.unicode.version.split('.').map(Number)
-    expect(major > wantMajor || (major === wantMajor && minor >= wantMinor)).toBe(true)
-  })
-
   it('takes whitespace to be exactly the White_Space property, as Python does', () => {
     const whiteSpace = /\p{White_Space}/u
     const listed = [...SCREENING_WHITESPACE].map((char) => char.codePointAt(0))
@@ -183,7 +177,7 @@ describe('content screen: the character tables Python is held to too', () => {
   })
 
   it('holds the IBAN registry Python defines', () => {
-    expect(Object.fromEntries(IBAN_LENGTHS)).toEqual(fixture.iban_lengths)
+    expect(Object.fromEntries(IBAN_REGISTRY)).toEqual(fixture.iban_registry)
   })
 })
 

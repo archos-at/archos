@@ -4,7 +4,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn: vi.fn(async () => undefined) }))
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/conversations/personal-shelf-use', () => ({ personalShelfUseOf: vi.fn(async () => null) }))
 vi.mock('./repository', () => ({
   insertDefinition: vi.fn(),
@@ -45,7 +44,6 @@ import * as repository from './repository'
 import { recordSubmission } from './run-moves'
 import {
   delegateTask,
-  isDelegatableTaskKind,
   TASK_GOAL_MAX_CHARS,
 } from './delegation'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -207,13 +205,6 @@ describe('delegateTask', () => {
     expect(insertedDefinition.plan.prompt).toContain('/submission-check')
     expect(insertedDefinition.plan.prompt).not.toContain('verbindlich')
     expect(resolveSkillSnapshot).not.toHaveBeenCalled()
-  })
-
-  it('freezes no snapshot, so nothing can be delivered without the model asking', async () => {
-    await delegateTask(session, { projectId: PROJECT, kind: 'submission_check', goal: 'Prüf die Einreichung' })
-
-    expect(insertedDefinition.plan.skill).toEqual({})
-    expect(insertedRun.skillSnapshot).toEqual({})
   })
 
   it('quotes the version being revised into the prompt, fenced and bounded', async () => {
@@ -388,16 +379,6 @@ describe('delegateTask', () => {
   })
 })
 
-describe('isDelegatableTaskKind', () => {
-  it('accepts the four engines and refuses the two job outputs', () => {
-    for (const kind of ['compliance_check', 'submission_check', 'document', 'revision']) {
-      expect(isDelegatableTaskKind(kind)).toBe(true)
-    }
-    expect(isDelegatableTaskKind('chat')).toBe(false)
-    expect(isDelegatableTaskKind('deep-research')).toBe(false)
-  })
-})
-
 describe('a cadence turns the delegation into a schedule', () => {
   it('creates a recurring definition and dispatches nothing', async () => {
     const result = await delegateTask(session, {
@@ -488,7 +469,6 @@ describe('what a delegated run is told to produce', () => {
     }
   })
 })
-
 
 describe('nothing is handed over from a conversation that drew on a restricted folder (ADR-0087)', () => {
   const THREAD = 's_confined'

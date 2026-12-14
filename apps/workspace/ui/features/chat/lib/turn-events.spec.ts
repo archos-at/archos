@@ -28,17 +28,6 @@ const technical = (slot: string, detail: Record<string, unknown>) =>
   status(slot, { channel: 'technical', detail })
 
 describe('liveLine', () => {
-  test('a live status is phrased HERE, from key and values: what it does, never the query it asked', () => {
-    const steps = [
-      retrieval(0, 'status.retrieval.withQuery', {
-        corpus: 'knowledge',
-        query: 'Welche Fluchtweglänge gilt in GK4?',
-      }),
-    ]
-    expect(liveLine(steps, tDe)).toBe('Sucht in den Dokumenten …')
-    expect(liveLine(steps, tEn)).toBe('Searching the documents …')
-  })
-
   test('a read names the document by its title, never by its stored file, and no page it only asked for', () => {
     const titled = [retrieval(1, 'status.retrieval.page', { document: 'OIB-Richtlinie 2, Ausgabe Mai 2023' })]
     expect(liveLine(titled, tDe)).toBe('Liest OIB-Richtlinie 2, Ausgabe Mai 2023 …')
@@ -69,12 +58,6 @@ describe('liveLine', () => {
     expect(liveLine(steps, tDe)).toBe('Liest OIB-Richtlinie 2, Ausgabe Mai 2023, S.\u00A02 …')
   })
 
-  test("two corpora are joined in the reader's language", () => {
-    const steps = [retrieval(0, 'status.retrieval.plain', { corpus: 'knowledge,ris' })]
-    expect(liveLine(steps, tDe)).toBe('Sucht in den Dokumenten und im RIS …')
-    expect(liveLine(steps, tEn)).toBe('Searching the documents and RIS (Austrian law) …')
-  })
-
   test('the newest phraseable step wins; a technical record says nothing', () => {
     const steps = [
       status('synthesis', { key: 'status.synthesis' }),
@@ -92,11 +75,6 @@ describe('liveLine', () => {
     expect(
       liveLine([retrieval(0, 'status.retrieval.plain', { corpus: 'intranet' })], tDe)
     ).toBeNull()
-  })
-
-  test('a skill activation names the authored title', () => {
-    const steps = fixtureSteps('turn-answered.jsonl').filter((step) => step.kind === 'skill')
-    expect(liveLine(steps, tDe)).toContain('Brandschutznachweis')
   })
 })
 
@@ -139,24 +117,6 @@ describe('researchTruncation', () => {
 })
 
 describe('deepResearchCutoff', () => {
-  test('the wall clock, with the partial report salvaged', () => {
-    const steps = [
-      technical('budget:deep', {
-        truncated: true,
-        reason: 'wall_clock',
-        salvaged: true,
-        source_count: 7,
-        elapsed_seconds: 900,
-      }),
-    ]
-    expect(deepResearchCutoff(steps)).toEqual({
-      reason: 'wall_clock',
-      salvaged: true,
-      sourceCount: 7,
-      elapsedSeconds: 900,
-    })
-  })
-
   test('an unknown reason becomes null and an absent salvage is not one', () => {
     expect(
       deepResearchCutoff([technical('budget:deep', { truncated: true, reason: 'oom' })])

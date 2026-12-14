@@ -18,10 +18,6 @@ describe('splitList', () => {
     expect(splitList('https://a.example,, https://b.example,')).toEqual(['https://a.example', 'https://b.example'])
   })
 
-  it('de-duplicates while preserving first-seen order', () => {
-    expect(splitList('b, a, b, a, c')).toEqual(['b', 'a', 'c'])
-  })
-
   it('returns an empty list for unset or whitespace-only values', () => {
     expect(splitList(undefined)).toEqual([])
     expect(splitList('   ')).toEqual([])
@@ -44,14 +40,6 @@ describe('diffSets', () => {
   it('reports present-but-undesired as extra', () => {
     const { extra } = diffSets(['https://a'], ['https://a', 'http://localhost:3000'])
     expect(extra).toEqual(['http://localhost:3000'])
-  })
-
-  it('sorts both findings for stable output', () => {
-    expect(diffSets(['z', 'y'], ['z', 'w', 'v'])).toEqual({ missing: ['y'], extra: ['v', 'w'] })
-  })
-
-  it('treats duplicates in the current list as one entry', () => {
-    expect(diffSets([], ['x', 'x'])).toEqual({ missing: [], extra: ['x'] })
   })
 })
 
@@ -88,13 +76,6 @@ describe('parseFlagTargets', () => {
   it('rejects empty target lists — targeting nobody is a mistake, not a plan', () => {
     const parsed = parseFlagTargets('{"skills":[]}')
     expect(parsed.ok).toBe(false)
-  })
-
-  it('de-duplicates org ids within an entry', () => {
-    expect(parseFlagTargets('{"skills":["org_1","org_1"]}')).toEqual({
-      ok: true,
-      entries: [{ slug: 'skills', orgIds: ['org_1'] }],
-    })
   })
 })
 

@@ -55,9 +55,4 @@ describe("the project record's people stay out of the agent's prompt", () => {
     }
     expect(offenders).toEqual({})
   })
-
-  it('the recorder sees the people table when it is loaded', async () => {
-    await import('@/lib/db/schema/project-people')
-    expect(loaded.has('@/lib/db/schema/project-people')).toBe(true)
-  })
 })

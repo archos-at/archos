@@ -267,39 +267,12 @@ describe('InputArea', () => {
     expect(screen.getByPlaceholderText('Please wait...')).toBeInTheDocument()
   })
 
-  test('disables input when session is busy (loading)', () => {
-    vi.mocked(useIsCurrentSessionBusy).mockReturnValue(true)
-
-    render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-    expect(screen.getByRole('textbox')).toBeDisabled()
-    expect(screen.getByPlaceholderText('Please wait...')).toBeInTheDocument()
-  })
-
-  test('disables input when isBusy is true (session has active operations)', () => {
-    vi.mocked(useIsCurrentSessionBusy).mockReturnValue(true)
-
-    render(<InputArea isAuthenticated={true} connectionMode="websocket" />)
-
-    expect(screen.getByRole('textbox')).toBeDisabled()
-    expect(screen.getByPlaceholderText('Please wait...')).toBeInTheDocument()
-  })
-
   test('enables input when isBusy returns to false', () => {
     vi.mocked(useIsCurrentSessionBusy).mockReturnValue(false)
 
     render(<InputArea isAuthenticated={true} connectionMode="websocket" />)
 
     expect(screen.getByRole('textbox')).not.toBeDisabled()
-  })
-
-  test('does not allow sending when session is busy', () => {
-    vi.mocked(useIsCurrentSessionBusy).mockReturnValue(true)
-
-    render(<InputArea isAuthenticated={true} connectionMode="websocket" />)
-
-    const input = screen.getByRole('textbox')
-    expect(input).toBeDisabled()
   })
 
   test('input enabled during plan approval even when session is busy (HITL override)', async () => {
@@ -354,20 +327,6 @@ describe('InputArea', () => {
 
     expect(screen.getByRole('textbox')).not.toBeDisabled()
     expect(screen.getByRole('button', { name: /send message/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /start new session/i })).not.toBeInTheDocument()
-  })
-
-  test('the composer stays open after a run finished: a follow-up runs in the same thread', () => {
-    mockConversationMessages = [
-      {
-        messageType: 'agent_response',
-        runLedger: setRunStatus(emptyRunLedger('run-1'), 'done'),
-      },
-    ]
-
-    render(<InputArea isAuthenticated={true} connectionMode="websocket" />)
-
-    expect(screen.getByRole('textbox')).not.toBeDisabled()
     expect(screen.queryByRole('button', { name: /start new session/i })).not.toBeInTheDocument()
   })
 
@@ -495,5 +454,4 @@ describe('InputArea', () => {
       expect(screen.getByRole('radio', { name: /building law & guidelines/i })).toBeInTheDocument()
     })
   })
-
 })

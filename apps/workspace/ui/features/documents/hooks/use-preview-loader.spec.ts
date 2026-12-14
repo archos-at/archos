@@ -57,6 +57,25 @@ describe('a preview that fails to load (usePreviewLoader)', () => {
   })
 })
 
+describe('a document whose stored file is missing (usePreviewLoader)', () => {
+  it('says so instead of failing, and offers no retry that would fail the same way', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ code: 'FILE_MISSING' }), { status: 410 }))
+    const { result } = load()
+    act(() => result.current.loadPreview())
+    await waitFor(() => expect(result.current.previewMissing).toBe(true))
+    expect([result.current.previewFailed, result.current.previewGone, result.current.previewFailures]).toEqual([false, false, 0])
+    expect(capture).not.toHaveBeenCalledWith('document_preview_failed', expect.anything())
+  })
+
+  it('tells a missing file apart from a document that is gone', async () => {
+    fetchMock.mockResolvedValue(new Response('', { status: 404 }))
+    const { result } = load()
+    act(() => result.current.loadPreview())
+    await waitFor(() => expect(result.current.previewGone).toBe(true))
+    expect(result.current.previewMissing).toBe(false)
+  })
+})
+
 describe('a preview that opens (usePreviewLoader)', () => {
   const open = (file: Partial<FileItem>, flags: { isTextual?: boolean; isOfficeRendition?: boolean } = {}) =>
     renderHook(() =>
@@ -70,14 +89,22 @@ describe('a preview that opens (usePreviewLoader)', () => {
   const opened = () => capture.mock.calls.filter(([event]) => event === 'document_opened')
 
   it('counts an image once, drawn by the browser', async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ url: 'https://files/a.gif' })))
+    const { result } = open({ filename: 'a.gif', contentType: 'image/gif' })
+    act(() => result.current.loadPreview())
+    await waitFor(() => expect(result.current.previewUrl).toBe('https://files/a.gif'))
+    act(() => result.current.loadPreview())
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.previewUrl).toBe('https://files/a.gif'))
+    expect(opened()).toEqual([['document_opened', { kind: 'image', library: 'browser' }]])
+  })
+
+  it('leaves a picture shown as a page to the document viewer, which counts it', async () => {
     fetchMock.mockImplementation(async () => new Response(JSON.stringify({ url: 'https://files/a.png' })))
     const { result } = open({ filename: 'a.png', contentType: 'image/png' })
     act(() => result.current.loadPreview())
     await waitFor(() => expect(result.current.previewUrl).toBe('https://files/a.png'))
-    act(() => result.current.loadPreview())
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(result.current.previewUrl).toBe('https://files/a.png'))
-    expect(opened()).toEqual([['document_opened', { kind: 'image', library: 'browser' }]])
+    expect(opened()).toEqual([])
   })
 
   it('names an office file and a drawing by what they were, not by the PDF rendition', async () => {

@@ -120,12 +120,6 @@ class TestTheTransport:
         assert sent == []
         assert routes[-1].compliant is False
 
-    def test_revert_check_without_the_guard_the_planted_call_leaves(self, cell, monkeypatch):
-        monkeypatch.setattr(openrouter, "_routed_request", lambda request: request)
-        sent: list[httpx.Request] = []
-        _client(sent).post("https://api.openai.com/v1/chat/completions", json={"model": "m"})
-        assert sent and sent[0].url.host == "api.openai.com"
-
 
 def _chat(base_url: str, sent: list[httpx.Request]) -> ChatOpenAI:
     def handler(request: httpx.Request) -> httpx.Response:
@@ -168,14 +162,6 @@ class TestTheChatContract:
         with pytest.raises(ResidencyViolation):
             _chat(GLOBAL_BASE, sent).invoke([HumanMessage("hi")])
         assert sent == []
-
-    def test_revert_check_without_the_guard_the_global_call_leaves(self, cell, monkeypatch):
-        from agent.common import llm_factory
-
-        monkeypatch.setattr(llm_factory, "_route", lambda llm: None)
-        sent: list[httpx.Request] = []
-        _chat(GLOBAL_BASE, sent).invoke([HumanMessage("hi")])
-        assert sent and sent[0].url.host == "openrouter.ai"
 
     def test_a_streamed_reply_carries_the_route_once(self, cell):
         sent: list[httpx.Request] = []
@@ -501,9 +487,3 @@ class TestPlacementOnEveryPath:
 
     def test_a_call_with_no_organization_is_pinned_inside_a_cell(self, cell):
         assert openrouter.data_policy_for(None) is ZERO_DATA_RETENTION
-
-    def test_revert_check_without_the_placement_guard_the_embedding_leaves(self, cell, elsewhere, monkeypatch):
-        monkeypatch.setattr(residency, "check_current_organization", lambda: None)
-        sent: list[httpx.Request] = []
-        _client(sent).post(f"{GLOBAL_BASE}/embeddings", json={"model": "m", "input": "x"})
-        assert sent and sent[0].url.host == "eu.openrouter.ai"

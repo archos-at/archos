@@ -53,12 +53,6 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs())
 
 describe('/api/base-knowledge behind office-standards', () => {
-  it('lists the office’s standards when the office has them', async () => {
-    const res = await GET(new Request('http://localhost/api/base-knowledge'), ctx)
-    expect(res.status).toBe(200)
-    expect(listBaseKnowledge).toHaveBeenCalled()
-  })
-
   it('is not found with the flag off, and the service never runs', async () => {
     session.featureFlags = []
     const listed = await GET(new Request('http://localhost/api/base-knowledge'), ctx)

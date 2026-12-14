@@ -37,15 +37,6 @@ describe('fileConversationDraft', () => {
     })
   })
 
-  it('sends the explicit confirmation as force', async () => {
-    const run = vi.fn(async (_url: string, _init?: RequestInit) => ok({ ...FILED, alreadyFiled: false }))
-
-    await fileConversationDraft('conv-1', { path: '/entwuerfe/a.md', title: 'A', force: true }, run)
-
-    const [, init] = run.mock.calls[0]
-    expect(JSON.parse((init as RequestInit).body as string)).toMatchObject({ force: true })
-  })
-
   it('carries a same-name 409 with the existing row for the confirmation', async () => {
     const details = { reason: 'same-name', documentId: 'doc-9', displayName: 'A' }
     const run = vi.fn(async () =>

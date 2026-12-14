@@ -11,16 +11,4 @@ describe('MailStepper', () => {
     expect(screen.getByRole('link', { name: 'Previous mail' })).toHaveAttribute('href', hrefFor('a'))
     expect(screen.getByRole('link', { name: 'Next mail' })).toHaveAttribute('href', hrefFor('c'))
   })
-
-  it('offers no step past either end, and no stepper for a single mail or one not in the list', () => {
-    const { unmount } = render(<MailStepper ids={['a', 'b']} openId="b" hrefFor={hrefFor} />)
-    expect(screen.getByTestId('inbound-mail-stepper-next')).toBeDisabled()
-    expect(screen.getByRole('link', { name: 'Previous mail' })).toBeInTheDocument()
-    unmount()
-    const { container, unmount: unmountOne } = render(<MailStepper ids={['a']} openId="a" hrefFor={hrefFor} />)
-    expect(container).toBeEmptyDOMElement()
-    unmountOne()
-    const other = render(<MailStepper ids={['a', 'b']} openId="z" hrefFor={hrefFor} />)
-    expect(other.container).toBeEmptyDOMElement()
-  })
 })

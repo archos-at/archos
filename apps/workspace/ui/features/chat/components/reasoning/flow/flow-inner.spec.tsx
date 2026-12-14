@@ -27,13 +27,6 @@ describe('the Herleitung lays itself out before the first paint', () => {
     }
   })
 
-  test('a node stands at the column its fan planned', () => {
-    const { built, layout } = graph()
-    render(<FlowInner built={built} layout={layout} live={false} />)
-    const column = document.querySelector<HTMLElement>('[data-flow-node][data-id="col-1"]')!
-    expect(column.style.marginLeft).toBe(`${built.nodes.find((n) => n.id === 'col-1')!.position.x}px`)
-  })
-
   test('no part of the graph claims the finger scrolling past it', () => {
     const { built, layout } = graph()
     render(<FlowInner built={built} layout={layout} live />)

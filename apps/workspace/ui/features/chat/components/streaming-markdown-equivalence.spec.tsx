@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PluggableList } from 'unified'
 import { render } from '@/test-utils'
 import { STREAM_FRAMES } from '@/app/dev/_fixtures/stream-frames'
-import { MIN_BLOCK_CHARS, type MarkdownBlock } from '@/shared/components/MarkdownRenderer/markdown-blocks'
+import { type MarkdownBlock } from '@/shared/components/MarkdownRenderer/markdown-blocks'
 
 type Split = (markdown: string, minChars?: number) => MarkdownBlock[] | null
 const splitter = vi.hoisted(() => ({ current: null as Split | null, real: null as Split | null }))
@@ -134,18 +134,6 @@ function firstMismatch(
   }
 }
 
-const naiveSplit: Split = (markdown) => {
-  const blocks: MarkdownBlock[] = []
-  let line = 0
-  for (const source of markdown.split('\n\n')) {
-    blocks.push({ source, line })
-    line += source.split('\n').length + 1
-  }
-  return blocks
-}
-
-const lineSplit: Split = (markdown) => markdown.split('\n').map((source, line) => ({ source, line }))
-
 const splitMarkdownBlocks: Split = (markdown) => splitter.real!(markdown)
 const everyCut: Split = (markdown) => splitter.real!(markdown, 0)
 
@@ -160,16 +148,6 @@ describe('the streamed answer rendered block by block', () => {
     expect(firstMismatch(corpusSteps(), everyCut)).toBeNull()
   }, 60_000)
 
-  it.each(RECORDED)('cuts the recorded %s answer, so the checks above are not vacuous', (name) => {
-    const terminal = STREAM_FRAMES[name].frames.at(-1)!.content
-    expect(everyCut(splitAnswerBody(terminal).body)?.length).toBeGreaterThan(1)
-  })
-
-  it('splits a recorded answer longer than a block at the default size', () => {
-    const terminal = STREAM_FRAMES.varianten.frames.at(-1)!.content
-    expect(splitMarkdownBlocks(splitAnswerBody(terminal).body)?.length).toBeGreaterThan(1)
-  })
-
   it.each(RECORDED)('keeps every cut in the recorded %s answer where it is while the text grows', (name) => {
     const terminal = splitAnswerBody(STREAM_FRAMES[name].frames.at(-1)!.content).body
     for (const split of [everyCut, splitMarkdownBlocks]) {
@@ -181,34 +159,9 @@ describe('the streamed answer rendered block by block', () => {
       }
     }
   })
-
-  it('catches a split that treats Markdown as block-local', () => {
-    expect(firstMismatch(corpusSteps(), naiveSplit)).not.toBeNull()
-  }, 60_000)
-
-  it('catches a split that cuts inside a block of a recorded answer', () => {
-    expect(firstMismatch(recordedSteps('varianten'), lineSplit)).not.toBeNull()
-  }, 60_000)
 })
 
 describe('a reveal step', () => {
-  it('parses only the block that grew', () => {
-    let parses = 0
-    const counting: PluggableList = [() => () => void (parses += 1)]
-    const long = ' Satz'.repeat(MIN_BLOCK_CHARS / 5)
-    const blocks = [
-      `## Erstens\n\n${long}`,
-      `Ein Absatz.${long}`,
-      `| a | b |\n|---|---|${'\n| 1 | 2 |'.repeat(MIN_BLOCK_CHARS / 10)}`,
-      'Der letzte',
-    ]
-    const { rerender } = render(<MarkdownRenderer content={blocks.join('\n\n')} isStreaming remarkPlugins={counting} />)
-    expect(parses).toBe(blocks.length)
-    parses = 0
-    rerender(<MarkdownRenderer content={`${blocks.join('\n\n')} Absatz wächst`} isStreaming remarkPlugins={counting} />)
-    expect(parses).toBe(1)
-  })
-
   it.each(RECORDED)('keeps the DOM nodes of the recorded %s answer that are already shown', (name) => {
     const { body } = splitAnswerBody(STREAM_FRAMES[name].frames.at(-1)!.content)
     const words = /(?<= )[\p{L}\p{N},.;:-]+ [\p{L}\p{N},.;:-]+ [\p{L}\p{N},.;:-]+ /gu

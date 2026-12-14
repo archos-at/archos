@@ -10,7 +10,6 @@ from langchain_core.messages import HumanMessage
 
 from agent.knowledge import permit_extraction
 from agent.knowledge.document_classification import DOCUMENT_TYPE_TAGS
-from agent.knowledge.permit_extraction import MAX_OUTPUT_TOKENS
 from agent.knowledge.permit_extraction import MAX_REQUIREMENTS
 from agent.knowledge.permit_extraction import MAX_TEXT_CHARS
 from agent.knowledge.permit_extraction import PermitExtraction
@@ -102,13 +101,6 @@ def test_the_call_demands_a_strict_json_schema():
     json_schema = llm.bound["response_format"]["json_schema"]
     assert json_schema["strict"] is True
     assert json_schema["schema"]["additionalProperties"] is False
-
-
-def test_the_call_brings_its_own_output_budget():
-    llm = FakeLLM(_record())
-    extract_permit_record("Text", llm, file_name="m.pdf")
-
-    assert llm.bound["max_tokens"] == MAX_OUTPUT_TOKENS >= 4000
 
 
 def test_the_schema_kinds_are_the_contracts():
@@ -218,12 +210,6 @@ def test_the_system_prompt_names_the_fields_and_the_way_out():
 def test_pages_without_a_label_follow_the_previous_marker():
     text = pages_with_markers([("3", "A"), (None, "B"), ("", "  "), ("4", "C"), ("4", "D")])
     assert text == "[Seite 3]\n\nA\n\nB\n\n[Seite 4]\n\nC\n\nD"
-
-
-def test_the_model_name_is_read_off_the_llm():
-    assert permit_extraction.llm_model_name(FakeLLM()) == "fake/model"
-    assert permit_extraction.llm_model_name(SimpleNamespace(model="m/x")) == "m/x"
-    assert permit_extraction.llm_model_name(object()) == "unknown"
 
 
 def test_the_permit_decision_tag_is_the_controlled_vocabulary_one():

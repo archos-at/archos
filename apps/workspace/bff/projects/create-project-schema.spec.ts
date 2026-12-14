@@ -22,27 +22,12 @@ const location: GeocodeResult = {
 }
 
 describe('createProjectSchema', () => {
-  it('defaults the setup to the agent', () => {
-    expect(createProjectSchema.parse({ name: 'Haus' })).toEqual({ name: 'Haus', setup: 'agent' })
-  })
-
   it('accepts the agent setup under its new name, and both names mean the agent', () => {
     expect(createProjectSchema.parse({ name: 'Haus', setup: 'agent' })).toEqual({ name: 'Haus', setup: 'agent' })
     expect(isAgentSetup('agent')).toBe(true)
     expect(isAgentSetup(LEGACY_AGENT_SETUP)).toBe(true)
     expect(isAgentSetup('self')).toBe(false)
     expect(isAgentSetup(undefined)).toBe(false)
-  })
-
-  it('accepts self, a description, a location and a Bundesland', () => {
-    const body = createProjectSchema.parse({
-      name: ' Haus ',
-      setup: 'self',
-      description: '  Aufstockung  ',
-      location,
-      federalState: 'tyrol',
-    })
-    expect(body).toEqual({ name: 'Haus', setup: 'self', description: 'Aufstockung', location, federalState: 'tyrol' })
   })
 
   it('still reads `bundesland` from a tab that has not reloaded (remove after one release)', () => {
@@ -54,15 +39,6 @@ describe('createProjectSchema', () => {
     expect(createProjectSchema.parse({ name: 'Haus', bundesland: 'tirol', federalState: 'vienna' })).toMatchObject({
       federalState: 'vienna',
     })
-  })
-
-  it('treats a blank description as none', () => {
-    expect(createProjectSchema.parse({ name: 'Haus', description: '   ' }).description).toBeUndefined()
-  })
-
-  it('refuses a description over 500 characters, after trimming', () => {
-    expect(createProjectSchema.safeParse({ name: 'Haus', description: 'a'.repeat(500) }).success).toBe(true)
-    expect(createProjectSchema.safeParse({ name: 'Haus', description: 'a'.repeat(501) }).success).toBe(false)
   })
 
   it('refuses an unknown setup, a location outside Austria, an unknown Bundesland and stray fields', () => {

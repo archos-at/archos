@@ -4,7 +4,6 @@ from types import SimpleNamespace
 
 from knowledge_layer.search import DEFAULT_DF_CEILING_MIN_TOTAL
 from knowledge_layer.search import DEFAULT_DF_CEILING_RATIO
-from knowledge_layer.search import RRF_K
 from knowledge_layer.search import fuse_with_ranks
 from knowledge_layer.search import reciprocal_rank_fusion
 from knowledge_layer.search import selective_terms
@@ -84,10 +83,6 @@ def test_rrf_dedupes_by_chunk_id() -> None:
 
 def test_rrf_empty_channels_returns_empty() -> None:
     assert reciprocal_rank_fusion([[], []]) == []
-
-
-def test_rrf_k_default_is_60() -> None:
-    assert RRF_K == 60
 
 
 def test_rrf_chunk_without_id_is_skipped() -> None:

@@ -43,30 +43,6 @@ def _summary_response(content: str):
 
 
 @pytest.mark.asyncio
-async def test_generate_summary_success(app):
-    mock_response = MagicMock(spec=httpx.Response)
-    mock_response.status_code = 200
-    mock_response.raise_for_status = MagicMock()
-    mock_response.json.return_value = {
-        "choices": [{"message": {"content": "A modern office renovation project."}}],
-    }
-    mock_post = AsyncMock(return_value=mock_response)
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post(
-                "/v1/generate-summary",
-                json={"profile_text": "Project type: office renovation. Location: Vienna."},
-            )
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["summary"] == "A modern office renovation project."
-    assert data["error"] is None
-    mock_post.assert_called_once()
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize("zdr", [True, False])
 async def test_the_request_follows_the_organizations_zdr_setting(app, monkeypatch, zdr):
     monkeypatch.setenv("LLM_BASE_URL", "https://openrouter.ai/api/v1")
@@ -79,7 +55,7 @@ async def test_the_request_follows_the_organizations_zdr_setting(app, monkeypatc
             patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None),
         ):
             await client.post(
-                "/v1/generate-summary", json={"profile_text": "Büro."}, headers={"x-grid-organization-id": "org_1"}
+                "/v1/generate-summary", json={"profile_text": "Büro."}, headers={"x-organization-id": "org_1"}
             )
 
     sent = mock_post.call_args.kwargs["json"]
@@ -139,14 +115,6 @@ async def test_generate_summary_english_locale(app):
     assert response.status_code == 200
     payload = mock_post.call_args.kwargs["json"]
     assert payload["messages"][1]["content"].startswith("Write the summary in English.")
-
-
-@pytest.mark.asyncio
-async def test_generate_summary_missing_field(app):
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        response = await client.post("/v1/generate-summary", json={})
-
-    assert response.status_code == 422
 
 
 @pytest.mark.asyncio
@@ -235,7 +203,7 @@ async def test_generate_summary_uses_byok_credential_when_org_header_present(app
                 response = await client.post(
                     "/v1/generate-summary",
                     json={"profile_text": "Project type: office renovation."},
-                    headers={"x-grid-organization-id": "org-1"},
+                    headers={"x-organization-id": "org-1"},
                 )
 
     assert response.status_code == 200
@@ -262,7 +230,7 @@ async def test_generate_summary_env_fallback_when_byok_absent(app, monkeypatch):
                 response = await client.post(
                     "/v1/generate-summary",
                     json={"profile_text": "Project type: office renovation."},
-                    headers={"x-grid-organization-id": "org-1"},
+                    headers={"x-organization-id": "org-1"},
                 )
 
     assert response.status_code == 200

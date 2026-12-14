@@ -1,6 +1,6 @@
-import { render, renderHook, screen } from '@testing-library/react'
+import { renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { FileDropOverlay, useWindowDragGuard } from './file-drop-overlay'
+import { useWindowDragGuard } from './file-drop-overlay'
 
 const dragEventOn = (type: string, types: string[]) => {
   const event = new Event(type, { bubbles: true, cancelable: true })
@@ -33,23 +33,5 @@ describe('useWindowDragGuard', () => {
     expect(over.defaultPrevented).toBe(false)
     expect(over.dataTransfer?.dropEffect).toBe('copy')
     expect(drop.defaultPrevented).toBe(false)
-  })
-})
-
-describe('FileDropOverlay', () => {
-  const labels = { uploadLabel: 'Hier ablegen', unsupportedLabel: 'Nicht unterstützt', testId: 'overlay' }
-
-  it('names where the files go', () => {
-    render(<FileDropOverlay show {...labels} isUnsupported={false} />)
-    expect(screen.getByTestId('overlay')).toHaveTextContent('Hier ablegen')
-    expect(screen.getByTestId('overlay')).not.toHaveAttribute('data-refused')
-  })
-
-  it('says a refusal over every other label, and marks itself refused', () => {
-    render(<FileDropOverlay show {...labels} isUnsupported refusal="Nur lesen" />)
-    const overlay = screen.getByTestId('overlay')
-    expect(overlay).toHaveTextContent('Nur lesen')
-    expect(overlay).toHaveAttribute('data-refused')
-    expect(overlay).toHaveAttribute('role', 'status')
   })
 })

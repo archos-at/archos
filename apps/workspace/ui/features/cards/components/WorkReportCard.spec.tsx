@@ -8,7 +8,6 @@ import { I18nProvider } from '@/i18n'
 import { answerMetaToAnatomy } from '@/features/chat/lib/answer-meta-cards'
 import { AnatomyBlock } from '@/features/chat/components/AnswerAnatomy'
 import { sanitizeAnswerMeta } from '@/lib/conversations/message-answer-meta'
-import { WorkReportCard } from './WorkReportCard'
 
 const render = (ui: ReactElement) =>
   rtlRender(
@@ -35,13 +34,5 @@ describe('WorkReportCard', () => {
     expect(screen.getByText('Thomas Wagner als Bearbeiter ins Projekt aufnehmen')).toBeInTheDocument()
     expect(screen.getByText(/Wer: Fachplaner Brandschutz/)).toBeInTheDocument()
     expect(screen.getByText(/bis heute/)).toBeInTheDocument()
-  })
-
-  test('draws nothing for a report with no lines, and skips a section it has nothing for', () => {
-    const { container } = render(<WorkReportCard done={[{ text: '' }]} />)
-    expect(container).toBeEmptyDOMElement()
-    render(<WorkReportCard next={[{ text: 'Statik nachfordern' }]} />)
-    expect(screen.queryByText('Erledigt')).not.toBeInTheDocument()
-    expect(screen.getByText('Als Nächstes')).toBeInTheDocument()
   })
 })

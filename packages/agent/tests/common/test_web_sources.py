@@ -363,15 +363,6 @@ def test_screen_keeps_the_rest_labels_a_copy_and_the_preamble_names_reasons_neve
     assert text.count("Not shown:") == 3
 
 
-def test_a_search_scores_how_many_hits_it_withheld(monkeypatch):
-    from agent.observability import langfuse_scores
-
-    emitted: list = []
-    monkeypatch.setattr(langfuse_scores, "emit_scores", lambda scores, **_: emitted.extend(scores) or len(scores))
-    web_sources.score_withheld(2)
-    assert [(score.name, score.value) for score in emitted] == [("web-sources-withheld", 2.0)]
-
-
 _SRC = Path(web_sources.__file__).resolve().parents[1]
 DATA_DRIVEN_MODULES = [
     _SRC / "common" / "web_sources.py",

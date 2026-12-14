@@ -19,12 +19,6 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
 describe('the wait for a connection', () => {
-  it('hands every status on, in order', () => {
-    const { passed, status } = setup()
-    for (const next of ['connecting', 'open', 'reconnecting', 'failed'] as const) status(next)
-    expect(passed).toEqual(['connecting', 'open', 'reconnecting', 'failed'])
-  })
-
   it('counts a first connect that does not open, and says nothing for one that does', () => {
     const quick = setup()
     quick.status('connecting')

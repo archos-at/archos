@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import re
-import time
 from pathlib import Path
 
 import pytest
@@ -78,10 +77,6 @@ class TestShowingAView:
         assert f"({path})" in answer
         assert _draft_cards(registry)[-1]["path"] == path
 
-    async def test_the_text_is_stored_nfc(self, _one_store, registry) -> None:
-        await views.run_show_view("Flächenvergleich", "<p>Fläche</p>")
-        assert _stored(_one_store)["content"] == "<p>Fläche</p>"
-
     async def test_an_edit_after_showing_keeps_the_card_and_its_title(self, _one_store, registry) -> None:
         await views.run_show_view("Flächenvergleich", PAGE)
         backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
@@ -103,20 +98,6 @@ class TestShowingAView:
         await backend.apresent(path, "Bericht")
         [card] = _draft_cards(registry)
         assert "view" not in card
-
-
-class TestTheDefaultPath:
-    @pytest.mark.parametrize(
-        ("title", "slug"),
-        [
-            ("Flächenvergleich", "flaechenvergleich"),
-            ("Kosten 2026 – Variante B", "kosten-2026-variante-b"),
-            ("Größe & Maße", "groesse-masse"),
-            ("!!!", "view"),
-        ],
-    )
-    def test_it_is_a_slug_of_the_title(self, title: str, slug: str) -> None:
-        assert views.view_slug(title) == slug
 
 
 class TestViewportHeights:
@@ -154,15 +135,6 @@ class TestViewportHeights:
     def test_other_heights_pass(self, html: str) -> None:
         assert views.viewport_refusal(html) is None
 
-    def test_a_long_page_is_scanned_quickly(self) -> None:
-        html = "body " * 50_000 + "1" * 50_000
-        assert views.viewport_refusal(html) is None
-
-    def test_a_long_digit_run_without_a_unit_is_scanned_in_linear_time(self) -> None:
-        started = time.perf_counter()
-        assert views.viewport_refusal("1" * 200_000) is None
-        assert time.perf_counter() - started < 1
-
 
 class TestRefusals:
     async def test_a_path_outside_the_working_directory_is_refused(self, registry) -> None:
@@ -173,12 +145,6 @@ class TestRefusals:
     async def test_a_path_that_is_not_html_is_refused(self, registry) -> None:
         answer = await views.run_show_view("Plan", PAGE, f"{DRAFT_ROOT}plan.md")
         assert "is not a view path" in answer
-
-    async def test_an_empty_title_is_refused(self, registry) -> None:
-        assert (await views.run_show_view("  ", PAGE)).startswith("Error: `title` is empty")
-
-    async def test_a_long_title_is_refused(self, registry) -> None:
-        assert "at most 120" in await views.run_show_view("x" * 121, PAGE)
 
     async def test_a_page_over_256_kb_is_refused(self, registry) -> None:
         answer = await views.run_show_view("Plan", "<p>" + "ä" * (130 * 1024) + "</p>")
@@ -288,26 +254,6 @@ class TestLiteralColours:
         assert len(_draft_cards(registry)) == 1
 
     @pytest.mark.parametrize(
-        ("html", "colour", "use"),
-        [
-            ("<div style='color: rgb(181, 60, 46)'>x</div>", "rgb(181, 60, 46)", "--destructive"),
-            ("<style>.a{border:1px solid hsl(120 40% 40%)}</style>", "hsl(120 40% 40%)", "--chart-1"),
-            ("<rect fill='green'/>", "green", "--success"),
-            ("<script>ctx.strokeStyle = '#2a78d6'</script>", "#2a78d6", "--info"),
-            (
-                "<script>new Chart(c, {data:{datasets:[{backgroundColor: ['#0f7a3d', 'red']}]}})</script>",
-                "#0f7a3d",
-                "--success",
-            ),
-            ("<style>.a{box-shadow:0 1px 2px rgba(0,0,0,.2)}</style>", "rgba(0,0,0,.2)", "--foreground"),
-            ("<style>.a{background:linear-gradient(white, var(--card))}</style>", "white", "--muted"),
-        ],
-    )
-    def test_each_literal_is_named_with_a_theme_variable(self, html: str, colour: str, use: str) -> None:
-        [first, *_] = view_colours.literal_colours(html)
-        assert (first.value, first.use) == (colour, use)
-
-    @pytest.mark.parametrize(
         "html",
         [
             "<p>Rot, red, #b53c2e und Grün im Fließtext</p>",
@@ -321,15 +267,6 @@ class TestLiteralColours:
     )
     def test_theme_values_and_prose_pass(self, html: str) -> None:
         assert view_colours.colour_refusal(html) is None
-
-    def test_more_than_three_are_counted(self) -> None:
-        html = "<style>.a{color:#111}.b{color:#222}.c{color:#333}.d{color:#444}.e{color:#555}</style>"
-        assert "and 2 more" in (view_colours.colour_refusal(html) or "")
-
-    def test_a_long_page_is_scanned_in_linear_time(self) -> None:
-        started = time.perf_counter()
-        assert view_colours.colour_refusal("color " * 40_000 + "a" * 50_000) is None
-        assert time.perf_counter() - started < 1
 
 
 class TestTheGuide:

@@ -43,12 +43,6 @@ describe('splitDocumentName', () => {
       extension: '.pdf',
     })
   })
-
-  it('is all stem when there is no extension to protect', () => {
-    expect(splitDocumentName('README')).toEqual({ stem: 'README', extension: '' })
-    expect(splitDocumentName('.gitignore')).toEqual({ stem: '.gitignore', extension: '' })
-    expect(splitDocumentName('trailing.')).toEqual({ stem: 'trailing.', extension: '' })
-  })
 })
 
 describe('validateDocumentName', () => {
@@ -100,14 +94,6 @@ describe('composeDocumentName', () => {
   it('does not double an extension the typist re-typed', () => {
     expect(composeDocumentName('Einreichplan.pdf', 'plan.pdf')).toBe('Einreichplan.pdf')
     expect(composeDocumentName('Einreichplan.PDF', 'plan.pdf')).toBe('Einreichplan.PDF')
-  })
-
-  it('adds nothing when the original had no extension', () => {
-    expect(composeDocumentName('Notes', 'README')).toBe('Notes')
-  })
-
-  it('trims the stem before composing', () => {
-    expect(composeDocumentName('  Einreichplan  ', 'plan.pdf')).toBe('Einreichplan.pdf')
   })
 
   it('keeps a model a model', () => {

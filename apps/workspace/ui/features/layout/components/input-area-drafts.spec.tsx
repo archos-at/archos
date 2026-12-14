@@ -316,15 +316,6 @@ describe('InputArea', () => {
       expect(screen.getByRole('textbox')).toHaveValue('do not lose me')
     })
 
-    test('a prefill fills an empty composer and becomes the session draft', () => {
-      mockComposerPrefill = { text: 'prefilled question' }
-
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      expect(screen.getByRole('textbox')).toHaveValue('prefilled question')
-      expect(mockDrafts['session-1']).toBe('prefilled question')
-    })
-
     test('a prefill does not clobber an existing non-empty draft', () => {
       mockDrafts = { 'session-1': 'my own in-progress text' }
       mockComposerPrefill = { text: 'chip suggestion' }
@@ -347,5 +338,4 @@ describe('InputArea', () => {
       expect(mockSendMessage).not.toHaveBeenCalled()
     })
   })
-
 })

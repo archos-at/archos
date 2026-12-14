@@ -2,8 +2,6 @@ import pytest
 from oib_retrieval import corpus
 from oib_retrieval import dense
 from oib_retrieval import lexical
-from oib_retrieval import structure
-from oib_retrieval.qrels import ClauseIndex
 
 pytest.importorskip("llama_index.core", reason="the chunking arms are llama-index Documents")
 
@@ -41,94 +39,6 @@ Impressum
 Medieninhaber und Herausgeber: OIB
 """
     return [_page(1, page_one), _page(2, page_two)]
-
-
-@pytest.fixture(scope="module")
-def synthetic_index() -> ClauseIndex:
-    def entry(page: int, heading: str) -> dict:
-        return {"file_name": FILE_NAME, "pages": [page], "heading": heading}
-
-    return ClauseIndex(
-        {
-            "9": {
-                "0": entry(1, "Vorbemerkungen"),
-                "1": entry(1, "Begriffsbestimmungen"),
-                "2": entry(1, "Fluchtwege"),
-                "2.1": entry(1, "Gehweglänge"),
-                "2.1.1": entry(1, "Von jeder Stelle jedes Raumes"),
-                "2.1.2": entry(1, "Bei Wohnungen wird die Gehweglänge"),
-                "2.2": entry(1, "Breite"),
-                "2.2.1": entry(1, "Hauptgänge müssen eine lichte"),
-                "3": entry(2, "Brandabschnitte"),
-                "3.1": entry(2, "Brandabschnitte in oberirdischen"),
-                "3.2": entry(2, "Brandabschnitte in unterirdischen"),
-            },
-            "_unresolved": {},
-        }
-    )
-
-
-def test_every_indexed_clause_is_located_in_the_extracted_line_stream(synthetic_index, synthetic_pages):
-    _results, located, _parents, unlocated = structure.measure_document(
-        synthetic_index, "9", synthetic_pages, FILE_NAME, 1024
-    )
-    assert unlocated == []
-    assert located == 11
-
-
-def test_structural_parents_are_counted_from_the_index_and_excluded_from_the_leaves(synthetic_index, synthetic_pages):
-    results, _located, parents, _unlocated = structure.measure_document(
-        synthetic_index, "9", synthetic_pages, FILE_NAME, 1024
-    )
-    assert parents == 4
-    assert results[corpus.ARM_PAGE].leaf_clauses == 7
-    assert results[corpus.ARM_CLAUSE].leaf_clauses == 7
-
-
-def test_page_chunking_blends_many_clauses_into_one_chunk_so_almost_none_is_citable(synthetic_index, synthetic_pages):
-    results, _located, _parents, _unlocated = structure.measure_document(
-        synthetic_index, "9", synthetic_pages, FILE_NAME, 1024
-    )
-    page_arm = results[corpus.ARM_PAGE]
-    assert page_arm.contiguous == page_arm.leaf_clauses
-    assert page_arm.isolated <= 1
-    assert page_arm.clauses_per_chunk > 2.0
-
-
-def test_clause_chunking_makes_almost_every_clause_its_own_citable_chunk(synthetic_index, synthetic_pages):
-    results, _located, _parents, _unlocated = structure.measure_document(
-        synthetic_index, "9", synthetic_pages, FILE_NAME, 1024
-    )
-    clause_arm = results[corpus.ARM_CLAUSE]
-    assert clause_arm.isolated == clause_arm.leaf_clauses
-    assert clause_arm.clauses_per_chunk == pytest.approx(1.0)
-    assert clause_arm.isolated_pct == pytest.approx(100.0)
-
-
-def test_the_clause_arm_is_strictly_better_on_the_citable_unit_property(synthetic_index, synthetic_pages):
-    results, _located, _parents, _unlocated = structure.measure_document(
-        synthetic_index, "9", synthetic_pages, FILE_NAME, 1024
-    )
-    assert results[corpus.ARM_CLAUSE].isolated > results[corpus.ARM_PAGE].isolated
-
-
-def test_text_after_the_imprint_is_not_absorbed_into_the_last_clause(synthetic_index, synthetic_pages):
-    results, _located, _parents, _unlocated = structure.measure_document(
-        synthetic_index, "9", synthetic_pages, FILE_NAME, 1024
-    )
-    assert results[corpus.ARM_CLAUSE].contiguous == results[corpus.ARM_CLAUSE].leaf_clauses
-
-
-def test_the_clause_arm_emits_more_and_smaller_chunks_than_the_page_arm(synthetic_pages):
-    page_chunks = corpus._chunks_from_documents(
-        corpus.page_documents(synthetic_pages, FILE_NAME, 1024), FILE_NAME, corpus.ARM_PAGE
-    )
-    clause_chunks = corpus._chunks_from_documents(
-        corpus.clause_or_page_documents(synthetic_pages, FILE_NAME, 1024), FILE_NAME, corpus.ARM_CLAUSE
-    )
-    assert len(clause_chunks) > len(page_chunks)
-    assert all(chunk.page > 0 for chunk in clause_chunks)
-    assert {chunk.arm for chunk in clause_chunks} == {corpus.ARM_CLAUSE}
 
 
 def test_ranked_chunks_collapse_to_distinct_units_keeping_the_first_occurrence():
@@ -195,32 +105,6 @@ def test_the_document_frequency_ceiling_is_not_applied_to_a_collection_this_smal
     assert select_terms(["gehweglang"], {"gehweglang": 3}, 100, df_ceiling_ratio=0.2, min_total=1) == ["gehweglang"]
 
 
-def test_the_hashed_embedder_is_deterministic_and_unit_normalised():
-    import numpy as np
-
-    embedder = dense.HashedEmbedder()
-    first = embedder.encode_documents(["Gehweglänge von höchstens 40 m"])
-    second = embedder.encode_documents(["Gehweglänge von höchstens 40 m"])
-    assert np.array_equal(first, second)
-    assert float(np.linalg.norm(first[0])) == pytest.approx(1.0, abs=1e-6)
-
-
-def test_the_dense_index_returns_the_requested_depth_in_descending_similarity(synthetic_pages):
-    chunks = corpus._chunks_from_documents(
-        corpus.clause_or_page_documents(synthetic_pages, FILE_NAME, 1024), FILE_NAME, corpus.ARM_CLAUSE
-    )
-    embedder = dense.HashedEmbedder()
-    index = dense.build_dense_index(embedder, chunks)
-    hits = index.search(embedder, "Brandabschnitte in unterirdischen Geschoßen", 3)
-    assert len(hits) == 3
-    assert "unterirdischen" in hits[0].text
-
-
-def test_asking_for_an_unknown_embedder_is_an_error_not_a_silent_fallback():
-    with pytest.raises(ValueError):
-        dense.make_embedder("text-embedding-3-large")
-
-
 def test_the_hybrid_path_runs_through_the_production_fusion_and_merge(synthetic_pages):
     from oib_retrieval import runner
 
@@ -259,40 +143,3 @@ def test_the_production_diversity_cap_limits_pages_taken_from_one_document(synth
     first_pass = fused[:cap]
     assert all(unit[0] == FILE_NAME for unit in first_pass)
     assert len({unit[1] for unit in first_pass}) == len(first_pass), "the cap must not repeat a page"
-
-
-def test_a_numbered_table_derails_clause_chunking_and_the_metric_shows_it():
-    body_one = """
-1 Allgemeines
-Diese Richtlinie gilt für Gebäude.
-2 Anforderungen
-2.1 Beim Neubau dürfen folgende Wärmedurchgangskoeffizienten nicht überschritten werden:
-1 WÄNDE gegen Außenluft 0,35
-2 WÄNDE gegen unbeheizte Dachräume 0,35
-3 WÄNDE erdberührt 0,40
-4 FENSTER gegen Außenluft 1,40
-5 TÜREN gegen Außenluft 1,70
-"""
-    body_two = """
-2.2 Sommerlicher Wärmeschutz ist beim Neubau von Wohngebäuden einzuhalten.
-2.3 Die Luftdichtheit der Gebäudehülle ist nachzuweisen.
-"""
-    pages = [_page(1, body_one), _page(2, body_two)]
-    index = ClauseIndex(
-        {
-            "6": {
-                "1": {"file_name": FILE_NAME, "pages": [1], "heading": "Allgemeines"},
-                "2": {"file_name": FILE_NAME, "pages": [1], "heading": "Anforderungen"},
-                "2.1": {"file_name": FILE_NAME, "pages": [1], "heading": "Beim Neubau"},
-                "2.2": {"file_name": FILE_NAME, "pages": [2], "heading": "Sommerlicher Wärmeschutz"},
-                "2.3": {"file_name": FILE_NAME, "pages": [2], "heading": "Die Luftdichtheit"},
-            },
-            "_unresolved": {},
-        }
-    )
-    results, located, _parents, unlocated = structure.measure_document(index, "6", pages, FILE_NAME, 1024)
-
-    assert located == 5
-    assert unlocated == []
-    clause_arm = results[corpus.ARM_CLAUSE]
-    assert clause_arm.isolated < clause_arm.leaf_clauses

@@ -95,19 +95,6 @@ class TestAMissSaysWhatExists:
         assert "no skill is named like it" in error
         assert "as the Skills section lists it" in error
 
-    async def test_the_model_reads_it_through_read_file(self) -> None:
-        from types import SimpleNamespace
-
-        from agent.tools.documents.tools import draft_tools
-
-        runtime = SkillRuntime((self._skill("building-class"),))
-        (read,) = draft_tools(None, skills=runtime.backend)
-        message = await read.coroutine(
-            "/skills/buildng-class/SKILL.md", SimpleNamespace(tool_call_id="c1"), offset=0, limit=1000
-        )
-        text = message if isinstance(message, str) else message.content
-        assert "/skills/building-class/SKILL.md" in text
-
 
 _OLD_VOICE, _VOICE = next(iter(LEGACY_PLATFORM_SKILL_NAMES.items()))
 
@@ -122,12 +109,6 @@ class TestAHouseSkillAnswersToEitherName:
         result = backend.read(f"/{asked}/SKILL.md")
         assert result.error is None
         assert "Kein Vorbehalt." in result.file_data["content"]  # type: ignore[index]
-
-    def test_a_retired_platform_name_reads_the_skill_that_replaced_it(self) -> None:
-        backend = SkillsBackend((Skill(name="office-pdf", description="d.", body="PDF."),))
-        result = backend.read("/office-pdf-charts/SKILL.md")
-        assert result.error is None
-        assert "PDF." in result.file_data["content"]  # type: ignore[index]
 
     def test_the_catalog_lists_the_stored_name_only(self) -> None:
         backend = SkillsBackend((Skill(name=_OLD_VOICE, description="Haus.", body="Kein Vorbehalt."),))

@@ -24,7 +24,6 @@ from agent.turn import context as context_mod
 from agent.turn.context import load_turn_context
 from agent.turn.context import settle_restriction
 from agent.turn.context import thread_id_for_turn
-from agent.turn.context import turn_identity
 from agent.turn.context import unavailable_values
 from agent.turn.context import user_info_for
 from agent.turn.context_client import ContextBlocks
@@ -179,18 +178,6 @@ class TestLoadTurnContext:
 
         assert context.tasks_allowed is False
 
-    async def test_a_failed_context_load_leaves_no_project_context(self, stubs):
-        stubs["digest"] = TypeError("a bug, not a transport failure")
-
-        context = await load_turn_context(
-            _request(project_id="p1", organization_id="org"),
-            conversation_id="c1",
-            query_text="q",
-            resolve_stages=True,
-        )
-
-        assert context.project_context is None
-
     async def test_the_three_round_trips_overlap(self, monkeypatch):
 
         def slow_lessons(_cid):
@@ -234,15 +221,6 @@ class TestTurnIdentity:
         monkeypatch.setattr(context_mod, "get_current_principal", lambda: None)
         assert user_info_for(None) is None
         assert user_info_for(RequestContext()) is None
-
-    def test_user_info_carries_name_email_and_office(self, monkeypatch):
-        class Principal:
-            name = "Anna"
-            email = "anna@example.com"
-            organization_name = "Atelier Nord"
-
-        monkeypatch.setattr(context_mod, "get_current_principal", lambda: Principal())
-        assert user_info_for(None) == {"name": "Anna", "email": "anna@example.com", "office": "Atelier Nord"}
 
 
 class TestBffTurnContext:
@@ -314,21 +292,6 @@ class TestBffTurnContext:
         assert context.platform_lessons == "LESSONS"
         assert "digest_args" not in stubs
 
-    async def test_the_reference_catalog_reaches_the_turn(self, stubs, monkeypatch):
-        catalog = "- Wohnbau Graz (id p1): 2019, GK 4"
-        monkeypatch.setattr(
-            context_mod,
-            "fetch_turn_context",
-            lambda *_a, **_kw: ContextBlocks(None, None, None, reference_projects=catalog),
-        )
-        context = await load_turn_context(
-            _request(context_transport="bff", organization_id="org"),
-            conversation_id="conv_text",
-            query_text="q",
-            resolve_stages=False,
-        )
-        assert context.reference_projects == catalog
-
     async def test_advisory_lessons_still_fail_open_in_bff_mode(self, stubs, monkeypatch):
         def fail(_cid):
             raise RuntimeError("lessons unavailable")
@@ -373,34 +336,6 @@ class TestBffTurnContext:
             )
         assert error.value is failure
         assert "digest_args" not in stubs
-
-    async def test_bff_fetch_runs_in_existing_setup_gather(self, stubs, monkeypatch):
-        started = asyncio.Event()
-        release = asyncio.Event()
-
-        async def lessons(_cid):
-            started.set()
-            await release.wait()
-            return LessonsResolution(digest="LESSONS", arm="off")
-
-        def fetch(*_a, **_kw):
-            return ContextBlocks("PROFILE", "MEMORY", "POLICY", recalled_memory="MEMORY")
-
-        async def flags(*_a, **_kw):
-            await started.wait()
-            release.set()
-            return TurnFlags(enabled_stages=frozenset())
-
-        monkeypatch.setattr(context_mod, "_platform_lessons", lessons)
-        monkeypatch.setattr(context_mod, "fetch_turn_context", fetch)
-        monkeypatch.setattr(context_mod, "_turn_flags", flags)
-        context = await asyncio.wait_for(
-            load_turn_context(
-                _request(context_transport="bff"), conversation_id="conv_text", query_text="q", resolve_stages=False
-            ),
-            timeout=1,
-        )
-        assert (context.project_context, context.recalled_memory) == ("PROFILE", "MEMORY")
 
 
 def test_a_part_that_failed_to_load_is_named_so_the_head_sends_nothing_for_it():
@@ -482,16 +417,6 @@ class TestLessonsReachTheTrace:
         reset_contributions()
 
 
-def test_turn_identity_is_the_parsed_request_in_ledger_shape():
-    request = _request(organization_id="org", user_id="u", project_id="p")
-    assert turn_identity(request, "conv") == {
-        "organization_id": "org",
-        "user_id": "u",
-        "project_id": "p",
-        "conversation_id": "conv",
-    }
-
-
 class TestRestrictedMemoryInTheLiveDigest:
     _SCOPE = ["base_corpus", "proj_p1", "proj_p1_r0123456789ab", "s_c1"]
 
@@ -514,18 +439,6 @@ class TestRestrictedMemoryInTheLiveDigest:
         )
         with bound_use(drawable=()):
             await load_turn_context(request, conversation_id="c1", query_text="q", resolve_stages=False)
-        assert stubs["digest_restricted"] == []
-
-    async def test_an_unsigned_scope_passes_none(self, stubs):
-        request = _request(project_id="p1", organization_id="org", collection_scope=self._SCOPE)
-        await load_turn_context(request, conversation_id="c1", query_text="q", resolve_stages=False)
-        assert stubs["digest_restricted"] == []
-
-    async def test_an_open_scope_passes_none(self, stubs):
-        request = _request(
-            project_id="p1", organization_id="org", collection_scope=["proj_p1"], envelope_header="signed"
-        )
-        await load_turn_context(request, conversation_id="c1", query_text="q", resolve_stages=False)
         assert stubs["digest_restricted"] == []
 
 

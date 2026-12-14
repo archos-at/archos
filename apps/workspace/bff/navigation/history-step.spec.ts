@@ -13,12 +13,6 @@ describe('previousEntryIs', () => {
     expect(previousEntryIs(entries, 2, '/app/inbox?filter=unread', ORIGIN)).toBe(true)
   })
 
-  test('Dateien → Offene Punkte → a row: the entry behind is Offene Punkte with its filters', () => {
-    const openPoints = `${FILES}/open-points?assignee=me&status=open`
-    const entries = at(FILES, openPoints, `${FILES}?doc=d1&review=1&back=${encodeURIComponent(openPoints)}`)
-    expect(previousEntryIs(entries, 2, openPoints, ORIGIN)).toBe(true)
-  })
-
   test('Postfach → review → „Übernommen aus …“: the entry behind the second review is the first, not the Postfach', () => {
     const second = `${FILES}?doc=d2&review=1&mark=b1&back=${encodeURIComponent('/app/inbox?filter=unread')}`
     const entries = at('/app/inbox?filter=unread', REVIEW, second)

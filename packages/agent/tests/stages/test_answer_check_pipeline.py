@@ -329,7 +329,7 @@ def _look_place_entry(region=(0.1, 0.2, 0.3, 0.4)):
 
     resolved = SimpleNamespace(file_name="Schnitt A-A.pdf", collection="proj_1", target=None)
     text = render_place(
-        place_facts(resolved, 2, region, None), "Region of the page.", "Gelesen: Gangbreite 1,10 m (dimension, high)"
+        place_facts(resolved, 2, region), "Region of the page.", "Gelesen: Gangbreite 1,10 m (dimension, high)"
     )
     [entry] = extract_sources_from_tool_result("look", text)
     return entry

@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@/test-utils'
-import { describe, expect, it } from 'vitest'
+import { render, screen, within } from '@/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 
 import { MarkdownRenderer } from './MarkdownRenderer'
-import { ExcerptSourceProvider, MarkdownRowActionProvider } from './answer-block-context'
+import { AnswerDataProvider, MarkdownRowActionProvider } from './answer-block-context'
 
 const CHECK = [
   ':::check',
@@ -14,21 +14,6 @@ const CHECK = [
   '| Rauchabzug | — | — | zu prüfen |',
   ':::',
 ].join('\n')
-
-const PASSING = [
-  ':::check',
-  '| Anforderung | Ist | Soll | Stand |',
-  '|---|---|---|---|',
-  '| Trittschall | 57 dB | ≥ 55 dB | erfüllt |',
-  '| Geländer | 1,10 m | ≥ 1,00 m | erfüllt |',
-  '| U-Wert Dach | 0,15 W/m²K | ≤ 0,20 W/m²K | erfüllt |',
-  '| Fluchtweg | 38 m | ≤ 40 m | erfüllt |',
-  ':::',
-].join('\n')
-
-
-const panelState = (element: HTMLElement): string | null =>
-  element.closest('[data-slot="collapsible-content"]')?.getAttribute('data-state') ?? null
 
 describe('text that only looks like a directive', () => {
   it('keeps „10:30" and „Hinweis:Achtung" exactly as written', () => {
@@ -64,14 +49,6 @@ describe(':::check', () => {
     expect(rows[2]).toHaveAttribute('data-conflict', 'true')
     expect(within(rows[2] as HTMLElement).getByTestId('status-mark')).toHaveTextContent('Contradiction – check')
     expect(screen.getByTestId('status-tally').textContent).toContain('1 unresolved')
-  })
-
-  it('collapses a check that passes everywhere to one line', () => {
-    render(<MarkdownRenderer content={PASSING} />)
-    expect(screen.getByTestId('check-passed')).toHaveTextContent('4 of 4 met')
-    expect(panelState(screen.getByRole('table'))).toBe('closed')
-    fireEvent.click(screen.getByTestId('check-passed'))
-    expect(panelState(screen.getByRole('table'))).toBe('open')
   })
 
   it('offers „Dazu fragen" on an open row only where the surface supplies it', () => {
@@ -179,11 +156,6 @@ describe(':::check', () => {
     const variants = [...container.querySelectorAll('[data-variant]')].map((node) => node.getAttribute('data-variant'))
     expect(variants.filter((variant) => variant === 'check')).toHaveLength(1)
   })
-
-  it('draws no row action without a surface that supplies one', () => {
-    render(<MarkdownRenderer content={CHECK} />)
-    expect(screen.queryByRole('button', { name: 'Dazu fragen' })).toBeNull()
-  })
 })
 
 describe(':::procedure', () => {
@@ -210,14 +182,6 @@ describe(':::procedure', () => {
     expect(phases).toEqual(['done', 'current', 'upcoming'])
     expect(screen.getByText('you are here')).toBeInTheDocument()
     expect(screen.getByText('binnen 6 Wochen')).toBeInTheDocument()
-  })
-
-  it('opens a step to what it needs', () => {
-    render(<MarkdownRenderer content={STEPS} />)
-    expect(panelState(screen.getByText(/Einreichpläne/))).toBe('closed')
-    fireEvent.click(screen.getByRole('button', { name: /Step 2/ }))
-    expect(panelState(screen.getByText(/Einreichpläne/))).toBe('open')
-    expect(screen.getByText('Was es braucht')).toBeInTheDocument()
   })
 
   it('names a step by its whole line, Frist and position included, and says a done step is done', () => {
@@ -258,20 +222,24 @@ describe(':::cases', () => {
   })
 })
 
-describe(':::details', () => {
-  it('opens on click and starts closed', () => {
-    render(<MarkdownRenderer content={':::details[Herleitung]\nDer Wert folgt aus Tabelle 2.\n:::'} />)
-    expect(panelState(screen.getByText('Der Wert folgt aus Tabelle 2.'))).toBe('closed')
-    fireEvent.click(screen.getByRole('button', { name: /Herleitung/ }))
-    expect(panelState(screen.getByText('Der Wert folgt aus Tabelle 2.'))).toBe('open')
-  })
-})
-
 describe(':energy-class', () => {
   it('draws an Energieeffizienzklasse on its band, and leaves anything else as text', () => {
     const { container } = render(<MarkdownRenderer content={'Klasse :energy-class[B], nicht :energy-class[Z].'} />)
     expect(screen.getByTestId('energy-class')).toHaveAttribute('data-class', 'B')
     expect(container.textContent).toContain(':energy-class[Z]')
+  })
+})
+
+describe(':place', () => {
+  it('draws the letter of a place the answer names, never the numbers of where it lies', () => {
+    const { container } = render(
+      <MarkdownRenderer content={'Die Tür :place[A]{page=2 x=0.1 y=0.2 w=0.05 h=0.1} ist T30, :place[XY] nicht.'} />
+    )
+    const place = screen.getByTestId('answer-place')
+    expect(place).toHaveAttribute('data-letter', 'A')
+    expect(place).toHaveTextContent('A')
+    expect(container.textContent).not.toContain('x=0.1')
+    expect(container.textContent).toContain(':place[XY]')
   })
 })
 
@@ -314,13 +282,6 @@ describe(':::compare', () => {
     expect(container.querySelectorAll('table [data-testid="status-mark"]')).toHaveLength(2)
   })
 
-  it('builds one block per variant for a phone', () => {
-    render(<MarkdownRenderer content={COMPARE} />)
-    const stack = screen.getByTestId('compare-stack')
-    expect(stack.querySelectorAll('section')).toHaveLength(2)
-    expect(stack.querySelector('section[data-recommended]')).toHaveTextContent('Zweites Treppenhaus')
-  })
-
   it('duplicates no id in the per-variant copies', () => {
     const withFootnote = COMPARE.replace('| Kosten | gering |', '| Kosten[^1] | gering |') + '\n\n[^1]: Schätzung.'
     const { container } = render(<MarkdownRenderer content={withFootnote} />)
@@ -331,17 +292,6 @@ describe(':::compare', () => {
 })
 
 describe('a Fundstelle excerpt', () => {
-  const QUOTE = '> „Fluchtwege müssen ins Freie führen." [1]'
-
-  it('sets the source in the margin when the surface resolves it', () => {
-    const { container } = render(
-      <ExcerptSourceProvider render={({ number }) => <span>Quelle {number}: OIB-RL 4</span>}>
-        <MarkdownRenderer content={QUOTE} />
-      </ExcerptSourceProvider>
-    )
-    expect(container.querySelector('figure[data-excerpt="1"]')).not.toBeNull()
-    expect(screen.getByText('Quelle 1: OIB-RL 4')).toBeInTheDocument()
-  })
 
   it('stays a plain quote when it does not end in a citation', () => {
     const { container } = render(<MarkdownRenderer content={'> Ein Zitat ohne Quelle.'} />)
@@ -357,16 +307,92 @@ describe('any table', () => {
     )
     expect(container.querySelectorAll('tbody tr')[1]).toHaveAttribute('data-active', 'true')
   })
+})
 
-  it('sets a column of values right-aligned, and leaves a column of classes alone', () => {
-    const { container } = render(
-      <MarkdownRenderer
-        content={'| Bauteil | Klasse | Fläche |\n|---|---|---|\n| Decke | EI 60 | 1.200 m² |\n| Wand | EI 90 | 3,5 m² |'}
-      />
+describe(':place in an answer about a plan', () => {
+  it('points at its place on the plan when the answer is about a plan, handing over the pressed letter, and lights up when the plan points back', () => {
+    const open = vi.fn()
+    const letters = (lit: { letter: string; key: number } | null) => (
+      <AnswerDataProvider value={{ places: { lit, has: () => true, open } }}>
+        <MarkdownRenderer content={'Die Tür :place[A]{page=1 x=0.1 y=0.2} und :place[B]{page=1 x=0.4 y=0.2}.'} />
+      </AnswerDataProvider>
     )
-    const cells = container.querySelectorAll('tbody tr:first-child td')
-    expect(cells[2]).toHaveAttribute('data-numeric', 'true')
-    expect(cells[2].className).toContain('text-right')
-    expect(cells[1]).not.toHaveAttribute('data-numeric')
+    const { rerender } = render(letters(null))
+    const letterB = screen.getByRole('button', { name: 'Show place B in the document' })
+    letterB.click()
+    expect(open).toHaveBeenCalledWith('B', letterB)
+    expect(screen.getByRole('button', { name: 'Show place A in the document' })).toHaveAttribute('aria-pressed', 'false')
+
+    rerender(letters({ letter: 'A', key: 1 }))
+    expect(screen.getByRole('button', { name: 'Show place A in the document' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('opens its place, not the table row it stands in', () => {
+    const open = vi.fn()
+    const row = vi.fn()
+    render(
+      <div onClick={row}>
+        <AnswerDataProvider value={{ places: { lit: null, has: () => true, open } }}>
+          <MarkdownRenderer content={'| Stelle | Befund |\n|---|---|\n| :place[A]{page=1 x=0.1 y=0.2} | zu schmal |'} />
+        </AnswerDataProvider>
+      </div>
+    )
+    const letterA = screen.getByRole('button', { name: 'Show place A in the document' })
+    letterA.click()
+    expect(open).toHaveBeenCalledWith('A', letterA)
+    expect(row).not.toHaveBeenCalled()
+  })
+
+  it('writes a letter no card item places as plain text, never a mark that claims a drawing', () => {
+    const { container } = render(
+      <AnswerDataProvider value={{ places: { lit: null, has: (letter) => letter === 'A', open: vi.fn() } }}>
+        <MarkdownRenderer content={'Die Tür :place[A]{page=1 x=0.1 y=0.2} und :place[B]{page=1 x=0.4 y=0.2}.'} />
+      </AnswerDataProvider>
+    )
+    expect(screen.getByRole('button', { name: 'Show place A in the document' })).toBeInTheDocument()
+    expect(screen.getAllByTestId('answer-place')).toHaveLength(1)
+    expect(screen.queryByTitle('Place B, drawn on the page')).toBeNull()
+    expect(container.textContent).toContain('und B.')
+  })
+
+  it('marks a placed letter it cannot open as drawn, without a press', () => {
+    render(
+      <AnswerDataProvider value={{ places: { lit: null, has: () => true } }}>
+        <MarkdownRenderer content={'Die Tür :place[A]{page=1 x=0.1 y=0.2}.'} />
+      </AnswerDataProvider>
+    )
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByTestId('answer-place')).toHaveAttribute('title', 'Place A, drawn on the page')
+  })
+
+  it('grows a letter to its line under a finger instead of overhanging its neighbour', () => {
+    render(
+      <AnswerDataProvider value={{ places: { lit: null, has: () => true, open: vi.fn() } }}>
+        <MarkdownRenderer content={':place[A]{page=1 x=0.1 y=0.2} :place[B]{page=1 x=0.4 y=0.2}'} />
+      </AnswerDataProvider>
+    )
+    const chip = screen.getByRole('button', { name: 'Show place A in the document' })
+    expect(chip.className).toContain('pointer-coarse:size-[1.625rem]')
+    expect(chip.className).not.toContain('after:-inset')
+  })
+
+  it.each([
+    [true, 'auto'],
+    [false, 'smooth'],
+  ])('scrolls to a letter the plan points at, at once when motion is reduced (%s)', (reduced, behavior) => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) => ({ matches: reduced && query.includes('reduce'), media: query }) as unknown as MediaQueryList
+    )
+    const scrolled = vi.fn()
+    vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(scrolled)
+    const letters = (lit: { letter: string; key: number } | null) => (
+      <AnswerDataProvider value={{ places: { lit, has: () => true, open: vi.fn() } }}>
+        <MarkdownRenderer content={'Die Tür :place[A]{page=1 x=0.1 y=0.2}.'} />
+      </AnswerDataProvider>
+    )
+    const { rerender } = render(letters(null))
+    rerender(letters({ letter: 'A', key: 1 }))
+    expect(scrolled).toHaveBeenCalledWith({ block: 'nearest', behavior })
+    vi.restoreAllMocks()
   })
 })

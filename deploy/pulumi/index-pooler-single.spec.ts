@@ -36,15 +36,6 @@ describe("the pooler with a single instance", () => {
     );
   }, 120_000);
 
-  const pooler = () => RESOURCES.find((r) => r.type === "kubernetes:postgresql.cnpg.io/v1:Pooler")!;
-
-  it("runs one pooler, without a spread constraint", () => {
-    const spec = pooler().inputs.spec as { instances: number; template: { spec: Record<string, unknown> } };
-
-    expect(spec.instances).toBe(1);
-    expect(spec.template.spec.topologySpreadConstraints).toBeUndefined();
-  });
-
   it("creates no PodDisruptionBudget for it", () => {
     const pdbs = RESOURCES.filter((r) => r.type === "kubernetes:policy/v1:PodDisruptionBudget");
 

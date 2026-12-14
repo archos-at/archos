@@ -3,8 +3,10 @@ import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  PROFILE_CLASS_SHIFT,
   PROFILE_CONFIRMED,
   PROFILE_HIGH_RISE,
+  PROFILE_HIGH_RISE_SHIFT,
   PROFILE_NOT_ENTITLED,
   PROFILE_READONLY,
   PROFILE_REVIEW,
@@ -96,18 +98,6 @@ describe('ProfileStep', () => {
       expect(await row('bldg2').findByRole('textbox', { name: 'Name of the building' })).toHaveValue('Haus B, Hoftrakt')
     })
 
-    it('renames a building with the name typed, trimmed', async () => {
-      onChangeBuilding.mockResolvedValue('bldg1')
-      setup(PROFILE_SEVERAL_BUILDINGS)
-
-      await userEvent.click(screen.getByRole('button', { name: 'Rename Haus A, Turm' }))
-      const field = row('bldg1').getByRole('textbox', { name: 'Name of the building' })
-      await userEvent.clear(field)
-      await userEvent.type(field, ' Hochhaus Nord {Enter}')
-
-      expect(onChangeBuilding).toHaveBeenCalledWith({ action: 'rename', buildingId: 'bldg1', name: 'Hochhaus Nord' })
-    })
-
     it('asks before it removes a building, and says what goes with it', async () => {
       onChangeBuilding.mockResolvedValue('bldg2')
       setup(PROFILE_SEVERAL_BUILDINGS)
@@ -158,7 +148,7 @@ describe('ProfileStep', () => {
       expect(screen.queryByTestId('derivation-unconfirmed-inputs')).toBeNull()
       await userEvent.click(screen.getByRole('button', { name: 'How was it worked out?' }))
       const working = screen.getByTestId('profile-class-working')
-      expect(working).toHaveTextContent('Fluchtniveau')
+      expect(working).toHaveTextContent('Escape level')
       expect(working).toHaveTextContent('18,4 m · suggestion')
       expect(within(working).getByTestId('derivation-unconfirmed-inputs')).toHaveTextContent(
         'Rests on 4 values nobody has confirmed yet.'
@@ -186,6 +176,45 @@ describe('ProfileStep', () => {
       expect(screen.getByTestId('profile-class-title')).toHaveTextContent('High-rise')
       expect(screen.getByTestId('profile-class-reason')).toHaveTextContent('OIB-RL 2.3 applies')
     })
+
+    it('shows the existing building’s class beside the planned one, and which values crossed which limit', () => {
+      setup(PROFILE_CLASS_SHIFT)
+      const card = within(screen.getByTestId('profile-class'))
+      expect(card.getByTestId('profile-class-existing-tile')).toHaveTextContent('GK3')
+      expect(card.getByTestId('profile-class-title')).toHaveTextContent('Gebäudeklasse 4')
+      expect(card.getByTestId('profile-class-from')).toHaveTextContent('Up from GK 3 of the existing building')
+      const reason = card.getByTestId('profile-class-reason')
+      expect(reason).toHaveTextContent('Storeys above ground 3 → 4, limit 3 · Escape level 6,4 m → 9,2 m, limit 7 m')
+    })
+
+    it('names every crossed limit in English, never by the German label of the question', () => {
+      setup(PROFILE_CLASS_SHIFT)
+      const reason = screen.getByTestId('profile-class-reason').textContent ?? ''
+      expect(reason).not.toMatch(/Anzahl|Geschoße|Fluchtniveau|Grenze/u)
+    })
+
+    it('keeps each existing → planned pair on one line', () => {
+      setup(PROFILE_CLASS_SHIFT)
+      const pairs = within(screen.getByTestId('profile-class-reason')).getAllByTestId('profile-class-change')
+      expect(pairs.map((pair) => pair.textContent)).toEqual(['3 → 4', '6,4 m → 9,2 m'])
+      for (const pair of pairs) expect(pair).toHaveClass('whitespace-nowrap')
+    })
+
+    it('still says OIB-RL 2.3 applies when a GK 5 becomes a high-rise, then names the limit crossed', () => {
+      setup(PROFILE_HIGH_RISE_SHIFT)
+      const card = within(screen.getByTestId('profile-class'))
+      expect(card.getByTestId('profile-class-existing-tile')).toHaveTextContent('GK5')
+      expect(card.getByTestId('profile-class-title')).toHaveTextContent('High-rise')
+      expect(card.getByTestId('profile-class-reason')).toHaveTextContent(
+        'OIB-RL 2.3 applies. Escape level 20 m → 23 m, limit 22 m'
+      )
+    })
+
+    it('keeps one tile when the class does not rise', () => {
+      setup(PROFILE_REVIEW)
+      expect(screen.queryByTestId('profile-class-existing-tile')).toBeNull()
+      expect(screen.queryByTestId('profile-class-from')).toBeNull()
+    })
   })
 
   describe('what applies', () => {
@@ -197,6 +226,25 @@ describe('ProfileStep', () => {
       expect(screen.getByRole('button', { name: 'ÖNORM B 1600 2017, guideline, not binding' })).toHaveAttribute('data-role', 'guidance')
       expect(screen.getByTestId('profile-rules-basis')).toHaveTextContent('Filled = binding · Ring = guideline · Dashed = interpretation or information.')
       expect(screen.getByTestId('profile-rules-basis')).toHaveTextContent('Not legal advice.')
+    })
+
+    it('says the day the law is read on, and that it comes from the filing', () => {
+      setup(PROFILE_REVIEW)
+      const line = screen.getByTestId('profile-rules-as-of')
+      expect(line).toHaveAttribute('data-basis', 'filed_on')
+      expect(line).toHaveTextContent('As of Nov 14, 2024 · from the filing date; the law in force that day applies')
+    })
+
+    it('says so when no filing date is known and the law is read on today', () => {
+      setup(PROFILE_UNCURATED)
+      const line = screen.getByTestId('profile-rules-as-of')
+      expect(line).toHaveAttribute('data-basis', 'today')
+      expect(line).toHaveTextContent('As of today, Dec 8, 2026 · no filing date known')
+    })
+
+    it('says no day where the gate names no law', () => {
+      setup(PROFILE_SITE_UNKNOWN)
+      expect(screen.queryByTestId('profile-rules-as-of')).toBeNull()
     })
 
     it('peeks an edition’s role, with a question to the agent about it', async () => {
@@ -294,13 +342,6 @@ describe('ProfileStep', () => {
       expect(onDecide).toHaveBeenLastCalledWith([{ key: 'use_units@bldg1', action: 'answer', value: 16 }])
     })
 
-    it('lets the OIB edition be changed too, though no wizard question asks it', async () => {
-      setup(PROFILE_REVIEW)
-      await userEvent.click(screen.getByRole('button', { name: 'Change OIB-Ausgabe' }))
-      const editor = await screen.findByTestId('profile-edit-oib_edition')
-      expect(within(editor).getByRole('combobox')).toHaveTextContent('2023')
-    })
-
     it('names the source without its file type, and shows its quote when it is focused', async () => {
       setup(PROFILE_REVIEW)
       const row = screen.getByTestId('profile-finding-escape_level_m@bldg1')
@@ -328,14 +369,6 @@ describe('ProfileStep', () => {
       await userEvent.click(screen.getByRole('button', { name: 'See all 7 values by topic' }))
       expect(screen.getByTestId('profile-finding-site_address')).toHaveTextContent('Address search')
       expect(within(screen.getByTestId('profile-finding-site_address')).queryByTestId('source-peek')).toBeNull()
-    })
-
-    it('keeps the briefing editor as a quiet way to change everything', () => {
-      setup(PROFILE_REVIEW)
-      expect(screen.getByRole('link', { name: 'Open the briefing editor for this project' })).toHaveAttribute(
-        'href',
-        `/app/projects/${PROFILE_REVIEW.projectId}/intake`
-      )
     })
   })
 

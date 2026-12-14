@@ -193,10 +193,6 @@ describe('in a shared conversation', () => {
     expect(callOperation).not.toHaveBeenCalled()
   })
 
-  it('words the refusal in English whatever the locale, for the model to word for the reader', () => {
-    expect(sharedConversationReadRefusal()).toMatch(/^This conversation is shared/)
-  })
-
   it('never hands on a link', async () => {
     for (const name of LINK_BEARING_OPERATIONS) {
       expect(AGENT_OPERATIONS.some((op) => op.name === name), `${name} is not in the catalog`).toBe(true)

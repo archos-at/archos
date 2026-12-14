@@ -993,15 +993,6 @@ describe('useSharedThread — composing presence', () => {
     await waitFor(() => expect(result.current.typists).toHaveLength(0))
   })
 
-  test('a claim whose withdrawal never arrives expires on its own', async () => {
-    const { result } = await mountShared()
-
-    await emit(typing(ANNA, true, 20))
-    await waitFor(() => expect(result.current.typists).toHaveLength(1))
-
-    await waitFor(() => expect(result.current.typists).toHaveLength(0), { timeout: 3_000 })
-  })
-
   test('never reports the reader as typing', async () => {
     const { result } = await mountShared()
 

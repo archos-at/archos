@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { AppConfig } from '@/shared/context'
-import { identifyPosthog, initPosthogClient, registerPosthogContext, resetPosthog } from '@/lib/analytics/posthog'
+import { identifyPosthog, registerPosthogContext, resetPosthog } from '@/lib/analytics/posthog'
 import { Providers } from './providers'
 
 const layoutState = {
@@ -105,28 +105,6 @@ describe('Providers', () => {
     vi.restoreAllMocks()
   })
 
-  test('renders children inside AuthKitProvider', () => {
-    const { container } = render(
-      <Providers config={baseConfig} locale="en">
-        <div data-testid="content">content</div>
-      </Providers>
-    )
-
-    expect(container.querySelector('[data-testid="content"]')).toBeInTheDocument()
-  })
-
-  test('does not create duplicate interval timers in providers tree', () => {
-    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
-
-    render(
-      <Providers config={baseConfig} locale="en">
-        <div>content</div>
-      </Providers>
-    )
-
-    expect(setIntervalSpy).not.toHaveBeenCalled()
-  })
-
   describe('theme', () => {
     afterEach(() => {
       layoutState.theme = 'dark'
@@ -221,22 +199,6 @@ describe('Providers', () => {
         expect.objectContaining({ organizationId: 'org_2' })
       )
       expect(identifyPosthog).toHaveBeenCalledTimes(1)
-    })
-
-    test('hands the server-known identity to the SDK at init (bootstrap)', () => {
-      const identity = {
-        distinctId: 'user-a',
-        organizationId: 'org_1',
-        organizationName: 'Planungsbüro Muster',
-        role: 'admin',
-        locale: 'de',
-      }
-      render(
-        <Providers config={{ ...baseConfig, posthog: enabledPosthog, posthogIdentity: identity }} locale="de">
-          <div>content</div>
-        </Providers>
-      )
-      expect(initPosthogClient).toHaveBeenCalledWith(enabledPosthog, identity)
     })
 
     test('registers the organization name and role only for the organization the server saw', () => {

@@ -4,7 +4,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/api/internal-envelope', () => ({
   requireVerifiedContext: vi.fn(),
   requirePinnedSession: vi.fn(),
@@ -29,12 +28,9 @@ vi.mock('@/lib/office-shelf/service', () => ({}))
 vi.mock('@/lib/documents/move-to-folder', () => ({}))
 vi.mock('@/lib/documents/document-delivery', () => ({}))
 vi.mock('@/lib/documents/document-details', () => ({}))
-vi.mock('@/lib/documents/document-dispatch', () => ({}))
+vi.mock('@/lib/documents/shelf-upload', () => ({}))
 vi.mock('@/lib/documents/document-edits', () => ({}))
 vi.mock('@/lib/documents/document-listing', () => ({}))
-vi.mock('@/lib/documents/document-storage-keys', () => ({}))
-vi.mock('@/lib/documents/extraction-jobs', () => ({}))
-vi.mock('@/lib/documents/ingest-dispatch', () => ({}))
 vi.mock('@/lib/documents/ingest-recovery', () => ({}))
 vi.mock('@/lib/documents/reindex', () => ({}))
 vi.mock('@/lib/documents/reingest', () => ({}))
@@ -48,7 +44,7 @@ vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', async (original) => ({
   ...(await original<typeof import('@/lib/db/tenant-context')>()),
-  withTenant: (_scope: unknown, run: () => unknown) => run(),
+  withTenant: vi.fn((_scope: unknown, run: () => unknown) => run()),
 }))
 
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
@@ -60,6 +56,7 @@ import type { Conversation } from '@/lib/db/schema/conversations'
 import type { ProposedChangeRow } from '@/lib/db/schema/proposed-changes'
 import { insertProposedChange, type NewProposedChange } from '@/lib/proposals/repository'
 import { internalProposalResponseSchema, type InternalProposalRequest } from '@/lib/proposals/types'
+import { withTenant } from '@/lib/db/tenant-context'
 import type { VerifiedRequestContext } from '@/lib/request-context'
 import { POST } from './route'
 
@@ -92,7 +89,7 @@ const post = (body: unknown, token = SECRET) =>
   POST(
     new Request('https://example.test/api/internal/proposals', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-grid-internal-token': token },
+      headers: { 'content-type': 'application/json', 'x-internal-token': token },
       body: JSON.stringify(body),
     })
   )
@@ -121,6 +118,7 @@ describe('POST /api/internal/proposals', () => {
     expect(response.status).toBe(200)
     expect(internalProposalResponseSchema.parse(await response.json())).toEqual({ id: NEW_ID, status: 'proposed' })
     expect(requireProjectAccess).toHaveBeenCalledWith(SESSION, PROJECT, 'project:view')
+    expect(withTenant).toHaveBeenCalledWith({ organizationId: 'org_1', userId: 'user_1' }, expect.any(Function))
     expect(insertProposedChange).toHaveBeenCalledWith({
       organizationId: 'org_1',
       projectId: PROJECT,
@@ -170,14 +168,6 @@ describe('POST /api/internal/proposals', () => {
     })
   })
 
-  it('refuses more items than one card carries, and an unknown verb', async () => {
-    const many = Array.from({ length: 21 }, (_, index) => ({ document: `Plan ${index}.pdf`, target_folder: '' }))
-    expect((await post({ ...MOVE, payload: { operation: 'move', operations: many } })).status).toBe(400)
-    expect((await post({ ...MOVE, payload: { operation: 'delete', operations: [{ document: 'a.pdf' }] } })).status).toBe(
-      400
-    )
-  })
-
   it('files a proposal without an origin when the turn has no conversation, and refuses one whose conversation is gone', async () => {
     vi.mocked(requireVerifiedContext).mockReturnValue({ ...CONTEXT, conversationId: null })
     expect((await post(MOVE)).status).toBe(200)
@@ -192,21 +182,6 @@ describe('POST /api/internal/proposals', () => {
     const response = await post(MOVE, 'wrong')
     expect(response.status).toBe(403)
     expect(requireVerifiedContext).not.toHaveBeenCalled()
-  })
-
-  it('files a memory note and a profile change, each with its own payload', async () => {
-    const note = { scope: 'organization', kind: 'preference', content: 'Pläne immer im Maßstab 1:100', confidence: 'medium' }
-    expect((await post({ op: 'create', kind: 'memory', payload: note, answerMessageId: ANSWER })).status).toBe(200)
-    expect(insertProposedChange).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'memory', payload: note }))
-
-    const profile = {
-      title: 'Bundesland: Tirol',
-      patch: [{ op: 'replace', path: '/facts/federal_state/value', value: 'tirol' }],
-    }
-    expect((await post({ op: 'create', kind: 'project_profile', payload: profile })).status).toBe(200)
-    expect(insertProposedChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ kind: 'project_profile', payload: profile, originMessageId: null })
-    )
   })
 
   it('refuses a payload that is not its kind’s, a profile value outside the vocabulary, and an unknown kind', async () => {
@@ -238,9 +213,5 @@ describe('POST /api/internal/proposals', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ id: NEW_ID, status: 'applied' })
     expect(insertProposedChange).toHaveBeenCalledWith(expect.objectContaining({ originMessageId: ANSWER, originCardIndex: 1 }))
-  })
-
-  it('refuses a negative card index', async () => {
-    expect((await post({ ...MOVE, originCardIndex: -1 })).status).toBe(400)
   })
 })

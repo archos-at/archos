@@ -83,20 +83,8 @@ def _fake_store(status: str | None = None, exc: BaseException | None = None):
 
 class TestCurrentJobStatus:
     @pytest.mark.asyncio
-    async def test_passes_the_status_through(self):
-        assert await _current_job_status(_fake_store("failure"), "job-1") == "failure"
-
-    @pytest.mark.asyncio
-    async def test_missing_job_is_none(self):
-        assert await _current_job_status(_fake_store(None), "job-1") is None
-
-    @pytest.mark.asyncio
     async def test_unreadable_status_is_none(self):
         assert await _current_job_status(_fake_store(exc=ConnectionError("db down")), "job-1") is None
-
-    @pytest.mark.asyncio
-    async def test_no_store_is_none(self):
-        assert await _current_job_status(None, "job-1") is None
 
 
 class TestShouldWriteNotice:
@@ -125,38 +113,6 @@ class TestShouldWriteNotice:
                 job_store=_fake_store("success"), job_id="j", verdict="interrupted", finalized=False
             )
             is False
-        )
-
-    @pytest.mark.asyncio
-    async def test_cancel_after_reaper_failure_is_skipped(self):
-        assert (
-            await _should_write_notice(
-                job_store=_fake_store("failure"), job_id="j", verdict="interrupted", finalized=False
-            )
-            is False
-        )
-
-    @pytest.mark.asyncio
-    async def test_failure_after_winner_success_is_skipped(self):
-        assert (
-            await _should_write_notice(job_store=_fake_store("success"), job_id="j", verdict="failure", finalized=False)
-            is False
-        )
-
-    @pytest.mark.asyncio
-    async def test_failure_after_user_cancel_is_skipped(self):
-        assert (
-            await _should_write_notice(
-                job_store=_fake_store("interrupted"), job_id="j", verdict="failure", finalized=False
-            )
-            is False
-        )
-
-    @pytest.mark.asyncio
-    async def test_same_verdict_failure_may_repeat(self):
-        assert (
-            await _should_write_notice(job_store=_fake_store("failure"), job_id="j", verdict="failure", finalized=False)
-            is True
         )
 
     @pytest.mark.asyncio

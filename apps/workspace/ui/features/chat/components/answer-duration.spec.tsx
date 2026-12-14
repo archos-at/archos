@@ -48,17 +48,4 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
 
     expect(screen.getByTestId('answer-time')).toHaveTextContent(answeredIn('2 min'))
   })
-
-  test('says nothing about a duration it does not have', async () => {
-    render(
-      <AgentResponse
-        content="Zwei Fluchtwege."
-        variant={variant}
-        timestamp={new Date('2026-09-26T14:30:12')}
-      />
-    )
-    await userEvent.setup().click(screen.getByTestId('answer-details-trigger'))
-
-    expect(screen.getByTestId('answer-time')).not.toHaveTextContent(answeredIn(''))
-  })
 })

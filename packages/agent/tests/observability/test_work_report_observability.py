@@ -23,14 +23,6 @@ WORK = {
 PROPOSAL = {"type": "operation_proposal", "proposal_id": "p1"}
 
 
-def test_a_work_turn_carries_its_kind_and_report_size_and_a_tag():
-    metadata = outcome_metadata(outcome="answered", result=_result(WORK, [PROPOSAL, PROPOSAL]))
-    assert metadata["answer_kind"] == "work"
-    assert metadata["work_proposed"] == 2 and metadata["work_next"] == 1
-    assert "work_done" not in metadata
-    assert "kind:work" in outcome_tags(metadata)
-
-
 def test_the_report_matches_when_it_lists_what_the_turn_filed():
     scores = {score.name: score for score in turn_outcome_scores(_result(WORK, [PROPOSAL, PROPOSAL]))}
     assert scores["work-report-matches"].value == 1.0

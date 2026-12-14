@@ -56,7 +56,7 @@ CI = load("ci.yml")
 JOBS = CI["jobs"]
 PLAN = JOBS["changes"]
 STEPS = {step["id"]: step for step in PLAN["steps"] if "id" in step}
-TIERS = ["backend", "workspace", "site", "cms", "infra", "packages", "sast", "skills", "runner_e2e"]
+TIERS = ["backend", "workspace", "site", "cms", "infra", "packages", "files", "sast", "skills", "runner_e2e"]
 BUILD = json.dumps([{"name": "backend"}])
 
 
@@ -310,6 +310,28 @@ def test_a_failed_selection_step_reads_as_the_full_suite():
     assert PLAN["outputs"]["ui_mode"] == "${{ steps.pysel.outputs.ui_mode || 'full' }}"
 
 
+def test_no_taskfile_declares_a_variable_a_task_takes_from_its_caller():
+    taskfiles = {
+        path.relative_to(ROOT).as_posix(): yaml.safe_load(path.read_text(encoding="utf-8"))
+        for path in [ROOT / "Taskfile.yml", *sorted((ROOT / "taskfiles").glob("*.yml"))]
+    }
+    declared = {name: file for file, taskfile in taskfiles.items() for name in taskfile.get("vars") or {}}
+    inputs = [
+        (task, entry if isinstance(entry, str) else entry["name"])
+        for taskfile in taskfiles.values()
+        for task, body in (taskfile.get("tasks") or {}).items()
+        if isinstance(body, dict)
+        for entry in (body.get("requires") or {}).get("vars") or []
+    ]
+    shadowed = sorted(f"{task} takes {name}, {declared[name]} declares it" for task, name in inputs if name in declared)
+
+    assert shadowed == [], (
+        f"{shadowed}: a caller's NAME=value loses to a Taskfile var of that name, to the root's always and to an "
+        "included file's in some runs, since go-task merges flattened includes in no fixed order "
+        "(workspace:test:related got FILES=apps/files and ran no spec). Rename the Taskfile var"
+    )
+
+
 def test_the_reuse_lookup_cannot_fail_the_run():
     reuse = STEPS["reuse"]
 
@@ -462,6 +484,39 @@ def test_the_agent_engine_job_runs_when_the_script_it_calls_changes():
 
     assert any("ci/hatchet_engine.sh" in step.get("run", "") for step in JOBS["agent-engine"]["steps"])
     assert "ci/hatchet_engine.sh" in filters["packages"]
+
+
+def test_the_files_job_holds_no_secret_so_no_test_can_reach_a_paid_provider():
+    job = json.dumps(JOBS["files"])
+
+    assert "secrets." not in job
+    assert "_API_KEY" not in job
+    assert JOBS["files"]["permissions"] == {"contents": "read"}
+
+
+def test_the_files_job_runs_the_tasks_a_contributor_runs():
+    runs_tasks = [task for step in JOBS["files"]["steps"] for task in TASK.findall(step.get("run", ""))]
+
+    assert runs_tasks == [
+        "files:install",
+        "files:deny",
+        "files:lint",
+        "files:test",
+        "files:stores:up",
+        "files:test:index",
+        "files:test:contract",
+    ]
+
+
+def test_the_files_job_saves_its_crates_only_after_a_miss_on_a_push():
+    steps = JOBS["files"]["steps"]
+    restore = next(step for step in steps if step.get("id") == "crates")
+    save = next(step for step in steps if "actions/cache/save" in step.get("uses", ""))
+
+    assert save["if"] == "github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true'"
+    assert save["with"]["path"] == restore["with"]["path"]
+    assert "hashFiles('apps/files/Cargo.lock')" in restore["with"]["key"]
+    assert "Cargo.lock" not in restore["with"]["restore-keys"]
 
 
 def test_a_push_lints_its_release_notes_and_a_pull_request_must_add_one():
@@ -672,6 +727,33 @@ def test_a_pull_request_must_not_take_away_what_a_rollback_reads():
     assert "migration:contract" in {label["name"] for label in labels}
 
 
+def test_the_pr_workflow_starts_on_pull_request_with_no_third_party_action():
+    workflow = load("pr.yml")
+    assert set(workflow["on"]) == {"pull_request"}
+    for job in workflow["jobs"].values():
+        for step in job["steps"]:
+            assert step.get("uses", "actions/").startswith("actions/"), step["uses"]
+
+
+def test_the_pr_title_must_be_a_conventional_commit():
+    code = load("pr.yml")["jobs"]["title"]["steps"][0]["run"]
+
+    def verdict(title: str) -> bool:
+        import os
+
+        os.environ["TITLE"] = title
+        try:
+            exec(code, {})  # noqa: S102 - our own workflow's script
+        except SystemExit:
+            return False
+        return True
+
+    for good in ("feat: a thing", "fix(ui): a thing", "refactor(be)!: drop x", "ci: a [bracket] in it"):
+        assert verdict(good), good
+    for bad in ("Feat: a thing", "feature: x", "fix:x", "fix: ", "fix(): x", "fix(a b): x", "update stuff", ""):
+        assert not verdict(bad), bad
+
+
 def test_no_pull_request_can_skip_ci_on_its_merge_commit():
     code = load("pr.yml")["jobs"]["skip-markers"]["steps"][0]["run"]
 
@@ -785,7 +867,8 @@ def test_no_job_posts_a_coverage_comment_or_instruments_the_ui_shards():
     text = (WORKFLOWS / "ci.yml").read_text()
     assert "pytest-coverage-comment" not in text and "vitest-coverage-report" not in text
     shard = next(s for s in JOBS["workspace-test"]["steps"] if s.get("name", "").startswith("All specs"))
-    assert "COVERAGE=false" in shard["run"]
+    assert "task workspace:test:shard" in shard["run"]
+    assert not any("--coverage" in str(cmd) for cmd in TASKS["workspace:test:shard"])
 
 
 def test_claude_runs_only_where_a_mention_can_start_it_and_one_ai_review_remains():
@@ -962,11 +1045,13 @@ def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
 
     assert hosted == {
         "packages",
+        "files",
         "image",
         "image-push",
         "publish",
         "release-notes-publish",
         "infra-preview",
+        "chat-path",
         *GATE_JOBS,
     }
     assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"
@@ -1017,9 +1102,72 @@ def test_the_trivy_scan_runs_the_binary_on_a_runner_without_docker(tmp_path):
     assert f"--ignorefile {tmp_path}/.trivyignore.yaml" in log[-1]
 
 
+def test_the_trivy_scan_reads_a_built_image_from_its_archive(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool in ("trivy", "docker"):
+        (bin_dir / tool).write_text(f'#!/bin/sh\necho "{tool} $*" >> "$CALLS"\n', encoding="utf-8")
+        (bin_dir / tool).chmod(0o755)
+    (tmp_path / "files-image.tar").write_bytes(b"layers")
+    calls = tmp_path / "calls.log"
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "TRIVY_VERSION": "0.0.0", "CALLS": str(calls)}
+
+    subprocess.run(
+        ["bash", str(ROOT / "ci" / "trivy_scan.sh"), "--archive", "files-image.tar"], cwd=tmp_path, env=env, check=True
+    )
+
+    scan = calls.read_text(encoding="utf-8").splitlines()[-1]
+    assert scan.startswith("docker run ") and f"-v {tmp_path}:/work:ro" in scan
+    assert scan.endswith("--exit-code 1 --input /work/files-image.tar")
+
+
+def test_the_file_service_image_a_pull_request_builds_is_scanned_and_its_crates_are_checked():
+    build = next(s for s in JOBS["image"]["steps"] if s.get("uses") == "./.github/actions/build-image")
+    scan = next(s for s in JOBS["image"]["steps"] if "trivy_scan.sh --archive" in s.get("run", ""))
+    assert build["with"]["load"] == "${{ matrix.name == 'files' }}"
+    assert scan["if"] == "matrix.name == 'files'"
+    assert 'docker save "$IMAGE"' in scan["run"]
+    action = yaml.safe_load((WORKFLOWS.parent / "actions/build-image/action.yml").read_text())
+    built = next(s for s in action["runs"]["steps"] if s.get("uses", "").startswith("docker/build-push-action"))
+    assert built["with"]["load"] == "${{ inputs.load == 'true' }}"
+    files = [s.get("run", "") for s in JOBS["files"]["steps"]]
+    assert files.index("task files:deny") < files.index("task files:lint")
+
+
 def test_one_commit_publishes_its_sha_tag_once_across_branches():
     group = JOBS["publish"]["concurrency"]
     assert group == {"group": "publish-${{ github.sha }}", "cancel-in-progress": False}
     step = next(s for s in JOBS["publish"]["steps"] if s.get("name", "").startswith("Tag sha-"))
     assert "tags = [] if tagged else" in step["run"]  # an existing sha- tag is never rewritten
     assert 'f"{repo}@{source}"' in step["run"]  # tagged from the digest, not the movable inputs- name
+
+
+GITHUB_LABEL_LIMITS = {"name": 50, "description": 100}
+
+
+@pytest.mark.parametrize(
+    "label",
+    yaml.safe_load((WORKFLOWS.parent / "labels.yml").read_text(encoding="utf-8")),
+    ids=lambda label: label["name"],
+)
+def test_every_label_fits_what_github_accepts(label):
+    for field, limit in GITHUB_LABEL_LIMITS.items():
+        assert len(label[field]) <= limit, f"{field} is {len(label[field])} characters, GitHub takes {limit}"
+    assert re.fullmatch(r"[0-9a-fA-F]{6}", label["color"]), label["color"]
+
+
+def test_the_label_sync_uses_the_labeler_v7_inputs_and_only_dry_runs_a_pull_request():
+    workflow = load("labels.yml")
+    step = next(s for s in workflow["jobs"]["sync"]["steps"] if "ghaction-github-labeler" in s.get("uses", ""))
+
+    assert step["with"] == {
+        "files": ".github/labels.yml",
+        "skip-delete": True,
+        "dry-run": "${{ github.event_name == 'pull_request' }}",
+    }
+    watched = [".github/labels.yml", ".github/workflows/labels.yml"]
+    assert workflow["on"]["push"]["paths"] == watched
+    assert workflow["on"]["pull_request"]["paths"] == watched
+    assert evaluate(step["with"]["dry-run"], github={"event_name": "pull_request"})
+    assert not evaluate(step["with"]["dry-run"], github={"event_name": "push"})
+    assert not evaluate(step["with"]["dry-run"], github={"event_name": "workflow_dispatch"})

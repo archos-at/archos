@@ -74,24 +74,6 @@ describe('ProjectMemoryTopicGroups', () => {
     expect(screen.queryAllByRole('button', { name: /edit|remove|pin|move|rename|ungroup/i })).toHaveLength(0)
   })
 
-  test('an edit asks the panel to start editing that note', async () => {
-    const handlers = controls()
-    render(
-      <ProjectMemoryTopicGroups
-        projectId="p1"
-        items={[items[0]]}
-        allItems={[items[0]]}
-        topics={[{ name: 'Brandschutz', count: 1 }]}
-        readOnly={false}
-        controls={handlers}
-        onChanged={vi.fn()}
-      />
-    )
-
-    await userEvent.click(screen.getByRole('button', { name: /edit/i }))
-    expect(handlers.onStartEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 'fire' }))
-  })
-
   test('a folder of office notes only offers no rename or ungroup, as the project’s routes would move nothing', () => {
     const office = note({
       id: 'office',

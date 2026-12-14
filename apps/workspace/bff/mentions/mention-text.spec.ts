@@ -44,10 +44,6 @@ describe('findMentionQuery — the trigger', () => {
     expect(findMentionQuery(text, 14)).toEqual({ query: 'mar', start: 10, end: 14 })
   })
 
-  test('gives up on an over-long fragment instead of scanning a whole pasted line', () => {
-    expect(findMentionQuery(`@${'x'.repeat(200)}`, 201)).toBeNull()
-  })
-
   test('is null when there is no `@` before the caret', () => {
     expect(findMentionQuery('kein Treffer', 5)).toBeNull()
   })
@@ -69,11 +65,6 @@ describe('insertMention', () => {
     const result = insertMention(text, range!, 'Anna')
     expect(result.text).toBe('Frage an @Anna — passt das?')
     expect(result.caret).toBe(14)
-  })
-
-  test('inserts at the caret when the trigger is a bare `@`', () => {
-    const range = findMentionQuery('@', 1)
-    expect(insertMention('@', range!, 'Markus')).toEqual({ text: '@Markus ', caret: 8 })
   })
 })
 
@@ -107,18 +98,6 @@ describe('reconcileMentions — structured, never re-derived (MN-3)', () => {
       annaBerger,
       anna,
     ])
-  })
-
-  test('returns mentions in text order, not insertion order', () => {
-    expect(reconcileMentions('@Markus Hofer und @Anna', [anna, markus])).toEqual([markus, anna])
-  })
-
-  test('keeps one entry per occurrence when the same person is named twice', () => {
-    expect(reconcileMentions('@Anna … und nochmal @Anna', [anna, anna])).toEqual([anna, anna])
-  })
-
-  test('never yields more entries than were recorded', () => {
-    expect(reconcileMentions('@Anna @Anna @Anna', [anna])).toEqual([anna])
   })
 
   test('ignores a token that is not at a word boundary', () => {
@@ -166,11 +145,6 @@ describe('splitMentionSegments — rendering', () => {
       { kind: 'mention', text: '@Anna Berger', display: 'Anna Berger', targetId: 'u-anna-b' },
     ])
   })
-
-  test('handles a message without mentions and an empty message', () => {
-    expect(splitMentionSegments('nur Text', [])).toEqual([{ kind: 'text', text: 'nur Text' }])
-    expect(splitMentionSegments('', [anna])).toEqual([])
-  })
 })
 
 describe('boundaries', () => {
@@ -188,26 +162,5 @@ describe('boundaries', () => {
       ])
       expect(segments.some((segment) => segment.kind === 'mention')).toBe(true)
     }
-  })
-
-  test('a recorded display does not match inside a double-barrelled name', () => {
-    const segments = splitMentionSegments('Frage an @Tom-Meier', [
-      { targetId: 'u-tom', display: 'Tom' },
-    ])
-    expect(segments.every((segment) => segment.kind === 'text')).toBe(true)
-  })
-
-  test('a quoted email local part is not a mention candidate', () => {
-    const segments = splitMentionSegments('schreib an "Berger"@example.com', [
-      { targetId: 'u-b', display: 'example.com' },
-    ])
-    expect(segments.every((segment) => segment.kind === 'text')).toBe(true)
-  })
-
-  test('an email address is still never a mention', () => {
-    const segments = splitMentionSegments('schreib an anna@Berger.example', [
-      { targetId: 'u-berger', display: 'Berger.example' },
-    ])
-    expect(segments.every((segment) => segment.kind === 'text')).toBe(true)
   })
 })

@@ -309,22 +309,6 @@ describe('user-controlled text in a notification (matrix E28, spec IB-3, MN-12)'
     expect(payload.excerpt).toBe(storedNote)
     expect(payload.excerpt!.length).toBe(storedNote.length)
   })
-
-  it('leaves a reasonable note exactly as written', async () => {
-    await send([ANNA], { note: '  Ist das Atrium OIB 2.3?  ' })
-
-    const storedNote = (vi.mocked(insertMentionRequests).mock.calls[0]![0][0] as { note: string | null })
-      .note
-    expect(storedNote).toBe('Ist das Atrium OIB 2.3?')
-  })
-
-  it('drops a whitespace-only note rather than storing an empty question', async () => {
-    await send([ANNA], { note: '   \n  ' })
-
-    const storedNote = (vi.mocked(insertMentionRequests).mock.calls[0]![0][0] as { note: string | null })
-      .note
-    expect(storedNote).toBeNull()
-  })
 })
 
 describe('the per-anchor group key (matrix E29, spec IB-8)', () => {

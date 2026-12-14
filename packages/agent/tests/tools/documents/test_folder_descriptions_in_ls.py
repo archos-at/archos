@@ -55,13 +55,6 @@ async def test_ls_shows_what_the_office_wrote_each_folder_is_for(asked):
     assert asked == ["project"]
 
 
-async def test_ls_of_the_folder_itself_and_the_tree_carry_its_description(asked):
-    inside = (await _backend().ls("/project/04_Einreichung/")).text
-    assert "What the office wrote it is for: „Nur freigegebene" in inside.splitlines()[1]
-    tree = (await _backend().ls("/project/", depth=2)).text
-    assert "What the office wrote it is for: „Nur freigegebene" in tree
-
-
 async def test_a_listing_without_a_signed_requester_lists_without_descriptions(monkeypatch):
     monkeypatch.setattr("agent.project_context.get_request_envelope_from_context", lambda: (None, None))
     listed = (await _backend().ls("/project/")).text

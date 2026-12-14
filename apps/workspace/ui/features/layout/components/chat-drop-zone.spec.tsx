@@ -34,17 +34,6 @@ function Panel({ target }: { target: ChatDropTarget | null }) {
 }
 
 describe('ChatDropZone', () => {
-  test('attaches a file let go over the transcript', async () => {
-    const attach = vi.fn()
-    render(<Panel target={{ attach, refusal: null }} />)
-
-    fireEvent.dragEnter(screen.getByText('Transcript'), { dataTransfer: transfer([plan]) })
-    expect(screen.getByTestId('chat-drop-overlay')).toHaveTextContent('Drop files to upload')
-    fireEvent.drop(screen.getByText('Transcript'), { dataTransfer: transfer([plan]) })
-
-    await waitFor(() => expect(attach).toHaveBeenCalledWith([plan]))
-  })
-
   test('says why while attaching is closed, and attaches nothing', async () => {
     const attach = vi.fn()
     render(<Panel target={{ attach, refusal: 'The agent is answering.' }} />)

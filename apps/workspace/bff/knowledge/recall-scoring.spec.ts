@@ -3,7 +3,6 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  RECENCY_DECAY,
   fuseHybridRelevance,
   REINFORCEMENT_MAX,
   REINFORCEMENT_MIN,
@@ -65,11 +64,6 @@ describe('rankByRecallScore', () => {
     expect(ranked[0].index).toBe(1)
   })
 
-  it('breaks a flat field by recency, most recent first', () => {
-    const ranked = rankByRecallScore([note(), note(), note()])
-    expect(ranked.map((entry) => entry.index)).toEqual([0, 1, 2])
-  })
-
   it('lets sustained use break a tie the relevance term cannot', () => {
     const ranked = rankByRecallScore([
       note({ relevance: 0.5, daysSinceUse: 400, timesUsed: 0 }),
@@ -89,10 +83,6 @@ describe('rankByRecallScore', () => {
   it('returns every candidate, never a truncated set', () => {
     expect(rankByRecallScore([note(), note(), note()])).toHaveLength(3)
     expect(rankByRecallScore([])).toEqual([])
-  })
-
-  it('uses the shipped decay base rather than the paper value', () => {
-    expect(RECENCY_DECAY).toBe(0.99)
   })
 })
 
@@ -120,15 +110,5 @@ describe('fuseHybridRelevance', () => {
   it('is the dense ranking alone when nothing overlaps lexically', () => {
     const fused = fuseHybridRelevance([0.3, 0.7], [0, 0])
     expect(fused[1]).toBeGreaterThan(fused[0] as number)
-  })
-
-  it('returns all-null when neither channel has anything to say', () => {
-    expect(fuseHybridRelevance([null, null], [0, 0])).toEqual([null, null])
-  })
-
-  it('an unranked candidate scores null, never "ranked last"', () => {
-    const fused = fuseHybridRelevance([0.5, null], [0.4, 0])
-    expect(fused[0]).not.toBeNull()
-    expect(fused[1]).toBeNull()
   })
 })

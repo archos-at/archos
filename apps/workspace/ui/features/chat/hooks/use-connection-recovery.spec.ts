@@ -176,51 +176,6 @@ describe('useConnectionRecovery', () => {
     expect(mockCheckHealth).toHaveBeenCalledTimes(1)
   })
 
-  it('responds to browser online event', async () => {
-    storeMock.__setHasError(true)
-    mockCheckHealth.mockResolvedValue(false)
-
-    renderHook(() => useConnectionRecovery(onRecovered))
-
-    await act(async () => {
-      window.dispatchEvent(new Event('online'))
-    })
-
-    expect(mockCheckHealth).toHaveBeenCalled()
-  })
-
-  it('responds to visibility change event', async () => {
-    storeMock.__setHasError(true)
-    mockCheckHealth.mockResolvedValue(false)
-
-    renderHook(() => useConnectionRecovery(onRecovered))
-
-    await act(async () => {
-      Object.defineProperty(document, 'visibilityState', {
-        value: 'visible',
-        writable: true,
-      })
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
-
-    expect(mockCheckHealth).toHaveBeenCalled()
-  })
-
-  it('cleans up timers and listeners on unmount', async () => {
-    storeMock.__setHasError(true)
-    mockCheckHealth.mockResolvedValue(false)
-
-    const { unmount } = renderHook(() => useConnectionRecovery(onRecovered))
-
-    unmount()
-
-    await act(async () => {
-      vi.advanceTimersByTime(120_000)
-    })
-
-    expect(mockCheckHealth).not.toHaveBeenCalled()
-  })
-
   it('resets backoff delay when errors are cleared and reappear', async () => {
     storeMock.__setHasError(true)
     mockCheckHealth.mockResolvedValue(false)

@@ -76,13 +76,6 @@ describe('creating', () => {
     expect(h.saves).toEqual([])
   })
 
-  it('a row created off, as wanted, settles off', () => {
-    const h = start({ onServer: false, temporary: false })
-    h.actor.send({ type: 'create.started', temporary: false })
-    h.actor.send({ type: 'row.created', temporary: false })
-    expect(state(h)).toBe('off')
-  })
-
   it('a switch on while the create is in flight is pending, blocks the turn, and is sent once the row exists', async () => {
     const h = start({ onServer: false, temporary: false })
     h.actor.send({ type: 'create.started', temporary: false })

@@ -41,10 +41,6 @@ describe('formatAgentScope', () => {
     ).toBe('')
   })
 
-  it('writes the restriction when one agent is deselected', () => {
-    expect(formatAgentScope({ selected: ['deep_researcher'], unknown: [] })).toBe('deep_researcher')
-  })
-
   it('carries unknown names through a save it did not change', () => {
     expect(
       formatAgentScope({

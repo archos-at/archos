@@ -106,9 +106,4 @@ describe("ClickHouse system-log TTLs", () => {
     const checksum = await resolve(annotations["grid.bigls.net/secret-checksum"]);
     expect(checksum).toMatch(/^[0-9a-f]{16}$/);
   });
-
-  it("provisions fifty gibibytes for both stacks by default", () => {
-    const claims = stsSpec.volumeClaimTemplates as Array<any>;
-    expect(claims[0].spec.resources.requests.storage).toBe("50Gi");
-  });
 });

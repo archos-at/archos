@@ -22,6 +22,7 @@ import { ReasoningFlow } from './ReasoningFlow'
 import { planFan } from './flow/flow-layout'
 import { buildGraph } from './flow/build-graph'
 import { RoundCalls, placeOfAction } from './WorkList'
+import { citedPlaceOf } from '@/features/knowledge/lib/page-place'
 
 const state = vi.hoisted((): FakePdfState => ({
   fail: false,
@@ -142,36 +143,6 @@ describe('RoundCalls', () => {
     expect(skeleton.style.height).toBe('96px')
   })
 
-  test('the rows are ruled off only under a sentence; without one the node edge parts them', () => {
-    const [first] = rounds(foldScene(northStarScene()))
-    const { unmount } = render(<RoundCalls round={first} />)
-    expect(screen.getByTestId('work-round').className).toMatch(/border-t/)
-    unmount()
-    render(<RoundCalls round={first} ruled={false} />)
-    expect(screen.getByTestId('work-round').className).not.toMatch(/border-t/)
-  })
-
-  test('„+N weitere“ turns its chevron when it opens', async () => {
-    const steps = storedSteps(
-      ['a', 'b', 'c', 'd', 'e', 'f'].map((id, index) => ({
-        id,
-        call_id: id,
-        kind: 'action',
-        verb: index % 2 ? 'web' : 'law',
-        round: 1,
-        query: `q${id}`,
-        status: index < 3 ? 'ok' : 'empty',
-      }))
-    )
-    render(<RoundCalls round={rounds(steps)[0]} />)
-    const more = screen.getByTestId('work-round-more')
-    const chevron = more.querySelector('svg')!
-    expect(chevron.getAttribute('class')).not.toMatch(/rotate-180/)
-    await userEvent.click(more)
-    expect(more.querySelector('svg')!.getAttribute('class')).toMatch(/rotate-180/)
-    expect(more.className).toMatch(/pointer-coarse:min-h-11/)
-  })
-
   test('a look no call explains is drawn as a look row, not as a second kind of line', () => {
     const steps = storedSteps([
       { id: 'a', call_id: 'c', kind: 'action', verb: 'search', round: 1, query: 'x', status: 'ok' },
@@ -285,15 +256,6 @@ describe('the calls inside the graph', () => {
     expect(placedLookIds(workRounds(steps)).size).toBe(1)
   })
 
-  test('ReasoningFlow draws the rows in the graph, no second look block, and no round time', () => {
-    const restore = installLayoutObservers()
-    render(<ReasoningFlow steps={foldScene(northStarScene())} userQuestion="Frage?" />)
-    expect(screen.getAllByTestId('work-row')).toHaveLength(5)
-    expect(screen.queryByTestId('look-step-rows')).toBeNull()
-    expect(screen.queryByTestId('work-round-meta')).toBeNull()
-    restore()
-  })
-
   test('tapping a row keeps its cards bright and sets the others back; tapping it again clears it', async () => {
     const restore = installLayoutObservers()
     render(
@@ -368,6 +330,12 @@ describe('placeOfAction', () => {
     })
     expect(placeOfAction({ verb: 'list', status: 'ok', target: 'A', documentId: 'd1' })).toBeNull()
     expect(placeOfAction({ verb: 'read', status: 'ok', target: 'A.pdf' })).toBeNull()
+  })
+
+  test('keeps a file of this conversation on its session shelf, so it opens in its reader, not the view', () => {
+    const place = placeOfAction({ verb: 'read', status: 'ok', target: 'Skizze.pdf', documentId: 'd9', shelf: 'session', pages: '2' })
+    expect(place).toMatchObject({ document: { id: 'd9', shelf: 'session' }, page: 2 })
+    expect(citedPlaceOf(place!)).toBeNull()
   })
 })
 

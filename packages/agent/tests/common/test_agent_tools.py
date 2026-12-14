@@ -38,12 +38,6 @@ async def builder():
         yield workflow_builder
 
 
-async def test_nat_alone_rejects_a_blank_page(builder):
-    raw = (await builder.get_tools(tool_names=["paged_search"], wrapper_type=LLMFrameworkEnum.LANGCHAIN))[0]
-    with pytest.raises(Exception, match="InputArgsSchema"):
-        await raw.ainvoke({"query": "q", "page": ""})
-
-
 async def test_an_agent_tool_reads_a_blank_page_as_omitted(builder):
     tool = (await load_agent_tools(builder, ["paged_search"]))[0]
     assert await tool.ainvoke({"query": "q", "page": ""}) == "q|1|"

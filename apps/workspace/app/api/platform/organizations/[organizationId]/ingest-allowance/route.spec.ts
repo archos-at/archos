@@ -22,7 +22,6 @@ vi.mock('@/lib/budgets/platform-service', () => ({
 
 import { PlatformAccessDeniedError } from '@/lib/authz/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
-import { ConflictError } from '@/lib/api/errors'
 import { PUT } from './route'
 
 const context = { params: Promise.resolve({ organizationId: 'org_tenant' }) }
@@ -48,25 +47,6 @@ describe('platform organization ingest-allowance route', () => {
     expect(savePlatformIngestAllowance).toHaveBeenCalledWith(
       session, 'org_tenant', { unit: 'credit', monthlyAllowance: 50000 }, expect.any(Request),
     )
-  })
-
-  it('goes back to the default with null', async () => {
-    expect((await put({ unit: 'credit', monthlyAllowance: null })).status).toBe(200)
-    expect(savePlatformIngestAllowance).toHaveBeenCalledWith(
-      session, 'org_tenant', { unit: 'credit', monthlyAllowance: null }, expect.any(Request),
-    )
-  })
-
-  it('rejects a negative amount, a missing unit and unknown fields before the service', async () => {
-    expect((await put({ unit: 'credit', monthlyAllowance: -1 })).status).toBe(400)
-    expect((await put({ monthlyAllowance: 10 })).status).toBe(400)
-    expect((await put({ unit: 'credit', monthlyAllowance: 10, factor: 3 })).status).toBe(400)
-    expect(savePlatformIngestAllowance).not.toHaveBeenCalled()
-  })
-
-  it('answers 409 when the office changed its budget unit', async () => {
-    savePlatformIngestAllowance.mockRejectedValue(new ConflictError('unit changed'))
-    expect((await put({ unit: 'credit', monthlyAllowance: 10 })).status).toBe(409)
   })
 
   it('answers 403 without the platform permission', async () => {

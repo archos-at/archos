@@ -92,10 +92,6 @@ describe('validateModel on a well-formed model', () => {
     expect(health?.totals.error).toBe(0)
     expect(health?.issues.filter((issue) => issue.severity === 'error')).toEqual([])
   })
-
-  it('runs at ingestion, so the report travels with the model', async () => {
-    expect((await model()).health?.score).toBeGreaterThan(0)
-  })
 })
 
 describe('stage 1 — schema', () => {

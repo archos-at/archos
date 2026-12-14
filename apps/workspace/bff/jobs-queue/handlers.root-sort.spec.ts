@@ -4,23 +4,17 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth/pinned-session', () => ({
   resolvePinnedRequesterSession: vi.fn(),
   resolvePinnedRequesterSessionStrict: vi.fn(),
 }))
-vi.mock('@/lib/documents/extraction-jobs', () => ({
-  runBimExtractJob: vi.fn(),
-  runOfficeRenditionJob: vi.fn(),
-}))
+vi.mock('@/lib/documents/model-extraction-job', () => ({ runBimExtractJob: vi.fn() }))
 vi.mock('@/lib/documents/ingest-recovery', () => ({
   runReingestFailedSlice: vi.fn(),
 }))
 vi.mock('@/lib/documents/reindex', () => ({
   runReindexSlice: vi.fn(),
 }))
-vi.mock('@/lib/projects/folder-bin-jobs', () => ({ runPurgeBinnedChunksSlice: vi.fn(), runRestoreFolderSlice: vi.fn() }))
-vi.mock('@/lib/projects/collection-placement', () => ({ runPlacementReingestSlice: vi.fn() }))
 vi.mock('@/lib/mail-import/job', () => ({ runMailImportSlice: vi.fn() }))
 vi.mock('@/lib/tasks/service', () => ({ runReportFilingJob: vi.fn() }))
 vi.mock('@/lib/annotations/wake-job', () => ({ runAgentWake: vi.fn() }))

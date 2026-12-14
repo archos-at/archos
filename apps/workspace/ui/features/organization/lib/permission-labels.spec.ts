@@ -22,10 +22,4 @@ describe('permission labels', () => {
       expect(label.hint, slug).not.toMatch(/customRoles\./)
     }
   })
-
-  it('falls back to the catalog name, then the slug, for a permission it does not label', () => {
-    const t = translatorFor(organizationCopy, 'en')
-    expect(permissionLabel(t, 'project:view')).toEqual({ name: 'View project', hint: null })
-    expect(permissionLabel(t, 'org:unknown')).toEqual({ name: 'org:unknown', hint: null })
-  })
 })

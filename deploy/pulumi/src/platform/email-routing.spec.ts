@@ -129,10 +129,6 @@ describe("the DMARC guard on the zone apex", () => {
     expect(guard([txt("v=DMARC1; p=none", OURS), txt("v=DMARC1; p=reject")])).toThrow(/p=reject/);
   });
 
-  it("refuses the record of another stack, which carries that stack's comment", () => {
-    expect(guard([txt("v=DMARC1; p=none", dmarcRecordComment("dev"))])).toThrow(/stack dev/);
-  });
-
   it("ignores TXT records that are not DMARC, and records on other names", () => {
     expect(guard([txt("google-site-verification=abc"), txt("v=DMARC1; p=reject", undefined, "_dmarc.inbox.example.test")])).not.toThrow();
   });

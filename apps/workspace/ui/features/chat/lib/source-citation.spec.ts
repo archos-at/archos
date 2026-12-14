@@ -1,7 +1,6 @@
 import { describe, test, expect, vi } from 'vitest'
 import { toCslItem, toTechnicalText, toTechnicalTextList, toQuoteList } from './source-citation'
 import { renderCitations } from './citation-export'
-import { renderCitations as renderOnServer } from '@/lib/citations/render'
 import { buildCitationModel, type CitationRef } from './citations'
 import type { CitationSource } from '../types'
 
@@ -270,32 +269,30 @@ describe('toQuoteList', () => {
     expect(text).toContain('S. 18')
   })
 
+  test('a value read off a drawing is never quoted as the plan’s words', () => {
+    const plan = refFor({
+      id: 'c4',
+      content: 'Raumhöhe 2,60 m',
+      timestamp: NOW,
+      title: 'Grundriss EG',
+      fileName: 'Grundriss_EG.pdf',
+      citationKey: 'Grundriss_EG.pdf, p.1',
+      collection: 'proj_abc',
+      kind: 'project',
+      lane: 'project',
+      origin: 'kb',
+      page: 1,
+      number: 1,
+      isCited: true,
+    })
+    const reading: CitationRef = { ...plan, locus: { ...plan.locus!, reading: true } }
+    const text = toQuoteList([reading], NOW)
+    expect(text).toBe(toTechnicalText(reading, NOW))
+    expect(text).not.toContain('Raumhöhe 2,60 m')
+  })
+
   test('falls back to Fachtext when no passage was retrieved', () => {
     expect(toQuoteList([oib], NOW)).toBe(toTechnicalTextList([oib], NOW))
-  })
-})
-
-describe('server-side citation rendering', () => {
-  test('BibTeX comes out importable, with a real entry per source', async () => {
-    const bibtex = await renderOnServer([toCslItem(oib, NOW), toCslItem(law, NOW)], 'bibtex')
-
-    expect(bibtex).toMatch(/@\w+\{/)
-    expect(bibtex).toContain('Brandschutz')
-    expect(bibtex).toContain('Bauordnung')
-  })
-
-  test('RIS (.ris) export carries the tagged records EndNote/Zotero read', async () => {
-    const ris = await renderOnServer([toCslItem(law, NOW)], 'ris')
-
-    expect(ris).toMatch(/^TY {2}- /m)
-    expect(ris).toMatch(/^ER {2}- ?$/m)
-  })
-
-  test('APA renders a formatted bibliography', async () => {
-    const apa = await renderOnServer([toCslItem(oib, NOW)], 'apa')
-
-    expect(apa).toContain('OIB-Richtlinie 2')
-    expect(apa.length).toBeGreaterThan(20)
   })
 })
 
@@ -412,10 +409,6 @@ describe('a clause is carried through to the citation', () => {
     clause: '3.5.2',
     number: 1,
     isCited: true,
-  })
-
-  test('rides on the CSL item as `section`, which is the field for it', () => {
-    expect(toCslItem(withClause, NOW).section).toBe('3.5.2')
   })
 
   test('is named before the page in the Fachtext form', () => {

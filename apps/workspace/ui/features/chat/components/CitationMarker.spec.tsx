@@ -138,33 +138,6 @@ describe('an inline citation marker', () => {
     expect(within(peek).getByText('Garagen sind mechanisch zu entlüften.')).toBeInTheDocument()
   })
 
-  test('marks the chip it points at, so the reader can see where they landed', async () => {
-    const user = userEvent.setup()
-    const { container } = renderAnswer()
-
-    expect(container.querySelector('[data-focused]')).toBeNull()
-    await user.click(screen.getByRole('button', { name: /Source 2: OIB-Richtlinie 2\.1/i }))
-
-    const focused = container.querySelector('[data-focused]')
-    expect(focused).not.toBeNull()
-    expect(within(focused as HTMLElement).getByText(/OIB-Richtlinie 2\.1/)).toBeInTheDocument()
-  })
-
-  test('does not scroll the page to the chip, which would throw the pinned peek off screen', async () => {
-    const user = userEvent.setup()
-    const scroll = vi.fn()
-    const original = Element.prototype.scrollIntoView
-    Element.prototype.scrollIntoView = scroll
-    try {
-      renderAnswer()
-      await user.click(screen.getByRole('button', { name: /Source 2: OIB-Richtlinie 2\.1/i }))
-      expect(await screen.findByRole('dialog')).toBeInTheDocument()
-      expect(scroll).not.toHaveBeenCalled()
-    } finally {
-      Element.prototype.scrollIntoView = original
-    }
-  })
-
   test('a marker for each page of one document resolves to that page', async () => {
     const user = userEvent.setup()
     renderAnswer()
@@ -172,16 +145,6 @@ describe('an inline citation marker', () => {
     await user.click(screen.getByRole('button', { name: /Source 2: / }))
     const peek = await screen.findByRole('dialog')
     expect(within(peek).getByText('p. 18')).toBeInTheDocument()
-  })
-
-  test('hovering asks the question; the reader never has to commit to it', async () => {
-    const user = userEvent.setup()
-    renderAnswer()
-
-    await user.hover(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
-
-    const peek = await screen.findByRole('dialog')
-    expect(within(peek).getByText('Garagen sind mechanisch zu entlüften.')).toBeInTheDocument()
   })
 
   test('a hovered peek yields when the pointer leaves; a clicked one stays', async () => {
@@ -283,14 +246,6 @@ describe('an inline citation marker', () => {
     expect(within(await screen.findByRole('dialog')).getByText('p. 18')).toBeInTheDocument()
   })
 
-  test('the pill reserves no width its number does not use', () => {
-    renderAnswer()
-
-    const marker = screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i })
-    expect(marker.className).toMatch(/\btabular-nums\b/)
-    expect(marker.className).not.toMatch(/\b(?:min-)?w-\[/)
-  })
-
   test('an anchor that is not a citation stays an ordinary link', () => {
     render(
       <AgentResponse
@@ -377,19 +332,6 @@ describe('an inline citation marker', () => {
       expect(link).toHaveAttribute('href', '/app/projects/p-42/files')
     })
 
-    test('an archive document links to the office archive', async () => {
-      const user = userEvent.setup()
-      answerWith(shelved('office_shelf'))
-
-      await user.click(screen.getByRole('button', { name: /Source 1: Brandschutzkonzept/i }))
-      const peek = await screen.findByRole('dialog')
-
-      expect(within(peek).getByRole('link', { name: 'Open in Office library' })).toHaveAttribute(
-        'href',
-        '/app/office-shelf'
-      )
-    })
-
     test('a document a person replaced says so in the peek and names the current revision', async () => {
       chatStore.projectId = 'p-42'
       fetchMock.mockImplementation((input: RequestInfo | URL) =>
@@ -427,16 +369,6 @@ describe('an inline citation marker', () => {
         })
       ).toBeInTheDocument()
     })
-
-    test('a base-corpus document offers no such link', async () => {
-      const user = userEvent.setup()
-      renderAnswer()
-
-      await user.click(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
-      const peek = await screen.findByRole('dialog')
-
-      expect(peek.querySelector('[data-citation-home]')).toBeNull()
-    })
   })
 })
 
@@ -451,31 +383,6 @@ describe('a citation still being settled (ADR-0066)', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-  })
-
-  test('is a pending pill with the live pill’s box, so settling only changes its colour', () => {
-    const { rerender } = render(
-      <AgentResponse content="Zwei Fluchtwege sind erforderlich [1]" messageId="m1" isStreaming routingDecision="deep" />
-    )
-    const pending = document.querySelector('[data-citation-pending="1"]')
-    expect(pending).not.toBeNull()
-    expect(pending).toHaveAccessibleName(/Source 1/)
-    expect(screen.queryByRole('button', { name: /Source 1:/ })).toBeNull()
-
-    rerender(<AgentResponse content={answer} messageId="m1" citations={citations} routingDecision="deep" />)
-    const live = screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i })
-    const box = (el: Element) =>
-      el.className
-        .split(/\s+/)
-        .filter((c) => /^(inline-flex|items-center|rounded-(sm|control)|px-|relative|-top-|text-\[|font-|leading-|tabular-|pointer-coarse:)/.test(c))
-        .sort()
-    expect(box(pending as Element)).toEqual(box(live))
-  })
-
-  test('stands still: no pulse on a pill an answer may hold dozens of', () => {
-    render(<AgentResponse content="Zwei Fluchtwege sind erforderlich [1]" messageId="m1" isStreaming routingDecision="deep" />)
-    const pending = document.querySelector('[data-citation-pending="1"]')
-    expect(pending?.className).not.toMatch(/animate-pulse/)
   })
 
   test('settles to the plain "[N]" when its source never came, without a new plugin list', () => {

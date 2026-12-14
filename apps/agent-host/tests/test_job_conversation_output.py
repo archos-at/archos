@@ -141,24 +141,6 @@ async def test_a_job_that_ran_under_a_skill_says_so_in_the_thread() -> None:
     assert _posts(post.await_args_list)[1]["metadata"]["skills_activated"] == ["oib-brandschutznachweis"]
 
 
-@pytest.mark.asyncio
-async def test_a_job_without_skills_writes_no_skills_key() -> None:
-    with mock.patch(
-        "agent_host.jobs.conversation_output.post_internal_conversation_message",
-        new_callable=mock.AsyncMock,
-    ) as post:
-        await write_job_turn(
-            conversation_id="s_abc",
-            job_id="job-1",
-            usage_context=USAGE,
-            prompt="q",
-            answer="a",
-            skills_activated=[],
-        )
-
-    assert "skills_activated" not in _posts(post.await_args_list)[1]["metadata"]
-
-
 class TestTransparencyReachesTheThread:
     @pytest.mark.asyncio
     async def test_a_cut_off_run_says_so_in_the_thread(self) -> None:
@@ -427,10 +409,6 @@ class TestTheRunWritesIntoItsOwnMessage:
 
 
 class TestTransparencyMetadataFilter:
-    def test_nothing_in_nothing_out(self) -> None:
-        assert _transparency_metadata(None) == {}
-        assert _transparency_metadata({}) == {}
-
     def test_only_literal_true_counts_as_a_cutoff(self) -> None:
         assert _transparency_metadata({"research_truncated": True}) == {"research_truncated": True}
         assert _transparency_metadata({"research_truncated": False}) == {}
@@ -450,22 +428,3 @@ class TestTransparencyMetadataFilter:
             "skills_hidden",
             "stages",
         )
-
-
-async def test_the_report_row_names_the_trace_the_run_ran_in():
-    with mock.patch(
-        "agent_host.jobs.conversation_output.post_internal_run_report", new=mock.AsyncMock(return_value="run-msg")
-    ) as report:
-        await write_job_turn(
-            conversation_id="s_abc",
-            job_id="job-1",
-            usage_context=USAGE,
-            prompt="q",
-            answer="a",
-            trace_id="0f0f0f0f000040008000000000000001",
-        )
-        await write_job_turn(conversation_id="s_abc", job_id="job-2", usage_context=USAGE, prompt="q", answer="a")
-
-    first, second = (call.kwargs["metadata"] for call in report.await_args_list)
-    assert first["trace_id"] == "0f0f0f0f000040008000000000000001"
-    assert "trace_id" not in second

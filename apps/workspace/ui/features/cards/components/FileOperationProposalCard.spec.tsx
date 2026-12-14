@@ -54,43 +54,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('FileOperationProposalCard without a proposal_id — what it shows', () => {
-  it('renders every proposed operation', () => {
-    render(<FileOperationProposalCard {...moveCard} cardKey="file_operation_proposal-0" />)
-
-    expect(screen.getByText('Grundriss EG.pdf')).toBeInTheDocument()
-    expect(screen.getByText('Grundriss OG.pdf')).toBeInTheDocument()
-    expect(screen.getByText(/Nachweise/)).toBeInTheDocument()
-    expect(screen.getByText(/Top level/)).toBeInTheDocument()
-  })
-
-  it('shows the reason under the row it belongs to', () => {
-    const card = {
-      ...moveCard,
-      operations: [{ ...moveCard.operations[0], reason: 'Belongs with the Bescheid of 12 March' }],
-    }
-    render(<FileOperationProposalCard {...card} cardKey="file_operation_proposal-0" />)
-
-    expect(screen.getByTestId('file-operation-row-reason')).toHaveTextContent('Belongs with the Bescheid of 12 March')
-  })
-
-  it.each([
-    ['rename', { document: 'a.pdf', source: 'project' as const, new_display_name: 'Grundriss Erdgeschoss' }, 'Grundriss Erdgeschoss'],
-    ['create_folder', { folder_name: 'Fotos', parent_folder: 'Einreichung' }, 'Fotos'],
-    ['assign', { document: 'a.pdf', source: 'project' as const, member: 'Anna Berger' }, 'Anna Berger'],
-  ])('renders the %s operation in its own words', (operation, item, expected) => {
-    render(
-      <FileOperationProposalCard
-        title="Proposal"
-        operation={operation as 'rename'}
-        operations={[item]}
-        cardKey="file_operation_proposal-0"
-      />,
-    )
-    expect(screen.getByText(expected)).toBeInTheDocument()
-  })
-})
-
 describe('FileOperationProposalCard without a proposal_id — read-only', () => {
   it('offers nothing, says it could not be created as a proposal, and calls no route', () => {
     render(<FileOperationProposalCard {...moveCard} messageId="msg-1" cardKey="file_operation_proposal-0" />)

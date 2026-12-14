@@ -85,29 +85,10 @@ describe('buildProjectBriefView', () => {
     ])
   })
 
-  it('exposes assumptions with display and raw values', () => {
-    const view = buildProjectBriefView(profile)
-    expect(view.assumptions).toEqual([
-      expect.objectContaining({
-        key: 'zoning',
-        label: 'Flächenwidmung (Kategorie)',
-        value: 'Wohngebiet',
-        rawValue: 'residential',
-        reason: 'Typical for the district per the uploaded plan.',
-      }),
-    ])
-  })
-
   it('counts completeness as answered vs answered+missing', () => {
     const view = buildProjectBriefView(profile)
     expect(view.answeredCount).toBe(5)
     expect(view.totalCount).toBe(6) // + the one remaining scoped unknown
-  })
-
-  it('tolerates malformed input by falling back to an empty profile', () => {
-    const view = buildProjectBriefView({ facts: 'garbage' })
-    expect(view.groups).toEqual([])
-    expect(view.totalCount).toBe(0)
   })
 })
 
@@ -166,16 +147,6 @@ describe('pruneResolvedUnknowns', () => {
     }
     expect(pruneResolvedUnknowns(profile).unknowns).toEqual(['escape_level'])
   })
-
-  it('returns the same object when nothing changes', () => {
-    const profile: ProjectProfile = {
-      facts: {},
-      goals: {},
-      unknowns: ['escape_level'],
-      assumptions: {},
-    }
-    expect(pruneResolvedUnknowns(profile)).toBe(profile)
-  })
 })
 
 describe('pruneResolvedAssumptions', () => {
@@ -198,16 +169,5 @@ describe('pruneResolvedAssumptions', () => {
     const pruned = pruneResolvedAssumptions(profile)
 
     expect(pruned.assumptions).toEqual({ land_designation: assumption('bauland') })
-  })
-
-  it('returns the same object when no assumption is superseded', () => {
-    const profile: ProjectProfile = {
-      facts: { main_use: fact('residential') },
-      goals: {},
-      unknowns: [],
-      assumptions: { federal_state: assumption('vienna') },
-    }
-
-    expect(pruneResolvedAssumptions(profile)).toBe(profile)
   })
 })

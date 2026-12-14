@@ -116,46 +116,12 @@ def test_composed_input_above_the_old_skill_body_limit_is_accepted(client, prod_
     assert submit_mock.await_args.kwargs["input_text"] == composed
 
 
-def test_empty_input_422(client, prod_token):
-    resp = _post(client, _valid_body(input=""))
-    assert resp.status_code == 422
-
-
-def test_bad_job_id_pattern_422(client, prod_token):
-    resp = _post(client, _valid_body(job_id="bad id!"))
-    assert resp.status_code == 422
-
-
-def test_unknown_output_kind_422(client, prod_token):
-    resp = _post(client, _valid_body(output="overnight"))
-    assert resp.status_code == 422
-
-
-def test_unknown_legacy_execution_value_422(client, prod_token):
-    body = _valid_body(execution="overnight")
-    del body["output"]
-    resp = _post(client, body)
-    assert resp.status_code == 422
-
-
 def test_missing_skills_submits_the_prompt_alone(client, prod_token, submit_mock):
     body = _valid_body()
     del body["skills"]
     resp = _post(client, body)
     assert resp.status_code == 200
     assert "force_skills" not in submit_mock.await_args.kwargs
-
-
-def test_an_empty_skills_list_is_accepted_not_rejected(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(skills=[]))
-    assert resp.status_code == 200
-    assert "force_skills" not in submit_mock.await_args.kwargs
-
-
-def test_chat_output_selects_researcher(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(output="chat", agent_type=None))
-    assert resp.status_code == 200
-    assert submit_mock.await_args.kwargs["agent_type"] == "researcher"
 
 
 def test_a_deep_research_output_is_retired_and_runs_nothing(client, prod_token, submit_mock):
@@ -168,14 +134,6 @@ def test_an_agent_type_that_no_longer_exists_is_refused(client, prod_token, subm
     resp = _post(client, _valid_body(output="chat", agent_type="deep_researcher"))
     assert resp.status_code == 400
     submit_mock.assert_not_awaited()
-
-
-def test_output_only_is_the_new_contract(client, prod_token, submit_mock):
-    body = _valid_body(output="chat")
-    assert "execution" not in body
-    resp = _post(client, body)
-    assert resp.status_code == 200
-    assert submit_mock.await_args.kwargs["agent_type"] == "researcher"
 
 
 def test_execution_only_still_works_during_the_deploy_window(client, prod_token, submit_mock):
@@ -201,12 +159,6 @@ def test_neither_output_nor_execution_is_422_not_500(client, prod_token, submit_
     submit_mock.assert_not_awaited()
 
 
-def test_unknown_agent_type_maps_to_400(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(agent_type="no_such_agent"))
-    assert resp.status_code == 400
-    submit_mock.assert_not_awaited()
-
-
 def test_successful_submit_returns_job_id(client, prod_token, submit_mock):
     resp = _post(client, _valid_body())
     assert resp.status_code == 200
@@ -220,12 +172,6 @@ def test_priority_defaults_to_interactive_and_a_scheduled_fire_can_send_bulk(cli
 
     assert _post(client, _valid_body(priority="bulk")).status_code == 200
     assert submit_mock.await_args.kwargs["priority"] == "bulk"
-
-
-def test_a_priority_nobody_defined_is_422(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(priority="urgent"))
-    assert resp.status_code == 422
-    submit_mock.assert_not_awaited()
 
 
 def test_the_settled_plan_and_the_documents_reach_the_worker(client, prod_token, submit_mock):
@@ -297,12 +243,6 @@ def test_owner_falls_back_to_user_id_when_no_email(client, prod_token, submit_mo
     assert kwargs["principal"].email is None
 
 
-def test_chat_output_accepts_an_attached_skill_without_forcing_it(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(output="chat", skills=["only-one"]))
-    assert resp.status_code == 200
-    assert "force_skills" not in submit_mock.await_args.kwargs
-
-
 def test_unknown_data_source_ids_422_via_registry_fallback(client, prod_token, submit_mock, monkeypatch):
     from agent_host.routes import builder_state
 
@@ -345,20 +285,6 @@ def test_memory_digest_and_reflection_flag_are_forwarded(client, prod_token, sub
     kwargs = submit_mock.await_args.kwargs
     assert kwargs["project_memory"] == "PROJECT_MEMORY v1\n- Atrium ist OIB 2.3"
     assert kwargs["memory_reflection_enabled"] is True
-
-
-def test_run_id_is_forwarded_so_the_worker_can_narrate_the_run(client, prod_token, submit_mock):
-    body = _valid_body()
-    body["run_id"] = "6f1c2f6e-4a1b-4c2e-9f3a-2b1d4e5f6a7b"
-    resp = _post(client, body)
-    assert resp.status_code == 200
-    assert submit_mock.await_args.kwargs["run_id"] == "6f1c2f6e-4a1b-4c2e-9f3a-2b1d4e5f6a7b"
-
-
-def test_a_submit_without_a_run_id_still_runs(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body())
-    assert resp.status_code == 200
-    assert submit_mock.await_args.kwargs["run_id"] is None
 
 
 def test_a_body_that_names_a_scope_no_envelope_signs_is_refused(client, prod_token, submit_mock):

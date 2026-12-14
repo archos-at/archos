@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const ZIP_MAX_FILES = 1_000
 export const ZIP_MAX_BYTES = 1024 * 1024 * 1024
-export const ZIP_KEPT_SECONDS = 60 * 60
+export const ZIP_REQUEST_FIELD = 'request'
 
 export const ZIP_REFUSALS = ['too-many-files', 'too-large', 'nothing-to-download'] as const
 export type ZipRefusal = (typeof ZIP_REFUSALS)[number]
@@ -38,13 +38,8 @@ export const zipRequestSchema = z
   })
 export type ZipRequest = z.infer<typeof zipRequestSchema>
 
-export type ZipDownloadState =
-  | { state: 'preparing' }
-  | { state: 'ready'; downloadUrl: string; filename: string; files: number }
-  | { state: 'failed'; reason: ZipRefusal | null }
-
-export interface ZipStarted {
-  jobId: string
+export interface ZipChecked {
   files: number
   bytes: number
+  filename: string
 }

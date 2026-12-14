@@ -44,15 +44,6 @@ const show = (props: Partial<Parameters<typeof ProjectOverview>[0]> = {}) =>
 const cards = () => screen.getAllByTestId('project-overview-card')
 
 describe('the project overview that replaces the start page', () => {
-  test('on a phone the title is never cut or run under: the header wraps „Neues Projekt“ under it', () => {
-    show()
-    const header = screen.getByTestId('project-overview-header')
-    expect(header).toHaveClass('flex-wrap')
-    const title = within(header).getByRole('heading', { level: 1 })
-    expect(title.className).not.toMatch(/min-w-0|truncate/)
-    expect(title.nextElementSibling).toHaveClass('order-last', 'sm:order-none')
-  })
-
   test('lists every project the person may open, paused and closed ones too, active first by recent activity', () => {
     show()
     expect(cards().map((card) => within(card).getAllByRole('link')[0]!.getAttribute('aria-label'))).toEqual([
@@ -68,17 +59,6 @@ describe('the project overview that replaces the start page', () => {
     show()
     const lines = screen.getAllByTestId('project-overview-line').map((line) => line.textContent)
     expect(lines).toEqual(['Wien', 'Wien · Einreichplanung', 'Paused', 'Closed'])
-  })
-
-  test('holds only the name, the gear to the project settings and that line: no footer', () => {
-    show()
-    const seestadt = cards()[1]!
-    const gear = within(seestadt).getByRole('link', { name: 'Project settings of Wohnbau Seestadt' })
-    expect(gear).toHaveAttribute('href', '/app/projects/p1/settings')
-    expect(gear).toHaveAttribute('title', 'Project settings')
-    expect(within(seestadt).getAllByRole('link')).toHaveLength(2)
-    expect(within(seestadt).queryByRole('time')).not.toBeInTheDocument()
-    expect(seestadt).not.toHaveTextContent(/documents?/)
   })
 
   test('marks the project the person is in', () => {
@@ -97,12 +77,6 @@ describe('the project overview that replaces the start page', () => {
     await userEvent.type(search, 'zzz')
     expect(screen.queryAllByTestId('project-overview-card')).toHaveLength(0)
     expect(screen.getByRole('button', { name: /clear search/i })).toBeInTheDocument()
-  })
-
-  test('creates a project from its header, and opens the dialog itself for ?new=1', () => {
-    show({ autoOpenCreate: true })
-    expect(screen.getByRole('heading', { level: 1, name: 'Project overview', hidden: true })).toBeInTheDocument()
-    expect(screen.getByTestId('create-project-form')).toBeInTheDocument()
   })
 
   test('an office with no project yet still gets the way to make one', () => {
@@ -129,18 +103,6 @@ describe('the project overview that replaces the start page', () => {
     )
   })
 
-  test('a row holds the name, its line, when it was last worked in and the gear, always in view', () => {
-    const many = [...PROJECTS, ...Array.from({ length: 4 }, (_, i) => project(`m${i}`, `Projekt ${i}`))]
-    show({ projects: many })
-    const rows = screen.getAllByTestId('project-overview-row')
-    const closed = rows.find((row) => row.dataset.status === 'closed')!
-    expect(within(closed).getByTestId('project-overview-line')).toHaveTextContent('Closed')
-    expect(within(closed).getByRole('time')).toBeInTheDocument()
-    const gear = within(closed).getByRole('link', { name: 'Project settings of Dachausbau Kaiserstraße' })
-    expect(gear).toHaveAttribute('href', '/app/projects/p4/settings')
-    expect(gear.className).not.toMatch(/opacity-0/)
-  })
-
   test('a search runs over cards and rows alike and shows the matches as rows', async () => {
     const many = Array.from({ length: 9 }, (_, i) => project(`m${i}`, `Projekt ${i}`, { createdAt: new Date(Date.UTC(2026, 0, 1 + i)) }))
     show({ projects: many, viewerActivity: {} })
@@ -151,23 +113,5 @@ describe('the project overview that replaces the start page', () => {
     await userEvent.clear(screen.getByRole('textbox', { name: /search projects/i }))
     await userEvent.type(screen.getByRole('textbox', { name: /search projects/i }), 'projekt 0')
     expect(screen.getAllByTestId('project-overview-row').map((row) => row.textContent)).toEqual([expect.stringContaining('Projekt 0')])
-  })
-
-  test('a card without a line is as tall as its name: no fixed height', () => {
-    show()
-    for (const card of cards()) expect(card.className).not.toMatch(/\bh-\[/)
-    expect(cards()[0]).toHaveClass('rounded-surface')
-  })
-
-  test('the title and the search stand still; the cards, the list and what follows scroll under them, faded at both edges', () => {
-    show({ after: <section data-testid="after-slot" /> })
-    const top = screen.getByTestId('project-overview-top')
-    const scroll = screen.getByTestId('project-overview-scroll')
-    expect(within(top).getByRole('heading', { level: 1 })).toBeInTheDocument()
-    expect(within(top).getByRole('textbox', { name: /search projects/i })).toBeInTheDocument()
-    expect(scroll).toHaveClass('overflow-y-auto', 'scroll-fade-y', 'min-h-0', 'flex-1')
-    expect(within(scroll).getByTestId('project-overview-grid')).toBeInTheDocument()
-    expect(within(scroll).getByTestId('after-slot')).toBeInTheDocument()
-    expect(top).not.toContainElement(scroll)
   })
 })

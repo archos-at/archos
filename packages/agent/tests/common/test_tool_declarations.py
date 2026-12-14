@@ -67,14 +67,6 @@ def test_the_committed_ui_module_is_what_the_tools_declare(rendered: dict[str, s
     )
 
 
-@pytest.mark.parametrize("missing", sorted(_complete()))
-def test_a_declaration_without_a_field_fails_where_it_is_written(missing: str) -> None:
-    fields = {name: value for name, value in _complete().items() if name != missing}
-
-    with pytest.raises(TypeError, match=missing):
-        ToolDeclaration(**fields)
-
-
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -91,11 +83,6 @@ def test_a_malformed_key_fails_where_it_is_written(field: str, value: str) -> No
 def test_a_call_is_phrased_as_a_search_or_an_action_never_both() -> None:
     with pytest.raises(ValueError, match="not both"):
         ToolDeclaration(**{**_complete(), "corpus": "documents"})
-
-
-def test_a_not_a_source_names_its_reason() -> None:
-    with pytest.raises(ValueError):
-        NotASource(" ")
 
 
 def test_a_tool_that_reports_what_it_read_names_the_test_that_proves_it() -> None:

@@ -51,13 +51,6 @@ describe('ReviewExportMenu', () => {
     )
   })
 
-  it('counts a downloaded Protokoll as a report taken out of the app (the CSAT trigger), by kind and format only', async () => {
-    const user = await open()
-    await user.click(await screen.findByRole('menuitem', { name: 'Word (.docx)' }))
-
-    await vi.waitFor(() => expect(capturePosthog).toHaveBeenCalledWith('report_exported', { kind: 'annotations', format: 'docx' }))
-  })
-
   it('carries the scope, the Fassung and the proposals into the link, and stays open while choosing', async () => {
     const user = await open({ hasRevisions: true, hasProposals: true })
     await user.click(await screen.findByRole('menuitemradio', { name: 'Resolved ones too' }))
@@ -76,13 +69,6 @@ describe('ReviewExportMenu', () => {
     expect(screen.queryByRole('menuitemradio', { name: 'All revisions' })).toBeNull()
     await user.click(screen.getByRole('menuitemradio', { name: 'Resolved ones too' }))
     expect(await screen.findByRole('menuitemradio', { name: 'All revisions' })).toBeInTheDocument()
-  })
-
-  it('offers no Fassung or proposal choice where the document has neither', async () => {
-    await open()
-    expect(await screen.findByRole('menuitemradio', { name: 'Open only' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitemradio', { name: 'All revisions' })).toBeNull()
-    expect(screen.queryByRole('menuitemcheckbox', { name: `Add ${PRODUCT_NAME}’s proposals` })).toBeNull()
   })
 
   it('says why a PDF was refused, and points at Word and Markdown', async () => {

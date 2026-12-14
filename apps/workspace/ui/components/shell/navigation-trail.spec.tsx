@@ -57,9 +57,4 @@ describe('NavigationTrail', () => {
       expect(readTrail()).toEqual([{ path: '/app/projects/p1/files', label: 'Stadthaus Wien' }])
     )
   })
-
-  test('renders nothing', () => {
-    const { container } = render(<NavigationTrail />)
-    expect(container).toBeEmptyDOMElement()
-  })
 })

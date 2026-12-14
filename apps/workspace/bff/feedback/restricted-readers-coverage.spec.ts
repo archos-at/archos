@@ -11,7 +11,7 @@ import { srcKey } from '@/test-utils/source-tree'
 import { tokenizeSql, type SqlToken } from '@/test-utils/sql-statements'
 import { NO_RATINGS_FILTERS, type FeedbackQuery } from './filters'
 import { isRestrictedUseVote } from './repository'
-import { OUTSIDE_RESTRICTED_USE, voteScope } from './vote-scope'
+import { voteScope } from './vote-scope'
 
 vi.mock('@/lib/db', () => ({
   getDb: vi.fn(),
@@ -266,10 +266,6 @@ const RULE_SQL = 'not feedback_restricted_use(f.organization_id, f.message_id, f
 const renderSql = (fragment: SQL) => new PgDialect().sqlToQuery(fragment).sql
 
 describe('the restricted-use rule, as the readers send it to the database', () => {
-  it('is one database function call on the vote row', () => {
-    expect(renderSql(OUTSIDE_RESTRICTED_USE)).toBe(RULE_SQL)
-  })
-
   it('voteScope adds the rule only for content-bearing reads', () => {
     expect(renderSql(voteScope(ALL, { contentBearing: true }))).toContain(RULE_SQL)
     expect(renderSql(voteScope(ALL))).not.toContain(RULE_SQL)

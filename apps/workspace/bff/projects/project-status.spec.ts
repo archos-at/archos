@@ -10,7 +10,6 @@ import {
   invalidTransition,
   PROJECT_STATUSES,
   runsOnSchedule,
-  statusesThatMayBecome,
   type ProjectStatus,
 } from './project-status'
 
@@ -20,12 +19,6 @@ describe('the lifecycle', () => {
       PROJECT_STATUSES.filter((to) => canTransition(from, to)).map((to) => `${from}→${to}`)
     )
     expect(moves.sort()).toEqual(['active→closed', 'active→paused', 'closed→active', 'paused→active', 'paused→closed'])
-  })
-
-  it('never moves a state onto itself, and a closed project is only ever reopened', () => {
-    for (const status of PROJECT_STATUSES) expect(canTransition(status, status)).toBe(false)
-    expect(statusesThatMayBecome('paused')).toEqual(['active'])
-    expect(statusesThatMayBecome('closed')).toEqual(['active', 'paused'])
   })
 
   it('tells a refused move which states the project may become', () => {

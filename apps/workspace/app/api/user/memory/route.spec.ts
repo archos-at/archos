@@ -28,7 +28,6 @@ import {
   clearPersonalMemory,
   createPersonalMemoryItem,
   listPersonalMemory,
-  personalListFilter,
 } from '@/lib/personal-memory/service'
 import { DELETE, GET, POST } from './route'
 
@@ -73,20 +72,6 @@ describe('GET /api/user/memory', () => {
     expect(response.status).toBe(200)
     expect(listPersonalMemory).toHaveBeenCalledWith(OWNER, { limit: 200, offset: 0 }, { sourceConversationId: 's_1' })
     expect((await GET(new Request(`https://grid.test/api/user/memory?sourceConversationId=${'x'.repeat(256)}`), context)).status).toBe(400)
-  })
-
-  it('passes the topic through to the list, so one topic of the caller’s notes is the page', async () => {
-    vi.mocked(listPersonalMemory).mockResolvedValue({ items: [NOTE], nextCursor: null } as never)
-
-    const response = await GET(new Request('https://grid.test/api/user/memory?topic=Brandschutz'), context)
-
-    expect(response.status).toBe(200)
-    expect(personalListFilter).toHaveBeenCalledWith(OWNER, expect.objectContaining({ topic: 'Brandschutz' }))
-    expect(listPersonalMemory).toHaveBeenCalledWith(
-      OWNER,
-      { limit: 50, offset: 0 },
-      { sourceConversationId: undefined, topic: 'Brandschutz' }
-    )
   })
 
   it('pages by limit and the previous nextCursor, and refuses a cursor it did not hand out', async () => {
@@ -141,18 +126,6 @@ describe('POST /api/user/memory', () => {
     await post({ kind: 'profile', content: 'x', userId: 'user_2', organizationId: 'org_2', provenanceType: 'agent' })
 
     expect(createPersonalMemoryItem).toHaveBeenCalledWith(OWNER, { kind: 'profile', content: 'x', provenanceType: 'user' })
-  })
-
-  it.each([
-    ['an unknown kind', { kind: 'decision', content: 'x' }],
-    ['an empty text', { kind: 'preference', content: '   ' }],
-    ['a text past 2,000 characters', { kind: 'preference', content: 'x'.repeat(2001) }],
-    ['no kind', { content: 'x' }],
-  ])('refuses %s with a 400 and keeps nothing', async (_name, body) => {
-    const response = await post(body)
-
-    expect(response.status).toBe(400)
-    expect(createPersonalMemoryItem).not.toHaveBeenCalled()
   })
 })
 

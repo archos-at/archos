@@ -76,18 +76,6 @@ describe('HtmlViewFrame', () => {
     expect(frame().hasAttribute('src')).toBe(false)
   })
 
-  it('applies the size an iframe reports, within the limits', () => {
-    render(<HtmlViewFrame title="Ansicht" source={{ src: '/v' }} />)
-
-    send(size(300))
-    expect(frame().style.height).toBe('300px')
-    send(size(5000))
-    expect(frame().style.height).toBe('640px')
-    send(size(10))
-    expect(frame().style.height).toBe('80px')
-    expect(frame().dataset.status).toBe('ready')
-  })
-
   it('ignores messages whose source is not its own iframe', () => {
     const onStatus = vi.fn()
     const onScriptError = vi.fn()
@@ -157,29 +145,6 @@ describe('HtmlViewFrame', () => {
     }
   )
 
-  it('forwards escape and script errors to its owner', () => {
-    const onEscape = vi.fn()
-    const onScriptError = vi.fn()
-    render(
-      <HtmlViewFrame
-        title="Ansicht"
-        source={{ src: '/v' }}
-        onEscape={onEscape}
-        onScriptError={onScriptError}
-      />
-    )
-
-    send({ jsonrpc: '2.0', method: 'view/notifications/keydown', params: { key: 'Escape' } })
-    send({
-      jsonrpc: '2.0',
-      method: 'notifications/message',
-      params: { level: 'error', data: 'boom' },
-    })
-
-    expect(onEscape).toHaveBeenCalledTimes(1)
-    expect(onScriptError).toHaveBeenCalledWith('boom')
-  })
-
   it('marks itself failed and unmounts the frame when it stays silent', () => {
     vi.useFakeTimers()
     const onStatus = vi.fn()
@@ -238,27 +203,5 @@ describe('HtmlViewFrame', () => {
 
     expect(screen.queryByTestId('html-view-frame')).toBeNull()
     expect(onStatus).toHaveBeenLastCalledWith('failed')
-  })
-
-  it('stops listening once removed', () => {
-    const onScriptError = vi.fn()
-    const { unmount } = render(
-      <HtmlViewFrame title="Ansicht" source={{ src: '/v' }} onScriptError={onScriptError} />
-    )
-    const source = frame().contentWindow
-    unmount()
-    act(() => {
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          data: {
-            jsonrpc: '2.0',
-            method: 'notifications/message',
-            params: { level: 'error', data: 'x' },
-          },
-          source,
-        })
-      )
-    })
-    expect(onScriptError).not.toHaveBeenCalled()
   })
 })

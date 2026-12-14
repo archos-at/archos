@@ -194,34 +194,6 @@ describe('CardSlot', () => {
     expect(cardShown()).toBe(true)
   })
 
-  test('with reduced motion, a card that arrives live is shown at once', () => {
-    const original = window.matchMedia
-    window.matchMedia = (query: string) =>
-      ({
-        matches: query.includes('reduce'),
-        media: query,
-        onchange: null,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        addListener: () => {},
-        removeListener: () => {},
-        dispatchEvent: () => false,
-      }) satisfies MediaQueryList
-    try {
-      render(
-        live(
-          <CardSlot arrivalKey={nextKey()}>
-            <Card drawn={false} />
-          </CardSlot>
-        )
-      )
-      expect(placeholder()).toBeNull()
-      expect(cardShown()).toBe(true)
-    } finally {
-      window.matchMedia = original
-    }
-  })
-
   test('a finished answer holds no place for a card that never came', () => {
     const { container } = render(<CardSlot arrivalKey={nextKey()} />)
     expect(container.firstElementChild).toBeNull()

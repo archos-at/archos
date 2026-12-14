@@ -4,7 +4,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/jobs/run-context', async (original) => ({
   ...(await original<typeof import('@/lib/jobs/run-context')>()),
   resolveRunContext: vi.fn(),
@@ -15,7 +14,7 @@ vi.mock('@/lib/jobs/backend-client', async (original) => ({
 }))
 vi.mock('@/lib/request-context', async (original) => ({
   ...(await original<typeof import('@/lib/request-context')>()),
-  buildRequestContextWireHeaders: vi.fn(() => ({ 'x-grid-request-context': 'signed' })),
+  buildRequestContextWireHeaders: vi.fn(() => ({ 'x-request-context': 'signed' })),
 }))
 
 vi.mock('@/lib/budgets/ingest-allowance', () => ({

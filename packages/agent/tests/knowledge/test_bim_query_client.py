@@ -89,9 +89,6 @@ class TestTheMessageAnAgentSeesWhenAQueryIsRefused:
         assert rejection_message(http_error(422, {})) == "the query was refused (422)"
         assert rejection_message(http_error(400, None)) == "the query was refused (400)"
 
-    def test_ignores_a_body_that_is_not_an_object(self):
-        assert rejection_message(http_error(400, ["nope"])) == "the query was refused (400)"
-
 
 class TestWhichErrorTheCallerGets:
     @pytest.fixture(autouse=True)

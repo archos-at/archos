@@ -4,20 +4,14 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
-vi.mock('@/lib/documents/extraction-jobs', () => ({
-  runBimExtractJob: vi.fn(),
-  runOfficeRenditionJob: vi.fn(),
-}))
+vi.mock('@/lib/documents/model-extraction-job', () => ({ runBimExtractJob: vi.fn() }))
 vi.mock('@/lib/documents/ingest-recovery', () => ({
   runReingestFailedSlice: vi.fn(),
 }))
 vi.mock('@/lib/documents/reindex', () => ({
   runReindexSlice: vi.fn(),
 }))
-vi.mock('@/lib/projects/folder-bin-jobs', () => ({ runPurgeBinnedChunksSlice: vi.fn(), runRestoreFolderSlice: vi.fn() }))
-vi.mock('@/lib/projects/collection-placement', () => ({ runPlacementReingestSlice: vi.fn() }))
 vi.mock('@/lib/mail-import/job', () => ({ runMailImportSlice: vi.fn() }))
 vi.mock('@/lib/tasks/service', () => ({ runReportFilingJob: vi.fn() }))
 vi.mock('@/lib/annotations/wake-job', () => ({ runAgentWake: vi.fn() }))
@@ -58,11 +52,5 @@ describe('JOB_HANDLERS.project_intake_read', () => {
     vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
     expect(await JOB_HANDLERS.project_intake_read({ organizationId: 'org-1', payload, attempts: 1 })).toMatchObject({ done: true })
     expect(runIntakeReadSlice).not.toHaveBeenCalled()
-  })
-
-  it('refuses a payload that does not parse, so the queue counts a failed attempt', async () => {
-    await expect(
-      JOB_HANDLERS.project_intake_read({ organizationId: 'org-1', payload: { projectId: 'nope' }, attempts: 1 })
-    ).rejects.toThrow()
   })
 })

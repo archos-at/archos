@@ -4,7 +4,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/conversations/repository', () => ({
   deleteConversationInOrg: vi.fn(),
@@ -86,7 +85,6 @@ import {
 } from './service'
 import { CHAT_TURN_DEADLINE_SECONDS, DEFAULT_ASK_MAX_SECONDS } from './ask-wire'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { legacyHeaderName } from '@/lib/http/legacy-header-names'
 
 const SECRET = 'internal-secret'
 const ORG = 'org_1'
@@ -223,7 +221,6 @@ describe('askAgent', () => {
     })
     expect(request.requires).toEqual(ASK_REQUIRES)
     expect(request.headers['x-chat-mode']).toBe('headless')
-    expect(request.headers[legacyHeaderName('x-chat-mode')]).toBe('headless')
     const context = verifyRequestContextEnvelope(
       request.headers['x-request-context'],
       request.headers['x-request-context-sig'],
@@ -305,12 +302,6 @@ describe('askAgent', () => {
     expect(view.answer?.text).not.toContain(':project[')
     expect(view.answer?.text).toContain('| x | y |')
     expect(findProjectProfile).toHaveBeenCalledWith(PROJECT, ORG)
-  })
-
-  it('names the busy thread and the way out in the reason the agent reads', async () => {
-    vi.mocked(runHeadlessTurn).mockResolvedValue({ kind: 'busy' })
-    const view = await askAgent(SESSION, { question: 'Und danach?', waitSeconds: 0 })
-    expect(view.reason).toMatch(/never interrupts a running turn.*agent-ask-get.*conversationId/)
   })
 
   it('leaves the turn’s start to the chat path’s own time bound', async () => {
@@ -444,6 +435,14 @@ describe('askAgent', () => {
     expect(insertAsk).not.toHaveBeenCalled()
   })
 
+  it('tells the caller to omit conversationId when no ask started the conversation', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation())
+    vi.mocked(hasAskedInConversation).mockResolvedValue(false)
+    await expect(askAgent(SESSION, { question: 'Und?', conversationId: THREAD })).rejects.toThrow(
+      /Omit conversationId to start one/,
+    )
+  })
+
   it('refuses to move a continued conversation to another project', async () => {
     vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: null }))
     vi.mocked(hasAskedInConversation).mockResolvedValue(true)
@@ -454,11 +453,6 @@ describe('askAgent', () => {
 })
 
 describe('getAsk and cancelAsk', () => {
-  it('answers 404 for an id of another shape, without a lookup', async () => {
-    await expect(getAsk(SESSION, 'not-an-id')).rejects.toBeInstanceOf(NotFoundError)
-    expect(findAsk).not.toHaveBeenCalled()
-  })
-
   it('reads only the asker’s own ask', async () => {
     row = askRow({ requestedBy: 'user_bernd' })
     await expect(getAsk(SESSION, row.id)).rejects.toBeInstanceOf(NotFoundError)

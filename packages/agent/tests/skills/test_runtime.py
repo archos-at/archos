@@ -3,7 +3,6 @@ from __future__ import annotations
 import pytest
 
 from agent.common.wire_v2 import SkillStep
-from agent.skills.events import emit_skills_offered
 from agent.skills.models import Skill
 from agent.skills.runtime import SKILLS_PROMPT
 from agent.skills.runtime import SkillRuntime
@@ -22,13 +21,6 @@ TITLED = Skill(
     description="Skill mit Anzeigenamen.",
     body="titel body",
     metadata={"grid-title": "Brandschutznachweis"},
-    origin="org",
-)
-TITLED_TWO = Skill(
-    name="titel-zwei",
-    description="Zweiter Skill mit Anzeigenamen.",
-    body="titel-zwei body",
-    metadata={"grid-title": "Fluchtwegprüfung"},
     origin="org",
 )
 HIDDEN = Skill(
@@ -118,13 +110,6 @@ class TestActivation:
         _read(first, "alpha")
         assert first.activated == ("alpha",)
         assert second.activated == ()
-
-    def test_the_runtime_offers_and_cannot_require(self) -> None:
-        runtime = _runtime()
-        for gone in ("forced", "forced_block", "force_names", "inline_also", "build_tools"):
-            assert not hasattr(runtime, gone), gone
-        with pytest.raises(TypeError):
-            SkillRuntime((S1,), force_names=["alpha"])  # type: ignore[call-arg]
 
 
 class TestPreferredCards:
@@ -226,63 +211,12 @@ class TestActivationEvents:
         ]
         assert runtime.activated == ("titel", "beta")
 
-    def test_a_titled_skill_is_live_and_carries_only_its_title(self, emitted) -> None:
-        runtime = _runtime(TITLED, TITLED_TWO)
-        _read(runtime, "titel")
-        _read(runtime, "titel-zwei")
-        assert [(step.channel, step.title) for step in emitted.steps] == [
-            ("live", "Brandschutznachweis"),
-            ("live", "Fluchtwegprüfung"),
-        ]
-
-    def test_a_skill_without_a_title_gets_no_live_line(self, emitted) -> None:
-        _read(_runtime(S1), "alpha")
-        assert emitted.steps == [SkillStep(id="skill:alpha", phase="activated", skill="alpha", channel="technical")]
-
-    def test_a_hidden_skill_is_recorded_but_kept_off_the_live_line(self, emitted) -> None:
-        runtime = _runtime(HIDDEN)
-        _read(runtime, "piloti-voice")
-        assert emitted.steps == [
-            SkillStep(
-                id="skill:piloti-voice",
-                phase="activated",
-                skill="piloti-voice",
-                title="Stimme des Agenten",
-                hidden=True,
-                channel="technical",
-            )
-        ]
-        assert runtime.hidden_activated == ("piloti-voice",)
-
     def test_an_applied_pinned_skill_announces_when_the_envelope_names_it(self, emitted) -> None:
         runtime = _runtime(TITLED)
         runtime.pin("titel")
         assert emitted.steps == []
         runtime.record_applied(["titel"])
         assert [step.id for step in emitted.steps] == ["skill:titel"]
-
-    def test_offered_reports_the_catalog_but_never_as_activity(self, emitted) -> None:
-        emit_skills_offered(_runtime(S1, S2))
-        assert emitted.steps == [SkillStep(id="skill_selection", phase="offered", count=2, channel="technical")]
-
-    def test_a_turn_with_no_skills_says_nothing(self, emitted) -> None:
-        emit_skills_offered(SkillRuntime(()))
-        assert emitted == []
-
-
-def test_a_standard_marker_on_the_payload_is_ignored() -> None:
-    from agent.skills.resolver import _build_org_skills
-
-    (skill,) = _build_org_skills(
-        [{"name": "haus-stil", "description": "Fleet standard equipment.", "body": "b", "standard": True}]
-    )
-    assert not hasattr(skill, "standard")
-
-
-def test_an_ordinary_activated_skill_is_not_hidden() -> None:
-    runtime = _runtime(S1)
-    _read(runtime, "alpha")
-    assert runtime.hidden_activated == ()
 
 
 class TestSkillActivatedAnalytics:

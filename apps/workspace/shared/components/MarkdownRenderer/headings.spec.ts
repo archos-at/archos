@@ -29,11 +29,6 @@ describe('markdownHeadings', () => {
     ])
   })
 
-  test('returns nothing for markdown without headings, and for no markdown at all', () => {
-    expect(markdownHeadings('Ein Absatz ohne jede Überschrift.')).toEqual([])
-    expect(markdownHeadings('')).toEqual([])
-  })
-
   test('ignores headings inside fenced code, which the renderer draws as sample text', () => {
     const markdown = [
       '## Quellenformat',

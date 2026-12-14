@@ -73,13 +73,4 @@ describe('scrubDeep', () => {
     expect(scrubbed.$set_once.$initial_referrer).toBe('https://idp.example/')
     expect(scrubbed).toMatchObject({ count: 3, flag: true, nothing: null })
   })
-
-  test('does not mutate its input and returns it untouched when nothing matched', () => {
-    const dirty = { u: '/a?code=1' }
-    expect(scrubDeep(dirty)).toEqual({ u: '/a' })
-    expect(dirty.u).toBe('/a?code=1')
-
-    const clean = { u: '/a?b=1', list: [1, 'x'] }
-    expect(scrubDeep(clean)).toBe(clean)
-  })
 })

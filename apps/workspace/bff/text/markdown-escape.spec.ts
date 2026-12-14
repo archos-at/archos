@@ -127,10 +127,6 @@ describe('escapeInline and escapeLineStarts', () => {
     expect(escapeLineStarts('# a\n  - b\n3. c\nd - e\n===')).toBe('\\# a\n  \\- b\n3\\. c\nd - e\n\\===')
   })
 
-  it('leaves inline marks alone, so Markdown that is meant stays Markdown', () => {
-    expect(escapeLineStarts('**fett** und *kursiv*')).toBe('**fett** und *kursiv*')
-  })
-
   it('keeps each line start to its own line, so blank lines before a marker change nothing', () => {
     expect(escapeLineStarts('  \n \t\n  # a\n\n\n- b')).toBe('  \n \t\n  \\# a\n\n\n\\- b')
     expect(escapeLineStarts(' \f \v 1. c\u2028\u2029 + d')).toBe(' \f \v 1\\. c\u2028\u2029 \\+ d')

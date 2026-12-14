@@ -284,29 +284,6 @@ describe('search keys', () => {
     expect(keys['p:clearheight']).toEqual(['-0.0000001'])
   })
 
-  it('leaves values Postgres and `String()` already agree on untouched', () => {
-    const keys = buildSearchKeys(
-      element({
-        ifcType: 'IfcWall',
-        properties: {
-          Pset_WallCommon: {
-            Width: 0.9,
-            ThermalTransmittance: 0.21,
-            AcousticRating: 53,
-            LoadBearing: true,
-            FireRating: 'REI 90',
-          },
-        },
-      })
-    )
-
-    expect(keys['p:width']).toEqual(['0.9'])
-    expect(keys['p:thermaltransmittance']).toEqual(['0.21'])
-    expect(keys['p:acousticrating']).toEqual(['53'])
-    expect(keys['p:loadbearing']).toEqual(['true'])
-    expect(keys['p:firerating']).toEqual(['rei 90'])
-  })
-
   it('keeps the KEY of a null-valued property but not a value for it', () => {
     const keys = buildSearchKeys(
       element({ ifcType: 'IfcWall', properties: { Pset_WallCommon: { FireRating: null } } })

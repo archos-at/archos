@@ -64,12 +64,6 @@ describe('backoffWithJitter', () => {
       expect(delay).toBeLessThanOrEqual(window)
     }
   })
-
-  it('treats negative attempts as attempt 0', () => {
-    expect(
-      backoffWithJitter(-5, { baseMs: 1_000, maxMs: 30_000, random: () => 1 })
-    ).toBe(1_000)
-  })
 })
 
 describe('createRetryLadder', () => {

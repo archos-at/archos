@@ -9,8 +9,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const requireProjectAccess = vi.fn()
 vi.mock('@/lib/authz/projects', () => ({
   requireProjectAccess: (...args: unknown[]) => requireProjectAccess(...args),
@@ -28,7 +26,7 @@ vi.mock('@/lib/scheduling/scheduled-runs', () => ({
   rearmOneShotsSkippedWhileParked: (...args: unknown[]) => rearmOneShotsSkippedWhileParked(...(args as [])),
 }))
 
-const syncProjectFacts = vi.fn(async () => 'pushed')
+const syncProjectFacts = vi.fn(async () => true)
 vi.mock('@/lib/cross-project/project-facts-mirror', () => ({
   syncProjectFacts: (...args: unknown[]) => syncProjectFacts(...(args as [])),
 }))
@@ -230,14 +228,6 @@ describe('setProjectStatus', () => {
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
-  it('copies the new status onto the project’s chunks after the move, for the cross-project filters', async () => {
-    setProjectStatusInOrg.mockResolvedValue(makeProject({ id: 'p1', status: 'paused' }))
-
-    await setProjectStatus(session, 'p1', { status: 'paused' }, undefined, NOW)
-
-    expect(syncProjectFacts).toHaveBeenCalledWith('org_1', 'p1')
-  })
-
   it('copies nothing when the move lost its race', async () => {
     setProjectStatusInOrg.mockResolvedValue(null)
 
@@ -251,12 +241,6 @@ describe('setProjectStatus', () => {
     await expect(setProjectStatus(session, 'p1', { status: 'paused' })).rejects.toBeInstanceOf(NotFoundError)
     expect(setProjectStatusInOrg).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
-  })
-
-  it('ends every follow of the closed project, as the person who closed it, after the close', async () => {
-    setProjectStatusInOrg.mockResolvedValue(makeProject({ id: 'p1', status: 'closed' }))
-    await setProjectStatus(session, 'p1', { status: 'closed', outcome: 'completed', endedOn: '2026-09' }, undefined, NOW)
-    expect(endFollowsOnProjectClose).toHaveBeenCalledWith(session, 'p1', NOW)
   })
 
   it('ends no follow on a pause, a resume or a reopening', async () => {

@@ -2,6 +2,7 @@ import type { BackendOperationName } from './backend-operations'
 import type { OperationName } from './catalog'
 import type { AppToolName } from './catalog/app-views'
 import {
+  ANSWER_ANNOTATION,
   APP_ONLY,
   ASK,
   CANVAS,
@@ -204,15 +205,6 @@ export const EXPOSURE = {
   'site-photo-check': OFFERED,
   'site-photo-check-get': OFFERED,
   'site-photo-proposal-decide': OFFERED,
-  'plan-check-cancel': OFFERED,
-  'plan-check-create': OFFERED,
-  'plan-check-finding-add': OFFERED,
-  'plan-check-finish': OFFERED,
-  'plan-check-get': OFFERED,
-  'plan-check-list': OFFERED,
-  'plan-check-point-record': OFFERED,
-  'plan-check-start': OFFERED,
-  'plan-check-update': OFFERED,
   'annotation-reply-create': { external: true, agent: 'native:canvas__reply', reason: CANVAS },
   'annotation-reply-delete': OFFERED,
   'annotation-reply-update': OFFERED,
@@ -227,6 +219,15 @@ export const EXPOSURE = {
   'document-annotations-export': OFFERED,
   'document-measure': { external: true, agent: 'native:drawing_measure', reason: NATIVE_READ },
   'document-rooms-keep': OFFERED,
+  'document-rooms-export': OFFERED,
+  'document-rooms-list': OFFERED,
+  'document-rooms-read': OFFERED,
+  'document-room-update': externalOnly(
+    'a person corrects a room outline they see on the sheet; the agent reports the rooms it read and never redraws one for them'
+  ),
+  'document-room-correction-revert': externalOnly(
+    'a person undoes their own correction of a room outline; the agent never redraws or restores one for them'
+  ),
   'drawing-calibration-list': { external: false, agent: true, reason: DRAWING_CALIBRATION },
   'drawing-calibration-set': { external: false, agent: true, reason: DRAWING_CALIBRATION },
   'drawing-calibration-withdraw': { external: false, agent: true, reason: DRAWING_CALIBRATION },
@@ -258,11 +259,12 @@ export const EXPOSURE = {
   'review-minutes-get': OFFERED,
   'review-minutes-bcf': OFFERED,
   'document-revision-compare': OFFERED,
-  'project-room-schedule-compare': OFFERED,
   'document-revision-link-set': OFFERED,
   'document-revision-list': OFFERED,
   'document-revision-get': OFFERED,
   'document-revision-upload': OFFERED,
+  'document-revision-question-get': OFFERED,
+  'document-revision-question-answer': OFFERED,
   'document-thread-ensure': OFFERED,
   'document-version-approve': OFFERED,
   'document-version-content-get': OFFERED,
@@ -279,6 +281,8 @@ export const EXPOSURE = {
   'project-annotation-list': OFFERED,
   'project-annotations-export': OFFERED,
 
+  'answer-annotation-create': externalOnly(ANSWER_ANNOTATION),
+  'answer-annotation-draft': externalOnly(ANSWER_ANNOTATION),
   'answer-feedback-list': OFFERED,
   'answer-feedback-retract': OFFERED,
   'answer-feedback-submit': OFFERED,

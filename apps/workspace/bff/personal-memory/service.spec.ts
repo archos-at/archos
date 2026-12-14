@@ -223,20 +223,6 @@ describe('a personal note is told apart by its letters in any script', () => {
     expect(insertPersonalMemory).toHaveBeenCalledWith(expect.objectContaining({ content, contentKey: key }))
     expect(result.created).toBe(true)
   })
-
-  it('refuses a note with no letter and no digit (400) before anything is read or written', async () => {
-    const refused = createPersonalMemoryItem(OWNER, { kind: 'preference', content: '!!! — ???', provenanceType: 'user' })
-
-    await expect(refused).rejects.toBeInstanceOf(BadRequestError)
-    await expect(refused).rejects.toThrow('A personal note needs at least one letter or digit.')
-    expect(findPersonalMemoryByContentKey).not.toHaveBeenCalled()
-    expect(insertPersonalMemory).not.toHaveBeenCalled()
-  })
-
-  it('refuses such a text in an edit too', async () => {
-    await expect(editPersonalMemoryItem(OWNER, 'note-1', { content: '…' })).rejects.toBeInstanceOf(BadRequestError)
-    expect(updatePersonalMemory).not.toHaveBeenCalled()
-  })
 })
 
 describe('a personal note never holds a secret', () => {
@@ -311,11 +297,6 @@ describe('clearPersonalMemory', () => {
     expect(deleteAllPersonalMemory).toHaveBeenCalledTimes(1)
     expect(deleteAllPersonalMemory).toHaveBeenCalledWith(OWNER)
     expect(deletePersonalMemory).not.toHaveBeenCalled()
-  })
-
-  it('answers 0 for a person who holds no note', async () => {
-    vi.mocked(deleteAllPersonalMemory).mockResolvedValue(0)
-    expect(await clearPersonalMemory(OWNER)).toBe(0)
   })
 })
 

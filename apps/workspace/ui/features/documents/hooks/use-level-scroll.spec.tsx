@@ -41,16 +41,6 @@ function scrollTo(element: HTMLElement, top: number): void {
 }
 
 describe('useLevelScroll', () => {
-  it('starts a folder one opens at the top', () => {
-    const { rerender } = render(<Level folderId={null} />)
-    const scroller = screen.getByTestId('scroller')
-    trackScroll(scroller)
-    scrollTo(scroller, 640)
-
-    rerender(<Level folderId="plans" />)
-    expect(scroller.scrollTop).toBe(0)
-  })
-
   it('focuses the first item of a folder opened from the keyboard, so the arrow keys go on working', () => {
     const { rerender } = render(<Level folderId={null} />)
     screen.getByText('plans').focus()

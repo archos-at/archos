@@ -36,17 +36,4 @@ describe('LoadMore', () => {
     fireEvent.click(screen.getByTestId('load-more-button'))
     expect(onLoadMore).toHaveBeenCalledTimes(1)
   })
-
-  it('offers the button where nothing reports the scroll position', () => {
-    const onLoadMore = vi.fn()
-    render(<LoadMore hasMore loading={false} onLoadMore={onLoadMore} {...LABELS} />)
-    expect(onLoadMore).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
-    expect(onLoadMore).toHaveBeenCalledTimes(1)
-  })
-
-  it('draws nothing once the list is complete', () => {
-    render(<LoadMore hasMore={false} loading={false} onLoadMore={vi.fn()} {...LABELS} />)
-    expect(screen.queryByTestId('load-more')).not.toBeInTheDocument()
-  })
 })

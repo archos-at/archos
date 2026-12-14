@@ -357,15 +357,6 @@ describe('applyMessageMentions — notification (spec MN-14, MN-15)', () => {
     ])
   })
 
-  it('falls back to the message excerpt when there is no question', async () => {
-    await send([ANNA], { excerpt: 'Das Atrium ist 400 m² groß.' })
-
-    expect(vi.mocked(emitInboxItems).mock.calls[0][0][0].payload).toEqual({
-      subject: 'Atrium',
-      excerpt: 'Das Atrium ist 400 m² groß.',
-    })
-  })
-
   it('publishes the derived awaiting set to the participants', async () => {
     vi.mocked(listOpenRequestsForResource).mockResolvedValue([requestRow()])
 

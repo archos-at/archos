@@ -1,31 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { dismissKeyAllowed, matchesQuery, nextOpenAfter, wasDecided } from './inbox-triage'
-
-const ids = (...names: string[]) => names.map((id) => ({ id }))
-
-describe('nextOpenAfter', () => {
-  it('opens the mail below the decided one, as a mail client advances', () => {
-    expect(nextOpenAfter('b', ids('a', 'b', 'c'), ids('a', 'c'))).toBe('c')
-  })
-
-  it('takes the one above when the decided mail was the last, and nothing when none is left', () => {
-    expect(nextOpenAfter('c', ids('a', 'b', 'c'), ids('a', 'b'))).toBe('b')
-    expect(nextOpenAfter('a', ids('a'), [])).toBeNull()
-  })
-
-  it('skips a neighbour decided at the same time (a bulk) and falls back to what the new list holds', () => {
-    expect(nextOpenAfter('b', ids('a', 'b', 'c', 'd'), ids('a', 'd'))).toBe('d')
-    expect(nextOpenAfter('x', ids('a'), ids('n'))).toBe('n')
-  })
-})
-
-describe('wasDecided', () => {
-  it('is true only for a mail that was listed and no longer waits', () => {
-    expect(wasDecided('b', ids('a', 'b'), [{ id: 'a', status: 'waiting' }])).toBe(true)
-    expect(wasDecided('b', ids('a', 'b'), [{ id: 'b', status: 'waiting' }])).toBe(false)
-    expect(wasDecided('z', ids('a'), [])).toBe(false)
-  })
-})
+import { dismissKeyAllowed, matchesQuery } from './inbox-triage'
 
 describe('dismissKeyAllowed', () => {
   afterEach(() => document.body.replaceChildren())

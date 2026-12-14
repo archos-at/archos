@@ -13,7 +13,6 @@ from agent.common.prompt_store import PromptStore
 from agent.common.prompt_store import ResolvedPrompt
 from agent.common.prompt_store import build_langfuse_client
 from agent.common.prompt_store import configured_cache_ttl_seconds
-from agent.common.prompt_store import configured_label
 from agent.common.prompt_store import git_blob_version
 from agent.common.prompt_store import prompt_management_enabled
 from agent.common.prompt_store import prompt_store
@@ -207,13 +206,6 @@ class TestFailure:
 
 
 class TestEnvironmentReading:
-    def test_the_label_defaults_to_production(self, monkeypatch):
-        monkeypatch.delenv("LANGFUSE_PROMPT_LABEL", raising=False)
-        assert configured_label() == "production"
-
-        monkeypatch.setenv("LANGFUSE_PROMPT_LABEL", "experiment-a")
-        assert configured_label() == "experiment-a"
-
     def test_an_unparseable_ttl_falls_back_rather_than_crashing_boot(self, monkeypatch):
         monkeypatch.setenv(CACHE_TTL_ENV, "a minute or so")
         assert configured_cache_ttl_seconds() == 60

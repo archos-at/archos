@@ -11,6 +11,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { fetchBackendJobOutcome, JobProbeError } from '@/lib/jobs/backend-client'
 import { recordDecisionScore } from '@/lib/langfuse/decision-score'
 import { extractableDocuments, type ExtractableDocument } from '@/lib/project-experience/readable-files'
+import { withUnreadableSources } from './source-documents'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
 import { patchProjectProfile } from '@/lib/project-profile/profile-service'
@@ -38,6 +39,7 @@ import {
   findProjectIntakeByJobId,
   requestIntakeRerun,
   setIntakeReadingFiles,
+  setIntakeSetupStep,
 } from './repository'
 import { mintIntakeJobId, submitIntakeRun, type IntakeTrigger } from './run'
 import { enqueueIntakeRead } from './trigger'
@@ -60,6 +62,8 @@ import {
   type Need,
   type RecordRefusalReason,
   type RecordValue,
+  type SetupStep,
+  type SetupStepResponse,
   type StartIntakeRequest,
 } from './types'
 import { buildIntakeView, intakeCounts } from './view'
@@ -175,7 +179,7 @@ async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow): Promis
   const unread = unreadDocuments(documents, row.documentsRead)
   return buildIntakeView({
     row, profile, definition, applicableLaw,
-    needs: needsOf(profile, row, records), records,
+    needs: withUnreadableSources(needsOf(profile, row, records), documents), records,
     unreadDocuments: unread.length,
     readingDocuments: { readable: documents, unread },
     canDecide,
@@ -402,6 +406,17 @@ export async function completeIntake(session: AuthorizedSession, projectId: stri
     })
   }
   return view
+}
+
+export async function saveSetupStep(
+  session: AuthorizedSession,
+  projectId: string,
+  step: SetupStep
+): Promise<SetupStepResponse> {
+  await requireProfileWriter(session, projectId)
+  const saved = await setIntakeSetupStep(session.organizationId, projectId, step)
+  if (!saved) throw new NotFoundError('This project has no intake.')
+  return { step }
 }
 
 async function requireCurrentReading(session: AuthorizedSession, projectId: string, jobId: string): Promise<ProjectIntakeRow> {

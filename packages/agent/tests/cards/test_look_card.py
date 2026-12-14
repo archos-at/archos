@@ -38,16 +38,6 @@ class TestShape:
 
         assert "id" not in card["document"]
 
-    def test_a_reference_carries_its_label_and_a_point_its_point(self) -> None:
-        card = _valid(
-            _card(
-                {**REGION, "origin": "reference", "label": "Hier: Fluchtweg 1,10 m"},
-                {"origin": "reference", "page": 1, "scope": "point", "point": [0.3, 0.6]},
-            )
-        )
-
-        assert [item["scope"] for item in card["items"]] == ["region", "point"]
-
     @pytest.mark.parametrize(
         "item",
         [

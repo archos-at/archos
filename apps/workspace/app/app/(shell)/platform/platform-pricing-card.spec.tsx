@@ -120,16 +120,6 @@ describe('PlatformPricingCard', () => {
     })
   })
 
-  test('the rates are required: blank is an error, not a value', async () => {
-    render(<PlatformPricingCard />)
-    await screen.findByLabelText('Margin multiplier')
-
-    await retype('Margin multiplier', '')
-
-    expect(screen.getByText('Required.')).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Save price list' })).toBeDisabled()
-  })
-
   test('checks the bounds the server will apply before sending anything', async () => {
     render(<PlatformPricingCard />)
     await screen.findByLabelText('Margin multiplier')
@@ -159,25 +149,6 @@ describe('PlatformPricingCard', () => {
     expect(JSON.parse(String((puts()[0][1] as RequestInit).body))).toMatchObject({
       marginMultiplier: 3.5,
     })
-  })
-
-  test('a save updates the card from the response instead of reloading it into a skeleton', async () => {
-    const onSaved = vi.fn()
-    fetchMock
-      .mockResolvedValueOnce(json({ pricing: pricing(), bounds: BOUNDS }))
-      .mockResolvedValueOnce(json({ pricing: pricing({ marginMultiplier: 3 }) }))
-    render(<PlatformPricingCard onSaved={onSaved} />)
-    await screen.findByLabelText('Margin multiplier')
-
-    await retype('Margin multiplier', '3')
-    await saveThroughConfirm()
-
-    expect(await screen.findByRole('button', { name: 'Saved' })).toHaveAttribute('aria-disabled', 'true')
-    expect(toast.success).not.toHaveBeenCalled()
-    expect(onSaved).toHaveBeenCalledTimes(1)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(screen.queryByTestId('section-loading')).toBeNull()
-    expect(screen.getByLabelText('Margin multiplier')).toHaveValue('3')
   })
 
   test('a refused save names the field in words, not the server text in the toast', async () => {

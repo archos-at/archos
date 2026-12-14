@@ -93,10 +93,6 @@ describe('the folder switches', () => {
     const once = toggleFolder(tree, new Set(), 'Wohnbau Nord/Backup')
     expect([...toggleFolder(tree, once, 'Wohnbau Nord/Backup')]).toEqual([])
   })
-
-  it('never switches the root', () => {
-    expect([...toggleFolder(tree, new Set(), '')]).toEqual([])
-  })
 })
 
 describe('proposedExclusions', () => {

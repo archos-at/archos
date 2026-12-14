@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import contextlib
 import json
 import logging
 
@@ -508,42 +507,6 @@ class TestAClientThatRefusesEverything:
         assert warnings[0].exc_info, "the one warning is the one that carries the traceback"
         assert any(record.levelno == logging.DEBUG for record in caplog.records), "the rest must still be recorded"
 
-    def test_the_window_reopens_after_the_interval(self, monkeypatch):
-        clock = {"now": 1_000.0}
-        monkeypatch.setattr(cache.time, "monotonic", lambda: clock["now"])
-        cache.reset_local_store()
-
-        def _warn_count(records):
-            return len([r for r in records if r.levelno == logging.WARNING])
-
-        with caplog_at_debug() as records:
-            cache._client = _FailingClient(RedisConnectionError("refused"))
-            cache.get_json("k")
-            clock["now"] += cache._STORE_DOWN_WARN_INTERVAL_SECONDS + 1
-            cache._client = _FailingClient(RedisConnectionError("refused"))
-            cache.get_json("k")
-        assert _warn_count(records) == 2
-
-
-@contextlib.contextmanager
-def caplog_at_debug():
-    records: list[logging.LogRecord] = []
-
-    class _Sink(logging.Handler):
-        def emit(self, record: logging.LogRecord) -> None:
-            records.append(record)
-
-    logger = logging.getLogger("agent.common.cache")
-    handler = _Sink(level=logging.DEBUG)
-    previous = logger.level
-    logger.addHandler(handler)
-    logger.setLevel(logging.DEBUG)
-    try:
-        yield records
-    finally:
-        logger.removeHandler(handler)
-        logger.setLevel(previous)
-
 
 class TestCounters:
     def test_the_local_tier_counts_hits_and_misses(self, monkeypatch):
@@ -581,8 +544,3 @@ class TestCounters:
             cache.get_json("a")
         with cache.count_cache_operations():
             assert cache.cache_counters().local_misses == 0
-
-    def test_the_counters_render_as_span_facts(self):
-        facts = cache.CacheCounters(shared_hits=2, local_misses=1).as_facts()
-        assert facts["cache_shared_hits"] == 2
-        assert facts["cache_local_misses"] == 1

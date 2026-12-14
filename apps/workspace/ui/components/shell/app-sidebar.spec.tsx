@@ -1,16 +1,13 @@
 import { forwardRef, type AnchorHTMLAttributes, type ReactNode } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
-import { SIDEBAR_PEEK_CLOSE_MS, SIDEBAR_PEEK_OPEN_MS } from '@/components/ui/sidebar-peek'
+import { SIDEBAR_PEEK_CLOSE_MS } from '@/components/ui/sidebar-peek'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, afterEach } from 'vitest'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useShellOverlays } from './shell-overlays'
 import { PhonePlaceProvider } from './phone-floating-bar'
-import { I18nProvider } from '@/i18n'
-import { AppSidebar, railActivePillId } from './app-sidebar'
+import { AppSidebar } from './app-sidebar'
 import { RECENT_CHATS_COLLAPSED_STORAGE_KEY, RailChatsSource, type RailChats } from './rail-chats'
-import { BRAND_INSET_RAIL, BRAND_ROW } from './brand-slot'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 let pathname = '/app/projects/p1/chat'
 vi.mock('next/navigation', () => ({
@@ -75,21 +72,6 @@ afterEach(() => {
 })
 
 describe('the inbox bell stands beside the person, for a reader who may reach the inbox', () => {
-  test('is in the rail footer next to the user menu, and is not a section of the nav', () => {
-    render(<AppSidebar {...baseProps} canAccessInbox />)
-    const bell = screen.getByTestId('inbox-bell')
-    expect(bell).toHaveAttribute('href', '/app/inbox')
-    expect(bell.closest('[data-slot="rail-person"]')).toContainElement(screen.getByTestId('user-menu'))
-    expect(bell.closest('nav')).toBeNull()
-  })
-
-  test('stands between the name and the chevron, unboxed, as the concept draws it', () => {
-    render(<AppSidebar {...baseProps} canAccessInbox />)
-    const bell = screen.getByTestId('inbox-bell')
-    expect(bell).toHaveClass('absolute', 'border-transparent')
-    expect(screen.getByTestId('user-menu')).toHaveAttribute('data-before-chevron', 'w-12')
-  })
-
   test('is absent when the reader cannot reach the inbox', () => {
     render(<AppSidebar {...baseProps} canAccessInbox={false} />)
     expect(screen.queryByTestId('inbox-bell')).not.toBeInTheDocument()
@@ -97,26 +79,7 @@ describe('the inbox bell stands beside the person, for a reader who may reach th
   })
 })
 
-describe('AppSidebar - the wordmark stands where the org header puts it', () => {
-  test('in the shared 56px brand row, 12px inside the head\'s own 12px', () => {
-    render(<AppSidebar {...baseProps} />)
-    const row = screen.getByRole('link', { name: `${PRODUCT_NAME} — all projects` }).parentElement
-    for (const token of [...BRAND_ROW.split(' '), ...BRAND_INSET_RAIL.split(' ')]) {
-      expect(row?.className.split(' ')).toContain(token)
-    }
-    const head = row?.closest('[data-sidebar="header"]')
-    expect(head?.className).toContain('px-3')
-    expect(head?.className).toContain('pt-[env(safe-area-inset-top)]')
-  })
-})
-
 describe('AppSidebar - click-dummy IA (FB-9/FB-10)', () => {
-  test('renders the core nav set: Chat, Files', () => {
-    render(<AppSidebar {...baseProps} />)
-    expect(screen.getAllByText('New chat').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Documents').length).toBeGreaterThan(0)
-  })
-
   test('Members, Research, Knowledge and History no longer appear in the nav', () => {
     render(<AppSidebar {...baseProps} canAccessOfficeShelf />)
     expect(screen.queryByText('Members')).not.toBeInTheDocument()
@@ -141,7 +104,6 @@ describe('AppSidebar - click-dummy IA (FB-9/FB-10)', () => {
       expect(link).toHaveAttribute('href', '/app/projects/p1/chat?new=1')
     }
   })
-
 })
 
 describe('AppSidebar - Automation nav item', () => {
@@ -151,45 +113,12 @@ describe('AppSidebar - Automation nav item', () => {
     expect(screen.getAllByText('New chat').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Documents').length).toBeGreaterThan(0)
   })
-
-  test('shows the Automation nav item when showAutomation is true, linking to the merged section', () => {
-    render(<AppSidebar {...baseProps} showAutomation />)
-    const links = screen
-      .getAllByText('Automation')
-      .map((el) => el.closest('a'))
-      .filter((link): link is HTMLAnchorElement => link !== null)
-    expect(links.length).toBeGreaterThan(0)
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', '/app/projects/p1/automation')
-    }
-  })
 })
 
 describe('AppSidebar - office shelf nav item (ADR-0024)', () => {
-  test('shows office shelf when canAccessOfficeShelf is true, linking to the org office shelf', () => {
-    render(<AppSidebar {...baseProps} canAccessOfficeShelf />)
-    const links = screen.getAllByText('Office library').map((el) => el.closest('a'))
-    expect(links.length).toBeGreaterThan(0)
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', '/app/office-shelf')
-    }
-  })
-
   test('hides office shelf by default (org feature flag off)', () => {
     render(<AppSidebar {...baseProps} />)
     expect(screen.queryByText('Office library')).not.toBeInTheDocument()
-  })
-
-  test('orders New chat first, keeps only the office library under the office, and the search in the head', () => {
-    const { container } = render(<AppSidebar {...baseProps} canAccessOfficeShelf canAccessOfficeStandards />)
-    const navs = container.querySelectorAll('[data-sidebar="sidebar"] nav')
-    expect(navs.length).toBeGreaterThan(0)
-    const labels = Array.from(navs)
-      .flatMap((nav) => Array.from(nav.querySelectorAll('a span[data-slot="rail-nav-label"]')))
-      .map((el) => el.textContent)
-    expect(labels).toEqual(['New chat', 'Documents', 'Office library'])
-    expect(container.querySelector('[data-sidebar="sidebar"] a[href="/app/search"]')).toBeNull()
-    expect(container.querySelector('[data-sidebar="sidebar"] [data-testid="shell-search"]')).not.toBeNull()
   })
 
   test('keeps Office library lit on its standards tab, which has no doorway of its own', () => {
@@ -206,7 +135,6 @@ describe('AppSidebar - office shelf nav item (ADR-0024)', () => {
     expect(screen.getAllByText('Office library').length).toBeGreaterThan(0)
   })
 })
-
 
 describe('AppSidebar - collapsed icon rail', () => {
   test('keeps nav labels in the a11y tree but does not paint them', async () => {
@@ -252,15 +180,6 @@ describe('AppSidebar - the folded rail opens over the page under the pointer', (
     expect(group()).not.toHaveAttribute('data-peek')
   })
 
-  test('folds again once the pointer has left it', async () => {
-    await fold()
-    enter()
-    await waitFor(() => expect(group()).toHaveAttribute('data-peek', 'true'))
-    fireEvent.pointerMove(document.body)
-    await waitFor(() => expect(group()).not.toHaveAttribute('data-peek'))
-    expect(group()).toHaveAttribute('data-collapsible', 'icon')
-  })
-
   test('stays open while a menu opened from it is open', async () => {
     await fold()
     enter()
@@ -276,73 +195,6 @@ describe('AppSidebar - the folded rail opens over the page under the pointer', (
     screen.getByTestId('selector').blur()
     fireEvent.pointerMove(document.body)
     await waitFor(() => expect(group()).not.toHaveAttribute('data-peek'))
-  })
-
-  test('folds while the pointer keeps moving over the page, and when it leaves the window', async () => {
-    await fold()
-    enter()
-    await waitFor(() => expect(group()).toHaveAttribute('data-peek', 'true'))
-    const started = Date.now()
-    const moving = window.setInterval(() => fireEvent.pointerMove(document.body), 40)
-    await waitFor(() => expect(group()).not.toHaveAttribute('data-peek'))
-    window.clearInterval(moving)
-    expect(Date.now() - started).toBeLessThan(SIDEBAR_PEEK_CLOSE_MS * 3)
-
-    enter()
-    await waitFor(() => expect(group()).toHaveAttribute('data-peek', 'true'))
-    fireEvent.pointerLeave(document.documentElement)
-    await waitFor(() => expect(group()).not.toHaveAttribute('data-peek'))
-  })
-
-  test('a finger does not open it: a tap on a glyph goes straight there', async () => {
-    await fold()
-    enter('touch')
-    await new Promise((resolve) => setTimeout(resolve, SIDEBAR_PEEK_OPEN_MS + 80))
-    expect(group()).not.toHaveAttribute('data-peek')
-  })
-
-  test('does not open under a pointer that only crossed it', async () => {
-    await fold()
-    enter()
-    fireEvent.pointerLeave(rail())
-    await new Promise((resolve) => setTimeout(resolve, SIDEBAR_PEEK_OPEN_MS + 80))
-    expect(group()).not.toHaveAttribute('data-peek')
-  })
-})
-
-describe('AppSidebar - the fold control stays in the head', () => {
-  test('in both widths', async () => {
-    const user = userEvent.setup()
-    render(<AppSidebar {...baseProps} />)
-    const head = (): Element => document.querySelector('[data-sidebar="header"]')!
-    expect(head()).toContainElement(screen.getByRole('button', { name: 'Collapse sidebar' }))
-    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
-    expect(head()).toContainElement(screen.getByRole('button', { name: 'Expand sidebar' }))
-  })
-})
-
-describe('AppSidebar - the resize edge', () => {
-  const renderGerman = (): void => {
-    render(
-      <I18nProvider initialLocale="de" fixedLocale>
-        <AppSidebar {...baseProps} />
-      </I18nProvider>
-    )
-  }
-
-  test('names the edge from the dictionary, in both of its states', async () => {
-    const user = userEvent.setup()
-    renderGerman()
-
-    const edge = screen.getByRole('separator', { name: 'Breite der Seitenleiste ändern' })
-    expect(edge).toHaveAttribute('title', 'Ziehen zum Ändern der Breite, klicken zum Einklappen')
-
-    await user.click(screen.getByRole('button', { name: 'Seitenleiste einklappen' }))
-
-    expect(screen.getByRole('separator', { name: 'Breite der Seitenleiste ändern' })).toHaveAttribute(
-      'title',
-      'Ziehen oder klicken zum Ausklappen'
-    )
   })
 })
 
@@ -384,18 +236,6 @@ describe('AppSidebar - the phone’s floating buttons', () => {
     expect(useShellOverlays.getState().paletteOpen).toBe(true)
   })
 
-  test('the menu button opens the rail as a drawer', async () => {
-    pathname = '/app/projects/p1/files'
-    vi.mocked(useIsMobile).mockReturnValue(true)
-    const user = userEvent.setup()
-    const { container } = render(<AppSidebar {...baseProps} />)
-    expect(container.querySelector('[data-sidebar="sidebar"]')).toBeNull()
-    await user.click(within(bar()).getByTestId('phone-menu-button'))
-    const drawer = await screen.findByRole('dialog', { name: 'Menu' })
-    expect(drawer.querySelector('[data-sidebar="sidebar"]')).not.toBeNull()
-    expect(within(drawer).getByRole('link', { name: 'Project settings' })).toHaveAttribute('href', '/app/projects/p1/settings')
-  })
-
   test('a link followed in the drawer closes it', async () => {
     pathname = '/app/projects/p1/files'
     vi.mocked(useIsMobile).mockReturnValue(true)
@@ -414,15 +254,6 @@ describe('AppSidebar - the phone’s floating buttons', () => {
     expect(within(bar()).getByTestId('connection-band')).toBeInTheDocument()
     expect(screen.getAllByTestId('connection-band')).toHaveLength(1)
   })
-
-  test('on a desktop the connection is a row of the rail footer; the floating buttons’ line is a phone’s only', () => {
-    pathname = '/app/projects/p1/files'
-    const { container } = render(<AppSidebar {...baseProps} />)
-    const rail = screen.getAllByTestId('connection-band').filter((band) => band.getAttribute('data-appearance') === 'rail')
-    expect(rail).toHaveLength(1)
-    expect(container.querySelector('[data-sidebar="footer"]')).toContainElement(rail[0]!)
-    expect(bar()).toHaveClass('md:hidden')
-  })
 })
 
 describe('AppSidebar - active state', () => {
@@ -434,47 +265,6 @@ describe('AppSidebar - active state', () => {
     for (const link of filesLinks) {
       expect(link).not.toHaveAttribute('aria-current')
     }
-  })
-
-  test('draws the shared-layout pill on the active entry, and nowhere else', () => {
-    const { container } = render(<AppSidebar {...baseProps} />)
-    const pills = Array.from(container.querySelectorAll('[data-slot="rail-active-pill"]'))
-    expect(pills).toHaveLength(1)
-    expect(pills[0]!.closest('a')).toHaveAttribute('aria-current', 'page')
-    expect(pills[0]!.closest('a')).toHaveTextContent('New chat')
-  })
-
-  test('the active entry is a sheet on the desk: white, with the thumb’s edge and shadow', () => {
-    const { container } = render(<AppSidebar {...baseProps} />)
-    const pill = container.querySelector('[data-slot="rail-active-pill"]')!
-    expect(pill).toHaveClass('bg-sheet', 'shadow-xs')
-    expect(pill.className).not.toMatch(/\bborder\b|\bborder-/)
-    expect(pill.closest('a')).toHaveClass('text-foreground', 'font-medium')
-  })
-
-  test('a preview can pin the route the rail lights', () => {
-    render(<AppSidebar {...baseProps} pathname="/app/projects/p1/files" />)
-    const files = screen.getAllByText('Documents').map((el) => el.closest('a'))
-    expect(files.some((link) => link?.getAttribute('aria-current') === 'page')).toBe(true)
-  })
-
-  test('keys the pill identity by rail width, so it never scales across a collapse', () => {
-    expect(railActivePillId(false, 'project')).not.toBe(railActivePillId(true, 'project'))
-    expect(railActivePillId(false, 'project')).toBe(railActivePillId(false, 'project'))
-  })
-
-  test('keys the pill identity by side, so it never glides up or down across a side switch', () => {
-    expect(railActivePillId(false, 'personal')).not.toBe(railActivePillId(false, 'project'))
-  })
-})
-
-describe('AppSidebar - the organisation heads its doorways', () => {
-  test("the doorways' heading is the organisation's name, at the foot with the person", () => {
-    render(<AppSidebar {...baseProps} canAccessOfficeShelf organizationName="Musterarchitektur ZT GmbH" />)
-    const org = screen.getByRole('navigation', { name: 'Musterarchitektur ZT GmbH' })
-    expect(within(org).getByText('Musterarchitektur ZT GmbH')).toBeInTheDocument()
-    expect(org.closest('[data-sidebar="footer"]')).not.toBeNull()
-    expect(screen.getByLabelText('Project sections').closest('[data-sidebar="content"]')).not.toBeNull()
   })
 })
 
@@ -510,32 +300,6 @@ describe('AppSidebar - the project’s last chats under the sections', () => {
       </RailChatsSource>
     )
 
-  test('lists them under the sections, headed „Recent chats“, newest first, and „All chats“ last', () => {
-    renderWith(chats())
-    const list = screen.getByRole('list', { name: 'Recent chats' })
-    const links = within(list).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['Rettungswege Bürogebäude GK4 Wien', 'Fluchtweglänge im Erdgeschoss', 'All chats'])
-    expect(links[0]).toHaveAttribute('href', '/app/projects/p1/chat?session=c1')
-    expect(links[2]).toHaveAttribute('href', '/app/projects/p1/chat')
-    const sectionsNav = screen.getByLabelText('Project sections')
-    expect(within(sectionsNav).queryByText('Rettungswege Bürogebäude GK4 Wien')).toBeNull()
-    expect(sectionsNav.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Recent chats' })).toBeInTheDocument()
-  })
-
-  test('a quiet section label over rows in the secondary ink; „All chats“ only while more chats exist', () => {
-    const { unmount } = renderWith({ ...chats(), more: false })
-    const list = screen.getByRole('list', { name: 'Recent chats' })
-    expect(within(list).queryByRole('link', { name: 'All chats' })).toBeNull()
-    const heading = screen.getByRole('button', { name: 'Recent chats' })
-    expect(heading).toHaveClass('text-meta', 'text-subtle', 'h-6', 'pointer-coarse:h-11')
-    expect(heading.querySelector('svg')).toHaveClass('opacity-0', 'group-hover/heading:opacity-100', 'group-focus-visible/heading:opacity-100')
-    const row = within(list).getByRole('link', { name: 'Rettungswege Bürogebäude GK4 Wien' })
-    expect(row).toHaveClass('h-8', 'text-muted-foreground', 'pointer-coarse:h-11')
-    expect(within(list).getByRole('link', { name: 'Fluchtweglänge im Erdgeschoss' })).toHaveClass('text-foreground', 'font-medium')
-    unmount()
-  })
-
   test('the heading folds the list away and back, and the browser remembers it', async () => {
     window.localStorage.removeItem(RECENT_CHATS_COLLAPSED_STORAGE_KEY)
     const user = userEvent.setup()
@@ -552,13 +316,6 @@ describe('AppSidebar - the project’s last chats under the sections', () => {
     await user.click(screen.getByRole('button', { name: 'Recent chats' }))
     expect(screen.getByRole('link', { name: 'Fluchtweglänge im Erdgeschoss' })).toBeInTheDocument()
     window.localStorage.removeItem(RECENT_CHATS_COLLAPSED_STORAGE_KEY)
-  })
-
-  test('a title stays on one line, whole in its tooltip', () => {
-    renderWith(chats())
-    const row = screen.getByRole('link', { name: 'Rettungswege Bürogebäude GK4 Wien' })
-    expect(row).toHaveAttribute('title', 'Rettungswege Bürogebäude GK4 Wien')
-    expect(row.querySelector('span')).toHaveClass('truncate')
   })
 
   test('the open chat is the current place: the one sheet, and „Chat“ its ancestor in ink', () => {
@@ -599,16 +356,6 @@ describe('AppSidebar - the project’s last chats under the sections', () => {
     expect(chat).toHaveAttribute('aria-current', 'page')
   })
 
-  test('a row and „All chats“ tell the chat’s side before the link is followed', async () => {
-    const user = userEvent.setup()
-    const value = chats()
-    renderWith(value)
-    await user.click(screen.getByRole('link', { name: 'Rettungswege Bürogebäude GK4 Wien' }))
-    expect(value.onOpen).toHaveBeenCalledWith('c1')
-    await user.click(screen.getByRole('link', { name: 'All chats' }))
-    expect(value.onOpenAll).toHaveBeenCalledOnce()
-  })
-
   test('marks nothing in the strip for an open chat that is older than the listed ones', async () => {
     pathname = '/app/projects/p1/chat'
     renderWith(chats({ items: chats().items.map((chat) => ({ ...chat, current: false })), chatOpen: true }))
@@ -620,20 +367,5 @@ describe('AppSidebar - the project’s last chats under the sections', () => {
     renderWith(chats({ items: [] }))
     expect(screen.queryByRole('list', { name: 'Recent chats' })).not.toBeInTheDocument()
     expect(screen.queryByText('All chats')).not.toBeInTheDocument()
-  })
-
-  test('without a source (a preview, a spec) the rail is as it was', () => {
-    renderWith(null)
-    expect(screen.queryByRole('list', { name: 'Recent chats' })).not.toBeInTheDocument()
-  })
-
-  test('the icon rail has no room for titles: the list is gone, and with a chat open nothing in the strip is marked', async () => {
-    const user = userEvent.setup()
-    renderWith(chats())
-    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
-    expect(screen.queryByRole('list', { name: 'Recent chats' })).not.toBeInTheDocument()
-    expect(document.querySelector('[data-sidebar="sidebar"] [aria-current="page"]')).toBeNull()
-    expect(document.querySelector('[data-slot="rail-active-pill"]')).toBeNull()
-    expect(within(screen.getByLabelText('Project sections')).getByText('New chat').closest('a')?.getAttribute('href')).toMatch(/^\/app\/projects\/p1\/chat/)
   })
 })

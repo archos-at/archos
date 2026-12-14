@@ -32,8 +32,8 @@ from agent.common.provider_usage import usage_from_langchain_metadata as _usage_
 
 logger = logging.getLogger(__name__)
 
-BUDGET_HEADER = "x-grid-budget"
-USER_ID_HEADER = "x-grid-user-id"
+BUDGET_HEADER = "x-budget"
+USER_ID_HEADER = "x-user-id"
 
 RESPONSES_ACCOUNTING_KEY = "grid_usage_accounting"
 
@@ -45,8 +45,6 @@ _flush_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="usage-fl
 
 USAGE_ROLE_RERANK = "rerank"
 
-USAGE_ROLE_INGEST_VISION = "ingest_vision"
-USAGE_ROLE_INGEST_TRANSCRIPTION = "ingest_transcription"
 USAGE_ROLE_EMBEDDING = "embedding"
 
 USAGE_ROLE_LOOK_READING = "look_reading"

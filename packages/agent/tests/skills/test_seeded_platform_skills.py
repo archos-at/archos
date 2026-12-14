@@ -87,17 +87,6 @@ def test_every_seed_has_a_matching_down_migration(tag: str, row: dict[str, str])
     assert "'system'" in text
 
 
-def test_the_generic_card_seed_inlined_only_generic_cards():
-    assert split_metadata_list(json.loads(_effective_row("piloti-cards")["metadata"])["grid-cards"]) == [
-        "verdict_header",
-        "condition_tree",
-        "typed_table",
-        "key_takeaways",
-        "callout",
-        "process_map",
-    ]
-
-
 def test_the_generic_card_seed_carries_the_craft_the_tool_no_longer_states():
     from agent.cards.register import _CARD_DOCTRINE
 
@@ -370,11 +359,6 @@ def test_the_bedingungsbaum_vorfrage_sits_with_the_selection_guidance():
     headings = [line for line in raw.splitlines() if line.startswith("## ") or line.startswith("### ")]
     vorfrage = headings.index("### Die Vorfrage zum Bedingungsbaum: kann mehr als eine Zeile gelten?")
     assert headings[vorfrage - 1] == "## Bedingungsbaum, typisierte Tabelle, Vergleich"
-
-
-def test_the_closing_calibration_stays_the_last_word_of_the_body():
-    headings = [line for line in _effective_row("piloti-cards")["body"].splitlines() if line.startswith("## ")]
-    assert headings[-1] == "## Das Kartenbudget einer Antwort"
 
 
 def test_every_card_type_with_a_trigger_has_its_craft_in_the_seed():

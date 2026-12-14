@@ -127,7 +127,7 @@ export const projects = {
     removed: '{count} files moved to the bin.',
     error: 'Clearing out did not work; the project is still open.',
     partial:
-      'Clearing out did not work and could not be fully undone. Some files may still be in a folder „{folders}“ inside their folder, or in the Papierkorb. The project is still open.',
+      'Clearing out did not work and could not be fully undone. Some files may still be in a folder “{folders}” inside their folder, or in the bin. The project is still open.',
     rules: {
       'lock-file': 'Lock file of an Office program',
       'temp-file': 'Temporary file',
@@ -231,7 +231,7 @@ export const projects = {
         edit: 'Add in the brief',
         suggested: 'Suggestion from the documents',
         accept: 'Accept',
-        oibEdition: 'OIB-Richtlinien {edition}',
+        oibEdition: 'OIB guidelines {edition}',
         labels: {
           federal_state: 'Federal state',
           building_class: 'Building class',
@@ -348,6 +348,21 @@ export const projects = {
       suggestions: 'Address suggestions',
       keepTyped: 'Or leave it as it is: {productName} takes the address as you type it.',
       attribution: '© OpenStreetMap contributors',
+      checked: 'Checked in the address register',
+      notOfficial: 'Found on the map, not official',
+      unchecked: 'Not checked, kept as typed',
+      registerAsOf: 'Address register as of {date}',
+      authority: 'Building authority: {name}',
+      authorityOpen: 'Building authority not determined yet',
+      addNumber: 'Now add the house number, then pick the address.',
+      reason: {
+        incomplete: 'The register needs a street, house number and place.',
+        no_register: 'No address register covers this country yet.',
+        no_register_hit: 'The register has no such address.',
+        ambiguous: 'Several addresses fit in this municipality.',
+        multi_leaf: 'Addresses in several municipalities fit.',
+        conflict: 'The place does not match the postcode.',
+      },
     },
     site: {
       countryLabel: 'Country',
@@ -707,7 +722,7 @@ export const projects = {
       viewAll: 'View all',
       emptyTitle: 'No files yet',
       emptyDescription:
-        'Upload building documents — drawings, reports, the Bauordnung excerpts — so {productName} can cite your project when it answers.',
+        'Upload building documents — drawings, reports, building code excerpts — so {productName} can cite your project when it answers.',
       emptyAction: 'Upload files',
     },
   },

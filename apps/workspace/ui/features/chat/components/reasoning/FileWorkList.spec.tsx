@@ -145,13 +145,6 @@ describe('FileWorkList', () => {
     expect(screen.getByTestId('file-work-inputs')).toHaveTextContent('Notiz.md')
   })
 
-  test('a long run says how long, a short one does not', () => {
-    const { rerender } = render(<FileWorkList works={[made]} />)
-    expect(screen.getByTestId('file-work-meta').textContent).not.toMatch(/\ds/)
-    rerender(<FileWorkList works={[{ ...made, elapsedMs: 14_000 }]} />)
-    expect(screen.getByTestId('file-work-meta')).toHaveTextContent('14s')
-  })
-
   test('nothing technical reaches the reader', async () => {
     render(<FileWorkList works={[made]} />)
     await userEvent.click(screen.getByTestId('file-work-toggle'))

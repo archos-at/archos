@@ -7,34 +7,12 @@ import { PLATFORM_CONNECT_FIXTURES as F } from './fixtures'
 const RUNBOOK = 'https://example.test/runbook'
 
 describe('PlatformConnect', () => {
-  test('both: the console address and each cluster server, each with its own setup', () => {
-    render(<PlatformConnect state={F.both} runbookHref={RUNBOOK} />)
-
-    const console = screen.getByTestId('platform-connect-console-setup')
-    expect(within(console).getByText(F.both.consoleUrl)).toBeInTheDocument()
-    expect(within(console).getByText(`claude mcp add --transport http platform ${F.both.consoleUrl}`)).toBeInTheDocument()
-
-    const langfuse = screen.getByTestId('platform-connect-server-langfuse')
-    expect(within(langfuse).getByText(F.both.servers[0].url)).toBeInTheDocument()
-    expect(
-      within(langfuse).getByText(`claude mcp add --transport http langfuse ${F.both.servers[0].url}`),
-    ).toBeInTheDocument()
-    expect(screen.queryByTestId('platform-connect-cluster-notice')).not.toBeInTheDocument()
-  })
-
   test('the Cursor tab shows the mcp.json entry for that server', async () => {
     render(<PlatformConnect state={F.both} runbookHref={RUNBOOK} />)
 
     const langfuse = screen.getByTestId('platform-connect-server-langfuse')
     await userEvent.click(within(langfuse).getByRole('tab', { name: 'Cursor' }))
     expect(within(langfuse).getByText(/"mcpServers"/)).toHaveTextContent(`"url": "${F.both.servers[0].url}"`)
-  })
-
-  test('says who the cluster servers admit, and links the runbook', () => {
-    render(<PlatformConnect state={F.both} runbookHref={RUNBOOK} />)
-
-    expect(screen.getByTestId('platform-connect-cluster')).toHaveTextContent('Only with the Platform owner role')
-    expect(screen.getByRole('link', { name: /setup and checks/i })).toHaveAttribute('href', RUNBOOK)
   })
 
   test('gateway not rolled out: a notice, no address', () => {

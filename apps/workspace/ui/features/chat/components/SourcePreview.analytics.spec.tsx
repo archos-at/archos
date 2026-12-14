@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@/test-utils'
+import { render, waitFor } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { buildCitationModel, type CitationRef } from '../lib/citations'
 import type { CitationSource } from '../types'
@@ -32,28 +32,6 @@ describe('SourceDocumentDialog analytics', () => {
   beforeEach(() => {
     vi.mocked(capturePosthog).mockClear()
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) })))
-  })
-
-  test('reports a RIS source opened, with its kind and the viewer, once', async () => {
-    const view = ref({
-      url: 'https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10010207',
-      title: 'Bauordnung',
-      content: 'Bauordnung',
-      origin: 'ris',
-      kind: 'building_law',
-    })
-    const { rerender } = render(<SourceDocumentDialog citation={view} onClose={() => {}} />)
-
-    await waitFor(() => expect(screen.getByTestId('ris-dialog')).toBeInTheDocument())
-    expect(capturePosthog).toHaveBeenCalledTimes(1)
-    expect(capturePosthog).toHaveBeenCalledWith('citation_opened', {
-      source_kind: 'building_law',
-      verified: false,
-      viewer: 'ris',
-    })
-
-    rerender(<SourceDocumentDialog citation={view} onClose={() => {}} />)
-    expect(capturePosthog).toHaveBeenCalledTimes(1)
   })
 
   test('marks a quote the server verified word for word', async () => {

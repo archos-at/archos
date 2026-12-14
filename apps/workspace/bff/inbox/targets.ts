@@ -10,6 +10,7 @@ import {
   MARK_ANCHORED_INBOX_TYPES,
   PLATFORM_INBOX_PERMISSION,
   PROPOSAL_ANCHORED_INBOX_TYPES,
+  REVISION_INBOX_TYPES,
 } from './registry'
 import { findOwnUploadBatch } from '@/lib/upload-batches/service'
 import { getOwnProductFeedback } from '@/lib/product-feedback/repository'
@@ -73,6 +74,7 @@ function shareableTarget(type: ShareableResourceType): InboxTargetDescriptor {
           return describeResource(type).deepLink(resourceId, {
             anchorId: onMark || onProposal ? undefined : anchor,
             markId: onMark ? anchor : undefined,
+            changes: REVISION_INBOX_TYPES.includes(context.itemType) || undefined,
             projectId: access.container.projectId,
           })
         },

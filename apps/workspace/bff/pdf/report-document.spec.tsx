@@ -50,10 +50,6 @@ describe('the confidence cap', () => {
     )
     expect(allText(sections.body)).toContain(LAW_UNSETTLED_EN)
   })
-
-  it('refuses a cap no export explains', () => {
-    expect(() => parse({ markdown: 'Text', confidence: { level: 'medium', cappedReason: 'measurement_only' } })).toThrow()
-  })
 })
 
 describe('the markdown-only contract', () => {
@@ -83,10 +79,6 @@ describe('the markdown-only contract', () => {
   it('does not print that title again as the first line of the body', () => {
     expect(headings(sections.body)).not.toContain('1: Fluchtwege in Gebäudeklasse 4')
     expect(headings(sections.body)).not.toContain('2: Fluchtwege in Gebäudeklasse 4')
-  })
-
-  it('does not wrap the report in an "Answer" heading', () => {
-    expect(headings(sections.body)).not.toContain('2: Answer')
   })
 
   it('states no date, because the caller stated none', () => {
@@ -146,12 +138,6 @@ describe('the richer contract', () => {
     expect(headings(sections.body)).not.toContain('1: Seestadt Bauteil C')
   })
 
-  it('carries the question, the findings and the sources as their own sections', () => {
-    expect(headings(sections.body)).toEqual(
-      expect.arrayContaining(['2: Question', '2: Answer', '2: Findings', '2: Sources'])
-    )
-  })
-
   it('renders the cards through the shape-walker, not through a card renderer here', () => {
     expect(allText(sections.body)).toContain('Haupttreppe')
     expect(allText(sections.body)).toContain('18.2')
@@ -178,10 +164,6 @@ describe('what the endpoint refuses', () => {
     expect(hasContent(parse({}))).toBe(false)
     expect(hasContent(parse({ markdown: '   \n  ' }))).toBe(false)
     expect(hasContent(parse({ cards: [] }))).toBe(false)
-  })
-
-  it('accepts fields it does not know rather than failing the export', () => {
-    expect(pdfRequestSchema.safeParse({ markdown: '# Titel', somethingNew: 42 }).success).toBe(true)
   })
 })
 

@@ -15,7 +15,6 @@ ELI = "https://www.ris.bka.gv.at/eli/lgbl/SA/2026/83"
 CONTENTS = f"{ELI}/P0/LSB40031524"
 WHOLE_LAW = "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrSbg&Gesetzesnummer=20001612"
 SECTION_1 = "Den bautechnischen Anforderungen gemäß den Unterabschnitten 1 bis 6"
-SECTION_9 = "Diese Verordnung tritt mit 1. September 2026 in Kraft"
 
 
 def _recorded(*, searches: bool = True) -> xa.Portal:
@@ -41,14 +40,6 @@ async def test_a_paragraph_link_without_its_document_number_reads_that_paragraph
     assert "Citation: Salzburger Bautechnikverordnung, § 1" in output
     assert f"{ELI}/P1" not in portal.documents_requested, "RIS answers 404 at a paragraph link with no document number"
     assert WHOLE_LAW in portal.documents_requested
-
-
-async def test_the_link_names_the_paragraph_the_question_does_not():
-    output, _ = await _ask(_recorded(), question="Wortlaut § 9 In- und Außerkrafttreten", instrument=f"{ELI}/P9")
-
-    assert output.count("--- Result ") == 1
-    assert "Punkt: § 9" in output
-    assert SECTION_9 in xa.body_of(output)
 
 
 async def test_a_link_to_the_contents_reads_the_instrument_and_cites_no_section_0():

@@ -71,38 +71,6 @@ describe('/api/auth/callback', () => {
   })
 
   describe('user_signed_in (PostHog)', () => {
-    const signedIn = (createdAt: Date): Promise<void> | void =>
-      authkitOptions.onSuccess?.({
-        user: { id: 'user_1', createdAt },
-        organizationId: 'org_1',
-        authenticationMethod: 'GoogleOAuth',
-      })
-
-    it('reports the sign-in as the WorkOS user, in their organization, with the method', async () => {
-      await signedIn(new Date(Date.now() - 30 * 24 * 3_600_000))
-
-      expect(captureServer).toHaveBeenCalledWith({
-        event: 'user_signed_in',
-        distinctId: 'user_1',
-        organizationId: 'org_1',
-        properties: { method: 'GoogleOAuth', is_new_user: false },
-      })
-    })
-
-    it('flags an account created minutes ago as a new user', async () => {
-      await signedIn(new Date(Date.now() - 60_000))
-
-      expect(captureServer).toHaveBeenCalledWith(
-        expect.objectContaining({ properties: expect.objectContaining({ is_new_user: true }) })
-      )
-    })
-
-    it('sends no new-user flag when WorkOS gave no usable creation time', async () => {
-      await signedIn(new Date('not a date'))
-
-      const sent = (captureServer.mock.calls[0] as unknown as [{ properties: Record<string, unknown> }])[0]
-      expect(sent.properties.is_new_user).toBeUndefined()
-    })
 
     it('carries no email, name or token', async () => {
       await authkitOptions.onSuccess?.({
@@ -129,10 +97,6 @@ describe('/api/auth/callback', () => {
 
     it('sends a flow whose verifier is gone to our page, which offers Try Again', async () => {
       expect(await failure(new CallbackError('missing_pkce_cookie'))).toBe('SessionExpired')
-    })
-
-    it('treats a collided flow the same way: both need a fresh sign-in', async () => {
-      expect(await failure(new CallbackError('oauth_state_mismatch'))).toBe('SessionExpired')
     })
 
     it('keeps the generic answer for a failure the person cannot act on', async () => {

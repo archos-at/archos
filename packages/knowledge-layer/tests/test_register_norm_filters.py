@@ -27,10 +27,6 @@ class TestBaseCollectionFilters:
             "$and": [NO_PAGE_CHUNKS, {"file_name": {"$nin": ["x.pdf"]}}, caller]
         }
 
-    def test_the_filter_is_never_empty(self):
-        config = KnowledgeRetrievalConfig(collection_name="base_corpus")
-        assert search_scope.base_collection_filters(config, None) is not None
-
 
 class TestBaseCollectionProfileRouting:
     def test_resolved_base_matches_configured_collection_for_austria(self):

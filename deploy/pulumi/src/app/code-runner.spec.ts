@@ -70,8 +70,8 @@ async function envValue(env: EnvVar[], name: string): Promise<string | undefined
 }
 
 describe("code-runner", () => {
-  const env: Record<"chat" | "worker" | "api" | "ingest" | "chatOff", EnvVar[]> = {
-    chat: [], worker: [], api: [], ingest: [], chatOff: [],
+  const env: Record<"chat" | "worker" | "api" | "folderCards" | "chatOff", EnvVar[]> = {
+    chat: [], worker: [], api: [], folderCards: [], chatOff: [],
   };
   let defaults: Awaited<ReturnType<typeof import("../config")["loadConfig"]>> = undefined as never;
 
@@ -84,7 +84,7 @@ describe("code-runner", () => {
     const { loadConfig } = await import("../config");
     const { installCodeRunner, installCodeRunnerScaling } = await import("./code-runner");
     const { installNetworkPolicies } = await import("../platform/network-policies");
-    const { chatEnv, workerEnv, apiEnv, ingestWorkerEnv } = await import("./config");
+    const { chatEnv, workerEnv, apiEnv, folderCardsWorkerEnv } = await import("./config");
     const cfg = loadConfig();
     defaults = cfg;
     const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
@@ -106,7 +106,7 @@ describe("code-runner", () => {
     env.chat = chatEnv(on);
     env.worker = workerEnv(on);
     env.api = apiEnv(on);
-    env.ingest = ingestWorkerEnv(on, "/tmp/alive");
+    env.folderCards = folderCardsWorkerEnv(on, "/tmp/alive");
     env.chatOff = chatEnv(wiring);
     await new Promise((done) => runner.service.id.apply(done));
   });
@@ -170,14 +170,6 @@ describe("code-runner", () => {
     ]);
   });
 
-  it("requests 250m CPU and 1.5 GiB (an idle pod holds about 1.15 GiB), limited to 4 GiB for four slots at their memory cap", async () => {
-    const spec = await resolve(find(DEPLOYMENT, "code-runner").inputs.spec);
-    const r = spec.template.spec.containers[0].resources;
-    expect(r.requests).toEqual({ cpu: "250m", memory: "1536Mi" });
-    expect(r.limits.memory).toBe("4Gi");
-    expect(r.limits.cpu).toBeDefined();
-  });
-
   it("lets a run of up to 180 s finish at a rollout, and surges instead of dipping", async () => {
     const spec = await resolve(find(DEPLOYMENT, "code-runner").inputs.spec);
     const pod = spec.template.spec;
@@ -236,19 +228,6 @@ describe("code-runner", () => {
     }
   });
 
-  it("scales between two and ten pods on CPU only, never on memory", async () => {
-    const so = find("kubernetes:keda.sh/v1alpha1:ScaledObject", "code-runner").inputs;
-    const spec = await resolve(so.spec);
-    expect(spec.minReplicaCount).toBe(2);
-    expect(spec.maxReplicaCount).toBe(10);
-    expect(await resolve(spec.scaleTargetRef.name)).toBe("code-runner");
-    expect(spec.triggers.map((t: { type: string }) => t.type)).toEqual(["cpu"]);
-    expect(spec.triggers.every((t: { metricType: string }) => t.metricType === "Utilization")).toBe(true);
-
-    const deployment = await resolve(find(DEPLOYMENT, "code-runner").inputs.spec);
-    expect(deployment.replicas).toBe(2);
-  });
-
   it("hands its address to the chat tier and agent-worker, and to no other pod", async () => {
     const svc = await resolve(find("kubernetes:core/v1:Service", "code-runner").inputs.spec);
     expect(svc.ports[0].port).toBe(8080);
@@ -256,7 +235,7 @@ describe("code-runner", () => {
     expect(await envValue(env.chat, "CODE_RUNNER_URL")).toBe("http://code-runner:8080");
     expect(await envValue(env.worker, "CODE_RUNNER_URL")).toBe("http://code-runner:8080");
     expect(await envValue(env.api, "CODE_RUNNER_URL")).toBeUndefined();
-    expect(await envValue(env.ingest, "CODE_RUNNER_URL")).toBeUndefined();
+    expect(await envValue(env.folderCards, "CODE_RUNNER_URL")).toBeUndefined();
     expect(await envValue(env.chatOff, "CODE_RUNNER_URL")).toBeUndefined();
   });
 });

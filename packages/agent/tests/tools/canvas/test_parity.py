@@ -22,9 +22,6 @@ from agent.common import bff_http
 from agent.tools.canvas import calls as canvas_calls
 from agent.tools.canvas import client as canvas_client
 from agent.tools.canvas.client import CanvasRequestError
-from agent.tools.canvas.legacy_reasons import LEGACY_AGENT_DIRECT_EDITS_OFF_CODE
-from agent.tools.canvas.legacy_reasons import LEGACY_AGENT_DIRECT_EDITS_OFF_ERROR_CODE
-from agent.tools.canvas.legacy_reasons import LEGACY_AGENT_DIRECT_EDITS_OFF_REASON
 from agent.tools.canvas.register import DESCRIPTIONS
 from agent.tools.canvas.register import run_delete
 from agent.tools.canvas.register import run_mark
@@ -184,10 +181,14 @@ class TestADelete:
         assert registry.snapshot() == []
 
 
-def _acts_off(
-    code: str = LEGACY_AGENT_DIRECT_EDITS_OFF_ERROR_CODE, reason: str = LEGACY_AGENT_DIRECT_EDITS_OFF_REASON
-) -> CanvasRequestError:
-    return CanvasRequestError("This organization has ARCHOS propose only.", status=403, code=code, reason=reason)
+ACTS_OFF_CODE = "AGENT_DIRECT_EDITS_OFF"
+ACTS_OFF_REASON = "agent-direct-edits-off"
+
+
+def _acts_off() -> CanvasRequestError:
+    return CanvasRequestError(
+        "This organization has ARCHOS propose only.", status=403, code=ACTS_OFF_CODE, reason=ACTS_OFF_REASON
+    )
 
 
 class TestAnOfficeThatHasAgentProposeOnly:
@@ -198,26 +199,6 @@ class TestAnOfficeThatHasAgentProposeOnly:
 
         assert result.startswith("Not set")
         assert "only propose" in result and "`mark` without `open`" in result and "take it over" in result
-        assert registry.snapshot() == []
-
-    async def test_the_reason_the_bff_names_now_is_refused_the_same_way(self, monkeypatch, calls, registry) -> None:
-        answering(monkeypatch, calls, _acts_off(code="AGENT_DIRECT_EDITS_OFF", reason="agent-direct-edits-off"))
-
-        result = await run_mark([PROPOSAL], open=True)
-
-        assert result.startswith("Not set")
-        assert "only propose" in result and "`mark` without `open`" in result
-        assert registry.snapshot() == []
-
-    async def test_a_change_under_the_reason_named_now_is_left_to_the_person(
-        self, monkeypatch, calls, registry
-    ) -> None:
-        answering(monkeypatch, calls, _acts_off(code="AGENT_DIRECT_EDITS_OFF", reason="agent-direct-edits-off"))
-
-        result = await run_update(ANNOTATION, NOTE, status="resolved")
-
-        assert result.startswith("Not changed")
-        assert "themselves" in result and "do not retry" in result
         assert registry.snapshot() == []
 
     async def test_the_proposal_it_asks_for_goes_through(self, monkeypatch, calls, registry) -> None:
@@ -267,21 +248,11 @@ class TestAnOfficeThatHasAgentProposeOnly:
 
         assert "reply" in result and calls[0][0]["op"] == "reply"
 
-    async def test_the_refusal_is_recorded_by_its_own_code(self, monkeypatch, calls, registry) -> None:
-        spans: list[tuple[str, dict, dict]] = []
-        monkeypatch.setattr(canvas_calls, "add_trace_tag", lambda tag: None)
-        monkeypatch.setattr(canvas_calls, "emit_step_span", lambda name, i, o: spans.append((name, i, o)))
-        answering(monkeypatch, calls, _acts_off())
-
-        await run_delete(ANNOTATION)
-
-        assert spans == [("canvas.delete", {"step": "delete"}, {"refused": LEGACY_AGENT_DIRECT_EDITS_OFF_CODE})]
-
     def test_the_bff_envelope_is_read_into_the_reason(self) -> None:
         body = {
             "error": "This organization has ARCHOS propose only.",
-            "code": LEGACY_AGENT_DIRECT_EDITS_OFF_ERROR_CODE,
-            "details": {"reason": LEGACY_AGENT_DIRECT_EDITS_OFF_REASON, "op": "update"},
+            "code": ACTS_OFF_CODE,
+            "details": {"reason": ACTS_OFF_REASON, "op": "update"},
         }
         exc = urllib.error.HTTPError("http://frontend/api", 403, "Forbidden", {}, io.BytesIO(json.dumps(body).encode()))
 
@@ -291,8 +262,8 @@ class TestAnOfficeThatHasAgentProposeOnly:
 
         assert (refusal.status, refusal.code, refusal.reason) == (
             403,
-            LEGACY_AGENT_DIRECT_EDITS_OFF_ERROR_CODE,
-            LEGACY_AGENT_DIRECT_EDITS_OFF_REASON,
+            ACTS_OFF_CODE,
+            ACTS_OFF_REASON,
         )
 
     @pytest.mark.parametrize("tool", ["mark", "update", "delete"])

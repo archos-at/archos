@@ -225,6 +225,3 @@ class TestTheBibliographyStripIsNotAnEscapeHatch:
     def test_an_answer_without_a_reference_list_is_untouched(self):
         content = "Die lichte Raumhöhe beträgt 2,70 m (gemessen ±5 mm)."
         assert prose_without_references(content) == content
-
-    def test_non_string_input_is_empty(self):
-        assert prose_without_references(None) == ""  # type: ignore[arg-type]

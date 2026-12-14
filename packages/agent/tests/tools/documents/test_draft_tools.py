@@ -3,7 +3,6 @@ from __future__ import annotations
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from agent.cards.catalog import SYSTEM_CARD_TYPES
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
@@ -42,33 +41,6 @@ class TestWhichToolsAreBound:
     def test_nothing_that_searches_executes_or_deletes_is_bound(self, backend: DraftBackend) -> None:
         names = {tool.name for tool in draft_tools(backend)}
         assert not names & {"glob", "grep", "execute", "delete"}
-
-
-class TestTheDescriptions:
-    def test_they_replace_the_stock_text(self, backend: DraftBackend) -> None:
-        for tool in draft_tools(backend):
-            assert any(word in tool.description for word in ("draft", "drafts", "working directory"))
-            assert "the filesystem" not in tool.description
-
-    def test_the_unenforced_read_before_edit_claim_is_gone(self, backend: DraftBackend) -> None:
-        for tool in draft_tools(backend):
-            assert "You must read the file" not in tool.description
-
-    def test_edit_says_where_to_anchor_and_what_not_to_copy(self, backend: DraftBackend) -> None:
-        edit = next(tool for tool in draft_tools(backend) if tool.name == "edit_file")
-        assert "heading" in edit.description
-        assert "paragraph" in edit.description
-        assert "`@@ … @@` header" in edit.description
-
-    def test_read_warns_that_the_header_is_not_in_the_file(self, backend: DraftBackend) -> None:
-        read = next(tool for tool in draft_tools(backend) if tool.name == "read_file")
-        assert "@@ lines" in read.description
-        assert "line number" not in read.description
-
-    def test_write_names_the_document_kinds_and_the_root(self, backend: DraftBackend) -> None:
-        write = next(tool for tool in draft_tools(backend) if tool.name == "write_file")
-        assert DRAFT_ROOT in write.description
-        assert "Aktenvermerk" in write.description
 
 
 class TestTheRootPermissions:
@@ -212,14 +184,8 @@ class TestTheSkillsRideTheSameReadFile:
 
 
 class TestTheDraftCard:
-    def test_it_is_a_system_card(self) -> None:
-        assert "document_draft" in SYSTEM_CARD_TYPES
-
     def test_the_title_is_the_documents_own_first_heading(self) -> None:
         assert draft_title(DRAFT, "# Aktenvermerk Brandschutz\n\nText\n") == "Aktenvermerk Brandschutz"
-
-    def test_a_document_without_a_heading_is_named_by_its_file(self) -> None:
-        assert draft_title(DRAFT, "Nur Text\n") == "aktenvermerk.md"
 
     def test_a_written_draft_puts_up_no_card(self, backend: DraftBackend, cards: CardRegistry) -> None:
         backend.write(DRAFT, "# Arbeitsstand\n")

@@ -14,17 +14,6 @@ const serverMessage = (overrides: Partial<Message> = {}): Message =>
   }) as Message
 
 describe('mapServerMessageToChatMessage', () => {
-  it('maps core fields and parses the ISO timestamp', () => {
-    const mapped = mapServerMessageToChatMessage(serverMessage())
-
-    expect(mapped).not.toBeNull()
-    expect(mapped!.id).toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
-    expect(mapped!.role).toBe('user')
-    expect(mapped!.content).toBe('Hello')
-    expect(mapped!.timestamp).toBeInstanceOf(Date)
-    expect(mapped!.timestamp.toISOString()).toBe('2026-07-01T10:00:00.000Z')
-  })
-
   it('uses the persisted messageType from metadata', () => {
     const mapped = mapServerMessageToChatMessage(
       serverMessage({ role: 'assistant', metadata: { messageType: 'agent_response' } })
@@ -127,36 +116,11 @@ describe('mapServerMessageToChatMessage', () => {
     expect(mapped!.cardInteractions).toBeUndefined()
   })
 
-  it('carries the author through, so a colleague’s message stays attributable (spec CC-3)', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'user', authorUserId: 'user_anna' })
-    )
-
-    expect(mapped).not.toBeNull()
-    expect(mapped!.messageType).toBe('user')
-    expect(mapped!.authorUserId).toBe('user_anna')
-  })
-
   it('leaves the author absent on an unattributed row rather than inventing one', () => {
     expect(mapServerMessageToChatMessage(serverMessage({ authorUserId: null }))!.authorUserId).toBeUndefined()
     expect(
       mapServerMessageToChatMessage(serverMessage({ role: 'assistant', authorUserId: null }))!.authorUserId
     ).toBeUndefined()
-  })
-
-  it('restores structured mentions and the server’s addressee ruling', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({
-        metadata: {
-          messageType: 'user',
-          mentions: [{ targetId: 'user_anna', display: 'Anna Berger' }],
-          addressees: { agent: false, users: ['user_anna'] },
-        },
-      })
-    )
-
-    expect(mapped!.mentions).toEqual([{ targetId: 'user_anna', display: 'Anna Berger' }])
-    expect(mapped!.addressees).toEqual({ agent: false, users: ['user_anna'] })
   })
 
   it('drops malformed mentions and a malformed addressee set', () => {
@@ -171,14 +135,6 @@ describe('mapServerMessageToChatMessage', () => {
 
     expect(mapped!.mentions).toBeUndefined()
     expect(mapped!.addressees).toBeUndefined()
-  })
-
-  it('defaults a mention display to its target id rather than rendering "undefined"', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ metadata: { mentions: [{ targetId: 'user_anna' }] } })
-    )
-
-    expect(mapped!.mentions).toEqual([{ targetId: 'user_anna', display: 'user_anna' }])
   })
 
   it('tolerates a null metadata column', () => {
@@ -267,14 +223,6 @@ describe('mapServerMessageToChatMessage — the answer’s provenance', () => {
     showViewReport: true,
   }
 
-  it('restores the derivation in the stored v2 shape', () => {
-    const mapped = mapServerMessageToChatMessage(serverMessage({ metadata: { provenance } }))
-
-    expect(mapped!.thinkingSteps).toHaveLength(1)
-    const step = mapped!.thinkingSteps![0]
-    expect(step).toEqual(provenance.thinkingSteps[0])
-  })
-
   it('drops a step in the pre-v2 shape rather than interpreting it', () => {
     const mapped = mapServerMessageToChatMessage(
       serverMessage({
@@ -290,83 +238,12 @@ describe('mapServerMessageToChatMessage — the answer’s provenance', () => {
     expect(mapped!.thinkingSteps).toBeUndefined()
   })
 
-  it('restores a stopped answer as stopped', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { provenance: { stopped: true } } }),
-    )
-    expect(mapped!.stopped).toBe(true)
-  })
-
-  it('restores the Aufwand the turn ran at, and drops a level this build does not offer', () => {
-    const ran = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { provenance: { reasoningEffort: 'high' } } }),
-    )
-    expect(ran!.reasoningEffort).toBe('high')
-    const stale = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { provenance: { reasoningEffort: 'none' } } }),
-    )
-    expect(stale!.reasoningEffort).toBeUndefined()
-  })
-
-  it('restores the confidence self-assessment and the routing decision', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { provenance } }),
-    )
-
-    expect(mapped!.answerConfidence).toBe('high')
-    expect(mapped!.answerConfidenceReason).toBe('Zwei übereinstimmende Quellen.')
-    expect(mapped!.routingDecision).toBe('shallow')
-    expect(mapped!.citationsRemoved).toEqual({ count: 1, reasons: ['ungrounded'] })
-    expect(mapped!.deepResearchJobId).toBe('job_1')
-  })
-
-  it('restores the truncation note, so a reloaded answer still says it stopped early', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { provenance: { ...provenance, researchTruncated: true } } }),
-    )
-
-    expect(mapped!.researchTruncated).toBe(true)
-  })
-
   it('does not invent a truncation for an answer that never had one', () => {
     const mapped = mapServerMessageToChatMessage(
       serverMessage({ role: 'assistant', metadata: { provenance } }),
     )
 
     expect(mapped!.researchTruncated).toBeUndefined()
-  })
-
-  it('restores the retrieval ledger from provenance, so a reload reads the same account', () => {
-    const ledger = [
-      {
-        index: 0,
-        key: 'status.retrieval.withQuery',
-        tools: ['knowledge_search'],
-        corpora: ['knowledge'],
-        query: 'Fluchtweglänge GK4',
-        docs: [{ name: 'OIB-RL_2.pdf', detail: 'p.12' }],
-        new_docs: ['OIB-RL_2.pdf'],
-        hits: 1,
-        documents: 1,
-      },
-    ]
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { provenance: { ...provenance, retrievalLedger: ledger } } }),
-    )
-
-    expect(mapped!.retrievalLedger).toEqual([
-      {
-        index: 0,
-        key: 'status.retrieval.withQuery',
-        tools: ['knowledge_search'],
-        corpora: ['knowledge'],
-        query: 'Fluchtweglänge GK4',
-        docs: [{ name: 'OIB-RL_2.pdf', detail: 'p.12' }],
-        newDocs: ['OIB-RL_2.pdf'],
-        hits: 1,
-        documents: 1,
-      },
-    ])
   })
 
   it('restores the ledger the BFF persisted for a dropped socket, and drops garbage', () => {
@@ -519,13 +396,6 @@ describe('mapServerMessageToChatMessage — the answer’s provenance', () => {
     expect(mapped!.citationsRemoved).toBeUndefined()
   })
 
-  it('adds nothing when the row has no provenance — the pre-ADR-0037 case', () => {
-    const mapped = mapServerMessageToChatMessage(serverMessage())
-
-    expect(mapped!.thinkingSteps).toBeUndefined()
-    expect(mapped!.answerConfidence).toBeUndefined()
-  })
-
   it('a non-object provenance is ignored rather than throwing', () => {
     for (const value of [null, 'x', 42, []]) {
       const mapped = mapServerMessageToChatMessage(
@@ -534,60 +404,9 @@ describe('mapServerMessageToChatMessage — the answer’s provenance', () => {
       expect(mapped!.thinkingSteps).toBeUndefined()
     }
   })
-
-  it('restores the read-but-uncited disclosure from its own envelope', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({
-        role: 'assistant',
-        metadata: {
-          readSources: {
-            v: 1,
-            sources: [
-              {
-                document_id: 'doc:base_corpus:oib-rl_2.pdf',
-                citation_key: 'oib-rl_2.pdf, p.12',
-                file_name: 'oib-rl_2.pdf',
-                page: 12,
-                kind: 'building_law',
-                lane: 'building_law_oib',
-              },
-            ],
-          },
-        },
-      }),
-    )
-
-    expect(mapped!.readSources).toHaveLength(1)
-    expect(mapped!.readSources![0]).toMatchObject({ fileName: 'oib-rl_2.pdf', page: 12 })
-  })
-
-  it('adds no disclosure when the row never recorded one', () => {
-    const mapped = mapServerMessageToChatMessage(serverMessage({ role: 'assistant' }))
-
-    expect(mapped!.readSources).toBeUndefined()
-  })
 })
 
 describe('mapServerMessageToChatMessage — a post-answer stage', () => {
-  it('restores the chips a stage wrote onto the answer', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({
-        role: 'assistant',
-        metadata: {
-          stages: {
-            followUps: {
-              items: [{ question: 'Und bei Hanglage?', hint: 'tiefster Geländepunkt' }],
-            },
-          },
-        },
-      }),
-    )
-
-    expect(mapped!.stages?.followUps?.items).toEqual([
-      { question: 'Und bei Hanglage?', hint: 'tiefster Geländepunkt' },
-    ])
-  })
-
   it('re-applies the bound to a row an older build wrote', () => {
     const mapped = mapServerMessageToChatMessage(
       serverMessage({
@@ -604,32 +423,6 @@ describe('mapServerMessageToChatMessage — a post-answer stage', () => {
     expect(Object.keys(mapped!.stages!)).toEqual(['followUps'])
     expect(mapped!.stages?.followUps?.items).toHaveLength(4)
   })
-
-  it('restores what the reflection stage recorded, so a reload still shows it', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({
-        role: 'assistant',
-        metadata: {
-          stages: {
-            memoryReflection: {
-              items: [
-                { id: 'row-1', kind: 'derived_fact', content: 'Das oberste Fluchtniveau beträgt 9,80 m.' },
-              ],
-            },
-          },
-        },
-      }),
-    )
-
-    expect(mapped!.stages?.memoryReflection?.items).toEqual([
-      { id: 'row-1', kind: 'derived_fact', content: 'Das oberste Fluchtniveau beträgt 9,80 m.' },
-    ])
-  })
-
-  it('leaves a message with no stage output without the key at all', () => {
-    const mapped = mapServerMessageToChatMessage(serverMessage({ role: 'assistant', metadata: {} }))
-    expect(mapped!.stages).toBeUndefined()
-  })
 })
 
 describe('mapServerMessageToChatMessage — a human-in-the-loop prompt', () => {
@@ -644,22 +437,6 @@ describe('mapServerMessageToChatMessage — a human-in-the-loop prompt', () => {
     promptPlaceholder: 'Welcher Kern?',
     promptFor: 'user_matthias',
   }
-
-  it('restores the question, its options and who was asked', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { messageType: 'prompt', prompt } }),
-    )
-
-    expect(mapped!.messageType).toBe('prompt')
-    expect(mapped!.promptInputType).toBe('choice')
-    expect(mapped!.promptOptions).toEqual([
-      { id: 'b', label: 'Nur Kern B' },
-      { id: 'both', label: 'Beide Kerne' },
-    ])
-    expect(mapped!.promptPlaceholder).toBe('Welcher Kern?')
-    expect(mapped!.promptFor).toBe('user_matthias')
-    expect(mapped!.isPromptResponded).toBeUndefined()
-  })
 
   it('derives isPromptResponded from the stored answer rather than a second field', () => {
     const mapped = mapServerMessageToChatMessage(

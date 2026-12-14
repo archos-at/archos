@@ -85,15 +85,6 @@ describe('addPersonalMemoryNote', () => {
     expect(created).toBe(true)
   })
 
-  it('says when the note was already held', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({ item: NOTE, created: false }, { status: 200 }))
-
-    expect(await addPersonalMemoryNote({ kind: 'preference', content: 'antworten bitte knapp' })).toEqual({
-      item: NOTE,
-      created: false,
-    })
-  })
-
   it('throws the typed error with the status when the write is refused', async () => {
     fetchMock.mockResolvedValueOnce(new Response('bad', { status: 400 }))
 

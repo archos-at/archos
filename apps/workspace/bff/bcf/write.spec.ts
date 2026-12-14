@@ -167,10 +167,6 @@ describe('the archive', () => {
     ])
   })
 
-  it.each(BCF_WRITE_VERSIONS)('writes the same bytes for the same document in %s', (version) => {
-    expect(writeBcf(DOCUMENT(), version)).toEqual(writeBcf(DOCUMENT(), version))
-  })
-
   it('leaves project.bcfp out without a project id, which both schemas require', () => {
     const doc = { ...DOCUMENT(), projectId: null }
     expect(entriesOf('2.1', doc).has('project.bcfp')).toBe(false)

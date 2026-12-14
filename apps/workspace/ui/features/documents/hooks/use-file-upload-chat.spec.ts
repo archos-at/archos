@@ -4,7 +4,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
-const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
+const { mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
   const state = {
     trackedFiles: [] as unknown[],
     isUploading: false,
@@ -40,29 +40,16 @@ const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(
   })
 
   return {
-    mockClient: {
-      getCollection: vi.fn(),
-      createCollection: vi.fn(),
-      deleteFiles: vi.fn(),
-      listFiles: vi.fn(),
-    },
     mockDocumentsStoreState: state,
     mockOrchestratorFns: {
-      setAuthToken: vi.fn(),
       subscribe: vi.fn(() => vi.fn()),
       handleSessionChange: vi.fn(),
       loadFilesForSession: vi.fn(),
-      enqueueJobs: vi.fn(),
       watchDocuments: vi.fn(),
       pollSessionDocuments: vi.fn(),
-      stopPolling: vi.fn(),
     },
   }
 })
-
-vi.mock('@/adapters/api', () => ({
-  createDocumentsClient: () => mockClient,
-}))
 
 vi.mock('@/adapters/auth', () => ({
   useAuth: () => ({ idToken: 'test-token' }),
@@ -181,7 +168,7 @@ describe('useFileUpload — chat attachments', () => {
     const { result } = renderChat()
 
     await upload(result, () =>
-      xhr.last().respond(200, JSON.stringify({ documentId: 'doc-1', jobId: 'job-1', status: 'pending' }))
+      xhr.last().respond(200, JSON.stringify({ documentId: 'doc-1', status: 'pending' }))
     )
 
     expect(xhr.requests).toHaveLength(1)
@@ -203,7 +190,7 @@ describe('useFileUpload — chat attachments', () => {
       await Promise.resolve()
     })
     await act(async () => {
-      xhr.last().respond(200, JSON.stringify({ documentId: 'doc-1', jobId: 'job-1', status: 'pending' }))
+      xhr.last().respond(200, JSON.stringify({ documentId: 'doc-1', status: 'pending' }))
       await pending
     })
 
@@ -214,11 +201,9 @@ describe('useFileUpload — chat attachments', () => {
     const { result } = renderChat()
 
     await upload(result, () =>
-      xhr.last().respond(200, JSON.stringify({ documentId: 'doc-1', jobId: 'job-1', status: 'pending' }))
+      xhr.last().respond(200, JSON.stringify({ documentId: 'doc-1', status: 'pending' }))
     )
 
-    expect(mockClient.getCollection).not.toHaveBeenCalled()
-    expect(mockClient.createCollection).not.toHaveBeenCalled()
     expect(xhr.requests.some((request) => request.url.includes('/api/v1/'))).toBe(false)
     expect(fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => !url.startsWith('/api/upload-batches'))).toEqual([])
     expect(mockMarkSessionHasCollection).toHaveBeenCalledWith(CHAT)
@@ -228,7 +213,7 @@ describe('useFileUpload — chat attachments', () => {
     const { result } = renderChat()
 
     await upload(result, () =>
-      xhr.last().respond(200, JSON.stringify({ documentId: 'doc-1', jobId: 'job-1', status: 'pending' }))
+      xhr.last().respond(200, JSON.stringify({ documentId: 'doc-1', status: 'pending' }))
     )
 
     expect(mockDocumentsStoreState.updateTrackedFile).toHaveBeenCalledWith(
@@ -236,7 +221,7 @@ describe('useFileUpload — chat attachments', () => {
       expect.objectContaining({ status: 'ingesting', serverFileId: 'doc-1' })
     )
     expect(mockOrchestratorFns.pollSessionDocuments).toHaveBeenCalledWith(CHAT)
-    expect(mockOrchestratorFns.enqueueJobs).not.toHaveBeenCalled()
+    expect(mockOrchestratorFns.watchDocuments).not.toHaveBeenCalled()
   })
 
   test('shows the server’s refusal (type gate, quota) on the row that was refused', async () => {
@@ -311,7 +296,6 @@ describe('useFileUpload — chat attachments', () => {
     })
 
     expect(fetchMock).toHaveBeenCalledWith('/api/session/documents/doc-1', { method: 'DELETE' })
-    expect(mockClient.deleteFiles).not.toHaveBeenCalled()
     expect(mockDocumentsStoreState.removeTrackedFile).toHaveBeenCalledWith('row-1')
   })
 

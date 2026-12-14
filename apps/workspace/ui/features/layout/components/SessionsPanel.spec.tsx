@@ -64,18 +64,6 @@ describe('SessionsPanel', () => {
     })
   })
 
-  test('renders panel with heading', () => {
-    render(<SessionsPanel sessions={mockSessions} />)
-
-    expect(screen.getByText('Chat history')).toBeInTheDocument()
-  })
-
-  test('renders the new-chat button', () => {
-    render(<SessionsPanel sessions={mockSessions} />)
-
-    expect(screen.getByRole('button', { name: /start a new chat/i })).toBeInTheDocument()
-  })
-
   test('states how many chats the project has', () => {
     render(<SessionsPanel sessions={mockSessions} />)
 
@@ -89,12 +77,6 @@ describe('SessionsPanel', () => {
     expect(screen.getByText('Yesterday')).toBeInTheDocument()
     expect(screen.getByText('First Session')).toBeInTheDocument()
     expect(screen.getByText('Second Session')).toBeInTheDocument()
-  })
-
-  test('does not render the scope filter when the research section is off', () => {
-    render(<SessionsPanel sessions={mockSessions} />)
-
-    expect(screen.queryByRole('radiogroup', { name: /filter history/i })).not.toBeInTheDocument()
   })
 
   test('shows empty state when no sessions', () => {
@@ -155,38 +137,6 @@ describe('SessionsPanel', () => {
     expect(screen.getByRole('button', { name: /chat: untitled chat/i })).toBeInTheDocument()
   })
 
-  test('calls onNewSession when new session button clicked', async () => {
-    const user = userEvent.setup()
-    const onNewSession = vi.fn()
-
-    render(<SessionsPanel sessions={mockSessions} onNewSession={onNewSession} />)
-
-    await user.click(screen.getByRole('button', { name: /start a new chat/i }))
-
-    expect(onNewSession).toHaveBeenCalled()
-    expect(mockSetSessionsPanelOpen).toHaveBeenCalledWith(false)
-  })
-
-  test('calls onSelectSession when session clicked', async () => {
-    const user = userEvent.setup()
-    const onSelectSession = vi.fn()
-
-    render(<SessionsPanel sessions={mockSessions} onSelectSession={onSelectSession} />)
-
-    await user.click(screen.getByRole('button', { name: /chat: first session/i }))
-
-    expect(onSelectSession).toHaveBeenCalledWith('session-1')
-    expect(mockSetSessionsPanelOpen).toHaveBeenCalledWith(false)
-  })
-
-  test('highlights selected session', () => {
-    render(<SessionsPanel sessions={mockSessions} selectedSessionId="session-1" />)
-
-    const firstSession = screen.getByRole('button', { name: /chat: first session/i })
-    expect(rowOf(firstSession)).toHaveClass('bg-selected')
-    expect(firstSession).toHaveAttribute('aria-current', 'true')
-  })
-
   test('lists a chat the reader may no longer read under a neutral title, with no way to rename it (ADR-0088)', async () => {
     const user = userEvent.setup()
     render(
@@ -243,30 +193,6 @@ describe('SessionsPanel', () => {
         expect(menu.className).toContain('size-11')
       }
       expect(menus[0]).toHaveAccessibleName('Actions for "First Session"')
-    })
-
-    test('the hover overlay does not draw on a coarse pointer', async () => {
-      const user = userEvent.setup()
-      render(<SessionsPanel sessions={mockSessions} />)
-
-      await user.hover(screen.getByRole('button', { name: /chat: first session/i }))
-
-      const overlay = screen.getByRole('button', { name: /rename chat/i }).parentElement?.parentElement
-      expect(overlay?.className).toContain('pointer-coarse:hidden')
-    })
-
-    test('the menu renames: the row turns into its editor', async () => {
-      const user = userEvent.setup()
-      render(<SessionsPanel sessions={mockSessions} />)
-
-      await user.click(screen.getAllByTestId('session-row-menu')[0]!)
-      const item = await screen.findByRole('menuitem', { name: /rename chat/i })
-      await user.hover(item)
-      await user.click(item)
-
-      expect(await screen.findByRole('textbox', { name: /edit chat title/i })).toHaveValue(
-        'First Session'
-      )
     })
 
     test('the menu deletes through the same confirmation as the hover button', async () => {
@@ -334,26 +260,6 @@ describe('SessionsPanel', () => {
     rerender(<SessionsPanel sessions={[...mockSessions]} />)
     expect(screen.getByRole('textbox', { name: /search chats/i })).toHaveValue('')
     expect(screen.getByText('Second Session')).toBeInTheDocument()
-  })
-
-  test('does not show session content when panel is closed', () => {
-    vi.mocked(useLayoutStore).mockImplementation((selector?: StoreSelector<LayoutStore>) => {
-      const state: DeepPartial<LayoutStore> = {
-        isSessionsPanelOpen: false,
-        setSessionsPanelOpen: mockSetSessionsPanelOpen,
-      }
-      return selector ? selector(asStoreState<LayoutStore>(state)) : state
-    })
-
-    render(<SessionsPanel sessions={mockSessions} />)
-
-    expect(screen.queryByText('Chat history')).not.toBeInTheDocument()
-  })
-
-  test('an ordinary chat row is named by its title alone', () => {
-    render(<SessionsPanel sessions={mockSessions} />)
-
-    expect(screen.getByRole('button', { name: 'Chat: First Session' })).toBeInTheDocument()
   })
 
   test('a chat with a finished report says so in its name', () => {

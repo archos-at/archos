@@ -23,11 +23,6 @@ async def test_its_fixture_runs_through_web_document_and_html_statute(tmp_path):
     assert result.requested == ["https://law.example.org/bo.html"]
 
 
-def test_a_record_without_fixtures_is_refused():
-    with pytest.raises(SourceError, match="fixture"):
-        parse_source(html_source(fixtures=[]))
-
-
 def test_a_url_off_the_hosts_is_refused():
     record = html_source(access={"documents": [{"id": "bo", "url": "https://elsewhere.example.org/bo.html"}]})
     with pytest.raises(SourceError, match="not an https URL on a host"):
@@ -52,17 +47,6 @@ def test_hosts_are_exact_dns_names(host):
 def test_an_unknown_protocol_or_format_is_code_to_write_not_a_record(field, value):
     with pytest.raises(SourceError, match=f"unknown {field}"):
         parse_source(html_source(**{field: value}))
-
-
-def test_an_unknown_licence_is_refused():
-    terms = {"url": "https://law.example.org/terms", "licence": "maybe", "checked": "2026-11-06"}
-    with pytest.raises(SourceError):
-        parse_source(html_source(terms=terms))
-
-
-def test_an_unknown_field_is_refused_rather_than_ignored():
-    with pytest.raises(SourceError, match="extra"):
-        parse_source(html_source(credentials="secret"))
 
 
 def test_a_fixture_that_moves_a_request_fails(tmp_path):

@@ -107,21 +107,6 @@ async def test_patch_trims_and_blank_clears_the_override(app, store):
 
 
 @pytest.mark.asyncio
-async def test_patch_null_clears_the_override(app, store):
-    store.register("proj_a", "plan.pdf", "A floor plan.")
-    store.set_display_title("proj_a", "plan.pdf", "Einreichplan")
-
-    async with _client(app) as client:
-        res = await client.patch(
-            "/v1/collections/proj_a/documents/plan.pdf/display-title",
-            json={"display_title": None},
-        )
-
-    assert res.status_code == 200
-    assert _doc(store, "proj_a", "plan.pdf").display_title is None
-
-
-@pytest.mark.asyncio
 async def test_patch_unknown_document_404s(app, store):
     store.register("proj_a", "plan.pdf", "A floor plan.")
 

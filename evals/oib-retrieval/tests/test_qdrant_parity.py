@@ -1,19 +1,12 @@
 from __future__ import annotations
 
-import json
-import math
 from pathlib import Path
 
-import numpy as np
-import pytest
 from oib_retrieval.qdrant_parity import baseline
 from oib_retrieval.qdrant_parity import channels
 from oib_retrieval.qdrant_parity import evaluation
 from oib_retrieval.qdrant_parity import measures
-from oib_retrieval.qdrant_parity import report_markdown
-from oib_retrieval.qdrant_parity import runner
 from oib_retrieval.qdrant_parity import sample
-from oib_retrieval.qdrant_parity.vectors import truncate_renormalise
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 HARD_CASES = FIXTURES / "qdrant_lexical_hard_cases.json"
@@ -43,32 +36,6 @@ def test_a_compound_only_case_admits_the_compound_and_not_the_free_word():
     assert not case.relevant("Das Verfahren und das Nachweisverfahren.")
 
 
-@pytest.mark.parametrize(
-    "mutation, message",
-    [
-        (lambda cases: cases.append(dict(cases[0])), "duplicate"),
-        (lambda cases: cases[0].update(kind="nonsense"), "unknown kind"),
-        (lambda cases: cases[0].update(query="  "), "empty query"),
-    ],
-)
-def test_the_loader_refuses_a_malformed_fixture(tmp_path, mutation, message):
-    payload = json.loads(HARD_CASES.read_text(encoding="utf-8"))
-    mutation(payload["cases"])
-    path = tmp_path / "cases.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-    with pytest.raises(ValueError, match=message):
-        evaluation.load_hard_cases(path)
-
-
-def test_hard_case_scores_count_precision_r_precision_and_first_hit():
-    case = evaluation.HardCase("x", "allcaps_code", "REI 90", r"\bREI\s*90\b")
-    ranked = ["nothing", "REI 90 here", "REI 60", "REI 90 again"]
-    score = evaluation.score_hard_case(case, ranked, relevant_total=2)
-    assert score.precision == pytest.approx(2 / 10)
-    assert score.r_precision == pytest.approx(1 / 2)
-    assert score.mrr == pytest.approx(1 / 2)
-
-
 def test_mean_hard_leaves_out_unanswerable_and_non_gating_cases():
     scores = [
         evaluation.HardCaseScore("a", "allcaps_code", 3, 1.0, 1.0, 1.0, 10),
@@ -84,13 +51,6 @@ def test_graded_scores_skip_queries_without_labels():
     assert scores.queries == 1
     assert scores.recall == {1: 0.0, 2: 1.0}
     assert scores.mrr == 0.5
-
-
-def test_percentiles_interpolate_and_an_empty_sample_is_nan():
-    assert evaluation.percentile([1, 2, 3, 4], 50) == 2.5
-    assert evaluation.percentile([10], 95) == 10
-    assert math.isnan(evaluation.percentile([], 95))
-    assert evaluation.latency_summary([1.0, 3.0])["p50"] == 2.0
 
 
 def _scores(recall16: float) -> evaluation.RankScores:
@@ -120,17 +80,6 @@ def test_g2_and_g6_bounds_are_the_design_docs_and_inclusive():
     assert evaluation.g6_dimension_verdict(recall(0.90), recall(0.89), label="x").status == "pass"
     failed = evaluation.g6_dimension_verdict(recall(0.90), recall(0.888), label="x")
     assert failed.status == "fail", "a drop at the top must fail even when recall@16 is saturated"
-
-
-def test_truncation_renormalises_and_keeps_the_prefix_direction():
-    rng = np.random.default_rng(0)
-    matrix = rng.normal(size=(5, 12)).astype(np.float32)
-    cut = truncate_renormalise(matrix, 4)
-    assert cut.shape == (5, 4)
-    assert np.allclose(np.linalg.norm(cut, axis=1), 1.0)
-    assert np.allclose(cut[0] * np.linalg.norm(matrix[0, :4]), matrix[0, :4], atol=1e-5)
-    with pytest.raises(ValueError):
-        truncate_renormalise(matrix, 13)
 
 
 def test_the_base_filter_is_the_one_register_builds():
@@ -165,74 +114,3 @@ def test_the_regex_scan_finds_the_phrase_with_either_spelling_and_honours_the_ba
     assert storey and {by_text[i] for i in storey} == {t for t in by_text.values() if "Geschoß" in t}
     assert len(section) == 1
     assert all(chunk.file_name != sample.CHANGES for chunk in allowed), "the base filter must drop excluded files"
-
-
-def test_the_markdown_report_renders_every_section_from_plain_results():
-    hard_row = {"case_id": "x", "kind": "allcaps_code", "relevant": 1, "precision": 1.0}
-    hard_row |= {"r_precision": 1.0, "mrr": 1.0, "returned": 1}
-    ranks = evaluation.RankScores(1, {k: 1.0 for k in (5, 10, 16, 60)}, {10: 1.0}, 1.0)
-    lat = evaluation.latency_summary([1.0, 2.0])
-    report = runner._plain(
-        {
-            "corpus": {"chunks": 1, "allowed_chunks": 1, "files": 1, "dimension": 64},
-            "embedder": {"name": "hashed", "model": "hashed-64", "embedded_this_run": 0},
-            "lexical": {
-                "golden": {"qdrant_bm25": ranks, "qdrant_bm25:empty": 0.0},
-                "hard": {"qdrant_bm25": [hard_row]},
-                "relevant_counts": {"x": 1},
-            },
-            "hybrid_hard": [hard_row],
-            "exact": [
-                {
-                    "phrase": "REI 90",
-                    "regex_scan": 1,
-                    "qdrant_find_text": 1,
-                    "identical": True,
-                    "phrase_index": 1,
-                    "phrase_index_misses": 0,
-                    "phrase_index_extra": 0,
-                }
-            ],
-            "hybrid": {
-                "golden_all": ranks,
-                "golden_de": ranks,
-                "golden_en": ranks,
-                "overview": {},
-                "latency_ms": lat,
-            },
-            "verdicts": [{"gate": "G2 latency", "status": "pass", "detail": "ok"}],
-        }
-    )
-    markdown = report_markdown.render_markdown(report)
-    for heading in ("G1b lexical", "Exact mode", "Hybrid", "G2 latency", "Verdicts", "full retrieval"):
-        assert heading in markdown
-    assert "reference (Postgres `german` FTS)" in markdown and "reference (Chroma)" in markdown
-    assert "describe another corpus" in markdown, "a hashed run must not read as comparable to the reference"
-
-
-def test_the_sweep_diff_names_the_questions_that_moved():
-    from oib_retrieval.qdrant_parity import variants
-
-    def result(first: dict, recall: dict, hard: dict) -> dict:
-        return {
-            "per_golden": {q: {"first": rank, "ndcg10": 1.0 / (rank or 100)} for q, rank in first.items()},
-            "per_overview": {q: {"cohort": "overview", "recall16": r} for q, r in recall.items()},
-            "per_hard": hard,
-        }
-
-    base = result({"a": 1, "b": 3, "c": None}, {"o1": 1.0, "o2": 0.5}, {"h1": 0.5, "h2": 0.2})
-    other = result({"a": 2, "b": 1, "c": 4}, {"o1": 0.5, "o2": 0.5}, {"h1": 0.5, "h2": 0.4})
-
-    moves = variants.diff(base, other)
-
-    assert moves["golden_first_rank"] == {"worse": ["a"], "better": ["b", "c"]}
-    assert moves["overview_recall16"] == {"worse": ["o1"], "better": []}
-    assert moves["hard_r_precision"] == {"worse": [], "better": ["h2"]}
-
-
-def test_a_sweep_selection_always_starts_from_the_baseline_and_refuses_unknown_names():
-    from oib_retrieval.qdrant_parity import variants
-
-    assert list(variants.select("rrf_k100")) == [variants.BASELINE, "rrf_k100"]
-    with pytest.raises(ValueError, match="unknown variants"):
-        variants.select("rrf_k7")

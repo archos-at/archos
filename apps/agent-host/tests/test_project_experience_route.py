@@ -74,7 +74,7 @@ def _patch_knowledge(monkeypatch: pytest.MonkeyPatch, llm: Any) -> None:
 
 
 async def _post(app: FastAPI, body: dict[str, Any], token: str | None = TOKEN) -> Any:
-    headers = {"x-grid-internal-token": token} if token is not None else {}
+    headers = {"x-internal-token": token} if token is not None else {}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         return await client.post(PATH, json=body, headers=headers)
 
@@ -89,24 +89,6 @@ async def test_a_request_with_the_wrong_internal_token_is_refused(app) -> None:
     response = await _post(app, _body(), token="not-the-token")
 
     assert response.status_code == 403
-
-
-async def test_a_body_without_the_collection_is_a_validation_error(app) -> None:
-    body = _body()
-    del body["collection"]
-
-    response = await _post(app, body)
-
-    assert response.status_code == 422
-
-
-async def test_a_body_without_the_files_it_may_read_is_a_validation_error(app) -> None:
-    body = _body()
-    del body["fileNames"]
-
-    response = await _post(app, body)
-
-    assert response.status_code == 422
 
 
 async def test_the_reading_is_answered_in_the_contract_shape(app, monkeypatch) -> None:

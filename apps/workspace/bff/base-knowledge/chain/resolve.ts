@@ -242,17 +242,17 @@ function unroutedUses(
     date: string
     editionFor: EditionFor
     relations: readonly GraphRelation[]
-    boundEditions: readonly string[]
-    boundWorks: readonly string[]
+    boundEditions: ReadonlySet<string>
+    boundWorks: ReadonlySet<string>
   },
 ): EditionUse[] {
   const editions = editionsOf(graph, work.id)
-  const bound = editions.filter((edition) => context.boundEditions.includes(edition.id))
-  const rest = editions.filter((edition) => !context.boundEditions.includes(edition.id))
+  const bound = editions.filter((edition) => context.boundEditions.has(edition.id))
+  const rest = editions.filter((edition) => !context.boundEditions.has(edition.id))
   if (work.kind === 'commentary') {
     const target = interpreted(graph, work, context.relations, context.editionFor)
     const interpretsHere = target.works.some(
-      (interpretedWork) => inScope(interpretedWork, context.chain, false) || context.boundWorks.includes(interpretedWork.id),
+      (interpretedWork) => inScope(interpretedWork, context.chain, false) || context.boundWorks.has(interpretedWork.id),
     )
     if (!inScope(work, context.chain, interpretsHere)) return []
     const newest = newestEdition(editions, context.date)
@@ -308,11 +308,12 @@ export function resolveChain(
       ...(binding.editionId ? (displaced.get(binding.editionId) ?? []) : []),
     ]),
   )
-  const boundEditions = bindings.flatMap((binding) => (binding.editionId ? [binding.editionId] : []))
+  const boundEditions = new Set(bindings.flatMap((binding) => (binding.editionId ? [binding.editionId] : [])))
   const boundWorks = new Set(bindings.map((binding) => binding.workId))
+  const unrouted = { chain, date, editionFor, relations, boundEditions, boundWorks }
   for (const work of graph.works.values()) {
     if (LAW_KINDS.has(work.kind) && boundWorks.has(work.id)) continue
-    uses.push(...unroutedUses(graph, work, { chain, date, editionFor, relations, boundEditions, boundWorks: [...boundWorks] }))
+    uses.push(...unroutedUses(graph, work, unrouted))
   }
   const titles = new Map([...graph.works.values()].map((work) => [work.id, work.title]))
   const named = building ? narrowed(graph, uses, building) : uses

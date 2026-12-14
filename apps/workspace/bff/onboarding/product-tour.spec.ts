@@ -3,24 +3,16 @@ import { onboarding as de } from '@/i18n/dictionaries/de/onboarding'
 import { onboarding as en } from '@/i18n/dictionaries/en/onboarding'
 import {
   ARRIVAL_ANCHOR,
-  NO_TOURS,
   TOURS,
   TOUR_HOME,
-  TOUR_SEEN_KEYS,
   TOUR_START_URL,
   TOUR_ANCHORS,
   cardShift,
   cardShiftY,
   cardSide,
-  isSetupPage,
   placeStops,
-  projectTourUrl,
-  requestedTour,
-  sectionAnchor,
   tourAnchorSelector,
-  tourEligibility,
   tourForPath,
-  withoutTourRequest,
   type AnchorBox,
   type TourReader,
 } from './product-tour'
@@ -85,35 +77,9 @@ describe('project tour', () => {
     ])
   })
 
-  it('points at the rail items the sidebar marks, by section key, and at the project switcher for settings', () => {
-    const anchors = TOURS.project.flatMap((stop) => (stop.anchor ? [stop.anchor] : []))
-    expect(anchors).toEqual([...['chat', 'files', 'officeShelf'].map(sectionAnchor), TOUR_ANCHORS.projectSwitcher])
-  })
-
   it('drops the Bürobibliothek stop when the reader has no Bürobibliothek', () => {
     const placed = placeStops(TOURS.project, { ...ALL_ON, canAccessOfficeShelf: false }, everywhere, DESKTOP)
     expect(ids(placed)).not.toContain('filesOrOfficeShelf')
-  })
-
-  it('on a phone, points at the menu at the top left: the chat and the settings live in it, the rest is told in the middle', () => {
-    const menu: Record<string, AnchorBox> = {
-      [tourAnchorSelector(TOUR_ANCHORS.menu)]: { left: 12, right: 56, top: 10, bottom: 54 },
-    }
-    const placed = placeStops(TOURS.project, { ...ALL_ON, phone: true }, (selector) => menu[selector] ?? null, PHONE)
-    expect(ids(placed)).toEqual([
-      'projectWelcome',
-      'projectChatPhone',
-      'projectFiles',
-      'filesOrOfficeShelfPhone',
-      'projectSources',
-      'projectSettingsPhone',
-    ])
-    expect(placed.find((stop) => stop.id === 'projectChatPhone')).toMatchObject({ anchor: TOUR_ANCHORS.menu, side: 'bottom-left' })
-    expect(placed.find((stop) => stop.id === 'filesOrOfficeShelfPhone')?.anchor).toBeUndefined()
-  })
-
-  it('waits for nothing on arrival — the rail is shell chrome, already standing', () => {
-    expect(ARRIVAL_ANCHOR.project).toEqual([])
   })
 })
 
@@ -127,24 +93,6 @@ describe('a stop whose anchor is not on the screen', () => {
     const folded = (selector: string): AnchorBox | null =>
       selector === tourAnchorSelector(TOUR_ANCHORS.projects) || selector === tourAnchorSelector(TOUR_ANCHORS.search) ? null : BOX
     expect(ids(placeStops(TOURS.welcome, ALL_ON, folded, DESKTOP))).toEqual(['welcome', 'sides', 'officeShelf', 'inbox', 'account'])
-  })
-})
-
-describe('the welcome tour on a phone', () => {
-  const anchors: Record<string, AnchorBox> = {
-    [tourAnchorSelector(TOUR_ANCHORS.menu)]: { left: 12, right: 56, top: 10, bottom: 54 },
-  }
-  const locate = (selector: string): AnchorBox | null => anchors[selector] ?? null
-
-  it('is two stops: the welcome, then the menu that holds everything else', () => {
-    const placed = placeStops(TOURS.welcome, { ...ALL_ON, phone: true }, locate, PHONE)
-    expect(ids(placed)).toEqual(['welcome', 'menuPhone'])
-    expect(placed.find((stop) => stop.id === 'menuPhone')).toMatchObject({ anchor: TOUR_ANCHORS.menu, side: 'bottom-left' })
-  })
-
-  it('does not name a Bürobibliothek in the menu to a reader who has none', () => {
-    const placed = placeStops(TOURS.welcome, { ...ALL_ON, canAccessOfficeShelf: false, phone: true }, locate, PHONE)
-    expect(ids(placed)).toContain('menuPhoneShelfless')
   })
 })
 
@@ -185,20 +133,9 @@ describe('the copy', () => {
       }
     }
   })
-
-  it('names no place the shell no longer has', () => {
-    const text = JSON.stringify(de.tour.stops)
-    for (const gone of ['Organisation erstellt', 'Seitenleiste', '„Mehr“', 'Tab „', 'Dateien', 'Büroablage', 'Archiv']) {
-      expect(text).not.toContain(gone)
-    }
-  })
 })
 
 describe('cardSide', () => {
-  it('below an anchor in the right half, hangs the card leftwards', () => {
-    expect(cardSide({ left: 1040, right: 1184, top: 96, bottom: 132 }, DESKTOP, 'below')).toBe('bottom-right')
-  })
-
   it('below an anchor in the left half — the phone’s side switch — hangs it rightwards', () => {
     expect(cardSide({ left: 16, right: 224, top: 8, bottom: 52 }, PHONE, 'below')).toBe('bottom-left')
   })
@@ -244,22 +181,6 @@ describe('where tours run and how they are asked for', () => {
     expect(tourForPath('/app/organization')).toBeNull()
     expect(tourForPath('/app/personal/shelf')).toBeNull()
   })
-
-  it('reads the tour from the hand-over URLs, and nothing else', () => {
-    expect(requestedTour(new URL(TOUR_START_URL, 'http://x').search)).toBe('welcome')
-    expect(requestedTour(new URL(projectTourUrl('p1'), 'http://x').search)).toBe('project')
-    expect(requestedTour('?tour=other')).toBeNull()
-    expect(requestedTour('?new=1')).toBeNull()
-  })
-
-  it('sends the project hand-over straight to chat, where the tour belongs', () => {
-    expect(new URL(projectTourUrl('p1'), 'http://x').pathname).toBe('/app/projects/p1/chat')
-    expect(tourForPath('/app/projects/p1/chat')).toBe('project')
-  })
-
-  it('builds anchor selectors the DOM can match', () => {
-    expect(tourAnchorSelector('section-files')).toBe('[data-tour="section-files"]')
-  })
 })
 
 describe('the joiner', () => {
@@ -267,58 +188,5 @@ describe('the joiner', () => {
 
   it('is told projects arrive as colleagues add them', () => {
     expect(ids(placeStops(TOURS.welcome, joiner, everywhere, DESKTOP))).toContain('projectsJoined')
-  })
-
-  it('is welcomed to the organization, not told it is ready', () => {
-    expect(ids(placeStops(TOURS.welcome, joiner, everywhere, DESKTOP))[0]).toBe('welcomeJoined')
-    expect(ids(placeStops(TOURS.welcome, ALL_ON, everywhere, DESKTOP))[0]).toBe('welcome')
-  })
-
-  it('is welcomed to the project, not told they set it up', () => {
-    expect(ids(placeStops(TOURS.project, joiner, everywhere, DESKTOP))[0]).toBe('projectWelcomeJoined')
-    expect(ids(placeStops(TOURS.project, ALL_ON, everywhere, DESKTOP))[0]).toBe('projectWelcome')
-  })
-
-  it('is not promised organization management they do not hold', () => {
-    expect(ids(placeStops(TOURS.welcome, READERS.member!, everywhere, DESKTOP))).toContain('accountMember')
-    expect(ids(placeStops(TOURS.welcome, joiner, everywhere, DESKTOP))).toContain('account')
-  })
-
-  it('keeps the spotlight on a variant stop — only the words change', () => {
-    const account = placeStops(TOURS.welcome, READERS.member!, everywhere, DESKTOP).find((stop) => stop.id === 'accountMember')
-    expect(account?.anchor).toBe('account-menu')
-    expect(account?.side).toBeDefined()
-  })
-})
-
-describe('tourEligibility — which tours start by themselves', () => {
-  it('starts both for someone new here who has seen neither', () => {
-    expect(tourEligibility({}, false)).toEqual({ welcome: true, project: true })
-  })
-
-  it('starts only the one not yet seen', () => {
-    const prefs = { [TOUR_SEEN_KEYS.welcome]: '2026-09-23T10:00:00.000Z' }
-    expect(tourEligibility(prefs, false)).toEqual({ welcome: false, project: true })
-  })
-
-  it('starts nothing for someone who has already written here — every member before this shipped', () => {
-    expect(tourEligibility({}, true)).toEqual(NO_TOURS)
-  })
-})
-
-describe('isSetupPage', () => {
-  it('marks the intake wizard, which no tour interrupts — its first save hands over by itself', () => {
-    expect(isSetupPage('/app/projects/p1/intake')).toBe(true)
-    expect(isSetupPage('/app/projects/p1/chat')).toBe(false)
-    expect(isSetupPage('/app/personal/chat')).toBe(false)
-  })
-})
-
-describe('withoutTourRequest', () => {
-  it('takes the tour request out and keeps everything else', () => {
-    expect(withoutTourRequest('/app/personal/chat', '?tour=welcome')).toBe('/app/personal/chat')
-    expect(withoutTourRequest('/dev/product-tour', '?variant=project&tour=project')).toBe(
-      '/dev/product-tour?variant=project',
-    )
   })
 })

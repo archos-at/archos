@@ -4,7 +4,7 @@ import { join } from "node:path";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { loadConfig } from '../src/config'
-import { installIngestWorker } from "../src/app/ingest-worker";
+import { installFolderCardsWorker } from "../src/app/folder-cards-worker";
 import { installHatchetQueueAuth } from "../src/app/hatchet-queue-auth";
 import { baseStackConfig } from "../src/test-support/stack-config";
 import { isRecord, kedaCrd, kedaCrds, planOf, replaceSpec, ROOT, run, workspace } from "./validate-crs.fixtures";
@@ -50,7 +50,7 @@ beforeAll(async () => {
     imagePullSecrets: [],
   };
   const auth = installHatchetQueueAuth(wiring, pulumi.output("postgresql://fixture"), []);
-  const worker = installIngestWorker(wiring, cfg, { secret, checksum: pulumi.output("fixture-checksum") }, [auth]);
+  const worker = installFolderCardsWorker(wiring, cfg, { secret, checksum: pulumi.output("fixture-checksum") }, [auth]);
   await new Promise((done) => auth.urn.apply(done));
   await new Promise((done) => worker.scaledObject.urn.apply(done));
   expect(resources.map((resource) => resource.inputs.kind).sort()).toEqual(["ScaledObject", "TriggerAuthentication"]);
@@ -59,7 +59,7 @@ beforeAll(async () => {
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
 
 describe("the deploy's CR schema validator", () => {
-  it("accepts both KEDA resources emitted by the ingest module, with no skip override", () => {
+  it("accepts both KEDA resources emitted by the folder-cards worker module, with no skip override", () => {
     const result = run(emittedPlan());
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("2 passed, 0 failed, 0 skipped (of 2 custom resources)");

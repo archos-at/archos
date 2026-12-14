@@ -7,7 +7,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/backend-url', () => ({ getBackendUrl: () => 'http://aiq-api' }))
 
 import { INTERNAL_TOKEN_HEADER, InternalServiceUnavailableError } from '@/lib/internal-auth'
@@ -44,6 +43,7 @@ const WIRE = {
   unreadable: false,
 }
 
+const FILE = { organizationId: 'org_one', fileId: '5f0c1d2e-0000-4000-8000-0000000000f1' }
 const fetchMock = vi.fn()
 
 beforeEach(() => {
@@ -58,14 +58,14 @@ afterEach(() => {
 })
 
 describe('readMail', () => {
-  it('posts the file_ref with the service token and a deadline of at least a minute, and maps the read', async () => {
+  it('names the file by its organization and id, with the service token and a deadline of at least a minute, and maps the read', async () => {
     fetchMock.mockResolvedValue(Response.json(WIRE))
 
-    const read = await readMail('http://seaweed.test/presigned')
+    const read = await readMail(FILE)
 
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('http://aiq-api/v1/mail/read')
-    expect(JSON.parse(init.body)).toEqual({ file_ref: 'http://seaweed.test/presigned' })
+    expect(JSON.parse(init.body)).toEqual({ organization_id: FILE.organizationId, file_id: FILE.fileId })
     expect(init.headers[INTERNAL_TOKEN_HEADER]).toBe('internal-token')
     expect(init.redirect).toBe('manual')
     expect(MAIL_READ_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000)
@@ -80,21 +80,21 @@ describe('readMail', () => {
 
   it('refuses for good on a 422, and throws for a retry on anything else', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 422 }))
-    await expect(readMail('u')).rejects.toBeInstanceOf(MailReadRefusedError)
+    await expect(readMail(FILE)).rejects.toBeInstanceOf(MailReadRefusedError)
 
     fetchMock.mockResolvedValue(new Response('{}', { status: 502 }))
-    await expect(readMail('u')).rejects.not.toBeInstanceOf(MailReadRefusedError)
+    await expect(readMail(FILE)).rejects.not.toBeInstanceOf(MailReadRefusedError)
   })
 
   it('sends nothing without the service token, and the job retries', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', '')
-    await expect(readMail('u')).rejects.toBeInstanceOf(InternalServiceUnavailableError)
+    await expect(readMail(FILE)).rejects.toBeInstanceOf(InternalServiceUnavailableError)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('refuses an answer that is not a read rather than stage it', async () => {
     fetchMock.mockResolvedValue(Response.json({ ...WIRE, own_text: 7 }))
-    await expect(readMail('u')).rejects.toThrow()
+    await expect(readMail(FILE)).rejects.toThrow()
   })
 })
 
@@ -111,7 +111,7 @@ describe('redactRead (B8)', () => {
         calendar: [{ ...WIRE.calendar[0], summary: OTHER, location: OTHER, organizer_name: OTHER }],
       }),
     )
-    const read = redactRead(await readMail('u'), (text) => redactProjectAddresses(text, 'example.org', 'abcdefgh2345'))
+    const read = redactRead(await readMail(FILE), (text) => redactProjectAddresses(text, 'example.org', 'abcdefgh2345'))
 
     expect(JSON.stringify(read)).not.toContain('zzzzzzzzzzzz')
     expect(read.ownText).toContain(OWN)

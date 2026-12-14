@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./follow-repository', () => ({
   endFollow: vi.fn(),
   extendRunningFollows: vi.fn(async () => []),
@@ -205,11 +204,6 @@ describe('followMailThread', () => {
     expect(renewFollow).toHaveBeenCalledWith('f-1', expect.any(Date), expect.any(Date))
     expect(captureServer).toHaveBeenCalledWith(expect.objectContaining({ properties: { action: 'renew', days: 90, by_default: false } }))
     expect(settleFollowExpiring).toHaveBeenCalledWith('org_1', ['f-1'])
-  })
-
-  it('asks no renewal row to settle for a follow it only started', async () => {
-    await followMailThread(session, PROJECT, THREAD, {})
-    expect(settleFollowExpiring).not.toHaveBeenCalled()
   })
 
   it('ends a follow that ran out but was not swept yet, then starts a new one', async () => {

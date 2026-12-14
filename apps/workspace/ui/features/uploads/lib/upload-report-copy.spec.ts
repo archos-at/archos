@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { dossierCopy } from '@/i18n/namespaces/dossier'
 import type { UploadReport } from '@/lib/upload-batches/upload-report'
-import { uploadReportCopy, uploadReportFindingsHref } from './upload-report-copy'
+import { uploadReportCopy } from './upload-report-copy'
 
 const tDe = translatorFor(dossierCopy, 'de')
 const tEn = translatorFor(dossierCopy, 'en')
@@ -66,9 +66,5 @@ describe('uploadReportCopy', () => {
       read: 1,
     }
     expect(uploadReportCopy(tDe, quiet)).toEqual({ read: '1 Dokument gelesen', findings: null, details: [] })
-  })
-
-  it('links to the project’s findings panel', () => {
-    expect(uploadReportFindingsHref(report, 'document-findings')).toBe('/app/projects/proj-hubergasse/files#document-findings')
   })
 })

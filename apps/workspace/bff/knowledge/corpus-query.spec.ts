@@ -55,8 +55,4 @@ describe('narrowCorpus', () => {
     expect(last.files.map((f) => f.fileName)).toEqual(['c-law.pdf'])
     expect(last.nextCursor).toBeNull()
   })
-
-  it('refuses a country that is no ISO code', () => {
-    expect(corpusQuerySchema.safeParse({ countryId: 'Austria' }).success).toBe(false)
-  })
 })

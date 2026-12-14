@@ -90,11 +90,6 @@ describe('buildFindings', () => {
     expect(retrieval?.metrics).toEqual({ turns: 3, tools: 2 })
   })
 
-  it('still raises retrieval_unavailable without a named tool', () => {
-    const findings = buildFindings({ ...base, defectTurns: 1, byKind: [kind('registry_empty', 1)] })
-    expect(findings.find((f) => f.id === 'retrieval_unavailable')?.subject).toBeNull()
-  })
-
   it('flags ungrounded answers above the 1 % share, unattributed', () => {
     const findings = buildFindings({
       ...base,

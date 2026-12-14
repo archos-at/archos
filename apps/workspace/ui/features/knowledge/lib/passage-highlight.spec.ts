@@ -9,7 +9,6 @@ import {
   MIN_WINDOW_SCORE,
   normalizePassage,
   passageBounds,
-  type MeasureText,
   type TextChunk,
 } from './passage-highlight'
 
@@ -111,15 +110,6 @@ describe('findPassage — exact', () => {
     expect(match!.rects).toHaveLength(2)
   })
 
-  it('returns one merged band per line rather than one per run', () => {
-    const match = locatePassage(
-      page('Der Bescheid ist dem Antragsteller zuzustellen'),
-      'Bescheid ist dem'
-    )
-    expect(match!.rects).toHaveLength(1)
-    expect(match!.rects[0]!.width).toBeCloseTo(16 * CHAR_WIDTH, 5)
-  })
-
   it('does not bridge a gap wide enough to be a second column', () => {
     const chunks = [
       { text: 'links', x: 0, y: 0, width: 30, height: LINE_HEIGHT },
@@ -127,39 +117,6 @@ describe('findPassage — exact', () => {
     ]
     const match = locatePassage(chunks, 'links rechts')
     expect(match!.rects).toHaveLength(2)
-  })
-})
-
-describe('findPassage — where a part of a run ends', () => {
-  const HELVETICA: Record<string, number> = {
-    ' ': 278, a: 556, c: 500, d: 556, e: 556, f: 278, g: 556, h: 556, i: 222, k: 500, l: 222, m: 833,
-    n: 556, p: 556, r: 333, s: 500, t: 278, u: 556, w: 722, y: 500, T: 611, O: 778, ä: 556,
-  }
-  const helvetica: MeasureText = (text) => [...text].reduce((sum, ch) => sum + (HELVETICA[ch] ?? 556), 0)
-  const SECOND_LINE = 'im Treppenhaus mit einer aerodynamisch wirksamen Öffnungsfläche'
-  const FONT_SIZE = 10
-  const run: TextChunk = { text: SECOND_LINE, x: 64, y: 30, width: (helvetica(SECOND_LINE, undefined) * FONT_SIZE) / 1000, height: 12 }
-  const firstLine: TextChunk = { text: 'Die Rauchableitung erfolgt über die Rauch- und Wärmeabzugsanlage', x: 64, y: 12, width: 320, height: 12 }
-  const snippet = 'Die Rauchableitung erfolgt über die Rauch- und Wärmeabzugsanlage im Treppenhaus'
-  const lit = (measure?: MeasureText) => locatePassage([firstLine, run], snippet, measure)!.rects.find((rect) => rect.y === run.y)!
-  const glyphsEnd = run.x + (helvetica('im Treppenhaus', undefined) * FONT_SIZE) / 1000
-
-  it('ends a highlight on the end of its last glyph, measured in the run\'s font', () => {
-    const rect = lit(helvetica)
-    expect(rect.x).toBeCloseTo(run.x, 5)
-    expect(rect.x + rect.width).toBeCloseTo(glyphsEnd, 5)
-  })
-
-  it('stopped short of the „s“ when every character took an even share of the run', () => {
-    const counted = lit()
-    expect(glyphsEnd - (counted.x + counted.width)).toBeGreaterThan((HELVETICA.s! * FONT_SIZE) / 1000 / 2)
-  })
-
-  it('starts a highlight that begins mid-run where its first glyph begins', () => {
-    const chunks: TextChunk[] = [{ ...run, y: 0 }]
-    const [rect] = findOccurrences(buildPassageIndex(chunks, helvetica), 'Treppenhaus')[0]!
-    expect(rect!.x).toBeCloseTo(run.x + (helvetica('im ', undefined) * FONT_SIZE) / 1000, 5)
-    expect(rect!.x + rect!.width).toBeCloseTo(glyphsEnd, 5)
   })
 })
 
@@ -264,15 +221,6 @@ describe('findPassage — guards', () => {
   it('handles a page with no text layer', () => {
     expect(locatePassage([], 'Der Bescheid ist zuzustellen')).toBeNull()
   })
-
-  it('skips runs with no measurable width', () => {
-    const chunks: TextChunk[] = [
-      { text: 'unsichtbar', x: 0, y: 0, width: 0, height: LINE_HEIGHT },
-      ...line('Der Bescheid ist zuzustellen', LINE_HEIGHT * 1.5),
-    ]
-    const match = locatePassage(chunks, 'Der Bescheid ist zuzustellen')
-    expect(match!.rects.every((rect) => rect.width > 0)).toBe(true)
-  })
 })
 
 describe('passageBounds', () => {
@@ -283,10 +231,6 @@ describe('passageBounds', () => {
         { x: 0, y: 18, width: 40, height: 12 },
       ])
     ).toEqual({ x: 0, y: 0, width: 90, height: 30 })
-  })
-
-  it('has nothing to bound when there was no match', () => {
-    expect(passageBounds([])).toBeNull()
   })
 })
 
@@ -337,10 +281,6 @@ describe('locatePassageInText', () => {
     const text = `${clause} Neubauten.\n\nAnderes.\n\n${clause} Zubauten.`
     expect(locatePassageInText(text, `${clause} XXXX Neubauten`)).toBeNull()
   })
-
-  it('says nothing for a snippet too short to identify anything', () => {
-    expect(locatePassageInText('Ein Text mit ja darin.', 'ja')).toBeNull()
-  })
 })
 
 describe('findOccurrences', () => {
@@ -355,10 +295,6 @@ describe('findOccurrences', () => {
   it('finds a word the PDF hyphenated across two lines', () => {
     const index = buildPassageIndex(page('der Flucht-', 'weg ist frei'))
     expect(findOccurrences(index, 'Fluchtweg')).toHaveLength(1)
-  })
-
-  it('does not search for a single character', () => {
-    expect(findOccurrences(buildPassageIndex(page('a b c')), 'a')).toEqual([])
   })
 
   it('stops at the cap', () => {

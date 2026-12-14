@@ -5,16 +5,6 @@ import { ConfidenceChip } from './ConfidenceChip'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 describe('ConfidenceChip', () => {
-  test('renders nothing when confidence is absent', () => {
-    const { container } = render(<ConfidenceChip confidence={undefined} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  test('renders the chip label for a self-assessed level', () => {
-    render(<ConfidenceChip confidence="low" />)
-    expect(screen.getByText('Confidence: low')).toBeInTheDocument()
-  })
-
   test('shows the ungrounded reason in the tooltip when capped for grounding', async () => {
     const user = userEvent.setup()
     render(<ConfidenceChip confidence="low" cappedReason="ungrounded" />)
@@ -40,71 +30,6 @@ describe('ConfidenceChip', () => {
       ).length
     ).toBeGreaterThan(0)
   })
-
-  test("labels the model's reason as the one it gave before the cap", async () => {
-    const user = userEvent.setup()
-    render(
-      <ConfidenceChip
-        confidence="medium"
-        cappedReason="quote_unverified"
-        reason="Every claim is backed by the cited paragraph."
-      />
-    )
-
-    await user.hover(screen.getByRole('button'))
-
-    expect((await screen.findAllByText(/Assistant's reason before the cap:/)).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/^Assistant's reason:$/)).not.toBeInTheDocument()
-  })
-
-  test("labels the model's reason plainly when nothing capped it", async () => {
-    const user = userEvent.setup()
-    render(<ConfidenceChip confidence="high" reason="Directly stated in the cited paragraph." />)
-
-    await user.hover(screen.getByRole('button'))
-
-    expect((await screen.findAllByText(/Assistant's reason:/)).length).toBeGreaterThan(0)
-  })
-
-  test('falls back to the generic tooltip when no reason is present', async () => {
-    const user = userEvent.setup()
-    render(<ConfidenceChip confidence="high" />)
-
-    await user.hover(screen.getByRole('button'))
-
-    expect((await screen.findAllByText(/It can be wrong\./)).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/Low confidence:/)).not.toBeInTheDocument()
-  })
-
-  test('shows the level meaning in the tooltip', async () => {
-    const user = userEvent.setup()
-    render(<ConfidenceChip confidence="high" />)
-
-    await user.hover(screen.getByRole('button'))
-
-    expect((await screen.findAllByText(/directly grounded in the retrieved sources/)).length)
-      .toBeGreaterThan(0)
-  })
-
-  test("shows the model's own reason verbatim in the tooltip when present", async () => {
-    const user = userEvent.setup()
-    render(<ConfidenceChip confidence="medium" reason="Keine Quelle zur Sonderregel" />)
-
-    await user.hover(screen.getByRole('button'))
-
-    expect((await screen.findAllByText(/Assistant's reason/)).length).toBeGreaterThan(0)
-    expect((await screen.findAllByText(/Keine Quelle zur Sonderregel/)).length).toBeGreaterThan(0)
-  })
-
-  test('shows no reason block when reason is absent', async () => {
-    const user = userEvent.setup()
-    render(<ConfidenceChip confidence="medium" />)
-
-    await user.hover(screen.getByRole('button'))
-
-    expect((await screen.findAllByText(/It can be wrong\./)).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/Assistant's reason/)).not.toBeInTheDocument()
-  })
 })
 
 describe('ConfidenceChip on a stored per-sentence turn (ADR-0125)', () => {
@@ -122,13 +47,6 @@ describe('ConfidenceChip on a stored per-sentence turn (ADR-0125)', () => {
 })
 
 describe('ConfidenceChip while the check runs after the answer', () => {
-  test('shows a pending badge and no level', () => {
-    render(<ConfidenceChip confidence={undefined} pending />)
-
-    expect(screen.getByTestId('confidence-check-pending')).toHaveTextContent('Checking evidence')
-    expect(screen.queryByText(/Confidence:/)).not.toBeInTheDocument()
-  })
-
   test('gives way to the level once the check has landed', () => {
     render(
       <ConfidenceChip

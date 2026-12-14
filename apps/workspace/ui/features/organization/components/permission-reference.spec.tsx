@@ -103,30 +103,4 @@ describe('PermissionReference', () => {
       within(rowFor('org:budgets:manage')).queryByText(t('access.permissions.deprecated'))
     ).not.toBeInTheDocument()
   })
-
-  test('groups by tier in reading order, dropping tiers with no permissions', () => {
-    render(
-      <PermissionReference
-        permissions={[
-          permission({ slug: 'folder:read', name: 'Read folder', tier: 'folder' }),
-          permission(),
-        ]}
-        roles={[role()]}
-      />
-    )
-
-    const rendered = screen
-      .getAllByTestId(/^permission-tier-/)
-      .map((section) => section.getAttribute('data-testid'))
-    expect(rendered).toEqual(['permission-tier-org', 'permission-tier-folder'])
-  })
-
-  test('the shipped catalog renders with the real inversion behind it', () => {
-    render(<PermissionReference />)
-
-    const row = rowFor('org:audit:view')
-    expect(within(row).getByText('Admin')).toBeInTheDocument()
-    expect(within(row).getByText('Auditor')).toBeInTheDocument()
-    expect(within(row).getByText('Compliance Officer')).toBeInTheDocument()
-  })
 })

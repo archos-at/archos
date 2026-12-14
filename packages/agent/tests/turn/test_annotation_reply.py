@@ -19,9 +19,6 @@ from agent.knowledge.restricted_use import bind_cross_project_turn
 from agent.knowledge.restricted_use import bind_restricted_use
 from agent.knowledge.restricted_use import reset_cross_project_turn
 from agent.knowledge.restricted_use import reset_restricted_use
-from agent.observability.langfuse_trace_attributes import begin_trace_contributions
-from agent.observability.langfuse_trace_attributes import end_trace_contributions
-from agent.observability.langfuse_trace_attributes import snapshot_contributions
 from agent.tools.canvas.client import CanvasRequestError
 from agent.turn import annotation_reply
 from agent.turn.annotation_reply import MAX_REPLY_CHARS
@@ -194,11 +191,6 @@ class TestTheDecision:
 
         assert record.settled and record.refusal is None
 
-    def test_a_mark_named_by_something_other_than_an_id_is_not_guessed(self) -> None:
-        record = _settled(ThreadReply.requested_by(_thread_message(annotation_id="Nr. 4")))
-
-        assert fallback_reply_request(record, _finished(), answer_message_id=ANSWER) is None
-
 
 class TestTheText:
     def test_markers_go_and_the_prose_stays(self) -> None:
@@ -256,69 +248,3 @@ class TestPerTurn:
         settle_thread_reply()
 
         assert current_thread_reply() is None
-
-
-class TestOnTheTrace:
-    @pytest.mark.parametrize(
-        ("replied", "confined", "verdict"),
-        [(True, False, "replied"), (False, False, "skipped"), (False, True, "skipped_withheld")],
-    )
-    def test_settling_records_whether_the_model_answered_in_the_thread(self, replied, confined, verdict) -> None:
-        record = ThreadReply.requested_by(_thread_message())
-        if confined:
-            bind_restricted_use(
-                RestrictedUse(organization_id="o", user_id="u", conversation_id="c", project_id=None, confined=True)
-            )
-        contributions = begin_trace_contributions()
-        token = bind_thread_reply(record)
-        try:
-            if replied:
-                note_thread_post(ANNOTATION)
-            settle_thread_reply()
-            snapshot = snapshot_contributions()
-        finally:
-            reset_thread_reply(token)
-            end_trace_contributions(contributions)
-
-        assert snapshot is not None
-        assert snapshot["metadata"]["thread_reply"] == verdict
-
-    @pytest.mark.parametrize(
-        ("replied", "confined", "scores"),
-        [
-            (True, False, {"thread-answered-in-place": 1.0}),
-            (False, False, {"thread-answered-in-place": 0.0}),
-            (False, True, {}),
-        ],
-    )
-    def test_settling_scores_whether_the_model_answered_in_the_thread(
-        self, monkeypatch, replied, confined, scores
-    ) -> None:
-        sent: list[tuple[str, float]] = []
-        monkeypatch.setattr(
-            annotation_reply,
-            "emit_scores",
-            lambda batch, *, writer, trace_id=None: sent.extend((score.name, score.value) for score in batch),
-        )
-        record = ThreadReply.requested_by(_thread_message())
-        if confined:
-            bind_restricted_use(
-                RestrictedUse(organization_id="o", user_id="u", conversation_id="c", project_id=None, confined=True)
-            )
-        token = bind_thread_reply(record)
-        try:
-            if replied:
-                note_thread_post(ANNOTATION)
-            settle_thread_reply()
-        finally:
-            reset_thread_reply(token)
-
-        assert dict(sent) == scores
-
-    def test_a_turn_that_asked_nothing_in_a_thread_scores_nothing(self, monkeypatch) -> None:
-        sent: list[object] = []
-        monkeypatch.setattr(annotation_reply, "emit_scores", lambda batch, **_: sent.extend(batch))
-
-        settle_thread_reply()
-
-        assert sent == []

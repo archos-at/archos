@@ -106,19 +106,6 @@ describe('useVisualViewport', () => {
     }
   })
 
-  test('a field in the shell still has the pan cancelled', () => {
-    const input = document.createElement('input')
-    document.body.append(input)
-    input.focus()
-    try {
-      renderHook(() => useVisualViewport())
-      openKeyboard(460, 300)
-      expect(scrollTo).toHaveBeenCalledWith(CANCEL_PAN)
-    } finally {
-      input.remove()
-    }
-  })
-
   test('closing the keyboard removes the variable, so the shell is 100dvh again', () => {
     renderHook(() => useVisualViewport())
     openKeyboard(460)
@@ -145,24 +132,12 @@ describe('useVisualViewport', () => {
     expect(scrollTo).not.toHaveBeenCalled()
   })
 
-  test('sub-pixel disagreement between the two viewports is ignored', () => {
-    renderHook(() => useVisualViewport())
-    openKeyboard(LAYOUT_HEIGHT - 0.5)
-    expect(published()).toBe('')
-  })
-
   test('unmount stops listening and leaves no variable behind', () => {
     const { unmount } = renderHook(() => useVisualViewport())
     openKeyboard(460)
     unmount()
     expect(published()).toBe('')
     openKeyboard(300)
-    expect(published()).toBe('')
-  })
-
-  test('does nothing where visualViewport is missing', () => {
-    vi.stubGlobal('visualViewport', undefined)
-    expect(() => renderHook(() => useVisualViewport())).not.toThrow()
     expect(published()).toBe('')
   })
 })

@@ -141,7 +141,7 @@ describe('review first: the receive side imports no filing code', () => {
 
   it('knows the filing code by what it exports, and would catch a path to it', () => {
     expect([...FILING].map((file) => relative(SRC, file))).toEqual(
-      expect.arrayContaining(['bff/documents/shelf-upload.ts', 'bff/documents/document-dispatch.ts']),
+      expect.arrayContaining(['bff/documents/shelf-upload.ts']),
     )
     expect(filingReachedFrom(['bff/jobs-queue/handlers.ts']).join('\n')).toContain('bff/documents/')
   })

@@ -1,8 +1,10 @@
+import { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
+import { displayNone } from '@/test-utils/display-none'
 
 import { useEffortStore } from '../../stores/effort-store'
-import { EffortDial, resetEffortDialDefaultRequest } from './EffortDial'
+import { EffortDial, type EffortDialHandle, resetEffortDialDefaultRequest } from './EffortDial'
 
 function mockOrgSettings(settings: Record<string, unknown>) {
   const fetchMock = vi.fn(
@@ -10,6 +12,38 @@ function mockOrgSettings(settings: Record<string, unknown>) {
   )
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
+}
+
+function placeChip({ shown }: { shown: boolean }) {
+  let chipShown = shown
+  const observed: Array<{ target: Element; notify: () => void }> = []
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(target: Element): void {
+        observed.push({ target, notify: () => this.callback([], this as unknown as ResizeObserver) })
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+  )
+  const computed = globalThis.getComputedStyle.bind(globalThis)
+  vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const style = computed(element, pseudo)
+    if (chipShown || !(element instanceof HTMLElement) || element.dataset.testid !== 'effort-dial-trigger') {
+      return style
+    }
+    return displayNone(style)
+  })
+  return {
+    resize(element: Element, next: { shown: boolean }): void {
+      chipShown = next.shown
+      act(() => {
+        for (const watch of observed) if (watch.target === element) watch.notify()
+      })
+    },
+  }
 }
 
 describe('EffortDial', () => {
@@ -43,21 +77,6 @@ describe('EffortDial', () => {
     expect(useEffortStore.getState().levelForSend('c2')).toBe('medium')
   })
 
-  it('marks every stop and moves the thumb to the chosen one', async () => {
-    mockOrgSettings({})
-    render(<EffortDial conversationId="c1" />)
-
-    fireEvent.click(screen.getByTestId('effort-dial-trigger'))
-    const slider = await screen.findByTestId('effort-dial-slider')
-    expect(screen.getAllByTestId('effort-dial-stop')).toHaveLength(5)
-
-    fireEvent.change(slider, { target: { value: '0' } })
-    expect(screen.getByTestId('effort-dial-thumb')).toHaveAttribute('data-share', '0')
-
-    fireEvent.change(slider, { target: { value: '3' } })
-    expect(screen.getByTestId('effort-dial-thumb')).toHaveAttribute('data-share', '0.75')
-  })
-
   it('carries the fill with the thumb', async () => {
     mockOrgSettings({})
     render(<EffortDial conversationId="c1" />)
@@ -89,23 +108,6 @@ describe('EffortDial', () => {
     expect(screen.getByTestId('effort-dial-trigger')).not.toHaveClass('text-warning')
   })
 
-  it('does not open its help tooltip when a click opens the dial', async () => {
-    const matches = Element.prototype.matches
-    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
-      this: Element,
-      selector: string
-    ) {
-      return selector === ':focus-visible' ? false : matches.call(this, selector)
-    })
-    mockOrgSettings({})
-    render(<EffortDial conversationId="c1" />)
-
-    fireEvent.click(screen.getByTestId('effort-dial-trigger'))
-    await screen.findByTestId('effort-dial')
-
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-  })
-
   it('keeps the product default when the settings cannot be read', async () => {
     vi.stubGlobal(
       'fetch',
@@ -115,39 +117,6 @@ describe('EffortDial', () => {
 
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(screen.getByTestId('effort-dial-trigger')).toHaveTextContent('Medium')
-  })
-
-  it('keeps the chip one width: every level is laid out, only the current one shows', async () => {
-    mockOrgSettings({ chatReasoningEffort: 'low' })
-    render(<EffortDial conversationId="c1" />)
-
-    await waitFor(() =>
-      expect(screen.getByTestId('effort-dial-trigger')).toHaveAccessibleName(expect.stringContaining('Low'))
-    )
-    const labels = Array.from(screen.getByTestId('effort-dial-label').children)
-    expect(labels).toHaveLength(5)
-    const shown = labels.filter((label) => label.getAttribute('aria-hidden') !== 'true')
-    expect(shown.map((label) => label.textContent)).toEqual(['Low'])
-  })
-
-  it('stays mounted when hidden: invisible, out of the tab order, silent', () => {
-    mockOrgSettings({})
-    render(<EffortDial conversationId="c1" hidden />)
-
-    const trigger = screen.getByTestId('effort-dial-trigger')
-    expect(trigger).toHaveClass('invisible')
-    expect(trigger).toHaveAttribute('aria-hidden', 'true')
-    expect(trigger).toHaveAttribute('tabindex', '-1')
-  })
-
-  it('closes its popover when it hides', async () => {
-    mockOrgSettings({})
-    const { rerender } = render(<EffortDial conversationId="c1" />)
-    fireEvent.click(screen.getByTestId('effort-dial-trigger'))
-    expect(await screen.findByTestId('effort-dial')).toBeInTheDocument()
-
-    rerender(<EffortDial conversationId="c1" hidden />)
-    await waitFor(() => expect(screen.queryByTestId('effort-dial')).not.toBeInTheDocument())
   })
 
   it('hands the focus to the field it is given when it hides while focused', async () => {
@@ -195,5 +164,61 @@ describe('EffortDial', () => {
 
     rerender(<EffortDial conversationId="c1" hidden />)
     expect(trigger).not.toHaveFocus()
+  })
+
+  it('opens with the focus on the slider, not on its help, so one Escape closes it', async () => {
+    mockOrgSettings({})
+    render(<EffortDial conversationId="c1" />)
+
+    fireEvent.click(screen.getByTestId('effort-dial-trigger'))
+    const slider = await screen.findByTestId('effort-dial-slider')
+    await waitFor(() => expect(slider).toHaveFocus())
+
+    fireEvent.keyDown(slider, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('effort-dial')).not.toBeInTheDocument())
+  })
+
+  it('closes the slider when its chip leaves the row, as on turning a tablet, so it never hangs from a box that is gone', async () => {
+    mockOrgSettings({})
+    const chip = placeChip({ shown: true })
+    render(<EffortDial conversationId="c1" />)
+    const trigger = screen.getByTestId('effort-dial-trigger')
+    fireEvent.click(trigger)
+    await screen.findByTestId('effort-dial-slider')
+
+    chip.resize(trigger, { shown: false })
+    await waitFor(() => expect(screen.queryByTestId('effort-dial')).not.toBeInTheDocument())
+  })
+
+  it('closes the slider opened from the paperclip when its chip comes back into the row, as on plugging in a mouse', async () => {
+    mockOrgSettings({})
+    const chip = placeChip({ shown: false })
+    const dial = createRef<EffortDialHandle>()
+    render(
+      <>
+        <button type="button">Paperclip</button>
+        <EffortDial ref={dial} conversationId="c1" />
+      </>
+    )
+    act(() => dial.current!.openFrom(screen.getByRole('button', { name: 'Paperclip' })))
+    await screen.findByTestId('effort-dial-slider')
+
+    chip.resize(screen.getByTestId('effort-dial-trigger'), { shown: true })
+    await waitFor(() => expect(screen.queryByTestId('effort-dial')).not.toBeInTheDocument())
+  })
+
+  it('notices its chip leave the row when only the row around it resized, as when a hidden row comes back narrower', () => {
+    mockOrgSettings({})
+    const chip = placeChip({ shown: true })
+    const onMenuEntry = vi.fn()
+    render(
+      <div data-testid="row">
+        <EffortDial conversationId="c1" onMenuEntry={onMenuEntry} />
+      </div>
+    )
+    expect(onMenuEntry).toHaveBeenLastCalledWith(null)
+
+    chip.resize(screen.getByTestId('row'), { shown: false })
+    expect(onMenuEntry).toHaveBeenLastCalledWith('Effort: Medium')
   })
 })

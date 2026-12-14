@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { XhrNetworkError, XhrUploadError } from '@/lib/http/xhr-upload'
-import { UploadFailureSentence, uploadFailureSentence, type UploadFailureCopy } from './upload-failure'
+import { uploadFailureSentence, type UploadFailureCopy } from './upload-failure'
 
 const t = translatorFor(filesCopy, 'de')
 
@@ -24,6 +24,7 @@ const copy: UploadFailureCopy = {
   heldReplace: (name) => t('errors.quarantinedReplace', { name }),
   tooLarge: (name, limit) =>
     limit === null ? t('errors.uploadTooLarge', { name }) : t('errors.uploadTooLargeLimit', { name, limit: '100 MB' }),
+  empty: (name) => t('errors.validation.fileEmpty', { name }),
   invalidType: (name, accepted) => t('errors.validation.invalidType', { name, accepted: accepted.join(', ') }),
 }
 
@@ -37,6 +38,7 @@ describe('uploadFailureSentence', () => {
     ['a size refusal', answer(413, { error: 'File exceeds the maximum upload size of 100 MB', code: 'FILE_TOO_LARGE', details: { maxSizeBytes: 1e8 } })],
     ['a body cut off in transit', answer(413, { error: 'Request body exceeds the maximum accepted size', code: 'PAYLOAD_TOO_LARGE' })],
     ['a full store', answer(507, { error: 'Storage quota exceeded', code: 'STORAGE_QUOTA_EXCEEDED' })],
+    ['an empty file', answer(422, { error: '"Einreichplan.pdf" is empty (0 bytes), so it was not uploaded. Upload it again.', code: 'FILE_EMPTY', details: { filename: 'Einreichplan.pdf' } })],
     ['a type refusal', answer(400, { error: 'File type "exe" is not permitted', details: { extension: 'exe', accepted: ['pdf'] } })],
     ['a refusal with no reason', answer(500, { error: 'Internal server error' })],
     ['a gateway page', new XhrUploadError('Upload failed: 502', 502, '<html>Bad Gateway</html>')],
@@ -56,8 +58,10 @@ describe('uploadFailureSentence', () => {
     )
   })
 
-  it('passes a sentence a row already said on to the batch’s line', () => {
-    const said = new UploadFailureSentence(copy.storageFull, { cause: answer(507, {}) })
-    expect(uploadFailureSentence(said, copy)).toBe(copy.storageFull)
+  it('names an empty file and asks for it again', () => {
+    const error = answer(422, { code: 'FILE_EMPTY', details: { filename: 'Einreichplan.pdf' } })
+    expect(uploadFailureSentence(error, copy, 'Einreichplan.pdf')).toBe(
+      '„Einreichplan.pdf“ ist leer (0 Byte). Bitte laden Sie die Datei erneut hoch.'
+    )
   })
 })

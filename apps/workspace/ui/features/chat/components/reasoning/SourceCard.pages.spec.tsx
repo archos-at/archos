@@ -119,14 +119,6 @@ describe('SourceCard — a ledger round speaks for its own slot', () => {
     expect(screen.getByText('(already retrieved)')).toBeInTheDocument()
     expect(screen.getByText('p. 1, p. 4')).toBeInTheDocument()
   })
-
-  test('a ledger doc with no card is a name and a locus, and nothing that claims more', () => {
-    render(<BareSourceCard name="Reparatur.pdf" loci={[{ detail: 'p. 1', repeat: false }]} />)
-
-    expect(screen.getByText('Reparatur.pdf')).toBeInTheDocument()
-    expect(screen.getByText('p. 1')).toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-  })
 })
 
 describe('SourceCard — markers', () => {

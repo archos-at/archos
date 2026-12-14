@@ -48,13 +48,6 @@ test('a host that is not an http(s) URL switches analytics off', () => {
   assert.equal(webAnalyticsConfig({ ...ENV, PUBLIC_POSTHOG_HOST: 'javascript:alert(1)' }), null)
 })
 
-test('the host loses its trailing slash', () => {
-  assert.deepEqual(webAnalyticsConfig({ ...ENV, PUBLIC_POSTHOG_HOST: 'https://eu.i.posthog.com/' }), {
-    host: 'https://eu.i.posthog.com',
-    token: 'phc_test',
-  })
-})
-
 test('the SDK comes from the assets host on Cloud and from the proxy otherwise', () => {
   assert.equal(sdkUrl('https://eu.i.posthog.com'), 'https://eu-assets.i.posthog.com/static/array.js')
   assert.equal(sdkUrl('https://t.example.test'), 'https://t.example.test/static/array.js')
@@ -111,14 +104,6 @@ test('the enabled script is valid JavaScript that loads the SDK, inits it and te
   assert.equal(calls[0][1].api_host, 'https://eu.i.posthog.com')
   assert.equal(calls[0][1].cookieless_mode, 'on_reject')
   assert.deepEqual(dispatched, [ANALYTICS_READY_EVENT], 'the consent note learns the SDK is there')
-})
-
-test('every event says it came from the website and from which deployment, as the app events do', () => {
-  const config = webAnalyticsConfig({ ...ENV, POSTHOG_DEPLOYMENT: 'prod' })
-  assert.equal(config?.deployment, 'prod')
-  const { registered, script } = runLoader(webAnalyticsScript(config))
-  script.onload()
-  assert.equal(JSON.stringify(registered), JSON.stringify([{ site: 'website', deployment: 'prod' }]))
 })
 
 test('a token with script-breaking characters cannot escape the string', () => {

@@ -18,7 +18,7 @@ import {
   singleFamilyHouse,
   type Inputs,
 } from '@/lib/project-intake/building-class.fixtures'
-import { BUILDING_CLASS_INPUTS, deriveBuildingClass } from '@/lib/project-intake/derivations.oracle'
+import { deriveBuildingClass } from '@/lib/project-intake/derivations.oracle'
 import { deriveBuildingClass as classify } from '@/lib/project-intake/derivations'
 import { buildingClassificationOf, setupScopeOf } from '@/lib/project-intake/setup-scope'
 import { rulesetValuesSchema } from '@/lib/base-knowledge/wire/ruleset'
@@ -129,9 +129,5 @@ describe('the OIB 2023 building class ruleset', () => {
       applicable: true,
       missing: ['uses'],
     })
-  })
-
-  it('lists the missing inputs in the derivation’s order', () => {
-    expect(buildingClassFromRuleset({}).missing).toEqual([...BUILDING_CLASS_INPUTS])
   })
 })

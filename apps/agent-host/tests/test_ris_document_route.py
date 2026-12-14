@@ -59,7 +59,7 @@ async def test_returns_the_document_text(client):
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     assert response.status_code == 200
@@ -78,7 +78,7 @@ async def test_accepts_a_bare_document_number(client):
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": "NOR40217157"},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     assert response.status_code == 200
@@ -96,7 +96,7 @@ async def test_says_truncated_rather_than_ending_mid_sentence(client):
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     body = response.json()
@@ -117,7 +117,7 @@ async def test_an_over_long_document_is_windowed_around_the_cited_passage(client
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL, "passage": passage},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     body = response.json()
@@ -138,7 +138,7 @@ async def test_a_passage_that_cannot_be_located_falls_back_to_the_head(client):
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL, "passage": "worte die nirgendwo im dokument stehen"},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     body = response.json()
@@ -156,7 +156,7 @@ async def test_a_document_that_fits_is_never_clipped_or_moved(client):
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL, "passage": "Lagerung gefaehrlicher Stoffe"},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     body = response.json()
@@ -170,7 +170,7 @@ async def test_a_non_ris_url_is_the_callers_error_not_an_outage(client):
         response = await http.get(
             "/v1/ris/document",
             params={"reference": "https://example.org/gesetz"},
-            headers={"x-grid-internal-token": TOKEN},
+            headers={"x-internal-token": TOKEN},
         )
 
     assert response.status_code == 400
@@ -186,7 +186,7 @@ async def test_an_unreachable_ris_is_a_bad_gateway(client):
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     assert response.status_code == 502
@@ -204,7 +204,7 @@ async def test_reads_through_the_shared_cache_rather_than_refetching(client, mon
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     assert response.json()["text"] == "§ 108. Gecacht"
@@ -224,7 +224,7 @@ async def test_an_ambiguous_passage_gets_the_head_rather_than_a_guess(client):
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL, "passage": clause},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     body = response.json()

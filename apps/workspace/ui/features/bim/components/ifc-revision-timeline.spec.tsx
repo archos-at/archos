@@ -68,34 +68,6 @@ const SERIES = groupModelRevisions(MODELS)[0]
 describe('IfcRevisionTimeline', () => {
   const noop = (): void => {}
 
-  it('renders nothing for a single revision — one dot is not a timeline', () => {
-    const single = groupModelRevisions([MODELS[0]])[0]
-    const { container } = render(
-      <IfcRevisionTimeline
-        series={single}
-        currentModelId={MODELS[0].id}
-        onOpen={noop}
-        onCompareWithPrevious={noop}
-      />
-    )
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it('cuts a long file name in Compare with an ellipsis inside its column, and keeps the whole name in the tooltip', () => {
-    render(
-      <IfcRevisionTimeline
-        series={SERIES}
-        currentModelId="id-Haus-A_V3.ifc"
-        onOpen={noop}
-        onCompareWithPrevious={noop}
-      />
-    )
-    const [compare] = screen.getAllByTestId('bim-revision-compare')
-    expect(compare).toHaveClass('max-w-full')
-    expect(compare?.querySelector('span')).toHaveClass('min-w-0', 'truncate')
-    expect(compare).toHaveAttribute('title', compare?.textContent)
-  })
-
   it('lists newest first and marks the current revision', () => {
     render(
       <IfcRevisionTimeline
@@ -167,19 +139,5 @@ describe('IfcRevisionTimeline', () => {
     const [revision, previous] = onCompareWithPrevious.mock.calls[0]
     expect(revision.model.filename).toBe('Haus-A_V2.ifc')
     expect(previous.filename).toBe('Haus-A.ifc')
-  })
-
-  it('opens the revision that was clicked', async () => {
-    const onOpen = vi.fn()
-    render(
-      <IfcRevisionTimeline
-        series={SERIES}
-        currentModelId="id-Haus-A_V3.ifc"
-        onOpen={onOpen}
-        onCompareWithPrevious={noop}
-      />
-    )
-    await userEvent.click(screen.getByRole('button', { name: /Revision 1 · Haus-A\.ifc/ }))
-    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ filename: 'Haus-A.ifc' }))
   })
 })

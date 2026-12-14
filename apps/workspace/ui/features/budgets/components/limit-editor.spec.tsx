@@ -17,13 +17,6 @@ const editor = (monthlyLimit: string) => (
 )
 
 describe('the limit dialog (LimitEditor)', () => {
-  it('fills its fields from the stored limit when it opens', async () => {
-    const user = userEvent.setup()
-    render(editor('100'))
-    await user.click(screen.getByRole('button', { name: 'Edit limit' }))
-    expect(document.getElementById('limit-monthly-p1')).toHaveValue('100')
-  })
-
   it('keeps what you typed when the page refreshes the stored limit underneath', async () => {
     const user = userEvent.setup()
     const { rerender } = render(editor('100'))

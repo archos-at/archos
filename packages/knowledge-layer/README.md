@@ -17,7 +17,7 @@ The import root is `knowledge_layer` (the directory is `src/`), one folder per j
 
 | Package | What it does |
 |---|---|
-| `ingest/` | A file read, screened, triaged, chunked, enriched and written: extraction, page reads, transcription, visual analysis, the parsed, page-text and image stores |
+| `catalog/` | The knowledge catalogue: collections, file listings, deletes, the TTL cleanup of session collections |
 | `search/` | `knowledge_search`: the retriever, fusion, rerank, HyDE, the requery judge, the result block |
 | `read_passage/` | `read_passage`: opening a named passage |
 | `browse/` | `list_files` and the exact search |
@@ -31,8 +31,8 @@ the embedding client and the environment knobs both sides use, `view_image`,
 
 ## The backend
 
-There is one: `llamaindex` (LlamaIndex for loading and chunking, Qdrant as the
-one vector store, embeddings and the VLM through OpenRouter). It is the production backend, and it has been since the
+There is one: `llamaindex` (Qdrant as the one vector store, query embeddings
+and the VLM through OpenRouter; the file service `apps/files` reads the files). It is the production backend, and it has been since the
 first commit: every deployment has run on it.
 
 This package once also carried a second backend, a client for NVIDIA's hosted

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { BAR_CAP, PLOT_HEIGHT, PLOT_WIDTH, chartModel, decimalsIn, formatValue, minorLabels, valueScale } from './chart-model';
+import { BAR_CAP, PLOT_HEIGHT, chartModel, decimalsIn, formatValue, valueScale } from './chart-model';
 import type { ChartBlock } from './contracts';
 
 const bar = (over: Partial<ChartBlock> = {}): ChartBlock => ({
@@ -64,19 +64,6 @@ describe('numbers', () => {
   });
 });
 
-describe('minorLabels', () => {
-  test('keeps every label while they fit', () => {
-    expect(minorLabels(8)).toEqual(Array(8).fill(false));
-  });
-
-  test('keeps the last label and every k-th before it', () => {
-    const minor = minorLabels(12);
-    expect(minor.at(-1)).toBe(false);
-    expect(minor.filter((m) => !m)).toHaveLength(6);
-    expect(minor[0]).toBe(true);
-  });
-});
-
 describe('chartModel', () => {
   test('a single series: bars no thicker than the cap, a value at each end, no legend', () => {
     const model = chartModel(bar(), 'de');
@@ -86,21 +73,6 @@ describe('chartModel', () => {
     expect(model.values.map((v) => v.text)).toEqual(['14', '9', '6']);
     expect(model.legend).toEqual([]);
     expect(model.ticks.at(-1)?.label).toBe('15');
-  });
-
-  test('the unit rides on the top tick unless the axis has a label', () => {
-    expect(chartModel(bar({ unit: 'h' }), 'de').ticks.at(-1)?.label).toBe('15 h');
-    expect(chartModel(bar({ unit: 'h', axisLabel: 'Stunden' }), 'de').ticks.at(-1)?.label).toBe('15');
-  });
-
-  test('grouped bars sit side by side in their band, without value labels', () => {
-    const model = chartModel(bar({ series: [{ name: 'A', values: [4, 6, 3] }, { name: 'B', values: [3, 5, 4] }] }), 'en');
-    expect(model.bars).toHaveLength(6);
-    const [a, b] = model.bars;
-    expect(b.x).toBeCloseTo(a.x + a.w, 1);
-    expect(a.x + a.w + b.w).toBeLessThanOrEqual(PLOT_WIDTH / 3);
-    expect(model.values).toEqual([]);
-    expect(model.legend.map((l) => l.slot)).toEqual([1, 2]);
   });
 
   test('stacked bars rest on each other and carry their total', () => {
@@ -133,14 +105,6 @@ describe('chartModel', () => {
     expect(model.values[0]).toMatchObject({ text: '3', align: 'after' });
     expect(model.endChars).toBe(1);
     expect(model.dots).toHaveLength(3);
-  });
-
-  test('end labels that would collide keep the first series’ only', () => {
-    const model = chartModel(
-      { ...bar(), form: 'line', series: [{ name: 'A', values: [10, 12, 14] }, { name: 'B', values: [9, 11, 13.8] }] },
-      'en',
-    );
-    expect(model.values.map((v) => v.text)).toEqual(['14.0']);
   });
 
   test('the table holds every value, a missing one as a dash', () => {

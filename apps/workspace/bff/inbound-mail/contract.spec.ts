@@ -18,7 +18,6 @@ import {
   PART_RISK_FLAGS,
   REJECT_TEXT_TEMPLATE,
   REJECT_TEXT_WITHOUT_SITE,
-  rejectText,
   SITE_PLACEHOLDER,
   SENDER_FLAGS,
   SENDER_REASONS,
@@ -28,7 +27,7 @@ import {
   VERDICT_REJECT,
   type DeliveryOutcome,
 } from './contract'
-import { PUBLIC_SITE_ORIGIN_MAX_LENGTH, PUBLIC_SITE_PATHS } from '@/shared/public-site'
+import { PUBLIC_SITE_ORIGIN_MAX_LENGTH } from '@/shared/public-site'
 
 interface VerdictContract {
   path: string
@@ -103,28 +102,6 @@ describe('the verdict contract with the Email Worker (contracts/inbound-mail-con
 
   it.each(contract.envelopeEncoding.cases)('decodes the envelope header $header back to "$address"', ({ address, header }) => {
     expect(decodeEnvelopeAddress(header)).toBe(address)
-  })
-
-  it('throws on a malformed escape, which the route answers without the verdict', () => {
-    expect(() => decodeEnvelopeAddress('zo%C3@example.org')).toThrow(URIError)
-  })
-})
-
-describe('rejectText', () => {
-  const contract = loadContract()
-
-  it.each(contract.rejectText.cases)('renders the website origin $site as the Worker does ($note)', ({ site, text }) => {
-    expect(rejectText(site)).toBe(text)
-  })
-
-  it('links the German help and privacy pages of contracts/public-site.json', () => {
-    expect(REJECT_TEXT_TEMPLATE).toContain(`Help: ${SITE_PLACEHOLDER}${PUBLIC_SITE_PATHS.projectMail.de}`)
-    expect(REJECT_TEXT_TEMPLATE).toContain(`Privacy: ${SITE_PLACEHOLDER}${PUBLIC_SITE_PATHS.privacy.de}`)
-  })
-
-  it.each([REJECT_TEXT_TEMPLATE, REJECT_TEXT_WITHOUT_SITE])('is ASCII and names no reason, so a bounce teaches a guesser nothing: %s', (text) => {
-    expect(text).toMatch(/^[\x20-\x7e]+$/)
-    expect(text).not.toMatch(/token|flag|disabled|deleted|switched/i)
   })
 })
 

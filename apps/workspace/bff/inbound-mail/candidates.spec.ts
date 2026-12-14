@@ -3,7 +3,6 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./repository', () => ({}))
 vi.mock('@/lib/authz/folder-access', () => ({ getHiddenFolderIds: vi.fn() }))
 
@@ -123,13 +122,5 @@ describe('where a filed part went, for the viewer', () => {
   it('names a filed mail text by its Verlauf, without the file ending', () => {
     const verlauf = { ...filed(null), name: 'Das ist ein Test.md' }
     expect(filedAsFor({ kind: 'message', documentId: DOCUMENT_ID, documentVersionId: null }, new Map([[DOCUMENT_ID, verlauf]]), new Map(), new Set())?.name).toBe('Das ist ein Test')
-  })
-
-  it('keeps the place and drops the number when that Fassung is gone', () => {
-    expect(filedAsFor({ kind: 'attachment', documentId: DOCUMENT_ID, documentVersionId: VERSION }, new Map([[DOCUMENT_ID, filed(null)]]), new Map(), new Set())).toEqual({
-      name: 'S-101_C.pdf',
-      folderPath: null,
-      version: null,
-    })
   })
 })

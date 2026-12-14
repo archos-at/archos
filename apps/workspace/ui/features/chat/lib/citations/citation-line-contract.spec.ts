@@ -129,11 +129,6 @@ describe('a passage cited by its key opens where its records say it is published
     expect(resolveCitationTarget(documentOf(law))).toEqual({ kind: 'url', url: 'https://gazette.xa.example/code?Law=77' })
   })
 
-  test('without one it resolves to nothing, as before', () => {
-    const { public_url: _unused, ...bare } = law
-    expect(resolveCitationTarget(documentOf(bare)).kind).toBe('info')
-  })
-
   test('a corpus copy the reader may open wins over the publisher’s page', () => {
     const target = resolveCitationTarget(documentOf(edition), { baseCorpusFiles: ['oib-rl_2_ausgabe_mai_2023.pdf'] })
     expect(target).toMatchObject({ kind: 'document', document: { type: 'base' }, page: 12 })

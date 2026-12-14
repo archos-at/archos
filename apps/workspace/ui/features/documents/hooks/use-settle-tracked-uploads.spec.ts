@@ -48,15 +48,6 @@ describe('useSettleTrackedUploads', () => {
     expect(settled.errorMessage).toBe('Kaputt')
   })
 
-  it('leaves a row with an ingest job to the orchestrator', () => {
-    const row = upload({ jobId: 'job-1' })
-    useDocumentsStore.setState({ trackedFiles: [row] })
-
-    renderHook(() => useSettleTrackedUploads([{ id: 'doc-1', status: 'completed' }], [row]))
-
-    expect(trackedStatus('local-1')).toBe('ingesting')
-  })
-
   describe('a row the listing does not carry', () => {
     afterEach(() => {
       vi.useRealTimers()

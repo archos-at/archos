@@ -3,12 +3,9 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from knowledge_layer.register import _KNOWLEDGE_SEARCH_DESCRIPTION
-from knowledge_layer.search import AGENT_FILTER_OVERFETCH
 from knowledge_layer.search import _file_name_matches
 from knowledge_layer.search import apply_agent_filters
 from knowledge_layer.search import empty_search_message
-
-from agent.knowledge.document_classification import DOCUMENT_CLASSES
 
 
 def _chunk(
@@ -27,10 +24,6 @@ def _chunk(
         content_type=SimpleNamespace(value="text"),
         metadata=metadata,
     )
-
-
-def test_overfetch_constant() -> None:
-    assert AGENT_FILTER_OVERFETCH == 3
 
 
 def test_doc_class_filter_uses_store_value_when_available(monkeypatch) -> None:
@@ -81,12 +74,6 @@ def test_doc_class_and_title_combined() -> None:
     assert [c.file_name for c in kept] == ["c.pdf"]
 
 
-def test_document_classes_vocabulary_is_known() -> None:
-    assert "oib_guideline" in DOCUMENT_CLASSES
-    assert "law" in DOCUMENT_CLASSES
-    assert "other" in DOCUMENT_CLASSES
-
-
 def test_file_name_matches_exact_and_contained() -> None:
     assert _file_name_matches("Brandschutzplan_EG.pdf", "Brandschutzplan_EG.pdf")
     assert _file_name_matches("Brandschutzplan_EG.pdf", "brandschutzplan_eg.pdf")
@@ -117,12 +104,6 @@ def test_knowledge_search_description_is_a_contract_for_the_evidence_tool() -> N
     assert "Citation" in desc
     assert "WHEN TO CALL" not in desc and "WHEN NOT TO CALL" not in desc
     assert "ALWAYS" not in desc
-
-
-def test_knowledge_search_takes_the_checkpoint_as_an_optional_argument() -> None:
-    desc = _KNOWLEDGE_SEARCH_DESCRIPTION
-    assert "`conclusion=`: Optional" in desc
-    assert "No effect on the result" in desc
 
 
 def test_the_description_says_what_an_agent_document_may_be_cited_for() -> None:

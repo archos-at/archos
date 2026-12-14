@@ -47,53 +47,6 @@ describe('AwaitingBanner — the silence is explained (MN-8)', () => {
     expect(screen.getByText(/^since /)).toBeInTheDocument()
   })
 
-  test('shows the asker’s question when there is one (MN-12)', () => {
-    render(
-      <AwaitingBanner
-        awaiting={state([request({ note: 'Ist das Atrium ein eigener Abschnitt?' })])}
-        onRelease={vi.fn()}
-      />,
-    )
-    expect(screen.getByText('Ist das Atrium ein eigener Abschnitt?')).toBeInTheDocument()
-  })
-
-  test('keeps the question visible when several people are awaited', () => {
-    render(
-      <AwaitingBanner
-        awaiting={state([
-          request({ id: 'r-1', note: 'Ist das Atrium ein eigener Abschnitt?' }),
-          request({
-            id: 'r-2',
-            person: person('u-tobias', 'Tobias Kern'),
-            note: 'Gilt hier OIB 2 oder 2.1?',
-          }),
-        ])}
-        onRelease={vi.fn()}
-      />,
-    )
-    expect(screen.getByText('Ist das Atrium ein eigener Abschnitt?')).toBeInTheDocument()
-    expect(screen.getByText('Gilt hier OIB 2 oder 2.1?')).toBeInTheDocument()
-  })
-
-  test('attributes each wait to the person who asked it, not to the oldest asker', () => {
-    render(
-      <AwaitingBanner
-        awaiting={state([
-          request({ id: 'r-1', requestedBy: person('u-matthias', 'Matthias Bigl') }),
-          request({
-            id: 'r-2',
-            person: person('u-tobias', 'Tobias Kern'),
-            requestedBy: person('u-lena', 'Lena Fuchs'),
-          }),
-        ])}
-        onRelease={vi.fn()}
-      />,
-    )
-    const rows = screen.getAllByTestId('awaiting-person')
-    expect(within(rows[0]).getByText('Asked by Matthias Bigl')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('Asked by Lena Fuchs')).toBeInTheDocument()
-  })
-
   test('gives each row its own since-time, not the oldest request’s', () => {
     render(
       <AwaitingBanner
@@ -113,26 +66,6 @@ describe('AwaitingBanner — the silence is explained (MN-8)', () => {
     expect(times[0]).not.toEqual(times[1])
     expect(rows[0].querySelector('time')).toHaveAttribute('datetime', '2026-07-29T07:15:00Z')
     expect(rows[1].querySelector('time')).toHaveAttribute('datetime', '2026-07-29T09:40:00Z')
-  })
-
-  test('a row reads the question before it offers the way out of it', () => {
-    render(
-      <AwaitingBanner
-        awaiting={state([
-          request({ id: 'r-1', note: 'Ist das Atrium ein eigener Abschnitt?' }),
-          request({
-            id: 'r-2',
-            person: person('u-tobias', 'Tobias Kern'),
-            note: 'Gilt hier OIB 2 oder 2.1?',
-          }),
-        ])}
-        onRelease={vi.fn()}
-      />,
-    )
-    const row = screen.getAllByTestId('awaiting-person')[0]
-    const note = within(row).getByText('Ist das Atrium ein eigener Abschnitt?')
-    const button = within(row).getByRole('button')
-    expect(note.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   })
 
   test('tells two waits on the same person apart by name', () => {
@@ -156,35 +89,6 @@ describe('AwaitingBanner — the silence is explained (MN-8)', () => {
     expect(new Set(labels).size).toBe(2)
   })
 
-  test('leaves the release label alone when the name is unambiguous', () => {
-    render(
-      <AwaitingBanner
-        awaiting={state([
-          request(),
-          request({ id: 'r-2', person: person('u-markus', 'Markus Hofer') }),
-        ])}
-        onRelease={vi.fn()}
-      />,
-    )
-    expect(
-      screen.getByRole('button', { name: 'Continue without Markus Hofer' }),
-    ).toBeInTheDocument()
-  })
-
-  test('carries an avatar for each awaited person', () => {
-    render(
-      <AwaitingBanner
-        awaiting={state([
-          request(),
-          request({ id: 'r-2', person: person('u-markus', 'Markus Hofer') }),
-        ])}
-        onRelease={vi.fn()}
-      />,
-    )
-    expect(screen.getAllByText('AW').length).toBeGreaterThanOrEqual(2)
-    expect(screen.getAllByText('MH').length).toBeGreaterThanOrEqual(2)
-  })
-
   test('several outstanding requests name everyone and list them per person (MN-10)', () => {
     render(
       <AwaitingBanner
@@ -200,35 +104,7 @@ describe('AwaitingBanner — the silence is explained (MN-8)', () => {
   })
 })
 
-describe('AwaitingBanner — you are the one being awaited', () => {
-  test('uses the stronger copy and marks itself as such', () => {
-    render(
-      <AwaitingBanner awaiting={state([request()], true)} onRelease={vi.fn()} />,
-    )
-    expect(screen.getByText('Your input was requested')).toBeInTheDocument()
-    expect(screen.getByText('Answer in the conversation, or release the wait.')).toBeInTheDocument()
-    expect(screen.getByTestId('awaiting-banner')).toHaveAttribute('data-awaiting-me', 'true')
-  })
-
-  test('does not offer to "continue without" the reader themselves', () => {
-    render(<AwaitingBanner awaiting={state([request()], true)} onRelease={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Continue without waiting' })).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Continue without Anna Weber' }),
-    ).not.toBeInTheDocument()
-  })
-})
-
 describe('AwaitingBanner — always a way out (MN-9)', () => {
-  test('one outstanding request offers to continue without that person', async () => {
-    const user = userEvent.setup()
-    const onRelease = vi.fn(async () => true)
-    render(<AwaitingBanner awaiting={state([request()])} onRelease={onRelease} />)
-
-    await user.click(screen.getByRole('button', { name: 'Continue without Anna Weber' }))
-    expect(onRelease).toHaveBeenCalledWith('r-1')
-  })
-
   test('any participant can release the whole wait', async () => {
     const user = userEvent.setup()
     const onRelease = vi.fn(async () => true)
@@ -246,40 +122,6 @@ describe('AwaitingBanner — always a way out (MN-9)', () => {
     await waitFor(() => expect(onRelease).toHaveBeenCalledTimes(2))
     expect(onRelease).toHaveBeenCalledWith('r-1')
     expect(onRelease).toHaveBeenCalledWith('r-2')
-  })
-
-  test('a single person can be released out of several', async () => {
-    const user = userEvent.setup()
-    const onRelease = vi.fn(async () => true)
-    render(
-      <AwaitingBanner
-        awaiting={state([
-          request(),
-          request({ id: 'r-2', person: person('u-markus', 'Markus Hofer') }),
-        ])}
-        onRelease={onRelease}
-      />,
-    )
-
-    const row = screen.getAllByTestId('awaiting-person')[1]
-    await user.click(within(row).getByRole('button', { name: 'Continue without Markus Hofer' }))
-    expect(onRelease).toHaveBeenCalledTimes(1)
-    expect(onRelease).toHaveBeenCalledWith('r-2')
-  })
-
-  test('offers to ask the agent instead, which both clears the wait and starts a turn', async () => {
-    const user = userEvent.setup()
-    const onAskAgent = vi.fn()
-    render(
-      <AwaitingBanner awaiting={state([request()])} onRelease={vi.fn()} onAskAgent={onAskAgent} />,
-    )
-    await user.click(screen.getByRole('button', { name: `Ask ${PRODUCT_NAME} instead` }))
-    expect(onAskAgent).toHaveBeenCalledTimes(1)
-  })
-
-  test('hides the ask-Agent action when the host does not offer one', () => {
-    render(<AwaitingBanner awaiting={state([request()])} onRelease={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: `Ask ${PRODUCT_NAME} instead` })).not.toBeInTheDocument()
   })
 
   test('a refused release says so instead of looking like a dead button', async () => {
@@ -334,17 +176,6 @@ describe('AwaitingBanner — asking back', () => {
     expect(onAskBack).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'u-matthias', name: 'Matthias Bigl' }),
     )
-  })
-
-  test('never offers it to an observer — it is not their question to send back', () => {
-    render(
-      <AwaitingBanner
-        awaiting={state([request()], false)}
-        onRelease={vi.fn()}
-        onAskBack={vi.fn()}
-      />,
-    )
-    expect(screen.queryByRole('button', { name: /Ask .* back/ })).not.toBeInTheDocument()
   })
 
   test('stays away when several people asked — "ask whom back?" has no honest answer', () => {

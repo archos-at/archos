@@ -229,9 +229,9 @@ describe('a focus ring is for the keyboard', () => {
     expect(rings.map((rule) => layered.has(rule))).toEqual([false])
   })
 
-  it('draws no frame around an overlay panel that holds the focus itself, nor inside a cmdk field', () => {
+  it('draws no frame around an overlay panel that holds the focus itself, a panel focused as it opens, nor inside a cmdk field', () => {
     const frames = rulesWithSelectors(globals, [
-      ":is([role='dialog'], [role='alertdialog']):focus-visible",
+      ":is([role='dialog'], [role='alertdialog'], [data-focus-start]):focus-visible",
       '[cmdk-input]:focus-visible',
     ])
     expect(frames.flatMap((rule) => declarationValues(rule, 'outline'))).toEqual(['none'])
@@ -250,5 +250,25 @@ describe('no library stylesheet keeps the page scroll', () => {
     )
     const defaults = rulesWithSelectors(upstream, ['.react-flow__pane'])
     expect(defaults.flatMap((rule) => declarationValues(rule, 'touch-action'))).toEqual(['none'])
+  })
+})
+
+describe('React Flow rules stand where the unlayered v12 rules stood', () => {
+  it('the library still ships every rule in one layer', () => {
+    const upstream = postcss.parse(
+      readFileSync(join(process.cwd(), 'node_modules', '@xyflow', 'react', 'dist', 'style.css'), 'utf8'),
+    )
+    const outside = upstream.nodes.filter(
+      (node) => node.type !== 'comment' && !(node.type === 'atrule' && node.name === 'layer' && node.params === 'xyflow'),
+    )
+    expect(outside).toEqual([])
+  })
+
+  it('globals.css orders that layer above every Tailwind layer', () => {
+    const orders: string[] = []
+    globals.walkAtRules('layer', (layer) => {
+      if (!layer.nodes) orders.push(layer.params)
+    })
+    expect(orders).toEqual(['theme, base, components, utilities, xyflow'])
   })
 })

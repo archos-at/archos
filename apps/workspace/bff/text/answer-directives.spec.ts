@@ -24,11 +24,11 @@ describe('stripDirectives: the answer as plain Markdown, for copy and export', (
     expect(stripDirectives(':::details[Herleitung]\nAus Tabelle 2.\n:::')).toBe('**Herleitung**\n\nAus Tabelle 2.')
   })
 
-  it('writes markers and energy classes out as words', () => {
-    expect(stripDirectives('1. Einreichung :current')).toBe('1. Einreichung (aktuell)')
-    expect(stripDirectives('- GK 4 :applies')).toBe('- GK 4 (trifft zu)')
-    expect(stripDirectives('| Kriterium | Variante B :recommended |')).toBe('| Kriterium | Variante B (empfohlen) |')
-    expect(stripDirectives('Klasse :energy-class[b], sonst nichts.')).toBe('Klasse B, sonst nichts.')
+  it('prints a place the answer names as its letter, without where it lies', () => {
+    expect(stripDirectives('Die Tür :place[A]{page=2 x=0.1 y=0.2 w=0.05 h=0.1} ist T30; :place[a] auch.')).toBe(
+      'Die Tür (A) ist T30; (A) auch.'
+    )
+    expect(stripDirectives('Kein Ort: :place[AB]{page=1 x=0.1 y=0.1}')).toBe('Kein Ort: :place[AB]{page=1 x=0.1 y=0.1}')
   })
 
   it('leaves text that only looks like a directive, and code, exactly as written', () => {

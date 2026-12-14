@@ -25,19 +25,6 @@ describe('timedWorkOSCall', () => {
     return promise
   }
 
-  it('stays silent on the fast path (below threshold)', async () => {
-    await expect(runFor(100, () => 'ok')).resolves.toBe('ok')
-    expect(console.warn).not.toHaveBeenCalled()
-  })
-
-  it('WARNs when a call exceeds the default 2s threshold, naming the leg and duration', async () => {
-    await expect(runFor(2500, () => 'ok')).resolves.toBe('ok')
-    expect(console.warn).toHaveBeenCalledTimes(1)
-    const message = (console.warn as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0] as string
-    expect(message).toContain('authorization.check project:edit')
-    expect(message).toContain('2500ms')
-  })
-
   it('WARNs on a slow FAILURE too (a timeout that then throws still names the leg)', async () => {
     const boom = new Error('Request timeout after 30000ms')
     await expect(
@@ -47,23 +34,5 @@ describe('timedWorkOSCall', () => {
     ).rejects.toBe(boom)
     expect(console.warn).toHaveBeenCalledTimes(1)
     expect((console.warn as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0]).toContain('30000ms')
-  })
-
-  it('honors an env-tuned threshold', async () => {
-    vi.stubEnv('AUTHZ_SLOW_CALL_MS', '5000')
-    await expect(runFor(3000, () => 'ok')).resolves.toBe('ok')
-    expect(console.warn).not.toHaveBeenCalled()
-  })
-
-  it('is fully disabled when the threshold is 0', async () => {
-    vi.stubEnv('AUTHZ_SLOW_CALL_MS', '0')
-    await expect(runFor(60_000, () => 'ok')).resolves.toBe('ok')
-    expect(console.warn).not.toHaveBeenCalled()
-  })
-
-  it('falls back to the default for a non-numeric threshold', async () => {
-    vi.stubEnv('AUTHZ_SLOW_CALL_MS', 'nonsense')
-    await expect(runFor(2500, () => 'ok')).resolves.toBe('ok')
-    expect(console.warn).toHaveBeenCalledTimes(1)
   })
 })

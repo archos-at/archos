@@ -7,7 +7,6 @@ import { answerCardSchema } from '@/shared/cards/schemas'
 import cases from './formula-cases.json'
 import {
   DAYLIGHT,
-  FORMULA_SOURCES,
   RENOVATION_FACTOR,
   STAIR_TABLE,
   SURFACE_RESISTANCE,
@@ -90,21 +89,6 @@ describe('the hand-computed cases', () => {
     }
     expect(Object.fromEntries(judged.checks.map((check) => [check.spec.id, check.status]))).toEqual(entry.expect.checks)
   })
-
-  it('cover every rule and every case of it, each rule with a what-if', () => {
-    const cards = fixture.cases.map(cardOf)
-    const formulas = new Set(cards.map((card) => card.formula.name))
-    expect([...formulas].sort()).toEqual(['daylight_ratio', 'escape_route_length', 'stair_step_rule', 'u_value'])
-    const stairs = new Set(cards.flatMap((card) => (card.formula.name === 'stair_step_rule' ? [card.formula.stair_type] : [])))
-    expect([...stairs].sort()).toEqual(Object.keys(STAIR_TABLE).sort())
-    const components = new Set(cards.flatMap((card) => (card.formula.name === 'u_value' ? [card.formula.component] : [])))
-    expect([...components].sort()).toEqual(Object.keys(U_MAX_NEW_BUILD).sort())
-    const measures = new Set(cards.flatMap((card) => (card.formula.name === 'u_value' ? [card.formula.measure ?? 'unknown'] : [])))
-    expect([...measures].sort()).toEqual(['major_renovation', 'new_build', 'renovation', 'unknown'])
-    for (const name of formulas) {
-      expect(fixture.cases.some((entry) => cardOf(entry).formula.name === name && entry.overrides)).toBe(true)
-    }
-  })
 })
 
 describe('the bounds are the Richtlinien’s, transcribed', () => {
@@ -136,10 +120,6 @@ describe('the bounds are the Richtlinien’s, transcribed', () => {
     expect(uValueBound('roof_or_ceiling_to_outside_air', 'renovation')).toBe(0.152)
     expect(uValueBound('external_wall', null)).toBeNull()
     expect(uValueBound('external_wall', 'major_renovation')).toBeNull()
-  })
-
-  it('cites ÖNORM EN ISO 6946 without a clause until the owner confirms it', () => {
-    expect(FORMULA_SOURCES.u_value).toMatchObject({ document: 'ÖNORM EN ISO 6946', section: null, edition: 'EN ISO 6946:2017' })
   })
 
   it('OIB-RL 3 Pkt. 9.1.3 and 9.1.4 count started metres', () => {

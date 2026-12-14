@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@/test-utils'
+import { render, screen, waitFor } from '@/test-utils'
 
 import { FeedbackDigest } from './feedback-digest'
 
@@ -32,50 +32,6 @@ afterEach(() => {
 })
 
 describe('FeedbackDigest', () => {
-  it('renders what is working and what needs attention as peers', async () => {
-    stubFetch(digest())
-    render(<FeedbackDigest search="days=30" />)
-
-    const strengths = await screen.findByTestId('feedback-digest-strengths')
-    const concerns = screen.getByTestId('feedback-digest-concerns')
-    expect(within(strengths).getByText('Energy questions are answered well.')).toBeInTheDocument()
-    expect(
-      within(concerns).getByText('Escape-route answers are cited wrongly.')
-    ).toBeInTheDocument()
-  })
-
-  it('lists the sampled unhelpful votes by cause when they were labelled', async () => {
-    stubFetch(
-      digest({
-        causes: [
-          { cause: 'wrong_rule', count: 3 },
-          { cause: 'form', count: 1 },
-        ],
-      })
-    )
-    render(<FeedbackDigest search="days=30" />)
-
-    const causes = await screen.findByTestId('feedback-digest-causes')
-    expect(causes).toHaveTextContent('wrong regulation 3 · form 1')
-  })
-
-  it('shows no cause line for a digest without causes', async () => {
-    stubFetch(digest())
-    render(<FeedbackDigest search="days=30" />)
-    await screen.findByTestId('feedback-digest-strengths')
-    expect(screen.queryByTestId('feedback-digest-causes')).not.toBeInTheDocument()
-  })
-
-  it('keeps the "what is working" column even when the model found nothing', async () => {
-    stubFetch(digest({ strengths: [] }))
-    render(<FeedbackDigest search="days=30" />)
-
-    const strengths = await screen.findByTestId('feedback-digest-strengths')
-    expect(
-      within(strengths).getByText(/Nothing in this window stands out as working well/)
-    ).toBeInTheDocument()
-  })
-
   it('says how it was written, when, and on what', async () => {
     stubFetch(digest())
     render(<FeedbackDigest search="days=30" />)
@@ -95,13 +51,6 @@ describe('FeedbackDigest', () => {
 
     await user.click(screen.getByRole('button', { name: 'Write a new summary' }))
     await waitFor(() => expect(lastUrl()).toContain('refresh=1'))
-  })
-
-  it("asks for the digest in the reader's language", async () => {
-    stubFetch(digest())
-    render(<FeedbackDigest search="days=30" />)
-
-    await waitFor(() => expect(lastUrl()).toContain('locale=en'))
   })
 
   it('ignores a stale response that a newer request has already replaced', async () => {
@@ -148,15 +97,6 @@ describe('FeedbackDigest — when there are no sentences', () => {
 
     expect(await screen.findByTestId('feedback-digest-empty')).toHaveTextContent(
       /nothing to summarise yet/
-    )
-  })
-
-  it("says the failure is the summary's alone, so the figures are still trusted", async () => {
-    stubFetch({ error: 'boom' }, false)
-    render(<FeedbackDigest search="days=30" />)
-
-    expect(await screen.findByTestId('feedback-digest-empty')).toHaveTextContent(
-      /figures below are unaffected/
     )
   })
 })

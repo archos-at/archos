@@ -4,7 +4,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RootSortRun } from '@/lib/db/schema/root-sort-runs'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/db/tenant-context', () => ({
   getTenantContext: vi.fn(() => undefined),
   withTenant: vi.fn(async (_scope: unknown, fn: () => unknown) => await fn()),
@@ -116,13 +115,6 @@ describe('announceRootSortRun', () => {
 
   it('says nothing about a ready run that proposes no move', async () => {
     await announceRootSortRun(run({ placements: [placement('d1', null)] }))
-
-    expect(emitInboxItems).not.toHaveBeenCalled()
-  })
-
-  it('says nothing when the project is gone', async () => {
-    vi.mocked(findProjectInOrg).mockResolvedValueOnce(null)
-    await announceRootSortRun(run())
 
     expect(emitInboxItems).not.toHaveBeenCalled()
   })

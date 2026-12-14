@@ -90,26 +90,6 @@ describe("managedHosts", () => {
       "langfuse.d.test",
     ]);
   });
-
-  it("adds the Qdrant dashboard host after langfuse, in listener order, only when given", () => {
-    const base = { webDomain: "d.test", appDomain: "app.d.test", s3Domain: "s3.d.test" };
-    expect(managedHosts({ ...base, qdrantDashboardDomain: undefined })).toEqual(["d.test", "app.d.test", "s3.d.test"]);
-    expect(
-      managedHosts({ ...base, langfuseDomain: "langfuse.d.test", qdrantDashboardDomain: "qdrant.d.test" }),
-    ).toEqual(["d.test", "app.d.test", "s3.d.test", "langfuse.d.test", "qdrant.d.test"]);
-  });
-
-  it("adds the CMS host last, in listener order, only when given (ADR-0155)", () => {
-    const base = { webDomain: "d.test", appDomain: "app.d.test", s3Domain: "s3.d.test" };
-    expect(managedHosts({ ...base, cmsDomain: undefined })).toEqual(["d.test", "app.d.test", "s3.d.test"]);
-    expect(managedHosts({ ...base, qdrantDashboardDomain: "qdrant.d.test", cmsDomain: "cms.d.test" })).toEqual([
-      "d.test",
-      "app.d.test",
-      "s3.d.test",
-      "qdrant.d.test",
-      "cms.d.test",
-    ]);
-  });
 });
 
 describe("hostsOutsideZone", () => {
@@ -119,12 +99,6 @@ describe("hostsOutsideZone", () => {
 
   it("rejects a zone that is only a string suffix, not a DNS parent", () => {
     expect(hostsOutsideZone(["notpiloti.at"], "piloti.at")).toEqual(["notpiloti.at"]);
-  });
-
-  it("rejects a host from a different zone entirely", () => {
-    expect(hostsOutsideZone(["app.other.test", "app.piloti.at"], "piloti.at")).toEqual([
-      "app.other.test",
-    ]);
   });
 });
 

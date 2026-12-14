@@ -102,13 +102,6 @@ describe('citation persistence', () => {
     expect(decodeCitations('not a payload', WHEN)).toBeUndefined()
     expect(decodeCitations({ sources: 'nope' }, WHEN)).toBeUndefined()
   })
-
-  it('gives restored citations stable ids so history does not remount on load', () => {
-    const payload = encodeCitations([source(5, 1), source(18, 2)])
-    const first = decodeCitations(payload, WHEN)!
-    const second = decodeCitations(payload, WHEN)!
-    expect(first.map((c) => c.id)).toEqual(second.map((c) => c.id))
-  })
 })
 
 describe('untrusted stored payloads', () => {

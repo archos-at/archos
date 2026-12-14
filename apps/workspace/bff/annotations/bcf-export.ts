@@ -20,6 +20,8 @@ import { listDocumentAnnotations } from './repository'
 import { snapshotBytes } from './viewpoint-service'
 import { viewpointsOf } from './viewpoint-repository'
 import { viewpointViewOf } from './viewpoint-view'
+import { framedView, modelSourceOf } from './view-place'
+import type { ModelSourceRef } from '@/lib/bim/model-bounds'
 
 export const BCF_EXPORT_SCOPES = ['open', 'all'] as const
 
@@ -28,7 +30,7 @@ export const bcfExportQuerySchema = z
     version: z
       .enum(BCF_WRITE_VERSIONS)
       .default('2.1')
-      .describe('2.1 is read by most tools. 3.0 needs a camera on every view, so a view that frames its elements without one stays out of it.'),
+      .describe('2.1 is read by most tools; 3.0 by the newer ones. Every view carries its camera in both.'),
     scope: z.enum(BCF_EXPORT_SCOPES).default('open').describe('open: the open marks; all: resolved and dismissed too.'),
   })
   .strict()
@@ -40,12 +42,15 @@ export interface BcfExportFile {
   topics: number
 }
 
-async function viewpointOf(row: AnnotationViewpointRow): Promise<BcfViewpoint> {
-  const view = viewpointViewOf(row)
+/** A view stored before the server framed views gets its camera here, the same one the backfill writes; one on a model without shapes stays out. */
+async function viewpointOf(row: AnnotationViewpointRow, source: ModelSourceRef): Promise<BcfViewpoint | null> {
+  const stored = viewpointViewOf(row)
+  const view = await framedView(source, { camera: stored.camera, clippingPlanes: stored.clippingPlanes, components: stored.components, pin: stored.pin })
+  if (!view) return null
   const bytes = row.snapshotType ? await snapshotBytes(row).catch(() => null) : null
   return {
     guid: row.sourceGuid ?? row.id,
-    view: { camera: view.camera, clippingPlanes: view.clippingPlanes, components: view.components, pin: view.pin },
+    view,
     snapshot: bytes && row.snapshotType ? { contentType: row.snapshotType, bytes } : null,
   }
 }
@@ -73,11 +78,12 @@ export async function exportAnnotationsBcf(
     filename: documentDisplayName(doc),
     date: model.updatedAt,
   }
+  const source = modelSourceOf(session, doc, model.id)
   let snapshots = 0
   const topics: BcfTopic[] = []
   for (const mark of marks) {
     const rows = (await viewpointsOf(session.organizationId, mark.id)).reverse()
-    const viewpoints = (await Promise.all(rows.map(viewpointOf))).filter((viewpoint) => query.version !== '3.0' || viewpoint.view.camera)
+    const viewpoints = (await Promise.all(rows.map((row) => viewpointOf(row, source)))).filter((viewpoint) => viewpoint !== null)
     snapshots += viewpoints.filter((viewpoint) => viewpoint.snapshot).length
     topics.push(topicOf(mark, viewpoints, people, file))
   }

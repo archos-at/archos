@@ -5,15 +5,10 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import { INGEST_ALREADY_DONE, INGEST_NOT_ELIGIBLE, INGEST_RUNNING, INGEST_WOULD_FAIL_AGAIN } from './reingest-codes'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { resolveDocumentFolderPath } from './folder-path'
-import { collectionFileRef } from './collection-file-ref'
-import { findDocumentInOrg, markDocumentIngestFailed, listFailedDocumentPageInOrg } from './repository'
+import { listFailedDocumentPageInOrg } from './repository'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { findOpenJobId } from '@/lib/jobs-queue/repository'
 import { emptyCounts, recordJobFailure, requesterOf, type JobCounts, type JobSliceResult, type ReingestFailedPayload } from '@/lib/jobs-queue/types'
-import { internalRead } from './document-reader'
-import { dispatchDocument } from './document-dispatch'
-import { INGEST_DISPATCH_FAILED_MESSAGE } from './ingest-dispatch'
 import { REINDEX_CONCURRENCY, forEachBounded } from './reindex'
 import { reingestDocument } from './reingest'
 
@@ -115,31 +110,4 @@ export async function runReingestFailedSlice(
     },
   })
   return { done: true, payload: next }
-}
-
-export type StuckDocumentOutcome = 'requeued' | 'failed' | 'gone'
-
-export async function redispatchStuckDocument(
-  organizationId: string,
-  documentId: string
-): Promise<StuckDocumentOutcome> {
-  const doc = await findDocumentInOrg(documentId, organizationId, internalRead('ingest'))
-  if (!doc || doc.status !== 'processing') return 'gone'
-
-  if (!doc.storageKey || doc.authoredBy !== 'user' || !collectionFileRef(doc)) {
-    await markDocumentIngestFailed(doc.id, organizationId, INGEST_DISPATCH_FAILED_MESSAGE)
-    return 'failed'
-  }
-  const { status } = await dispatchDocument({
-    organizationId,
-    projectId: doc.projectId,
-    documentId: doc.id,
-    filename: doc.filename,
-    storageKey: doc.storageKey,
-    storageBucket: doc.storageBucket,
-    collectionName: doc.collectionName,
-    folderPath: await resolveDocumentFolderPath(doc, organizationId),
-    priority: 'bulk',
-  })
-  return status === 'failed' ? 'failed' : 'requeued'
 }

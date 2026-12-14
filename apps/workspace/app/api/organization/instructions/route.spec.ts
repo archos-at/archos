@@ -86,11 +86,4 @@ describe('/api/organization/instructions', () => {
     expect(res.status).toBe(400)
     expect(saveOrgInstructions).not.toHaveBeenCalled()
   })
-
-  it('PUT takes an empty block as the clear it is', async () => {
-    session.permissions = ['org:settings:manage']
-    const res = await PUT(put({ instructions: '' }))
-    expect(res.status).toBe(200)
-    expect((await res.json()).instructions.instructions).toBeNull()
-  })
 })

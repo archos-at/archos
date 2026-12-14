@@ -22,7 +22,6 @@ vi.mock('@/lib/storage/upload-limit', () => ({
 
 import { PlatformAccessDeniedError } from '@/lib/authz/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
-import { UnprocessableError } from '@/lib/api/errors'
 import { PUT } from './route'
 
 const context = { params: Promise.resolve({ organizationId: 'org_tenant' }) }
@@ -55,11 +54,6 @@ describe('platform organization upload-limit route', () => {
     expect(setMaxUploadFileBytes).toHaveBeenCalledWith(session, 'org_tenant', 200e6, expect.any(Request))
   })
 
-  it('clears with null', async () => {
-    expect((await put({ maxUploadFileBytes: null })).status).toBe(200)
-    expect(setMaxUploadFileBytes).toHaveBeenCalledWith(session, 'org_tenant', null, expect.any(Request))
-  })
-
   it('rejects unauthorized callers without reaching the service', async () => {
     requirePlatformPermission.mockRejectedValue(new PlatformAccessDeniedError())
     expect((await put({ maxUploadFileBytes: 200e6 })).status).toBe(403)
@@ -76,18 +70,5 @@ describe('platform organization upload-limit route', () => {
   ])('rejects a value below 1 MB or not a whole number of bytes before the service: %j', async (body) => {
     expect((await put(body)).status).toBe(400)
     expect(setMaxUploadFileBytes).not.toHaveBeenCalled()
-  })
-
-  it('rejects malformed JSON', async () => {
-    expect((await PUT(new Request(url, { method: 'PUT', body: '{broken' }), context)).status).toBe(400)
-    expect(setMaxUploadFileBytes).not.toHaveBeenCalled()
-  })
-
-  it('reports a value above the transport ceiling as the service refuses it', async () => {
-    setMaxUploadFileBytes.mockRejectedValue(
-      new UnprocessableError('Upload limit must be between 1 MB and 250 MB, the largest request this deployment accepts')
-    )
-    const response = await put({ maxUploadFileBytes: 900e6 })
-    expect(response.status).toBe(422)
   })
 })

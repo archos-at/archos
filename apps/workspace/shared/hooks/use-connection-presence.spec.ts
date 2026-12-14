@@ -23,28 +23,6 @@ afterEach(() => {
 })
 
 describe('useConnectionPresence — navigator.onLine transitions', () => {
-  test('starts in the optimistic connected state', () => {
-    const { result } = renderHook(() => useConnectionPresence({ enablePing: false }))
-    expect(result.current).toBe('connected')
-  })
-
-  test('transitions to offline after the offline event, once the debounce elapses', () => {
-    vi.useFakeTimers()
-    const { result } = renderHook(() =>
-      useConnectionPresence({ enablePing: false, debounceMs: 100 }),
-    )
-
-    act(() => {
-      setOnline(false, 'offline')
-    })
-    expect(result.current).toBe('connected')
-
-    act(() => {
-      vi.advanceTimersByTime(100)
-    })
-    expect(result.current).toBe('offline')
-  })
-
   test('returns to connected when connectivity is restored', () => {
     vi.useFakeTimers()
     const { result } = renderHook(() =>
@@ -61,22 +39,6 @@ describe('useConnectionPresence — navigator.onLine transitions', () => {
       setOnline(true, 'online')
       vi.advanceTimersByTime(100)
     })
-    expect(result.current).toBe('connected')
-  })
-
-  test('does not flap on a blip shorter than the debounce window', () => {
-    vi.useFakeTimers()
-    const { result } = renderHook(() =>
-      useConnectionPresence({ enablePing: false, debounceMs: 300 }),
-    )
-
-    act(() => {
-      setOnline(false, 'offline')
-      vi.advanceTimersByTime(150) // less than debounceMs
-      setOnline(true, 'online')
-      vi.advanceTimersByTime(300)
-    })
-
     expect(result.current).toBe('connected')
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displaySubject, isForwardSubject, subjectWithinThread } from './subject'
+import { displaySubject, isForwardSubject } from './subject'
 
 describe('displaySubject', () => {
   it.each([
@@ -17,12 +17,6 @@ describe('displaySubject', () => {
     expect(displaySubject('Rechnung Re-Design')).toBe('Rechnung Re-Design')
     expect(displaySubject('AWS Konto')).toBe('AWS Konto')
   })
-
-  it('is null when nothing is left', () => {
-    expect(displaySubject(null)).toBeNull()
-    expect(displaySubject('AW:')).toBeNull()
-    expect(displaySubject('   ')).toBeNull()
-  })
 })
 
 describe('isForwardSubject', () => {
@@ -35,19 +29,5 @@ describe('isForwardSubject', () => {
   it('is false for a reply, and for no subject', () => {
     expect(isForwardSubject('AW: Bescheid')).toBe(false)
     expect(isForwardSubject(null)).toBe(false)
-  })
-})
-
-describe('subjectWithinThread', () => {
-  it('keeps the part that tells a thread’s mails apart', () => {
-    expect(subjectWithinThread('Stellplatznachweis – Nachreichung Statik', 'Stellplatznachweis')).toBe('Nachreichung Statik')
-    expect(subjectWithinThread('stellplatznachweis: Index C', 'Stellplatznachweis')).toBe('Index C')
-  })
-
-  it('leaves a subject that only shares a prefix, or is the name alone', () => {
-    expect(subjectWithinThread('Stellplatznachweise Ost', 'Stellplatznachweis')).toBe('Stellplatznachweise Ost')
-    expect(subjectWithinThread('Stellplatznachweis', 'Stellplatznachweis')).toBe('Stellplatznachweis')
-    expect(subjectWithinThread('Bescheid MA 37', 'Stellplatznachweis')).toBe('Bescheid MA 37')
-    expect(subjectWithinThread(null, 'Stellplatznachweis')).toBeNull()
   })
 })

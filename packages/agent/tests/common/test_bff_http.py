@@ -10,24 +10,10 @@ from typing import Any
 
 import pytest
 
-from agent.agents.intake.client import IntakeRequestError
 from agent.common import bff_http
 from agent.common import citation_events
 from agent.common import cost_tracking
 from agent.common import profiler
-from agent.knowledge.bim_query import BimQueryRejectedError
-from agent.knowledge.bim_query import BimQueryUnavailableError
-from agent.knowledge.estate_tree_client import EstateTreeError
-from agent.knowledge.folder_cards.client import FolderCardsError
-from agent.knowledge.project_memory import CrossProjectMemoryRefusedError
-from agent.knowledge.project_memory import OrgMemoryDisabledError
-from agent.tools.canvas.client import CanvasRequestError
-from agent.tools.cross_project.client import CrossProjectLookupError
-from agent.tools.documents.filing import FilingError
-from agent.tools.proposals_client import ProposalRequestError
-from agent.tools.tasks.client import DelegationError
-from agent.tools.workspace.client import WorkspaceError
-from agent.turn.context_client import TurnContextError
 
 TOKEN = "service-token"
 
@@ -211,34 +197,6 @@ class TestWhatItRefuses:
         bff.answers["/api/mcp"] = (200, {"Content-Type": "text/event-stream"}, b"data: {}\n\n")
         response = bff_http.send("POST", "/api/mcp", timeout=2, body={})
         assert (response.status, response.content_type, response.body) == (200, "text/event-stream", b"data: {}\n\n")
-
-
-@pytest.mark.parametrize(
-    "error",
-    [
-        BimQueryRejectedError,
-        BimQueryUnavailableError,
-        CanvasRequestError,
-        CrossProjectLookupError,
-        CrossProjectMemoryRefusedError,
-        DelegationError,
-        EstateTreeError,
-        FilingError,
-        FolderCardsError,
-        IntakeRequestError,
-        OrgMemoryDisabledError,
-        ProposalRequestError,
-        TurnContextError,
-        WorkspaceError,
-    ],
-)
-def test_every_domain_error_is_a_bff_error(error: type[Exception]) -> None:
-    assert issubclass(error, bff_http.BffError)
-    assert issubclass(error, RuntimeError)
-
-
-def test_a_rejected_bim_query_is_still_a_value_error() -> None:
-    assert issubclass(BimQueryRejectedError, ValueError)
 
 
 LEDGERS = [

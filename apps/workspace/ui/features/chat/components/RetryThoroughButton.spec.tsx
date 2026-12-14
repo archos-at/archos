@@ -78,14 +78,6 @@ describe('RetryThoroughButton', () => {
     expect(await screen.findByRole('button', { name: retryName })).toBeInTheDocument()
   })
 
-  test('fades in when it appears under an answer already on screen', async () => {
-    hydrate('down')
-    render(<RetryThoroughButton messageId="a1" conversationId="conv_1" />)
-    const button = await screen.findByRole('button', { name: retryName })
-    expect(button.className).toMatch(/fade-in-0/)
-    expect(button.className).toMatch(/motion-reduce:animate-none/)
-  })
-
   test('re-asks the original question at high without touching the effort store', async () => {
     hydrate('down')
     render(<RetryThoroughButton messageId="a1" conversationId="conv_1" />)

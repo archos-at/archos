@@ -5,7 +5,6 @@ import {
   INTAKE_CLOSING,
   INTAKE_COMPLETED,
   INTAKE_FAILED,
-  INTAKE_FIXTURES,
   INTAKE_READING,
   INTAKE_READY,
   INTAKE_WAITING,
@@ -213,13 +212,32 @@ describe('IntakeSetupView', () => {
 
   describe('the step in the address', () => {
     it('opens the step the address names, whatever the default', () => {
-      at('?step=project')
+      at('?setup=project')
       setup(INTAKE_READY)
       expect(shown()).toBe('project')
     })
 
+    it('resumes on the step the project was left on when the address names none', () => {
+      at('?setup=resume')
+      setup({ ...INTAKE_READY, setupStep: 'filing' })
+      expect(shown()).toBe('filing')
+    })
+
+    it('reports each step it shows, so the sheet can keep it, and closes through the caller', async () => {
+      const onStepShown = vi.fn()
+      const onLeave = vi.fn()
+      setup(INTAKE_READY, { onStepShown, onLeave })
+      expect(onStepShown).toHaveBeenLastCalledWith('questions')
+
+      await userEvent.click(stepButton(/^5\. Profile/))
+      expect(onStepShown).toHaveBeenLastCalledWith('profile')
+
+      await userEvent.click(screen.getAllByRole('button', { name: /^Close the setup/ })[0])
+      expect(onLeave).toHaveBeenCalledTimes(1)
+    })
+
     it('ignores a step it does not know', () => {
-      at('?step=documents')
+      at('?setup=documents')
       setup(INTAKE_READY)
       expect(shown()).toBe('questions')
     })
@@ -232,7 +250,7 @@ describe('IntakeSetupView', () => {
 
       expect(shown()).toBe('filing')
       const params = new URLSearchParams(window.location.search)
-      expect(params.get('step')).toBe('filing')
+      expect(params.get('setup')).toBe('filing')
       expect(params.get('from')).toBe('inbox')
       expect(params.get('drop')).toBeNull()
       expect(pushState).toHaveBeenCalledTimes(1)
@@ -248,28 +266,6 @@ describe('IntakeSetupView', () => {
         address.notify()
       })
       expect(shown()).toBe('questions')
-    })
-
-    it('scrolls to the top when the step changes, not on the first paint', async () => {
-      const scroll = vi.fn()
-      const before = Element.prototype.scrollTo
-      Element.prototype.scrollTo = scroll
-      try {
-        setup(INTAKE_READY)
-        expect(scroll).not.toHaveBeenCalled()
-
-        await userEvent.click(screen.getByRole('button', { name: 'stub next' }))
-        expect(shown()).toBe('profile')
-        expect(scroll).toHaveBeenCalledWith({ top: 0 })
-      } finally {
-        Element.prototype.scrollTo = before
-      }
-    })
-
-    it('does not push a step that is already shown', async () => {
-      setup(INTAKE_READY)
-      await userEvent.click(stepButton(/^4\. Questions/))
-      expect(pushState).not.toHaveBeenCalled()
     })
   })
 
@@ -304,7 +300,7 @@ describe('IntakeSetupView', () => {
     })
 
     it('gives each step its way on, and none on the last', async () => {
-      at('?step=project')
+      at('?setup=project')
       setup(INTAKE_READY)
       for (const step of ['filing', 'reading', 'questions', 'profile']) {
         await userEvent.click(screen.getByRole('button', { name: 'stub next' }))
@@ -314,11 +310,11 @@ describe('IntakeSetupView', () => {
     })
 
     it('lets a step send the person to another', async () => {
-      at('?step=profile')
+      at('?setup=profile')
       setup(INTAKE_READY)
       await userEvent.click(screen.getByRole('button', { name: 'stub to questions' }))
       expect(shown()).toBe('questions')
-      expect(new URLSearchParams(window.location.search).get('step')).toBe('questions')
+      expect(new URLSearchParams(window.location.search).get('setup')).toBe('questions')
     })
   })
 
@@ -337,49 +333,16 @@ describe('IntakeSetupView', () => {
       expect(step).toHaveAttribute('data-can-decide', 'false')
       expect(step).toHaveAttribute('data-can-upload', 'false')
     })
-
-    it('takes no documents on a closed project', () => {
-      at('?step=filing')
-      setup(INTAKE_READY, { canUpload: false })
-      expect(screen.getByTestId('setup-step-filing')).toHaveAttribute('data-can-upload', 'false')
-    })
-
-    it('hands the Ablage the filing suggestions and the upload tray', () => {
-      at('?step=filing')
-      setup(INTAKE_READY, { filing: { entries: [], onSettled: vi.fn() }, children: <p>upload tray</p> })
-      const step = screen.getByTestId('setup-step-filing')
-      expect(step).toHaveTextContent('filing given')
-      expect(step).toHaveTextContent('upload tray')
-    })
-
   })
 
   describe('the bar and the footer', () => {
-    it('names the setup and the project, and offers to continue later from the overview', () => {
-      setup(INTAKE_READY)
-      const head = screen.getByTestId('intake-setup-head')
-      expect(head).toHaveTextContent('Setup')
-      expect(head).toHaveTextContent('Wohnanlage Gartenstraße 12')
-      const later = within(head).getAllByRole('link', { name: /Leave the setup for the project overview/ })
-      expect(later).toHaveLength(2)
-      for (const link of later) expect(link).toHaveAttribute('href', `/app/projects/${INTAKE_READY.projectId}/settings`)
-      expect(later[0]).toHaveTextContent('Continue later')
-    })
-
     it('marks a step before the shown one done only when it asks nothing more', () => {
-      at('?step=profile')
+      at('?setup=profile')
       setup(INTAKE_READY)
       expect(stepButton(/^2\. Filing/).querySelector('svg')).not.toBeNull()
       expect(stepButton(/^4\. Questions/)).toHaveTextContent('4')
       expect(stepButton(/^4\. Questions/).querySelector('svg')).toBeNull()
       expect(stepButton(/^5\. Profile/)).toHaveAttribute('aria-current', 'step')
-    })
-
-    it('names the step and its count on a phone, with a menu of all five', async () => {
-      setup(INTAKE_READY)
-      await userEvent.click(screen.getByRole('button', { name: 'Step 4 of 5: Questions. Choose another step' }))
-      await userEvent.click(await screen.findByRole('menuitem', { name: /Profile/ }))
-      expect(shown()).toBe('profile')
     })
 
     it('offers the next step in the footer when a step names no action of its own', async () => {
@@ -388,23 +351,12 @@ describe('IntakeSetupView', () => {
       await userEvent.click(within(footer).getByRole('button', { name: 'On to Profile' }))
       expect(shown()).toBe('profile')
     })
-
-    it('draws the action, the second way on and the progress a step hands it', async () => {
-      at('?step=profile')
-      setup(INTAKE_CLOSING)
-      const footer = screen.getByTestId('intake-setup-footer')
-      expect(within(footer).queryByRole('button', { name: /^On to/ })).toBeNull()
-      expect(within(footer).getAllByRole('button', { name: 'stub aside' })).toHaveLength(2)
-      expect(screen.getAllByRole('progressbar', { name: '1 of 6 done' })).toHaveLength(2)
-      await userEvent.click(within(footer).getByRole('button', { name: 'stub complete' }))
-      expect(onComplete).toHaveBeenCalledTimes(1)
-    })
   })
 
   describe('notices above the step', () => {
     it('says the reading failed, on every step, and offers another', async () => {
       for (const step of ['project', 'profile']) {
-        at(`?step=${step}`)
+        at(`?setup=${step}`)
         const { unmount } = setup(INTAKE_FAILED)
         const alert = screen.getByTestId('intake-failed')
         expect(alert).toHaveTextContent(`${PRODUCT_NAME} could not finish reading`)
@@ -447,7 +399,7 @@ describe('IntakeSetupView', () => {
     const dataTransfer = (file: File) => ({ dataTransfer: { types: ['Files'], files: [file], items: [] } })
 
     it.each(['project', 'reading', 'questions', 'profile'])('files a document dropped anywhere on the %s step', async (step) => {
-      at(`?step=${step}`)
+      at(`?setup=${step}`)
       setup(INTAKE_READY)
       const file = new File(['%PDF'], 'EG.pdf', { type: 'application/pdf' })
 
@@ -457,7 +409,7 @@ describe('IntakeSetupView', () => {
     })
 
     it('leaves a drop on the Ablage to its tree, which chooses before anything is uploaded', () => {
-      at('?step=filing')
+      at('?setup=filing')
       setup(INTAKE_READY)
       fireEvent.drop(screen.getByTestId('intake-setup'), dataTransfer(new File(['%PDF'], 'EG.pdf', { type: 'application/pdf' })))
       expect(onFiles).not.toHaveBeenCalled()
@@ -468,9 +420,5 @@ describe('IntakeSetupView', () => {
       fireEvent.drop(screen.getByTestId('intake-setup'), dataTransfer(new File(['%PDF'], 'EG.pdf', { type: 'application/pdf' })))
       expect(onFiles).not.toHaveBeenCalled()
     })
-  })
-
-  it('has a fixture for every state', () => {
-    expect(Object.keys(INTAKE_FIXTURES).sort()).toEqual(['closing', 'completed', 'failed', 'reading', 'ready', 'waiting'])
   })
 })

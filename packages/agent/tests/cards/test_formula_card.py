@@ -9,7 +9,6 @@ from agent.cards.formula_card import formula_inputs
 from agent.cards.formula_card import stated_result_fields
 from agent.cards.models import answer_card_adapter
 from agent.core import envelope_cards
-from agent.observability.langfuse_scores import card_validity_score
 from agent.observability.langfuse_scores import formula_provenance_score
 
 FIXTURE_PATH = Path(__file__).resolve().parents[4] / "apps/workspace/ui/features/cards/lib/formula-cases.json"
@@ -101,24 +100,6 @@ class TestTheModelNamesACaseNeverANumber:
             answer_card_adapter.validate_python(_stair(note="Das Schrittmaß = 63 und damit erfüllt."))
         answer_card_adapter.validate_python(_stair(note="Gilt für jede Stufe des Laufs."))
 
-    def test_the_stair_type_is_required_and_closed(self):
-        card = _stair()
-        del card["formula"]["stair_type"]
-        with pytest.raises(ValidationError):
-            answer_card_adapter.validate_python(card)
-        card["formula"]["stair_type"] = "spiral"
-        with pytest.raises(ValidationError):
-            answer_card_adapter.validate_python(card)
-
-    def test_a_u_value_names_its_component_and_no_heat_flow(self):
-        card = json.loads(json.dumps(CARD_EXAMPLES["formula"]))
-        card["formula"]["heat_flow"] = "downward"
-        dumped = answer_card_adapter.validate_python(card).model_dump()
-        assert "heat_flow" not in dumped["formula"]
-        del card["formula"]["component"]
-        with pytest.raises(ValidationError):
-            answer_card_adapter.validate_python(card)
-
     def test_a_source_value_inside_its_own_range(self):
         card = _stair()
         card["formula"]["riser"] = {"value": 30, "min": 10, "max": 25}
@@ -129,12 +110,6 @@ class TestTheModelNamesACaseNeverANumber:
         card = _stair()
         card["formula"]["going"] = {"value": None}
         assert answer_card_adapter.validate_python(card).model_dump()["formula"]["going"]["value"] is None
-
-    def test_an_unknown_rule_is_refused(self):
-        card = _stair()
-        card["formula"]["name"] = "clear_room_height"
-        with pytest.raises(ValidationError):
-            answer_card_adapter.validate_python(card)
 
     def test_the_worked_example_is_a_valid_card_with_no_number_of_its_own(self):
         card = answer_card_adapter.validate_python(CARD_EXAMPLES["formula"]).model_dump()
@@ -152,11 +127,6 @@ class TestAStatedResultIsCounted:
         assert stated_result_fields(calculation) == 1
         assert stated_result_fields(_stair()) == 0
         assert stated_result_fields({"type": "stair_diagram", "result": 1}) == 0
-
-    def test_the_score_says_how_many_were_stripped(self):
-        score = card_validity_score(outcome="stripped", card_type="formula", index=2, fields=3)
-        assert score.value == "stripped"
-        assert score.metadata == {"card_type": "formula", "fields": 3}
 
     async def test_the_envelope_records_a_stripped_result(self, monkeypatch):
         written: list = []
@@ -261,17 +231,6 @@ class TestTheFigureGuardHoldsWhereItLeaked:
 
 
 class TestTheMeasureOfAUValue:
-    def test_new_build_renovation_or_unknown(self):
-        card = json.loads(json.dumps(CARD_EXAMPLES["formula"]))
-        for measure in ("new_build", "renovation"):
-            card["formula"]["measure"] = measure
-            assert answer_card_adapter.validate_python(card).model_dump()["formula"]["measure"] == measure
-        del card["formula"]["measure"]
-        assert answer_card_adapter.validate_python(card).model_dump()["formula"]["measure"] is None
-        card["formula"]["measure"] = "partial_renovation"
-        with pytest.raises(ValidationError):
-            answer_card_adapter.validate_python(card)
-
     def test_the_fixture_has_a_case_for_each(self):
         measures = {
             case["card"]["formula"].get("measure")
@@ -384,11 +343,6 @@ class TestTheGuardIsFailClosed:
 
 
 class TestAMajorRenovation:
-    def test_is_a_measure_of_its_own(self):
-        card = json.loads(json.dumps(CARD_EXAMPLES["formula"]))
-        card["formula"]["measure"] = "major_renovation"
-        assert answer_card_adapter.validate_python(card).model_dump()["formula"]["measure"] == "major_renovation"
-
     def test_the_schema_tells_the_model_it_is_not_judged_by_the_table(self):
         from agent.cards.formula_card import UValueFormula
 

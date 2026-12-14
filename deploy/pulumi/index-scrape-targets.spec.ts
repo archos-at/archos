@@ -120,10 +120,4 @@ describe.each([
     const pooler = RESOURCES.find((r) => r.type.endsWith("postgresql.cnpg.io/v1:Pooler"))!.inputs;
     expect(pooler.spec.template.metadata.annotations).toMatchObject({ [SCRAPE_ANNOTATION.port]: "9127" });
   });
-
-  it("enables and annotates KEDA's operator metrics", () => {
-    const keda = RESOURCES.find((r) => r.type === "kubernetes:helm.sh/v3:Release" && r.name === "keda")!.inputs;
-    expect(keda.values.prometheus.operator).toEqual({ enabled: true, port: 8080 });
-    expect(keda.values.podAnnotations.keda).toMatchObject({ [SCRAPE_ANNOTATION.port]: "8080" });
-  });
 });

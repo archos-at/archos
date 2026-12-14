@@ -8,7 +8,8 @@ vi.mock('./generated', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./generated')>()),
   fileGeneratedDocument: vi.fn(),
 }))
-vi.mock('./lifecycle', () => ({ createDocumentVersion: vi.fn(), replaceVersionFile: vi.fn() }))
+vi.mock('./lifecycle', () => ({ replaceVersionFile: vi.fn() }))
+vi.mock('./version-creation', () => ({ createDocumentVersion: vi.fn() }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn() }))
 vi.mock('./version-repository', () => ({ findOpenVersion: vi.fn() }))
 
@@ -20,10 +21,10 @@ import { agentFileName, fileAgentFileDraft, renderAgentFileVersion } from './age
 import { AgentFileRefusedError } from './agent-file-check'
 import { DOCX, ooxml, png } from './agent-file.fixtures'
 import { contentDigest } from './content-digest'
-import { fileGeneratedDocument, GENERATED_DOCUMENT_PRODUCER_REF_KINDS, generatedDocumentMarking, type GeneratedRendering } from './generated'
-import { createDocumentVersion } from './lifecycle'
+import { fileGeneratedDocument, generatedDocumentMarking, type GeneratedRendering } from './generated'
 import { findDocumentInOrg } from './repository'
 import { version } from './version-content.fixtures'
+import { createDocumentVersion } from './version-creation'
 
 const session = { userId: 'user_1', organizationId: 'org_1', email: 'a@example.test' } as AuthorizedSession
 
@@ -41,12 +42,6 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-describe('the agent_file producer', () => {
-  it('names one artifact of an answer, filed under the agent namespace like an agent document', () => {
-    expect(GENERATED_DOCUMENT_PRODUCER_REF_KINDS.agent_file).toBe('answer_artifact')
-  })
-})
-
 describe('agentFileName', () => {
   it('keeps the name as the office writes it, umlauts, ß and spaces included, with the extension of its type', () => {
     expect(agentFileName('../../Kostenschätzung Haus A.DOCX', DOCX)).toBe('Kostenschätzung Haus A.docx')
@@ -60,10 +55,6 @@ describe('agentFileName', () => {
   it('refuses an extension that does not match the type', () => {
     expect(() => agentFileName('kosten.xlsx', DOCX)).toThrow(/\.docx/)
     expect(() => agentFileName('kosten', DOCX)).toThrow(/\.docx/)
-  })
-
-  it('leaves the name to the title when the agent gives none', () => {
-    expect(agentFileName(undefined, DOCX)).toBeUndefined()
   })
 })
 

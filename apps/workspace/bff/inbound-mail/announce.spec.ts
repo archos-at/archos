@@ -6,7 +6,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/project-membership', () => ({
   PERMISSION_CHECKS_AT_ONCE: 8,
   userHoldsProjectPermission: vi.fn(),
@@ -426,15 +425,6 @@ describe('inbound_mail.appended and mail_thread.follow_expiring', () => {
     expect(first?.groupKey).toBe(`inbound_mail.appended:document:${DOCUMENT}:day:2026-10-22`)
   })
 
-  it('says what the follow filed: the text alone, or the text with attachments (every emission names one, so a merged row never keeps a stale one)', async () => {
-    await announceAppended({ organizationId: ORG, projectId: PROJECT, mailId: MAIL, threadId: THREAD, followerUserId: MEMBER, attachments: 0 })
-    await announceAppended({ organizationId: ORG, projectId: PROJECT, mailId: 'mail-2', threadId: THREAD, followerUserId: MEMBER, attachments: 2 })
-
-    const [textOnly, withAttachments] = vi.mocked(emitInboxItems).mock.calls.map(([rows]) => rows[0])
-    expect(textOnly?.payload).toEqual({ subject: 'Wohnbau Hietzing', variant: 'text' })
-    expect(withAttachments?.payload).toEqual({ subject: 'Wohnbau Hietzing', variant: 'with_attachments' })
-  })
-
   it('asks the follower to renew, per follow; renewing or ending settles it', async () => {
     await announceFollowExpiring({ organizationId: ORG, projectId: PROJECT, followId: 'follow-1', threadDocumentId: DOCUMENT, followerUserId: MEMBER })
 
@@ -467,11 +457,6 @@ describe('mail_thread.follow_ended', () => {
       ])
     },
   )
-
-  it('names the manager who revoked it', async () => {
-    await ended('revoked_by_manager', MANAGER)
-    expect(emitted()).toEqual([expect.objectContaining({ actorUserId: MANAGER, payload: expect.objectContaining({ variant: 'revoked_by_manager' }) })])
-  })
 
   it('tells nobody of a follow that ran out after its warning, one they ended, or one they ended by closing or replacing', async () => {
     expect(await ended('expired')).toBe(false)

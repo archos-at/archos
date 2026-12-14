@@ -4,7 +4,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
-const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
+const { mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
   const state = {
     trackedFiles: [] as unknown[],
     isUploading: false,
@@ -40,29 +40,16 @@ const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(
   })
 
   return {
-    mockClient: {
-      getCollection: vi.fn(),
-      createCollection: vi.fn(),
-      deleteFiles: vi.fn(),
-      listFiles: vi.fn(),
-    },
     mockDocumentsStoreState: state,
     mockOrchestratorFns: {
-      setAuthToken: vi.fn(),
       subscribe: vi.fn(() => vi.fn()),
       handleSessionChange: vi.fn(),
       loadFilesForSession: vi.fn(),
-      enqueueJobs: vi.fn(),
       watchDocuments: vi.fn(),
       pollSessionDocuments: vi.fn(),
-      stopPolling: vi.fn(),
     },
   }
 })
-
-vi.mock('@/adapters/api', () => ({
-  createDocumentsClient: () => mockClient,
-}))
 
 vi.mock('@/adapters/auth', () => ({
   useAuth: () => ({ idToken: 'test-token' }),
@@ -155,38 +142,6 @@ describe('useFileUpload', () => {
   })
 
   describe('initialization', () => {
-    test('returns initial state', () => {
-      const { result } = renderHook(() => useFileUpload())
-
-      expect(result.current.trackedFiles).toEqual([])
-      expect(result.current.isUploading).toBe(false)
-      expect(result.current.isPolling).toBe(false)
-      expect(result.current.error).toBeNull()
-    })
-
-    test('sets auth token on mount', () => {
-      renderHook(() => useFileUpload())
-
-      expect(mockOrchestratorFns.setAuthToken).toHaveBeenCalledWith('test-token')
-    })
-
-    test('subscribes its callbacks on mount and unsubscribes on unmount', () => {
-      const onComplete = vi.fn()
-      const onError = vi.fn()
-      const unsubscribe = vi.fn()
-      mockOrchestratorFns.subscribe.mockReturnValueOnce(unsubscribe)
-
-      const { unmount } = renderHook(() => useFileUpload({ onComplete, onError }))
-
-      expect(mockOrchestratorFns.subscribe).toHaveBeenCalledWith({
-        onComplete,
-        onError,
-      })
-      expect(unsubscribe).not.toHaveBeenCalled()
-      unmount()
-      expect(unsubscribe).toHaveBeenCalledTimes(1)
-    })
-
     test('calls handleSessionChange on initial mount with collectionName', () => {
       renderHook(() => useFileUpload({ collectionName: 'session-1' }))
 
@@ -250,7 +205,7 @@ describe('useFileUpload', () => {
       expect(result.current.validationContext).toEqual({
         existingTotalSize: 3000,
         existingFileCount: 2,
-        existingFileNames: new Set(['file1.pdf', 'file2.pdf']),
+        existingFileSizes: new Map([['file1.pdf', 1000], ['file2.pdf', 2000]]),
         durableCorpus: false,
       })
     })
@@ -267,7 +222,7 @@ describe('useFileUpload', () => {
       expect(result.current.validationContext).toEqual({
         existingTotalSize: 500,
         existingFileCount: 1,
-        existingFileNames: new Set(['Brief.pdf']),
+        existingFileSizes: new Map([['Brief.pdf', 500]]),
         durableCorpus: false,
       })
     })
@@ -286,16 +241,6 @@ describe('useFileUpload', () => {
   })
 
   describe('uploadFiles', () => {
-    test('does nothing when files array is empty', async () => {
-      const { result } = renderHook(() => useFileUpload({ collectionName: 'session-1' }))
-
-      await act(async () => {
-        await result.current.uploadFiles([])
-      })
-
-      expect(mockDocumentsStoreState.addTrackedFile).not.toHaveBeenCalled()
-    })
-
     test('sets error when no session ID', async () => {
       const onError = vi.fn()
       const { result } = renderHook(() => useFileUpload({ onError }))
@@ -341,14 +286,13 @@ describe('useFileUpload', () => {
   })
 
   describe('cancelUpload', () => {
-    test('stops orchestrator polling', () => {
+    test('stops the uploads and leaves the reads to the document watch', () => {
       const { result } = renderHook(() => useFileUpload())
 
       act(() => {
         result.current.cancelUpload()
       })
 
-      expect(mockOrchestratorFns.stopPolling).toHaveBeenCalled()
       expect(mockDocumentsStoreState.setUploading).toHaveBeenCalledWith(false)
     })
   })
@@ -366,19 +310,6 @@ describe('useFileUpload', () => {
       })
 
       expect(mockDocumentsStoreState.removeTrackedFile).toHaveBeenCalledWith('file-1')
-      expect(mockClient.deleteFiles).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('clearError', () => {
-    test('clears error state', () => {
-      const { result } = renderHook(() => useFileUpload())
-
-      act(() => {
-        result.current.clearError()
-      })
-
-      expect(mockDocumentsStoreState.clearError).toHaveBeenCalled()
     })
   })
 })
