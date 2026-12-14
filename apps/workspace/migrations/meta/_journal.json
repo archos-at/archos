@@ -2259,8 +2259,29 @@
     {
       "idx": 322,
       "version": "7",
+      "when": 1797046500000,
+      "tag": "0322_private_project_chat_owner_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 323,
+      "version": "7",
+      "when": 1797046600000,
+      "tag": "0323_intake_setup_step",
+      "breakpoints": true
+    },
+    {
+      "idx": 324,
+      "version": "7",
+      "when": 1797046700000,
+      "tag": "0324_address_register_streets",
+      "breakpoints": true
+    },
+    {
+      "idx": 325,
+      "version": "7",
       "when": 1797132800000,
-      "tag": "0322_listen_abgleich_skill",
+      "tag": "0325_listen_abgleich_skill",
       "breakpoints": true
     }
   ]

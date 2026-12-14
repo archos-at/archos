@@ -314,6 +314,58 @@
                   "maxLength": 100
                 }
               },
+              "sourceDocuments": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "titleBlock",
+                    "siteLayout",
+                    "submissionSiteLayout",
+                    "floorLayout",
+                    "section",
+                    "elevation",
+                    "buildingDescription",
+                    "permit",
+                    "landRegister",
+                    "zoning",
+                    "developmentPlan",
+                    "energyCertificate",
+                    "fireSafety",
+                    "structural",
+                    "hazardZonePlan",
+                    "contaminatedSites",
+                    "noise",
+                    "heritageList"
+                  ]
+                }
+              },
+              "unreadable": {
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fileName": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "failed",
+                        "partial"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fileName",
+                    "reason"
+                  ]
+                }
+              },
               "decisive": {
                 "type": "boolean"
               },
@@ -677,6 +729,58 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          }
+        },
+        "sourceDocuments": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "titleBlock",
+              "siteLayout",
+              "submissionSiteLayout",
+              "floorLayout",
+              "section",
+              "elevation",
+              "buildingDescription",
+              "permit",
+              "landRegister",
+              "zoning",
+              "developmentPlan",
+              "energyCertificate",
+              "fireSafety",
+              "structural",
+              "hazardZonePlan",
+              "contaminatedSites",
+              "noise",
+              "heritageList"
+            ]
+          }
+        },
+        "unreadable": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fileName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "failed",
+                  "partial"
+                ]
+              }
+            },
+            "required": [
+              "fileName",
+              "reason"
+            ]
           }
         },
         "decisive": {
@@ -1704,6 +1808,58 @@
                   "maxLength": 100
                 }
               },
+              "sourceDocuments": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "titleBlock",
+                    "siteLayout",
+                    "submissionSiteLayout",
+                    "floorLayout",
+                    "section",
+                    "elevation",
+                    "buildingDescription",
+                    "permit",
+                    "landRegister",
+                    "zoning",
+                    "developmentPlan",
+                    "energyCertificate",
+                    "fireSafety",
+                    "structural",
+                    "hazardZonePlan",
+                    "contaminatedSites",
+                    "noise",
+                    "heritageList"
+                  ]
+                }
+              },
+              "unreadable": {
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fileName": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "failed",
+                        "partial"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fileName",
+                    "reason"
+                  ]
+                }
+              },
               "decisive": {
                 "type": "boolean"
               },
@@ -1812,6 +1968,58 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 100
+                }
+              },
+              "sourceDocuments": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "titleBlock",
+                    "siteLayout",
+                    "submissionSiteLayout",
+                    "floorLayout",
+                    "section",
+                    "elevation",
+                    "buildingDescription",
+                    "permit",
+                    "landRegister",
+                    "zoning",
+                    "developmentPlan",
+                    "energyCertificate",
+                    "fireSafety",
+                    "structural",
+                    "hazardZonePlan",
+                    "contaminatedSites",
+                    "noise",
+                    "heritageList"
+                  ]
+                }
+              },
+              "unreadable": {
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fileName": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "failed",
+                        "partial"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fileName",
+                    "reason"
+                  ]
                 }
               },
               "decisive": {
@@ -2469,6 +2677,69 @@
                   "maxLength": 200
                 }
               },
+              "shift": {
+                "description": "Set only when the project raises the existing building’s class.",
+                "type": "object",
+                "properties": {
+                  "existing": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "highRise": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "highRise"
+                    ]
+                  },
+                  "crossed": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "existing": {
+                          "type": "number"
+                        },
+                        "planned": {
+                          "type": "number"
+                        },
+                        "limit": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "existing",
+                        "planned",
+                        "limit"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "existing",
+                  "crossed"
+                ]
+              },
               "suggestion": {
                 "anyOf": [
                   {
@@ -3088,6 +3359,9 @@
                       }
                     ]
                   },
+                  "title": {
+                    "type": "string"
+                  },
                   "designation": {
                     "type": [
                       "string",
@@ -3165,6 +3439,7 @@
                   "editionId",
                   "role",
                   "qualifier",
+                  "title",
                   "designation",
                   "editionLabel",
                   "applicability",
@@ -3178,12 +3453,153 @@
               "additionalProperties": {
                 "type": "string"
               }
+            },
+            "referenceDate": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "basis": {
+                  "type": "string",
+                  "enum": [
+                    "filed_on",
+                    "today"
+                  ]
+                }
+              },
+              "required": [
+                "date",
+                "basis"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
             "gate",
             "uses",
             "factLabels"
+          ],
+          "additionalProperties": false
+        },
+        "procedure": {
+          "type": "object",
+          "properties": {
+            "filedOn": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 20
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "suggested",
+                    "confirmed",
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "value",
+                "state"
+              ],
+              "additionalProperties": false
+            },
+            "decidedOn": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 20
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "suggested",
+                    "confirmed",
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "value",
+                "state"
+              ],
+              "additionalProperties": false
+            },
+            "worksStartedOn": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 20
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "suggested",
+                    "confirmed",
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "value",
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "filedOn",
+            "decidedOn",
+            "worksStartedOn"
           ],
           "additionalProperties": false
         },
@@ -3298,6 +3714,58 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100
+                    }
+                  },
+                  "sourceDocuments": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "titleBlock",
+                        "siteLayout",
+                        "submissionSiteLayout",
+                        "floorLayout",
+                        "section",
+                        "elevation",
+                        "buildingDescription",
+                        "permit",
+                        "landRegister",
+                        "zoning",
+                        "developmentPlan",
+                        "energyCertificate",
+                        "fireSafety",
+                        "structural",
+                        "hazardZonePlan",
+                        "contaminatedSites",
+                        "noise",
+                        "heritageList"
+                      ]
+                    }
+                  },
+                  "unreadable": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "fileName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "failed",
+                            "partial"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "fileName",
+                        "reason"
+                      ]
                     }
                   },
                   "decisive": {
@@ -3451,6 +3919,58 @@
                             "maxLength": 100
                           }
                         },
+                        "sourceDocuments": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "titleBlock",
+                              "siteLayout",
+                              "submissionSiteLayout",
+                              "floorLayout",
+                              "section",
+                              "elevation",
+                              "buildingDescription",
+                              "permit",
+                              "landRegister",
+                              "zoning",
+                              "developmentPlan",
+                              "energyCertificate",
+                              "fireSafety",
+                              "structural",
+                              "hazardZonePlan",
+                              "contaminatedSites",
+                              "noise",
+                              "heritageList"
+                            ]
+                          }
+                        },
+                        "unreadable": {
+                          "maxItems": 3,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "fileName": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "failed",
+                                  "partial"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "fileName",
+                              "reason"
+                            ]
+                          }
+                        },
                         "decisive": {
                           "type": "boolean"
                         },
@@ -3527,6 +4047,16 @@
         },
         "setupPublished": {
           "type": "boolean"
+        },
+        "setupStep": {
+          "type": "string",
+          "enum": [
+            "project",
+            "filing",
+            "reading",
+            "questions",
+            "profile"
+          ]
         },
         "readingProgress": {
           "type": "object",

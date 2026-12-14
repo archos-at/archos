@@ -15,6 +15,7 @@ import { formatMonth } from '../completed-note'
 import { BuildingsCard, type ChangeBuilding } from '../profile/buildings-card'
 import { ClassCard } from '../profile/class-card'
 import { FindingsCard } from '../profile/findings-card'
+import { MailAddressCard } from '../profile/mail-address-card'
 import { finishDecisions } from '../profile/profile-review'
 import { RulesCard } from '../profile/rules-card'
 import { PRIMARY_ACTION_CLASS, StepFooter } from '../setup-frame'
@@ -66,6 +67,9 @@ export function ProfileStep({ view, projectId, canDecide, busy, onDecide, onComp
           editable={!finished}
           {...decide}
         />
+      </div>
+      <div className="mt-4 empty:hidden md:mt-5">
+        <MailAddressCard projectId={projectId} />
       </div>
       <FinishFooter view={view} canDecide={canDecide} busy={busy} onDecide={onDecide} onComplete={onComplete} />
     </div>

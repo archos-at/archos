@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -120,3 +121,47 @@ def test_the_backend_takes_the_shells_key_before_the_placeholder():
     assert _backend_llm_key(OPENROUTER_API_KEY="sk-real") == "sk-real"
     assert _backend_llm_key(OPENROUTER_KEY="sk-other") == "sk-other"
     assert _backend_llm_key(OPENROUTER_API_KEY="sk-real", OPENROUTER_KEY="sk-other") == "sk-real"
+
+
+UI_DIR = STACK.parents[1] / "apps" / "workspace"
+needs_ui_modules = pytest.mark.skipif(
+    shutil.which("node") is None or not (UI_DIR / "node_modules" / "iron-session").is_dir(),
+    reason="node or the workspace's node_modules is missing",
+)
+
+
+@needs_ui_modules
+def test_a_minted_session_is_one_authkit_reads_as_a_user_access_token(tmp_path):
+    env = {
+        "PATH": os.environ["PATH"],
+        "LOCAL_STACK_DIR": str(tmp_path),
+        "LOCAL_STACK_UI_DIR": str(UI_DIR),
+        "LOCAL_STACK_WORKOS_PORT": "4010",
+        "WORKOS_CLIENT_ID": "client_local_stack",
+        "WORKOS_COOKIE_PASSWORD": "local-stack-cookie-password-0123456789",  # pragma: allowlist secret
+    }
+    sealed = subprocess.run(
+        ["node", str(STACK / "fake-workos.mjs"), "mint", "anna"], env=env, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    claims = subprocess.run(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            "import { createRequire } from 'node:module';"
+            f"const require = createRequire({str(UI_DIR / 'package.json')!r});"
+            "const { unsealData } = require('iron-session');"
+            "const data = await unsealData(process.argv[1], { password: process.env.WORKOS_COOKIE_PASSWORD });"
+            "const payload = data.accessToken.split('.')[1];"
+            "console.log(Buffer.from(payload, 'base64url').toString());",
+            sealed,
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    payload = json.loads(claims)
+    assert isinstance(payload["sid"], str)
+    assert isinstance(payload["auth_time"], int)
+    assert "sub_type" not in payload

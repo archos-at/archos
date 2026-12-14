@@ -16,7 +16,7 @@ import { streamKnowledgeBaseCorpus } from '@/lib/knowledge/service'
 
 const request = (token: string | null): Request =>
   new Request('http://localhost/api/internal/oib-corpus', {
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 describe('GET /api/internal/oib-corpus', () => {

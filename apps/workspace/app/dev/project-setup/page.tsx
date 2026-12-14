@@ -7,9 +7,12 @@ import {
   INTAKE_FILING_STATES,
   INTAKE_FIXTURES,
   INTAKE_REGISTER,
+  PROCEDURE_FIXTURES,
   type IntakeFixtureName,
 } from '@/app/dev/_fixtures/project-intake'
+import { installFixtureAddresses } from './fixture-addresses'
 import { installFixtureDocuments } from './fixture-documents'
+import { installFixtureMailAddress } from './fixture-mail-address'
 import { IntakeSetupView } from '@/features/project-intake/components/intake-setup-view'
 import {
   createFixtureParticipantsClient,
@@ -25,6 +28,8 @@ import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-sugg
 import type { BuildingOperation, IntakeDecision } from '@/lib/project-intake/types'
 
 installFixtureDocuments(INTAKE_FIXTURES.ready)
+installFixtureAddresses()
+installFixtureMailAddress()
 
 const FIXTURE_PROJECT_NAME = 'Aufstockung Lacknergasse'
 
@@ -53,7 +58,11 @@ export default function ProjectSetupPreviewPage({
     typeof params.reading === 'string' && params.reading in READING_FIXTURES
       ? (params.reading as keyof typeof READING_FIXTURES)
       : null
-  const view = readingName
+  const procedureName =
+    typeof params.procedure === 'string' && params.procedure in PROCEDURE_FIXTURES
+      ? (params.procedure as keyof typeof PROCEDURE_FIXTURES)
+      : null
+  const fixtureView = readingName
     ? READING_FIXTURES[readingName]
     : profileName
       ? PROFILE_STEP_FIXTURES[profileName]
@@ -63,6 +72,8 @@ export default function ProjectSetupPreviewPage({
           params.site === 'register'
           ? INTAKE_REGISTER
           : INTAKE_FIXTURES[name]
+  // `?procedure=filed|filedDayUnknown|approved|planning`: step 1's „Stand“ with that procedure (KAN-77).
+  const view = procedureName ? { ...fixtureView, procedure: PROCEDURE_FIXTURES[procedureName] } : fixtureView
   const [sent, setSent] = useState<string | null>(null)
   const projectState = isProjectStepState(params.project) ? params.project : 'team'
   const participantsClient = useMemo(
@@ -79,7 +90,7 @@ export default function ProjectSetupPreviewPage({
   return (
     <div className="bg-background h-dvh" data-testid="project-setup-preview">
       <IntakeSetupView
-        key={`${name}-${projectState}-${profileName ?? ''}-${questionsName ?? ''}-${readingName ?? ''}`}
+        key={`${name}-${projectState}-${profileName ?? ''}-${questionsName ?? ''}-${readingName ?? ''}-${procedureName ?? ''}`}
         participantsClient={participantsClient}
         view={view}
         projectId={view.projectId}

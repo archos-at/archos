@@ -19,7 +19,7 @@ events. `tests/test_posthog_boundaries.py` enforces that.
   crossing a limit) has no user, and no event carries a fresh random id any
   more: `captureServer` (Node) and `posthog_client.resolve_identity` (Python)
   file it under the stable id `organization:<org id>` when the office is known,
-  else `system`, with `$process_person_profile: false`, so no person is minted
+  else `system`, with the event option `process_person_profile: false`, so no person is minted
   and a per-office funnel still joins. An exception takes the acting user and
   office from the request's tenant scope (Node) or signed envelope (Python).
 - **Every event carries `deployment`**, the Pulumi stack it came from (`prod`,
@@ -78,7 +78,7 @@ events. `tests/test_posthog_boundaries.py` enforces that.
   un-awaited behind their own `try`. With PostHog unconfigured every call is a
   no-op and reads nothing.
 - **Every server event passes `scrubServerEvent`** (`lib/analytics/scrub-server-event.ts`),
-  posthog-node's `before_send`, which removes the query and fragment parameters
+  posthog-node's `beforeSend`, which removes the query and fragment parameters
   named `sig`, `token`, `secret`, `key`, `code` or `state` from any string in
   the event, so a signed image link or an OAuth callback cannot leave the process
   by accident.
@@ -229,8 +229,8 @@ No-op until `initPosthogClient` ran, which needs the host and project token in
 | `inbound_mail_filed_as_suggested` | `surface` (`row`: a ready row's own press, `ready_section`: the „Bereit“ heading's „Alle … ablegen“, `thread_group`, `selection`), `mails`, `files`, `texts` | `features/inbound-mail/components/inbound-mail-workspace.tsx`, once the request is accepted. Whether „Bereit“ is how people file: the share of `row` and `ready_section` against `selection`, and mails per press |
 | `inbound_mail_details_opened` | `status`, `risk_level` | `features/inbound-mail/components/mail-header.tsx`, the header's „Details“. Whether the evidence folded behind it (recipients, the original, the expiry) is still wanted; should stay rare, with `mail_thread_original_downloaded` flat |
 | `inbound_mail_filed_outcome_opened` | `kind` (`attachment`, `message`) | `features/inbound-mail/components/filed-to.tsx`, „Öffnen“ beside a filed part's „Abgelegt in … · Fassung N“: whether people check where things went |
-| `inbound_mail_address_copied` | `surface` (`dialog`, `never_used`, `overview`, `settings`) | `features/inbound-mail/components/inbound-mail-address.tsx`, after the address reached the clipboard. With the next row, the first step of the funnel project created → address handed out → first `inbound_mail_received` |
-| `inbound_mail_address_contact_saved` | `surface`, as above | `features/inbound-mail/components/inbound-mail-address.tsx`, „Als Kontakt sichern“ |
+| `inbound_mail_address_copied` | `surface` (`dialog`, `never_used`, `settings`: the „Kopieren“ button; `start_hint`: the dismissible hint over the waiting mail of the E-Mail-Eingang; `overview`: the project overview's tile; `setup`: the Steckbrief, the setup's last step; `header`: the E-Mail-Eingang's header) | after the address reached the clipboard: `features/inbound-mail/address-value.tsx` (`AddressValue`, for `overview` and `setup`), `features/inbound-mail/components/inbound-mail-address.tsx` (`dialog`, `never_used`, `settings`, `start_hint`), `features/inbound-mail/components/inbound-mail-header-actions.tsx` (`header`). With the next row, the first step of the funnel project created → address handed out → first `inbound_mail_received` |
+| `inbound_mail_address_contact_saved` | `surface` (`dialog`, `never_used`, `overview`, `settings`) | `features/inbound-mail/components/inbound-mail-address.tsx`, „Als Kontakt sichern“ |
 | `viewer_action_outcome` | `action` (the allow-list name), `outcome` (`shown`, `offered`, `refused`, `failed`, `undone`, `kept`), `reason` (why it was offered or refused, else null) | `features/chat/lib/viewer-actions.ts`, each change of a viewer action's status on the asker's page (ADR-0144). Never the document or the passage |
 | `viewer_actions_auto_changed` | `on` | `features/chat/lib/viewer-actions.ts`, the „Automatisch öffnen“ switch under an answer or on the profile page |
 | `whats_new_shown` | `week` (the ISO week of the summary, `2026-W44`) | `features/whats-new/components/whats-new-notice.tsx`, once when the „Neu diese Woche“ notice opens (ADR-0156). Not for someone new here, whose week is recorded without a notice |

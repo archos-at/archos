@@ -946,8 +946,8 @@ agent (`drawing_measure`) and an outside agent.
     the same for the person, the agent and an outside agent: `total` and `boxes` are
     the places besides the example, `example` is the box drawn, and `withExample`
     (`total` + 1) is the count when the example itself sits on the drawing. The agent's
-    text states both numbers; the BFF wire (`drawing-tape/wire.ts`) sets the example
-    apart in an answer that lacks `withExample` from a backend of the release before.
+    text states both numbers. The BFF wire (`drawing-tape/wire.ts`) requires `withExample`
+    and refuses an answer without it.
   * *Accuracy on the fixtures:* on the ground-truth set, four clicks into each room of
     every view (168 clicks): with a correct calibration all 168 are found and every true
     area lies in its interval; without one, 80 are stated, each holding its true value,

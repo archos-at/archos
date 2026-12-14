@@ -9,6 +9,7 @@ import { captureServer } from '@/lib/analytics/posthog-server'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { neutralizeCollaborationForProject } from '@/lib/collaboration/cleanup'
 import { listConversationIdsForProject } from '@/lib/conversations/repository'
+import { withSystemReaderInsteadOfPerson } from '@/lib/db/tenant-context'
 import { endFollowsOfClosedProject, rearmParkedOneShots } from './status-effects'
 import { computePurgeAfter, projectGraceDays } from '@/lib/deletion/policy'
 import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors'
@@ -293,8 +294,10 @@ export async function deleteProject(
   await softDeleteProjectAndEnqueue(project, session.userId, purgeAfter)
 
   try {
-    const conversationIds = await listConversationIdsForProject(projectId, session.organizationId)
-    await neutralizeCollaborationForProject(session.organizationId, projectId, conversationIds)
+    await withSystemReaderInsteadOfPerson(session.organizationId, 'collaboration-cleanup', async () => {
+      const conversationIds = await listConversationIdsForProject(projectId, session.organizationId)
+      await neutralizeCollaborationForProject(session.organizationId, projectId, conversationIds)
+    })
   } catch (error) {
     console.warn('[projects] collaboration neutralization on project delete failed:', error)
   }

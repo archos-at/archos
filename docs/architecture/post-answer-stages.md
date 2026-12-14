@@ -324,7 +324,7 @@ primitive gives them one.
 `memoryReflectionEnabled` is decided **once per WebSocket upgrade**, at
 `app/api/auth/websocket-scope/route.ts:57-62` via `isMemoryReflectionEnabled`
 (`lib/workos/feature-flags.ts:80-87`), forwarded as
-`x-grid-feature-memory-reflection` and read fail-closed on the agent side
+`x-feature-memory-reflection` and read fail-closed on the agent side
 (`project_context.py:265-271`, field at `:295`, parse at `:332`).
 
 - With `ENFORCE_FEATURE_FLAGS=true`: the per-org WorkOS `memory-reflection`
@@ -405,7 +405,7 @@ emitted_card_types: frozenset[str], answer_confidence
 ```
 
 > **[as built]** Two corrections. `locale` is **not** a field: there is no locale
-> in the signed request-context envelope or in any `X-Grid-*` header, so it could
+> in the signed request-context envelope or in any context header, so it could
 > only ever have been `None` — and a fact that is always absent is worse than no
 > field, because a gate can be written against it and never fire. `federal_state` is
 > there and is real. One field was added: `enabled_stages: frozenset[str] | None`,

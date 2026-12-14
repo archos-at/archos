@@ -21,7 +21,6 @@ from agent.observability import posthog_exceptions
 from agent.stages.delivery import register_stage_frame_sink
 from agent_host.auth.middleware import AuthMiddleware
 from agent_host.context_envelope import RequestContextEnvelopeMiddleware
-from agent_host.legacy_headers import LegacyHeaderNamesMiddleware
 from nat.builder.workflow_builder import WorkflowBuilder
 from nat.cli.register_workflow import register_front_end  # noqa: TID251
 from nat.data_models.config import Config
@@ -255,7 +254,6 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
 def _add_request_middleware(app: FastAPI, *, validators: list, require_auth: bool, role: WebRole) -> None:
     app.add_middleware(RequestContextEnvelopeMiddleware, require_auth=require_auth, validators=validators)
     app.add_middleware(AuthMiddleware, validators=validators, require_auth=require_auth)
-    app.add_middleware(LegacyHeaderNamesMiddleware)
     app.add_middleware(InFlightMiddleware, role=role.value)
 
 

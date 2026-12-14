@@ -24,9 +24,9 @@ def _sign(raw_json: str, secret: str) -> str:
 def _envelope_headers(payload: dict, secret: str | None = SECRET) -> list[tuple[bytes, bytes]]:
     raw = json.dumps(payload)
     header = base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
-    headers = [(b"x-grid-request-context", header.encode())]
+    headers = [(b"x-request-context", header.encode())]
     if secret:
-        headers.append((b"x-grid-request-context-sig", _sign(raw, secret).encode()))
+        headers.append((b"x-request-context-sig", _sign(raw, secret).encode()))
     return headers
 
 
@@ -228,7 +228,7 @@ class TestExemptions:
         scope = _http_scope(
             "/v1/jobs/async/submit",
             user={"type": "jwt"},
-            extra_headers=[(b"x-grid-internal-token", b"internal-secret")],
+            extra_headers=[(b"x-internal-token", b"internal-secret")],
         )
 
         await mw(scope, AsyncMock(), AsyncMock())
@@ -276,7 +276,7 @@ class TestHttpEnforcement:
         assert messages[0]["status"] == 403
         body = json.loads(messages[1]["body"].decode())
         assert body["error"] == "context_envelope_required"
-        assert body["detail"] == "missing or invalid X-Grid-Request-Context envelope"
+        assert body["detail"] == "missing or invalid X-Request-Context envelope"
 
     @pytest.mark.asyncio
     async def test_authenticated_jwt_with_valid_envelope_allowed(self, monkeypatch, capture_asgi):
