@@ -3768,6 +3768,10 @@
     "de": "Im E-Mail-Eingang heißt die Schaltfläche, die alle ablagebereiten E-Mails ablegt, jetzt „Alle {n} ablagebereiten E-Mails ablegen“, damit sie nicht mehr wie die Schaltfläche neben einer Unterhaltung klingt. Bei einem Anhang ersetzt „Details ändern“ die abgeschnitten wirkende Beschriftung „Name, Dokumentart …“."
   },
   {
+    "en": "In the English app, the setup questions now name the document to upload in English only, such as \"the permit\", without a German term in brackets.",
+    "de": "In der englischen App nennen die Setup-Fragen das hochzuladende Dokument jetzt nur auf Englisch, zum Beispiel „the permit“, ohne deutschen Begriff in Klammern."
+  },
+  {
     "en": "In the Herleitung a passage read by point now shows the point, such as „Pkt. 3.5.2“, before the page.",
     "de": "In der Herleitung steht bei einer punktgenau gelesenen Stelle jetzt der Punkt, etwa „Pkt. 3.5.2“, vor der Seite."
   },
