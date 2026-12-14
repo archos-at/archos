@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { describe, expect, it } from 'vitest'
 import { callsTo, parseSource, ts } from '@/test-utils/source-ast'
 import { CARRIED_STATE, RESULTS_DIR } from './carried-state'
 
@@ -19,7 +20,9 @@ const HOW =
 
 type Found = { pid: number; afterLeave: boolean; left: string[] }
 
-const testConfig = () => (Bun.TOML.parse(readFileSync(path.join(UI_ROOT, 'bunfig.toml'), 'utf8')) as { test: Record<string, unknown> }).test
+const { TOML } = (globalThis as unknown as { Bun: { TOML: { parse(text: string): unknown } } }).Bun
+
+const testConfig = () => (TOML.parse(readFileSync(path.join(UI_ROOT, 'bunfig.toml'), 'utf8')) as { test: Record<string, unknown> }).test
 
 async function nextFileFinds(withPreloads: boolean): Promise<string[]> {
   const dir = mkdtempSync(path.join(tmpdir(), 'carried-state-'))

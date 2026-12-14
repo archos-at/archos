@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { it } from 'vitest'
 import { CARRIED_STATE, RESULTS_DIR } from '../../carried-state'
 
 it('leaves every carried state behind', () => {
