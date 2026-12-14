@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import shutil
 import subprocess
+import tempfile
 import threading
 import urllib.error
 import urllib.request
@@ -15,6 +17,8 @@ from .fixture import REPO_ROOT
 from .fixture import Fixture
 
 GATE = Path(__file__).with_name("gate.ts")
+WORKSPACE = REPO_ROOT / "apps" / "workspace"
+INSTALL = "bun install --frozen-lockfile (in apps/workspace)"
 JOB_ID = "intake-eval-job"
 
 
@@ -26,28 +30,43 @@ class Gate:
         bun = shutil.which("bun")
         if bun is None:
             raise GateError("bun is not on the PATH; the intake route's logic runs under bun (gate.ts)")
+        if not (WORKSPACE / "node_modules").is_dir():
+            raise GateError(f"apps/workspace has no node_modules, and gate.ts imports its packages: run {INSTALL}")
+        self._stderr = tempfile.TemporaryFile()
         self._process = subprocess.Popen(
-            [bun, "run", str(GATE)],
+            [bun, "--no-install", "run", str(GATE)],
             cwd=REPO_ROOT,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
+            stderr=self._stderr,
         )
         self._lock = threading.Lock()
 
     def ask(self, request: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
             assert self._process.stdin is not None and self._process.stdout is not None
-            self._process.stdin.write((json.dumps(request, ensure_ascii=False) + "\n").encode("utf-8"))
-            self._process.stdin.flush()
+            with contextlib.suppress(BrokenPipeError):
+                self._process.stdin.write((json.dumps(request, ensure_ascii=False) + "\n").encode("utf-8"))
+                self._process.stdin.flush()
             line = self._process.stdout.readline().decode("utf-8")
         if not line:
-            raise GateError("the gate process ended")
+            raise GateError(self._ended())
         return json.loads(line)
+
+    def _ended(self) -> str:
+        self._process.wait(timeout=10)
+        self._stderr.seek(0)
+        said = self._stderr.read().decode("utf-8", "replace").strip()
+        missing = "Cannot find package" in said or "Cannot find module" in said
+        hint = f"\napps/workspace's packages are missing or stale: run {INSTALL}" if missing else ""
+        return f"gate.ts exited with {self._process.returncode}; its stderr:\n{said or '(empty)'}{hint}"
 
     def close(self) -> None:
         if self._process.stdin:
-            self._process.stdin.close()
+            with contextlib.suppress(BrokenPipeError):
+                self._process.stdin.close()
         self._process.wait(timeout=10)
+        self._stderr.close()
 
 
 class FakeIntakeBff:

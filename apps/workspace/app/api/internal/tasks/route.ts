@@ -54,7 +54,7 @@ export const POST = internalApiRoute(
   {
     tenancy: {
       fromPayload:
-        'the verified X-Grid-Request-Context envelope (organizationId), never the request body',
+        'the verified X-Request-Context envelope (organizationId), never the request body',
     },
     status: 201,
   },

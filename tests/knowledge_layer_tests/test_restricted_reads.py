@@ -380,12 +380,12 @@ async def test_the_lookup_echoes_the_turns_signed_envelope(monkeypatch):
     monkeypatch.setattr("agent.project_context.get_request_envelope_from_context", lambda: ("ZW52ZWxvcGU", "c2ln"))
 
     assert await locate(PROJ, "plan.png", ORGANISATION) == StoredFile(ORGANISATION, FILE_ID, {"fileId": FILE_ID})
-    assert seen[-1]["x-grid-request-context"] == "ZW52ZWxvcGU"
-    assert seen[-1]["x-grid-request-context-sig"] == "c2ln"
+    assert seen[-1]["x-request-context"] == "ZW52ZWxvcGU"
+    assert seen[-1]["x-request-context-sig"] == "c2ln"
 
     monkeypatch.setattr("agent.project_context.get_request_envelope_from_context", lambda: (None, None))
     await locate(PROJ, "plan.png", ORGANISATION)
-    assert "x-grid-request-context" not in seen[-1]
+    assert "x-request-context" not in seen[-1]
 
 
 async def test_the_lookup_carries_the_revision_the_bff_names(monkeypatch):

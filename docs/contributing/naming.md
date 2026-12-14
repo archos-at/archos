@@ -232,7 +232,7 @@ name is never renamed in place.
 
 | Step | What happens | Where it lives |
 |---|---|---|
-| Expand | Every reader accepts the old and the new name. All old names of a surface sit in one legacy module, whose header says `drop after release N` | `RENAMED_OPERATIONS` (operations), `bff/http/legacy-header-names.ts` and `agent_host.legacy_headers` (headers), `adopt_legacy_names` and `legacy-env-names.cjs` (env vars), migrations 0189 to 0191 (stored values) |
+| Expand | Every reader accepts the old and the new name. All old names of a surface sit in one legacy module, whose header says `drop after release N` | `RENAMED_OPERATIONS` (operations), `adopt_legacy_names` and `legacy-env-names.cjs` (env vars), migrations 0189 to 0191 (stored values) |
 | Switch | The writers and senders that deploy separately move to the new name, a release later; a release note announces the deprecation | |
 | Contract | After the owner confirms the release has run, a separate change deletes the legacy module and lowers both baselines | |
 

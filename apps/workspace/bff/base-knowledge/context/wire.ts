@@ -63,6 +63,7 @@ export const contextUseSchema = z
     connectsBy: z.array(z.enum(CONNECTING_FACTORS)).min(1),
     labels: z.array(z.enum(USE_LABELS)).max(USE_LABELS.length),
     corpusFiles: z.array(z.string()),
+    title: z.string(),
     designation: z.string().nullable(),
     editionLabel: z.string().nullable(),
     issuer: z.string().max(MAX_ISSUER_CHARS).nullable(),

@@ -14,7 +14,6 @@ var READ_WAIT_MS = 400
 var MESSAGE_CLOSE = 'close-notifications'
 var MESSAGE_NAVIGATE = 'navigate'
 var INBOX_TAG = 'inbox'
-var LEGACY_NAMES = { close: 'piloti:close-notifications', navigate: 'piloti:navigate', tag: 'piloti-inbox' } // drop after release 2026-W50
 
 function isString(value) {
   return typeof value === 'string' && value.length > 0
@@ -85,10 +84,6 @@ function pickWindow(windows, origin) {
   return visible.length > 0 ? visible[0] : ours[0] || null
 }
 
-function currentTag(tag) {
-  return tag === LEGACY_NAMES.tag ? INBOX_TAG : tag
-}
-
 /**
  * Which of these notifications a close request names: all of them, the items it
  * lists (a notification remembers its inbox item in `data.itemId`), or the tags.
@@ -96,10 +91,10 @@ function currentTag(tag) {
 function notificationsToClose(notifications, request) {
   if (request && request.all === true) return notifications
   var itemIds = request && Array.isArray(request.itemIds) ? request.itemIds : []
-  var tags = request && Array.isArray(request.tags) ? request.tags.map(currentTag) : []
+  var tags = request && Array.isArray(request.tags) ? request.tags : []
   return notifications.filter(function (notification) {
     var itemId = notification.data && notification.data.itemId
-    return tags.indexOf(currentTag(notification.tag)) !== -1 || (isString(itemId) && itemIds.indexOf(itemId) !== -1)
+    return tags.indexOf(notification.tag) !== -1 || (isString(itemId) && itemIds.indexOf(itemId) !== -1)
   })
 }
 
@@ -159,7 +154,6 @@ async function openItem(scope, rawUrl) {
   }
   var path = target.slice(scope.location.origin.length)
   client.postMessage({ type: MESSAGE_NAVIGATE, url: path })
-  client.postMessage({ type: LEGACY_NAMES.navigate, url: path })
 }
 
 /**
@@ -236,7 +230,7 @@ function register(scope) {
   })
   scope.addEventListener('message', function (event) {
     var request = event.data
-    if (!request || (request.type !== MESSAGE_CLOSE && request.type !== LEGACY_NAMES.close)) return
+    if (!request || request.type !== MESSAGE_CLOSE) return
     event.waitUntil(
       scope.registration.getNotifications().then(function (notifications) {
         notificationsToClose(notifications, request).forEach(function (notification) {
@@ -250,7 +244,6 @@ function register(scope) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     INBOX_TAG: INBOX_TAG,
-    LEGACY_NAMES: LEGACY_NAMES,
     MESSAGE_CLOSE: MESSAGE_CLOSE,
     MESSAGE_NAVIGATE: MESSAGE_NAVIGATE,
     READ_PATH: READ_PATH,

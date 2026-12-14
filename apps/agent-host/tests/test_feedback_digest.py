@@ -95,7 +95,7 @@ async def test_the_digest_is_pinned_to_zdr_whatever_the_callers_setting(app, mon
             patch("agent.common.model_overrides.resolve_org_zdr_only", return_value=False),
             patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None),
         ):
-            await client.post("/v1/feedback-digest", json=_BODY, headers={"x-grid-organization-id": "org_platform"})
+            await client.post("/v1/feedback-digest", json=_BODY, headers={"x-organization-id": "org_platform"})
 
     assert _sent_payload(mock_post)["provider"]["zdr"] is True
 

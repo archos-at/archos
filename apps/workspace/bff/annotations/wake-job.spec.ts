@@ -52,7 +52,6 @@ import { markRegion } from './region'
 import { MAX_WAKE_WAITS, runAgentWake, waitAfter, WAKE_REQUIRES } from './wake-job'
 import { countWakes, findWake, handBackDelegation, settleWake } from './wake-repository'
 import { delegationEventId, documentThreadConversationId, wakeTurnId } from './wake-ids'
-import { legacyHeaderName } from '@/lib/http/legacy-header-names'
 
 const SECRET = 'wake-secret'
 const DOC_ID = '11111111-1111-4111-8111-111111111111'
@@ -211,7 +210,6 @@ describe('a wake that runs', () => {
 
     const { headers } = sentRequest()
     expect(headers['x-chat-mode']).toBe('headless')
-    expect(headers[legacyHeaderName('x-chat-mode')]).toBe('headless')
     expect(headers['x-user-id']).toBe('user_anna')
     expect(headers).not.toHaveProperty('authorization')
     const envelope = verifyRequestContextEnvelope(

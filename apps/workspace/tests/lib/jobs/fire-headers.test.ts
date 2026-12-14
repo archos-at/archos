@@ -204,8 +204,7 @@ describe('the headers the BFF puts on a job fire', () => {
   it('spells the worker identity headers the way the worker synthesises them', async () => {
     const sent = await capturedFireHeaders()
 
-    const onTheWire = (name: string) => name.replace(/^x-grid-/, 'x-')
-    expect(lower(fixture.workerIdentityHeaders).filter((name) => !(onTheWire(name) in sent))).toEqual([])
+    expect(lower(fixture.workerIdentityHeaders).filter((name) => !(name in sent))).toEqual([])
     expect(sent['x-organization-id']).toBe('org_123')
     expect(sent['x-project-id']).toBe('proj_789')
     expect(sent['x-user-id']).toBe('user_456')
@@ -221,8 +220,8 @@ describe('the headers the BFF puts on a job fire', () => {
     })
 
     expect(lower(fixture.requiredOnEveryFire).filter((name) => !(name in sent))).toEqual([])
-    expect(sent['x-grid-model-overrides']).toBeUndefined()
-    expect(sent['x-grid-budget']).toBeUndefined()
+    expect(sent['x-model-overrides']).toBeUndefined()
+    expect(sent['x-budget']).toBeUndefined()
   })
 
   it('refuses to fire at all rather than sending an unauthenticated submit', async () => {

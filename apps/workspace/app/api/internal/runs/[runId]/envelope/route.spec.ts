@@ -81,7 +81,7 @@ const member = { role: 'project-editor', closed: false, readsBecauseClosed: fals
 
 function call(runId: string = RUN, init: { body?: string; token?: string | null } = {}) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (init.token !== null) headers['x-grid-internal-token'] = init.token ?? SECRET
+  if (init.token !== null) headers['x-internal-token'] = init.token ?? SECRET
   return POST(
     new Request(`https://example.test/api/internal/runs/${runId}/envelope`, {
       method: 'POST',

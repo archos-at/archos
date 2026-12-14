@@ -57,7 +57,7 @@ function envelopeHeaders(overrides: { conversationId?: string | null; projectId?
 function request(path: string, body: unknown, headers: Record<string, string> = envelopeHeaders()) {
   return new Request(`https://example.test${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-grid-internal-token': SECRET, ...headers },
+    headers: { 'Content-Type': 'application/json', 'x-internal-token': SECRET, ...headers },
     body: JSON.stringify(body),
   })
 }

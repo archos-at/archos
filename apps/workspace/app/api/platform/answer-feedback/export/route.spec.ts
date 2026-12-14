@@ -5,7 +5,6 @@ import { Workbook } from 'exceljs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { feedbackExport, feedbackWeeklyRecord } from '@/test-utils/feedback-export-fixtures'
 import type { FeedbackQuery } from '@/lib/feedback/filters'
-import { legacyHeaderName } from '@/lib/http/legacy-header-names'
 
 const isOwner = { value: false }
 const locale = { value: 'de' as 'de' | 'en' }
@@ -186,7 +185,6 @@ describe('GET /api/platform/answer-feedback/export', () => {
     const res = await GET(request('?format=xlsx'))
 
     expect(res.headers.get('X-Export-Truncated')).toBe('5000')
-    expect(res.headers.get(legacyHeaderName('X-Export-Truncated'))).toBe('5000')
     expect(res.headers.get('Content-Disposition')).toMatch(/_erste-5000\.xlsx"$/)
   })
 
@@ -195,7 +193,6 @@ describe('GET /api/platform/answer-feedback/export', () => {
     const res = await GET(request())
 
     expect(res.headers.get('X-Export-Truncated')).toBeNull()
-    expect(res.headers.get(legacyHeaderName('X-Export-Truncated'))).toBeNull()
     expect(res.headers.get('Content-Disposition')).not.toContain('erste-')
   })
 
@@ -243,7 +240,6 @@ describe('GET /api/platform/answer-feedback/export', () => {
       const res = await GET(request('?summary=weekly'))
 
       expect(res.headers.get('X-Export-Truncated')).toBe('5000')
-      expect(res.headers.get(legacyHeaderName('X-Export-Truncated'))).toBe('5000')
       expect(res.headers.get('Content-Disposition')).toMatch(/_erste-5000\.csv"$/)
     })
 
@@ -251,7 +247,6 @@ describe('GET /api/platform/answer-feedback/export', () => {
       isOwner.value = true
       const res = await GET(request('?summary=weekly&verdict=down&reason=inaccurate&topic=structural'))
       expect(res.headers.get('X-Export-Ignored-Filters')).toBe('verdict,reason')
-      expect(res.headers.get(legacyHeaderName('X-Export-Ignored-Filters'))).toBe('verdict,reason')
     })
   })
 })
