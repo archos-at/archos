@@ -1,3 +1,6 @@
+import type { Locale, Translator } from '@/i18n'
+import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
+import { baseKeyOf, displayValue, questionForKey } from '../../lib/display'
 import type { DerivationReview, IntakeDecision, IntakeView, Suggestion, SuggestionGroup } from '@/lib/project-intake/types'
 
 export const TOP_FINDINGS = 5
@@ -100,6 +103,29 @@ export const CLASS_INPUT_IDS: Record<string, string> = {
   use_units: 'units',
   units_over_400: 'unitOver400',
   uses: 'uses',
+}
+
+export function yesNo(value: ProjectPrimitiveValue): boolean | null {
+  if (typeof value === 'boolean') return value
+  if (value === 'yes') return true
+  if (value === 'no') return false
+  return null
+}
+
+export function classInputValue(t: Translator, locale: Locale, key: string, value: ProjectPrimitiveValue): string {
+  const id = CLASS_INPUT_IDS[baseKeyOf(key)]
+  const question = questionForKey(key)
+  if (!id || !question) return displayValue(key, value)
+  const token = (raw: string): string => t(`class.value.${id}.${raw}`)
+  const answer = question.type === 'boolean' ? yesNo(value) : null
+  if (answer !== null) return t(answer ? 'class.value.yes' : 'class.value.no')
+  if (Array.isArray(value) && question.options) return value.map((item) => token(String(item))).join(', ')
+  if (typeof value === 'string' && question.options) return token(value)
+  if (typeof value === 'number') {
+    const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)
+    return question.unit ? `${number} ${question.unit}` : number
+  }
+  return displayValue(key, value)
 }
 
 export function reasonInputs(
