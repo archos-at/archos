@@ -124,6 +124,41 @@ The mail's text is shown as plain text: links are not opened, and nothing from
 outside is loaded. Long text folds; „Zitierten Text anzeigen“ shows what the
 sender quoted.
 
+## Wer ist das?
+
+Each project keeps its **Parteien**: who the office mails with, each in one
+role (Bauherr, Tragwerksplanung, Prüfingenieur, TGA, Bauphysik/Brandschutz,
+Vermessung, Behörde, Ausführende Firma, Intern, and any role the office adds).
+A party is a firm or a person in that role, „IB Keller“ as Tragwerksplanung,
+however many of its people write. It is not one of the Steckbrief's
+Beteiligte, which are people with their Funktion.
+
+Under the sender of a waiting mail stands its party, „Tragwerksplanung · IB
+Keller“. ARCHOS knows it from, in this order:
+
+1. the exact address someone already assigned;
+2. the sender's domain, when someone assigned the whole domain;
+3. the domain of a colleague's address in this project, when only one party
+   writes from that domain here;
+4. never a public mail domain (gmx.de, gmail.com, a1.net, …): two people with
+   gmx.de addresses are two questions.
+
+When none of these knows the sender, the line says **„Wer ist das?“**. One
+click on a party answers it, and the answer is a rule: the next mail from that
+address is known. „Alle von @ib-keller.example“ assigns the whole domain
+instead; a public mail domain offers no such choice. „Oder eine neue Partei“
+adds a party with its role, or with a role named on the spot, which joins the
+office's list. Anyone who may file mail in the project may answer; a closed
+project asks nothing.
+
+A forwarded mail from a colleague is asked about by its original writer, not
+by the colleague, and only when the colleague's own address is verified. Mail from the office itself is never asked about, and
+neither is a sender whose address is not verified („Adresse nicht überprüfbar“):
+it shows no party either, so a forged address cannot borrow one or become a rule.
+
+A party is worked out each time a mail or a Verlauf is shown, never stored
+with the mail: correcting a rule corrects the mail already filed.
+
 ## Filed directly
 
 A mail is **filed directly**, as you and without a click, when all of this
@@ -409,6 +444,14 @@ names where each file went („S-101_B.pdf (abgelegt in Pläne/Statik)“). The
 document reads oldest first, like a printed file. Each later e-mail adds a
 Fassung, and the newest Fassung holds the whole conversation. ARCHOS answers
 from it and cites one e-mail: „laut E-Mail von … vom …“.
+
+In its „E-Mails“ tab each e-mail names the party of its writer
+(„Tragwerksplanung · IB Keller“), and the Verlauf carries one uniform name
+above its e-mails: the party on the other side, the day of the first e-mail
+and the Verlauf's name, „Statik – 14.10.2026 – Träger DG Lastannahme“. When two
+parties of the project share a role, the party's own name stands in for the
+role. The name is derived each time, never stored; until an outside party of
+the Verlauf is known ([„Wer ist das?“](#wer-ist-das)) there is none.
 
 In the Ablage a Verlauf is listed as what it is: an envelope instead of a page,
 its name without „.md“, „3 E-Mails · zuletzt 14.10.2026“ under it and

@@ -1236,6 +1236,60 @@
    "describe": "{\"name\":\"mail-thread-list\",\"domain\":\"mail\",\"summary\":\"List a project’s email threads\",\"description\":\"A thread is one document; each filed message adds a section and a version. Newest first.\",\"annotations\":{\"title\":\"List a project’s email threads\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"description\":\"Finds this document’s thread.\",\"type\":\"string\",\"format\":\"uuid\"},\"limit\":{\"default\":50,\"description\":\"Default and max 50.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":50},\"cursor\":{\"description\":\"The previous `nextCursor`.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":200}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "project-parties-get",
+   "domain": "mail",
+   "summary": "Read a project’s parties and the addresses that name them",
+   "description": "The firms the office mails with on this project, each in one role (`{key}` from the default list or the office’s `{id, label}`), with the address and domain rules that name a sender’s party. `roles` lists the roles to pick from.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"project-parties-get\",\"domain\":\"mail\",\"summary\":\"Read a project’s parties and the addresses that name them\",\"description\":\"The firms the office mails with on this project, each in one role (`{key}` from the default list or the office’s `{id, label}`), with the address and domain rules that name a sender’s party. `roles` lists the roles to pick from.\",\"annotations\":{\"title\":\"Read a project’s parties and the addresses that name them\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "project-party-address-add",
+   "domain": "mail",
+   "summary": "Say whose a sender’s address is („Wer ist das?“)",
+   "description": "`party: {id}` or a new `{name, role}`; `scope: domain` takes the whole domain, never a public one (400). 409 if a rule names it already.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-party-address-add\",\"domain\":\"mail\",\"summary\":\"Say whose a sender’s address is („Wer ist das?“)\",\"description\":\"`party: {id}` or a new `{name, role}`; `scope: domain` takes the whole domain, never a public one (400). 409 if a rule names it already.\",\"annotations\":{\"title\":\"Say whose a sender’s address is („Wer ist das?“)\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"address\":{\"type\":\"string\",\"maxLength\":320,\"format\":\"email\",\"description\":\"The sender the answer is about.\"},\"scope\":{\"default\":\"address\",\"description\":\"`domain`: every sender of its domain; refused for a public mail domain.\",\"type\":\"string\",\"enum\":[\"address\",\"domain\"]},\"party\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"id\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"description\":\"The organisation or person, e.g. „IB Keller“.\"},\"role\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"enum\":[\"client\",\"structural\",\"checking_engineer\",\"building_services\",\"building_physics_fire\",\"surveying\",\"authority\",\"contractor\",\"internal\"]}},\"required\":[\"key\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"id\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":60,\"description\":\"A role the office adds to its list; one of the same name is reused.\"}},\"required\":[\"label\"],\"additionalProperties\":false}]}},\"required\":[\"name\",\"role\"],\"additionalProperties\":false}],\"description\":\"An existing party, or a new one.\"}},\"required\":[\"address\",\"party\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "project-party-address-delete",
+   "domain": "mail",
+   "summary": "Remove an address rule from a party",
+   "description": "Removes one address or domain rule from its party; mail from there is asked about again with „Wer ist das?“.",
+   "readOnly": false,
+   "destructive": true,
+   "describe": "{\"name\":\"project-party-address-delete\",\"domain\":\"mail\",\"summary\":\"Remove an address rule from a party\",\"description\":\"Removes one address or domain rule from its party; mail from there is asked about again with „Wer ist das?“.\",\"annotations\":{\"title\":\"Remove an address rule from a party\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"ruleId\":{\"type\":\"string\",\"description\":\"From project-parties-get (parties[].addresses[].id).\"}},\"required\":[\"id\",\"ruleId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "project-party-create",
+   "domain": "mail",
+   "summary": "Add a party to a project",
+   "description": "A name and a role: `{key}`, an office role’s `{id}`, or a new `{label}`. 409 if the name is taken.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-party-create\",\"domain\":\"mail\",\"summary\":\"Add a party to a project\",\"description\":\"A name and a role: `{key}`, an office role’s `{id}`, or a new `{label}`. 409 if the name is taken.\",\"annotations\":{\"title\":\"Add a party to a project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"description\":\"The organisation or person, e.g. „IB Keller“.\"},\"role\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"enum\":[\"client\",\"structural\",\"checking_engineer\",\"building_services\",\"building_physics_fire\",\"surveying\",\"authority\",\"contractor\",\"internal\"]}},\"required\":[\"key\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"id\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":60,\"description\":\"A role the office adds to its list; one of the same name is reused.\"}},\"required\":[\"label\"],\"additionalProperties\":false}]}},\"required\":[\"name\",\"role\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "project-party-delete",
+   "domain": "mail",
+   "summary": "Remove a party from a project",
+   "description": "Removes the party and its address rules; its senders are asked about again. Filed mail is kept.",
+   "readOnly": false,
+   "destructive": true,
+   "describe": "{\"name\":\"project-party-delete\",\"domain\":\"mail\",\"summary\":\"Remove a party from a project\",\"description\":\"Removes the party and its address rules; its senders are asked about again. Filed mail is kept.\",\"annotations\":{\"title\":\"Remove a party from a project\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"partyId\":{\"type\":\"string\",\"description\":\"From project-parties-get.\"}},\"required\":[\"id\",\"partyId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "project-party-update",
+   "domain": "mail",
+   "summary": "Rename a party or change its role",
+   "description": "Send the fields to change. 409 `party-name-taken` if another party has the name.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-party-update\",\"domain\":\"mail\",\"summary\":\"Rename a party or change its role\",\"description\":\"Send the fields to change. 409 `party-name-taken` if another party has the name.\",\"annotations\":{\"title\":\"Rename a party or change its role\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"partyId\":{\"type\":\"string\",\"description\":\"From project-parties-get.\"}},\"required\":[\"id\",\"partyId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120},\"role\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"enum\":[\"client\",\"structural\",\"checking_engineer\",\"building_services\",\"building_physics_fire\",\"surveying\",\"authority\",\"contractor\",\"internal\"]}},\"required\":[\"key\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"id\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":60,\"description\":\"A role the office adds to its list; one of the same name is reused.\"}},\"required\":[\"label\"],\"additionalProperties\":false}]}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
    "name": "annotation-batch-create",
    "domain": "review",
    "summary": "Place many annotations at once",
@@ -2852,31 +2906,31 @@
    "project-person-add",
    "project-member-list",
    "project-intake-building",
+   "project-party-create",
+   "project-party-address-add",
    "project-create",
    "assignment-candidate-list",
-   "base-knowledge-edition-add",
    "project-record-get",
-   "task-run-document-add",
-   "project-profile-patch",
-   "organization-member-list"
+   "base-knowledge-edition-add",
+   "task-run-document-add"
   ],
   "Mitglied zu Projekt hinzufügen": [
    "project-person-add",
    "project-member-list",
    "project-intake-building",
+   "project-party-create",
+   "project-party-address-add",
    "project-create",
    "assignment-candidate-list",
-   "base-knowledge-edition-add",
    "project-record-get",
-   "task-run-document-add",
-   "project-profile-patch",
-   "organization-member-list"
+   "base-knowledge-edition-add",
+   "task-run-document-add"
   ],
   "list project members": [
    "project-member-list",
    "organization-member-list",
-   "project-person-add",
    "inbound-mail-list",
+   "project-person-add",
    "office-shelf-folder-list",
    "assignment-candidate-list",
    "sharing-candidate-list",
@@ -2888,8 +2942,8 @@
    "project-member-list",
    "organization-member-list",
    "project-record-get",
-   "project-person-add",
    "inbound-mail-list",
+   "project-person-add",
    "office-shelf-folder-list",
    "assignment-candidate-list",
    "sharing-candidate-list",
@@ -2976,8 +3030,8 @@
    "project-intake-building",
    "office-shelf-folder-update",
    "project-folder-update",
-   "conversation-update",
-   "document-archive"
+   "project-party-update",
+   "conversation-update"
   ],
   "Dokument umbenennen": [
    "document-rename",
@@ -2988,8 +3042,8 @@
    "project-intake-building",
    "office-shelf-folder-update",
    "project-folder-update",
-   "conversation-update",
-   "document-archive"
+   "project-party-update",
+   "conversation-update"
   ],
   "move document folder": [
    "document-move-run-start",

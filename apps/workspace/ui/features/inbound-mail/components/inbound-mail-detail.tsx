@@ -449,6 +449,8 @@ export function InboundMailDetail({
           forwarded={text.kind === 'ready' ? text.text.forwardedFrom : null}
           originalUrl={client.originalUrl(projectId, view.id)}
           now={now}
+          mayAskParty={!readOnly}
+          onSenderParty={() => void load()}
         />
         {view.status === 'waiting' && <MailText state={text} onRetry={() => void loadText()} />}
         {messagePart?.state === 'waiting' && <MessageFacts view={view} />}
