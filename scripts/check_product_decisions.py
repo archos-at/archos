@@ -9,12 +9,11 @@ from pathlib import Path
 
 LOG = Path("docs/product/decisions/README.md")
 
-OPEN_FOR_OWNER_RE = re.compile(
-    r"^#{1,6}\s+.*\bopen\b.*\bowner\b",
-    re.IGNORECASE | re.MULTILINE,
-)
-
+HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$")
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+OPEN_FOR_OWNER_RE = re.compile(r"\bopen\b.*\bowner\b", re.IGNORECASE)
 RESOLVED_RE = re.compile(r"\bRESOLVED\b")
+LINK_RE = re.compile(r"\]\(([^)#]+)(?:#([^)]*))?\)")
 
 
 def tracked_docs() -> list[Path]:
@@ -22,33 +21,83 @@ def tracked_docs() -> list[Path]:
     return sorted({Path(p) for p in out.splitlines() if p.endswith(".md")})
 
 
-def open_sections(text: str) -> list[str]:
+def prose_lines(text: str) -> list[str | None]:
+    lines: list[str | None] = []
+    fence = ""
+    for line in text.splitlines():
+        marker = FENCE_RE.match(line)
+        if fence:
+            lines.append(None)
+            if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence):
+                if not line.strip().lstrip(fence[0]):
+                    fence = ""
+        elif marker:
+            fence = marker.group(1)
+            lines.append(None)
+        else:
+            lines.append(line)
+    return lines
+
+
+def headings(text: str) -> list[tuple[int, str, str]]:
+    lines = prose_lines(text)
     found = []
-    for match in OPEN_FOR_OWNER_RE.finditer(text):
-        after = text[match.end() :].lstrip("\n").split("\n\n", 1)[0]
-        if not RESOLVED_RE.search(after):
-            found.append(match.group(0).lstrip("#").strip())
+    for i, line in enumerate(lines):
+        match = HEADING_RE.match(line) if line is not None else None
+        if not match:
+            continue
+        body = []
+        for following in lines[i + 1 :]:
+            if following is None or HEADING_RE.match(following):
+                break
+            if following.strip():
+                body.append(following)
+            elif body:
+                break
+        found.append((len(match.group(1)), match.group(2) or "", "\n".join(body)))
     return found
 
 
-def logged_targets(log_text: str) -> set[str]:
-    targets = set()
-    for href in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", log_text):
-        targets.add((LOG.parent / href).resolve().as_posix())
-    return targets
+def anchor(title: str) -> str:
+    slug = re.sub(r"[^\w\- ]", "", title.strip().lower())
+    return slug.replace(" ", "-")
+
+
+def open_sections(text: str) -> list[str]:
+    return [
+        title
+        for _, title, body in headings(text)
+        if OPEN_FOR_OWNER_RE.search(title) and not RESOLVED_RE.search(body)
+    ]
+
+
+def open_rows(log_text: str) -> set[tuple[str, str]]:
+    rows = set()
+    in_open = False
+    for line in prose_lines(log_text):
+        if line is None:
+            continue
+        match = HEADING_RE.match(line)
+        if match:
+            in_open = len(match.group(1)) == 2 and (match.group(2) or "").strip().lower() == "open"
+            continue
+        if in_open:
+            for href, fragment in LINK_RE.findall(line):
+                rows.add(((LOG.parent / href).resolve().as_posix(), fragment))
+    return rows
 
 
 def check(docs: list[Path], log_text: str) -> list[str]:
-    logged = logged_targets(log_text)
+    rows = open_rows(log_text)
     errors = []
     for doc in docs:
         if doc == LOG or not doc.exists():
             continue
         for heading in open_sections(doc.read_text(encoding="utf-8")):
-            if doc.resolve().as_posix() not in logged:
+            if (doc.resolve().as_posix(), anchor(heading)) not in rows:
                 errors.append(
-                    f"{doc}: '{heading}' asks the product owner, but {LOG} does not list it. "
-                    f"Add its row under Open, or mark the section RESOLVED."
+                    f"{doc}: '{heading}' asks the product owner, but no row under Open in {LOG} "
+                    f"links to #{anchor(heading)}. Add its row, or mark the section RESOLVED."
                 )
     return errors
 

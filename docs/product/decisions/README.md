@@ -16,8 +16,9 @@ ships when. A product decision that changes the architecture still gets its ADR.
 1. **Asking.** Write the question where its reasoning is, under a heading that
    says it is open for the owner, with a recommendation. An unowned question
    without a recommendation is how specs die. Add the section's row to
-   [Open](#open) in the same commit; `scripts/check_product_decisions.py`
-   fails without it.
+   [Open](#open) in the same commit, linking to the section's own anchor;
+   `scripts/check_product_decisions.py` fails for every open section without
+   such a row, and a row under Decided does not count.
 2. **Deciding.** The owner answers in the source section, with the date, and
    moves the row from [Open](#open) to [Decided](#decided). An answer that
    changes the architecture names its ADR.
