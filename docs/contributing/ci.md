@@ -18,6 +18,7 @@ Where it is going, with the numbers: [ci-north-star.md](ci-north-star.md).
 | PR hygiene: Conventional title, closing keywords, labels | PR events | `pr.yml` | The title check |
 | Build the dev cluster's CI runner image ([ADR-0184](../adr/0184-pull-request-ci-runs-on-runners-in-the-dev-cluster.md)) | a pull request that changes `deploy/ci-runner/` builds it; dispatched on `develop`, it pushes it | `ci-runner-image.yml` | No |
 | Merge Dependabot's minor and patch updates once `CI OK` passes | Dependabot pull requests | `dependabot-auto-merge.yml` | `CI OK`, through auto-merge ([setup](testing-and-verification.md)) |
+| Warn seven days before a legacy marker's week ends, before the **Repo checks** job fails every PR (`task legacy:soon`) | every PR, and daily on `develop` | `legacy-expiry.yml` | No. It is not a need of `CI OK`; a red run means move the marker's week or delete the legacy code |
 | Close a pull request opened since 2026-11-18 after 10 days without activity (`stale` label at 7, closed at 10; any push, comment, review or label change resets it; reopening undoes it; `keep-open` and Dependabot exempt, since a closed Dependabot PR makes it skip that version; issues untouched) | daily | `stale-prs.yml` | No |
 
 Everything else (`claude.yml`, `labels.yml`) is assistance, not verification. Pull requests are reviewed by the CodeRabbit app; the `claude-code-review.yml` workflow that reviewed them a second time was removed on 2026-11-04.
