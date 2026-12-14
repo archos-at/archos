@@ -46,11 +46,10 @@ export const captureUpstreamError = (error: UpstreamError, requestId: string): b
     const scope = getTenantContext()
     const tenant = scope?.kind === 'tenant' ? scope : null
     const identity = serverEventIdentity(tenant?.userId, tenant?.organizationId)
-    posthog.captureException(error, identity.distinctId, {
-      ...identity.properties,
-      source: 'bff-upstream-error',
-      request_id: requestId,
-      ...context,
+    posthog.captureException(error, {
+      distinctId: identity.distinctId,
+      properties: { ...identity.properties, source: 'bff-upstream-error', request_id: requestId, ...context },
+      options: identity.options,
     })
     return true
   } catch (failure) {
