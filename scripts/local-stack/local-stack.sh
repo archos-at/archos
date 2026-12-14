@@ -362,11 +362,13 @@ cmd_up() {
   workos_up
   wait_http workos "$WORKOS_URL/sso/jwks/$LOCAL_STACK_CLIENT_ID" 30
   llm_up
-  backend_up api "$LOCAL_STACK_API_PORT"
-  backend_up chat "$LOCAL_STACK_CHAT_PORT"
   # The UI writes the platform model defaults on its first boot, and only when
-  # it can read the backend's config then: the backend comes first.
+  # it can read the backend's config then: the backend comes first. Started
+  # together on a fresh directory, both roles create the checkpoint tables in the
+  # one SQLite file and one dies with `database is locked` (2026-12-14).
+  backend_up api "$LOCAL_STACK_API_PORT"
   wait_http api "http://127.0.0.1:$LOCAL_STACK_API_PORT/health" 240
+  backend_up chat "$LOCAL_STACK_CHAT_PORT"
   wait_http chat "http://127.0.0.1:$LOCAL_STACK_CHAT_PORT/health" 240
   ui_up
   wait_http gateway "http://127.0.0.1:$LOCAL_STACK_UI_PORT/api/health" 300
