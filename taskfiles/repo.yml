@@ -103,6 +103,11 @@ tasks:
       - '{{.VENV_BIN}}/prek{{.EXE}} run --all-files'
       - task: agents:audit
 
+  legacy:soon:
+    desc: 'Fail when a legacy marker expires within 7 days, the warning CI gives on every PR and daily on develop: task legacy:soon [-- --today YYYY-MM-DD]'
+    cmds:
+      - python3 scripts/check_legacy_expiry.py --within 7 {{.CLI_ARGS}}
+
   local:up:
     desc: 'Start the whole app locally (Postgres, Redis, fake WorkOS, backend api + chat, UI) and migrate; open http://localhost:3000 with `task local:session`'
     cmds:

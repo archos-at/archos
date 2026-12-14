@@ -8,6 +8,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from datetime import date
+from datetime import timedelta
 from pathlib import Path
 from pathlib import PurePosixPath
 
@@ -16,6 +17,7 @@ OCCURRENCE = re.compile(MARKER + r"\W*")
 COMMENT = re.compile(r"(?:^|\s)(?:#|//)")
 YEAR_WEEK = re.compile(r"(\d{4})-W(\d{2})")
 PLACEHOLDER = re.compile(r"N\b")
+FIX = "delete this legacy name and everything that reads it, or move the marker to the release that will drop it."
 
 
 def tracked_text(root: Path) -> Iterator[tuple[str, list[str]]]:
@@ -46,7 +48,11 @@ def week_of(text: str) -> tuple[int, int] | None:
     return year, week
 
 
-def scan(path: str, lines: list[str], today_week: tuple[int, int]) -> tuple[int, list[str]]:
+def expiry(week: tuple[int, int]) -> date:
+    return date.fromisocalendar(*week, 1) + timedelta(weeks=1)
+
+
+def scan(path: str, lines: list[str], today: date, within: int = 0) -> tuple[int, list[str]]:
     markers, findings = 0, []
     for line_no, line in enumerate(lines, start=1):
         for occurrence in OCCURRENCE.finditer(line):
@@ -62,11 +68,14 @@ def scan(path: str, lines: list[str], today_week: tuple[int, int]) -> tuple[int,
                     )
                 continue
             markers += 1
-            if week < today_week:
-                year, iso_week = week
+            year, iso_week = week
+            ends = expiry(week)
+            if ends <= today:
+                findings.append(f"{path}:{line_no}: release {year}-W{iso_week:02d} has shipped; {FIX}")
+            elif (ends - today).days <= within:
                 findings.append(
-                    f"{path}:{line_no}: release {year}-W{iso_week:02d} has shipped; delete this legacy name and "
-                    "everything that reads it, or move the marker to the release that will drop it."
+                    f"{path}:{line_no}: legacy marker {year}-W{iso_week:02d} expires on {ends}, "
+                    f"in {(ends - today).days} day(s); {FIX}"
                 )
     return markers, findings
 
@@ -74,19 +83,23 @@ def scan(path: str, lines: list[str], today_week: tuple[int, int]) -> tuple[int,
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fail when a legacy name has outlived the release its marker names.")
     parser.add_argument("--today", type=date.fromisoformat, help="Judge as of this YYYY-MM-DD instead of today.")
+    parser.add_argument(
+        "--within", type=int, default=0, metavar="DAYS", help="Also fail a marker that expires within DAYS days."
+    )
     args = parser.parse_args(argv)
-    today_week = (args.today or date.today()).isocalendar()[:2]
+    today = args.today or date.today()
 
     markers, findings = 0, []
     for path, lines in tracked_text(Path.cwd()):
-        count, found = scan(path, lines, today_week)
+        count, found = scan(path, lines, today, args.within)
         markers += count
         findings += found
     if findings:
         for finding in findings:
             print(finding, file=sys.stderr)
         return 1
-    print(f"Legacy expiry check passed: {markers} marker(s), none past its release.")
+    window = f"expires within {args.within} day(s)" if args.within else "is past its release"
+    print(f"Legacy expiry check passed: {markers} marker(s), none {window}.")
     return 0
 
 
