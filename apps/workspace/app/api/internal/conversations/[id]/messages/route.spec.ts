@@ -25,7 +25,7 @@ const makeRequest = (body: unknown, token?: string) =>
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(token ? { 'x-grid-internal-token': token } : {}),
+      ...(token ? { 'x-internal-token': token } : {}),
     },
     body: JSON.stringify(body),
   })

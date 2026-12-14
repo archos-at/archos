@@ -8,7 +8,6 @@ from agent_testing.envelope import signed_envelope
 from agent_testing.envelope import signed_headers
 
 from agent import project_context as pc
-from agent_host.legacy_headers import with_legacy_names
 
 FIXTURE_PATH = (
     Path(__file__).resolve().parents[3] / "apps" / "workspace" / "tests" / "fixtures" / "request_context.json"
@@ -160,14 +159,11 @@ class TestRequestContextContractFixture:
         fixture = self._load_fixture()
         assert len(fixture["cases"]) >= 2
 
-    @staticmethod
-    def _as_received(headers: dict[str, str]) -> dict[str, str]:
-        pairs = [(name.lower().encode("ascii"), value.encode("utf-8")) for name, value in headers.items()]
-        return {name.decode("ascii"): value.decode("utf-8") for name, value in with_legacy_names(pairs)}
-
     def test_the_plain_header_cases_are_no_longer_read(self):
         for case in self._load_fixture()["cases"]:
-            ctx = pc.RequestContext.from_headers(self._as_received(case["headers"]), secret="any-secret")
+            ctx = pc.RequestContext.from_headers(
+                {name.lower(): value for name, value in case["headers"].items()}, secret="any-secret"
+            )
             assert ctx == pc.RequestContext(), case["name"]
 
 
@@ -380,7 +376,7 @@ class TestRequestContextEnvelopePrecedence:
         assert context.envelope_signature == headers[pc.REQUEST_CONTEXT_ENVELOPE_SIG_HEADER]
 
     def test_unsigned_transport_header_does_not_opt_in(self, monkeypatch):
-        headers = {"x-grid-context-transport": "bff"}
+        headers = {"x-context-transport": "bff"}
         monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
         assert pc.RequestContext.from_context().context_transport is None
         assert pc.RequestContext.from_headers(headers).context_transport is None
@@ -457,7 +453,7 @@ class TestOrgInstructions:
         return signed_context({} if text is None else {"orgInstructions": text})
 
     def test_the_header_name_is_the_one_the_bff_sends(self):
-        assert pc.ORG_INSTRUCTIONS_HEADER == "x-grid-org-instructions"
+        assert pc.ORG_INSTRUCTIONS_HEADER == "x-org-instructions"
 
     def test_a_multi_line_block_decodes_verbatim(self, signed_context):
         text = "Antworten kurz halten.\nImmer die Wiener Bauordnung zuerst prüfen."

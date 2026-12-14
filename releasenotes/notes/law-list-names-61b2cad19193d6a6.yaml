@@ -1,0 +1,9 @@
+---
+# area: projects
+# date: 2026-12-13
+fixes:
+  - >
+    The list of applicable law in a project's setup names every law by its
+    title or designation, never by an internal code, and no longer repeats a
+    name like "Verordnung (EU) Nr. 305/2011" twice. Long names wrap instead
+    of running out of the card.

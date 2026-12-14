@@ -22,7 +22,6 @@ vi.mock('@/shared/context', () => ({
 
 import { checkDraggedFilesSupported } from '../validation'
 import { FOLDER_DRAG_TYPE } from './use-document-drag'
-import { LEGACY_FOLDER_DRAG_TYPE } from './legacy-drag-types'
 
 function createMockDragEvent(files: File[] = [], items: DataTransferItem[] = []): React.DragEvent {
   return {
@@ -229,11 +228,11 @@ describe('useFileDragDrop — an in-app drag is not an upload', () => {
     expect(result.current.isUnsupportedDrag).toBe(false)
   })
 
-  test.each([FOLDER_DRAG_TYPE, LEGACY_FOLDER_DRAG_TYPE])('ignores a folder drag entirely (%s)', (type) => {
+  test('ignores a folder drag entirely', () => {
     const onDrop = vi.fn()
     const { result } = renderHook(() => useFileDragDrop({ onDrop }))
 
-    act(() => result.current.dragHandlers.onDragEnter(createInternalDragEvent(type)))
+    act(() => result.current.dragHandlers.onDragEnter(createInternalDragEvent(FOLDER_DRAG_TYPE)))
 
     expect(result.current.isDragging).toBe(false)
   })

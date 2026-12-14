@@ -151,7 +151,7 @@ async def _post(body=None, gateway=None, headers=None):
 
 class TestTheRoute:
     async def test_it_sends_both_pages_in_one_call_and_returns_boxes_and_words(self, pages, ingested):
-        response, post = await _post(headers={"x-grid-organization-id": "org-1"})
+        response, post = await _post(headers={"x-organization-id": "org-1"})
 
         assert response.status_code == 200
         body = response.json()
@@ -190,7 +190,7 @@ class TestTheRoute:
         assert post.await_args.kwargs["headers"]["Authorization"] == "Bearer test-key"
 
     async def test_it_loads_the_same_page_of_both_files_for_the_callers_organization(self, pages, ingested):
-        await _post({**BODY, "page": 3}, headers={"x-grid-organization-id": "org-1"})
+        await _post({**BODY, "page": 3}, headers={"x-organization-id": "org-1"})
 
         assert set(pages.asked) == {(COLLECTION, OLDER, 3, "org-1"), (COLLECTION, NEWER, 3, "org-1")}
 
@@ -311,7 +311,7 @@ class TestTracing:
 
         posted: list[dict] = []
         monkeypatch.setattr(cost_tracking, "_post_usage_events", posted.append)
-        headers = {"x-grid-organization-id": "org-1", "x-grid-user-id": "user-9"}
+        headers = {"x-organization-id": "org-1", "x-user-id": "user-9"}
         gateway = _gateway()
 
         await _post(gateway=gateway, headers=headers)

@@ -1,0 +1,9 @@
+---
+# area: general
+# date: 2026-12-14
+operators:
+  - >
+    The services accept only the brand-free header names now, and the housekeeping
+    clock sends x-internal-token; while the release rolls out, an old clock pod
+    calling a new agent host gets 403 until it is replaced. The deploy no longer
+    creates the app-backfill-before Job, because its last backfill is deleted.
