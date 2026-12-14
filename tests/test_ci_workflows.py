@@ -1051,6 +1051,7 @@ def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
         "publish",
         "release-notes-publish",
         "infra-preview",
+        "chat-path",
         *GATE_JOBS,
     }
     assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"

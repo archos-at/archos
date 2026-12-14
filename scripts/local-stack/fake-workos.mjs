@@ -144,7 +144,7 @@ async function mint(name) {
   const jwk = await signingKey()
   const key = await jose.importJWK(jwk, 'RS256')
   const accessToken = await new jose.SignJWT({
-    sid: `session_${user.id}`, org_id: ORG.id, organization_name: ORG.name, role: 'admin', roles: ['admin'],
+    sid: `session_${user.id}`, auth_time: Math.floor(Date.now() / 1000), org_id: ORG.id, organization_name: ORG.name, role: 'admin', roles: ['admin'],
     permissions: ORG_PERMISSIONS, feature_flags: featureFlags(), entitlements: [],
   })
     .setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
