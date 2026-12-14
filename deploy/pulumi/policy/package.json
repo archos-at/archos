@@ -8,9 +8,9 @@
     "typecheck": "tsrs --noEmit --fast"
   },
   "dependencies": {
-    "@pulumi/kubernetes": "^4.35.0",
+    "@pulumi/kubernetes": "^4.35.1",
     "@pulumi/policy": "^1.13.0",
-    "@pulumi/pulumi": "^3.278.0"
+    "@pulumi/pulumi": "^3.279.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
