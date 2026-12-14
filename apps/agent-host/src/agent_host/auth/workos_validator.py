@@ -19,7 +19,7 @@ def _jwks_uri(client_id: str) -> str:
             f"WORKOS_JWKS_URL is set but APP_ENV={app_env} is not a dev environment: "
             "only the local stack's WorkOS test double may sign the tokens this backend accepts"
         )
-    logger.warning("Verifying WorkOS tokens against %s, not WorkOS (APP_ENV=%s)", override, app_env)
+    logger.warning("Session signatures are checked against %s, not WorkOS (APP_ENV=%s)", override, app_env)
     return override
 
 
