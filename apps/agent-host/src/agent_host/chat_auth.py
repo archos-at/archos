@@ -14,7 +14,7 @@ from agent_host.auth.middleware import detect_internal_caller
 from agent_host.auth.middleware import resolve_request_user
 
 WS_POLICY_VIOLATION = 1008
-_ORG_ID_HEADER = "x-grid-organization-id"
+_ORG_ID_HEADER = "x-organization-id"
 
 _auth_validators: list = []
 _require_auth = False

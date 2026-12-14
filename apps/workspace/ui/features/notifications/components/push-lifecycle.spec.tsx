@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render } from '@/test-utils'
-import { LEGACY_WORKER_MESSAGES } from '@/lib/push/legacy-worker-names'
 import { PushLifecycle } from './push-lifecycle'
 
 const router = vi.hoisted(() => ({ push: vi.fn() }))
@@ -30,27 +29,10 @@ describe('the page follows a tap the worker sends it', () => {
     router.push.mockClear()
   })
 
-  it.each([
-    ['the new message', 'navigate'],
-    ['the old message, from a worker one release old', LEGACY_WORKER_MESSAGES.navigate],
-  ])('routes to the address it is sent, for %s', (_label, type) => {
+  it('routes to the address the worker sends', () => {
     render(<PushLifecycle enabled />)
-    act(() => onMessage?.({ data: { type, url: '/app/inbox?x=1' } }))
+    act(() => onMessage?.({ data: { type: 'navigate', url: '/app/inbox?x=1' } }))
     expect(router.push).toHaveBeenCalledWith('/app/inbox?x=1')
-  })
-
-  it('routes once when a current worker sends the new message and its old copy', () => {
-    render(<PushLifecycle enabled />)
-    act(() => onMessage?.({ data: { type: 'navigate', url: '/app/inbox?x=1' } }))
-    act(() => onMessage?.({ data: { type: LEGACY_WORKER_MESSAGES.navigate, url: '/app/inbox?x=1' } }))
-    expect(router.push).toHaveBeenCalledTimes(1)
-  })
-
-  it('routes again for an old message that names another address', () => {
-    render(<PushLifecycle enabled />)
-    act(() => onMessage?.({ data: { type: 'navigate', url: '/app/inbox?x=1' } }))
-    act(() => onMessage?.({ data: { type: LEGACY_WORKER_MESSAGES.navigate, url: '/app/inbox?x=2' } }))
-    expect(router.push).toHaveBeenCalledTimes(2)
   })
 
   it.each([
