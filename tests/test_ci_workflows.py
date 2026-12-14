@@ -1140,3 +1140,34 @@ def test_one_commit_publishes_its_sha_tag_once_across_branches():
     step = next(s for s in JOBS["publish"]["steps"] if s.get("name", "").startswith("Tag sha-"))
     assert "tags = [] if tagged else" in step["run"]  # an existing sha- tag is never rewritten
     assert 'f"{repo}@{source}"' in step["run"]  # tagged from the digest, not the movable inputs- name
+
+
+GITHUB_LABEL_LIMITS = {"name": 50, "description": 100}
+
+
+@pytest.mark.parametrize(
+    "label",
+    yaml.safe_load((WORKFLOWS.parent / "labels.yml").read_text(encoding="utf-8")),
+    ids=lambda label: label["name"],
+)
+def test_every_label_fits_what_github_accepts(label):
+    for field, limit in GITHUB_LABEL_LIMITS.items():
+        assert len(label[field]) <= limit, f"{field} is {len(label[field])} characters, GitHub takes {limit}"
+    assert re.fullmatch(r"[0-9a-fA-F]{6}", label["color"]), label["color"]
+
+
+def test_the_label_sync_uses_the_labeler_v7_inputs_and_only_dry_runs_a_pull_request():
+    workflow = load("labels.yml")
+    step = next(s for s in workflow["jobs"]["sync"]["steps"] if "ghaction-github-labeler" in s.get("uses", ""))
+
+    assert step["with"] == {
+        "files": ".github/labels.yml",
+        "skip-delete": True,
+        "dry-run": "${{ github.event_name == 'pull_request' }}",
+    }
+    watched = [".github/labels.yml", ".github/workflows/labels.yml"]
+    assert workflow["on"]["push"]["paths"] == watched
+    assert workflow["on"]["pull_request"]["paths"] == watched
+    assert evaluate(step["with"]["dry-run"], github={"event_name": "pull_request"})
+    assert not evaluate(step["with"]["dry-run"], github={"event_name": "push"})
+    assert not evaluate(step["with"]["dry-run"], github={"event_name": "workflow_dispatch"})
