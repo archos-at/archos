@@ -7,14 +7,12 @@ import json
 import re
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE = ROOT / "apps" / "workspace"
 PACKAGE = WORKSPACE / "package.json"
 SETUP_BUN = ROOT / ".github" / "actions" / "setup-bun" / "action.yml"
-REGISTRY = "https://registry.npmjs.org/"
 FIX = "task workspace:bun:bump"
 
 RUNNER = re.compile(r"bunx bun@(\d+\.\d+\.\d+-canary\.(\d{8})\.\d+) test")
@@ -75,9 +73,8 @@ def rewrite(text: str, runner: str | None, bun_types: str) -> str:
 
 
 def versions(package: str) -> list[str]:
-    request = urllib.request.Request(REGISTRY + package, headers={"Accept": "application/vnd.npm.install-v1+json"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return list(json.load(response)["versions"])
+    listed = subprocess.run(["npm", "view", package, "versions", "--json"], capture_output=True, text=True, check=True)
+    return json.loads(listed.stdout)
 
 
 def main() -> int:
