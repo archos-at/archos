@@ -49,7 +49,7 @@ const post = (body: unknown): Promise<Response> =>
   POST(
     new Request('http://localhost/api/internal/bim/source', {
       method: 'POST',
-      headers: { 'x-grid-internal-token': 'test-token', 'Content-Type': 'application/json' },
+      headers: { 'x-internal-token': 'test-token', 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
   )

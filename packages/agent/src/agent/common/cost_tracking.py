@@ -32,8 +32,8 @@ from agent.common.provider_usage import usage_from_langchain_metadata as _usage_
 
 logger = logging.getLogger(__name__)
 
-BUDGET_HEADER = "x-grid-budget"
-USER_ID_HEADER = "x-grid-user-id"
+BUDGET_HEADER = "x-budget"
+USER_ID_HEADER = "x-user-id"
 
 RESPONSES_ACCOUNTING_KEY = "grid_usage_accounting"
 

@@ -26,9 +26,7 @@ def app(monkeypatch: pytest.MonkeyPatch) -> FastAPI:
 
 async def _post(app: FastAPI, texts: list[str]) -> dict:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        response = await client.post(
-            "/v1/note-embeddings", json={"texts": texts}, headers={"x-grid-internal-token": TOKEN}
-        )
+        response = await client.post("/v1/note-embeddings", json={"texts": texts}, headers={"x-internal-token": TOKEN})
     assert response.status_code == 200
     return response.json()
 

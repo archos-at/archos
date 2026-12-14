@@ -124,9 +124,9 @@ def _envelope(
     if stamp is not None:
         payload["issuedAt"] = stamp
     raw = json.dumps(payload)
-    headers = {"x-grid-request-context": base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")}
+    headers = {"x-request-context": base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")}
     if secret:
-        headers["x-grid-request-context-sig"] = hmac.new(secret.encode(), raw.encode(), hashlib.sha256).hexdigest()
+        headers["x-request-context-sig"] = hmac.new(secret.encode(), raw.encode(), hashlib.sha256).hexdigest()
     return headers
 
 

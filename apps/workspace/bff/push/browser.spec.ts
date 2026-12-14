@@ -6,7 +6,6 @@ import {
   readCapabilities,
   type PushCapabilities,
 } from './browser'
-import { LEGACY_WORKER_MESSAGES } from './legacy-worker-names'
 import type { PushDeviceView } from './types'
 
 const caps = (overrides: Partial<PushCapabilities> = {}): PushCapabilities => ({
@@ -144,6 +143,5 @@ describe('asking the worker to close notifications', () => {
     })
     await closeNotifications({ itemIds: ['item-1'] })
     expect(postMessage).toHaveBeenCalledWith({ type: 'close-notifications', itemIds: ['item-1'] })
-    expect(postMessage).toHaveBeenCalledWith({ type: LEGACY_WORKER_MESSAGES.closeNotifications, itemIds: ['item-1'] })
   })
 })

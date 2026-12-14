@@ -203,7 +203,7 @@ different questions and reach the agent differently:
   must ground here and are cited.
 - **Memory & context — "the briefing, carried every turn."** The intake profile
   and agent-curated project/org memory are compact text, **injected into every
-  prompt** via the `x-grid-project-context` and `x-grid-project-memory` headers.
+  prompt** via the `x-project-context` and `x-project-memory` headers.
   Memory rows carry embeddings for recall ranking
   ([semantic-notes.md](./semantic-notes.md)), but the digest is injected, not
   retrieved-and-cited; memory is never a citation source.

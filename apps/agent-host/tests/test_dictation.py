@@ -151,7 +151,7 @@ def _ok(text: str, **usage) -> httpx.Response:
 async def _post(app, body: dict | None = None, headers: dict | None = None) -> httpx.Response:
     payload = {"audio_base64": base64.b64encode(AUDIO).decode(), "format": "webm", "duration_ms": 4200, "locale": "de"}
     payload.update(body or {})
-    sent_headers = {"x-grid-internal-token": TOKEN, "x-grid-organization-id": "org_1", "x-grid-user-id": "user_1"}
+    sent_headers = {"x-internal-token": TOKEN, "x-organization-id": "org_1", "x-user-id": "user_1"}
     sent_headers.update(headers or {})
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         return await client.post("/v1/dictation", json=payload, headers=sent_headers)
@@ -289,7 +289,7 @@ async def test_audio_that_is_not_base64_is_refused_before_any_provider_call(app,
 
 @pytest.mark.asyncio
 async def test_the_internal_token_is_required(app, provider):
-    response = await _post(app, headers={"x-grid-internal-token": "wrong"})
+    response = await _post(app, headers={"x-internal-token": "wrong"})
     assert response.status_code == 403
     assert provider.requests == []
 

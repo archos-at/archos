@@ -3,7 +3,7 @@
 Tools that act on the user's workspace: drafts, files, the canvas, the MCP door, other projects.
 
 - The working directory (`documents/`) never creates a `documents` row; only `file_draft` reaches the project, through `POST /api/internal/document-versions`.
-- A tool that acts for a person forwards the BFF's signed envelope (`SignedEnvelope.headers()`, `common/bff_http.py`); never build one, never fall back to `x-grid-user-id`. Echo, never sign.
+- A tool that acts for a person forwards the BFF's signed envelope (`SignedEnvelope.headers()`, `common/bff_http.py`); never build one, never fall back to `x-user-id`. Echo, never sign.
 - Every other write is a proposal (`proposals_client.add_card`) the person accepts: see ADR-0105. `test_proposals.py` pins the contract.
 - Resolve a document or folder only against the turn's inventory (`knowledge/inventory.get_turn_documents`); pass a person's name through unresolved.
 - Ship a file operation only when a BFF applier exists for it (`apps/workspace/bff/proposals/executors.ts`).

@@ -89,7 +89,7 @@ const post = (body: unknown, token = SECRET) =>
   POST(
     new Request('https://example.test/api/internal/proposals', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-grid-internal-token': token },
+      headers: { 'content-type': 'application/json', 'x-internal-token': token },
       body: JSON.stringify(body),
     })
   )

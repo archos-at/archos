@@ -17,7 +17,6 @@ from agent.project_context import RequestContext
 
 from .auth.middleware import _load_external_hostnames
 from .auth.middleware import resolve_request_user
-from .legacy_headers import legacy_name
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +33,7 @@ ENVELOPE_EXEMPT_WEBSOCKET_PATH_PREFIXES: tuple[str, ...] = ()
 
 _WS_POLICY_VIOLATION = 1008
 
-_INTERNAL_TOKEN_HEADER_NAMES: tuple[bytes, ...] = (legacy_name(b"x-internal-token"), b"x-internal-token")
+_INTERNAL_TOKEN_HEADER_NAMES: tuple[bytes, ...] = (b"x-internal-token",)
 
 
 def _path_matches(path: str, prefixes: tuple[str, ...]) -> bool:
@@ -138,7 +137,7 @@ class RequestContextEnvelopeMiddleware:
             return
 
         logger.warning(
-            "Rejecting %s %s: authenticated request missing a valid X-Grid-Request-Context envelope",
+            "Rejecting %s %s: authenticated request missing a valid X-Request-Context envelope",
             scope_type,
             path,
         )
@@ -149,7 +148,7 @@ class RequestContextEnvelopeMiddleware:
         if scope_type == "http":
             payload = json.dumps(
                 {
-                    "detail": "missing or invalid X-Grid-Request-Context envelope",
+                    "detail": "missing or invalid X-Request-Context envelope",
                     "error": "context_envelope_required",
                 }
             ).encode()
