@@ -29,9 +29,7 @@ export const DECLARATION = /^\s*\/\/\s*@disk-inputs:\s*(.+)$/m
 
 export const SPAWNS = /['"](?:node:)?child_process['"]/
 
-type State = { reads: Set<string>; installed: boolean }
-const KEY = Symbol.for('vitest.disk-inputs')
-const state: State = ((globalThis as Record<symbol, State>)[KEY] ??= { reads: new Set(), installed: false })
+const pathsRead = new Set<string>()
 
 function isFileUrl(target: unknown): target is { pathname: string } {
   if (typeof target !== 'object' || target === null) return false
@@ -58,19 +56,15 @@ function wrap<T extends object>(target: T, names: string[]): void {
     if (typeof original !== 'function') continue
     record[name] = function (this: unknown, ...args: unknown[]) {
       const input = asInput(args[0])
-      if (input) state.reads.add(input)
+      if (input) pathsRead.add(input)
       return (original as (...a: unknown[]) => unknown).apply(this, args)
     }
   }
 }
 
-if (!state.installed) {
-  state.installed = true
-  wrap(fs, ['readFileSync', 'readdirSync', 'existsSync', 'statSync', 'lstatSync', 'opendirSync', 'globSync'])
-  wrap(fs.promises, ['readFile', 'readdir', 'stat', 'glob'])
-  syncBuiltinESMExports()
-}
-state.reads.clear()
+wrap(fs, ['readFileSync', 'readdirSync', 'existsSync', 'statSync', 'lstatSync', 'opendirSync', 'globSync'])
+wrap(fs.promises, ['readFile', 'readdir', 'stat', 'glob'])
+syncBuiltinESMExports()
 
 function segmentMatches(glob: string, name: string): boolean {
   const parts = glob.split('*')
@@ -113,7 +107,7 @@ if (spec) {
   const declared = DECLARATION.exec(source)?.[1]
   const own = asInput(spec)
   afterAll(() => {
-    const reads = [...state.reads].filter(
+    const reads = [...pathsRead].filter(
       (read) => read !== own && !read.startsWith('config/test-runner/') && !/(^|\/)__snapshots__(\/|$)/.test(read),
     )
     if (process.env.DISK_INPUTS === 'record') {
