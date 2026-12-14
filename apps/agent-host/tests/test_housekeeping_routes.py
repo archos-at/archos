@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from agent_host.routes import jobs as jobs_routes
 
 TOKEN = "real-secret"  # pragma: allowlist secret
-AUTH = {"x-grid-internal-token": TOKEN}
+AUTH = {"x-internal-token": TOKEN}
 DB_URL = "postgresql://grid@db/grid"
 CONTRACT = json.loads((Path(__file__).resolve().parents[3] / "contracts" / "housekeeping-routes.json").read_text())
 
@@ -37,10 +37,7 @@ def test_the_backend_registers_exactly_the_housekeeping_routes_of_the_contract()
 @pytest.mark.parametrize("path", CONTRACT["routes"])
 def test_every_housekeeping_route_refuses_a_caller_without_the_internal_token(client: TestClient, path: str):
     assert client.post(f"/v1/maintenance/housekeeping/{path}").status_code == 403
-    assert (
-        client.post(f"/v1/maintenance/housekeeping/{path}", headers={"x-grid-internal-token": "wrong"}).status_code
-        == 403
-    )
+    assert client.post(f"/v1/maintenance/housekeeping/{path}", headers={"x-internal-token": "wrong"}).status_code == 403
 
 
 def test_ghost_jobs_runs_one_reap_cycle_and_names_what_it_reaped(client: TestClient, monkeypatch: pytest.MonkeyPatch):

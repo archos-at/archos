@@ -198,7 +198,7 @@ describe('who may knock', () => {
     )
     const response = await POST(
       rpc(PLATFORM, 'tools/list', {}, {
-        'x-grid-internal-token': SECRET,
+        'x-internal-token': SECRET,
         [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT]: header,
         [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG]: signature ?? '',
       }),

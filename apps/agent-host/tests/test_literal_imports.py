@@ -8,7 +8,7 @@ SCANNED = (REPO / "apps/agent-host/src", REPO / "packages/agent/src")
 
 ALLOWED = {
     "packages/agent/src/agent/lazy_exports.py": "PEP 562 re-exports; each package passes a literal map",
-    # drop after release 2026-W50
+    # drop after release 2027-W02
     "packages/agent/src/agent/legacy_paths.py": "checkpoints pickled under agent.agents.piloti restore",
 }
 

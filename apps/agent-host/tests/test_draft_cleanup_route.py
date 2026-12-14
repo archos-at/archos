@@ -57,7 +57,7 @@ def _keys(store: InMemoryStore, conversation_id: str) -> list[str]:
 
 
 def _delete(client: TestClient, conversation_id: str = CONVERSATION, token: str | None = _TOKEN):
-    headers = {} if token is None else {"x-grid-internal-token": token}
+    headers = {} if token is None else {"x-internal-token": token}
     return client.delete(f"/v1/drafts/{conversation_id}", headers=headers)
 
 

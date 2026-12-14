@@ -20,7 +20,7 @@ import { getPlatformRetrievalSettings } from '@/lib/retrieval-settings/service'
 const request = (token: string | null = 'test-token'): Request =>
   new Request('http://localhost/api/internal/retrieval-settings', {
     method: 'GET',
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 describe('GET /api/internal/retrieval-settings', () => {

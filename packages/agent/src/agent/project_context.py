@@ -14,22 +14,22 @@ from agent.common.tool_declaration import Needs
 from agent.common.tool_declaration import declared_tools
 from agent.profile_names import normalize_profile_token
 
-PROJECT_CONTEXT_HEADER = "x-grid-project-context"
-PROJECT_MEMORY_HEADER = "x-grid-project-memory"
+PROJECT_CONTEXT_HEADER = "x-project-context"
+PROJECT_MEMORY_HEADER = "x-project-memory"
 MEMORY_HEADER_MAX_CHARS = 3000
-ORG_INSTRUCTIONS_HEADER = "x-grid-org-instructions"
+ORG_INSTRUCTIONS_HEADER = "x-org-instructions"
 
 ORG_INSTRUCTIONS_MAX_CHARS = 1500
 
 ORG_INSTRUCTIONS_TRUNCATED_MARKER = f"[Cut off at {ORG_INSTRUCTIONS_MAX_CHARS} characters — the rest was not sent.]"
 
-PROJECT_ID_HEADER = "x-grid-project-id"
-MEMORY_REFLECTION_FEATURE_HEADER = "x-grid-feature-memory-reflection"
-ORGANIZATION_ID_HEADER = "x-grid-organization-id"
-USER_ID_HEADER = "x-grid-user-id"
+PROJECT_ID_HEADER = "x-project-id"
+MEMORY_REFLECTION_FEATURE_HEADER = "x-feature-memory-reflection"
+ORGANIZATION_ID_HEADER = "x-organization-id"
+USER_ID_HEADER = "x-user-id"
 
-REQUEST_CONTEXT_ENVELOPE_HEADER = "x-grid-request-context"
-REQUEST_CONTEXT_ENVELOPE_SIG_HEADER = "x-grid-request-context-sig"
+REQUEST_CONTEXT_ENVELOPE_HEADER = "x-request-context"
+REQUEST_CONTEXT_ENVELOPE_SIG_HEADER = "x-request-context-sig"
 
 _HEADERS_BY_NEED: dict[Needs, tuple[str, ...]] = {
     Needs.PROJECT: (PROJECT_ID_HEADER,),
@@ -54,9 +54,9 @@ def tool_context_requirements() -> dict[str, tuple[str, ...]]:
     }
 
 
-MODEL_OVERRIDES_HEADER = "x-grid-model-overrides"
-BUDGET_HEADER = "x-grid-budget"
-DISABLED_SOURCES_HEADER = "x-grid-disabled-sources"
+MODEL_OVERRIDES_HEADER = "x-model-overrides"
+BUDGET_HEADER = "x-budget"
+DISABLED_SOURCES_HEADER = "x-disabled-sources"
 
 _FEDERAL_STATE_TOKENS = frozenset(
     {
@@ -242,7 +242,7 @@ class RequestContext:
         try:
             raw_json = _base64url_decode_text(header_value)
         except Exception:
-            logger.warning("Failed to base64url-decode X-Grid-Request-Context envelope", exc_info=True)
+            logger.warning("Failed to base64url-decode X-Request-Context envelope", exc_info=True)
             return None
 
         if not secret:
@@ -251,7 +251,7 @@ class RequestContext:
         expected = hmac.new(secret.encode("utf-8"), raw_json.encode("utf-8"), hashlib.sha256).hexdigest()
         if not sig or not hmac.compare_digest(expected, sig):
             logger.warning(
-                "X-Grid-Request-Context envelope signature missing or invalid; "
+                "X-Request-Context envelope signature missing or invalid; "
                 "treating the envelope as absent (possible tamper)"
             )
             return None
@@ -259,10 +259,10 @@ class RequestContext:
         try:
             payload = json.loads(raw_json)
         except Exception:
-            logger.warning("Failed to JSON-parse X-Grid-Request-Context envelope", exc_info=True)
+            logger.warning("Failed to JSON-parse X-Request-Context envelope", exc_info=True)
             return None
         if not isinstance(payload, dict):
-            logger.warning("X-Grid-Request-Context envelope JSON is not an object; ignoring")
+            logger.warning("X-Request-Context envelope JSON is not an object; ignoring")
             return None
 
         scope_entries = _as_scope_entries(payload.get("collectionScope"))
