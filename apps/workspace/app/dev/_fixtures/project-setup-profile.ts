@@ -206,6 +206,27 @@ export const PROFILE_LAW_NAMES: IntakeView = {
   },
 }
 
+export const PROFILE_EVERY_INPUT: IntakeView = {
+  ...PROFILE_REVIEW,
+  derivations: [
+    {
+      ...DERIVATION_READY,
+      value: 4,
+      inputs: [
+        { key: 'building_type@bldg1', value: 'building', suggested: false },
+        { key: 'storeys_above_ground@bldg1', value: 4, suggested: false },
+        { key: 'escape_level_m@bldg1', value: 9.2, suggested: false },
+        { key: 'gfa_above_ground@bldg1', value: 1500, suggested: false },
+        { key: 'use_units@bldg1', value: 12, suggested: false },
+        { key: 'units_over_400@bldg1', value: 'no', suggested: false },
+        { key: 'building_position@bldg1', value: 'attached', suggested: false },
+        { key: 'access_three_sides@bldg1', value: true, suggested: false },
+        { key: 'uses@bldg1', value: ['residential', 'office'], suggested: false },
+      ],
+    },
+  ],
+}
+
 export const PROFILE_STEP_FIXTURES = {
   lawNames: PROFILE_LAW_NAMES,
   review: PROFILE_REVIEW,
@@ -218,6 +239,7 @@ export const PROFILE_STEP_FIXTURES = {
   notEntitled: PROFILE_NOT_ENTITLED,
   uncurated: PROFILE_UNCURATED,
   readonly: PROFILE_READONLY,
+  everyInput: PROFILE_EVERY_INPUT,
 } as const
 
 export type ProfileStepFixtureName = keyof typeof PROFILE_STEP_FIXTURES
