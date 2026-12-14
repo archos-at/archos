@@ -3744,6 +3744,10 @@
     "de": "In der Projektmail ist die Schaltfläche zum Ablegen mit einem kurzen Wort beschriftet. Daneben steht, was abgelegt wird, sobald die Auswahl oben nicht mehr sichtbar ist. Die Schaltfläche befindet sich am unteren Rand der E-Mail. Sind E-Mails für eine Sammelaktion ausgewählt, werden zum gemeinsamen Verwerfen und Ablegen nur die Schaltflächen für die Sammelaktion angezeigt."
   },
   {
+    "en": "In project setup, \"How was it worked out?\" on the Gebäudeklasse card now lists the type of structure, the position of the building, the uses and each yes or no in the language you work in, and numbers in its own format. A yes/no answer no longer shows as a bare \"no\".",
+    "de": "In der Projekteinrichtung führt „Wie wurde es ermittelt?“ auf der Karte „Gebäudeklasse“ jetzt die Bauwerksart, die Lage des Gebäudes, die Nutzungen und jede Ja- oder Nein-Antwort in Ihrer Arbeitssprache sowie Zahlen im jeweiligen Format auf. Eine Ja-/Nein-Antwort wird nicht mehr nur als „Nein“ angezeigt."
+  },
+  {
     "en": "In review, the annotation list stays folded while a document has no annotations. Next to the chat, full screen opens the review, and a document's details sit behind an info button instead of a tab row.",
     "de": "Im Review bleibt die Annotationsliste eingeklappt, solange ein Dokument keine Annotationen enthält. Das Review lässt sich neben dem Chat im Vollbild öffnen, und die Dokumentdetails sind über einen Info-Button statt über eine Tab-Leiste erreichbar."
   },
