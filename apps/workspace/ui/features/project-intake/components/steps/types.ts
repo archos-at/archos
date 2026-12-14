@@ -19,6 +19,7 @@ export interface SetupStepProps {
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
   onFiles: (files: File[], info?: DropInfo) => void
   onReread: () => void | Promise<void>
+  onRefresh?: () => Promise<void>
   onNext?: () => void
   onGoTo: (step: SetupStepId) => void
 }

@@ -169,7 +169,7 @@ track_llm_costs()  ──sets──▶  cost_tracker_var (ContextVar)
   `/chat/completions` themselves and book the reply's `usage` with
   `record_completion_usage(body, role=…)`. A look reads the turn's tracker; the
   comparison opens its own for the organization and person the BFF names in
-  `x-grid-organization-id` / `x-grid-user-id`. A tool call through the agent
+  `x-organization-id` / `x-user-id`. A tool call through the agent
   door (`routes/internal_tools.py`) opens a tracker for the person the envelope
   verified, so a door `document-look` or search is booked like a turn's.
 - **The file service** (`apps/files`, Rust) books every model and embedding
@@ -253,7 +253,7 @@ reach it, which is what keeps them out of every budget.
   honoured while the organization is on that unit; switching key mode leaves
   the other unit's rows in place, ignored, so switching back restores them.
 - **What the backend enforces**: the tracker meters cost AND tokens off the
-  same usage object, so the `x-grid-budget` snapshot carries whichever family
+  same usage object, so the `x-budget` snapshot carries whichever family
   applies — `remaining*Usd` (credits converted back to USD of cost, the exact
   inverse of pricing) for a credit organization, `remaining*Tokens` for a
   token organization — and `BudgetSnapshot.exhausted_scope` checks both.
@@ -319,7 +319,7 @@ Enforcement points:
 
 1. **WS upgrade** (`/api/auth/websocket-scope`): exhausted budget → upgrade
    refused (403 + reason). Otherwise remaining USD per scope travels as the
-   base64url `x-grid-budget` header. Budget *reads* fail open (a broken
+   base64url `x-budget` header. Budget *reads* fail open (a broken
    lookup must not take chat down); the *refusal* itself fails closed.
    Totals come from the write-through `llm_usage_rollups` daily aggregate
    (ADR-0019, `getSpendTotals`), maintained transactionally with every
@@ -343,7 +343,7 @@ Enforcement points:
 | GET | `/api/organization/budgets` | member (org limits + own); admin (+ all active policies) | `unit` and the limits in it |
 | PUT | `/api/organization/budgets` | org admin; project scope also project admin | set a policy (supersede), bare `dailyLimit` / `monthlyLimit`; the unit follows the key mode, never the caller |
 | GET | `/api/organization/model-config/models` | org models admin | model search; `creditsPerRequest` (the reference request priced at the active list) for a credit organization, `null` on an own key; never per-token USD |
-| POST | `/api/internal/usage` | `x-grid-internal-token` service token | ledger write path (backend tracker, file service); rows are priced here; a `generationId` is booked once per organization: the insert's conflict on `uniq_llm_usage_events_generation` decides (`apps/workspace/bff/budgets/repository.ts`, migration 0310) |
+| POST | `/api/internal/usage` | `x-internal-token` service token | ledger write path (backend tracker, file service); rows are priced here; a `generationId` is booked once per organization: the insert's conflict on `uniq_llm_usage_events_generation` decides (`apps/workspace/bff/budgets/repository.ts`, migration 0310) |
 | GET/PUT | `/api/platform/pricing` | `platform:settings:view` / `manage` | the price list, its bounds, the version trail |
 | GET/PUT | `/api/platform/organizations/:organizationId/budgets` | `platform:organizations:view` / `manage` | view usage, effective daily/monthly limits and the ingest allowance (`ingest`), or supersede the org policy in its current unit; a stale unit is rejected with 409 |
 | PUT | `/api/platform/organizations/:organizationId/ingest-allowance` | `platform:organizations:manage` | `{ unit, monthlyAllowance }`: set the ingest allowance for the current unit, `null` back to the default; a stale unit is rejected with 409; audited as `org.ingest_allowance.updated` |

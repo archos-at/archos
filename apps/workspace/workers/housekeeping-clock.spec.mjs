@@ -38,7 +38,7 @@ describe('the Compose housekeeping clock', () => {
     expect(result).toEqual({ reaped: [] })
     expect(fetchImpl).toHaveBeenCalledWith(
       'http://aiq-api:8000/v1/maintenance/housekeeping/ghost-jobs',
-      expect.objectContaining({ method: 'POST', headers: { 'x-grid-internal-token': 'token' } })
+      expect.objectContaining({ method: 'POST', headers: { 'x-internal-token': 'token' } })
     )
     expect(s.succeeded).toHaveBeenCalledOnce()
   })

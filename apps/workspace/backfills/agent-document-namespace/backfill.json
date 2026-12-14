@@ -1,4 +1,4 @@
-{"expires": "drop after release 2026-W51",
+{"expires": "drop after release 2027-W02",
   "kind": "sql",
   "phase": "after-switch",
   "dryRun": "dry-run.sql",

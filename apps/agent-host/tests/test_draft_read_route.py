@@ -61,7 +61,7 @@ async def _write(store: InMemoryStore, conversation_id: str, name: str, content:
 
 
 def _headers(token: str | None = _TOKEN) -> dict:
-    return {} if token is None else {"x-grid-internal-token": token}
+    return {} if token is None else {"x-internal-token": token}
 
 
 def _list(client: TestClient, conversation_id: str = CONVERSATION, token: str | None = _TOKEN):

@@ -21,6 +21,6 @@ export const POST = internalApiRoute(
     return NextResponse.json({ data }, { headers: { 'Server-Timing': timing.header() } })
   },
   {
-    tenancy: { fromPayload: 'verified X-Grid-Request-Context envelope, never the body' },
+    tenancy: { fromPayload: 'verified X-Request-Context envelope, never the body' },
   },
 )

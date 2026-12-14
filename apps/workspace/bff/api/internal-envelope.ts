@@ -3,13 +3,12 @@ import 'server-only'
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '@/lib/api/errors'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { readHeader } from '@/lib/http/legacy-header-names'
 import { verifyRequestContextEnvelope, type VerifiedRequestContext } from '@/lib/request-context'
 
 export function requireVerifiedContext(request: Request): VerifiedRequestContext {
   const context = verifyRequestContextEnvelope(
-    readHeader(request.headers, 'X-Request-Context'),
-    readHeader(request.headers, 'X-Request-Context-Sig'),
+    request.headers.get('X-Request-Context'),
+    request.headers.get('X-Request-Context-Sig'),
     process.env.INTERNAL_API_TOKEN,
   )
   if (!context) throw new UnauthorizedError('Missing or invalid request context envelope')

@@ -25,10 +25,14 @@ describe("the backfill registry", () => {
   it("reads every registered backfill in the repository", () => {
     const all = loadBackfills();
     expect(all.map((b) => b.name)).toEqual(
-      expect.arrayContaining(["actor-kind", "inbox-types", "lanes", "mention-ids", "qdrant-document-id"]),
+      expect.arrayContaining(["agent-document-namespace", "agent-document-namespace-metadata"]),
     );
-    expect(all.find((b) => b.name === "qdrant-document-id")).toMatchObject({ kind: "qdrant", phase: "before-readers" });
-    for (const name of ["document-metadata-document-id", "qdrant-document-id-stamp"]) {
+    expect(all.find((b) => b.name === "agent-document-namespace-metadata")).toMatchObject({
+      kind: "sql",
+      phase: "after-switch",
+      database: "jobs",
+    });
+    for (const name of ["document-metadata-document-id", "qdrant-document-id-stamp", "files-adopt-stored-objects"]) {
       expect(all.find((b) => b.name === name), name).toMatchObject({ kind: "backend", phase: "after-switch" });
     }
   });
