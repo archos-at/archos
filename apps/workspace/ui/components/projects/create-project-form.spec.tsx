@@ -32,6 +32,8 @@ vi.mock('@/shared/context', () => ({
 
 const search = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/geocoding/client', () => ({ createGeocodingClient: () => ({ search }) }))
+const siteSearch = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/site-resolution/client', () => ({ createSiteResolutionClient: () => ({ search: siteSearch, resolve: vi.fn(), setSite: vi.fn() }) }))
 const findSameAddress = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/projects/same-address-client', () => ({ createSameAddressClient: () => ({ find: findSameAddress }) }))
 
@@ -80,6 +82,8 @@ describe('CreateProjectForm', () => {
     action.mockImplementation(async () => redirect('/app/projects/p1/setup'))
     vi.mocked(capturePosthog).mockClear()
     search.mockReset()
+    siteSearch.mockReset()
+    siteSearch.mockResolvedValue('off')
     findSameAddress.mockReset()
     findSameAddress.mockResolvedValue({ projects: [] })
     forgetGeocoderAnswer()

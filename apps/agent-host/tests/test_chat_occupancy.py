@@ -26,17 +26,17 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
 def test_reports_the_active_turn_count_in_the_shape_keda_reads(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(turn_admission, "active_turns", lambda: 9)
     monkeypatch.setattr(turn_admission, "MAX_ACTIVE_TURNS", 24)
-    response = client.get(CHAT_OCCUPANCY_PATH, headers={"x-grid-internal-token": TOKEN})
+    response = client.get(CHAT_OCCUPANCY_PATH, headers={"x-internal-token": TOKEN})
     assert response.status_code == 200
     assert response.json() == {"activeTurns": 9, "maxActiveTurns": 24}
 
 
 def test_refuses_a_caller_without_the_internal_token(client: TestClient):
     assert client.get(CHAT_OCCUPANCY_PATH).status_code == 403
-    assert client.get(CHAT_OCCUPANCY_PATH, headers={"x-grid-internal-token": "wrong"}).status_code == 403
+    assert client.get(CHAT_OCCUPANCY_PATH, headers={"x-internal-token": "wrong"}).status_code == 403
 
 
 def test_an_unknown_count_is_a_503_so_keda_keeps_its_replicas(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(turn_admission, "active_turns", lambda: None)
-    response = client.get(CHAT_OCCUPANCY_PATH, headers={"x-grid-internal-token": TOKEN})
+    response = client.get(CHAT_OCCUPANCY_PATH, headers={"x-internal-token": TOKEN})
     assert response.status_code == 503

@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { SITE_SUBDIVISIONS } from '@/lib/project-profile/intake-stages/project-basis'
+import type { SiteCandidate } from '@/lib/site-resolution/wire'
 
 export const SITE_COUNTRIES = ['at', 'de', 'ch', 'other'] as const
 
@@ -15,6 +16,14 @@ export interface SitePlace {
 }
 
 export const EMPTY_SITE_PLACE: SitePlace = { country: '', federalState: '' }
+
+export function sitePlaceOf(site: Pick<SiteCandidate, 'country' | 'state'>): SitePlace {
+  const country = site.country.toLowerCase()
+  return {
+    country: (SITE_COUNTRIES as readonly string[]).includes(country) ? country : 'other',
+    federalState: country === SITE_SUBDIVISIONS.country ? (site.state?.federalState ?? '') : '',
+  }
+}
 
 const UNSET = 'unset'
 

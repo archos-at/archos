@@ -16,7 +16,6 @@ import {
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
 import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
 import { type VerifiedRequestContext } from '@/lib/request-context'
-import { hasHeader } from '@/lib/http/legacy-header-names'
 import { isPersonalShelfCollectionName } from '@/lib/personal-shelf/collection'
 import { admitPersonalShelf } from '@/lib/conversations/personal-shelf-use'
 
@@ -41,7 +40,7 @@ type DocumentFileQuery = z.infer<typeof querySchema>
 
 function presentedContext(request: Request): VerifiedRequestContext | null {
   const presented =
-    hasHeader(request.headers, 'X-Request-Context') || hasHeader(request.headers, 'X-Request-Context-Sig')
+    request.headers.has('X-Request-Context') || request.headers.has('X-Request-Context-Sig')
   return presented ? requireVerifiedContext(request) : null
 }
 

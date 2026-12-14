@@ -43,7 +43,7 @@ const request = (body: unknown, token: string | null = 'test-token'): Request =>
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { 'x-grid-internal-token': token } : {}),
+      ...(token ? { 'x-internal-token': token } : {}),
     },
     body: JSON.stringify(body),
   })

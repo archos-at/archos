@@ -74,7 +74,7 @@ def _patch_knowledge(monkeypatch: pytest.MonkeyPatch, llm: Any) -> None:
 
 
 async def _post(app: FastAPI, body: dict[str, Any], token: str | None = TOKEN) -> Any:
-    headers = {"x-grid-internal-token": token} if token is not None else {}
+    headers = {"x-internal-token": token} if token is not None else {}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         return await client.post(PATH, json=body, headers=headers)
 

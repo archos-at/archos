@@ -58,7 +58,7 @@ class TestGetCollectionScopeFromContext:
 
     def test_a_plain_scope_header_is_never_read(self):
         plain = base64.urlsafe_b64encode(json.dumps(["base_corpus", "s_conv"]).encode()).decode()
-        with _headers({"x-grid-collection-scope": plain}):
+        with _headers({"x-collection-scope": plain}):
             assert get_collection_scope_from_context() is None
 
     def test_an_envelope_is_refused_without_a_secret_to_verify_it(self, monkeypatch):
@@ -174,12 +174,12 @@ class TestSignedEnvelopePrecedence:
     def test_the_signed_scope_wins_over_a_forged_plain_header(self):
         trusted = ["base_corpus", "s_my_conversation"]
         forged = base64.urlsafe_b64encode(json.dumps(["s_victim_conversation"]).encode()).decode()
-        with _headers({**signed_headers(collectionScope=trusted), "x-grid-collection-scope": forged}):
+        with _headers({**signed_headers(collectionScope=trusted), "x-collection-scope": forged}):
             assert get_collection_scope_from_context() == trusted
 
     def test_a_tampered_signature_is_not_honored(self):
         headers = signed_headers(collectionScope=["another_tenant_corpus"])
-        headers["x-grid-request-context-sig"] = "deadbeef" * 8
+        headers["x-request-context-sig"] = "deadbeef" * 8
         with _headers(headers):
             assert get_collection_scope_from_context() is None
 
