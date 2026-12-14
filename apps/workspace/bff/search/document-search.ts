@@ -1,5 +1,4 @@
 import 'server-only'
-import { hitDocumentId } from '@/lib/documents/legacy-search-hit'
 import { BadRequestError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { documentReadFamily } from '@/lib/documents/document-status'
@@ -330,20 +329,20 @@ async function searchDocuments(
   const similar = found.filter((hit) => hit.lexical === false)
   const passagesById = new Map(
     found.flatMap((hit) => {
-      const id = hitDocumentId(hit)
+      const id = hit.document_id
       return id ? [[id, hit] as const] : []
     })
   )
   const passagesByKey = new Map(
-    found.flatMap((hit) => (hitDocumentId(hit) ? [] : [[contentKey(hit.collection, hit.file_name), hit] as const]))
+    found.flatMap((hit) => (hit.document_id ? [] : [[contentKey(hit.collection, hit.file_name), hit] as const]))
   )
   const query: DocumentQuery = {
     ...structured,
     text: text
       ? {
           text,
-          contentKeys: found.map((hit) => (hitDocumentId(hit) ? '' : contentKey(hit.collection, hit.file_name))),
-          contentIds: found.map((hit) => hitDocumentId(hit) ?? ''),
+          contentKeys: found.map((hit) => (hit.document_id ? '' : contentKey(hit.collection, hit.file_name))),
+          contentIds: found.map((hit) => hit.document_id ?? ''),
           ...(intent
             ? {
                 query: intent.query,
@@ -354,8 +353,8 @@ async function searchDocuments(
             : {}),
           ...(similar.length > 0
             ? {
-                similarIds: similar.flatMap((hit) => (hitDocumentId(hit) ? [hitDocumentId(hit) as string] : [])),
-                similarKeys: similar.flatMap((hit) => (hitDocumentId(hit) ? [] : [contentKey(hit.collection, hit.file_name)])),
+                similarIds: similar.flatMap((hit) => (hit.document_id ? [hit.document_id] : [])),
+                similarKeys: similar.flatMap((hit) => (hit.document_id ? [] : [contentKey(hit.collection, hit.file_name)])),
               }
             : {}),
         }

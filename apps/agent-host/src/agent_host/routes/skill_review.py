@@ -186,7 +186,7 @@ def add_skill_review_routes(router: APIRouter) -> None:
     )
     async def skill_review(
         request: SkillReviewRequest,
-        x_grid_organization_id: str | None = Header(default=None),
+        x_organization_id: str | None = Header(default=None),
     ) -> SkillReviewResponse:
         name = request.name.strip()
         description = request.description.strip()
@@ -194,7 +194,7 @@ def add_skill_review_routes(router: APIRouter) -> None:
         if not (name or description or body):
             return SkillReviewResponse(findings=[])
 
-        organization_id = request.organization_id or x_grid_organization_id
+        organization_id = request.organization_id or x_organization_id
         cred = await asyncio.to_thread(_llm_settings, organization_id)
         if not cred.api_key:
             return SkillReviewResponse(findings=None, error="llm_not_configured")

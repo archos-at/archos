@@ -188,13 +188,12 @@ def test_a_job_sends_no_unsigned_scope_or_project_context_only_its_model_overrid
 
     agent_job_setup._inject_scope_headers(object(), request, SimpleNamespace(type="research_agent"))
 
-    assert json.loads(_decoded(injected["x-model-overrides"])) == {"research": "m"}
-    assert injected[MODEL_OVERRIDES_HEADER] == injected["x-model-overrides"]
-    assert len(injected) == 2
+    assert json.loads(_decoded(injected[MODEL_OVERRIDES_HEADER])) == {"research": "m"}
+    assert len(injected) == 1
 
 
 @pytest.mark.asyncio
-async def test_the_identity_and_envelope_headers_go_under_both_names(monkeypatch):
+async def test_the_identity_and_envelope_headers_go_under_their_names(monkeypatch):
     injected: dict[str, str] = {}
     monkeypatch.setattr(agent_job_setup, "_inject_worker_headers", lambda _state, headers: injected.update(headers))
 
@@ -207,28 +206,23 @@ async def test_the_identity_and_envelope_headers_go_under_both_names(monkeypatch
     await agent_job_setup._inject_identity_headers(object(), _request(usage_context={"identity": identity}))
 
     assert injected == {
-        "x-project-id": "proj-1",
         PROJECT_ID_HEADER: "proj-1",
-        "x-organization-id": "org-1",
         ORGANIZATION_ID_HEADER: "org-1",
-        "x-user-id": "user-1",
         USER_ID_HEADER: "user-1",
-        "x-request-context": "header",
         REQUEST_CONTEXT_ENVELOPE_HEADER: "header",
-        "x-request-context-sig": "signature",
         REQUEST_CONTEXT_ENVELOPE_SIG_HEADER: "signature",
     }
 
 
 @pytest.mark.asyncio
-async def test_the_project_memory_goes_under_both_names(monkeypatch):
+async def test_the_project_memory_goes_under_its_name(monkeypatch):
     injected: dict[str, str] = {}
     monkeypatch.setattr(agent_job_setup, "_inject_worker_headers", lambda _state, headers: injected.update(headers))
     encoded = base64.urlsafe_b64encode(b"Notiz").decode().rstrip("=")
 
     await agent_job_setup._inject_memory_header(object(), _request(project_memory="Notiz"))
 
-    assert injected == {"x-project-memory": encoded, PROJECT_MEMORY_HEADER: encoded}
+    assert injected == {PROJECT_MEMORY_HEADER: encoded}
 
 
 class _Store:

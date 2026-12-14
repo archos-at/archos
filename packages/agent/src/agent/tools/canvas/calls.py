@@ -12,8 +12,6 @@ from agent.turn.response import turn_answer_message_id
 
 from .client import CanvasRequestError
 from .client import post_canvas
-from .legacy_reasons import LEGACY_AGENT_DIRECT_EDITS_OFF_CODE
-from .legacy_reasons import LEGACY_AGENT_DIRECT_EDITS_OFF_REASON
 from .target import Target
 
 logger = logging.getLogger(__name__)
@@ -92,9 +90,9 @@ _ON_ONE_MARK = frozenset({"reply", "update", "delete"})
 def refusal_for(exc: CanvasRequestError, operation: str) -> Refused:
     if exc.reason == "no-document-subject":
         return Refused(NO_DOCUMENT, "no_document_subject")
-    if exc.reason in (AGENT_DIRECT_EDITS_OFF, LEGACY_AGENT_DIRECT_EDITS_OFF_REASON):
+    if exc.reason == AGENT_DIRECT_EDITS_OFF:
         message = PROPOSE_ONLY_MARK if operation == "create" else PROPOSE_ONLY_CHANGE
-        return Refused(message, LEGACY_AGENT_DIRECT_EDITS_OFF_CODE)
+        return Refused(message, "agent_direct_edits_off")
     if exc.reason in ("assignee-unknown", "assignee-ambiguous"):
         return Refused(ASSIGNEE_UNCLEAR.format(detail=exc), "assignee_unclear")
     if exc.reason in DELETE_KEPT_REASONS:

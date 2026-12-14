@@ -436,10 +436,10 @@ def add_revision_compare_routes(router: APIRouter) -> None:
     async def post_revision_compare(
         collection_name: str,
         request: RevisionCompareRequest,
-        x_grid_organization_id: str | None = Header(default=None),
-        x_grid_user_id: str | None = Header(default=None),
+        x_organization_id: str | None = Header(default=None),
+        x_user_id: str | None = Header(default=None),
     ) -> RevisionCompareResponse:
-        office = x_grid_organization_id
+        office = x_organization_id
         pair = await _ingested_or_409(collection_name, request)
         with observed_surface("revision-compare", organization_id=office, metadata={"page": request.page}):
             exact = await _geometric(collection_name, pair, request.page, office)
@@ -450,13 +450,13 @@ def add_revision_compare_routes(router: APIRouter) -> None:
         if not cred.api_key:
             raise HTTPException(status_code=503, detail="No vision model is configured")
 
-        older_jpeg, newer_jpeg = await _pages(collection_name, pair, request.page, x_grid_organization_id)
+        older_jpeg, newer_jpeg = await _pages(collection_name, pair, request.page, x_organization_id)
         key = compare.cache_key(cred.model, collection_name, request.page, older_jpeg, newer_jpeg)
         hit = await asyncio.to_thread(_cached, key)
         if hit is not None:
             return _response(hit, cred.model, cached=True)
 
-        identity = {"organization_id": x_grid_organization_id, "user_id": x_grid_user_id}
+        identity = {"organization_id": x_organization_id, "user_id": x_user_id}
         with track_llm_costs(identity=identity, budget=BudgetSnapshot()), licensed_document_scope(licence):
             reply, trace_id = await _ask_model(cred, older_jpeg, newer_jpeg, request.page)
         result = compare.parse_compare(reply, request.page)

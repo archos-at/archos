@@ -37,9 +37,9 @@ only way to run a turn; SSE now serves **only** the deep-research job stream (§
 Browser WebSocket
   → apps/workspace/server.js  (WS upgrade proxy)
       • calls internal /api/websocket-scope?projectId=…  to fetch:
-          - projectContext  → sets header  x-grid-project-context
-          - collection scope → sets header  x-grid-collection-scope
-      • ALSO sets the signed X-Grid-Request-Context envelope (below)
+          - projectContext  → sets header  x-project-context
+          - collection scope → sets header  x-collection-scope
+      • ALSO sets the signed X-Request-Context envelope (below)
       • proxies the upgrade to the aiq-agent backend
   → workflow  chat_deepresearcher_agent
       LangGraph:  shallow_research  (the agent; entry on EVERY turn, full tool set bound)
@@ -205,14 +205,14 @@ be lifted, and the frontend Zod schema (`schemas.ts`) must declare it.
 
 ### 2b. Signed context envelope (backlog T3-9, 2026-07-16)
 
-Every submission path used to hand-roll its own subset of the `x-grid-*`
+Every submission path used to hand-roll its own subset of the
 context headers (org/user/project id, collection scope, project
 context/memory, model overrides, budget, disabled sources) — one audited case
 (async-job submit, §8b) simply forgot one. `apps/workspace/bff/request-context.ts`
 is now the single builder: `buildRequestContextWireHeaders` returns every
-individual header PLUS one consolidated, signed `X-Grid-Request-Context`
+individual header PLUS one consolidated, signed `X-Request-Context`
 header (base64url JSON of the same fields, plus the structured `federal_state`
-fact — §6b) and `X-Grid-Request-Context-Sig` (hex HMAC-SHA256 of the raw
+fact — §6b) and `X-Request-Context-Sig` (hex HMAC-SHA256 of the raw
 JSON, keyed on `INTERNAL_API_TOKEN`). Legacy HTTP/job producers retain
 this **dual-write transition**. Authenticated WebSocket handshakes instead
 carry compact claims with `contextTransport: "bff"` and omit project context,
@@ -385,8 +385,8 @@ backend pieces live in `chat_socket.py` and its `chat_*` siblings, and in `conve
 - **The server keeps every answer.** Every `RUN_FINISHED`, sent or not, is
   persisted in the background (`persist_turn_result`, a pure mapping from the
   `TurnResult`) to the **internal token-guarded** route
-  `POST /api/internal/conversations/{id}/messages` with `X-Grid-Internal-Token`
-  (org scoped via the `x-grid-organization-id` the upgrade forwarded), not the
+  `POST /api/internal/conversations/{id}/messages` with `X-Internal-Token`
+  (org scoped via the `x-organization-id` the upgrade forwarded), not the
   browser session cookie, which expires on long turns. The id is deterministic
   per turn (`turn.response.answer_message_id`), so the browser's own write of
   the same answer no-ops on the primary key (`onConflictDoNothing`). A
@@ -1704,7 +1704,7 @@ provider's cache reaches through the history.
    (`packages/agent/src/agent/common/prompt_store.py`). What each line of it is for, and
    what was cut and why: [`docs/audit/prompt-value-audit-2026-12.md`](../audit/prompt-value-audit-2026-12.md).
 2. **The office's standing instructions** — the tenant's own preferences,
-   arriving per request on the `x-grid-org-instructions` header
+   arriving per request on the `x-org-instructions` header
    (`project_context.py`, bounded at 1500 characters) and sent as the second
    block of the system message, after the platform prompt
    (`core/deep/middleware/prompt.with_static_block`). The block frames them as
@@ -1790,7 +1790,7 @@ The agent can now persist curated findings across turns. Full design:
   The backend `remember` tool never touches the DB — it POSTs to the internal
   BFF endpoint `POST /api/internal/memory`
   (`apps/workspace/app/api/internal/memory/route.ts`), authenticated by the
-  shared service token `INTERNAL_API_TOKEN` (`x-grid-internal-token`
+  shared service token `INTERNAL_API_TOKEN` (`x-internal-token`
   header; the route fails closed with 503 when the token is unconfigured).
   Backend client: `packages/agent/src/agent/knowledge/project_memory.py`, over
   `packages/agent/src/agent/common/bff_http.py`, the one client every agent-side call to
@@ -1810,7 +1810,7 @@ The agent can now persist curated findings across turns. Full design:
   (`packages/agent/src/agent/turn/context_client.py`). A turn whose signed
   scope holds restricted-folder collections also calls
   `GET /api/internal/memory/digest` and takes that digest, which may carry
-  restricted notes. The `x-grid-project-memory` header is left in two places:
+  restricted notes. The `x-project-memory` header is left in two places:
   the handshake of a deployment where nobody signs in
   (`apps/workspace/bff/turns/turn-headers.js`), and the job worker, which
   fetches the digest from `GET /api/internal/memory/digest` and writes it into
@@ -1830,7 +1830,7 @@ Two org-level runtime systems sit on top of the static workflow config —
 full specs in `org-model-configuration.md` (ADR-0014) and
 `usage-budgets.md` (ADR-0015); summary of the backend seams:
 
-- **Model overrides**: `x-grid-model-overrides` (base64url JSON
+- **Model overrides**: `x-model-overrides` (base64url JSON
   `{agentGroup: openrouterModelId}`) is parsed by
   `packages/agent/src/agent/common/model_overrides.py` and applied request-scoped:
   `LLMProvider.with_model_overrides()` (group-tagged roles; identity when
@@ -1868,7 +1868,7 @@ full specs in `org-model-configuration.md` (ADR-0014) and
   the chat workflow `_run`, the research job runner, and the reflection task.
   Events (model, tokens, OpenRouter `usage.cost`, generation id) POST to
   the token-guarded `POST /api/internal/usage` (single-writer rule).
-- **Budgets**: `x-grid-budget` carries the remaining budget per scope — USD of cost for an organization the platform bills, tokens for one on its own key (ADR-0053)
+- **Budgets**: `x-budget` carries the remaining budget per scope — USD of cost for an organization the platform bills, tokens for one on its own key (ADR-0053)
   (org/member/project); the tracker raises `BudgetExceededError` before the
   next LLM call once exhausted (sync path returns a friendly chat response);
   the BFF refuses the WS upgrade outright when already over. A separate,
@@ -1909,7 +1909,7 @@ L2 is the full `SKILL.md`, read only when the model calls `read_file` on it.
 Per-run `SkillRuntime` (ADR-0018 — never cached on the shared agent) owns the
 run's read-only `SkillsBackend` and records what was DELIVERED for
 `skills_activated` on the terminal frame. Standing instructions are prompt text instead: the platform
-prompt, and the office's own bounded block (`X-Grid-Org-Instructions`, rendered
+prompt, and the office's own bounded block (`X-Org-Instructions`, rendered
 in the turn context as `## Office instructions`).
 
 The set per run = what the BFF internal `GET /api/internal/skills/resolve`

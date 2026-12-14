@@ -32,6 +32,7 @@ export function lawOf(context: KnowledgeContext, records: readonly StoredRuleset
       editionId: use.editionId,
       role: use.role,
       qualifier: use.qualifier,
+      title: use.title,
       designation: use.designation,
       editionLabel: use.editionLabel,
       applicability: use.applicability,

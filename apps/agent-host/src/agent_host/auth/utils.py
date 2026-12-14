@@ -7,8 +7,6 @@ from typing import Any
 
 from starlette.types import Scope
 
-from agent_host.legacy_headers import legacy_header
-
 logger = logging.getLogger(__name__)
 
 TRACE_USER_IDENTITY_MODES = frozenset({"none", "id", "full"})
@@ -86,8 +84,8 @@ def _load_trace_client_ip_headers() -> list[str]:
 
 
 HEADERS = {
-    "mode": ("x-chat-mode", legacy_header("x-chat-mode")),
-    "access-channel": ("x-access-channel", "x-aiq-access-channel"),
+    "mode": "x-chat-mode",
+    "access-channel": "x-access-channel",
 }
 
 TRACE_TAG_KEYS = frozenset(
@@ -108,8 +106,7 @@ LEGACY_TRACE_TAG_PREFIX = "aiq."
 
 
 def _header(headers: dict[bytes, bytes], meaning: str) -> str | None:
-    name, legacy = HEADERS[meaning]
-    return _extract_header_text(headers, name) or _extract_header_text(headers, legacy)
+    return _extract_header_text(headers, HEADERS[meaning])
 
 
 def is_headless_request(headers: dict[bytes, bytes]) -> bool:

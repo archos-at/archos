@@ -252,7 +252,7 @@ be argued rather than assumed. Two options:
 
 - **(a) `extAuth` policy service** — a `SecurityPolicy` with `extAuth` pointing at
   a small service that unseals the session, resolves org/user, checks a quota in
-  Dragonfly, and returns either 429 or `x-grid-org-id` headers that L1 rules can
+  Dragonfly, and returns either 429 or `x-org-id` headers that L1 rules can
   then use as `Distinct` descriptors. This is the Kuadrant (Authorino+Limitador)
   shape and it is the *true* "no app code" answer. Cost: a new service, a new hop
   on every request including the WS upgrade, and it must duplicate the session

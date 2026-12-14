@@ -1,6 +1,0 @@
-{"expires": "drop after release 2026-W50",
-  "kind": "sql",
-  "phase": "after-switch",
-  "dryRun": "dry-run.sql",
-  "apply": "apply.sql"
-}

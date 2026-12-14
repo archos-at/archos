@@ -1,4 +1,4 @@
-// drop after release 2026-W51
+// drop after release 2027-W02
 import type { InboxItemType } from '@/lib/inbox/inbox-vocabulary'
 
 export const LEGACY_AGENT_INBOX_TYPES = {

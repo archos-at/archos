@@ -211,7 +211,7 @@ and the URL.
 ### 3.1 A mount is a capability, not a directory
 
 Each mount carries explicit bits, resolved per principal from the signed request
-context (`X-Grid-Request-Context`, `backend-deep-dive.md` §2b):
+context (`X-Request-Context`, `backend-deep-dive.md` §2b):
 
 | Mount | owned / projected | list | read | search | write | organize | delete | promote |
 |---|---|---|---|---|---|---|---|---|

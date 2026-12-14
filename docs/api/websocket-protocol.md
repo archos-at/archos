@@ -83,12 +83,12 @@ The `server.js` gateway handles WebSocket upgrade requests:
 
 1. **Upgrade interception:** The `server.on('upgrade', ...)` handler checks if `req.url` starts with `/websocket`, then removes every inbound `x-grid-*`, `authorization` and `x-internal-token` header (`src/lib/proxy/ws-upgrade-headers.js`). Only the proxy sets those; before 2026-09 a client's own header survived whenever the scope below had no value to overwrite it with.
 2. **Scope resolution:** Calls `/api/auth/websocket-scope?projectId=xxx&conversationId=yyy` (internal HTTP request to the same server) to resolve:
-   - `x-grid-collection-scope` header — passes collection scope to backend.
-   - `x-grid-organization-id` / `x-grid-user-id` — forwards user context.
-   - `x-grid-project-id` — the authorized project. Authenticated handshakes do
+   - `x-collection-scope` header — passes collection scope to backend.
+   - `x-organization-id` / `x-user-id` — forwards user context.
+   - `x-project-id` — the authorized project. Authenticated handshakes do
      not carry the project brief, memory or office instructions: those are
      loaded over HTTP at turn setup (ADR-0077).
-   - `x-grid-feature-memory-reflection` (`true`/`false`) — whether the async memory-reflection stage is enabled for the caller (per-org `memory-reflection` WorkOS flag; no env-var fallback). Fail-closed: absent → off.
+   - `x-feature-memory-reflection` (`true`/`false`) — whether the async memory-reflection stage is enabled for the caller (per-org `memory-reflection` WorkOS flag; no env-var fallback). Fail-closed: absent → off.
    - `authorization: Bearer <accessToken>` — forwards backend access token.
 3. **Backend proxy:** Forwards the upgraded socket to `BACKEND_WS_URL + '/websocket'`.
 4. **Auth rejection:** If scope resolution returns 401/403, the gateway writes the HTTP error response and destroys the socket without proxying.
@@ -96,12 +96,12 @@ The `server.js` gateway handles WebSocket upgrade requests:
 
 ### Signed context envelope (backlog T3-9, 2026-07-16)
 
-Alongside every individual `x-grid-*` header above, `server.js` now also sends
-`X-Grid-Request-Context` (base64url JSON consolidating all of them into one
+Alongside every individual context header above, `server.js` now also sends
+`X-Request-Context` (base64url JSON consolidating all of them into one
 object, plus `federal_state` — a structured jurisdiction field with no
 individual-header equivalent — and `requester`, `{ name, email,
 organizationName }`: who `userId` is, which the agent's prompt names, signed
-from the session the envelope is minted for, live or pinned) and `X-Grid-Request-Context-Sig` (hex
+from the session the envelope is minted for, live or pinned) and `X-Request-Context-Sig` (hex
 HMAC-SHA256 of the envelope's raw JSON, keyed on `INTERNAL_API_TOKEN`).
 Legacy HTTP/job callers keep the **dual-write transition**: individual headers
 and the envelope are still sent together. Authenticated WebSocket handshakes
@@ -384,7 +384,7 @@ client that still sends it is ignored.
 The composer's `/name` invocation writes a MENTION into the message text
 instead, which is the one channel that reaches the model. Standing instructions
 that used to travel as a forced skill are prompt text now: the platform prompt,
-and the office's own bounded block (`X-Grid-Org-Instructions`, see the header
+and the office's own bounded block (`X-Org-Instructions`, see the header
 list above). See `docs/architecture/agent-skills.md`.
 
 ### Ingest-only messages (`context_only`)
@@ -737,7 +737,7 @@ a server whose hello lists it (`user_message.trigger`, `user_message.if_idle`).
 - **Upgrade.** `/websocket?v=2&conversationId=<document thread>`, through the
   same gateway route a browser takes (affinity by conversation), with the
   acting person's pinned session cookie or bearer token, and the signed
-  `X-Grid-Request-Context` envelope **including `conversationId`** (without it
+  `X-Request-Context` envelope **including `conversationId`** (without it
   the canvas tools have no subject). Add `X-Chat-Mode: headless`: the caller is
   then marked `headless` (and `skip_clarifier`), so the clarifier and its plan
   approval are skipped and `ask_user` refuses without prompting; the model asks

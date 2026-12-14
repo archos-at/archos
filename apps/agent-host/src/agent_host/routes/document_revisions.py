@@ -160,7 +160,7 @@ async def put_revision_route(
     collection_name: str,
     request: RevisionRequest,
     ingestor: BaseIngestor = Depends(_require_ingestor),
-    x_grid_organization_id: str | None = Header(default=None),
+    x_organization_id: str | None = Header(default=None),
 ) -> dict[str, Any]:
     documents = await get_available_documents_async(collection_name)
     newer = pick_document(documents, request.newer, request.newer_id)
@@ -193,4 +193,4 @@ async def put_revision_route(
         )
     if outcome is LinkOutcome.MISSING:
         raise _no_summary_404(collection_name, older.file_name)
-    return await _linked_revision_response(collection_name, newer, older, x_grid_organization_id)
+    return await _linked_revision_response(collection_name, newer, older, x_organization_id)
