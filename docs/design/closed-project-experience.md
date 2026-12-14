@@ -63,7 +63,7 @@ BFF writes ◀──────── fingerprint + decisions, each with eviden
 
 ## Wire contract: `POST {backend}/v1/internal/project-experience`
 
-Internal token (`x-grid-internal-token`), like `/v1/note-embeddings`. Never
+Internal token (`x-internal-token`), like `/v1/note-embeddings`. Never
 answers non-200 for an extraction failure: `error` says why and the lists are
 empty.
 

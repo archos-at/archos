@@ -75,9 +75,9 @@ def _context(monkeypatch: pytest.MonkeyPatch) -> None:
     bind_context(
         monkeypatch,
         headers={
-            "x-grid-project-id": PROJECT,
-            "x-grid-request-context": ENVELOPE_HEADER,
-            "x-grid-request-context-sig": ENVELOPE_SIG,
+            "x-project-id": PROJECT,
+            "x-request-context": ENVELOPE_HEADER,
+            "x-request-context-sig": ENVELOPE_SIG,
         },
         conversation_id=CONVERSATION,
     )

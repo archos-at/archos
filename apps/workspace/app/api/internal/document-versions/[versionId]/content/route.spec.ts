@@ -57,7 +57,7 @@ const request = (
   token: string | null = 'test-token',
 ): Request =>
   new Request(`http://localhost/api/internal/document-versions/${VERSION}/content${query}`, {
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 const version = {

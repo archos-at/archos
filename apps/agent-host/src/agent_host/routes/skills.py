@@ -140,7 +140,7 @@ class SkillSubmitPayload(BaseModel):
     owner_email: str | None = Field(None, description="Skill owner's email (job ownership)")
     budget_header: str | None = Field(
         None,
-        description="Pass-through X-Grid-Budget header value the BFF builds for interactive submits",
+        description="Pass-through X-Budget header value the BFF builds for interactive submits",
     )
     model_overrides: dict[str, str] | None = Field(
         None,

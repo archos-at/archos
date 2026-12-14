@@ -406,9 +406,7 @@ async def test_env_fallback_when_byok_absent(app, monkeypatch):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         with patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None):
             with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-                response = await client.post(
-                    "/v1/skills/review", json=_body(), headers={"x-grid-organization-id": "org-1"}
-                )
+                response = await client.post("/v1/skills/review", json=_body(), headers={"x-organization-id": "org-1"})
 
     assert response.status_code == 200
     assert captured["headers"]["Authorization"] == "Bearer env-key"

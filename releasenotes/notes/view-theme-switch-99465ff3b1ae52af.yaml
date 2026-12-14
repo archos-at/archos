@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-13
+fixes:
+  - >
+    Charts and other views in an answer now switch to the new theme at once when
+    you change between light and dark; axis labels no longer keep the old colour
+    until you reload the page.

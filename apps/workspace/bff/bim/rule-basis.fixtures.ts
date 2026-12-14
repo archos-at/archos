@@ -22,6 +22,7 @@ export function contextUse(designation: string, editionLabel: string, overrides:
     connectsBy: ['site'],
     labels: [],
     corpusFiles: [],
+    title: designation,
     designation,
     editionLabel,
     sourceRefs: [],

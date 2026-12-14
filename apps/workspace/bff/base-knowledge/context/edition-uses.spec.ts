@@ -31,6 +31,7 @@ const editionUse = (workId: string, editionId: string | null, corpusFiles: strin
   connectsBy: ['site'],
   labels: [],
   corpusFiles,
+  title: workId,
   designation: null,
   editionLabel: null,
   issuer: null,

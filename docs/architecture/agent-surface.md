@@ -227,7 +227,7 @@ read, with the audience read once per MCP request):
   turn's answer, in one transaction. A conversation shared in the meantime
   records nothing, and the read is refused (`READ_REFUSALS.audienceChanged`).
   The record is judged when read, so a project closed now restricts nobody.
-  The answer's id comes from the agent in `x-grid-answer-message-id`
+  The answer's id comes from the agent in `x-answer-message-id`
   (`turn_answer_message_id`), as the other internal tools send `answerMessageId`.
 - **What a read may carry.** A route answers as the requester and does not say
   which folder its content came from, so a read of a whole project records
@@ -699,8 +699,6 @@ Markdown beside the module, embedded by `door/docs.spec.ts`
 | `workspace://glossary` | The office's German words and the catalog words they find: `glossary.md` and the search vocabulary |
 | `workspace://catalog` | Every operation this caller may run, by domain, read or write; generated per caller |
 | `ui://workspace/proposal-card` | The agent's proposal card, an MCP Apps view (`text/html;profile=mcp-app`); drawn by the host from `proposal-get`'s result ([below](#mcp-apps-cards-in-the-persons-own-assistant)) |
-
-The retired addresses of these resources are still read, and never listed, until the release in `bff/agent-api/legacy-names.ts`.
 
 Prompts: `project-briefing`, `building-law-check`, `my-day` (each
 `prompts/<name>.md`, its arguments its `{{placeholders}}`), and
@@ -1215,7 +1213,7 @@ reads `read-only-writes.spec.ts` lists with why they return no secret, and:
   token is verified (`SENSITIVE_OPT_IN_FLAGS`, `principal.ts`), and checked by
   `maySeeSensitive` (`policy.ts`). Rows in
   [`workos-provisioning.md`](../deployment/workos-provisioning.md).
-- **And only with the step-up scope `piloti:sensitive`,
+- **And only with the step-up scope `documents:sensitive`,
   and only once `SENSITIVE_SCOPE_ENFORCED_BY_WORKOS` (`policy.ts`) is true.** It
   is false: WorkOS does not define the scope yet, so a token carrying the string
   proves nothing. Flip it in the change that records here how the scope is

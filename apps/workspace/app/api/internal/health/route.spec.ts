@@ -16,7 +16,7 @@ const makeRequest = (token?: string) =>
   new Request('https://example.test/api/internal/health', {
     method: 'GET',
     headers: {
-      ...(token ? { 'x-grid-internal-token': token } : {}),
+      ...(token ? { 'x-internal-token': token } : {}),
     },
   })
 

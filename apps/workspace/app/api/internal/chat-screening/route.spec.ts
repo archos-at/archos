@@ -41,7 +41,7 @@ import { GET } from './route'
 const request = (token: string | null = 'test-token', organizationId = 'org_abc'): Request =>
   new Request(`http://localhost/api/internal/chat-screening?organizationId=${organizationId}`, {
     method: 'GET',
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 const OWN_POLICY = {

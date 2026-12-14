@@ -1,4 +1,4 @@
-// drop after release 2026-W50
+// drop after release 2027-W02
 
 // AUTO-GENERATED from the Python sources named below — do not edit; run `uv run python scripts/generate_vocabularies.py`
 

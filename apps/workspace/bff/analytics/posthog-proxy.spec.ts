@@ -103,7 +103,7 @@ describe('forwardToPosthog', () => {
           'content-type': 'text/plain',
           cookie: 'wos-session=SECRET',
           authorization: 'Bearer SECRET',
-          'x-grid-internal-token': 'SECRET',
+          'x-internal-token': 'SECRET',
           'x-forwarded-for': '203.0.113.7',
           'user-agent': 'Mozilla/5.0',
         },
