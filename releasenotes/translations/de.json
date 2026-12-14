@@ -7116,6 +7116,10 @@
     "de": "Wenn jemand aus Ihrem Team viele Ihrer Anmerkungen auf einmal beantwortet oder schließt, erhalten Ihre Geräte eine zusammenfassende Benachrichtigung, etwa „15 Neuigkeiten zu Anmerkungen“, statt einer Benachrichtigung pro Anmerkung. Im Postfach werden weiterhin alle einzeln angezeigt."
   },
   {
+    "en": "When a deciding value is missing, the setup questions ask for the document it is usually in and say what the value decides. A file of that kind that could not be read, or only in part, is named, so a readable copy can be uploaded right there or the value typed in.",
+    "de": "Wenn ein entscheidungsrelevanter Wert fehlt, fragen die Einrichtungsfragen nach dem Dokument, in dem er üblicherweise zu finden ist, und geben an, wofür der Wert ausschlaggebend ist. Eine Datei dieser Art, die nicht oder nur teilweise gelesen werden konnte, wird benannt, damit Sie direkt dort eine lesbare Kopie hochladen oder den Wert eingeben können."
+  },
+  {
     "en": "When a deep research promised to file its report in the project but the filing then failed, the banner said nothing, so the report looked filed while „Berichte“ stayed empty. Now the banner takes the promise back in one quiet line, and the report stays in the research panel either way.",
     "de": "Schlug das Ablegen fehl, obwohl die Recherche den Bericht im Projekt abzulegen versprochen hatte, schwieg der Hinweis, und der Bericht wirkte abgelegt, während „Berichte“ leer blieb. Jetzt nimmt der Hinweis das Versprechen mit einer ruhigen Zeile zurück, und der Bericht bleibt in jedem Fall in der Recherche-Ansicht erhalten."
   },
