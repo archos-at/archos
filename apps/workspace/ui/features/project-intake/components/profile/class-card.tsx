@@ -1,19 +1,19 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { useTranslations } from '@/i18n'
+import { useTranslations, type Translator } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
-import type { DerivationReview, IntakeBuilding } from '@/lib/project-intake/types'
+import type { CrossedLimit as CrossedLimitView, DerivationReview, IntakeBuilding } from '@/lib/project-intake/types'
 import { cn } from '@/lib/utils'
-import { buildingNumber, displayValue, keyLabel } from '../../lib/display'
-import { leadDerivation, REASON_INPUT_IDS, reasonInputs, shortLabel } from './profile-review'
+import { baseKeyOf, buildingNumber, displayValue, keyLabel } from '../../lib/display'
+import { CLASS_INPUT_IDS, leadDerivation, REASON_INPUT_IDS, reasonInputs, shortLabel } from './profile-review'
 
 interface ClassCardProps {
   derivations: readonly DerivationReview[]
@@ -111,22 +111,58 @@ function raisedFrom(derivation: DerivationReview): number | null {
   return derivation.shift?.existing.value ?? null
 }
 
-function useReason(derivation: DerivationReview): string {
+function inputLabel(t: Translator, key: string): string {
+  const id = CLASS_INPUT_IDS[baseKeyOf(key)]
+  return id ? t(`class.input.${id}`) : shortLabel(keyLabel(key))
+}
+
+const CHANGE_SLOT = '\u0000'
+
+function CrossedLimit({ limit: { key, existing, planned, limit } }: { limit: CrossedLimitView }): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
-  const crossed = (raisedFrom(derivation) === null ? [] : (derivation.shift?.crossed ?? [])).map(
-    ({ key, existing, planned, limit }) =>
-      t('class.shift.crossed', {
-        input: shortLabel(keyLabel(key)),
-        existing: displayValue(key, existing),
-        planned: displayValue(key, planned),
-        limit: displayValue(key, limit),
-      }),
+  const [before, after = ''] = t('class.shift.crossed', {
+    input: inputLabel(t, key),
+    change: CHANGE_SLOT,
+    limit: displayValue(key, limit),
+  }).split(CHANGE_SLOT)
+  return (
+    <>
+      {before}
+      <span className="whitespace-nowrap" data-testid="profile-class-change">
+        {t('class.shift.change', { existing: displayValue(key, existing), planned: displayValue(key, planned) })}
+      </span>
+      {after}
+    </>
   )
-  if (derivation.highRise) return [t('class.highRiseReason'), crossed.join(' · ')].filter(Boolean).join(' ')
-  if (crossed.length > 0) return crossed.join(' · ')
+}
+
+function joined(parts: readonly ReactNode[]): ReactNode {
+  return parts.map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && ' · '}
+      {part}
+    </Fragment>
+  ))
+}
+
+function useReason(derivation: DerivationReview): ReactNode {
+  const t = useTranslations(intakeProfileStepCopy)
+  const crossed = (raisedFrom(derivation) === null ? [] : (derivation.shift?.crossed ?? [])).map((limit) => (
+    <CrossedLimit key={limit.key} limit={limit} />
+  ))
+  if (derivation.highRise) {
+    return crossed.length > 0 ? (
+      <>
+        {t('class.highRiseReason')} {joined(crossed)}
+      </>
+    ) : (
+      t('class.highRiseReason')
+    )
+  }
+  if (crossed.length > 0) return joined(crossed)
   if (derivation.value === null) {
     if (derivation.missing.length === 0) return t('class.none')
-    return t('class.missing', { inputs: derivation.missing.map((key) => shortLabel(keyLabel(key))).join(', ') })
+    return t('class.missing', { inputs: derivation.missing.map((key) => inputLabel(t, key)).join(', ') })
   }
   return reasonInputs(derivation)
     .map(({ base, key, value }) => {
@@ -221,7 +257,7 @@ function ClassResult({
           <ul className="space-y-1">
             {derivation.inputs.map((input) => (
               <li key={input.key} className="flex items-baseline justify-between gap-3">
-                <span className="text-muted-foreground min-w-0 truncate">{shortLabel(keyLabel(input.key))}</span>
+                <span className="text-muted-foreground min-w-0 truncate">{inputLabel(t, input.key)}</span>
                 <span className="shrink-0 font-medium">
                   {displayValue(input.key, input.value)}
                   {input.suggested && (

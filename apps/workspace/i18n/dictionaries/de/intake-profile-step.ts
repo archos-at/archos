@@ -42,7 +42,19 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
     buildings: 'Gebäudeklasse zeigen für',
     shift: {
       from: 'Bisher GK {value} im Bestand',
-      crossed: '{input} {existing} → {planned}, Grenze {limit}',
+      crossed: '{input} {change}, Grenze {limit}',
+      change: '{existing} → {planned}',
+    },
+    input: {
+      buildingType: 'Bauwerkstyp',
+      buildingPosition: 'Gebäudestellung',
+      accessThreeSides: 'Von mindestens drei Seiten für die Feuerwehr zugänglich',
+      storeysAboveGround: 'Anzahl oberirdischer Geschoße',
+      escapeLevel: 'Fluchtniveau',
+      grossFloorArea: 'Brutto-Grundfläche der oberirdischen Geschoße',
+      units: 'Anzahl Nutzungseinheiten',
+      unitOver400: 'Eine Nutzungseinheit über 400 m² BGF',
+      uses: 'Nutzungen',
     },
     reason: {
       escapeLevel: 'Fluchtniveau {value}',
