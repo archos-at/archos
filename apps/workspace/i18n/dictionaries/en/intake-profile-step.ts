@@ -40,7 +40,19 @@ export const intakeProfileStep = {
     buildings: 'Show the class of',
     shift: {
       from: 'Up from GK {value} of the existing building',
-      crossed: '{input} {existing} → {planned}, limit {limit}',
+      crossed: '{input} {change}, limit {limit}',
+      change: '{existing} → {planned}',
+    },
+    input: {
+      buildingType: 'Type of structure',
+      buildingPosition: 'Position of the building',
+      accessThreeSides: 'Fire brigade access from three sides',
+      storeysAboveGround: 'Storeys above ground',
+      escapeLevel: 'Escape level',
+      grossFloorArea: 'Gross floor area above ground',
+      units: 'Units',
+      unitOver400: 'A unit over 400 m² gross floor area',
+      uses: 'Uses',
     },
     reason: {
       escapeLevel: 'Escape level {value}',

@@ -90,6 +90,18 @@ export const REASON_INPUT_IDS = {
   gfa_above_ground: 'grossFloorArea',
 } as const satisfies Record<ReasonInput, string>
 
+export const CLASS_INPUT_IDS: Record<string, string> = {
+  building_type: 'buildingType',
+  building_position: 'buildingPosition',
+  access_three_sides: 'accessThreeSides',
+  storeys_above_ground: 'storeysAboveGround',
+  escape_level_m: 'escapeLevel',
+  gfa_above_ground: 'grossFloorArea',
+  use_units: 'units',
+  units_over_400: 'unitOver400',
+  uses: 'uses',
+}
+
 export function reasonInputs(
   derivation: DerivationReview,
   limit = 3
