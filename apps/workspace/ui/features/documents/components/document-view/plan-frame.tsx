@@ -22,7 +22,7 @@ const PRESSES = 'button, a, input, textarea, select, [role="button"], [role="dia
 const NEUTRAL_FRAME: CSSProperties = { backgroundColor: 'color-mix(in oklch, var(--paper-ink) 6%, transparent)' }
 
 export type FrameOutcome = 'asked' | 'annotated' | 'abandoned'
-export type FrameStart = 'drag' | 'word'
+export type FrameStart = 'drag' | 'word' | 'menu'
 
 export interface PlanFrame {
   enabled: boolean

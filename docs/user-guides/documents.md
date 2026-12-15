@@ -807,13 +807,23 @@ document, never over the conversation, and Details close for it; Details
 opened over it hide it, with what you were writing, until they close or you
 press its pin again). Opened from
 the keyboard, the thread takes the focus; closed, the focus goes back to the
-pin. The bar under the document carries two
-words. **Anmerkung** takes a pin in hand: press where it goes and write, or
+pin. A narrow column at the right edge of the
+document carries the tools you may use there: **Messen** on a drawing,
+**Anmerkung** where you may set marks, and on a tablet **Fragen**. Each is a
+square glyph; rest the mouse on it for its name. The bar under it keeps the
+pages and the zoom. While a tool is in hand, its next step in a few words follows the mouse, with
+Esc beside it („Ersten Punkt anklicken“); on a tablet it stands once above the
+bar. A right-click offers what fits where you clicked and what you hold: on
+the page annotate, measure or ask there; on a pin its thread, holder, date and
+delete; with Messen in hand finish, close the area, take a point back or stop;
+around the pages „Einpassen“; on selected text „Kopieren“, „Anmerkung“ and
+„Fragen“. Each ends with „Datei ›“, the file's own entries from ⋯, except
+while a measurement is running, when the menu holds only its steps. **Anmerkung** takes a pin in hand: press where it goes and write, or
 drag a frame around a detail; the „?“ beside it shows both (while a tool is in
 hand, the key `?` opens its help rather than the list of shortcuts). The
 draft is one field: the first @ names who has it next, the line under it says
 so („Sie → Anna Berger · einarbeiten“; with no @, you keep it: „Sie · einarbeiten“), and **Setzen** sets
-it. Where your office measures, **Messen** stands beside it on a computer and a
+it. Where your office measures, **Messen** stands above it on a computer and a
 tablet, for everyone who may open the document, since it keeps nothing: on a
 PDF, on a photo or another picture (JPG, PNG, WebP), on a Word, Excel or
 PowerPoint file and on a DXF drawing, each measured on the pages the preview

@@ -1,16 +1,14 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { ArrowLeft, Info, Maximize2, MessageSquareText, Search, X } from 'lucide-react'
-import type { ActionMenuEntry } from '@/components/ui/action-menu'
+import { ArrowLeft, Info, Maximize2, MessageSquareText, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { cn } from '@/lib/utils'
-import { DocumentActionsMenu } from '../document-actions'
-import { exportMenuFor } from '../review/review-export-menu'
+import { DocumentActionsDropdown, type DocumentActionMenu } from '../document-actions'
 import { ProjectClosedChip } from '@/components/projects/project-status'
 import { Presence } from '../review/document-review'
 import type { DocumentViewState } from './use-document-view-state'
@@ -22,36 +20,15 @@ export interface ViewHeaderProps {
   state: DocumentViewState
   placeLabel?: string
   onExpand?: () => void
-  menuEntries?: readonly ActionMenuEntry[]
+  fileMenu: DocumentActionMenu
   meeting?: { status: ReactNode; people: ReactNode } | null
 }
 
-export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting = null }: ViewHeaderProps): JSX.Element {
+export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = null }: ViewHeaderProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const { actions, file, layout, onClose } = state
   const onPage = layout.placement === 'page'
   const asks = onPage && state.canAskDocument && !state.chatHosted
-  const protocol = state.reviewEnabled
-    ? exportMenuFor(state.review.annotations, file.id, state.protocolFiling, { inMenu: true })
-    : null
-  const extraEntries: readonly ActionMenuEntry[] = [
-    ...(state.searchable
-      ? [
-          {
-            type: 'item' as const,
-            id: 'search',
-            label: t('preview.view.search'),
-            icon: Search,
-            onSelect: state.askSearch,
-            movesFocus: true,
-            testId: 'document-view-search',
-            attr: 'document-view-search',
-          },
-        ]
-      : []),
-    ...(protocol ? [{ type: 'submenu' as const, id: 'protocol', menu: protocol }] : []),
-    ...(menuEntries ?? []),
-  ]
   return (
     <header
       data-testid="document-view-header"
@@ -136,18 +113,7 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
         <Info aria-hidden className="hidden @max-sm:block" />
         <span className="@max-sm:sr-only">{t('preview.view.details')}</span>
       </Button>
-      <DocumentActionsMenu
-        document={file}
-        scope={state.scope}
-        actions={['download', 'downloadPdf', 'openNewTab', 'copyLink', 'rename', 'delete']}
-        canManage={state.canManage}
-        linkable={state.pageHref !== null}
-        href={state.pageHref}
-        extraEntries={extraEntries}
-        surface="toolbar"
-        onRenamed={state.onRenamed}
-        onDeleted={state.handleDeleted}
-      />
+      <DocumentActionsDropdown menu={fileMenu} scope={state.scope} surface="toolbar" />
       {!onPage && onExpand && (
         <Button
           variant="ghost"
