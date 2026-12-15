@@ -367,6 +367,7 @@ export function useModelViewport({
       onMeasure: handleMeasure,
       onMeasurePending: setMeasurePending,
       onStatus: handleStatus,
+      onCubeView: setView,
     }
   }, [
     webGpu,
@@ -393,6 +394,7 @@ export function useModelViewport({
     measurements,
     handleMeasure,
     handleStatus,
+    setView,
   ])
 
   return {

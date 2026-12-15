@@ -389,6 +389,13 @@ export const bim = {
       east: 'East',
       west: 'West',
     },
+    cube: {
+      top: 'Top',
+      north: 'N',
+      south: 'S',
+      east: 'E',
+      west: 'W',
+    },
     projection: {
       parallel: 'Parallel',
     },
