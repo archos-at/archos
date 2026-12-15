@@ -51,10 +51,11 @@ class TestProjectNote:
         (call,) = door.calls
         assert (call["tool"], call["envelope"], call["answer_message_id"]) == ("call-operation", _ENVELOPE, _ANSWER)
         assert call["arguments"] == {
-            "name": "project-memory-create",
+            "name": "memory-note-create",
             "input": {
-                "params": {"id": "p1"},
                 "body": {
+                    "scope": "project",
+                    "projectId": "p1",
                     "kind": "decision",
                     "content": "Flat roof.",
                     "confidence": "medium",
@@ -129,9 +130,10 @@ class TestPersonalNote:
 
         assert self._write(topic=" Rolle ") == notes.PersonalMemoryWrite(id="n-1", created=False)
         assert door.calls[0]["arguments"] == {
-            "name": "personal-memory-create",
+            "name": "memory-note-create",
             "input": {
                 "body": {
+                    "scope": "personal",
                     "kind": "profile",
                     "content": "Leads the permit phase.",
                     "provenanceType": "agent",

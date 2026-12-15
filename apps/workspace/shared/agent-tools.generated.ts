@@ -3,9 +3,6 @@
 /** The step kind (`thinking.stepName.<kind>`) of each tool the agent binds, by the basename the turn records: `declare(ToolDeclaration(...))` beside each tool (`packages/agent/src/agent/common/tool_declaration.py`). */
 export const TOOL_STEP_KINDS: Readonly<Record<string, string>> = {
   "annotation_create": "workspace",
-  "annotation_delete": "workspace",
-  "annotation_reply_create": "workspace",
-  "annotation_update": "workspace",
   "bim_model_query": "workspace",
   "call": "workspace",
   "conversation_draft_file": "workspace",
@@ -14,7 +11,6 @@ export const TOOL_STEP_KINDS: Readonly<Record<string, string>> = {
   "drawing_measure": "measure",
   "dxf_measure": "measure",
   "edit_file": "draft",
-  "highlight": "annotations",
   "ifc_measure": "measure",
   "knowledge_search": "corpus",
   "law_lookup": "ris",
@@ -23,7 +19,6 @@ export const TOOL_STEP_KINDS: Readonly<Record<string, string>> = {
   "ls": "draft",
   "marks": "annotations",
   "memory_note_create": "workspace",
-  "point": "annotations",
   "present_draft": "draft",
   "propose_file_change": "fileProposal",
   "read_file": "draft",
@@ -32,7 +27,6 @@ export const TOOL_STEP_KINDS: Readonly<Record<string, string>> = {
   "show_view": "view",
   "surface_documents": "documents",
   "task_delegate": "workspace",
-  "view_guide": "view",
   "web_search_tool": "webSearch",
   "write_file": "draft"
 }
