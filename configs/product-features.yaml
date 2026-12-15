@@ -434,7 +434,7 @@ features:
     visits:
       - /app/organization/design
       - '/app/projects/[id]/settings/design'
-    clicks: [appearance-font-change, appearance-samples-make, appearance-proposal-details]
+    clicks: [appearance-system-create, appearance-draft-save, appearance-draft-discard, appearance-accent-pick, appearance-font-change, appearance-font-file-add, appearance-font-file-replace, appearance-file-upload, appearance-file-remove, appearance-samples-make, appearance-proposal-details]
 
   - id: person.profile
     capability: The person

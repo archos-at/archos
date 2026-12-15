@@ -140,6 +140,7 @@ backend:
   - 'apps/workspace/shared/cards/generated.ts'
   - 'apps/workspace/shared/components/MarkdownRenderer/status-marks.ts'
   - 'apps/workspace/shared/document-design/default/README.md'
+  - 'apps/workspace/shared/document-design/default/build/office-theme.xml'
   - 'apps/workspace/shared/document-design/default/design.json'
   - 'apps/workspace/shared/document-design/default/manifest.json'
   - 'apps/workspace/tests/fixtures/backend-tools.schema.json'

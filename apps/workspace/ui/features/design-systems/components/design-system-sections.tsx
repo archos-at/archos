@@ -163,10 +163,11 @@ export function ColorRow({
             <button
               key={color}
               type="button"
+              data-attr="appearance-accent-pick"
               aria-label={t('basics.accent.preset', { color })}
               aria-pressed={current === color}
               className={cn(
-                'shadow-press flex size-8 items-center justify-center rounded-full transition-transform hover:scale-105',
+                'shadow-press flex size-8 items-center justify-center rounded-full transition-transform hover:scale-105 pointer-coarse:size-11',
                 current === color && 'ring-ring ring-2 ring-offset-2'
               )}
               style={{ backgroundColor: color }}
@@ -245,6 +246,7 @@ export function FileSlotRow({
         {editable ? (
           <>
             <Button
+              data-attr="appearance-file-upload"
               size="sm"
               variant="secondary"
               disabled={busy}
@@ -253,7 +255,13 @@ export function FileSlotRow({
               {path ? t('files.replace') : t('files.upload')}
             </Button>
             {path ? (
-              <Button size="sm" variant="ghost" disabled={busy} onClick={onRemove}>
+              <Button
+                data-attr="appearance-file-remove"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={onRemove}
+              >
                 {t('files.remove')}
               </Button>
             ) : null}

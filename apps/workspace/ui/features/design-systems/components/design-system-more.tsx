@@ -383,7 +383,12 @@ function FaceBlock({
               {path.split('/').pop()}
             </span>
             {editable ? (
-              <Button size="sm" variant="ghost" onClick={() => pick(key)}>
+              <Button
+                data-attr="appearance-font-file-replace"
+                size="sm"
+                variant="ghost"
+                onClick={() => pick(key)}
+              >
                 {t('type.replaceFile')}
               </Button>
             ) : null}
@@ -393,7 +398,13 @@ function FaceBlock({
       {editable ? (
         <div className="flex flex-wrap items-center gap-2">
           {FONT_KEYS.filter((key) => !(key in face.files)).map((key) => (
-            <Button key={key} size="sm" variant="secondary" onClick={() => pick(key)}>
+            <Button
+              key={key}
+              data-attr="appearance-font-file-add"
+              size="sm"
+              variant="secondary"
+              onClick={() => pick(key)}
+            >
               {t('type.addFile')} · {key}
             </Button>
           ))}

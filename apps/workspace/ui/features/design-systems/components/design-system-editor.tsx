@@ -181,6 +181,7 @@ export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorP
             </p>
             {canManage ? (
               <BusyButton
+                data-attr="appearance-system-create"
                 busy={busy === 'create'}
                 busyLabel={t('inUse.creating')}
                 onClick={() => void create()}
@@ -261,6 +262,7 @@ export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorP
         >
           <p className="mr-auto pl-1 text-sm font-medium">{t('unsaved')}</p>
           <Button
+            data-attr="appearance-draft-discard"
             variant="ghost"
             disabled={busy !== null}
             onClick={() => {
@@ -271,6 +273,7 @@ export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorP
             {t('discard')}
           </Button>
           <BusyButton
+            data-attr="appearance-draft-save"
             busy={busy === 'save'}
             busyLabel={t('saving')}
             disabled={busy !== null && busy !== 'save'}
