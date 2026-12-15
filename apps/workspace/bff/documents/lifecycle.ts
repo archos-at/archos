@@ -12,7 +12,7 @@ import {
   type ConversationOrigin,
 } from '@/lib/conversations/restricted-egress'
 import { getAccessibleDocument } from './access'
-import { hasPassedScreening, internalRead } from '@/lib/documents/document-reader'
+import { hasPassedScreening, internalRead, type BytesSupplier } from '@/lib/documents/document-reader'
 import { findDocumentInOrg } from './repository'
 import { DocumentDeletedError } from './unique-conflicts'
 import { files } from '../files/client'
@@ -144,6 +144,7 @@ export interface ReplaceVersionOptions {
   op?: Extract<DocumentVersionOp, 'update' | 'replace_file'>
   origin?: ConversationOrigin
   agentOwnOnly?: true
+  supplier?: BytesSupplier
   versionFields?: { changeNote: string | null }
 }
 
@@ -191,6 +192,8 @@ export async function replaceVersionFile(
     document,
     version,
     rendered,
+    supplier: options.supplier ?? 'person',
+    writer: session.userId,
     stamp: {
       ...stampFor(transition, session, {}, new Date()),
       ...(options.versionFields ?? {}),

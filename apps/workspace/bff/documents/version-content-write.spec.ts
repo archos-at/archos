@@ -108,7 +108,7 @@ describe('writeVersionContent — one file per write, swapped only if unchanged'
   }
   const read = version({ id: 'ver_draft', versionNumber: 2, fileId: DRAFT_FILE, fileSize: 40, contentHash: 'sha256:alt' })
   const item = makeDocument({ ...agentDocument, fileId: PUBLISHED_FILE, publishedVersionId: 'ver_published' })
-  const input = { organizationId: 'org_1', document: item, version: read, rendered, stamp: {} }
+  const input = { organizationId: 'org_1', document: item, version: read, rendered, supplier: 'person' as const, writer: 'user_editor', stamp: {} }
 
   const storedIds = (): string[] => files.upload.mock.calls.map(([, fileId]) => fileId as string)
 
@@ -153,8 +153,9 @@ describe('writeVersionContent — one file per write, swapped only if unchanged'
       documentId: 'doc_1',
       organizationId: 'org_1',
       expected: { state: 'draft', fileId: DRAFT_FILE, contentHash: 'sha256:alt' },
-      patch: { state: 'draft', fileId: written, contentType: 'text/markdown', fileSize: 5, contentHash: `sha256:${SHA}` },
+      patch: { state: 'draft', fileId: written, contentType: 'text/markdown', fileSize: 5, contentHash: `sha256:${SHA}`, screenedHash: null },
       mirrorsItem: false,
+      itemUploadedBy: 'user_editor',
     })
     expect(swapped.fileId).toBe(written)
     expect(publishShelfChanged).toHaveBeenCalledWith('org_1', { kind: 'project', projectId: 'proj_1' })
@@ -164,6 +165,21 @@ describe('writeVersionContent — one file per write, swapped only if unchanged'
     await writeVersionContent(input)
 
     expect(vi.mocked(swapVersionContent).mock.calls[0][0].patch).toMatchObject({ fileSize: 5, contentHash: `sha256:${SHA}` })
+  })
+
+  it("clears the agent's bytes on its own document as written, and leaves a person's for screening", async () => {
+    await writeVersionContent({ ...input, supplier: 'agent' })
+    await writeVersionContent(input)
+    await writeVersionContent({ ...input, document: { ...item, authoredBy: 'user' }, supplier: 'agent' })
+
+    expect(vi.mocked(swapVersionContent).mock.calls.map(([call]) => call.patch.screenedHash)).toEqual([`sha256:${SHA}`, null, null])
+  })
+
+  it("makes the person who wrote the item's bytes their uploader, and leaves the uploader alone for the agent's", async () => {
+    await writeVersionContent(input)
+    await writeVersionContent({ ...input, supplier: 'agent' })
+
+    expect(vi.mocked(swapVersionContent).mock.calls.map(([call]) => call.itemUploadedBy)).toEqual(['user_editor', null])
   })
 
   it('never stores two concurrent replaces as one file', async () => {

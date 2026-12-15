@@ -348,4 +348,21 @@ describe('fileAgentDocumentDraft', () => {
     expect(createDocumentVersion).not.toHaveBeenCalled()
     expect(result).toMatchObject({ alreadyFiled: true, version: { id: 'ver_published' } })
   })
+
+  it("names the agent the supplier of a fresh filing, and of a filed row's bytes only when they were cleared as written", async () => {
+    const filedAgain = (alreadyFiled: boolean) => ({ documentId: 'doc_1', filename: 'notiz.md', folderId: null, alreadyFiled })
+    vi.mocked(findOpenVersion).mockResolvedValue(null)
+    vi.mocked(findPublishedVersion).mockResolvedValue(null)
+    const file = () => fileAgentDocumentDraft({ op: 'file', session, projectId: 'proj_1', ref: 'r', title: 'Notiz', content: '# Notiz' })
+
+    vi.mocked(fileGeneratedDocument).mockResolvedValue(filedAgain(false))
+    await file()
+    vi.mocked(fileGeneratedDocument).mockResolvedValue(filedAgain(true))
+    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc_1', contentHash: 'sha256:a', screenedHash: 'sha256:a' }))
+    await file()
+    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc_1', contentHash: 'sha256:person', screenedHash: null }))
+    await file()
+
+    expect(vi.mocked(createDocumentVersion).mock.calls.map(([, input]) => input.supplier)).toEqual(['agent', 'agent', 'person'])
+  })
 })

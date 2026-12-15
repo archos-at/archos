@@ -168,7 +168,7 @@ async function fileResultFor(
       draft.version.id,
       report,
       draft.version.contentHash ?? undefined,
-      { actingHuman: false },
+      { actingHuman: false, supplier: 'agent' },
     )
     await transitionDocumentVersion(session, subject.documentId, replaced.id, 'submit', {
       reviewerUserIds: draft.reviewers,

@@ -29,7 +29,7 @@ export interface ReviseWithAgentWorkInput {
   overNewer?: 'warn' | 'accept'
   changeNote?: string | null
   agentFiledOnly?: boolean
-  options: ReplaceVersionOptions
+  options: Omit<ReplaceVersionOptions, 'supplier'>
 }
 
 export interface RevisedWithAgentWork {
@@ -142,7 +142,7 @@ export async function reviseWithAgentWork(
       document.id,
       target.id,
       target.contentHash,
-      { ...input.options, versionFields: { changeNote: note } },
+      { ...input.options, supplier: 'agent', versionFields: { changeNote: note } },
       async (doc, read) => render(input.work, doc, read),
     )
     version = await transitionDocumentVersion(session, document.id, written.id, 'file', {

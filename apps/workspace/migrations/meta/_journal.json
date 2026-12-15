@@ -2388,6 +2388,13 @@
       "when": 1797570400000,
       "tag": "0340_docx_chart_images",
       "breakpoints": true
+    },
+    {
+      "idx": 341,
+      "version": "7",
+      "when": 1797571400000,
+      "tag": "0341_agent_bytes_cleared_as_written",
+      "breakpoints": true
     }
   ]
 }

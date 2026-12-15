@@ -24,15 +24,11 @@ export {
 function passedScreening(): SQL {
   return and(
     ne(documents.status, 'quarantined'),
+    sql`${documents.screenedHash} IS NOT DISTINCT FROM ${documents.contentHash}`,
     or(
       ne(documents.authoredBy, 'user'),
-      and(
-        sql`${documents.screenedHash} IS NOT DISTINCT FROM ${documents.contentHash}`,
-        or(
-          and(isNotNull(documents.screeningOutcome), inArray(documents.screeningOutcome, [...SCREENING_PASSED_OUTCOMES])),
-          and(isNull(documents.screeningOutcome), inArray(documents.status, [...UNSCREENED_SETTLED_STATUSES])),
-        ),
-      ),
+      and(isNotNull(documents.screeningOutcome), inArray(documents.screeningOutcome, [...SCREENING_PASSED_OUTCOMES])),
+      and(isNull(documents.screeningOutcome), inArray(documents.status, [...UNSCREENED_SETTLED_STATUSES])),
     ),
   ) as SQL
 }

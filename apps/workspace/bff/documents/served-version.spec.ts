@@ -87,9 +87,19 @@ describe('selectServedVersion', () => {
     expect(answer).toMatchObject({ kind: 'served', served: { versionId: 'v-1', isCurrent: true, newerDraft: { versionNumber: 2 } } })
   })
 
-  it('serves a version an agent wrote: authorship is a label, not an access rule (#2556)', () => {
-    const agentFile = document({ versionId: 'v-1', authoredBy: 'agent', screenedHash: null, screeningOutcome: null })
-    expect(selectServedVersion(agentFile, [version(1, 'published', { screenedHash: null })])).toMatchObject({ kind: 'served' })
+  it('serves a version an agent wrote as written, before any reading (#2556)', () => {
+    const agentFile = document({ versionId: 'v-1', authoredBy: 'agent', status: 'pending', contentHash: 'h1', screenedHash: 'h1', screeningOutcome: null })
+    expect(selectServedVersion(agentFile, [version(1, 'published')])).toMatchObject({ kind: 'served' })
+  })
+
+  it("holds a person's upload onto the agent's document until a verdict passes its bytes", () => {
+    const history = [version(1, 'superseded'), version(2, 'published', { screenedHash: null })]
+    const uploaded = document({ authoredBy: 'agent', status: 'pending', screenedHash: 'h1', screeningOutcome: null })
+    expect(selectServedVersion(uploaded, history)).toMatchObject({ kind: 'refused', reason: 'version_held' })
+    expect(selectServedVersion(uploaded, history, { number: 1 })).toMatchObject({ kind: 'refused', reason: 'version_held' })
+
+    const screened = document({ authoredBy: 'agent', screeningOutcome: 'clean' })
+    expect(selectServedVersion(screened, [version(1, 'superseded'), version(2, 'published')])).toMatchObject({ kind: 'served' })
   })
 
   it('names a file with no version row as unversioned', () => {

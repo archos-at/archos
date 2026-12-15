@@ -34,10 +34,11 @@ export function draftBirthOf(writer: DraftWriter): DraftBirth {
 }
 
 export function draftWriteOf(writer: DraftWriter): Partial<ReplaceVersionOptions> {
-  if (writer.by === 'person') return {}
-  if (writer.by === 'outside-agent') return { actingHuman: false }
+  if (writer.by === 'person') return { supplier: 'person' }
+  if (writer.by === 'outside-agent') return { actingHuman: false, supplier: 'person' }
   return {
     actingHuman: false,
+    supplier: 'agent',
     agentOwnOnly: true,
     ...(writer.origin ? { origin: writer.origin } : {}),
   }
