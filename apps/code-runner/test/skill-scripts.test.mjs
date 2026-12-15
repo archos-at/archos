@@ -47,8 +47,8 @@ async function looksOf(path, bytes) {
   if (!THEME_PART[extension]) return {};
   const zip = await JSZip.loadAsync(bytes);
   const theme = await zip.file(THEME_PART[extension])?.async("string");
-  const fonts = Object.keys(zip.files).filter((name) => name.startsWith("word/fonts/"));
-  return { designTheme: theme === officeTheme, ...(extension === ".docx" ? { embedsFace: fonts.length > 0 } : {}) };
+  const fonts = Object.keys(zip.files).filter((name) => /^(word|ppt)\/fonts\//.test(name));
+  return { designTheme: theme === officeTheme, ...(extension === ".docx" || extension === ".pptx" ? { embedsFace: fonts.length > 0 } : {}) };
 }
 
 if (folders.size === 0) {
@@ -141,6 +141,7 @@ test("each format skill's own file carries the design system (a file made from a
     assert.equal(looks[key]?.designTheme, true, `${key} carries build/office-theme.xml (${JSON.stringify(looks)})`);
   }
   assert.equal(looks["docx:/workspace/Building-description.docx"].embedsFace, true, "Word embeds the design system's face");
+  assert.equal(looks["pptx:/workspace/Client-meeting.pptx"].embedsFace, true, "PowerPoint embeds the design system's faces the deck uses");
   assert.equal(looks["pdf:/workspace/File-note.pdf"]?.designFace, true, `the Typst memo is set in the design system's face (${JSON.stringify(looks)})`);
   assert.equal(looks["docx:/workspace/Letter.docx"]?.designTheme, false, "a letter written into the person's letterhead keeps its theme");
 });

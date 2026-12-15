@@ -2311,6 +2311,13 @@
       "when": 1797219800000,
       "tag": "0329_pptx_composes_decks",
       "breakpoints": true
+    },
+    {
+      "idx": 330,
+      "version": "7",
+      "when": 1797306200000,
+      "tag": "0330_pptx_embeds_faces",
+      "breakpoints": true
     }
   ]
 }
