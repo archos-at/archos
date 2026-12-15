@@ -32,13 +32,17 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
     const renderer = rendererRef.current
     if (!renderer) return
     const bounds = renderer.getModelBounds()
-    if (bounds && renderer.getCamera().fitBoundsAdaptive) {
+    const preset = rendererPreset(view)
+    if (preset !== null) {
+      renderer.getCamera().resetPresetTracking()
+      renderer.getCamera().setPresetView(preset, bounds ?? undefined)
+    } else if (bounds && renderer.getCamera().fitBoundsAdaptive) {
       renderer.getCamera().fitBoundsAdaptive?.(bounds, { animate: true })
     } else {
       renderer.fitToView()
     }
     runCameraLoop()
-  }, [runCameraLoop])
+  }, [runCameraLoop, view])
 
   const fittedRef = useRef(fitNonce)
   useEffect(() => {
@@ -132,21 +136,10 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
 
   useEffect(() => {
     if (!ready) return
-    const renderer = rendererRef.current
-    if (!renderer) return
-    const preset = rendererPreset(view)
-    if (preset === null) {
-      if (fittedOnLoadRef.current) {
-        fittedOnLoadRef.current = false
-        return
-      }
-      fitModel()
-    } else {
-      fittedOnLoadRef.current = false
-      renderer.getCamera().setPresetView(preset, renderer.getModelBounds() ?? undefined)
-      runCameraLoop()
-    }
-  }, [view, viewNonce, ready, runCameraLoop, fitModel])
+    const keepLoadFit = rendererPreset(view) === null && fittedOnLoadRef.current
+    fittedOnLoadRef.current = false
+    if (!keepLoadFit) fitModel()
+  }, [view, viewNonce, ready, fitModel])
 
   useEffect(() => {
     if (!ready) return

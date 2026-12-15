@@ -1,3 +1,31 @@
+diff --git a/dist/camera.d.ts b/dist/camera.d.ts
+index c89348e..acba400 100644
+--- a/dist/camera.d.ts
++++ b/dist/camera.d.ts
+@@ -238,6 +238,8 @@ export declare class Camera {
+      * which is what BCF 3.0's `PositiveDouble` schema type requires.
+      */
+     getAspect(): number;
++    /** Forget the last preset, so asking for the same face again frames it instead of turning it a quarter. */
++    resetPresetTracking(): void;
+     /** Raw pose distance; non-finite source poses remain observable. */
+     getDistance(): number;
+     getRotation(): {
+diff --git a/dist/camera.js b/dist/camera.js
+index 8be40c7..6d9ac09 100644
+--- a/dist/camera.js
++++ b/dist/camera.js
+@@ -399,6 +399,10 @@ export class Camera {
+     stopInertia() {
+         this.animator.stopInertia();
+     }
++    /** Forget the last preset, so asking for the same face again frames it instead of turning it a quarter. */
++    resetPresetTracking() {
++        this.animator.resetPresetTracking();
++    }
+     /**
+      * Reset camera state (clear orbit center, stop inertia, cancel animations)
+      * Called when loading a new model to ensure clean state
 diff --git a/dist/outline-params.d.ts b/dist/outline-params.d.ts
 index 547801b9a57fdef8e6b6744aaf3e42b23c708dc4..cbbab896027754b0a8e92d72d56084d5c88b8e26 100644
 --- a/dist/outline-params.d.ts
