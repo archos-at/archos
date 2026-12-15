@@ -8,12 +8,12 @@ export function IfcViewerCanvasView({
   controller,
   pins = null,
   pinLayerRef,
-  cube = null,
+  chrome = null,
 }: {
   controller: IfcViewerCanvasController
   pins?: ReactNode
   pinLayerRef?: RefObject<HTMLDivElement | null>
-  cube?: ReactNode
+  chrome?: ReactNode
 }) {
   const {
     canvasRef,
@@ -85,7 +85,7 @@ export function IfcViewerCanvasView({
           {pins}
         </div>
       ) : null}
-      {cube}
+      {chrome}
     </div>
   )
 }

@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
-import { type CameraPose, notifyCameraPose, onCameraPoseOf, placeCubeFaces, screenAxes } from './view-cube'
+import { describe, expect, it } from 'vitest'
+import { type CameraPose, screenAxes } from './camera-frame'
+import { placeCubeFaces } from './view-cube'
 
 const origin = { x: 0, y: 0, z: 0 }
 const yUp = { x: 0, y: 1, z: 0 }
@@ -43,22 +44,5 @@ describe('placeCubeFaces', () => {
   it('draws nothing for a camera without a direction', () => {
     expect(placeCubeFaces({ position: origin, target: origin, up: yUp }, 56)).toBeNull()
     expect(screenAxes({ position: { x: 0, y: 5, z: 0 }, target: origin, up: yUp })).toBeNull()
-  })
-})
-
-describe('onCameraPoseOf', () => {
-  it('hands every frame to each listener of that canvas until it unsubscribes', () => {
-    const canvas = {}
-    const first = vi.fn()
-    const second = vi.fn()
-    const stop = onCameraPoseOf(canvas, first)
-    onCameraPoseOf(canvas, second)
-    const pose = { position: { x: 0, y: 0, z: 1 }, target: origin, up: yUp }
-    notifyCameraPose(canvas, pose)
-    stop()
-    notifyCameraPose(canvas, pose)
-    notifyCameraPose({}, pose)
-    expect(first).toHaveBeenCalledTimes(1)
-    expect(second).toHaveBeenCalledTimes(2)
   })
 })
