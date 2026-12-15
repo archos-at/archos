@@ -66,6 +66,15 @@ describe('callDecision', () => {
     expect(callDecision(person(), mark)).toBe('run')
     expect(callDecision(inProduct, { ...mark, name: 'task-create' })).toBe('propose')
   })
+
+  it('lets the in-product agent fork a draft and replace its text, and leaves filing and review to the person', () => {
+    const write = op('project-member-add')
+    expect(callDecision(inProduct, { ...write, name: 'document-version-fork' })).toBe('run')
+    expect(callDecision(inProduct, { ...write, name: 'document-version-content-replace' })).toBe('run')
+    for (const name of ['document-version-publish', 'document-version-submit', 'document-version-approve', 'document-revision-upload']) {
+      expect(callDecision(inProduct, { ...write, name }), name).toBe('propose')
+    }
+  })
 })
 
 describe('visibleOperations', () => {

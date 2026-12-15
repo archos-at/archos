@@ -25,6 +25,7 @@ import { assertDraftMayBecomeCurrent } from './stale-draft'
 import { transitionPosition } from './version-standing'
 import { runEffects, type TransitionInput } from './version-effects'
 import {
+  assertAgentOwnWork,
   assertGuards,
   assertReviewGuards,
   requireTransitionPermission,
@@ -143,6 +144,7 @@ export interface ReplaceVersionOptions {
   actingHuman?: boolean
   op?: Extract<DocumentVersionOp, 'update' | 'replace_file'>
   origin?: ConversationOrigin
+  agentOwnOnly?: true
   versionFields?: { changeNote: string | null }
 }
 
@@ -178,11 +180,9 @@ export async function replaceVersionFile(
   const position = transitionPosition(version.state, openRound !== null)
   const transition = findDocumentVersionTransition(position.from, position.round, op)
   if (!transition) throw noTransition(version, op, position.round === 'open')
-  assertGuards(version, openRound, transition, {
-    ifMatch,
-    actingHuman: options.actingHuman,
-    conversationId: options.origin?.conversationId ?? null,
-  })
+  const conversationId = options.origin?.conversationId ?? null
+  if (options.agentOwnOnly) assertAgentOwnWork(version, openRound, transition, conversationId)
+  assertGuards(version, openRound, transition, { ifMatch, actingHuman: options.actingHuman, conversationId })
   await requireTransitionPermission(session, document, transition)
   if (options.origin) {
     const project = document.projectId ? await findProjectInOrg(document.projectId, session.organizationId) : null

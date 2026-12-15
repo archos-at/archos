@@ -333,7 +333,10 @@ writes them any more. `approved` is gone.
   older published or superseded version as a new draft based on the current
   one, and publishing it runs ADR-0216's title-block check (409
   `older_title_block`). The agent withdraws only a round it opened in this
-  conversation, and discards only a draft it made here. Versions older than
+  conversation, and discards only a draft it made here. The same rule holds its
+  text write through the door (`document-version-content-replace`): it writes,
+  without asking, only into a draft it forked in this conversation, and answers
+  `not-agent-own` for any other. Versions older than
   migration 0336 count as a person's: the agent's own-work rights start with
   the drafts made after it.
 - **Every agent write carries `ifMatch`**, the hash it read; without it the
@@ -376,6 +379,12 @@ writes them any more. `approved` is gone.
 - **Actors.** Approve, request changes, reject, restore and replacing a draft's
   file are a person's. The agent may create, update and submit, files only at a
   person's request, and withdraws or discards only its own work.
+- **The agent edits a filed text in one turn.** It forks a draft
+  (`document-version-fork`), which keeps the hash of the version it read, and
+  replaces the draft's text with that hash as `ifMatch`
+  (`document-version-content-replace`). Both run without a card, because a draft
+  changes nothing current and the agent writes only its own. The person then
+  decides once: filing the draft or sending it to review, each a proposal.
 
 The two notions meet in the timeline, and nowhere else: a Fassung under another
 name shows as „Ersetzt“, while a same-name version shows its approval state.
