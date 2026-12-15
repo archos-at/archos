@@ -76,3 +76,14 @@ test('a face the brand default would replace needs the brand default to be given
   design.type.heading.licence.embed = false
   assert.throws(() => compile({ ...source, design }), /type.heading.licence.embed is false, so PDF falls back to the brand face/)
 })
+
+test('every Word style sets its lines at least size times leading, so a title of two lines never sets one line over the other', () => {
+  const { files } = compile(defaultSource())
+  const { default: defaults, paragraphStyles } = JSON.parse(files.get(BUILD.wordStyles))
+  const styles = [...Object.entries(defaults).filter(([name]) => name !== 'hyperlink'), ...paragraphStyles.map((s) => [s.id, s])]
+  for (const [name, style] of styles) {
+    const { line, lineRule } = style.paragraph.spacing
+    assert.equal(lineRule, 'atLeast', `${name}: a line without a rule is read as exact by LibreOffice, which renders the previews`)
+    assert.ok(line >= style.run.size * 10, `${name}: ${line} twips is under its type size`)
+  }
+})

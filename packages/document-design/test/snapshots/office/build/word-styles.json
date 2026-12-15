@@ -9,7 +9,8 @@
       "paragraph": {
         "spacing": {
           "after": 114,
-          "line": 348
+          "line": 276,
+          "lineRule": "atLeast"
         }
       }
     },
@@ -22,7 +23,8 @@
       "paragraph": {
         "spacing": {
           "after": 240,
-          "line": 276
+          "line": 552,
+          "lineRule": "atLeast"
         }
       }
     },
@@ -37,7 +39,8 @@
         "spacing": {
           "before": 448,
           "after": 168,
-          "line": 300
+          "line": 350,
+          "lineRule": "atLeast"
         },
         "keepNext": true,
         "keepLines": true
@@ -54,7 +57,8 @@
         "spacing": {
           "before": 352,
           "after": 132,
-          "line": 312
+          "line": 286,
+          "lineRule": "atLeast"
         },
         "keepNext": true,
         "keepLines": true
@@ -71,7 +75,8 @@
         "spacing": {
           "before": 304,
           "after": 114,
-          "line": 348
+          "line": 276,
+          "lineRule": "atLeast"
         },
         "keepNext": true,
         "keepLines": true
@@ -89,7 +94,8 @@
         "spacing": {
           "before": 80,
           "after": 190,
-          "line": 336
+          "line": 224,
+          "lineRule": "atLeast"
         }
       }
     },
@@ -115,7 +121,8 @@
       "paragraph": {
         "spacing": {
           "after": 114,
-          "line": 348
+          "line": 276,
+          "lineRule": "atLeast"
         }
       }
     },
@@ -134,7 +141,8 @@
         "spacing": {
           "before": 0,
           "after": 0,
-          "line": 348
+          "line": 276,
+          "lineRule": "atLeast"
         }
       }
     },
@@ -153,7 +161,8 @@
         "spacing": {
           "before": 0,
           "after": 0,
-          "line": 348
+          "line": 276,
+          "lineRule": "atLeast"
         }
       }
     },
@@ -172,7 +181,8 @@
         "spacing": {
           "before": 0,
           "after": 0,
-          "line": 348
+          "line": 276,
+          "lineRule": "atLeast"
         }
       }
     }
