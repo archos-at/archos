@@ -31,10 +31,7 @@ class IfcMeasureInput(BaseModel):
     )
 
     operation: _literal(OPERATIONS) = Field(
-        description=(
-            "which question to ask. The only required argument — every other field is scoped by this "
-            "one. On a model you have not looked at yet, 'briefing'."
-        )
+        description="Which question to ask; every other field is scoped by it. 'briefing' first on a new model."
     )
     global_id: str | list[str] = Field(
         default="",
@@ -94,8 +91,7 @@ class IfcMeasureInput(BaseModel):
     name_contains: str = Field(
         default="",
         description=(
-            "'find_elements' and 'survey' — a substring of the element's name. Take it from the "
-            "briefing or from an earlier result; an invented fragment matches nothing."
+            "'find_elements' and 'survey' — a substring of the element's name, from the briefing or an earlier result."
         ),
     )
     storey: str = Field(

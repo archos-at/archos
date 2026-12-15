@@ -1,7 +1,14 @@
 from __future__ import annotations
 
+from typing import Any
 from urllib.parse import urlparse
 
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import create_model
+
+from agent.common.tool_calls import CONCLUSION_DESCRIPTION
 from agent.knowledge.law_lookup.source import LawSource
 
 _KIND_WORDS = (
@@ -28,39 +35,70 @@ def _document_host(law: LawSource) -> str:
 
 
 def describe(law: LawSource) -> str:
+    name, word = law.wording.source, law.wording.subdivision
+    units = "/".join(unit.forms[0] for unit in law.lookup.locus.units)
+    return (
+        f"Answers a legal question from {name} with the provisions themselves: the national "
+        f"statutes, each {word}'s statutes (building codes among them) and court decisions. Office uploads and "
+        "the technical guidelines are knowledge_search's.\n"
+        f"One call reads the address out of the question ({units}, the named law, the {word}), finds the law in "
+        f"the verified catalogue or searches {name} live, reads at most two documents and cuts out the provisions "
+        "that answer; no document number is needed.\n"
+        "Returns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, "
+        "Citation and the provision's text. A miss says what was searched, which "
+        f"{word} was assumed and where that came from, what matched but was not read, and one concrete retry."
+    )
+
+
+def input_model(law: LawSource) -> type[BaseModel]:
     wording = law.wording
     name, word = wording.source, wording.subdivision
     sign, plural = law.section_sign, law.section_plural
-    units = "/".join(unit.forms[0] for unit in law.lookup.locus.units)
     choices = law.lookup.territory.choices[:2] if law.lookup.territory else ()
     examples = ", ".join(f'"{choice}"' for choice in choices)
     conjunction = law.lookup.locus.conjunctions[0] if law.lookup.locus.conjunctions else ","
     work = wording.example_work
-    return f"""Answers a legal question from {name} with the actual provisions, \
-quotable and citable: the statutes of the state and of each {word}, building codes among them, and court \
-decisions. The office's uploads and the technical guidelines in the knowledge base are in knowledge_search, \
-not here.
+    language = wording.language or law.lookup.language
 
-One call covers the whole path: it reads the address out of the question ({units}, the named law, the \
-{word}), takes the verified catalog pointer or searches {name} live, downloads at most two documents and \
-cuts the provisions that answer the question out of them. No document number is passed.
+    def text(description: str) -> Any:
+        return Field(default="", description=description)
 
-Args:
-    question (str): The legal question, in {wording.language or law.lookup.language}, as the user means it, \
-not a search string.
-    conclusion (str): Optional. One line on what you are looking for; no effect on the call.
-    jurisdiction (str): The {word} ({examples}, …). When omitted it is taken from the instrument, the \
-question, then the project's site, and the answer states which.
-    instrument (str): An address: "{work}", "{sign} 63 {work}", a {name} document number or a \
-{_document_host(law)} URL. Naming a {sign} makes the lookup deterministic: the provision is cut out by its \
-number. Up to six in one call ("{plural} 75 {conjunction} 81 {work}"); past six it names those it did not read. \
-A line of the building-law record that names a route address gives the instrument of its route, verbatim.
-    application (str): Only for the non-statute collections: {_collections_line(law)}. Empty for statute law.
-    as_of (str): Optional YYYY-MM-DD: the version in force on that day (e.g. the filing day of a \
-submission). A past day is read only from {name} version documents of that day, a miss rather than today's \
-text; today or a later day reads today's text, and says so.
-
-Returns:
-    str: Numbered passages, each with Source, Dokumentart, Punkt, a Citation key, and the provision's text. \
-A miss says what was searched, which {word} was assumed and where that came from, what \
-matched but was not read, and one concrete retry."""
+    return create_model(
+        "LawLookupInput",
+        __config__=ConfigDict(extra="forbid"),
+        question=(
+            str,
+            Field(description=f"The legal question in {language}, as the person means it, not a search string."),
+        ),
+        conclusion=(str, text(CONCLUSION_DESCRIPTION)),
+        jurisdiction=(
+            str,
+            text(
+                f"The {word} ({examples}, …). Omitted, it is taken from `instrument`, the question, then the "
+                "project's site, and the answer says which."
+            ),
+        ),
+        instrument=(
+            str,
+            text(
+                f'An address: "{work}", "{sign} 63 {work}", a {name} document number or a {_document_host(law)} '
+                f"URL. A named {sign} is cut out by its number, deterministically; up to six in one call "
+                f'("{plural} 75 {conjunction} 81 {work}"), and past six it names those it did not read. A line of '
+                "the project's legal basis that names a route address gives the instrument of its route: pass it "
+                "verbatim."
+            ),
+        ),
+        application=(
+            str,
+            text(f"Only for the non-statute collections: {_collections_line(law)}. Empty for statute law."),
+        ),
+        as_of=(
+            str,
+            text(
+                "YYYY-MM-DD: the text in force on that day (a submission's filing day). A past day is read only "
+                f"from {name} version documents of that day, a miss rather than today's text; today or a later day "
+                "reads today's text and says so. Which law and edition bind on that day is the project's legal "
+                "basis (project-base-get with asOf); `as_of` reads that law's text as it stood."
+            ),
+        ),
+    )

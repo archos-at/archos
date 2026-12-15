@@ -19,9 +19,9 @@ from .register import result_budget
 CHAT_SCOPE = (
     "Inputs: `query`, a search query in the documents' language (topic, Land, year), not the person's message. "
     "`path=` limits it to a mount, folder or document (`/law/oib/`, `/project/Gutachten/`); without it every "
-    "mount is searched. `doc_class=` (a Dokumentart key, `oib_guideline`), `title_contains=`, `document_type=` (a "
-    "kind the agent recognised, `fire_safety_concept`) and `refers_to=` (a norm, law or plan number the document "
-    "cites) narrow further. Ranked passages are a sample, not every mention: for exact wording, every "
+    "mount is searched. `doc_class=` (a Dokumentart key, `oib_guideline`), `title_contains=`, `document_type=` "
+    "(a document kind recognised at upload, `fire_safety_concept`) and `refers_to=` (a norm, law or plan number "
+    "the document cites) narrow further. Ranked passages are a sample, not every mention: for exact wording, every "
     "occurrence, or to show a term stands nowhere, use `grep`. "
 )
 HIDDEN = ("folder", "shelf", "file_name")
@@ -52,7 +52,7 @@ def _schema(schema: Any, drop: Sequence[str], hidden: Sequence[str]) -> Any:
 
 def chat_tools(tools: Sequence[Any], *, top_k: int, max_per_document: int) -> list[Any]:
     descriptions = {
-        "knowledge_search": f"{knowledge_search_description(('meaning',), scope=CHAT_SCOPE)} "
+        "knowledge_search": f"{knowledge_search_description(('meaning',), scope=CHAT_SCOPE, reader='read_file')} "
         f"{result_budget(top_k, max_per_document)}",
         "list_files": _LIST_FILES_DESCRIPTION.replace(TREE_PARAGRAPH, ""),
     }

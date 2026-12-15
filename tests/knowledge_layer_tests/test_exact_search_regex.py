@@ -439,7 +439,7 @@ class TestDescriptionFollowsMatchModes:
 def _regex_examples(description: str) -> list[str]:
     import re
 
-    paragraph = description[description.index('`match="regex"`') : description.index("Returns: numbered")]
+    paragraph = description[description.index('`match="regex"`') : description.index("Returns: ")]
     offered = paragraph[paragraph.index("for a pattern (") : paragraph.index("`|` is then")]
     return re.findall(r"`([^`]+)`", offered)
 

@@ -3,6 +3,7 @@ import functools
 import logging
 import os
 import re
+from typing import Annotated
 from typing import Any
 
 from pydantic import Field
@@ -169,7 +170,7 @@ def _product_domains() -> list[str]:
 def _refusing_licensed_text(search):
 
     @functools.wraps(search)
-    async def searched(question: str) -> str:
+    async def searched(question: Question) -> str:
         return refused_outbound_query(question) or await search(question)
 
     return searched
@@ -179,19 +180,15 @@ WEB_SEARCH_UNAVAILABLE_DESCRIPTION = "Web search tool (unavailable - missing TAV
 
 
 WEB_SEARCH_DESCRIPTION = (
-    "Searches the public web (Tavily) and returns each result as a document with its URL, title and "
-    "excerpt. A result from some sites may be withheld, and the answer then says why. Use it for what "
-    "the project's documents and the legal corpus do not hold: a product or manufacturer's data, an "
-    "authority's current page, recent events. The law and its editions come from the legal sources the "
-    "other tools search, because a web page can lead to a binding passage and cannot stand in for one. "
-    "A query that repeats licensed text is refused.\n"
-    "\n"
-    "Args:\n"
-    "    question (str): The question in plain words. Past 400 characters it is cut.\n"
-    "\n"
-    "Returns:\n"
-    "    str: The results, each with its URL, title and excerpt."
+    "Searches the public web and returns each result as a document with its URL, title and excerpt, headed by "
+    "its id `[S…]`, which the answer cites. A result from some sites may be withheld, and the answer then says "
+    "why. Use it for what the project's documents and the legal sources do not hold: a product or manufacturer's "
+    "data, an authority's current page, recent events. The law and its editions come from law_lookup and "
+    "knowledge_search, because a web page can lead to a binding passage and cannot stand in for one. A query "
+    "that repeats licensed text is refused."
 )
+
+Question = Annotated[str, Field(description="The question in plain words; past 400 characters it is cut.")]
 
 
 @register_function(config_type=TavilyWebSearchToolConfig)
@@ -243,7 +240,7 @@ async def tavily_web_search(tool_config: TavilyWebSearchToolConfig, builder: Bui
             return tavily_search
         return TavilySearch(**(tavily_kwargs | {"max_results": max_results}))
 
-    async def _tavily_web_search(question: str) -> str:
+    async def _tavily_web_search(question: Question) -> str:
         outcome = ActionOutcome()
         row = ActionRow("web", query=question)
         try:

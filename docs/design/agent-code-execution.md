@@ -173,8 +173,9 @@ bound directly, so its description and argument schema are already in the model'
 2026-12-15 the description repeated each schema as a TypeScript declaration, which cost about 1,870
 tokens a turn on the production tool set (34 callable tools) and told the model nothing the tool list
 did not. The runner needs only the names (`tools` in the run request). The description also says when
-to write a program (more than two calls, dependent or independent: several look-ups, states or editions
-compared, fan-out) and when one direct call is enough.
+to write a program: a chain where one result feeds the next call, fan-out over many items, or filtering
+and computing over large results. Independent look-ups stay parallel direct calls, as the prompt asks
+(2026-12-15: "more than two calls means a program" fought parallel tool calling).
 
 **Sources from a run.** A passage a script's call returns is registered exactly as after a direct
 call. `ToolGuardMiddleware.awrap_tool_call` sets the turn's refusal for nested calls (a switched-off

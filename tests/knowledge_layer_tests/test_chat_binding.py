@@ -53,7 +53,9 @@ def test_the_search_is_ranked_only_and_its_text_is_the_shared_one_scoped_by_path
     assert set(schema["properties"]) == {"query", "path", "doc_class", "conclusion"}
     assert schema["properties"]["conclusion"]["description"]
     assert SCOPE_PARAGRAPH not in search.description and "`path=`" in search.description
-    assert '`match="exact"`' not in search.description and "Returns up to 16 excerpts" in search.description
+    assert '`match="exact"`' not in search.description and "Returns up to 16 passages" in search.description
+    assert "headed by its id `[S…]`" in search.description and "read_file `clause`" in search.description
+    assert "cite this key" not in search.description and "read_passage" not in search.description
 
 
 async def test_a_hidden_scope_argument_reaches_the_function_and_a_retired_one_is_an_error():

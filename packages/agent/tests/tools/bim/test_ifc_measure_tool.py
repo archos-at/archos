@@ -1429,22 +1429,24 @@ class TestTheDescriptionDescribesTheRealTool:
         assert "never for reading a measurement off" in description
 
     def test_a_declared_quantity_is_read_and_other_arithmetic_runs_in_execute(self):
+        from agent.core.prompt import PROMPTS_DIR
+
         description, _ = self._description_and_parameters()
 
         assert "is read as declared and never summed from its rooms" in description
-        assert "runs in execute on the returned data, never in the reply" in description
+        assert "with `execute` from the data a tool returned" in (PROMPTS_DIR / "chat_static_deep.md").read_text()
 
     def test_it_states_what_the_expensive_calls_cost_before_they_are_made(self):
         description, _ = self._description_and_parameters()
 
-        assert "Cost:" in description
-        assert "opensTo" in description
-        assert "then milliseconds" in description
+        assert "'briefing', 'find_elements' and 'element' are instant" in description
+        assert "the first geometric call or relation on a model takes seconds" in description
 
     def test_it_says_which_tool_the_metadata_questions_belong_to(self):
         description, _ = self._description_and_parameters()
+        first = description[: description.index(". ")]
 
-        assert "come faster from bim_model_query" in description
+        assert "bim_model_query" in first and "only the geometry tells" in first
         assert "a number the file does not state" in description
 
 

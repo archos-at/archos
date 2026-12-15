@@ -38,4 +38,4 @@ def test_without_the_estate_the_full_contract_stays():
 def test_with_the_estate_the_search_is_rebound_ranked_only():
     (bound,) = _chat_bound([_search()], ResearchAgentConfig(llm="x", filesystem="knowledge_search"), _builder())
     assert "match" not in bound.tool_call_schema.model_json_schema()["properties"]
-    assert "Returns up to 16 excerpts" in bound.description
+    assert "Returns up to 16 passages" in bound.description

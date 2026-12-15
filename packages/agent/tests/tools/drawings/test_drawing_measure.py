@@ -154,7 +154,7 @@ async def test_the_scale_check_names_the_hint_and_the_figures_that_agree(store: 
 
 
 async def test_a_measuring_operation_without_its_points_says_what_to_pass(store: StandIn) -> None:
-    assert "pass `from` and `to` as [x, y]" in await _run(operation="distance")
+    assert "pass `start` and `end` (`from`, `to`) as [x, y]" in await _run(operation="distance")
     assert "an area needs three points" in await _run(operation="area", points=[[0.1, 0.1]])
 
 
@@ -613,8 +613,8 @@ async def test_a_room_is_its_area_from_one_point_inside_with_its_stamp(store: St
 
 
 async def test_a_room_and_a_count_without_their_place_say_what_to_pass(store: StandIn) -> None:
-    assert "pass `from` as [x, y] inside the room" in await _run(operation="room")
-    assert "Point at one symbol (`from`) or say what to count (`what`)." in await _run(operation="count")
+    assert "pass `start` (`from`) as [x, y] inside the room" in await _run(operation="room")
+    assert "Point at one symbol (`start`, or `from`) or say what to count (`what`)." in await _run(operation="count")
 
 
 async def test_a_count_names_how_often_the_symbol_in_the_box_recurs(store: StandIn) -> None:

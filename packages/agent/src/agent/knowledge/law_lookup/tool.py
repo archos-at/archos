@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
+from pydantic import BaseModel
 from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
@@ -24,6 +25,7 @@ from agent.knowledge.law_lookup.candidates import Search
 from agent.knowledge.law_lookup.candidates import collect_candidates
 from agent.knowledge.law_lookup.client import SourceClient
 from agent.knowledge.law_lookup.description import describe
+from agent.knowledge.law_lookup.description import input_model
 from agent.knowledge.law_lookup.extract import select_passages
 from agent.knowledge.law_lookup.fetch import fetch_documents
 from agent.knowledge.law_lookup.ingest import ingest_documents
@@ -118,15 +120,13 @@ async def law_lookup(tool_config: LawLookupToolConfig, builder: Builder):
     fallback = law_source(tool_config.source)
     lookup = _Lookup(tool_config, await _resolve_llms(tool_config, builder))
 
-    async def _law_lookup(
-        question: str,
-        conclusion: str = "",
-        jurisdiction: str = "",
-        instrument: str = "",
-        application: str = "",
-        as_of: str = "",
-    ) -> str:
-        return await lookup.call(question, jurisdiction, instrument, application, as_of)
+    async def _law_lookup(arguments: BaseModel) -> str:
+        asked = arguments.model_dump()
+        return await lookup.call(
+            asked["question"], asked["jurisdiction"], asked["instrument"], asked["application"], asked["as_of"]
+        )
+
+    _law_lookup.__annotations__ = {"arguments": input_model(fallback), "return": str}
 
     try:
         yield FunctionInfo.from_fn(_law_lookup, description=describe(fallback))
