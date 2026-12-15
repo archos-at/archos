@@ -2744,6 +2744,10 @@
     "de": "Wenn Sie von einer anderen Seite zum Chat zurückkehren oder die Seite erneut geladen wurde, öffnet sich jetzt der Chat, in dem Sie zuletzt gearbeitet haben – nicht ein früherer, der im Verlauf nur neuer erschien."
   },
   {
+    "en": "Command-drag or Ctrl-drag in the model viewer draws a box and adds every component wholly inside it to the selection.",
+    "de": "Wenn Sie im Modellviewer bei gedrückter Cmd- oder Strg-Taste ziehen, wird ein Auswahlrahmen gezeichnet und alle vollständig darin liegenden Komponenten werden zur Auswahl hinzugefügt."
+  },
+  {
     "en": "Common words that appear in nearly every document no longer use up search results. Answers can then cite more of the documents that differ on the question.",
     "de": "Häufige Wörter, die in fast jedem Dokument vorkommen, verbrauchen keine Suchergebnisse mehr. Antworten können dadurch mehr der Dokumente zitieren, die sich bei der Frage unterscheiden."
   },
@@ -7038,6 +7042,10 @@
   {
     "en": "The version list shows who submitted, approved and published each version, and any version can be opened, including a replaced one.",
     "de": "Die Fassungsliste zeigt, wer jede Fassung eingereicht, freigegeben und veröffentlicht hat, und jede Fassung lässt sich öffnen, auch eine ersetzte."
+  },
+  {
+    "en": "The view cube in 3D labels its faces in the app's own lettering and darkens under the pointer the way every other button does.",
+    "de": "Der Ansichtswürfel in 3D beschriftet seine Seiten in der app-eigenen Schrift und wird unter dem Mauszeiger dunkler, wie jeder andere Button."
   },
   {
     "en": "The website has three new pages, in German and English: what the workspace takes over for architecture and planning firms, comparing plan revisions, and searching building law. The footer lists them with the other product pages.",
