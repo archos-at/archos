@@ -3972,6 +3972,10 @@
     "de": "In der Herleitung tragen gelesene, aber nicht zitierte Dokumente jetzt ebenfalls eine Kennzeichnung und Farbe, die zeigt, ob sie aus dem Projekt, dem Büroarchiv oder diesem Chat stammen."
   },
   {
+    "en": "In the IFC viewer, Einpassen frames only what is isolated while something is, so the camera no longer stays on the whole building. Isolating every search hit also zooms to them.",
+    "de": "Im IFC-Viewer richtet „Einpassen“ während der Isolation die Ansicht nur auf die isolierten Elemente aus, sodass nicht mehr das gesamte Gebäude im Bild bleibt. Auch beim Isolieren jedes Suchtreffers wird auf diesen gezoomt."
+  },
+  {
     "en": "In the New project dialog and the first setup step the address field suggests streets from the official address register, then addresses once a house number follows. A picked address sets the municipality, state and building authority, marked as checked with the register's reference date; a door or staircase typed after the number (28/2, Stiege 2 Top 5) stays in it.",
     "de": "Im Dialog „Neues Projekt“ und im ersten Einrichtungsschritt schlägt das Adressfeld zunächst Straßen aus dem amtlichen Adressregister vor, sobald eine Hausnummer folgt dann Adressen. Eine ausgewählte Adresse legt Gemeinde, Bundesland und Baubehörde fest und wird mit dem Referenzdatum des Registers als geprüft markiert; eine nach der Hausnummer eingegebene Tür- oder Stiegenangabe (28/2, Stiege 2 Top 5) bleibt Teil der Adresse."
   },
