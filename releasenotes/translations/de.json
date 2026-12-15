@@ -3852,6 +3852,10 @@
     "de": "In einem Projekt ohne gespeicherte Notizen antwortet Piloti bis zu einer Sekunde schneller, weil es nicht mehr darauf wartet, Ihre Frage mit nicht vorhandenen Notizen abzugleichen."
   },
   {
+    "en": "In a quoted source, the note about a newer version now keeps its clock symbol beside the text instead of on a line of its own.",
+    "de": "In einer zitierten Quelle wird der Hinweis auf eine neuere Version jetzt mit Uhrsymbol neben dem Text statt in einer eigenen Zeile angezeigt."
+  },
+  {
     "en": "In a shared chat Piloti searches only what everyone in it may open.",
     "de": "In einem geteilten Chat durchsucht Piloti nur, was alle Beteiligten öffnen dürfen."
   },
@@ -6534,6 +6538,10 @@
   {
     "en": "The model view now looks like the rest of ARCHOS: solid tool bars with the same corners as other menus, a plain background instead of a sky, a view picker you can walk with the arrow keys, and „Fassung“ where it said „Revision“.",
     "de": "Die Modellansicht sieht jetzt wie der Rest von ARCHOS aus: mit undurchsichtigen Werkzeugleisten und denselben abgerundeten Ecken wie die anderen Menüs, einem schlichten Hintergrund statt eines Himmels, einer Ansichtsauswahl, durch die Sie mit den Pfeiltasten navigieren können, und „Fassung“ statt „Revision“."
+  },
+  {
+    "en": "The model's tools Messen, Schnitt and Anmerkung are now square glyphs in the rail, as in the file view, each named with a short hint when you rest the pointer on it; both rails are now one and the same.",
+    "de": "Die Werkzeuge Messen, Schnitt und Anmerkung werden jetzt wie in der Dateiansicht als quadratische Symbole in der Leiste angezeigt und erhalten beim Darüberfahren mit dem Mauszeiger jeweils einen kurzen Hinweis; beide Leisten sind jetzt identisch."
   },
   {
     "en": "The model's view menu now names the uncut view from above „Draufsicht“, so it is not mistaken for the Grundriss, and every entry stands on one line, with Durchsichtig greyed under a short reason until something is chosen.",
