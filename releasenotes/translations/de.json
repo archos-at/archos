@@ -1040,6 +1040,10 @@
     "de": "Ein Foto von der Baustelle, das in einem Projekt abgelegt ist, kann jetzt mit den offenen Markierungen des Projekts abgeglichen werden: {productName} zeigt an, welche Markierungen darauf zu sehen sind und ob sie behoben wirken, noch vorhanden sind oder überprüft werden sollten. Das Foto bleibt als Nachweis bei der Markierung, und eine scheinbar behobene Markierung wird mit einem Klick erledigt – niemals automatisch."
   },
   {
+    "en": "A photo or a picture (JPG, PNG, WebP) now offers what a PDF plan does: frame a place to ask {productName} about it, and measure once you set its scale at a length you know under „Maßstab prüfen“.",
+    "de": "Ein Foto oder Bild (JPG, PNG, WebP) bietet jetzt dieselben Möglichkeiten wie ein PDF-Plan: Markieren Sie einen Bereich, um {productName} dazu Fragen zu stellen, und messen Sie, sobald Sie unter „Maßstab prüfen“ den Maßstab anhand einer bekannten Länge festgelegt haben."
+  },
+  {
     "en": "A photo you upload into a project is now compared with its open marks by itself, with no button to press. The photo's side panel then says how many open marks it shows fixed and names them.",
     "de": "Ein Foto, das Sie in ein Projekt hochladen, wird jetzt automatisch mit den offenen Markierungen abgeglichen – ohne dass Sie eine Schaltfläche betätigen müssen. Im Seitenpanel des Fotos sehen Sie anschließend, wie viele offene Markierungen darauf als behoben erkannt werden und welche."
   },
@@ -4174,6 +4178,10 @@
   {
     "en": "Older and unpublished versions of a file now count towards the storage your office uses. They were kept but not counted, so the storage figure was lower than what was really in use.",
     "de": "Ältere und nicht veröffentlichte Fassungen einer Datei zählen jetzt zum Speicher Ihres Büros. Sie wurden bisher aufbewahrt, aber nicht mitgezählt, sodass die angezeigte Speichermenge kleiner war als das, was tatsächlich belegt war."
+  },
+  {
+    "en": "On Meine Ablage you can set Anmerkungen, measure, frame a place to ask, and ask {productName} in an Anmerkung, as in a project.",
+    "de": "In Meine Ablage können Sie wie in einem Projekt Anmerkungen hinzufügen, messen, einen Bereich für eine Frage markieren und {productName} in einer Anmerkung fragen."
   },
   {
     "en": "On Profil and Organisation the way back says „Zurück zum Chat“, since it now leads to the chat you last worked in rather than to the projects.",
