@@ -232,12 +232,12 @@ fallback face, as on any computer without it.
   three Office formats (a script `apply-theme.js` replaces `theme1.xml` with
   `build/office-theme.xml` through JSZip after writing), `build/word-styles.json`
   for Word, and `build/print.css` or `build/typst.typ` for PDF. None has a colour,
-  a font or a layout of its own. `pptx` (migrations 0329 and 0330) teaches composing a deck
+  a font or a layout of its own. `pptx` (migrations 0329, 0330 and 0332) teaches composing a deck
   rather than handing over layouts: how each slot reads on a slide, what makes a
   slide good (sentence titles, whitespace, one idea, something to look at on every
   slide), the pptxgenjs pitfalls, and looking at every slide; its `deck.js` is
   plumbing only (the design system, the theme and faces, footer and page numbers on
-  every layout, the faces embedded, one row at the foot of a slide for its source), `read.js` lists text that runs into other text or off the slide, and its example deck is labelled as one. Each starts from
+  every layout, the faces embedded, one row at the foot of a slide for its source), `read.js` lists text that runs into other text or off the slide, measured as it is set in the design system's faces rather than by its box, and its example deck is labelled as one. Each starts from
   `templates/` when the folder has one, so they already learn this against a test
   template in slice 3 and do not change when offices arrive. The old names resolve through
   `packages/agent/src/agent/skills/legacy_names.py`.
@@ -564,7 +564,7 @@ under the folder, `build/` and `manifest.json` included. The agent caches it by 
 | 5 | Folded into slices 1 and 3: the font files land with the compiler that needs them, Word embedding with the `docx` skill | | | folded |
 | 6 | Office design systems: tables, resolution, permission, and their operations before the editor, which is wired to them | `apps/workspace` | 6 days | 6a built: `design_systems` and `design_system_files` (migration 0327), resolution project, office, brand default, `org:design-systems:manage`, and every operation of the table above but `design-system-preview`; 6b: the editor „Erscheinungsbild“ built on these operations (office settings and project settings, read-only without the permission, each refusal at its slot); 6b: `design-system-preview` built, one file per call because the door cuts a JSON answer at 40,000 characters; the BFF cannot reach the runner, so the chat tier makes the sample (`POST /v1/internal/design-preview`, [agent-code-execution.md](agent-code-execution.md#the-runner)), and the editor shows the four samples of the saved state |
 | 7 | Import from the office's own files, as `design-system-import` | `apps/workspace` | 4 days | built: letterhead, Office templates and past PDFs, sent or stored as documents; no platform skill; the website not read |
-| 8 | Embedding the face in PowerPoint | `pptx` skill | 1 day | built: migration 0330; `save()` embeds each face of `manifest.json` marked `embed` that the deck names, if its outlines are TrueType and its `fsType` allows embedding (`scripts/embed-fonts.js`); seen in LibreOffice 26.8 on a computer without General Sans; not yet opened in PowerPoint |
+| 8 | Embedding the face in PowerPoint | `pptx` skill | 1 day | built: migration 0330; `save()` embeds each face of `manifest.json` marked `embed` that the deck names, if its outlines are TrueType and its `fsType` allows embedding (`scripts/embed-fonts.js`); seen in LibreOffice 26.8 on a computer without General Sans; not yet opened in PowerPoint. Migration 0332: `readDeck` measures text instead of comparing boxes, after a box 0.05 in wider than its text read as a collision on dev and the agent withheld a finished deck; the check now ends by handing the deck over |
 
 The estimates are rough. Slices 1 to 5 change every file the agent makes, before any
 office has a design system.
