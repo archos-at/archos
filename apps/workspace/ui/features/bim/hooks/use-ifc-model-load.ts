@@ -15,17 +15,16 @@ type LoadPhase = 'downloading' | 'waiting' | 'building' | 'finalizing'
 
 export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
   const {
-    cameraLoopRef,
     canvasRef,
     elementsRef,
     fittedOnLoadRef,
-    frameRef,
     onStatusRef,
     rendererRef,
     requestFrame,
     setHovering,
     setReady,
     sourceUrl,
+    stopFrames,
     streamingRef,
     themeRef,
     overlayBaseRef,
@@ -195,15 +194,12 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
           bytes: downloadedBytes,
         })
       }
-      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
-      frameRef.current = null
-      if (cameraLoopRef.current !== null) cancelAnimationFrame(cameraLoopRef.current)
-      cameraLoopRef.current = null
+      stopFrames()
       rendererRef.current?.destroy()
       rendererRef.current = null
       kernel.release()
       setReady(false)
       setHovering(false)
     }
-  }, [sourceUrl, requestFrame])
+  }, [sourceUrl, requestFrame, stopFrames])
 }

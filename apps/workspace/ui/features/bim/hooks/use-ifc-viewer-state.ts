@@ -26,6 +26,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     viewNonce = 0,
     fitNonce = 0,
     zoomToSelection = false,
+    focusNonce = 0,
     compact = false,
     measuring = false,
     measurements,
@@ -71,6 +72,9 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   onSelectRef.current = onSelect
   const onHoverRef = useRef(onHover)
   onHoverRef.current = onHover
+  const onContextTargetRef = useRef(props.onContextTarget)
+  onContextTargetRef.current = props.onContextTarget
+  const hoveredIdRef = useRef<number | null>(null)
   const onBoundsRef = useRef(onBounds)
   onBoundsRef.current = onBounds
   const onMeasureRef = useRef(onMeasure)
@@ -110,6 +114,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     viewNonce,
     fitNonce,
     zoomToSelection,
+    focusNonce,
     compact,
     measuring,
     measurements,
@@ -142,6 +147,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     onStatusRef,
     onSelectRef,
     onHoverRef,
+    onContextTargetRef,
+    hoveredIdRef,
     overlayBaseRef,
     onBoundsRef,
     onMeasureRef,
