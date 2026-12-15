@@ -19,7 +19,7 @@ const stubLayout = (): void => {
   Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
     configurable: true,
     value(this: HTMLElement) {
-      return new DOMRect(0, 0, 0, Number(this.dataset.h ?? 0))
+      return new DOMRect(0, Number(this.dataset.top ?? 0), 0, Number(this.dataset.h ?? 0))
     },
   })
   Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
@@ -62,7 +62,9 @@ const Harness = ({
   return (
     <div data-testid="column" data-h={columnHeight} style={metrics.columnVars}>
       {composerMounted && (
-        <div data-testid="composer" data-h={composerHeight} ref={metrics.composerRef} />
+        <div data-testid="composer" data-h={composerHeight} data-top={700} ref={metrics.composerRef}>
+          <div data-composer-card data-top={716} />
+        </div>
       )}
     </div>
   )
@@ -174,6 +176,14 @@ describe('useComposerMetrics', () => {
       container.querySelector<HTMLElement>('[data-testid="composer"]')!.dataset.h = '240'
       ticks.forEach((tick) => tick())
       expect(columnVar(container, '--composer-h')).toBe('240px')
+    })
+
+    test('publishes how far the card stands below the composer’s top, the room a band above it must also cover', () => {
+      const { container } = render(<Harness isThreadEmpty={false} />)
+      expect(columnVar(container, '--composer-lead')).toBe('16px')
+      container.querySelector<HTMLElement>('[data-composer-card]')!.dataset.top = '764'
+      ticks.forEach((tick) => tick())
+      expect(columnVar(container, '--composer-lead')).toBe('64px')
     })
   })
 })

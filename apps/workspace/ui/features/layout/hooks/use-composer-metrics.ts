@@ -26,6 +26,11 @@ export const restGeometry = (column: number, composer: number, onFloor = false):
 
 const heightOf = (node: Element): number => node.getBoundingClientRect().height
 
+const leadOf = (node: Element): number => {
+  const card = node.querySelector('[data-composer-card]')
+  return card ? card.getBoundingClientRect().top - node.getBoundingClientRect().top : 0
+}
+
 export interface ComposerMetrics {
   composerRef: (node: HTMLDivElement | null) => void
   columnVars: CSSProperties
@@ -44,6 +49,7 @@ export function useComposerMetrics(
   { predicted = false, phone = false }: { predicted?: boolean; phone?: boolean | null } = {}
 ): ComposerMetrics {
   const [composerHeight, setComposerHeight] = useState<number | null>(null)
+  const [composerLead, setComposerLead] = useState(0)
   const [columnHeight, setColumnHeight] = useState<number | null>(null)
   const observerRef = useRef<ResizeObserver | null>(null)
 
@@ -52,11 +58,12 @@ export function useComposerMetrics(
     observerRef.current = null
     if (!node) return
     const column = node.offsetParent
-    let published = { composer: -1, column: -1 }
-    const read = () => ({ composer: heightOf(node), column: column ? heightOf(column) : -1 })
+    let published = { composer: -1, lead: -1, column: -1 }
+    const read = () => ({ composer: heightOf(node), lead: leadOf(node), column: column ? heightOf(column) : -1 })
     const update = (next: typeof published) => {
       published = next
       setComposerHeight(next.composer)
+      setComposerLead(next.lead)
       if (column) setColumnHeight(next.column)
     }
     update(read())
@@ -64,6 +71,7 @@ export function useComposerMetrics(
       const next = read()
       if (
         Math.abs(next.composer - published.composer) < 1 &&
+        Math.abs(next.lead - published.lead) < 1 &&
         Math.abs(next.column - published.column) < 1
       ) {
         return
@@ -106,7 +114,9 @@ export function useComposerMetrics(
       onAnimationComplete: () => setTravelling(false),
     },
     columnVars: {
-      ...(composerHeight != null ? { ['--composer-h' as string]: `${composerHeight}px` } : {}),
+      ...(composerHeight != null
+        ? { ['--composer-h' as string]: `${composerHeight}px`, ['--composer-lead' as string]: `${composerLead}px` }
+        : {}),
       ...(welcomeOffset != null ? { ['--welcome-offset' as string]: `${welcomeOffset}px` } : {}),
     },
     composerStyle: { bottom: 0 },
