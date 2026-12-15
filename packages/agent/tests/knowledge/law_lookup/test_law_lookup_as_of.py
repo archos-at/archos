@@ -116,11 +116,11 @@ def test_a_date_with_trailing_text_is_no_date_but_a_timestamp_is_its_day():
     assert in_force_on({engine.in_force_from: "2015-01-01 (provisional)"}, date(2020, 1, 1), engine) is False
 
 
-def _offered(tool) -> tuple[str, set[str]]:
+def _offered(tool) -> tuple[str, dict[str, dict]]:
     from langchain_core.utils.function_calling import convert_to_openai_tool
 
     function = convert_to_openai_tool(tool)["function"]
-    return function["description"], set(function["parameters"]["properties"])
+    return function["description"], function["parameters"]["properties"]
 
 
 @pytest.mark.asyncio
@@ -140,8 +140,11 @@ async def test_every_turn_is_offered_as_of_and_it_reaches_the_tool():
             {"question": "What does § 3 say?", "application": "National", "as_of": "2019-06-01"}
         )
 
-    assert arguments == {"question", "conclusion", "jurisdiction", "instrument", "application", "as_of"}
-    assert description == describe(law_source(xa.FALLBACK_SOURCE)) and "as_of (str)" in description
+    assert set(arguments) == {"question", "conclusion", "jurisdiction", "instrument", "application", "as_of"}
+    assert description == describe(law_source(xa.FALLBACK_SOURCE))
+    described = [name for name in arguments if name == "conclusion" or f"`{name}`" in description]
+    assert described == list(arguments), "the description says what each argument takes"
+    assert "project-base-get" in description
     assert "old version" in output and "new version" not in output
 
 

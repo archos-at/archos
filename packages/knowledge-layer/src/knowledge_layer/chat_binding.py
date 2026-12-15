@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -9,6 +10,7 @@ from pydantic import create_model
 from pydantic import model_validator
 from pydantic.json_schema import SkipJsonSchema
 
+from agent.common.estate_paths import MOUNT_ROOTS
 from agent.common.tool_calls import CONCLUSION_DESCRIPTION
 from knowledge_layer.browse import _LIST_FILES_DESCRIPTION
 from knowledge_layer.browse import TREE_PARAGRAPH
@@ -19,10 +21,10 @@ from .register import result_budget
 CHAT_SCOPE = (
     "Inputs: `query`, a search query in the documents' language (topic, Land, year), not the person's message. "
     "`path=` limits it to a mount, folder or document (`/law/oib/`, `/project/Gutachten/`); without it every "
-    "mount is searched. `doc_class=` (a Dokumentart key, `oib_guideline`), `title_contains=`, `document_type=` (a "
-    "kind the agent recognised, `fire_safety_concept`) and `refers_to=` (a norm, law or plan number the document "
-    "cites) narrow further. Ranked passages are a sample, not every mention: for exact wording, every "
-    "occurrence, or to show a term stands nowhere, use `grep`. "
+    "mount is searched. `doc_class=` (a Dokumentart key, `oib_guideline`), `title_contains=`, `document_type=` "
+    "(a document kind recognised at upload, `fire_safety_concept`) and `refers_to=` (a norm, law or plan number "
+    "the document cites) narrow further. Ranked passages are a sample: for exact wording, every occurrence or a "
+    "term's absence, use `grep`. "
 )
 HIDDEN = ("folder", "shelf", "file_name")
 DROPPED = {"knowledge_search": ("match", "stemmed", "context", "filters"), "list_files": ("view", "depth")}
@@ -50,11 +52,50 @@ def _schema(schema: Any, drop: Sequence[str], hidden: Sequence[str]) -> Any:
     )
 
 
+CHAT_WORDING = {
+    "knowledge_search": (
+        (
+            "and returns quotable passages as evidence.",
+            "by meaning and returns quotable passages as evidence. It does not put a file on screen "
+            "(`surface_documents` does).",
+        ),
+        (
+            "Returns: numbered passages with Source, Citation (file name and page; cite it as given),",
+            "Returns: passages, each headed by its id `[S…]`, which the answer cites, with Source, Citation (file "
+            "name and page; the name alone is `document` in look or show_in_viewer),",
+        ),
+    ),
+    "list_files": (
+        ("filters them by metadata:", "filters them by metadata `ls` and `glob` cannot filter on:"),
+        (
+            "every file of the project, the Bürobibliothek and the session",
+            "every file under /project/, /office/ and /chat/",
+        ),
+        ("one shelf by key: project,", f"one shelf by key: project ({MOUNT_ROOTS['project']}),"),
+        ("office_shelf (the Bürobibliothek)", f"office_shelf ({MOUNT_ROOTS['office']})"),
+        ("session (the files uploaded to it)", f"session ({MOUNT_ROOTS['chat']})"),
+    ),
+}
+
+
+def _in_chat_words(name: str, text: str) -> str:
+    for general, chat in CHAT_WORDING[name]:
+        if general not in text:
+            raise ValueError(f"{name}: {general!r} is no longer in its description")
+        text = text.replace(general, chat)
+    if name == "list_files":
+        text = re.sub(r"base \(the [^)]*\)", f"base ({MOUNT_ROOTS['law']})", text, count=1)
+    return text
+
+
 def chat_tools(tools: Sequence[Any], *, top_k: int, max_per_document: int) -> list[Any]:
     descriptions = {
-        "knowledge_search": f"{knowledge_search_description(('meaning',), scope=CHAT_SCOPE)} "
-        f"{result_budget(top_k, max_per_document)}",
-        "list_files": _LIST_FILES_DESCRIPTION.replace(TREE_PARAGRAPH, ""),
+        "knowledge_search": _in_chat_words(
+            "knowledge_search",
+            f"{knowledge_search_description(('meaning',), scope=CHAT_SCOPE, reader='read_file')} "
+            f"{result_budget(top_k, max_per_document)}",
+        ),
+        "list_files": _in_chat_words("list_files", _LIST_FILES_DESCRIPTION.replace(TREE_PARAGRAPH, "")),
     }
     return [
         tool.model_copy(

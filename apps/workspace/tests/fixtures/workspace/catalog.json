@@ -2031,7 +2031,7 @@
    "name": "conversation-draft-file",
    "domain": "conversations",
    "summary": "File a draft into the project, or update what was filed from it",
-   "description": "Files a draft (path from its card) into the project, into `folderId` or the folder named `folder`, under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` after the person confirmed. 409 `changed-in-project`: only the person decides `overChanges`.",
+   "description": "Files a draft (path from its card) into the project at once, as made by the agent, not proposed: into `folderId` or the folder named `folder`, under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` once the person confirmed. 409 `changed-in-project`: a person edited the filed copy; only they decide `overChanges`.",
    "readOnly": false,
    "destructive": false,
    "describe": "conversation-draft-file is not offered to you: you do this with your own tool conversation_draft_file. Call that instead."

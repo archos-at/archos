@@ -821,8 +821,12 @@ slice.
 
 ## What is not done yet
 
-- The agent's `propose_file_change` cannot yet move into a folder its inventory
-  has not seen a document in; `FOLDER_DESCRIPTIONS v1` names described empty
-  folders, `resolve.known_folders()` does not read it.
+- The agent's `propose_file_change` moves into a folder its inventory has seen a
+  document in, or one it proposed with `create_folder` in the same turn
+  (`resolve.proposed_folders()`, held on the turn's card registry); such a move
+  carries the folder as `new_folder`, so accepting it makes the folder whichever
+  card the person accepts first. It cannot yet move into an existing empty
+  folder: `FOLDER_DESCRIPTIONS v1` names described empty folders,
+  `resolve.known_folders()` does not read it.
 - Only the agent proposes (`proposed_by_kind` is `piloti`). The column and the
   nullable card index exist so a person's proposal needs no migration.

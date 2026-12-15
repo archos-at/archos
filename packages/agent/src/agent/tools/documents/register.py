@@ -24,11 +24,12 @@ def _clean(text: str | None, limit: int) -> str:
 
 
 _PRESENT_DRAFT_DESCRIPTION = (
-    "Shows one file of the working directory to the person, as a card they open and download. Nothing written "
-    "under `" + DRAFT_ROOT + "` is shown until you call this. `path`: `" + DRAFT_ROOT + "<name>.<ext>`; "
-    "`title` optional. Present what is for the person: a document or file they asked for or will use. Never "
-    "present a working file: data you saved for yourself, an intermediate step, a part you merge later. Once "
-    "presented, later changes to that file update its card. A filed draft is shown already."
+    "Shows one file you made in the working directory to the person, as a card they open and download; nothing "
+    "written under `" + DRAFT_ROOT + "` is shown until you call this. A chart or drawing inside the answer is "
+    "show_view's, a file of theirs surface_documents'. `path`: `" + DRAFT_ROOT + "<name>.<ext>`; `title` "
+    "optional. Present what is for the person, a document or file they asked for or will use, and not a working "
+    "file: data you saved for yourself, an intermediate step, a part you merge later. Once presented, later changes "
+    "to that file update its card. A filed draft is shown already."
 )
 
 _PRESENT_NO_CONVERSATION = (

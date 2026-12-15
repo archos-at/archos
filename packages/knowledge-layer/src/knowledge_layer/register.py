@@ -30,17 +30,27 @@ SCOPE_PARAGRAPH = (
     "there matches nothing, so never invent one), "
     "`folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), "
     "`doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, "
-    "office, personal or base; omitted, every shelf is read), or with `path=` as a hit's "
+    "office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's "
     "`Path:` line names a place, a folder or one file. "
 )
 
 
 CONCLUSION_LINE = f"\n`{CONCLUSION_ARG}=`: {CONCLUSION_DESCRIPTION}"
 
+PASSAGE_READER = "read_passage"
+
+RETURNS_PARAGRAPH = (
+    "Returns: numbered passages with Source, Citation (file name and page; cite it as given), Dokumentart, "
+    "Ordner, page and text. A query "
+    "that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its "
+    "Geltungsbereich and Gliederung, as far as a read opens it; a Punkt in it opens by number with {reader} "
+    "`clause`."
+)
+
 
 _KNOWLEDGE_SEARCH_DESCRIPTION = (
-    "Searches the office's documents and the OIB corpus and returns quotable passages, each with a Citation key: "
-    "the evidence an answer cites. It does not put a file on screen (`surface_documents` does).\n"
+    "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as "
+    "evidence.\n"
     + SCOPE_PARAGRAPH
     + '`group_by="document"` (ranked search only) returns one entry per document: its best passage and how many '
     "passages of the ranked pool it held.\n"
@@ -54,10 +64,8 @@ _KNOWLEDGE_SEARCH_DESCRIPTION = (
     "It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or "
     "`doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around "
     "every hit. A search that stops at its limit says so, and its counts are then lower bounds.\n"
-    "Returns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and "
-    "text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus "
-    "holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one "
-    "document opens it, and what is left to open is a Punkt by number." + CONCLUSION_LINE
+    + RETURNS_PARAGRAPH.format(reader=PASSAGE_READER)
+    + CONCLUSION_LINE
 )
 
 
@@ -67,15 +75,17 @@ _EXACT_PARAGRAPH = _KNOWLEDGE_SEARCH_DESCRIPTION[
 
 
 _REGEX_PARAGRAPH = _KNOWLEDGE_SEARCH_DESCRIPTION[
-    _KNOWLEDGE_SEARCH_DESCRIPTION.index('`match="regex"`') : _KNOWLEDGE_SEARCH_DESCRIPTION.index("Returns: numbered")
+    _KNOWLEDGE_SEARCH_DESCRIPTION.index('`match="regex"`') : _KNOWLEDGE_SEARCH_DESCRIPTION.index("Returns: ")
 ]
 
 
-def knowledge_search_description(match_modes: Sequence[str], scope: str | None = None) -> str:
+def knowledge_search_description(match_modes: Sequence[str], scope: str | None = None, reader: str = "") -> str:
     modes = set(match_modes)
     text = _KNOWLEDGE_SEARCH_DESCRIPTION
     if scope is not None:
         text = text.replace(SCOPE_PARAGRAPH, scope).replace(CONCLUSION_LINE, "")
+    if reader:
+        text = text.replace(f"with {PASSAGE_READER} `clause`", f"with {reader} `clause`")
     if "exact" not in modes:
         text = text.replace(_EXACT_PARAGRAPH, "")
     if "regex" not in modes:
@@ -91,10 +101,7 @@ def result_budget(top_k: int, max_per_document: int) -> str:
         )
     else:
         diversity = "ranked purely by relevance, with no per-document diversity cap."
-    return (
-        f"Returns up to {top_k} excerpts by default (platform-configurable up to 50; the result header counts "
-        f"them), {diversity}"
-    )
+    return f"Returns up to {top_k} passages, as the result header counts them, {diversity}"
 
 
 BACKEND = "llamaindex"

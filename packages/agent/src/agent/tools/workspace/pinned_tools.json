@@ -954,7 +954,7 @@
       "name": "conversation-draft-file",
       "tool": "conversation_draft_file",
       "title": "File a draft into the project, or update what was filed from it",
-      "description": "Files a draft (path from its card) into the project, into `folderId` or the folder named `folder`, under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` after the person confirmed. 409 `changed-in-project`: only the person decides `overChanges`.",
+      "description": "Files a draft (path from its card) into the project at once, as made by the agent, not proposed: into `folderId` or the folder named `folder`, under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` once the person confirmed. 409 `changed-in-project`: a person edited the filed copy; only they decide `overChanges`.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -976,14 +976,17 @@
               "path": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 500
+                "maxLength": 500,
+                "description": "The draft’s path as its card names it (`/drafts/<name>.<ext>`): Markdown, .docx, .xlsx, .pptx, .pdf, .svg or .png."
               },
               "title": {
+                "description": "The document’s title; omitted, taken from the draft.",
                 "type": "string",
                 "maxLength": 500
               },
               "force": {
                 "default": false,
+                "description": "File it beside a document of the same name, once the person confirmed.",
                 "type": "boolean"
               },
               "folderId": {
@@ -999,7 +1002,7 @@
                 ]
               },
               "folder": {
-                "description": "The folder to file into, by the name or path a person used; instead of `folderId`. An unknown name is refused and lists the folders.",
+                "description": "The folder to file into, by the name or path a person used; instead of `folderId`. It must exist: an unknown name is refused and lists the folders.",
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 300

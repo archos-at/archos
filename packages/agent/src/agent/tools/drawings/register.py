@@ -49,7 +49,7 @@ TOOL_DESCRIPTION = (
     "  'setbacks'  — for each building on the parcel, its shortest distance to each neighbour's boundary.\n"
     "  'buildable' — the parcel minus a band along each boundary: `setback_m` for every side, `setbacks` "
     "({neighbour parcel: metres}) per side; `coverage_limit` (0.4 or 40 for 40 %) and `density_limit` (a "
-    "floor-area ratio such as 1.2) as allowances. The values are the ones YOU pass, from the Bebauungsplan or the "
+    "floor-area ratio such as 1.2) as allowances. You pass these values, from the Bebauungsplan or the "
     "building code (look them up first); the drawing holds none.\n"
     "  'distance'  — the shortest distance between two things in `between`: parcel numbers or 'building N'.\n"
     "  'texts'     — labels containing `query`, with their layer, position and parcel.\n"
@@ -58,8 +58,8 @@ TOOL_DESCRIPTION = (
     "`document` is the file name as the inventory lists it; empty means the document open on the canvas or the "
     "conversation's subject. Name parcels as the drawing does ('123/4', '.57'). Every answer says how far it can be "
     "trusted: Grundsteuerkataster boundaries are graphic and not legally binding, so quote that caveat with the "
-    "number. 'Undecidable' is an answer about the file: report what is missing and the remedy. Never recompute, round "
-    "or convert a returned number."
+    "number. 'Undecidable' is an answer about the file: report what is missing and the remedy. Quote every "
+    "number as returned."
 )
 
 

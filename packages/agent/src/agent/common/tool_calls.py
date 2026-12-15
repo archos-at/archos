@@ -12,10 +12,12 @@ from agent.common.status_keys import KEY_ACTION_RESULTS_READ
 from agent.common.status_keys import KEY_RETRIEVAL_CLAUSE
 from agent.common.status_keys import KEY_RETRIEVAL_PAGE
 from agent.common.status_keys import KEY_RETRIEVAL_READ
+from agent.common.status_keys import OPERATION_STATUS_KEYS
 from agent.common.tool_declaration import declared_member
 from agent.common.tool_declaration import declared_tool
 from agent.common.tool_declaration import declared_tools
 from agent.common.turn_status import clip
+from agent.common.workspace_records import WORKSPACE_CALL
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +57,10 @@ def action_status_key(base: str, args: Any, name: str = "") -> str | None:
         from agent.common.estate_paths import call_mount
 
         key = _AGENT_FILE_READ_KEYS.get(str(call_mount(base, args)))
+        if key is not None:
+            return key
+    if base == WORKSPACE_CALL and isinstance(args, dict):
+        key = OPERATION_STATUS_KEYS.get(str(args.get("name") or "").strip())
         if key is not None:
             return key
     member = declared_member(name)

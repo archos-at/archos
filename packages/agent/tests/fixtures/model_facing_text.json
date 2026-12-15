@@ -1,6 +1,6 @@
 {
   "backend_tool:drawing_measure": {
-    "description": "Read and measure a page of a PDF drawing of this project (a floor plan, a section, a site plan plotted from CAD) from the file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, origin top left, as in look's `region`: look first to see where things are, then pass points.\n\noperation:\n  'sheet'       - size, format, whether it is a scan, each region's scale with its state, the unit convention. Start here once per page.\n  'figures'     - printed figures in `region` ([x, y, w, h]), filtered by `query` (a substring) or `kind`.\n  'rooms'       - the room stamps: name, printed area and further lines, as printed.\n  'text_overlaps' - every pair of printed figures lying on top of each other in `region` (or the whole page), worst first, from the text layer. Use it for legibility or colliding labels: it finds overlaps the image hides.\n  'scale_check' - whether the page's own dimension figures corroborate the scale hinted for `region`.\n  'clearance'   - the clear width between two lines: `from` and `to` ([x, y]) placed near the two faces. The engine moves each to the one line within reach; with two lines in reach it returns the crossings and no number, and you call again with `between`: [i, j].\n  'distance'    - between two points, each moved to the one line end or corner within reach.\n  'path', 'area' - along or inside `points` ([[x, y], ...]), each moved the same way.\n  'room'        - area of the room around the point `from`, from its walls, doors closed; names its stamp.\n  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n  'count'       - how often one kind of symbol occurs in `region` (none: the page), named in `what`, pointed at with `from`, or both; sure and unsure apart.\n\n`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which you pass from the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a person calibrated it), estimated (the file hints at it and the sheet's own figures agree) or uncalibrated. An estimated scale gives a length with a caveat and never a verdict; an uncalibrated one gives no number. `snap` false takes points as given. To keep a measurement, set a canvas `mark` (`line`, `path`, `polygon`) on the points answered; the server re-measures it. 'No number' and 'undecidable' are answers: report the reason and the remedy as given, and never work a length out yourself from a printed scale. State every number with its interval and provenance; never recompute, round or convert one.",
+    "description": "Read and measure a page of a PDF drawing of this project (a floor plan, a section, a site plan plotted from CAD) from the file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, origin top left, as in look's `region`: look first to see where things are, then pass points. Points are [x, y]; `start` and `end` (`from`, `to`) are the two.\n\noperation:\n  'sheet'       - size, format, whether it is a scan, each region's scale with its state, the unit convention. Start here once per page.\n  'figures'     - printed figures in `region` ([x, y, w, h]), filtered by `query` (a substring) or `kind`.\n  'rooms'       - the room stamps: name, printed area and further lines, as printed.\n  'text_overlaps' - every pair of printed figures lying on top of each other in `region` (or the whole page), worst first, from the text layer. Use it for legibility or colliding labels: it finds overlaps the image hides.\n  'scale_check' - whether the page's own dimension figures corroborate the scale hinted for `region`.\n  'clearance'   - the clear width between two lines: `start` and `end` placed near the two faces. The engine moves each to the one line within reach; with two lines in reach it returns the crossings and no number, and you call again with `between`: [i, j].\n  'distance'    - between two points, each moved to the one line end or corner within reach.\n  'path', 'area' - along or inside `points` ([[x, y], ...]), each moved the same way.\n  'room'        - area of the room around the point `start`, from its walls, doors closed; names its stamp.\n  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n  'count'       - how often one kind of symbol occurs in `region` (none: the page), named in `what`, pointed at with `start`, or both; sure and unsure apart.\n\n`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which you pass from the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a person calibrated it), estimated (the file hints at it and the sheet's own figures agree) or uncalibrated. An estimated scale gives a length with a caveat and never a verdict; an uncalibrated one gives no number. `snap` false takes points as given. To keep a measurement, place it with annotation_create, shape `line`, `path` or `polygon`, on the points answered; the server measures it again. 'No number' and 'undecidable' are answers: report the reason and the remedy as given, and do not work a length out yourself from a printed scale. Quote every number as returned, with its interval and provenance.",
     "schema": {
       "additionalProperties": false,
       "properties": {
@@ -213,7 +213,7 @@
     }
   },
   "backend_tool:dxf_measure": {
-    "description": "Measure a DXF drawing of this project, above all a Katasterauszug (BEV Katastralmappe): the site as geometry, not as a picture. Use it for questions about parcels and what stands on them: a parcel's area and shape, which parcels border it and along how much boundary, the buildings on it with their footprint and coverage, how far each building stands from each boundary, what remains buildable after setbacks you give, and what a coverage or density limit allows. For any other DXF it finds labels and says what each layer holds.\n\noperation:\n  'overview'  — what the drawing is (Katastralmappe or not, KG, coordinate system, unit), how many parcels and buildings, its layers. Start here once per file.\n  'parcels'   — every parcel as a row (KG, cadastre, area, built-up area and coverage, neighbours); `parcels` names some.\n  'parcel'    — one parcel (`parcel`): area, perimeter, enclosing rectangle, boundary length per neighbour and to the edge of the extract, the buildings on it.\n  'setbacks'  — for each building on the parcel, its shortest distance to each neighbour's boundary.\n  'buildable' — the parcel minus a band along each boundary: `setback_m` for every side, `setbacks` ({neighbour parcel: metres}) per side; `coverage_limit` (0.4 or 40 for 40 %) and `density_limit` (a floor-area ratio such as 1.2) as allowances. The values are the ones YOU pass, from the Bebauungsplan or the building code (look them up first); the drawing holds none.\n  'distance'  — the shortest distance between two things in `between`: parcel numbers or 'building N'.\n  'texts'     — labels containing `query`, with their layer, position and parcel.\n  'layers'    — what each layer holds: entity kinds, line length, closed outlines and their area.\n\n`document` is the file name as the inventory lists it; empty means the document open on the canvas or the conversation's subject. Name parcels as the drawing does ('123/4', '.57'). Every answer says how far it can be trusted: Grundsteuerkataster boundaries are graphic and not legally binding, so quote that caveat with the number. 'Undecidable' is an answer about the file: report what is missing and the remedy. Never recompute, round or convert a returned number.",
+    "description": "Measure a DXF drawing of this project, above all a Katasterauszug (BEV Katastralmappe): the site as geometry, not as a picture. Use it for questions about parcels and what stands on them: a parcel's area and shape, which parcels border it and along how much boundary, the buildings on it with their footprint and coverage, how far each building stands from each boundary, what remains buildable after setbacks you give, and what a coverage or density limit allows. For any other DXF it finds labels and says what each layer holds.\n\noperation:\n  'overview'  — what the drawing is (Katastralmappe or not, KG, coordinate system, unit), how many parcels and buildings, its layers. Start here once per file.\n  'parcels'   — every parcel as a row (KG, cadastre, area, built-up area and coverage, neighbours); `parcels` names some.\n  'parcel'    — one parcel (`parcel`): area, perimeter, enclosing rectangle, boundary length per neighbour and to the edge of the extract, the buildings on it.\n  'setbacks'  — for each building on the parcel, its shortest distance to each neighbour's boundary.\n  'buildable' — the parcel minus a band along each boundary: `setback_m` for every side, `setbacks` ({neighbour parcel: metres}) per side; `coverage_limit` (0.4 or 40 for 40 %) and `density_limit` (a floor-area ratio such as 1.2) as allowances. You pass these values, from the Bebauungsplan or the building code (look them up first); the drawing holds none.\n  'distance'  — the shortest distance between two things in `between`: parcel numbers or 'building N'.\n  'texts'     — labels containing `query`, with their layer, position and parcel.\n  'layers'    — what each layer holds: entity kinds, line length, closed outlines and their area.\n\n`document` is the file name as the inventory lists it; empty means the document open on the canvas or the conversation's subject. Name parcels as the drawing does ('123/4', '.57'). Every answer says how far it can be trusted: Grundsteuerkataster boundaries are graphic and not legally binding, so quote that caveat with the number. 'Undecidable' is an answer about the file: report what is missing and the remedy. Quote every number as returned.",
     "schema": {
       "description": "What the model passes to ``dxf_measure``.",
       "properties": {
@@ -344,7 +344,7 @@
     }
   },
   "backend_tool:ifc_measure": {
-    "description": "Reads the project's IFC model from its geometry: dimensions, distances, areas the export did not publish, and spatial relations (which room a window opens into, which elements bound a room). Counts, property values and published quantities come faster from bim_model_query; this tool is for a number the file does not state, or a second route to one it does.\n\nCall operation='briefing' first on each model: its storeys and elevations, the exporter's property vocabulary (DIALEKT), and BLIND, the questions this file cannot answer. Storey and property names are copied verbatim from it; an invented name matches nothing and reads like an empty building.\n\noperation:\n  'briefing' — the file describing itself.\n  'find_elements' — GlobalIds by ifc_type, name_contains, storey or kind; the input of the others.\n  'element' — one element and the relations it actually has.\n  'relations' — one topological question (`relation`) about one element.\n  'measure' — one measure of one element or of a known set.\n  'survey' — one measure over a whole selection, each element named, with the spread; for plural questions ('wie hoch ist der Keller' means every room in it). The spread is the finding.\n  'element_profile' — every measure that applies to one element's IFC type; for an element that stood out, such as a survey's outlier.\n  'distance' — between axes, centroids or boxes of two elements: an Achsabstand, not a clear dimension.\n  'clearance' — the smallest surface-to-surface gap between two elements (lichte Weite); the clear width of one opening is 'measure' with clearWidth.\n  'storey_heights' — slab top to slab top per storey; the clear room height is measure clearHeight.\n  'overhang' — how far one element projects past another's facade plane.\n  'light_incidence' — the OIB 3 light prism over an opening's lower edge and the elements that reach into it, and how deep. A cut prism enlarges the required Lichteintrittsfläche; it does not ban the window. The host wall counts, since a deep reveal shades its own window; exclude it to look past it, and say so.\n  'fire' — OIB 2 geometry such as the escape level height; the Gebäudeklasse is a legal classification it does not make.\n  'envelope' — OIB 6 geometry of the whole building; a declared U-value is repeated, none is derived. Seconds.\n  'sun_position' — the sun's azimuth and altitude at `when`, from IfcSite's latitude and longitude; it says nothing about shading by neighbours.\n  'room_inventory' — rooms grouped by a use guessed from their names, always inferred: whether a room is an Aufenthaltsraum is a legal classification, not a geometric one.\n  'view' — a storey's floor plan cut at 1.2 m, as an image you see (about 6 s).\n  'draw' — the same floor plan as an SVG file for the person (about 5 s); you do not see it.\n  'shopping_list' — the model's blind spots as a buildingSMART IDS 1.0 file the architect checks their export with; offer it when several answers came back undecidable or the person asks what to fix in the export.\n\nEvery value carries its provenance, and the result's summary line words it: 'declared' („laut Modell …“), 'computed' („gemessen: … (±Toleranz)“, the tolerance is part of the value) or 'inferred' („vermutlich …“ with the reasons, for a person to confirm). Quote that line; a computed number is never the model's statement. 'decidable: false' is not an error: this export cannot answer, so report a gap in the export and pass on 'missing.remedy' verbatim, which is what the architect changes in their CAD. A computed value that contradicts a declared one is a Widerspruch: give both and which the tool preferred. When the model cannot be resolved the tool says so: report that sentence, not an answer from general knowledge of buildings.\n\nNumbers are quoted as returned: no rounding, unit change or extrapolation. A dimension the tool can measure is measured, not derived from two others. A declared quantity, such as a storey's area, is read as declared and never summed from its rooms; any sum, share or comparison over returned values runs in execute on the returned data, never in the reply. A plan from 'view' or 'draw' is for seeing, never for reading a measurement off.\n\nCost: 'briefing', 'find_elements' and 'element' are instant. The first geometric call on a model takes about 2 s, the first opensTo, bounds, enclosedBy or adjacentSpaces relation about 7 s; then milliseconds.",
+    "description": "Reads the project's IFC model from its geometry, for what only the geometry tells: clear dimensions, distances, unpublished areas, spatial relations (which room a window opens into, which elements bound a room); what the export declares (counts, property values, published quantities, schedules, the rule catalogue) comes faster from bim_model_query. Use it for a number the file does not state, or as a second route to one it does.\n\nCall operation='briefing' first on each model: its storeys and elevations, the exporter's property vocabulary (DIALEKT), and BLIND, the questions this file cannot answer. Storey and property names are copied verbatim from it; an invented name matches nothing and reads like an empty building.\n\noperation:\n  'briefing' — the file describing itself.\n  'find_elements' — GlobalIds by ifc_type, name_contains, storey or kind; the input of the others.\n  'element' — one element and the relations it actually has.\n  'relations' — one topological question (`relation`) about one element.\n  'measure' — one measure of one element or of a known set.\n  'survey' — one measure over a whole selection, each element named, with the spread; for plural questions ('wie hoch ist der Keller' means every room in it). The spread is the finding.\n  'element_profile' — every measure that applies to one element's IFC type; for an element that stood out, such as a survey's outlier.\n  'distance' — between axes, centroids or boxes of two elements: an Achsabstand, not a clear dimension.\n  'clearance' — the smallest surface-to-surface gap between two elements (lichte Weite); the clear width of one opening is 'measure' with clearWidth.\n  'storey_heights' — slab top to slab top per storey; the clear room height is measure clearHeight.\n  'overhang' — how far one element projects past another's facade plane.\n  'light_incidence' — the OIB 3 light prism over an opening's lower edge and the elements that reach into it, and how deep. A cut prism enlarges the required Lichteintrittsfläche; it does not ban the window. The host wall counts, since a deep reveal shades its own window; exclude it to look past it, and say so.\n  'fire' — OIB 2 geometry such as the escape level height; the Gebäudeklasse is a legal classification it does not make.\n  'envelope' — OIB 6 geometry of the whole building; a declared U-value is repeated, none is derived. Seconds.\n  'sun_position' — the sun's azimuth and altitude at `when`, from IfcSite's latitude and longitude; it says nothing about shading by neighbours.\n  'room_inventory' — rooms grouped by a use guessed from their names, always inferred: whether a room is an Aufenthaltsraum is a legal classification, not a geometric one.\n  'view' — a storey's floor plan cut at 1.2 m, as an image you see (about 6 s).\n  'draw' — the same floor plan as an SVG file for the person (about 5 s); you do not see it.\n  'shopping_list' — the model's blind spots as a buildingSMART IDS 1.0 file the architect checks their export with; offer it when several answers came back undecidable or the person asks what to fix in the export.\n\nEvery value carries its provenance, and the result's summary line words it: 'declared' („laut Modell …“), 'computed' („gemessen: … (±Toleranz)“, the tolerance is part of the value) or 'inferred' („vermutlich …“ with the reasons, for a person to confirm). Quote that line; a computed number is never the model's statement. 'decidable: false' is not an error: this export cannot answer, so report a gap in the export and pass on 'missing.remedy' verbatim, which is what the architect changes in their CAD. A computed value that contradicts a declared one is a Widerspruch: give both and which the tool preferred. When the model cannot be resolved the tool says so: report that sentence, not an answer from general knowledge of buildings.\n\nQuote numbers as returned: no rounding, unit change or extrapolation. A dimension the tool can measure is measured, not derived from two others. A declared quantity, such as a storey's area, is read as declared and never summed from its rooms. A plan from 'view' or 'draw' is for seeing, never for reading a measurement off. 'briefing', 'find_elements' and 'element' are instant; the first geometric call or relation on a model takes seconds, later ones milliseconds.",
     "schema": {
       "description": "The arguments of one ``ifc_measure`` call, as the model sees them.",
       "properties": {
@@ -487,12 +487,12 @@
         },
         "name_contains": {
           "default": "",
-          "description": "'find_elements' and 'survey' — a substring of the element's name. Take it from the briefing or from an earlier result; an invented fragment matches nothing.",
+          "description": "'find_elements' and 'survey' — a substring of the element's name, from the briefing or an earlier result.",
           "title": "Name Contains",
           "type": "string"
         },
         "operation": {
-          "description": "which question to ask. The only required argument — every other field is scoped by this one. On a model you have not looked at yet, 'briefing'.",
+          "description": "Which question to ask; every other field is scoped by it. 'briefing' first on a new model.",
           "enum": [
             "briefing",
             "find_elements",
@@ -615,7 +615,7 @@
     }
   },
   "backend_tool:knowledge_search": {
-    "description": "Searches the office's documents and the OIB corpus and returns quotable passages, each with a Citation key: the evidence an answer cites. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, office, personal or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one document opens it, and what is left to open is a Punkt by number.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 excerpts by default (platform-configurable up to 50; the result header counts them), spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
+    "description": "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as evidence.\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: numbered passages with Source, Citation (file name and page; cite it as given), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung, as far as a read opens it; a Punkt in it opens by number with read_passage `clause`.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -783,8 +783,9 @@
     }
   },
   "backend_tool:law_lookup": {
-    "description": "Answers a legal question from RIS with the actual provisions, quotable and citable: the statutes of the state and of each Bundesland, building codes among them, and court decisions. The office's uploads and the technical guidelines in the knowledge base are in knowledge_search, not here.\n\nOne call covers the whole path: it reads the address out of the question (§/Artikel, the named law, the Bundesland), takes the verified catalog pointer or searches RIS live, downloads at most two documents and cuts the provisions that answer the question out of them. No document number is passed.\n\nArgs:\n    question (str): The legal question, in German, as the user means it, not a search string.\n    conclusion (str): Optional. One line on what you are looking for; no effect on the call.\n    jurisdiction (str): The Bundesland (\"Wien\", \"Niederösterreich\", …). When omitted it is taken from the instrument, the question, then the project's site, and the answer states which.\n    instrument (str): An address: \"Bauordnung für Wien\", \"§ 63 Bauordnung für Wien\", a RIS document number or a www.ris.bka.gv.at URL. Naming a § makes the lookup deterministic: the provision is cut out by its number. Up to six in one call (\"§§ 75 und 81 Bauordnung für Wien\"); past six it names those it did not read. A line of the building-law record that names a route address gives the instrument of its route, verbatim.\n    application (str): Only for the non-statute collections: \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees. Empty for statute law.\n    as_of (str): Optional YYYY-MM-DD: the version in force on that day (e.g. the filing day of a submission). A past day is read only from RIS version documents of that day, a miss rather than today's text; today or a later day reads today's text, and says so.\n\nReturns:\n    str: Numbered passages, each with Source, Dokumentart, Punkt, a Citation key, and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
+    "description": "Answers a legal question from RIS with the provisions themselves: the national statutes, each Bundesland's statutes (building codes among them) and court decisions. Office uploads and the technical guidelines are knowledge_search's.\nOne call reads the address out of the question (§/Artikel, the named law, the Bundesland), finds the law in the verified catalogue or searches RIS live, reads at most two documents and cuts out the provisions that answer; no document number is needed.\n`question`: in German, as the person means it, not a search string. `instrument`: a law's name (\"Bauordnung für Wien\"), with a § (\"§ 63 Bauordnung für Wien\"; up to six, \"§§ 75 und 81 Bauordnung für Wien\", and past six it names those it did not read), a RIS document number or a www.ris.bka.gv.at URL; a § named is cut out by its number; a route address from the project's legal basis goes in verbatim. `jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …); omitted, it comes from `instrument`, the question, then the project's site, and the answer says which. `as_of`: YYYY-MM-DD, the version in force that day (a filing day); today or later reads today's text and says so; a past day is read only from RIS version documents of that day, a miss rather than today's text; which law binds that day is the project's legal basis (project-base-get with asOf). `application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees.\nReturns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, Citation and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
     "schema": {
+      "additionalProperties": false,
       "properties": {
         "application": {
           "default": "",
@@ -798,6 +799,7 @@
         },
         "conclusion": {
           "default": "",
+          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
           "title": "Conclusion",
           "type": "string"
         },
@@ -819,12 +821,12 @@
       "required": [
         "question"
       ],
-      "title": "InputArgsSchema",
+      "title": "LawLookupInput",
       "type": "object"
     }
   },
   "backend_tool:list_files": {
-    "description": "Lists the reader's files as the Files pane shows them, with folder, Dokumentart and upload date, and filters them by what `ls` and `glob` cannot see: topic, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the prompt's inventory; it says which files exist, not what they contain.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base | personal (base, the platform OIB corpus, and personal are listed only when asked). `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
+    "description": "Lists the reader's files as the Files pane shows them and filters them by metadata: Thema, Dokumentart, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the inventory.\nInputs, all optional: with none, every file of the project, the Bürobibliothek and the session, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` one shelf by key: project, office_shelf (the Bürobibliothek), session (the files uploaded to it), base (the OIB-Richtlinien) or personal (Meine Ablage); base and personal are listed only when asked. `sort=` folder (default), name or newest. `limit=` rows per page (40, at most 100); `offset=` the next page.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. Write file names exactly as returned: each becomes a link.",
     "schema": {
       "properties": {
         "added_since": {
@@ -959,6 +961,11 @@
         "sort": {
           "anyOf": [
             {
+              "enum": [
+                "folder",
+                "name",
+                "newest"
+              ],
               "type": "string"
             },
             {
@@ -1002,7 +1009,7 @@
     }
   },
   "backend_tool:look": {
-    "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue in its lightened surroundings, so what it cuts is seen whole. `document`: the file name from the inventory or a hit's `Citation:` line, a document id, or a draft's path (`/drafts/…`), `@v3` added for a version; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `contact_sheet=true` tiles up to 16 pages of a draft from `page` on into one numbered image, for one look. Before you present a file you made, look at page 1, or at every slide of a deck on a contact sheet; look closer where one seems off, fix it, and take the sheet again. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line gives its place. Where something lies on a drawing is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop in lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look at a document carries its `[N]` to cite. A look that finds nothing is reported as absence in the prose, not shown as a card. At most 6 looks per turn, at most 2 of them whole pages and 3 contact sheets; every result says how many are left. Fails open with a sentence saying why.",
+    "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue in its lightened surroundings, so what it cuts is seen whole. `document`: the file name from the inventory or a hit's `Citation:` line, a document id, or a draft's path (`/drafts/…`), `@v3` added for a version; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `contact_sheet=true` tiles up to 16 pages of a draft from `page` on into one numbered image, for one look. Look at a file you made before you present it: page 1, or every slide of a deck on a contact sheet, closer where one seems off, and again after the fix. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line gives its place. Where something lies on a drawing is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop in lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look at a document is headed by its id `[S…]`, which the answer cites. When a look finds nothing, say so in the prose: an absence is no card. At most 6 looks per turn, at most 2 of them whole pages and 3 contact sheets; every result says how many are left. Fails open with a sentence saying why.",
     "schema": {
       "properties": {
         "contact_sheet": {
@@ -11372,7 +11379,7 @@
     }
   },
   "tool:chat.files.drafts+skills:ls": {
-    "description": "Lists the drafts of this conversation. The working directory is at `/drafts/` and contains only what was written in this conversation — no project files, no office shelf (Bürobibliothek). Call it before a revision when the path of the draft is not known.",
+    "description": "Lists the drafts of this conversation. The working directory is at `/drafts/` and contains only what was written in this conversation, nothing of /project/ or /office/. Call it before a revision when the path of the draft is not known.",
     "schema": {
       "properties": {
         "path": {
@@ -11462,7 +11469,7 @@
     }
   },
   "tool:chat.files.drafts:ls": {
-    "description": "Lists the drafts of this conversation. The working directory is at `/drafts/` and contains only what was written in this conversation — no project files, no office shelf (Bürobibliothek). Call it before a revision when the path of the draft is not known.",
+    "description": "Lists the drafts of this conversation. The working directory is at `/drafts/` and contains only what was written in this conversation, nothing of /project/ or /office/. Call it before a revision when the path of the draft is not known.",
     "schema": {
       "properties": {
         "path": {
@@ -11548,7 +11555,7 @@
     }
   },
   "tool:chat.files.estate+drafts+skills:glob": {
-    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search.",
+    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, Dokumentart or Fassungen list_files.",
     "schema": {
       "properties": {
         "path": {
@@ -11573,7 +11580,7 @@
     }
   },
   "tool:chat.files.estate+drafts+skills:grep": {
-    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, the OIB corpus included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
+    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, /law/oib/ included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -11653,7 +11660,7 @@
     }
   },
   "tool:chat.files.estate+drafts+skills:ls": {
-    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below as folder cards; a folder's `README.md` is its card. At most 40 files a folder are listed; a listing is an index, never cited. Use it to see what a project or folder holds; to find a file by part of its name, glob is quicker.",
+    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below, each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` and `offset=` pages through the rest. A listing is an index, never cited.",
     "schema": {
       "properties": {
         "depth": {
@@ -11673,7 +11680,7 @@
     }
   },
   "tool:chat.files.estate+drafts+skills:read_file": {
-    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and 100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one.",
+    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` (lines, default 0 and 100) page drafts, skills and text files. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's occurrences grep's.",
     "schema": {
       "properties": {
         "clause": {
@@ -11769,7 +11776,7 @@
     }
   },
   "tool:chat.files.estate+drafts:glob": {
-    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search.",
+    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, Dokumentart or Fassungen list_files.",
     "schema": {
       "properties": {
         "path": {
@@ -11794,7 +11801,7 @@
     }
   },
   "tool:chat.files.estate+drafts:grep": {
-    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, the OIB corpus included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
+    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, /law/oib/ included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -11874,7 +11881,7 @@
     }
   },
   "tool:chat.files.estate+drafts:ls": {
-    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below as folder cards; a folder's `README.md` is its card. At most 40 files a folder are listed; a listing is an index, never cited. Use it to see what a project or folder holds; to find a file by part of its name, glob is quicker.",
+    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below, each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` and `offset=` pages through the rest. A listing is an index, never cited.",
     "schema": {
       "properties": {
         "depth": {
@@ -11894,7 +11901,7 @@
     }
   },
   "tool:chat.files.estate+drafts:read_file": {
-    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and 100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one.",
+    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` (lines, default 0 and 100) page drafts, skills and text files. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's occurrences grep's.",
     "schema": {
       "properties": {
         "clause": {
@@ -11964,7 +11971,7 @@
     }
   },
   "tool:chat.files.estate+skills:glob": {
-    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search.",
+    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, Dokumentart or Fassungen list_files.",
     "schema": {
       "properties": {
         "path": {
@@ -11989,7 +11996,7 @@
     }
   },
   "tool:chat.files.estate+skills:grep": {
-    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, the OIB corpus included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
+    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, /law/oib/ included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -12069,7 +12076,7 @@
     }
   },
   "tool:chat.files.estate+skills:ls": {
-    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below as folder cards; a folder's `README.md` is its card. At most 40 files a folder are listed; a listing is an index, never cited. Use it to see what a project or folder holds; to find a file by part of its name, glob is quicker.",
+    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below, each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` and `offset=` pages through the rest. A listing is an index, never cited.",
     "schema": {
       "properties": {
         "depth": {
@@ -12089,7 +12096,7 @@
     }
   },
   "tool:chat.files.estate+skills:read_file": {
-    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and 100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one.",
+    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` (lines, default 0 and 100) page drafts, skills and text files. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's occurrences grep's.",
     "schema": {
       "properties": {
         "clause": {
@@ -12141,7 +12148,7 @@
     }
   },
   "tool:chat.files.estate:glob": {
-    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search.",
+    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, Dokumentart or Fassungen list_files.",
     "schema": {
       "properties": {
         "path": {
@@ -12166,7 +12173,7 @@
     }
   },
   "tool:chat.files.estate:grep": {
-    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, the OIB corpus included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
+    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, /law/oib/ included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -12246,7 +12253,7 @@
     }
   },
   "tool:chat.files.estate:ls": {
-    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below as folder cards; a folder's `README.md` is its card. At most 40 files a folder are listed; a listing is an index, never cited. Use it to see what a project or folder holds; to find a file by part of its name, glob is quicker.",
+    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below, each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` and `offset=` pages through the rest. A listing is an index, never cited.",
     "schema": {
       "properties": {
         "depth": {
@@ -12266,7 +12273,7 @@
     }
   },
   "tool:chat.files.estate:read_file": {
-    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and 100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one.",
+    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` (lines, default 0 and 100) page drafts, skills and text files. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's occurrences grep's.",
     "schema": {
       "properties": {
         "clause": {
@@ -12343,67 +12350,47 @@
     }
   },
   "tool:chat:annotation_create": {
-    "description": "Sets an annotation (page position or text range) with a body; returns its number. It is stored on the revision `versionId` names (else the current one) and, when a newer revision is current, carried on to it at once; `kind` stays `defect` unless given. A check’s result is a `finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told. On a model: a point on page 1 and a `viewpoint`; no `camera` frames its `selection`.",
+    "description": "Places one annotation (Anmerkung) on a document and returns its number: a lasting mark a person acts on (defect, question, hint, or a check's result). It applies at once, seen by everyone in the document, and unless `proposed` is false stays a proposal until a person takes it over or dismisses it: say it is proposed, not entered. Read annotation_list first so nothing is marked twice. To point the asker at a place, write `:place[A]{page= x= y=}` in the answer; presence points for colleagues while you answer; many marks on one document go through call_operation `annotation-batch-create`. On a page: `page`, `shape` (default region), `x`, `y`, and `w`, `h` for a region, estimated with look, as shares of the page from the top left; a measurement on a PDF drawing is a `line`, `path` or `polygon` on the ordered `points` drawing_measure answered. In a text file give `passage`, on a building model `elements`, instead of a place. It lands on the current Fassung; `kind` defaults to defect. A check's result sets `finding` with its evidence in `basis`; the same finding on several documents takes one call each with one shared `link`. `finding` and `link` sit only on a page.",
     "schema": {
       "properties": {
         "body": {
           "additionalProperties": false,
           "properties": {
             "basis": {
-              "anyOf": [
-                {
-                  "maxLength": 300,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "description": "The evidence for the mark or its `finding`: the value and the rule it rests on.",
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
             },
             "body": {
-              "description": "The mark's text in the office's German, concrete and short. A mark stays a proposal until a person takes it over or dismisses it: never say a defect has been entered. `proposed` false only when the person asks for exactly this mark; your own findings always stay proposals. Estimate the spot with `look` first. A measurement on a PDF drawing is a `line`, `path` or `polygon` with ordered `points`. The same finding on several documents: one call per document, one shared `link`. The file is called Dokument or Fassung, never Plan.",
+              "description": "The mark's text in the office's German, short and concrete; the file is a Dokument or Fassung, never a Plan.",
               "maxLength": 2000,
               "minLength": 1,
               "type": "string"
             },
             "elements": {
-              "description": "On a building model, instead of `page` and a place: the GlobalIds of the elements the mark sits on, as `bim_model_query` or `ifc_measure` gave them this turn. No `finding` there.",
+              "description": "The GlobalIds of the building model's elements the mark sits on, as bim_model_query or ifc_measure gave them this turn.",
               "items": {
                 "type": "string"
               },
               "type": "array"
             },
             "finding": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "deviation",
-                    "undecidable",
-                    "met",
-                    "not_read"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "description": "A check's verdict here; not_read only on a region you could not read.",
+              "enum": [
+                "deviation",
+                "undecidable",
+                "met",
+                "not_read"
+              ],
+              "type": "string"
             },
             "h": {
-              "anyOf": [
-                {
-                  "maximum": 1,
-                  "minimum": 0,
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
             },
             "kind": {
-              "default": "defect",
               "enum": [
                 "hint",
                 "question",
@@ -12412,7 +12399,7 @@
               "type": "string"
             },
             "link": {
-              "description": "Sent only by the workspace’s own agent; refused from anyone else. One short label that joins the same finding on several documents of this conversation.",
+              "description": "One short label the same finding shares on several documents of this conversation.",
               "maxLength": 80,
               "minLength": 1,
               "type": "string"
@@ -12433,13 +12420,11 @@
                   "type": "string"
                 },
                 "prefix": {
-                  "default": "",
                   "description": "Up to 64 characters just before them, to tell apart words that occur twice.",
                   "maxLength": 64,
                   "type": "string"
                 },
                 "suffix": {
-                  "default": "",
                   "description": "Up to 64 characters just after them.",
                   "maxLength": 64,
                   "type": "string"
@@ -12451,36 +12436,22 @@
               "type": "object"
             },
             "points": {
-              "anyOf": [
-                {
-                  "items": {
-                    "maxItems": 2,
-                    "minItems": 2,
-                    "prefixItems": [
-                      {
-                        "maximum": 1,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      {
-                        "maximum": 1,
-                        "minimum": 0,
-                        "type": "number"
-                      }
-                    ],
-                    "type": "array"
-                  },
-                  "maxItems": 60,
-                  "minItems": 2,
-                  "type": "array"
+              "items": {
+                "items": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
                 },
-                {
-                  "type": "null"
-                }
-              ]
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "maxItems": 60,
+              "minItems": 2,
+              "type": "array"
             },
             "proposed": {
-              "description": "Sent only by the workspace’s own agent; refused from anyone else. Unset or true: a proposal, which counts once a person takes it over. false: set open in the asker’s name, only when they asked for exactly this annotation; an office may allow only proposals.",
+              "description": "Unset or true: a proposal. false: entered open in the asker's name, only when they asked for exactly this mark; your own findings stay proposals. An office may allow only proposals.",
               "type": "boolean"
             },
             "shape": {
@@ -12500,16 +12471,9 @@
               "type": "string"
             },
             "w": {
-              "anyOf": [
-                {
-                  "maximum": 1,
-                  "minimum": 0,
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
             },
             "x": {
               "maximum": 1,
@@ -12531,7 +12495,7 @@
           "default": null,
           "properties": {
             "id": {
-              "description": "The file name from the overview, or the document id. Omit it for the document open on the canvas, otherwise this chat's document.",
+              "description": "File name from the inventory, or document id; empty: the document open on the canvas, else this chat's document.",
               "type": "string"
             }
           },
@@ -12545,7 +12509,7 @@
     }
   },
   "tool:chat:annotation_list": {
-    "description": "A document's annotations: number, page, kind, status, text, basis, assignee, due date, replies. Read it before a protocol and before `annotation_create`, so nothing is marked twice, and before acting on one through `call_operation` (`params.annotationId`: id or number; `params.id`: the document, or leave it out): `annotation-reply-create` answers in its thread (`body.body` short, readable alone, no source marks; asked whether an earlier Fassung's marks are fixed, one reply per mark starting „In <Fassung> behoben:“ or „Weiterhin offen:“, status unchanged); `annotation-update` makes only the change asked for, `body.note` one sentence posted as your reply; `annotation-delete`. `document`: file name or id; empty means the document open on the canvas, then this chat's.",
+    "description": "Lists a document's annotations (Anmerkungen): number, page and place, kind, status, text, basis, assignee, due date, replies; open and proposed first, beyond 100 only a count. Read it before a protocol and before annotation_create, so nothing is marked twice, and before acting on one with call_operation (`params.annotationId`: number or id; `params.id`: the document, or leave it out). These apply at once, so make only the change asked for: `annotation-reply-create` answers in its thread (`body.body` short, readable alone, no source marks; asked whether an earlier Fassung's marks are fixed, one reply per mark starting „In <Fassung> behoben:“ or „Weiterhin offen:“, status unchanged); `annotation-update` changes status, assignee, due date, kind or text, `body.note` one sentence posted as your reply; `annotation-delete` removes your own mark. `document`: file name or id; empty: the document open on the canvas, else this chat's document.",
     "schema": {
       "properties": {
         "document": {
@@ -12557,7 +12521,7 @@
     }
   },
   "tool:chat:ask_user": {
-    "description": "Ask the person one multiple-choice question in the middle of your answer, wait for their pick, and continue this same turn with what they chose. They see the question with the options as buttons.\n\nUse it when no assumption is safe or the person must decide, and you can name 2 to 6 concrete options that lead to different work: the two IFC models in the project, the three Bundesländer the question could mean, two document versions that both match, or readings of an ambiguous question that need different lookups. A pick costs the person one click, and work built on the wrong option is wasted. If you cannot list the options, this is not the tool.\n\nOptions that would change only the wording of the answer are no reason to interrupt: answer under the likelier one and name the assumption where you use it (\"Ich gehe von Bauklasse 4 aus; für eine andere Klasse gilt …\"), because the person can correct a named assumption in one message. Nor is it for what a search or another tool can establish, or the project context already states: look that up. An open question (\"welcher Zeitraum?\") goes in your answer as prose. One ask_user per turn; a second call returns an instruction to answer with a stated assumption.\n\n`question`: the whole question in the person's language, with its framing sentence; it stands above the options. `options`: 2 to 6 short labels, one per choice, a label and not a sentence (\"Ifc2x3_SampleCastle.ifc\", not \"Das Schloss-Modell, das letzte Woche hochgeladen wurde\"). The person may also type an answer or decline; you get back what they said and continue from there.",
+    "description": "Ask the person one multiple-choice question in the middle of your answer, wait for their pick, and continue this same turn with what they chose. They see the question with the options as buttons.\n\nUse it when no assumption is safe or the person must decide, and you can name 2 to 6 concrete options that lead to different work: the two IFC models in the project, the three Bundesländer the question could mean, two document versions that both match, or readings of an ambiguous question that need different lookups. If you cannot list the options, this is not the tool.\n\nOptions that would change only the wording of the answer are no reason to interrupt: answer under the likelier one and name the assumption where you use it (\"Ich gehe von Bauklasse 4 aus; für eine andere Klasse gilt …\"), because the person can correct a named assumption in one message. Nor is it for what a search or another tool can establish, or the project context already states: look that up. An open question (\"welcher Zeitraum?\") goes in your answer as prose. One ask_user per turn; a second call returns an instruction to answer with a stated assumption. In a turn an event woke, nobody is watching and it is refused: answer with a stated assumption instead.\n\n`question`: the whole question in the person's language, with its framing sentence; it stands above the options. `options`: 2 to 6 short labels, one per choice, a label and not a sentence (\"Ifc2x3_SampleCastle.ifc\", not \"Das Schloss-Modell, das letzte Woche hochgeladen wurde\"). The person may also type an answer or decline; you get back what they said and continue from there.",
     "schema": {
       "properties": {
         "options": {
@@ -12585,15 +12549,14 @@
     }
   },
   "tool:chat:bim_model_query": {
-    "description": "Exact facts about one model as numbers and rows, for every count, sum and filter about this building; changes nothing. Rooms are IfcSpace elements contained in a storey, so \"which storey\" is answered by containment, not geometry.\nBy `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. `properties` the property names and values the model uses; read it before filtering on a property you have not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId. `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip elements without the quantity and say \"of X of Y elements\", so report both. `profile` project facts the model implies, as proposals. `compliance` the rule catalogue over published values: met, not met, or UNDECIDABLE when the value is not published; it reads no geometry, so it orients and never certifies. `compliance-diff` and `compare` take the older revision in `body.baseModelId`.\nFilters (`ifcTypes`, `storeys`, `nameContains`, `material` as the export names it, `classification`, `globalIds`, `properties`) apply to `elements`, `aggregate` and `takeoff`. An unknown key is rejected. A missing value is a fact about the export, not the building; a number the export lacks (clear height, an unpublished area) is for ifc-measure. A `Link:` path or a BCF export path in a result is data to copy verbatim.",
+    "description": "Reads what one BIM model's export declares, as exact numbers and rows: counts, property values, published quantities, schedules and the rule catalogue; what only the geometry tells (a clear height, an unpublished area, which room a window opens into) is ifc_measure's. Changes nothing. Rooms are IfcSpace elements contained in a storey, so \"which storey\" is answered by containment, not geometry.\nBy `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. `properties` the property names and values the model uses; read it before filtering on a property you have not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId. `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip elements without the quantity and say \"of X of Y elements\", so report both. `profile` project facts the model implies, as proposals. `compliance` the rule catalogue over published values: met, not met, or undecidable when the value is not published; it reads no geometry, so it orients and never certifies. `compliance-diff` and `compare` take the older revision in `body.baseModelId`. Each field says which ops read it; an unknown key is rejected.\nA missing value is a fact about the export, not the building. Quote numbers as returned. A `Link:` or BCF export path in a result goes into the answer verbatim when you give it.",
     "schema": {
       "properties": {
         "body": {
           "additionalProperties": false,
           "properties": {
             "baseModelId": {
-              "description": "The older revision, by id from bim-model-list.",
-              "format": "uuid",
+              "description": "The older revision: a part of its file name, or its id. For compliance-diff, compare.",
               "type": "string"
             },
             "buildingClass": {
@@ -12607,16 +12570,17 @@
                   "type": "null"
                 }
               ],
-              "description": "Building class 1 to 5, from the project data when known; a rule that needs it stands down with its reason otherwise."
+              "description": "Building class 1 to 5, from the project data when known; a rule that needs it stands down with its reason otherwise. For compliance, compliance-diff."
             },
             "byMaterial": {
               "default": false,
-              "description": "Split by the material names the export wrote; a wall counts once, under its first material.",
+              "description": "Split by the material names the export wrote; a wall counts once, under its first material. For takeoff.",
               "type": "boolean"
             },
             "filter": {
               "additionalProperties": false,
               "default": {},
+              "description": "For takeoff, elements, aggregate.",
               "properties": {
                 "classification": {
                   "maxLength": 200,
@@ -12724,12 +12688,13 @@
               "type": "object"
             },
             "globalId": {
-              "description": "The element’s IFC GlobalId.",
+              "description": "The element’s IFC GlobalId. For element.",
               "maxLength": 64,
               "minLength": 1,
               "type": "string"
             },
             "groupBy": {
+              "description": "For aggregate.",
               "enum": [
                 "ifcType",
                 "storey",
@@ -12741,6 +12706,7 @@
               "type": "string"
             },
             "groupProperty": {
+              "description": "For aggregate.",
               "properties": {
                 "name": {
                   "maxLength": 120,
@@ -12760,13 +12726,14 @@
               "type": "object"
             },
             "ifcType": {
-              "description": "Restrict the vocabulary to one IFC class.",
+              "description": "Restrict the vocabulary to one IFC class. For properties.",
               "maxLength": 80,
               "minLength": 1,
               "type": "string"
             },
             "limit": {
               "default": 20000,
+              "description": "For compare, elements, aggregate.",
               "maximum": 50000,
               "minimum": 100,
               "type": "integer"
@@ -12791,16 +12758,18 @@
                   "type": "null"
                 }
               ],
-              "description": "The main use, from the project data when known; any other value makes rules stand down as not applicable."
+              "description": "The main use, from the project data when known; any other value makes rules stand down as not applicable. For compliance, compliance-diff."
             },
             "maxValues": {
               "default": 10,
+              "description": "For properties.",
               "maximum": 50,
               "minimum": 1,
               "type": "integer"
             },
             "metric": {
               "default": "count",
+              "description": "For aggregate.",
               "enum": [
                 "count",
                 "sum",
@@ -12812,12 +12781,13 @@
             },
             "offset": {
               "default": 0,
+              "description": "For elements.",
               "maximum": 1000000,
               "minimum": 0,
               "type": "integer"
             },
             "op": {
-              "description": "What to answer; each op reads only the fields it names.",
+              "description": "What to answer.",
               "enum": [
                 "overview",
                 "health",
@@ -12836,11 +12806,13 @@
             },
             "quantity": {
               "default": "NetSideArea",
+              "description": "For takeoff, aggregate.",
               "maxLength": 120,
               "minLength": 1,
               "type": "string"
             },
             "quantitySet": {
+              "description": "For aggregate.",
               "maxLength": 120,
               "minLength": 1,
               "type": "string"
@@ -12855,7 +12827,7 @@
           "default": null,
           "properties": {
             "modelId": {
-              "description": "The BIM model (revision) id, from bim-model-list. The product’s own agent may give a part of the file name instead, and may leave `params` out for the one model the project holds of its own; a model on the office shelf is read only when named.",
+              "description": "The model: a part of its file name, or its id; leave `params` out when the project holds one model of its own. A model on the office shelf is read only when named.",
               "maxLength": 255,
               "type": "string"
             }
@@ -12870,22 +12842,16 @@
     }
   },
   "tool:chat:call_operation": {
-    "description": "Run one operation as the signed-in person, with that person's rights. `input` is { params, query, body } as describe-operation shows it (params: path ids; query: the query string; body: the JSON body). Input that does not fit comes back with the reason. A refusal names the reason and the next step; do not repeat the same call. A write is a proposal: the result says \"Proposed\" and nothing changed, because the person decides on a card. Say in one sentence what is proposed, and never claim it is done. These writes run directly and say what changed: annotation-batch-create, annotation-delete, annotation-reply-create, annotation-update, document-version-content-replace, document-version-discard, document-version-fork, document-version-withdraw, memory-note-create, personal-memory-forget, project-intake-reading-record, project-intake-reading-withdraw, proposal-create, task-delegate. Two more steps run through call_operation too: name describe-operation with input { name } reads an operation's schema that search did not hand over; name report-missing-operation with input { description, category } counts a gap after two phrasings found nothing, or friction with an operation, without names or document contents.",
+    "description": "Run one operation as the signed-in person, with that person's rights. `input` is { params, query, body } as describe-operation shows it (params: path ids; query: the query string; body: the JSON body). Input that does not fit comes back with the reason. A refusal names the reason and the next step; do not repeat the same call. Most writes come back \"Proposed\": nothing changed until the person accepts the card, so say in one sentence what is proposed, not that it is done. These apply at once and say what changed: annotation-batch-create, annotation-delete, annotation-reply-create, annotation-update, document-version-content-replace, document-version-discard, document-version-fork, document-version-withdraw, memory-note-create, personal-memory-forget, project-intake-reading-record, project-intake-reading-withdraw, proposal-create, task-delegate. Two more operations run by name through call_operation: describe-operation with input { name } returns an operation's input schema that search did not hand over; report-missing-operation with input { description, category } counts a gap after two phrasings found nothing, or friction with an operation, without names or document contents.",
     "schema": {
       "properties": {
         "input": {
-          "anyOf": [
-            {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+          "default": null,
+          "description": "The operation's input, as describe-operation shows it.",
+          "type": "object"
         },
         "name": {
+          "description": "An operation name from search_operations.",
           "type": "string"
         }
       },
@@ -12896,7 +12862,7 @@
     }
   },
   "tool:chat:conversation_draft_file": {
-    "description": "Files a draft (path from its card) into the project, into `folderId` or the folder named `folder`, under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` after the person confirmed. 409 `changed-in-project`: only the person decides `overChanges`.",
+    "description": "Files a draft (path from its card) into the project at once, as made by the agent, not proposed: into `folderId` or the folder named `folder`, under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` once the person confirmed. 409 `changed-in-project`: a person edited the filed copy; only they decide `overChanges`.",
     "schema": {
       "properties": {
         "body": {
@@ -12916,7 +12882,7 @@
               "type": "string"
             },
             "folder": {
-              "description": "The folder to file into, by the name or path a person used; instead of `folderId`. An unknown name is refused and lists the folders.",
+              "description": "The folder to file into, by the name or path a person used; instead of `folderId`. It must exist: an unknown name is refused and lists the folders.",
               "maxLength": 300,
               "minLength": 1,
               "type": "string"
@@ -12935,6 +12901,7 @@
             },
             "force": {
               "default": false,
+              "description": "File it beside a document of the same name, once the person confirmed.",
               "type": "boolean"
             },
             "name": {
@@ -12948,11 +12915,13 @@
               "type": "boolean"
             },
             "path": {
+              "description": "The draft’s path as its card names it (`/drafts/<name>.<ext>`): Markdown, .docx, .xlsx, .pptx, .pdf, .svg or .png.",
               "maxLength": 500,
               "minLength": 1,
               "type": "string"
             },
             "title": {
+              "description": "The document’s title; omitted, taken from the draft.",
               "maxLength": 500,
               "type": "string"
             }
@@ -12970,7 +12939,7 @@
     }
   },
   "tool:chat:cross_project_brief": {
-    "description": "Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+    "description": "Reads one other project's confirmed key facts and summary, to judge whether a precedent from cross_project_search fits; not found means out of reach. In a conversation it reaches only projects every reader may open; text it hands out (`handOut`) from a running project or a folder with its own access list keeps the conversation to the people who may open it and switches off project memory, tasks, deep research and filing. Without a conversation it reaches what the person may chat in.",
     "schema": {
       "properties": {
         "body": {
@@ -12994,13 +12963,12 @@
     }
   },
   "tool:chat:cross_project_search": {
-    "description": "Searches the office’s other projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, information requests). The project asked from is never included. One call searches at most 40 projects; a numeric `nextOffset` continues as `offset`. A hit is a precedent, not a norm, and only its passage is available. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+    "description": "Searches the office's other projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, requests for information); never the project asked from. A hit is a precedent, not a norm; only its passage is available, headed by its id `[S…]` to cite. At most 40 projects per call; a numeric `nextOffset` continues as `offset`. In a conversation it reaches only projects every reader may open; text it hands out (`handOut`) from a running project or a folder with its own access list keeps the conversation to the people who may open it and switches off project memory, tasks, deep research and filing. Without a conversation it reaches what the person may chat in.",
     "schema": {
       "properties": {
         "body": {
           "properties": {
             "disciplines": {
-              "default": [],
               "description": "Only documents of these disciplines.",
               "items": {
                 "enum": [
@@ -13017,7 +12985,6 @@
               "type": "array"
             },
             "documentTypes": {
-              "default": [],
               "description": "Only documents of these types.",
               "items": {
                 "enum": [
@@ -13053,14 +13020,12 @@
               "type": "integer"
             },
             "offset": {
-              "default": 0,
               "description": "The previous answer’s `nextOffset`, to continue.",
               "maximum": 10000,
               "minimum": 0,
               "type": "integer"
             },
             "openFoldersOnly": {
-              "default": false,
               "description": "Leave out folders with their own access list.",
               "type": "boolean"
             },
@@ -13154,7 +13119,6 @@
               "type": "object"
             },
             "projectIds": {
-              "default": [],
               "description": "The projects `scope: named` searches.",
               "items": {
                 "format": "uuid",
@@ -13199,7 +13163,7 @@
     }
   },
   "tool:chat:drawing_measure": {
-    "description": "Read and measure a page of a PDF drawing of this project (a floor plan, a section, a site plan plotted from CAD) from the file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, origin top left, as in look's `region`: look first to see where things are, then pass points.\n\noperation:\n  'sheet'       - size, format, whether it is a scan, each region's scale with its state, the unit convention. Start here once per page.\n  'figures'     - printed figures in `region` ([x, y, w, h]), filtered by `query` (a substring) or `kind`.\n  'rooms'       - the room stamps: name, printed area and further lines, as printed.\n  'text_overlaps' - every pair of printed figures lying on top of each other in `region` (or the whole page), worst first, from the text layer. Use it for legibility or colliding labels: it finds overlaps the image hides.\n  'scale_check' - whether the page's own dimension figures corroborate the scale hinted for `region`.\n  'clearance'   - the clear width between two lines: `from` and `to` ([x, y]) placed near the two faces. The engine moves each to the one line within reach; with two lines in reach it returns the crossings and no number, and you call again with `between`: [i, j].\n  'distance'    - between two points, each moved to the one line end or corner within reach.\n  'path', 'area' - along or inside `points` ([[x, y], ...]), each moved the same way.\n  'room'        - area of the room around the point `from`, from its walls, doors closed; names its stamp.\n  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n  'count'       - how often one kind of symbol occurs in `region` (none: the page), named in `what`, pointed at with `from`, or both; sure and unsure apart.\n\n`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which you pass from the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a person calibrated it), estimated (the file hints at it and the sheet's own figures agree) or uncalibrated. An estimated scale gives a length with a caveat and never a verdict; an uncalibrated one gives no number. `snap` false takes points as given. To keep a measurement, set a canvas `mark` (`line`, `path`, `polygon`) on the points answered; the server re-measures it. 'No number' and 'undecidable' are answers: report the reason and the remedy as given, and never work a length out yourself from a printed scale. State every number with its interval and provenance; never recompute, round or convert one.",
+    "description": "Read and measure a page of a PDF drawing of this project (a floor plan, a section, a site plan plotted from CAD) from the file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, origin top left, as in look's `region`: look first to see where things are, then pass points. Points are [x, y]; `start` and `end` (`from`, `to`) are the two.\n\noperation:\n  'sheet'       - size, format, whether it is a scan, each region's scale with its state, the unit convention. Start here once per page.\n  'figures'     - printed figures in `region` ([x, y, w, h]), filtered by `query` (a substring) or `kind`.\n  'rooms'       - the room stamps: name, printed area and further lines, as printed.\n  'text_overlaps' - every pair of printed figures lying on top of each other in `region` (or the whole page), worst first, from the text layer. Use it for legibility or colliding labels: it finds overlaps the image hides.\n  'scale_check' - whether the page's own dimension figures corroborate the scale hinted for `region`.\n  'clearance'   - the clear width between two lines: `start` and `end` placed near the two faces. The engine moves each to the one line within reach; with two lines in reach it returns the crossings and no number, and you call again with `between`: [i, j].\n  'distance'    - between two points, each moved to the one line end or corner within reach.\n  'path', 'area' - along or inside `points` ([[x, y], ...]), each moved the same way.\n  'room'        - area of the room around the point `start`, from its walls, doors closed; names its stamp.\n  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n  'count'       - how often one kind of symbol occurs in `region` (none: the page), named in `what`, pointed at with `start`, or both; sure and unsure apart.\n\n`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which you pass from the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a person calibrated it), estimated (the file hints at it and the sheet's own figures agree) or uncalibrated. An estimated scale gives a length with a caveat and never a verdict; an uncalibrated one gives no number. `snap` false takes points as given. To keep a measurement, place it with annotation_create, shape `line`, `path` or `polygon`, on the points answered; the server measures it again. 'No number' and 'undecidable' are answers: report the reason and the remedy as given, and do not work a length out yourself from a printed scale. Quote every number as returned, with its interval and provenance.",
     "schema": {
       "properties": {
         "between": {
@@ -13395,7 +13359,7 @@
     }
   },
   "tool:chat:dxf_measure": {
-    "description": "Measure a DXF drawing of this project, above all a Katasterauszug (BEV Katastralmappe): the site as geometry, not as a picture. Use it for questions about parcels and what stands on them: a parcel's area and shape, which parcels border it and along how much boundary, the buildings on it with their footprint and coverage, how far each building stands from each boundary, what remains buildable after setbacks you give, and what a coverage or density limit allows. For any other DXF it finds labels and says what each layer holds.\n\noperation:\n  'overview'  — what the drawing is (Katastralmappe or not, KG, coordinate system, unit), how many parcels and buildings, its layers. Start here once per file.\n  'parcels'   — every parcel as a row (KG, cadastre, area, built-up area and coverage, neighbours); `parcels` names some.\n  'parcel'    — one parcel (`parcel`): area, perimeter, enclosing rectangle, boundary length per neighbour and to the edge of the extract, the buildings on it.\n  'setbacks'  — for each building on the parcel, its shortest distance to each neighbour's boundary.\n  'buildable' — the parcel minus a band along each boundary: `setback_m` for every side, `setbacks` ({neighbour parcel: metres}) per side; `coverage_limit` (0.4 or 40 for 40 %) and `density_limit` (a floor-area ratio such as 1.2) as allowances. The values are the ones YOU pass, from the Bebauungsplan or the building code (look them up first); the drawing holds none.\n  'distance'  — the shortest distance between two things in `between`: parcel numbers or 'building N'.\n  'texts'     — labels containing `query`, with their layer, position and parcel.\n  'layers'    — what each layer holds: entity kinds, line length, closed outlines and their area.\n\n`document` is the file name as the inventory lists it; empty means the document open on the canvas or the conversation's subject. Name parcels as the drawing does ('123/4', '.57'). Every answer says how far it can be trusted: Grundsteuerkataster boundaries are graphic and not legally binding, so quote that caveat with the number. 'Undecidable' is an answer about the file: report what is missing and the remedy. Never recompute, round or convert a returned number.",
+    "description": "Measure a DXF drawing of this project, above all a Katasterauszug (BEV Katastralmappe): the site as geometry, not as a picture. Use it for questions about parcels and what stands on them: a parcel's area and shape, which parcels border it and along how much boundary, the buildings on it with their footprint and coverage, how far each building stands from each boundary, what remains buildable after setbacks you give, and what a coverage or density limit allows. For any other DXF it finds labels and says what each layer holds.\n\noperation:\n  'overview'  — what the drawing is (Katastralmappe or not, KG, coordinate system, unit), how many parcels and buildings, its layers. Start here once per file.\n  'parcels'   — every parcel as a row (KG, cadastre, area, built-up area and coverage, neighbours); `parcels` names some.\n  'parcel'    — one parcel (`parcel`): area, perimeter, enclosing rectangle, boundary length per neighbour and to the edge of the extract, the buildings on it.\n  'setbacks'  — for each building on the parcel, its shortest distance to each neighbour's boundary.\n  'buildable' — the parcel minus a band along each boundary: `setback_m` for every side, `setbacks` ({neighbour parcel: metres}) per side; `coverage_limit` (0.4 or 40 for 40 %) and `density_limit` (a floor-area ratio such as 1.2) as allowances. You pass these values, from the Bebauungsplan or the building code (look them up first); the drawing holds none.\n  'distance'  — the shortest distance between two things in `between`: parcel numbers or 'building N'.\n  'texts'     — labels containing `query`, with their layer, position and parcel.\n  'layers'    — what each layer holds: entity kinds, line length, closed outlines and their area.\n\n`document` is the file name as the inventory lists it; empty means the document open on the canvas or the conversation's subject. Name parcels as the drawing does ('123/4', '.57'). Every answer says how far it can be trusted: Grundsteuerkataster boundaries are graphic and not legally binding, so quote that caveat with the number. 'Undecidable' is an answer about the file: report what is missing and the remedy. Quote every number as returned.",
     "schema": {
       "properties": {
         "between": {
@@ -13512,7 +13476,7 @@
     }
   },
   "tool:chat:execute": {
-    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and how data gets in and files get out. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path and version); a name may end in `@v3` or `@<version id>` for that version, else the current one is read. `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. The look your files take is read-only at /workspace/design/: read its README.md. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the name and arguments of a direct call, as your tool list declares them; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. Write one program instead of calling tools one by one when the answer needs more than two calls, dependent or independent: several look-ups, the same question for several states or editions, a comparison, fan-out over many items. One look-up is a direct call. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their ids, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite. A write is only proposed, so a step needing an earlier write's effect is a direct call next turn. At most 50 calls per run. A run calls only the tools named here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools a run can call: annotation_create, annotation_list, bim_model_query, call_operation, conversation_draft_file, cross_project_brief, cross_project_search, drawing_measure, dxf_measure, ifc_measure, knowledge_search, law_lookup, list_files, look, presence, present_draft, propose_file_change, search_operations, show_view, surface_documents, web_search.",
+    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and how data gets in and files get out. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path and version); a name may end in `@v3` or `@<version id>` for that version, else the current one is read. `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. The office's design (fonts, colours, templates) is read-only at /workspace/design/: read its README.md. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the name and arguments of a direct call, as your tool list declares them; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. A run is for chains where one result feeds the next call, for fan-out over many items (the same question for several Länder or editions), and for filtering or computing over large results; independent look-ups are parallel direct calls. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their ids, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite. A write acts as its tool says: a proposal changes nothing until the person accepts it, so a step that needs its effect waits for the next turn. At most 50 calls per run. A run calls only the tools named here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools a run can call: annotation_create, annotation_list, bim_model_query, call_operation, conversation_draft_file, cross_project_brief, cross_project_search, drawing_measure, dxf_measure, ifc_measure, knowledge_search, law_lookup, list_files, look, presence, present_draft, propose_file_change, search_operations, show_view, surface_documents, web_search.",
     "schema": {
       "properties": {
         "code": {
@@ -13554,7 +13518,7 @@
     }
   },
   "tool:chat:ifc_measure": {
-    "description": "Reads the project's IFC model from its geometry: dimensions, distances, areas the export did not publish, and spatial relations (which room a window opens into, which elements bound a room). Counts, property values and published quantities come faster from bim_model_query; this tool is for a number the file does not state, or a second route to one it does.\n\nCall operation='briefing' first on each model: its storeys and elevations, the exporter's property vocabulary (DIALEKT), and BLIND, the questions this file cannot answer. Storey and property names are copied verbatim from it; an invented name matches nothing and reads like an empty building.\n\noperation:\n  'briefing' — the file describing itself.\n  'find_elements' — GlobalIds by ifc_type, name_contains, storey or kind; the input of the others.\n  'element' — one element and the relations it actually has.\n  'relations' — one topological question (`relation`) about one element.\n  'measure' — one measure of one element or of a known set.\n  'survey' — one measure over a whole selection, each element named, with the spread; for plural questions ('wie hoch ist der Keller' means every room in it). The spread is the finding.\n  'element_profile' — every measure that applies to one element's IFC type; for an element that stood out, such as a survey's outlier.\n  'distance' — between axes, centroids or boxes of two elements: an Achsabstand, not a clear dimension.\n  'clearance' — the smallest surface-to-surface gap between two elements (lichte Weite); the clear width of one opening is 'measure' with clearWidth.\n  'storey_heights' — slab top to slab top per storey; the clear room height is measure clearHeight.\n  'overhang' — how far one element projects past another's facade plane.\n  'light_incidence' — the OIB 3 light prism over an opening's lower edge and the elements that reach into it, and how deep. A cut prism enlarges the required Lichteintrittsfläche; it does not ban the window. The host wall counts, since a deep reveal shades its own window; exclude it to look past it, and say so.\n  'fire' — OIB 2 geometry such as the escape level height; the Gebäudeklasse is a legal classification it does not make.\n  'envelope' — OIB 6 geometry of the whole building; a declared U-value is repeated, none is derived. Seconds.\n  'sun_position' — the sun's azimuth and altitude at `when`, from IfcSite's latitude and longitude; it says nothing about shading by neighbours.\n  'room_inventory' — rooms grouped by a use guessed from their names, always inferred: whether a room is an Aufenthaltsraum is a legal classification, not a geometric one.\n  'view' — a storey's floor plan cut at 1.2 m, as an image you see (about 6 s).\n  'draw' — the same floor plan as an SVG file for the person (about 5 s); you do not see it.\n  'shopping_list' — the model's blind spots as a buildingSMART IDS 1.0 file the architect checks their export with; offer it when several answers came back undecidable or the person asks what to fix in the export.\n\nEvery value carries its provenance, and the result's summary line words it: 'declared' („laut Modell …“), 'computed' („gemessen: … (±Toleranz)“, the tolerance is part of the value) or 'inferred' („vermutlich …“ with the reasons, for a person to confirm). Quote that line; a computed number is never the model's statement. 'decidable: false' is not an error: this export cannot answer, so report a gap in the export and pass on 'missing.remedy' verbatim, which is what the architect changes in their CAD. A computed value that contradicts a declared one is a Widerspruch: give both and which the tool preferred. When the model cannot be resolved the tool says so: report that sentence, not an answer from general knowledge of buildings.\n\nNumbers are quoted as returned: no rounding, unit change or extrapolation. A dimension the tool can measure is measured, not derived from two others. A declared quantity, such as a storey's area, is read as declared and never summed from its rooms; any sum, share or comparison over returned values runs in execute on the returned data, never in the reply. A plan from 'view' or 'draw' is for seeing, never for reading a measurement off.\n\nCost: 'briefing', 'find_elements' and 'element' are instant. The first geometric call on a model takes about 2 s, the first opensTo, bounds, enclosedBy or adjacentSpaces relation about 7 s; then milliseconds.",
+    "description": "Reads the project's IFC model from its geometry, for what only the geometry tells: clear dimensions, distances, unpublished areas, spatial relations (which room a window opens into, which elements bound a room); what the export declares (counts, property values, published quantities, schedules, the rule catalogue) comes faster from bim_model_query. Use it for a number the file does not state, or as a second route to one it does.\n\nCall operation='briefing' first on each model: its storeys and elevations, the exporter's property vocabulary (DIALEKT), and BLIND, the questions this file cannot answer. Storey and property names are copied verbatim from it; an invented name matches nothing and reads like an empty building.\n\noperation:\n  'briefing' — the file describing itself.\n  'find_elements' — GlobalIds by ifc_type, name_contains, storey or kind; the input of the others.\n  'element' — one element and the relations it actually has.\n  'relations' — one topological question (`relation`) about one element.\n  'measure' — one measure of one element or of a known set.\n  'survey' — one measure over a whole selection, each element named, with the spread; for plural questions ('wie hoch ist der Keller' means every room in it). The spread is the finding.\n  'element_profile' — every measure that applies to one element's IFC type; for an element that stood out, such as a survey's outlier.\n  'distance' — between axes, centroids or boxes of two elements: an Achsabstand, not a clear dimension.\n  'clearance' — the smallest surface-to-surface gap between two elements (lichte Weite); the clear width of one opening is 'measure' with clearWidth.\n  'storey_heights' — slab top to slab top per storey; the clear room height is measure clearHeight.\n  'overhang' — how far one element projects past another's facade plane.\n  'light_incidence' — the OIB 3 light prism over an opening's lower edge and the elements that reach into it, and how deep. A cut prism enlarges the required Lichteintrittsfläche; it does not ban the window. The host wall counts, since a deep reveal shades its own window; exclude it to look past it, and say so.\n  'fire' — OIB 2 geometry such as the escape level height; the Gebäudeklasse is a legal classification it does not make.\n  'envelope' — OIB 6 geometry of the whole building; a declared U-value is repeated, none is derived. Seconds.\n  'sun_position' — the sun's azimuth and altitude at `when`, from IfcSite's latitude and longitude; it says nothing about shading by neighbours.\n  'room_inventory' — rooms grouped by a use guessed from their names, always inferred: whether a room is an Aufenthaltsraum is a legal classification, not a geometric one.\n  'view' — a storey's floor plan cut at 1.2 m, as an image you see (about 6 s).\n  'draw' — the same floor plan as an SVG file for the person (about 5 s); you do not see it.\n  'shopping_list' — the model's blind spots as a buildingSMART IDS 1.0 file the architect checks their export with; offer it when several answers came back undecidable or the person asks what to fix in the export.\n\nEvery value carries its provenance, and the result's summary line words it: 'declared' („laut Modell …“), 'computed' („gemessen: … (±Toleranz)“, the tolerance is part of the value) or 'inferred' („vermutlich …“ with the reasons, for a person to confirm). Quote that line; a computed number is never the model's statement. 'decidable: false' is not an error: this export cannot answer, so report a gap in the export and pass on 'missing.remedy' verbatim, which is what the architect changes in their CAD. A computed value that contradicts a declared one is a Widerspruch: give both and which the tool preferred. When the model cannot be resolved the tool says so: report that sentence, not an answer from general knowledge of buildings.\n\nQuote numbers as returned: no rounding, unit change or extrapolation. A dimension the tool can measure is measured, not derived from two others. A declared quantity, such as a storey's area, is read as declared and never summed from its rooms. A plan from 'view' or 'draw' is for seeing, never for reading a measurement off. 'briefing', 'find_elements' and 'element' are instant; the first geometric call or relation on a model takes seconds, later ones milliseconds.",
     "schema": {
       "properties": {
         "angle_deg": {
@@ -13688,11 +13652,11 @@
         },
         "name_contains": {
           "default": "",
-          "description": "'find_elements' and 'survey' — a substring of the element's name. Take it from the briefing or from an earlier result; an invented fragment matches nothing.",
+          "description": "'find_elements' and 'survey' — a substring of the element's name, from the briefing or an earlier result.",
           "type": "string"
         },
         "operation": {
-          "description": "which question to ask. The only required argument — every other field is scoped by this one. On a model you have not looked at yet, 'briefing'.",
+          "description": "Which question to ask; every other field is scoped by it. 'briefing' first on a new model.",
           "enum": [
             "briefing",
             "find_elements",
@@ -13807,7 +13771,7 @@
     }
   },
   "tool:chat:knowledge_search": {
-    "description": "Searches the office's documents and the OIB corpus and returns quotable passages, each with a Citation key: the evidence an answer cites. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, Land, year), not the person's message. `path=` limits it to a mount, folder or document (`/law/oib/`, `/project/Gutachten/`); without it every mount is searched. `doc_class=` (a Dokumentart key, `oib_guideline`), `title_contains=`, `document_type=` (a kind the agent recognised, `fire_safety_concept`) and `refers_to=` (a norm, law or plan number the document cites) narrow further. Ranked passages are a sample, not every mention: for exact wording, every occurrence, or to show a term stands nowhere, use `grep`. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\nReturns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one document opens it, and what is left to open is a Punkt by number. Returns up to 16 excerpts by default (platform-configurable up to 50; the result header counts them), spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
+    "description": "Searches the office's documents and the OIB-Richtlinien by meaning and returns quotable passages as evidence. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, Land, year), not the person's message. `path=` limits it to a mount, folder or document (`/law/oib/`, `/project/Gutachten/`); without it every mount is searched. `doc_class=` (a Dokumentart key, `oib_guideline`), `title_contains=`, `document_type=` (a document kind recognised at upload, `fire_safety_concept`) and `refers_to=` (a norm, law or plan number the document cites) narrow further. Ranked passages are a sample: for exact wording, every occurrence or a term's absence, use `grep`. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\nReturns: passages, each headed by its id `[S…]`, which the answer cites, with Source, Citation (file name and page; the name alone is `document` in look or show_in_viewer), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung, as far as a read opens it; a Punkt in it opens by number with read_file `clause`. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -13893,7 +13857,7 @@
     }
   },
   "tool:chat:law_lookup": {
-    "description": "Answers a legal question from RIS with the actual provisions, quotable and citable: the statutes of the state and of each Bundesland, building codes among them, and court decisions. The office's uploads and the technical guidelines in the knowledge base are in knowledge_search, not here.\n\nOne call covers the whole path: it reads the address out of the question (§/Artikel, the named law, the Bundesland), takes the verified catalog pointer or searches RIS live, downloads at most two documents and cuts the provisions that answer the question out of them. No document number is passed.\n\nArgs:\n    question (str): The legal question, in German, as the user means it, not a search string.\n    conclusion (str): Optional. One line on what you are looking for; no effect on the call.\n    jurisdiction (str): The Bundesland (\"Wien\", \"Niederösterreich\", …). When omitted it is taken from the instrument, the question, then the project's site, and the answer states which.\n    instrument (str): An address: \"Bauordnung für Wien\", \"§ 63 Bauordnung für Wien\", a RIS document number or a www.ris.bka.gv.at URL. Naming a § makes the lookup deterministic: the provision is cut out by its number. Up to six in one call (\"§§ 75 und 81 Bauordnung für Wien\"); past six it names those it did not read. A line of the building-law record that names a route address gives the instrument of its route, verbatim.\n    application (str): Only for the non-statute collections: \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees. Empty for statute law.\n    as_of (str): Optional YYYY-MM-DD: the version in force on that day (e.g. the filing day of a submission). A past day is read only from RIS version documents of that day, a miss rather than today's text; today or a later day reads today's text, and says so.\n\nReturns:\n    str: Numbered passages, each with Source, Dokumentart, Punkt, a Citation key, and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
+    "description": "Answers a legal question from RIS with the provisions themselves: the national statutes, each Bundesland's statutes (building codes among them) and court decisions. Office uploads and the technical guidelines are knowledge_search's.\nOne call reads the address out of the question (§/Artikel, the named law, the Bundesland), finds the law in the verified catalogue or searches RIS live, reads at most two documents and cuts out the provisions that answer; no document number is needed.\n`question`: in German, as the person means it, not a search string. `instrument`: a law's name (\"Bauordnung für Wien\"), with a § (\"§ 63 Bauordnung für Wien\"; up to six, \"§§ 75 und 81 Bauordnung für Wien\", and past six it names those it did not read), a RIS document number or a www.ris.bka.gv.at URL; a § named is cut out by its number; a route address from the project's legal basis goes in verbatim. `jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …); omitted, it comes from `instrument`, the question, then the project's site, and the answer says which. `as_of`: YYYY-MM-DD, the version in force that day (a filing day); today or later reads today's text and says so; a past day is read only from RIS version documents of that day, a miss rather than today's text; which law binds that day is the project's legal basis (project-base-get with asOf). `application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees.\nReturns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, Citation and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
     "schema": {
       "properties": {
         "application": {
@@ -13906,6 +13870,7 @@
         },
         "conclusion": {
           "default": "",
+          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
           "type": "string"
         },
         "instrument": {
@@ -13927,7 +13892,7 @@
     }
   },
   "tool:chat:list_files": {
-    "description": "Lists the reader's files as the Files pane shows them, with folder, Dokumentart and upload date, and filters them by what `ls` and `glob` cannot see: topic, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the prompt's inventory; it says which files exist, not what they contain.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base | personal (base, the platform OIB corpus, and personal are listed only when asked). `offset=` the next page, as the result says.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
+    "description": "Lists the reader's files as the Files pane shows them and filters them by metadata `ls` and `glob` cannot filter on: Thema, Dokumentart, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the inventory.\nInputs, all optional: with none, every file under /project/, /office/ and /chat/, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` one shelf by key: project (/project/), office_shelf (/office/), session (/chat/), base (/law/oib/) or personal (Meine Ablage); base and personal are listed only when asked. `sort=` folder (default), name or newest. `limit=` rows per page (40, at most 100); `offset=` the next page.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. Write file names exactly as returned: each becomes a link.",
     "schema": {
       "properties": {
         "added_since": {
@@ -14038,6 +14003,11 @@
         "sort": {
           "anyOf": [
             {
+              "enum": [
+                "folder",
+                "name",
+                "newest"
+              ],
               "type": "string"
             },
             {
@@ -14062,7 +14032,7 @@
     }
   },
   "tool:chat:look": {
-    "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue in its lightened surroundings, so what it cuts is seen whole. `document`: the file name from the inventory or a hit's `Citation:` line, a document id, or a draft's path (`/drafts/…`), `@v3` added for a version; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `contact_sheet=true` tiles up to 16 pages of a draft from `page` on into one numbered image, for one look. Before you present a file you made, look at page 1, or at every slide of a deck on a contact sheet; look closer where one seems off, fix it, and take the sheet again. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line gives its place. Where something lies on a drawing is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop in lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look at a document carries its `[N]` to cite. A look that finds nothing is reported as absence in the prose, not shown as a card. At most 6 looks per turn, at most 2 of them whole pages and 3 contact sheets; every result says how many are left. Fails open with a sentence saying why.",
+    "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue in its lightened surroundings, so what it cuts is seen whole. `document`: the file name from the inventory or a hit's `Citation:` line, a document id, or a draft's path (`/drafts/…`), `@v3` added for a version; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `contact_sheet=true` tiles up to 16 pages of a draft from `page` on into one numbered image, for one look. Look at a file you made before you present it: page 1, or every slide of a deck on a contact sheet, closer where one seems off, and again after the fix. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line gives its place. Where something lies on a drawing is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop in lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look at a document is headed by its id `[S…]`, which the answer cites. When a look finds nothing, say so in the prose: an absence is no card. At most 6 looks per turn, at most 2 of them whole pages and 3 contact sheets; every result says how many are left. Fails open with a sentence saying why.",
     "schema": {
       "properties": {
         "contact_sheet": {
@@ -14100,7 +14070,7 @@
     }
   },
   "tool:chat:presence": {
-    "description": "Who has this document open now: page, viewport, selected annotation, frame being drawn. Use it when „hier“ or „das“ is not settled by the focus region. With `page`, `x`, `y`: your pointer there for everyone, optional `label` (at most 80 characters); add `w`, `h` and a `label` to show a frame, after `look`. Both vanish when your answer ends; a place the asker keeps goes in the answer as `:place`. Coordinates are shares of the page as shown, 0 to 1, origin top left. `document`: file name or id; empty means the document open on the canvas, then this chat's.",
+    "description": "Who has this document open now: page, viewport, selected annotation, frame being drawn; use it when „hier“ or „das“ is not settled by the focus region. `page`, `x`, `y` move your pointer there (optional `label`, at most 80 characters); `w`, `h` and a `label` add a frame, placed after `look`. Both show to colleagues in the document until your answer ends; for the asker write `:place[A]{page= x= y=}` in the answer, and a lasting mark is annotation_create. Coordinates: shares of the page as shown, 0 to 1, from the top left. `document`: file name or id; empty: the document open on the canvas, else this chat's document.",
     "schema": {
       "properties": {
         "document": {
@@ -14171,7 +14141,7 @@
     }
   },
   "tool:chat:present_draft": {
-    "description": "Shows one file of the working directory to the person, as a card they open and download. Nothing written under `/drafts/` is shown until you call this. `path`: `/drafts/<name>.<ext>`; `title` optional. Present what is for the person: a document or file they asked for or will use. Never present a working file: data you saved for yourself, an intermediate step, a part you merge later. Once presented, later changes to that file update its card. A filed draft is shown already.",
+    "description": "Shows one file you made in the working directory to the person, as a card they open and download; nothing written under `/drafts/` is shown until you call this. A chart or drawing inside the answer is show_view's, a file of theirs surface_documents'. `path`: `/drafts/<name>.<ext>`; `title` optional. Present what is for the person, a document or file they asked for or will use, and not a working file: data you saved for yourself, an intermediate step, a part you merge later. Once presented, later changes to that file update its card. A filed draft is shown already.",
     "schema": {
       "properties": {
         "path": {
@@ -14196,7 +14166,7 @@
     }
   },
   "tool:chat:propose_file_change": {
-    "description": "Proposes a change to the project's files and changes nothing itself. A card is created that the user accepts or dismisses; only then is it carried out, in their own session. Propose only when the user asks for it („leg die Einreichunterlagen in einen Ordner“, „benenn das um“, „gib das Anna“) or a name is demonstrably wrong.\n`operation` and what it needs:\n- `move`: `document` into the existing folder `target_folder` (path like 'Einreichung/Akten', empty = top level).\n- `rename`: `document` gets the display name `new_name` (the stored file name stays).\n- `create_folder`: new folder `new_name` (one segment, no slashes) under `target_folder` (empty = top level). `move` can put files into it afterwards; the user accepts the cards in that order.\n- `assign`: `document` to the person `member`, as the user named them (name or email) — not checked here, but resolved against the project members on acceptance. Propose only when the user named the person themselves, and take the name over unchanged; never infer a person from context.\n`reason` (for every operation, keep it short): one sentence, at most 200 characters, that the person reads on the card — why exactly this change („gehört zum Bescheid vom 12. März“). Only what you can substantiate from the file name, content or conversation; nothing invented. The reason is stored with the proposal and appears among the decisions in later turns.\n`document` is the file name exactly as the overview or a listing shows it, or for two files of one name its folder path or document id. One call proposes one change; several files are several calls.",
+    "description": "Proposes one change to the project's files as a card the person accepts or dismisses; nothing changes until they accept, and then it runs in their session. Propose only what the person asked for („leg die Einreichunterlagen in einen Ordner“, „benenn das um“, „gib das Anna“) or a name that is demonstrably wrong. One call is one change; several files are several calls.\n`operation`:\n- `move`: `document` into `target_folder` (a path like „Einreichung/Akten“, empty = top level): a folder that holds a file in the inventory, or one proposed with `create_folder` in this turn; an empty folder is not visible here.\n- `rename`: `document` gets the display name `new_name`; the stored file name stays.\n- `create_folder`: the folder `new_name` (one segment, no slashes) under `target_folder` (empty = top level). Files can be moved into it in the same turn; accepting such a move makes the folder too.\n- `assign`: `document` to `member`, taken over exactly as the person named them (name or email) and resolved against the project members on acceptance; only someone the person named, not one you inferred.\n`reason`: one sentence of at most 200 characters, shown on the card and kept with the decision for later turns: why exactly this change („gehört zum Bescheid vom 12. März“), resting only on the file name, its content or the conversation.\n`document`: the file name as the inventory or a listing shows it; for two files of one name, its folder path (Ordner/Name, /Name at the top level) or document id.",
     "schema": {
       "properties": {
         "document": {
@@ -14212,6 +14182,12 @@
           "type": "string"
         },
         "operation": {
+          "enum": [
+            "move",
+            "rename",
+            "create_folder",
+            "assign"
+          ],
           "type": "string"
         },
         "reason": {
@@ -14230,18 +14206,38 @@
     }
   },
   "tool:chat:search_operations": {
-    "description": "Find what can be done in the ARCHOS workspace (projects, members, documents and their versions, review, the inbox, tasks, building-law knowledge, BIM models) by plain words, ranked over each operation's name, summary and description. Start here. Answers operation names with one line each and whether each reads, writes or destroys; when one clearly matches, its description and input schema come with it as `match`. Then call_operation.",
+    "description": "Finds workspace operations by plain words: projects and members, folders, document versions and review, the inbox and mail, tasks, conversations, skills, BIM checks and model lists, the office's base knowledge, the organization. Answers names, one line each, marked reads, writes or destroys; a clear match brings its description and input schema as `match`. Run one with call_operation. Reading, searching and measuring documents, laws and models is your own tools' work; an operation that duplicates one is refused with that tool's name.",
     "schema": {
       "properties": {
         "domain": {
-          "default": "",
+          "default": null,
+          "description": "Only operations of this area.",
+          "enum": [
+            "projects",
+            "documents",
+            "folders",
+            "mail",
+            "review",
+            "conversations",
+            "collaboration",
+            "tasks",
+            "skills",
+            "knowledge",
+            "bim",
+            "organization"
+          ],
           "type": "string"
         },
         "limit": {
-          "default": 10,
+          "default": null,
+          "description": "At most this many (default 10).",
+          "maximum": 50,
+          "minimum": 1,
           "type": "integer"
         },
         "query": {
+          "description": "The goal in a few plain words, e.g. \"add project member\". Empty lists everything, or a whole domain.",
+          "maxLength": 200,
           "type": "string"
         }
       },
@@ -14252,10 +14248,17 @@
     }
   },
   "tool:chat:show_in_viewer": {
-    "description": "Takes the person to the place your answer points at, in their own document viewer beside the chat. `action`: `open_document` (optionally at `page`), `highlight_passage` (`page` and `passage`, the exact words on that page, at most a sentence or two), `highlight_region` (`page` and `region=[x, y, w, h]`, shares of the page as shown, as `look` takes them), `compare_revisions` (`against`: an older Fassung of the same document), `focus_ifc_element` (an `.ifc` model and `element`, the element's IFC GlobalId). `document`: the file name from the inventory or a hit's `Citation:` line, or a document id; empty means the document open on the canvas, then this chat's document. One call per answer, for the one place the person will want to see; a second call is refused, and it is never for browsing. It is a proposal: the person's page shows it once your answer has arrived, decides whether it moves, and offers a way back. Do not write that their screen moved. Only a document of the office or the project opens; a chat attachment, and a document they may not see, are refused.",
+    "description": "Offers to move the person's document viewer beside the chat to the one place your answer points at, once per answer: a second call is refused, and it is never for browsing. For a file the person only wants to open, surface_documents' card is lighter; to mark a spot in your answer, write `:place[A]{page=2 x=0.43 y=0.24}` there. `action`: `open_document` (optionally at `page`), `highlight_passage` (`page` and `passage`, the exact words on that page, at most a sentence or two), `highlight_region` (`page` and `region=[x, y, w, h]`, shares of the page as shown, as `look` takes them), `compare_revisions` (`against`: an older Fassung of the same document), `focus_ifc_element` (an `.ifc` model and `element`, the element's IFC GlobalId). `document`: the file name from the inventory or a hit's `Citation:` line, or a document id; empty: the document open on the canvas, else this chat's document. It is a proposal: once your answer has arrived, their page offers it with a way back and they decide, so describe the place, not their screen. Only a document of the office or the project opens; a chat attachment, and a document they may not see, are refused.",
     "schema": {
       "properties": {
         "action": {
+          "enum": [
+            "open_document",
+            "highlight_passage",
+            "highlight_region",
+            "compare_revisions",
+            "focus_ifc_element"
+          ],
           "type": "string"
         },
         "against": {
@@ -14307,7 +14310,7 @@
     }
   },
   "tool:chat:show_view": {
-    "description": "Shows a small page you write as a live view in the answer. Before your first view in a conversation, call it with only `guide` (`all`, or chart, drawing, control, 3d): it returns when a view is right, how to place it, the theme, the layout classes and the libraries. `html`: one self-contained page, everything inline, nothing from another host; images data: or blob:; libraries only as the guide names them; at most 256 KB. Colours only as the theme's variables (var(--chart-1)), never a literal colour; the content sets the height, never vh. Never use a view to hand over a file. `path` (`/drafts/<name>.html`) defaults from `title`; the same path again updates the view.",
+    "description": "Shows a page you write (chart, drawing, control or 3D scene) as a live view in the answer, where it carries what words cannot: the shape of data, a structure, a sequence, a layout in space, a quantity to vary. A definition, a single value or a table already shown gets none; a file you made is present_draft's. Before a conversation's first view, call it with only `guide` (`all` or one form): it returns the forms, placement, theme, classes and libraries. `html`: one self-contained page, all inline, nothing from another host; images data: or blob:; libraries as the guide names them; at most 256 KB. `path` (`/drafts/<name>.html`) defaults from `title`; the same path again updates the view.",
     "schema": {
       "properties": {
         "guide": {
@@ -14352,7 +14355,7 @@
     }
   },
   "tool:chat:surface_documents": {
-    "description": "Shows the person one of their project or Bürobibliothek files in the UI, as a preview card. It returns no quotable passages: it is not a citation tool.\nCall it when the person asked to see or browse their own files, with no legal question to answer ('zeig mir den Brandschutzplan', 'öffne Schnitt.pdf', 'welche Unterlagen habe ich zu Fluchtwegen').\n- `filename=` the exact indexed name (inventory or the person) when they named a file. Opens that one file.\n- `mode=one` (default) + `query=` when they asked to see the best matching file and you do not have the name. Opens one file. Not a follow-up to a citation.\n- `mode=many` + `query=` when they are choosing among two or three files of the same kind that are about equally relevant. Not a catalogue and not the inventory.\n- `shelf=office_shelf` / `shelf=project` when they asked to see files on one shelf (Bürobibliothek or this project); one shelf per call.\nAsking for files of a kind ('hab ich sonst noch Grundrisse', 'welche Fotos vom Bestand') is a browse: `mode=many` on that shelf, so they can open them.\nNot for saying what is on a shelf ('welche Dateien hast du im Bürobibliothek'): answer that from the knowledge-base inventory, or from a listing where the inventory is incomplete or the question filters by folder, name or date; file names written in the answer already open on click. To read, quote, or cite a passage, use `knowledge_search`. The UI already peeks the cited file; do not also call this tool after citing. Not for OIB, RIS or web questions: it shows only the person's own files.\nA file name you pass comes from the inventory, a listing or the person, because a name nothing listed opens nothing. After a successful call the card shows the file, so talk about it in prose rather than listing file names.",
+    "description": "Shows the person one or a few of their own files under /project/ or /office/ as a preview card in the chat, when they asked to see, open or browse files rather than for an answer („zeig mir den Brandschutzplan“, „öffne Schnitt.pdf“, „hab ich sonst noch Grundrisse“). It shows and never reads: it returns no passages and is no source, so to read, quote or cite use knowledge_search or read_file. To move the viewer beside the chat to one place, use show_in_viewer. A file you cite is already linked, so do not show it again after citing. Not for OIB, RIS or web questions, and not to say what a shelf holds: answer that from the inventory, or from list_files when the inventory is incomplete or the question filters by folder, name or date.\n`filename`: the exact name from the inventory, a listing or the person; a name nothing listed opens nothing. Or `query` with `mode`: `one` (default) opens the best matching file when you lack its name; `many` offers two or three about equally relevant files of one kind, a browse and not a catalogue. `shelf`: `project` or `office_shelf`, one per call. `title`: the card's heading. Once the card shows the file, talk about it in prose rather than listing file names.",
     "schema": {
       "properties": {
         "filename": {
@@ -14369,6 +14372,10 @@
         "mode": {
           "anyOf": [
             {
+              "enum": [
+                "one",
+                "many"
+              ],
               "type": "string"
             },
             {
@@ -14384,6 +14391,10 @@
         "shelf": {
           "anyOf": [
             {
+              "enum": [
+                "project",
+                "office_shelf"
+              ],
               "type": "string"
             },
             {
@@ -14408,10 +14419,11 @@
     }
   },
   "tool:chat:web_search": {
-    "description": "Searches the public web (Tavily) and returns each result as a document with its URL, title and excerpt. A result from some sites may be withheld, and the answer then says why. Use it for what the project's documents and the legal corpus do not hold: a product or manufacturer's data, an authority's current page, recent events. The law and its editions come from the legal sources the other tools search, because a web page can lead to a binding passage and cannot stand in for one. A query that repeats licensed text is refused.\n\nArgs:\n    question (str): The question in plain words. Past 400 characters it is cut.\n\nReturns:\n    str: The results, each with its URL, title and excerpt.",
+    "description": "Searches the public web and returns each result as a document with its URL, title and excerpt, headed by its id `[S…]`, which the answer cites. A result from some sites may be withheld, and the answer then says why. Use it for what the project's documents and the legal sources do not hold: a product or manufacturer's data, an authority's current page, recent events. The law and its editions come from law_lookup and knowledge_search, because a web page can lead to a binding passage and cannot stand in for one. A query that repeats licensed text is refused.",
     "schema": {
       "properties": {
         "question": {
+          "description": "The question in plain words; past 400 characters it is cut.",
           "type": "string"
         }
       },
@@ -14488,7 +14500,7 @@
     }
   },
   "tool:intake:knowledge_search": {
-    "description": "Searches the office's documents and the OIB corpus and returns quotable passages, each with a Citation key: the evidence an answer cites. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, office, personal or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one document opens it, and what is left to open is a Punkt by number.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 excerpts by default (platform-configurable up to 50; the result header counts them), spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
+    "description": "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as evidence.\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: numbered passages with Source, Citation (file name and page; cite it as given), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung, as far as a read opens it; a Punkt in it opens by number with read_passage `clause`.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -14640,7 +14652,7 @@
     }
   },
   "tool:intake:list_files": {
-    "description": "Lists the reader's files as the Files pane shows them, with folder, Dokumentart and upload date, and filters them by what `ls` and `glob` cannot see: topic, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the prompt's inventory; it says which files exist, not what they contain.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base | personal (base, the platform OIB corpus, and personal are listed only when asked). `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
+    "description": "Lists the reader's files as the Files pane shows them and filters them by metadata: Thema, Dokumentart, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the inventory.\nInputs, all optional: with none, every file of the project, the Bürobibliothek and the session, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` one shelf by key: project, office_shelf (the Bürobibliothek), session (the files uploaded to it), base (the OIB-Richtlinien) or personal (Meine Ablage); base and personal are listed only when asked. `sort=` folder (default), name or newest. `limit=` rows per page (40, at most 100); `offset=` the next page.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. Write file names exactly as returned: each becomes a link.",
     "schema": {
       "properties": {
         "added_since": {
@@ -14765,6 +14777,11 @@
         "sort": {
           "anyOf": [
             {
+              "enum": [
+                "folder",
+                "name",
+                "newest"
+              ],
               "type": "string"
             },
             {
@@ -15015,10 +15032,11 @@
     }
   },
   "tool:unbound:advanced_web_search_tool": {
-    "description": "Searches the public web (Tavily) and returns each result as a document with its URL, title and excerpt. A result from some sites may be withheld, and the answer then says why. Use it for what the project's documents and the legal corpus do not hold: a product or manufacturer's data, an authority's current page, recent events. The law and its editions come from the legal sources the other tools search, because a web page can lead to a binding passage and cannot stand in for one. A query that repeats licensed text is refused.\n\nArgs:\n    question (str): The question in plain words. Past 400 characters it is cut.\n\nReturns:\n    str: The results, each with its URL, title and excerpt.",
+    "description": "Searches the public web and returns each result as a document with its URL, title and excerpt, headed by its id `[S…]`, which the answer cites. A result from some sites may be withheld, and the answer then says why. Use it for what the project's documents and the legal sources do not hold: a product or manufacturer's data, an authority's current page, recent events. The law and its editions come from law_lookup and knowledge_search, because a web page can lead to a binding passage and cannot stand in for one. A query that repeats licensed text is refused.",
     "schema": {
       "properties": {
         "question": {
+          "description": "The question in plain words; past 400 characters it is cut.",
           "type": "string"
         }
       },

@@ -2,6 +2,7 @@ import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/messa
 import { lookStepPlace, type LookStepGroup, type LookStepPlace } from './look-steps'
 import type { RetrievalRound } from './retrieval-rounds'
 import type { WorkFold } from './work-sentence'
+import { operationWording } from './workspace-operations'
 
 export const MAX_ROWS = 5
 export const KEPT_ROWS = 3
@@ -297,4 +298,10 @@ export function workKind(round: WorkRound): WorkKind {
     first === 'measure'
     ? first
     : 'read'
+}
+
+export function operationStep(round: WorkRound): string | null {
+  const steps = new Set(allRows(round).map((row) => operationWording(row.action)?.step ?? null))
+  const [step] = steps
+  return steps.size === 1 && step ? step : null
 }

@@ -11,6 +11,9 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.estate_paths import ESTATE_MOUNTS
+from agent.common.estate_paths import MOUNT_ROOTS
+from agent.common.estate_paths import MOUNT_SHELVES
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
@@ -191,6 +194,19 @@ logger = logging.getLogger(__name__)
 _EQUIVALENT.update({"ae": _EQUIVALENT["ä"], "oe": _EQUIVALENT["ö"], "ue": _EQUIVALENT["ü"], "ss": _EQUIVALENT["ß"]})
 
 
+def shelf_and_folder(folder: str | None) -> tuple[str | None, str | None]:
+    given = (folder or "").strip()
+    segments = [part for part in given.split("/") if part]
+    if not given.startswith("/") or not segments:
+        return None, "/".join(segments) or None
+    mount = next((mount for mount in ESTATE_MOUNTS if MOUNT_ROOTS[mount].strip("/").split("/")[0] == segments[0]), None)
+    if mount is None:
+        return None, "/".join(segments)
+    if mount == "law":
+        return MOUNT_SHELVES[mount], None
+    return MOUNT_SHELVES[mount], "/".join(segments[1:]) or None
+
+
 async def _turn_rows(search_config: Any) -> list[FileRow]:
     from agent.knowledge.restricted_collections import is_restricted_collection
 
@@ -244,7 +260,7 @@ async def list_files(config: ListFilesConfig, _builder: Builder):
         doc_class: str | None = None,
         added_since: str | None = None,
         shelf: str | None = None,
-        sort: str | None = None,
+        sort: Literal["folder", "name", "newest"] | None = None,
         offset: int | str | None = None,
         limit: int | str | None = None,
         topic: str | None = None,
@@ -307,6 +323,10 @@ async def _list_body(
     shelf, refusal = _check_shelf(shelf)
     if refusal:
         return refusal
+    mount_shelf, folder = shelf_and_folder(folder)
+    if mount_shelf and shelf and shelf != mount_shelf:
+        return f"`folder` lies on the {mount_shelf} shelf and `shelf` names {shelf}: give one of them."
+    shelf = shelf or mount_shelf
     if (revisions_of or "").strip():
         return await _revisions_answer(search_config, outcome, shelf, revisions_of, compare_to, folder)
     sort = (sort or "folder").strip().lower()
@@ -331,7 +351,7 @@ async def _list_body(
         rows,
         default_shelves=turn.own_shelves,
         shelf=shelf,
-        folder=(folder or "").strip().strip("/") or None,
+        folder=folder,
         name_contains=(name_contains or "").strip() or None,
         doc_class=doc_class,
         added_since=added_since,

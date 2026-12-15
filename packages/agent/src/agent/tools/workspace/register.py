@@ -4,8 +4,12 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import Awaitable
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+from pydantic import BaseModel
 
 from agent import project_context
 from agent.common.action_outcome import ActionOutcome
@@ -34,6 +38,7 @@ from .client import WorkspaceError
 from .client import call_tool_result
 from .presenters import PresenterRefusal
 from .presenters import presenter_for
+from .tool_model import model_of
 
 logger = logging.getLogger(__name__)
 
@@ -78,12 +83,25 @@ def _local_names(text: str) -> str:
     return text
 
 
-def _descriptions() -> dict[str, str]:
+def _local_schema(schema: Any) -> Any:
+    if isinstance(schema, dict):
+        return {
+            key: _local_names(value) if key == "description" and isinstance(value, str) else _local_schema(value)
+            for key, value in schema.items()
+        }
+    if isinstance(schema, list):
+        return [_local_schema(value) for value in schema]
+    return schema
+
+
+def _meta_tools() -> dict[str, dict[str, Any]]:
     tools = json.loads(META_TOOLS_PATH.read_text(encoding="utf-8"))["tools"]
-    return {step: _local_names(tools[SERVER_TOOLS[step]]["description"]) for step in MODEL_TOOLS}
+    return {step: tools[SERVER_TOOLS[step]] for step in MODEL_TOOLS}
 
 
-DESCRIPTIONS = _descriptions()
+DESCRIPTIONS = {step: _local_names(tool["description"]) for step, tool in _meta_tools().items()}
+
+SCHEMAS = {step: _local_schema(tool["inputSchema"]) for step, tool in _meta_tools().items()}
 
 
 declare(
@@ -275,9 +293,19 @@ async def call_operation(name: str, input: dict[str, Any] | None = None) -> str:
     return await run_call(name, {**given, IDEMPOTENCY_KEY: key} if key else given)
 
 
+def model_function(step: str, name: str, run: Callable[..., Awaitable[str]]) -> Callable[[BaseModel], Awaitable[str]]:
+    model = model_of(name, SCHEMAS[step])
+
+    async def call(value: BaseModel) -> str:
+        return await run(**value.model_dump(mode="json", exclude_none=True))
+
+    call.__annotations__ = {"value": model, "return": str}
+    return call
+
+
 @register_function_group(config_type=WorkspaceConfig)
 async def workspace_tools(config: WorkspaceConfig, _builder: Builder):
     group = FunctionGroup(config=config)
     for step, name, fn in (("search", SEARCH_TOOL, run_search), ("call", CALL_TOOL, call_operation)):
-        group.add_function(name, fn, description=DESCRIPTIONS[step])
+        group.add_function(name, model_function(step, name, fn), description=DESCRIPTIONS[step])
     yield group

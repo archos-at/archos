@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import logging
+from typing import get_args
 
 from agent import project_context
+from agent.cards.file_operation_card import FileOperationKind
 from agent.common.tool_declaration import Needs
 from agent.common.tool_declaration import NotASource
 from agent.common.tool_declaration import Restricted
@@ -14,7 +16,10 @@ from agent.tools.files.cards import propose_file_operation
 from agent.tools.files.resolve import Refusal
 from agent.tools.files.resolve import ResolvedDocument
 from agent.tools.files.resolve import documents_in
+from agent.tools.files.resolve import is_proposed
 from agent.tools.files.resolve import known_folders
+from agent.tools.files.resolve import note_proposed_folder
+from agent.tools.files.resolve import proposed_folders
 from agent.tools.files.resolve import resolve_document
 from agent.tools.files.resolve import resolve_folder
 from nat.plugin_api import Builder
@@ -94,7 +99,7 @@ async def _move(document: str, target_folder: str, reason: str = "") -> str:
     resolved = _document(document)
     if isinstance(resolved, str):
         return resolved
-    folder = resolve_folder(target_folder)
+    folder = resolve_folder(target_folder, proposed=resolved.source == "project")
     if isinstance(folder, Refusal):
         return folder.message
     if folder == resolved.folder_path:
@@ -113,9 +118,11 @@ async def _move(document: str, target_folder: str, reason: str = "") -> str:
     title = (
         f"Verschieben nach „{folder}“" if folder else "Auf die oberste Ebene verschieben"
     )  # card title: shown to the person
-    if not await propose_file_operation(operation="move", title=title, item=item):
+    new_folder = folder if is_proposed(folder) else None
+    if not await propose_file_operation(operation="move", title=title, item=item, new_folder=new_folder):
         return _NOT_PROPOSED
-    return f"Proposed: `{resolved.file_name}` → {folder or 'top level'}. {_PROPOSED}"
+    made = " Accepting it also makes the proposed folder, if that card was not accepted first." if new_folder else ""
+    return f"Proposed: `{resolved.file_name}` → {folder or 'top level'}.{made} {_PROPOSED}"
 
 
 MAX_DISPLAY_NAME_CHARS = 255
@@ -162,17 +169,20 @@ async def _create_folder(name: str, parent: str, reason: str = "") -> str:
     if len(folder_name) > _FOLDER_NAME_MAX:
         return f"Error: Folder names are limited to {_FOLDER_NAME_MAX} characters. Shorten it."
 
-    parent_path = resolve_folder(parent)
+    parent_path = resolve_folder(parent, proposed=False)
     if isinstance(parent_path, Refusal):
         return parent_path.message
     full = f"{parent_path}/{folder_name}" if parent_path else folder_name
     if full.casefold() in {folder.casefold() for folder in known_folders()}:
         return f"The folder „{full}“ already exists. No proposal needed; you can move files into it directly."
+    if full.casefold() in {folder.casefold() for folder in proposed_folders()}:
+        return f"The folder „{full}“ is already proposed in this turn. No second proposal; move files into it."
 
     item = {"folder_name": folder_name, "parent_folder": parent_path, "current": full, **_reason_field(reason)}
     if not await propose_file_operation(operation="create_folder", title="Neuen Ordner anlegen", item=item):
         return _NOT_PROPOSED
-    return f"Proposed: new folder „{full}“. {_PROPOSED}"
+    note_proposed_folder(full)
+    return f"Proposed: new folder „{full}“; files can be moved into it in this turn. {_PROPOSED}"
 
 
 async def _assign(document: str, member: str, reason: str = "") -> str:
@@ -190,30 +200,27 @@ async def _assign(document: str, member: str, reason: str = "") -> str:
 
 
 _DESCRIPTION = (
-    "Proposes a change to the project's files and changes nothing itself. A card is created that the "
-    "user accepts or dismisses; only then is it carried out, in their own session. "
-    "Propose only when the user asks for it („leg die Einreichunterlagen in einen Ordner“, "
-    "„benenn das um“, „gib das Anna“) or a name is demonstrably wrong.\n"
-    "`operation` and what it needs:\n"
-    "- `move`: `document` into the existing folder `target_folder` (path like 'Einreichung/Akten', "
-    "empty = top level).\n"
-    "- `rename`: `document` gets the display name `new_name` (the stored file name stays).\n"
-    "- `create_folder`: new folder `new_name` (one segment, no slashes) under "
-    "`target_folder` (empty = top level). `move` can put files into it afterwards; the user accepts the "
-    "cards in that order.\n"
-    "- `assign`: `document` to the person `member`, as the user named them (name or "
-    "email) — not checked here, but resolved against the project members on acceptance. Propose only "
-    "when the user named the person themselves, and take the name over unchanged; "
-    "never infer a person from context.\n"
-    "`reason` (for every operation, keep it short): one sentence, at most 200 characters, that the person reads on the "
-    "card — why exactly this change („gehört zum Bescheid vom 12. März“). Only what you can substantiate from "
-    "the file name, content or conversation; nothing invented. The reason is stored with the proposal and "
-    "appears among the decisions in later turns.\n"
-    "`document` is the file name exactly as the overview or a listing shows it, or for two files of one name its "
-    "folder path or document id. One call proposes one change; several files are several calls."
+    "Proposes one change to the project's files as a card the person accepts or dismisses; nothing changes until "
+    "they accept, and then it runs in their session. Propose only what the person asked for („leg die "
+    "Einreichunterlagen in einen Ordner“, „benenn das um“, „gib das Anna“) or a name that is demonstrably wrong. "
+    "One call is one change; several files are several calls.\n"
+    "`operation`:\n"
+    "- `move`: `document` into `target_folder` (a path like „Einreichung/Akten“, empty = top level): a folder that "
+    "holds a file in the inventory, or one proposed with `create_folder` in this turn; an empty folder is not "
+    "visible here.\n"
+    "- `rename`: `document` gets the display name `new_name`; the stored file name stays.\n"
+    "- `create_folder`: the folder `new_name` (one segment, no slashes) under `target_folder` (empty = top level). "
+    "Files can be moved into it in the same turn; accepting such a move makes the folder too.\n"
+    "- `assign`: `document` to `member`, taken over exactly as the person named them (name or email) and resolved "
+    "against the project members on acceptance; only someone the person named, not one you inferred.\n"
+    "`reason`: one sentence of at most 200 characters, shown on the card and kept with the decision for later "
+    "turns: why exactly this change („gehört zum Bescheid vom 12. März“), resting only on the file name, its "
+    "content or the conversation.\n"
+    "`document`: the file name as the inventory or a listing shows it; for two files of one name, its folder path "
+    "(Ordner/Name, /Name at the top level) or document id."
 )
 
-_OPERATIONS = ("move", "rename", "create_folder", "assign")
+_OPERATIONS: tuple[str, ...] = get_args(FileOperationKind)
 
 
 declare(
@@ -243,7 +250,7 @@ class ProposeFileChangeConfig(FunctionBaseConfig, name="propose_file_change"): .
 @register_function(config_type=ProposeFileChangeConfig)
 async def propose_file_change(tool_config: ProposeFileChangeConfig, builder: Builder):
     async def _propose(
-        operation: str,
+        operation: FileOperationKind,
         document: str = "",
         target_folder: str = "",
         new_name: str = "",

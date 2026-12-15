@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 from typing import Literal
 
+from agent.cards.registry import get_card_registry
 from agent.common.document_names import documents_named
 from agent.common.document_names import name_key
 from agent.common.document_names import nfc
@@ -16,6 +17,8 @@ DocumentSource = Literal["project", "office"]
 _SHELF_SOURCES: dict[Shelf, DocumentSource] = {Shelf.PROJECT: "project", Shelf.OFFICE_SHELF: "office"}
 
 _MAX_NAMED_CANDIDATES = 8
+
+PROPOSED_FOLDERS = "proposed_folders"
 
 
 def _attr(row: Any, name: str) -> Any:
@@ -83,7 +86,7 @@ def _named(candidates: list[ResolvedDocument]) -> str:
 def resolve_document(name: str) -> ResolvedDocument | Refusal:
     wanted = name_key(name)
     if not wanted:
-        return Refusal("Error: No file name was given. Name the file exactly as it appears in the overview.")
+        return Refusal("Error: No file name was given. Name the file exactly as it appears in the inventory.")
 
     rows = _rows()
     if not rows:
@@ -103,8 +106,8 @@ def resolve_document(name: str) -> ResolvedDocument | Refusal:
         )
 
     return Refusal(
-        f"Not found: „{nfc(name)}“ is not in this conversation's file overview. Give the "
-        "exact file name from the overview or ask the user for it — do not guess."
+        f"Not found: „{nfc(name)}“ is not in this conversation's inventory. Give the "
+        "exact file name from the inventory or ask the user for it — do not guess."
     )
 
 
@@ -124,15 +127,36 @@ def known_folders() -> list[str]:
     return sorted(paths, key=str.casefold)
 
 
+def proposed_folders() -> list[str]:
+    registry = get_card_registry()
+    return [str(path) for path in registry.held(PROPOSED_FOLDERS)] if registry is not None else []
+
+
+def note_proposed_folder(path: str) -> None:
+    registry = get_card_registry()
+    if registry is not None:
+        registry.hold(PROPOSED_FOLDERS, path)
+
+
+def is_proposed(folder: str) -> bool:
+    key = name_key(folder)
+    return key not in {name_key(path) for path in known_folders()} and key in {
+        name_key(path) for path in proposed_folders()
+    }
+
+
 _ROOT_WORDS = frozenset({"", "/", ".", "root", "stamm", "projektstamm", "hauptordner", "oberste ebene"})
 
 
-def resolve_folder(path: str) -> str | Refusal:
+def resolve_folder(path: str, *, proposed: bool = True) -> str | Refusal:
     wanted = name_key(path)
     if wanted in _ROOT_WORDS:
         return ""
 
     folders = known_folders()
+    known = {name_key(folder) for folder in folders}
+    pending = [folder for folder in proposed_folders() if name_key(folder) not in known] if proposed else []
+    folders = sorted({*folders, *pending}, key=str.casefold)
     if not folders:
         return Refusal(
             f"Not found: This project has no folders yet, so no „{nfc(path)}“ either. Propose a folder with "
@@ -151,6 +175,7 @@ def resolve_folder(path: str) -> str | Refusal:
 
     listed = ", ".join(f"`{folder}`" for folder in folders[:_MAX_NAMED_CANDIDATES])
     return Refusal(
-        f"Not found: There is no folder „{nfc(path)}“. Existing folders: {listed}. Name one of them "
-        'or first propose the new folder with `propose_file_change(operation="create_folder")`.'
+        f"Not found: There is no folder „{nfc(path)}“ among the folders that hold a file in the inventory or "
+        f"were proposed in this turn: {listed}. Name one of them or first propose the new folder with "
+        '`propose_file_change(operation="create_folder")`.'
     )

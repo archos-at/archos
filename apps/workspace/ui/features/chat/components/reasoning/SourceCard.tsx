@@ -20,6 +20,7 @@ import { SourcePreviewChip } from '../SourcePreview'
 import { CitationMarkers } from '../CitationMarker'
 import { documentEdition, documentShortName } from '../../lib/document-names'
 import { documentLocation, documentLocationDetail, locusLabel } from '../../lib/derivation-basis'
+import { operationWording } from '../../lib/workspace-operations'
 
 const SIGNAL_ICON: Record<SourceSignal, LucideIcon> = {
   law: Scale,
@@ -210,11 +211,31 @@ export const SourceCard: FC<{
   )
 }
 
-export const BareSourceCard: FC<{ name: string; loci?: RoundLocus[]; workspace?: boolean }> = ({
-  name,
-  loci,
-  workspace,
-}) => {
+const WorkspaceRead: FC<{ operation: string; title?: string }> = ({ operation, title }) => {
+  const t = useTranslations(chatCopy)
+  const wording = operationWording({ verb: 'workspace', target: operation })
+  return (
+    <>
+      <p className="text-foreground line-clamp-2 text-sm leading-snug">
+        {wording
+          ? t(`thinking.work.operation.${wording.phrase}.done`)
+          : t('thinking.node.workspaceRead')}
+      </p>
+      {title ? (
+        <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">{title}</p>
+      ) : (
+        !wording && <p className="text-muted-foreground mt-0.5 truncate font-mono text-xs">{operation}</p>
+      )}
+    </>
+  )
+}
+
+export const BareSourceCard: FC<{
+  name: string
+  title?: string
+  loci?: RoundLocus[]
+  workspace?: boolean
+}> = ({ name, title, loci, workspace }) => {
   const t = useTranslations(chatCopy)
   const allRepeat = !!loci && loci.length > 0 && loci.every((locus) => locus.repeat)
   return (
@@ -226,12 +247,7 @@ export const BareSourceCard: FC<{ name: string; loci?: RoundLocus[]; workspace?:
         )}
       >
         {workspace ? (
-          <>
-            <p className="text-foreground line-clamp-2 text-sm leading-snug">
-              {t('thinking.node.workspaceRead')}
-            </p>
-            <p className="text-muted-foreground mt-0.5 truncate font-mono text-xs">{name}</p>
-          </>
+          <WorkspaceRead operation={name} {...(title ? { title } : {})} />
         ) : (
           <p className="text-foreground line-clamp-2 text-sm leading-snug">{name}</p>
         )}

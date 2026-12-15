@@ -57,6 +57,7 @@ class Presenter:
     present: Present
     schema: Schema | None = None
     evidence: Source | None = None
+    description: str | None = None
 
 
 async def _as_asked(arguments: dict[str, Any]) -> dict[str, Any]:
@@ -193,12 +194,16 @@ PRESENTERS: dict[str, Presenter] = {
         prepare=filing_door.prepare, present=filing_door.present, schema=filing_door.without_params
     ),
     model_query.BIM_MODEL_QUERY: Presenter(
-        prepare=model_query.prepare, present=model_query.present, schema=model_query.model_schema
+        prepare=model_query.prepare,
+        present=model_query.present,
+        schema=model_query.model_schema,
+        description=model_query.DESCRIPTION,
     ),
     canvas_writes.CREATE: Presenter(
         prepare=canvas_writes.prepare_create,
         present=canvas_written.present_create,
         schema=canvas_writes.create_schema,
+        description=canvas_writes.CREATE_DESCRIPTION,
     ),
     canvas_writes.CREATE_MANY: Presenter(
         prepare=canvas_writes.prepare_create_many, present=canvas_written.present_create_many
@@ -211,6 +216,7 @@ PRESENTERS: dict[str, Presenter] = {
         present=cross_project.present_lookup,
         schema=cross_project.without_order,
         evidence=cross_project.LOOKUP_EVIDENCE,
+        description=cross_project.SEARCH_DESCRIPTION,
     ),
     cross_project.CROSS_PROJECT_PROJECTS: Presenter(
         prepare=cross_project.prepare_lookup,
@@ -221,6 +227,7 @@ PRESENTERS: dict[str, Presenter] = {
         prepare=cross_project.prepare_lookup,
         present=cross_project.present_lookup,
         evidence=cross_project.LOOKUP_EVIDENCE,
+        description=cross_project.BRIEF_DESCRIPTION,
     ),
 }
 

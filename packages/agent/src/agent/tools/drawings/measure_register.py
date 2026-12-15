@@ -84,7 +84,7 @@ TOOL_DESCRIPTION = (
     "Read and measure a page of a PDF drawing of this project (a floor plan, a section, a site plan plotted from "
     "CAD) from the file itself: its printed figures as text, its linework as geometry. Places are shares of the "
     "page as shown, 0 to 1, origin top left, as in look's `region`: look first to see where things are, then "
-    "pass points.\n"
+    "pass points. Points are [x, y]; `start` and `end` (`from`, `to`) are the two.\n"
     "\n"
     "operation:\n"
     "  'sheet'       - size, format, whether it is a scan, each region's scale with its state, the unit convention. "
@@ -95,26 +95,25 @@ TOOL_DESCRIPTION = (
     "worst first, from the text layer. Use it for legibility or colliding labels: it finds overlaps the image "
     "hides.\n"
     "  'scale_check' - whether the page's own dimension figures corroborate the scale hinted for `region`.\n"
-    "  'clearance'   - the clear width between two lines: `from` and `to` ([x, y]) placed near the two faces. The "
+    "  'clearance'   - the clear width between two lines: `start` and `end` placed near the two faces. The "
     "engine moves each to the one line within reach; with two lines in reach it returns the crossings and no "
     "number, and you call again with `between`: [i, j].\n"
     "  'distance'    - between two points, each moved to the one line end or corner within reach.\n"
     "  'path', 'area' - along or inside `points` ([[x, y], ...]), each moved the same way.\n"
-    "  'room'        - area of the room around the point `from`, from its walls, doors closed; names its stamp.\n"
+    "  'room'        - area of the room around the point `start`, from its walls, doors closed; names its stamp.\n"
     "  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the "
     "printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n"
     "  'count'       - how often one kind of symbol occurs in `region` (none: the page), named in `what`, "
-    "pointed at with `from`, or both; sure and unsure apart.\n"
+    "pointed at with `start`, or both; sure and unsure apart.\n"
     "\n"
     "`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which you pass from "
     "the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a "
     "person calibrated it), estimated (the file hints at it and the sheet's own figures agree) or uncalibrated. "
     "An estimated scale gives a length with a caveat and never a verdict; an uncalibrated one gives no number. "
-    "`snap` false takes points as given. To keep a measurement, set a canvas `mark` (`line`, `path`, `polygon`) "
-    "on the points answered; the server re-measures it. "
-    "'No number' and 'undecidable' are answers: report the reason and the remedy as given, and never work a "
-    "length out yourself from a printed scale. State every number with its interval and provenance; never "
-    "recompute, round or convert one."
+    "`snap` false takes points as given. To keep a measurement, place it with annotation_create, shape `line`, "
+    "`path` or `polygon`, on the points answered; the server measures it again. "
+    "'No number' and 'undecidable' are answers: report the reason and the remedy as given, and do not work a "
+    "length out yourself from a printed scale. Quote every number as returned, with its interval and provenance."
 )
 
 
@@ -171,7 +170,9 @@ class DrawingMeasureInput(BaseModel):
 
 def _need_two(arguments: DrawingMeasureInput, page: int) -> NoNumber | None:
     if arguments.start is None or arguments.end is None:
-        return NoNumber(f"'{arguments.operation}' needs two points", "pass `from` and `to` as [x, y]", page)
+        return NoNumber(
+            f"'{arguments.operation}' needs two points", "pass `start` and `end` (`from`, `to`) as [x, y]", page
+        )
     return None
 
 
@@ -191,7 +192,7 @@ def measure(
         )
     if arguments.operation == "room":
         if arguments.start is None:
-            return NoNumber("'room' needs a point", "pass `from` as [x, y] inside the room", loaded.page)
+            return NoNumber("'room' needs a point", "pass `start` (`from`) as [x, y] inside the room", loaded.page)
         return sheet_room.room(sheet, arguments.start, request)
     if arguments.operation in ("path", "area"):
         operation = sheet_measure.path if arguments.operation == "path" else sheet_measure.area

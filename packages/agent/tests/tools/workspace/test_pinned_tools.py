@@ -217,6 +217,15 @@ def test_a_constant_and_the_order_of_an_enum_reach_the_model_as_the_operation_wr
     assert untitled(schema.model_json_schema()["properties"]["body"]) == part
 
 
+def test_a_presenter_description_is_what_the_model_reads_in_place_of_the_bffs() -> None:
+    overridden = [operation for operation in pinned.PINNED if presenters.presenter_for(operation.name).description]
+
+    assert {operation.name for operation in overridden} >= {"annotation-create", "cross-project-search"}
+    for operation in pinned.PINNED:
+        own = presenters.presenter_for(operation.name).description
+        assert pinned.model_description(operation) == (own or operation.description)
+
+
 def untitled(part: dict) -> dict:
     return {key: value for key, value in part.items() if key != "title"}
 
@@ -315,10 +324,28 @@ async def test_a_rate_limited_operation_reads_as_rate_limited(monkeypatch, opera
     assert await _invoke("project_get", {"params": {"id": "p1"}}) == workspace.RATE_LIMITED
 
 
-def test_each_pinned_operation_is_a_declared_member_with_the_workspace_call_status(operations) -> None:
+def test_an_operation_without_its_own_phrasing_reads_as_a_workspace_call(operations) -> None:
     members = {member.name: member for member in map(pinned._member, operations.values())}
 
     assert members["project_member_add"].writes_project_state is True
     assert members["project_get"].writes_project_state is False
     assert {member.status for member in members.values()} == {"status.action.workspaceCall"}
     assert {member.step for member in members.values()} == {"workspace"}
+
+
+def test_a_pinned_operation_with_its_own_phrasing_reads_as_what_it_does() -> None:
+    members = {member.name: member for member in map(pinned._member, pinned.PINNED)}
+
+    assert set(pinned._STEPS) <= {operation.name for operation in pinned.PINNED}
+    assert (members["bim_model_query"].status, members["bim_model_query"].step) == (
+        "status.action.modelQuery",
+        "model",
+    )
+    assert (members["annotation_create"].status, members["annotation_create"].step) == (
+        "status.action.annotationsSet",
+        "annotations",
+    )
+    assert (members["conversation_draft_file"].status, members["conversation_draft_file"].step) == (
+        "status.action.draftFiled",
+        "filing",
+    )

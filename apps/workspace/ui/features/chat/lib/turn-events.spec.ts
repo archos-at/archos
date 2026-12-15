@@ -64,7 +64,7 @@ describe('liveLine', () => {
       technical('budget', { truncated: true }),
       tool(),
     ]
-    expect(liveLine(steps, tDe)).toBe('Antwort wird formuliert …')
+    expect(liveLine(steps, tDe)).toBe('Formuliert die Antwort …')
   })
 
   test('an unknown key renders NOTHING — never the key', () => {

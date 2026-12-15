@@ -61,8 +61,8 @@ _RETURNS = """
 
 Returns:
     str: Numbered passages, each with Source, Dokumentart, Punkt, a Citation key to copy verbatim, and the \
-paragraph text. A miss says what was searched, which Bundesland was assumed and where that came from, what \
-matched but was not read, and one concrete retry."""
+paragraph text. A miss says what was searched, which Bundesland was \
+assumed and where that came from, what matched but was not read, and one concrete retry."""
 
 RIS_LOOKUP_DESCRIPTION = _ARGS + AS_OF_ARG + _RETURNS
 

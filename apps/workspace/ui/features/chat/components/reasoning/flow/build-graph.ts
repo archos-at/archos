@@ -5,14 +5,17 @@ import { quoteQuery } from '../../../lib/work-sentence'
 import {
   callIdsByDocument,
   isLinked,
+  operationStep,
   prefetchRounds,
   withActionRounds,
   workKind,
   workRounds,
+  type WorkRound,
 } from '../../../lib/work-list'
 import { basisLines, cardForTarget, cardName, openPoints } from '../../../lib/derivation-basis'
 import { isCited, normalizeFileName, type CitedDocument } from '../../../lib/citations'
 import { documentShortName } from '../../../lib/document-names'
+import { workspaceReadName } from '../../../lib/workspace-operations'
 import { FOLDER_TAB_H, type CardLink } from '../SourceCard'
 import {
   answerDegradations,
@@ -77,6 +80,11 @@ const mergeFans = (first: readonly FanCard[], second: readonly FanCard[]): FanCa
   return out
 }
 
+const roundWorkLabel = (calls: WorkRound, t: Translator): string => {
+  const step = operationStep(calls)
+  return step ? t(`thinking.stepName.${step}`) : t(`thinking.work.kind.${workKind(calls)}`)
+}
+
 export function buildGraph(
   props: ReasoningFlowProps,
   t: Translator,
@@ -122,7 +130,9 @@ export function buildGraph(
         key: fanKey,
         count: folded.length,
         names: folded.map((fan) =>
-          documentShortName(fan.card?.fileName ?? fan.name, fan.card?.title ?? fan.title)
+          fan.workspace
+            ? workspaceReadName(t, fan.name, fan.title)
+            : documentShortName(fan.card?.fileName ?? fan.name, fan.card?.title ?? fan.title)
         ),
         folded,
         live,
@@ -296,7 +306,7 @@ export function buildGraph(
       const roundData: RoundData = {
         label: t('thinking.node.stepTab', { n: i + 1 }),
         sub: calls
-          ? t(`thinking.work.kind.${workKind(calls)}`)
+          ? roundWorkLabel(calls, t)
           : roundKind(text.length > 0, documentCount, round.tools, t, accounted),
         text,
         actions: actionLabels(round.tools),

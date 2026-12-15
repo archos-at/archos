@@ -222,17 +222,15 @@ const ENTRIES = [
     domain: 'knowledge',
     summary: 'Look up a law at its official source and read the provision',
     description:
-      'Answer a legal question from the official legal database of the site’s country, with the actual provisions, quotable ' +
-      'and citable. Call it when the question turns on what a law says: the building codes and other statutes, the acts ' +
-      'behind them, and court decisions; a technical guideline a law makes binding belongs here for its binding force. For ' +
-      'the content of technical guidelines or the office’s documents, call knowledge-search. One call reads the address out ' +
-      'of the question, finds the law, downloads at most two documents and cuts out the provisions that answer it. ' +
-      '`question`: the legal question as the person means it, in the language of the law, not a list of search terms. ' +
-      '`jurisdiction`: the region (a state or province), when the person named one. `instrument`: an address when you have ' +
-      'one (a law’s name or a citation with its section, a document number of the source, or a URL on its site); name every ' +
-      'section you need in one call, up to six. `application`: only for case law, the gazettes or drafts; leave it empty for ' +
-      'statute law. Returns numbered passages, each with its source, document type, clause, a citation key to quote verbatim ' +
-      'and the provision’s text. A miss says what was searched and one concrete retry.',
+      'Answers a legal question with the provisions themselves, from the official law database of the site’s country: ' +
+      'statutes (building codes among them), court decisions, and a guideline a law makes binding, for its binding force; ' +
+      'a guideline’s content and the office’s documents are knowledge-search’s. One call finds the law, reads at most two ' +
+      'documents and cuts out the provisions. `question`: as the person means it, in the law’s language, not search terms. ' +
+      '`jurisdiction`: the state or province, if named. `instrument`: a law’s name or a section citation (up to six a call), ' +
+      'a document number or a source URL. `application`: only for case law, gazettes, drafts or decrees. `as_of`: ' +
+      'YYYY-MM-DD, the version in force that day; today or later reads today’s text; a past day with no version is a miss. ' +
+      'Returns numbered passages: source, type, clause, a Citation key to quote verbatim, text; a miss says what was searched ' +
+      'and how to retry.',
     needsProject: false,
     openWorld: true,
   },

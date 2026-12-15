@@ -390,8 +390,8 @@ def render_count(found: Count | NoNumber) -> str:
     area = f" inside {_box(found.within)}" if found.within else ""
     if found.example is None and found.looked_for is None:
         head = (
-            f"count: nothing to count was named on page {found.page}{area}. Point at one symbol (`from`) or say "
-            "what to count (`what`)."
+            f"count: nothing to count was named on page {found.page}{area}. Point at one symbol (`start`, or `from`) "
+            "or say what to count (`what`)."
         )
         return "\n".join([head, *_short_lines(found)])
     lines = [
