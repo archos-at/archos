@@ -71,6 +71,8 @@ export function ViewerPanel({
     <ViewerSurface
       aria-label={title}
       role="complementary"
+      tabIndex={-1}
+      data-focus-start
       className={cn(
         'flex max-h-[calc(100%-1.5rem)] w-72 flex-col overflow-hidden',
         'animate-in fade-in-0 slide-in-from-right-2 duration-base ease-entrance motion-reduce:animate-none',

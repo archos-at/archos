@@ -303,6 +303,15 @@ describe('ModelView — Eigenschaften', () => {
     act(() => controller.handleSelect(null))
     expect(controller.propertiesOpen).toBe(false)
   })
+
+  it('takes the focus into the panel it opens, so Escape still reaches the stage once the pressed word is gone', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(await screen.findByRole('button', { name: 'Properties' }))
+
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('role', 'complementary'))
+  })
 })
 
 describe('ModelView — the view menu', () => {
