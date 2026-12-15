@@ -249,16 +249,20 @@ fallback face, as on any computer without it.
   decoration, numbered eyebrows, icons, more than three series, a coloured word in a
   title. It gives the goal, the reasons and the completion criterion, with no fixed
   steps and no boosters, as the harness post asks. The completion criterion is that
-  page 1 was looked at once and fixed once; for a deck, `pptx` asks for every slide.
+  page 1 was looked at once and fixed once; a deck is seen whole on a contact
+  sheet, as `pptx` asks for every slide.
 - **`execute`** names `/workspace/design/` and the report line.
 
 ## Look once
 
 The agent looks at page 1 once (a workbook: its first sheet), fixes what it sees
-once, and hands the file over. A deck is looked at slide by slide, as `pptx` says:
-the turn's six looks hold two whole pages, so slides after the second are looked at
-as the region `[0, 0, 1, 1]`, and a deck longer than the looks names the slides not
-seen.
+once, and hands the file over. A deck is looked at whole, as `pptx` says: one
+`look` with `contact_sheet=true` tiles up to 16 slides into one numbered image
+(`knowledge_layer/contact_sheet.py`, three to a row and about 650 px each for 9 to
+15 slides), the agent looks closer at a slide that seems off, fixes the deck and
+takes the contact sheet again. A turn holds three contact sheets among its six
+looks, apart from its two whole pages, so seeing, fixing and seeing again fits
+one turn with three closer looks to spare.
 
 - `look` takes a draft's path as `document` (`/drafts/<name>.<ext>`, or the run's
   `/workspace/<name>.<ext>`), beside a document from the inventory or a document id
@@ -269,7 +273,10 @@ seen.
   it is. The page is drawn by `view_image.render_loaded_view` with pdfium, behind
   the same gate as a document's page. A draft is the agent's own work, so no
   licence gate applies and the look carries no `[N]`; a whole page counts against
-  `MAX_OVERVIEW_VIEWS_PER_TURN`, a region against `MAX_IMAGE_VIEWS_PER_TURN`.
+  `MAX_OVERVIEW_VIEWS_PER_TURN`, a contact sheet against
+  `MAX_CONTACT_SHEETS_PER_TURN`, and every look against `MAX_IMAGE_VIEWS_PER_TURN`.
+  Only a draft has a contact sheet; a stored document's pages are looked at one by
+  one.
 - A rendition that fails says so in a sentence: 503 (or the BFF unreachable): the
   page cannot be shown right now; 502 `rendition-failed`: the file cannot be made
   into a PDF.

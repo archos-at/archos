@@ -452,9 +452,14 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue in its lightened surroundings, so what it cuts is seen whole. `document`: the file name from the inventory or a hit's `Citation:` line, a document id, or a draft's path (`/drafts/…`); empty means the document open on the canvas, then this chat's document. A file you made is worth one look before you present it: page 1, a deck's cover and fullest slide. `page` starts at 1. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line gives its place. Where something lies on a sheet is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop in lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look at a document carries its `[N]` to cite. A look that finds nothing is reported as absence in the prose, not shown as a card. At most 6 looks per turn, at most 2 of them whole pages; every result says how many are left. Fails open with a sentence saying why.",
+      "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue in its lightened surroundings, so what it cuts is seen whole. `document`: the file name from the inventory or a hit's `Citation:` line, a document id, or a draft's path (`/drafts/…`); empty means the document open on the canvas, then this chat's document. `page` starts at 1. `contact_sheet=true` tiles up to 16 pages of a draft from `page` on into one numbered image, for one look. Before you present a file you made, look at page 1, or at every slide of a deck on a contact sheet; look closer where one seems off, fix it, and take the sheet again. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line gives its place. Where something lies on a drawing is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop in lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look at a document carries its `[N]` to cite. A look that finds nothing is reported as absence in the prose, not shown as a card. At most 6 looks per turn, at most 2 of them whole pages and 3 contact sheets; every result says how many are left. Fails open with a sentence saying why.",
       "inputSchema": {
         "properties": {
+          "contact_sheet": {
+            "default": false,
+            "title": "Contact Sheet",
+            "type": "boolean"
+          },
           "document": {
             "default": "",
             "title": "Document",

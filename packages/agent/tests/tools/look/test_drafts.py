@@ -11,6 +11,7 @@ from langgraph.store.memory import InMemoryStore
 from PIL import Image
 
 from agent.common import image_view_budget
+from agent.common.image_view_budget import MAX_CONTACT_SHEETS_PER_TURN
 from agent.common.image_view_budget import MAX_IMAGE_VIEWS_PER_TURN
 from agent.common.image_view_budget import MAX_OVERVIEW_VIEWS_PER_TURN
 from agent.tools.documents.draft_store import DraftBackend
@@ -23,10 +24,10 @@ from agent.tools.look.register import run_look
 CONVERSATION = "s_conv_1"
 
 
-def _pdf(pages: int = 2) -> bytes:
+def _pdf(pages: int = 2, size: tuple[int, int] = (595, 842)) -> bytes:
     document = pdfium.PdfDocument.new()
     for _ in range(pages):
-        document.new_page(595, 842)
+        document.new_page(*size)
     buffer = io.BytesIO()
     document.save(buffer)
     return buffer.getvalue()
@@ -218,6 +219,76 @@ class TestBudget:
         assert result.startswith("[look] Look cap reached")
 
 
+SLIDE = (960, 540)
+
+
+class TestContactSheet:
+    @pytest.mark.parametrize("slides", [9, 12, 15])
+    async def test_every_slide_of_a_deck_is_seen_fixed_and_seen_again_in_one_turn(
+        self, drafts, monkeypatch, budget, slides
+    ) -> None:
+        fake_bff(monkeypatch, _rendition(_pdf(slides, SLIDE)), token="t")
+        _keep(drafts, "/drafts/Deck.pptx", b"PK\x03\x04 office bytes")
+
+        before = await run_look("/drafts/Deck.pptx", contact_sheet=True)
+        closer = [await run_look("/drafts/Deck.pptx", page=n, region=[0, 0, 1, 0.3]) for n in (2, 5, 7)]
+        after = await run_look("/drafts/Deck.pptx", contact_sheet=True)
+
+        for sheet in (before, after):
+            assert isinstance(sheet, list), sheet
+            assert sheet[0]["text"].startswith(
+                f"Contact sheet of pages 1 to {slides} of {slides} of your draft '/drafts/Deck.pptx'"
+            )
+            assert max(_shown(sheet).size) <= register._default_max_dim()
+        assert all(isinstance(look, list) for look in closer)
+        assert after[0]["text"].endswith("1 look left this turn (1 of them whole pages, 1 contact sheet).")
+
+    async def test_the_sheet_tiles_the_pages_large_enough_to_judge_a_slide(self, drafts) -> None:
+        _keep(drafts, "/drafts/Deck.pdf", _pdf(15, SLIDE))
+
+        result = await run_look("/drafts/Deck.pdf", contact_sheet=True)
+
+        assert "3 to a row" in result[0]["text"] and "each about 6" in result[0]["text"]
+
+    async def test_a_longer_deck_says_where_the_next_sheet_starts(self, drafts) -> None:
+        _keep(drafts, "/drafts/Deck.pdf", _pdf(20, SLIDE))
+
+        first = await run_look("/drafts/Deck.pdf", contact_sheet=True)
+        rest = await run_look("/drafts/Deck.pdf", page=17, contact_sheet=True)
+
+        assert first[0]["text"].startswith("Contact sheet of pages 1 to 16 of 20")
+        assert "take the next sheet with `page=17`" in first[0]["text"]
+        assert rest[0]["text"].startswith("Contact sheet of pages 17 to 20 of 20")
+
+    async def test_a_fourth_sheet_is_refused_with_what_to_do_instead(self, drafts, budget) -> None:
+        _keep(drafts, "/drafts/Deck.pdf", _pdf(3, SLIDE))
+
+        for _ in range(MAX_CONTACT_SHEETS_PER_TURN):
+            assert isinstance(await run_look("/drafts/Deck.pdf", contact_sheet=True), list)
+        refused = await run_look("/drafts/Deck.pdf", contact_sheet=True)
+
+        assert refused.startswith("[look] Contact-sheet cap reached")
+        assert budget.overviews_remaining == MAX_OVERVIEW_VIEWS_PER_TURN
+
+    @pytest.mark.parametrize(
+        ("named", "kwargs", "said"),
+        [
+            ("/drafts/Deck.pdf", {"region": [0.1, 0.1, 0.2, 0.2]}, "drop `region`"),
+            ("/drafts/Deck.pdf", {"page": 9}, "has no page 9; it has 3"),
+            ("/drafts/Lageplan.png", {}, "is one image, not pages to tile"),
+            ("Grundriss_EG.pdf", {}, "of a draft of this chat only"),
+        ],
+    )
+    async def test_a_sheet_that_cannot_be_drawn_says_why(self, drafts, budget, named, kwargs, said) -> None:
+        _keep(drafts, "/drafts/Deck.pdf", _pdf(3, SLIDE))
+        _keep(drafts, "/drafts/Lageplan.png", _picture("PNG"))
+
+        result = await run_look(named, contact_sheet=True, **kwargs)
+
+        assert isinstance(result, str) and said in result
+        assert budget.sheets_used <= 1 and budget.overviews_used == 0
+
+
 class TestRenditionFails:
     @pytest.mark.parametrize(
         ("answer", "said"),
@@ -260,7 +331,14 @@ class TestObserved:
         assert spans == [
             (
                 "look",
-                {"page": 1, "region": False, "named": True, "question": False, "draft": True},
+                {
+                    "page": 1,
+                    "region": False,
+                    "named": True,
+                    "question": False,
+                    "draft": True,
+                    "contact_sheet": False,
+                },
                 {"viewed": True, "workspace": False},
             )
         ]

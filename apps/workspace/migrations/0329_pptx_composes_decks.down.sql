@@ -1,5 +1,6 @@
--- Reverse 0329: pptx back to the folder 0326 seeded, on the same row. An
--- edit made in Platform -> Skills after 0329 is overwritten.
+-- Reverse 0329: pptx and document-design back to the folders 0326 seeded,
+-- on the same rows. An edit made in Platform -> Skills after 0329 is
+-- overwritten.
 
 -- pptx: 5 files, revision 819b78500a5a370b1097a7c9fa00f0c2289601f43ce7828fe1aa119aea259f6e
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
@@ -440,13 +441,195 @@ WHERE "name" = 'pptx'
       AND "platform_skill_audit"."revision" = "platform_skills"."revision"
   );
 --> statement-breakpoint
+-- document-design: 2 files, revision 74c0e7556b6805cc56806ec0a3160d06c2cc41be95af4ef1c55ea6c515fa7642
+INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
+VALUES (
+  'document-design',
+  $s_948fc950$A file others will read? How a good office composes it, and the one look before you hand it over.$s_948fc950$,
+  $s_f34ca53e$# Composing a document
+
+The goal: the person can send the file on as the office's own work without
+touching it. An architect judges a document by its first page before reading a
+line, and a page that needs reworking costs them more than writing it
+themselves.
+
+## Where the look comes from
+
+Every run holds the office's design system at `/workspace/design/`.
+`README.md` there holds its rules in words; `design.json` its colours, type and
+page, each with a line that says what it is for; `build/` the same compiled for
+each format, which the `pdf`, `docx`, `xlsx` and `pptx` skills read. The look
+is decided there, so a file takes no colour, face or size from anywhere else. A
+template or a look the person hands over in the conversation wins over it.
+
+## How a good office composes a page
+
+- **The conclusion first**, because most readers stop after the first lines:
+  then what the reader must decide or do, then the key figures, then the
+  evidence.
+- **Headings state their point** ("The cost estimate is 9 % over budget", not
+  "Costs"), so the headings alone tell the story.
+- **One graphic** per page, the one that carries the finding. A table when the
+  reader needs the values, a chart when they need the comparison.
+- **Numbers right-aligned with their unit**, formatted for the office's locale,
+  so columns can be compared at a glance.
+- **The accent appears once, on the finding**, beside a word that says what it
+  is; used twice, it no longer points anywhere.
+- **A source line closes the page**: where every number comes from, so the
+  reader can check it and the office can stand behind it.
+- **A deck says one thing per slide**, its title that thing as a sentence.
+
+## What stays out, and why
+
+Each of these makes a file look generated and gets it redone by hand:
+decoration, numbered eyebrows above headings, icons and emoji, pictures nobody
+supplied, boxes around text, more than three series in a chart, a 3D chart, a
+coloured word in a title, a logo the office did not supply.
+
+## Done
+
+The file is done when its first page was looked at once and what was wrong on
+it was fixed once. Look with `look` on the draft's path (`/workspace/<Name>`
+or `/drafts/<Name>`): page 1 of a PDF or Word file, the first sheet of a
+workbook, the cover and the fullest slide of a deck. An HTML page or an SVG
+cannot be looked at directly: screenshot it to a PNG in a run and look at the
+PNG. Fix what you saw in one more run: text that runs out of its box, a
+heading that wraps badly, a table that breaks, a figure that does not read,
+anything the rules above or the design system's README name. Then hand the
+file over; a second look is not needed, and a turn has two.$s_f34ca53e$,
+  $s_2b8c44d5${"agents":"researcher","title":"Composing a document"}$s_2b8c44d5$::jsonb,
+  true, 'always', '74c0e7556b6805cc56806ec0a3160d06c2cc41be95af4ef1c55ea6c515fa7642', 'migration'
+)
+ON CONFLICT ("name") DO UPDATE SET
+  "description" = EXCLUDED."description",
+  "body" = EXCLUDED."body",
+  "metadata" = EXCLUDED."metadata",
+  "published" = true,
+  "delivery" = 'always',
+  "revision" = EXCLUDED."revision",
+  "updated_at" = now();
+--> statement-breakpoint
+DELETE FROM "platform_skill_files"
+WHERE "skill_id" = (SELECT "id" FROM "platform_skills" WHERE "name" = 'document-design');
+--> statement-breakpoint
+INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha256", "is_text")
+SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
+FROM "platform_skills"
+CROSS JOIN (VALUES
+  ('NOTICE', convert_to($f_a04dc56e$The file skills (execute, document-design, docx, xlsx, pptx, pdf) and their
+scripts are our own text and code.
+
+They learned from these sources, read on 2026-11-18; no text or code was copied:
+
+- Anthropic's document skills docx, xlsx, pptx and pdf,
+  https://github.com/anthropics/skills (skills/docx, skills/xlsx, skills/pptx,
+  skills/pdf), Apache License 2.0. Taken as ideas and rewritten for a
+  JavaScript sandbox without Python, LibreOffice, a shell or a network: the
+  library pitfalls of docx and pptxgenjs (dual table widths, clear shading,
+  numbering instead of typed bullets, styled heading levels, hex colours
+  without a hash, fresh option objects, native charts and the stacked-label
+  position), filling a template by editing word/document.xml with placeholders
+  split across runs, spreadsheet rules (formulas over typed results, inputs in
+  their own cells, functions every Excel has, a format on every formula cell,
+  the template's conventions first), deck rules (one message per slide, type
+  sizes, no text overflow), the content check for leftover placeholders, and
+  filling PDF form fields after listing them. Where they recalculate or render
+  with LibreOffice, these skills compute every result in the run and read the
+  file back instead.
+- Anthropic's document skills as of 2026-12-15 and its Design System, Slides
+  and Data artifact types, read 2026-12-15: taken as structure only. Format
+  skills carry no look of their own; the look is a design system the run is
+  given (rules in words, tokens with a usage line each, font files), bound
+  into each format after the file is written, and the result is looked at
+  once.
+- pstack by Lauren Tan, https://github.com/cursor/plugins/tree/main/pstack/skills,
+  MIT License. Taken as structure only: a description that says when to use the
+  skill, and short, focused skills instead of one long one.
+$f_a04dc56e$, 'UTF8'), 1877, 'a04dc56e7379ba4e02bc30748be935e205feb8134234d051a8228781f95428e5', true),
+  ('SKILL.md', convert_to($f_5a934e46$---
+name: document-design
+description: A file others will read? How a good office composes it, and the one look before you hand it over.
+license: Proprietary. Attribution in NOTICE.
+metadata:
+  agents: researcher
+  title: Composing a document
+---
+
+# Composing a document
+
+The goal: the person can send the file on as the office's own work without
+touching it. An architect judges a document by its first page before reading a
+line, and a page that needs reworking costs them more than writing it
+themselves.
+
+## Where the look comes from
+
+Every run holds the office's design system at `/workspace/design/`.
+`README.md` there holds its rules in words; `design.json` its colours, type and
+page, each with a line that says what it is for; `build/` the same compiled for
+each format, which the `pdf`, `docx`, `xlsx` and `pptx` skills read. The look
+is decided there, so a file takes no colour, face or size from anywhere else. A
+template or a look the person hands over in the conversation wins over it.
+
+## How a good office composes a page
+
+- **The conclusion first**, because most readers stop after the first lines:
+  then what the reader must decide or do, then the key figures, then the
+  evidence.
+- **Headings state their point** ("The cost estimate is 9 % over budget", not
+  "Costs"), so the headings alone tell the story.
+- **One graphic** per page, the one that carries the finding. A table when the
+  reader needs the values, a chart when they need the comparison.
+- **Numbers right-aligned with their unit**, formatted for the office's locale,
+  so columns can be compared at a glance.
+- **The accent appears once, on the finding**, beside a word that says what it
+  is; used twice, it no longer points anywhere.
+- **A source line closes the page**: where every number comes from, so the
+  reader can check it and the office can stand behind it.
+- **A deck says one thing per slide**, its title that thing as a sentence.
+
+## What stays out, and why
+
+Each of these makes a file look generated and gets it redone by hand:
+decoration, numbered eyebrows above headings, icons and emoji, pictures nobody
+supplied, boxes around text, more than three series in a chart, a 3D chart, a
+coloured word in a title, a logo the office did not supply.
+
+## Done
+
+The file is done when its first page was looked at once and what was wrong on
+it was fixed once. Look with `look` on the draft's path (`/workspace/<Name>`
+or `/drafts/<Name>`): page 1 of a PDF or Word file, the first sheet of a
+workbook, the cover and the fullest slide of a deck. An HTML page or an SVG
+cannot be looked at directly: screenshot it to a PNG in a run and look at the
+PNG. Fix what you saw in one more run: text that runs out of its box, a
+heading that wraps badly, a table that breaks, a figure that does not read,
+anything the rules above or the design system's README name. Then hand the
+file over; a second look is not needed, and a turn has two.
+$f_5a934e46$, 'UTF8'), 2922, '5a934e46685b1a025b881cf9381f489627f1d9ad927877ab3d59efca8fa14c62', true)
+) AS "file"("path", "content", "size", "sha256", "is_text")
+WHERE "platform_skills"."name" = 'document-design';
+--> statement-breakpoint
+INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
+SELECT "id", "name", 'import', "revision", 'always', true, 'migration'
+FROM "platform_skills"
+WHERE "name" = 'document-design'
+  AND NOT EXISTS (
+    SELECT 1 FROM "platform_skill_audit"
+    WHERE "platform_skill_audit"."skill_id" = "platform_skills"."id"
+      AND "platform_skill_audit"."action" = 'import'
+      AND "platform_skill_audit"."actor" = 'migration'
+      AND "platform_skill_audit"."revision" = "platform_skills"."revision"
+  );
+--> statement-breakpoint
 DO $$
 DECLARE
   missing text;
 BEGIN
   SELECT string_agg("expected"."name", ', ') INTO missing
   FROM (VALUES
-    ('pptx', '819b78500a5a370b1097a7c9fa00f0c2289601f43ce7828fe1aa119aea259f6e', 5)
+    ('pptx', '819b78500a5a370b1097a7c9fa00f0c2289601f43ce7828fe1aa119aea259f6e', 5),
+    ('document-design', '74c0e7556b6805cc56806ec0a3160d06c2cc41be95af4ef1c55ea6c515fa7642', 2)
   ) AS "expected"("name", "revision", "files")
   WHERE NOT EXISTS (
     SELECT 1 FROM "platform_skills"
