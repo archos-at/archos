@@ -3,7 +3,7 @@
 import { useImperativeHandle, useRef, type JSX, type KeyboardEvent, type Ref } from 'react'
 import { documentFileUrl } from '@/lib/documents/urls'
 import { SimilarPassagesDialog } from '@/features/similar-passages'
-import { shownVersionKey } from '../../lib/shown-version'
+import { useShownVersion } from '../../lib/shown-version'
 import { typing } from '../../lib/typing-target'
 import type { PlanMarks } from './use-plan-marks'
 import type { DocumentViewProps } from './document-view-props'
@@ -28,7 +28,8 @@ export interface DocumentViewHostProps extends DocumentViewProps {
 }
 
 export function DocumentView(props: DocumentViewHostProps): JSX.Element {
-  return <VersionView key={shownVersionKey(props.file)} {...props} />
+  const version = useShownVersion(props.file)
+  return <VersionView key={version} {...props} />
 }
 
 function VersionView({ placeLabel, ref, ...props }: DocumentViewHostProps): JSX.Element {

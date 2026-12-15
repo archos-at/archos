@@ -8,7 +8,7 @@ import { nodesOf, parseSource, productionSources, ts } from '@/test-utils/source
 
 const CURRENT_BYTES = new Set(['documentFileUrl', 'documentViewUrl'])
 
-const IN_THE_VERSIONED_VIEW = 'inside DocumentView, which remounts on shownVersionKey'
+const IN_THE_VERSIONED_VIEW = 'inside DocumentView, which remounts on a new version of the same document (useShownVersion)'
 
 const READERS: Record<string, string> = {
   'ui/features/documents/components/document-view/document-view.tsx': IN_THE_VERSIONED_VIEW,
@@ -39,7 +39,7 @@ describe("the readers of a document's current bytes (#2183)", () => {
     const unexplained = readers.filter((path) => !(path in READERS))
     expect(
       unexplained,
-      'Show a document through DocumentView, or name here how this reader loads a new version (shownVersionKey)',
+      'Show a document through DocumentView, or name here how this reader loads a new version (useShownVersion)',
     ).toEqual([])
   })
 
