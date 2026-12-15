@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import postcss from 'postcss'
 import { describe, expect, it } from 'vitest'
 
+import postcssConfig from '../../postcss.config.js'
 import squircleCorners from './squircle-corners.cjs'
 
 const require = createRequire(import.meta.url)
@@ -68,6 +69,6 @@ describe('squircle-corners', () => {
 
 describe('postcss.config.js', () => {
   it('runs it right after Tailwind, so it sees every radius Tailwind writes', () => {
-    expect(Object.keys(require('../../postcss.config.js').plugins)).toEqual(['@tailwindcss/postcss', require.resolve('./squircle-corners.cjs')])
+    expect(Object.keys(postcssConfig.plugins)).toEqual(['@tailwindcss/postcss', require.resolve('./squircle-corners.cjs')])
   })
 })
