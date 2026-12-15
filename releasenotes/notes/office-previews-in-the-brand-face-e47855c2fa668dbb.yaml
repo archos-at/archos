@@ -1,0 +1,13 @@
+---
+# area: documents
+# date: 2026-12-15
+improvements:
+  - >
+    Previews of Word, Excel and PowerPoint files ARCHOS makes for you now show
+    the typeface they are set in, so a deck or workbook looks in the preview as
+    it will look when you open it.
+operators:
+  - >
+    The converter now runs the repository's own image gotenberg, the pinned
+    Gotenberg with the brand faces installed, pulled from GHCR with the
+    registry pull Secret.

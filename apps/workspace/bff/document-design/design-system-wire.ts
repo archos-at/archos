@@ -113,3 +113,24 @@ export const designSystemPreviewSchema = z.object({
   format: z.enum(DESIGN_PREVIEW_FORMATS).describe('The sample to make: `pdf`, `docx`, `xlsx` or `pptx`.'),
 })
 export type DesignSystemPreviewInput = z.infer<typeof designSystemPreviewSchema>
+
+export const DESIGN_SYSTEM_IMPORT_MAX_FILES = 4
+
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
+
+export const designSystemImportSchema = z.object({
+  files: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(255).describe('With its extension: .docx, .dotx, .pptx, .potx, .xlsx, .xltx or .pdf.'),
+        contentBase64: z
+          .string()
+          .min(1)
+          .max(Math.ceil(DESIGN_SYSTEM_MAX_BYTES / 3) * 4)
+          .regex(BASE64, 'contentBase64 must be standard base64'),
+      }),
+    )
+    .min(1)
+    .max(DESIGN_SYSTEM_IMPORT_MAX_FILES),
+})
+export type DesignSystemImportInput = z.infer<typeof designSystemImportSchema>

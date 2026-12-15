@@ -202,6 +202,15 @@ text (`packages/document-design/default/fonts/`). A static file names its weight
 its Office family name („General Sans Medium“), so the compiler reads that name from
 the file and writes it wherever Office names a face (`office` in `manifest.json`).
 
+**Previews.** A Word, Excel or PowerPoint draft is previewed, and seen by `look`, as
+the PDF the file service's Gotenberg makes. That converter has the brand default's
+faces installed: its image (`deploy/gotenberg/Dockerfile`) copies the files of
+`packages/document-design/default/fonts/` into it, so LibreOffice resolves
+„General Sans“, „General Sans Medium“, „General Sans Semibold“ and „Source Code Pro“
+by name, and a deck or workbook that only names them previews in them. An office's
+own face that the file only names is not installed there, so its preview shows a
+fallback face, as on any computer without it.
+
 ## The skills
 
 - **`pdf`, `docx`, `xlsx`, `pptx`** replace `office-pdf`, `office-word`,
@@ -289,9 +298,36 @@ The only new things are storage, an editor and an import.
   sample per format, made the way the agent makes files. Saving compiles and
   validates the system: every slot present, contrast, and a licence confirmation for
   each embedded face.
-- **Import.** From a letterhead .docx, a .dotx or .potx, past PDFs or the office's
-  website. The agent reads the theme parts and the fonts and colours the PDFs use,
-  proposes `design.json` and the README, and the person accepts them in the editor.
+- **Import** (slice 7, built). `design-system-import` reads the office's own files,
+  at most four: a letterhead .docx, a .dotx, .potx or .xltx (or their documents) and
+  past PDFs. It takes only what the formats state. From an Office file: the theme
+  part (`lt1` paper, `dk1` ink, `dk2` text, `lt2` band, `accent1` accent, `accent2`
+  onward the series, the major and minor fonts), the inverse of the compiler's
+  mapping; Word's `styles.xml` (Title, Heading 1 and 2, Normal, Caption and Footer by
+  their built-in names, sizes and leading through `basedOn` and `docDefaults`); the
+  page size and margins of the last `sectPr`; the slide master's title and body
+  sizes; embedded faces (Word's obfuscated `.odttf`, PowerPoint's uncompressed
+  `.fntdata`), with what the face's `fsType` allows; the one picture of the header
+  or slide master as the logo; and the file itself as a template (a document
+  retyped as one). A theme that keeps Office's own colour or font scheme says
+  nothing. From a PDF (pdfjs-dist, the first four pages): the colour most text is
+  set in (`text`), the most-used coloured text (`accent`), the body and title sizes,
+  the faces of most text and of the largest, and the page size. Office files win
+  over PDFs, and the first file sent over the next.
+  It answers a proposed `design.json` and README over the brand default's files
+  (`from`: `platform-default`), so `design-system-check` accepts it and
+  `design-system-create` saves it unchanged; `sources` says for each slot where its
+  value came from, `null` where the brand default's stands. A colour short of the
+  contrast its slot needs is lifted toward `ink` (toward black or white for `ink`
+  itself) as the compiler lifts, and `sources` keeps the office's own as
+  `original`. A face the material names is listed in `faces` and not put into the
+  slot, since a slot names files: once its files are put with
+  `design-system-file-put` and its licence confirmed, `design-system-update` names
+  it. Found files come back with the `path` that operation takes; a raster logo
+  has none, because an asset is SVG. It saves nothing; refining the proposal is
+  the agent's work in the chat with the person. A face inside a PDF is rewritten
+  for display, so a PDF names faces and never offers their files. The office's
+  website is not read: a later slice.
 - **Who may change it** is a permission of its own, `org:design-systems:manage`,
   checked through `bff/authz/decide.ts`; a project's own system takes
   `project:manage` on that project (decided, see [Open decisions](#open-decisions)).
@@ -320,7 +356,7 @@ every write there does.
 | `design-system-preview` | `POST /api/design-systems/{id}/preview` | Makes one sample file in `format` (`pdf`, `docx`, `xlsx`, `pptx`) the way the agent makes files, with that format skill's own example script, and answers the file; call it once per format | 6 |
 | `project-design-system-set` | `PUT /api/projects/{id}/design-system` | Gives a project a copy of a system as its own, or none (the office's); the anonymous one waits for open decision 2 | 6 |
 | `design-system-delete` | `DELETE /api/design-systems/{id}` | Deletes a stored system; a project's own falls back to the office's, the office's to the brand default | 6 |
-| `design-system-import` | `POST /api/design-systems/import` | Reads a letterhead, template, past PDFs or the website and answers a proposed `design.json` and README, which `design-system-create` saves | 7 |
+| `design-system-import` | `POST /api/design-systems/import` | Reads a letterhead, template or past PDFs (the website is a later slice) and answers a proposed `design.json` and README, where each slot came from, the lifted colours and the files found; `design-system-create` saves the proposal unchanged | 7 |
 
 The brand default's id is `platform-default`; a stored system's id is a UUID, so the two
 never collide. Both reads resolve through `bff/document-design/resolve.ts`, the same
@@ -482,7 +518,7 @@ under the folder, `build/` and `manifest.json` included. The agent caches it by 
 | 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | built: PDF, Word, Excel, PowerPoint, PNG and JPEG drafts; HTML and SVG refused with the screenshot route |
 | 5 | Folded into slices 1 and 3: the font files land with the compiler that needs them, Word embedding with the `docx` skill | | | folded |
 | 6 | Office design systems: tables, resolution, permission, and their operations before the editor, which is wired to them | `apps/workspace` | 6 days | 6a built: `design_systems` and `design_system_files` (migration 0327), resolution project, office, brand default, `org:design-systems:manage`, and every operation of the table above but `design-system-preview`; 6b: the editor „Erscheinungsbild“ built on these operations (office settings and project settings, read-only without the permission, each refusal at its slot); 6b: `design-system-preview` built, one file per call because the door cuts a JSON answer at 40,000 characters; the BFF cannot reach the runner, so the chat tier makes the sample (`POST /v1/internal/design-preview`, [agent-code-execution.md](agent-code-execution.md#the-runner)), and the editor shows the four samples of the saved state |
-| 7 | Import from the office's own files, as `design-system-import` | `apps/workspace`, platform skill | 4 days | not started |
+| 7 | Import from the office's own files, as `design-system-import` | `apps/workspace` | 4 days | built: letterhead, Office templates and past PDFs; no platform skill; the website not read |
 | 8 | Embedding the face in PowerPoint | `pptx` skill | open | not started |
 
 The estimates are rough. Slices 1 to 5 change every file the agent makes, before any

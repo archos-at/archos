@@ -14,6 +14,7 @@ const READ_ONLY_WRITE_METHODS: Readonly<Record<string, string>> = {
     'runSearch reads; the POST carries the question. Its one side effect is queueing a refresh of a derived search projection, which changes no answer the person sees.',
   'design-system-preview': 'previewDesignSystem reads the saved system and asks the chat tier for a sample file, which it answers; it stores nothing.',
   'design-system-check': 'checkDesignSystem compiles the proposed design.json in memory; the POST carries the proposal. It writes nothing.',
+  'design-system-import': 'importDesignSystem reads the files the POST carries and proposes a design.json in memory. It writes nothing.',
   'workspace-search-suggest': 'runSuggest reads one grouped count over the search projection; the POST carries the filters. It writes nothing.',
   'workspace-search-export': 'exportPlanList reads and builds a file; the POST carries the question. It writes only the audit event.',
   'document-by-name-resolve': 'resolveProjectDocumentsByName / resolveOfficeShelfDocumentsByName look documents up by file name.',

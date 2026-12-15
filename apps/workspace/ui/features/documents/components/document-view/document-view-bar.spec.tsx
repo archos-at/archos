@@ -5,7 +5,7 @@ import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { DocumentView } from './document-view'
 import { mockFile } from './document-view.fixtures'
-import { serve as serveMarks } from './document-view-marks.fixtures'
+import { media, serve as serveMarks } from './document-view-marks.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
@@ -27,6 +27,8 @@ function serve({ writes = true }: { writes?: boolean } = {}) {
 }
 
 let restoreLayout = () => {}
+const matchMediaBefore = window.matchMedia
+const touch = () => media((query) => query === '(pointer: coarse)')
 beforeEach(() => {
   pdf.fail = false
   pdf.pages = [{ items: [] }]
@@ -34,6 +36,7 @@ beforeEach(() => {
   serve()
 })
 afterEach(() => {
+  window.matchMedia = matchMediaBefore
   restoreLayout()
   vi.restoreAllMocks()
 })
@@ -41,29 +44,61 @@ afterEach(() => {
 const view = () => <DocumentView placement="page" file={mockFile} projectId="proj-1" />
 
 describe('the bar of the one view (the default screen)', () => {
-  it('on a one-page plan carries the words alone: no page turning, zoom steps, fit or search', async () => {
+  it('on a one-page plan with a mouse carries the words and the zoom steps: no page turning, fit or search', async () => {
     render(view())
     const bar = await screen.findByTestId('pdf-floating-toolbar')
     await within(bar).findByTestId('inline-annotate')
     expect(within(bar).getByTestId('plan-tool-measure')).toBeInTheDocument()
+    const place = screen.getByTestId('pdf-plan-place')
+    expect(within(place).getByRole('button', { name: 'Zoom out' })).toBeEnabled()
+    expect(within(place).getByRole('button', { name: 'Zoom in' })).toBeEnabled()
     expect(within(bar).queryByTestId('pdf-page-input')).toBeNull()
     expect(within(bar).queryByRole('button', { name: 'Next page' })).toBeNull()
-    expect(within(bar).queryByRole('button', { name: 'Zoom in' })).toBeNull()
-    expect(within(bar).queryByRole('button', { name: 'Zoom out' })).toBeNull()
     expect(within(bar).queryByRole('button', { name: 'Fit whole page' })).toBeNull()
     expect(within(bar).queryByRole('button', { name: 'Find in document' })).toBeNull()
-    expect(within(bar).queryByRole('button', { name: /^Zoom \d+%/ })).toBeNull()
+    expect(within(bar).queryByTestId('pdf-fit-again')).toBeNull()
   })
 
-  it('draws no bar for a reader without write access on a text PDF: nothing to put in it', async () => {
+  it('on touch carries the words alone, since a pinch zooms', async () => {
+    touch()
+    render(view())
+    const bar = await screen.findByTestId('pdf-floating-toolbar')
+    await within(bar).findByTestId('inline-annotate')
+    expect(within(bar).queryByRole('button', { name: 'Zoom in' })).toBeNull()
+    expect(within(bar).queryByRole('button', { name: 'Zoom out' })).toBeNull()
+    expect(screen.queryByTestId('pdf-plan-place')).toBeNull()
+  })
+
+  it('steps the zoom with + and −, with the press that fits again standing between them', async () => {
+    render(view())
+    const zoomIn = await screen.findByRole('button', { name: 'Zoom in' })
+    fireEvent.click(zoomIn)
+    const level = await screen.findByTestId('pdf-fit-again')
+    expect(level).toHaveTextContent('Fit125%')
+    const order = Array.from(screen.getByTestId('pdf-plan-place').querySelectorAll('button')).map(
+      (button) => button.getAttribute('aria-label') ?? button.textContent,
+    )
+    expect(order).toEqual(['Zoom out', 'Zoom 125%, fit again', 'Zoom in'])
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
+    await waitFor(() => expect(screen.queryByTestId('pdf-fit-again')).toBeNull())
+  })
+
+  it('gives a reader without write access on a text PDF the zoom steps alone, and on touch no zoom steps', async () => {
     serve({ writes: false })
-    render(<DocumentView placement="page" file={{ ...mockFile, contentTypes: ['text'] }} projectId="proj-1" />)
-    await screen.findByTestId('pdf-scroll')
+    const textPdf = <DocumentView placement="page" file={{ ...mockFile, contentTypes: ['text'] }} projectId="proj-1" />
     const asked = () => vi.mocked(globalThis.fetch).mock.calls.some(([input]) => String(input instanceof Request ? input.url : input).endsWith('/annotations'))
+    const pointer = render(textPdf)
     await waitFor(() => expect(asked()).toBe(true))
-    await new Promise((settle) => setTimeout(settle, 20))
-    expect(screen.queryByTestId('pdf-floating-toolbar')).toBeNull()
+    const place = await screen.findByTestId('pdf-plan-place')
+    expect(within(place).getByRole('button', { name: 'Zoom in' })).toBeInTheDocument()
     expect(screen.queryByTestId('pdf-plan-words')).toBeNull()
+    pointer.unmount()
+
+    touch()
+    render(textPdf)
+    await screen.findByTestId('plan-tool-ask')
+    expect(screen.queryByTestId('pdf-plan-place')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull()
   })
 
   it('names the keys the bar no longer shows on the page itself', async () => {

@@ -314,7 +314,7 @@ export function loadConfig(): DeployConfig {
     malwareScan,
     publicSourceFetcher: publicSourceFetcherConfig(cfg),
 
-    ...loadWorkers(cfg, files),
+    ...loadWorkers(cfg, files, images),
 
     codeRunner,
     ciRunners: loadCiRunners(cfg),

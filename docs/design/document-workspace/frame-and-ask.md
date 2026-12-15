@@ -58,10 +58,14 @@ Stelle.“ on touch (Messen: „… auf den ersten Punkt.“), until the first p
 set. On a page with no scale, where a click sets no point, it says „Kein
 Maßstab gefunden“ and where to set it ([Messen](flaechen-und-messen.md#messen)).
 The line is a live region that stays in place, empty while nothing waits, so a
-screen reader hears each line. Nothing else shows until something calls it: the page turning, the way
-back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms, the
-press that fits the page again („Einpassen 125 %“, the percent in muted ink) stand in one row over the
-words, in the same place at every width and on every device. While a sheet
+screen reader hears each line. With a mouse or trackpad (`pointer: fine`, not
+`coarse`) the zoom steps „−“ and „+“ stand in one row over the words, since
+without them a reader with a mouse has no visible way to zoom; touch pinches
+and gets none. Nothing else shows until something calls it: the page turning,
+the way back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms,
+the press that fits the page again („Einpassen 125 %“, the percent in muted
+ink, between − and +) join that row, in the same place at every width and on
+every device. While a sheet
 covers the stage's foot the bar steps back under it, never peeking out. Finding text is
 in ⋯. From 280 px up the bar fits without scrolling; under 304 px the words
 drop their glyphs.

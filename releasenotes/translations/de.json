@@ -1064,6 +1064,10 @@
     "de": "Ein Plan wird pro Version einmal gelesen: Die erste Zählung zeigt alle Arten auf der Seite mit ihrer Anzahl, jede weitere Zählung kommt sofort."
   },
   {
+    "en": "A plan no longer goes blank and redraws strip by strip after each zoom step: it stays on screen and sharpens in place once the new drawing is ready.",
+    "de": "Ein Plan bleibt nach jedem Zoom-Schritt sichtbar, statt kurz zu verschwinden und Streifen für Streifen neu gezeichnet zu werden; sobald die neue Zeichnung bereit ist, wird er an Ort und Stelle schärfer."
+  },
+  {
     "en": "A plan opened after another one no longer reads the rooms of the page the other one showed, and a link to a page reads that page's rooms first.",
     "de": "Wird ein Plan nach einem anderen geöffnet, lädt er nicht mehr die Räume der Seite, die der vorherige Plan angezeigt hat; ein Link zu einer Seite lädt zuerst die Räume dieser Seite."
   },
@@ -1976,6 +1980,10 @@
     "de": "Ein archiviertes Dokument taucht nicht mehr als Quelle in Antworten auf, gleich wer es verfasst hat. Die Datei und ihre Fassungen bleiben erhalten; Archivieren ist kein Löschen."
   },
   {
+    "en": "An assistant connected to ARCHOS, such as Claude, can now read the look the office's files take: its colours, type sizes, page margins and fonts, and the ready-made Word, Excel and PowerPoint styles. A report it makes outside ARCHOS then reads like one the office made inside it.",
+    "de": "Ein mit ARCHOS verbundener Assistent wie Claude kann jetzt das Erscheinungsbild der Bürodokumente erfassen: Farben, Schriftgrößen, Seitenränder und Schriftarten sowie die vorbereiteten Word-, Excel- und PowerPoint-Formatvorlagen. Ein Bericht, den er außerhalb von ARCHOS erstellt, sieht dadurch so aus wie ein Bericht, den das Büro in ARCHOS erstellt."
+  },
+  {
     "en": "An assistant connected to your workspace can now measure on a PDF drawing as you do in the review view: a distance, an area, a room or every room of a page, or how often a symbol recurs, and keep the rooms it found on the sheet. It is offered where your office measures drawings.",
     "de": "Ein mit Ihrem Workspace verbundener Assistent kann jetzt auf PDF-Zeichnungen wie in der Review-Ansicht messen: eine Strecke, eine Fläche, einen Raum oder alle Räume einer Seite sowie die Häufigkeit eines Symbols – und die gefundenen Räume auf dem Blatt behalten. Er steht dort zur Verfügung, wo Ihr Büro Zeichnungen ausmisst."
   },
@@ -2034,6 +2042,10 @@
   {
     "en": "An interactive view further down a long answer sometimes showed that it could not be loaded; {productName} now loads it and sizes it once you scroll to it.",
     "de": "Eine interaktive Ansicht weiter unten in einer langen Antwort zeigte manchmal an, dass sie nicht geladen werden konnte; {productName} lädt sie jetzt und passt ihre Größe an, sobald Sie dorthin scrollen."
+  },
+  {
+    "en": "An office can now give the files ARCHOS makes its own look, with its colours, fonts, logo and templates, and give a project a client's look of its own. So far this is done by asking an assistant, ARCHOS or your own; admins hold the new permission \"Manage design systems\", and project admins choose a project's look.",
+    "de": "Ein Büro kann den von ARCHOS erstellten Dateien jetzt mit eigenen Farben, Schriftarten, Logo und Vorlagen ein eigenes Erscheinungsbild geben und Projekten ein eigenes Erscheinungsbild im Stil des jeweiligen Kunden verleihen. Bisher erledigt das eine Assistenzkraft von ARCHOS oder aus dem eigenen Büro. Admins verfügen über die neue Berechtigung „Manage design systems“, und Projekt-Admins wählen das Erscheinungsbild eines Projekts."
   },
   {
     "en": "An office's base knowledge entry keeps who proposed it after it is confirmed, and names who confirmed it.",
@@ -4960,6 +4972,10 @@
     "de": "In Piloti steht in den Arbeitsschritten jetzt „in der Büroablage“ statt „im Büroarchiv“."
   },
   {
+    "en": "Pinching on a trackpad now zooms a plan or PDF as far as your fingers move, instead of a fraction of it.",
+    "de": "Beim Zoomen mit zwei Fingern auf dem Trackpad wird ein Plan oder PDF jetzt entsprechend der Fingerbewegung vergrößert oder verkleinert, statt nur um einen Bruchteil davon."
+  },
+  {
     "en": "Pins and an answer's letters now stand clear of room stamps, dimensions, change labels and each other, on a short leader where they had to move, and a pin carries a paper halo so it reads on busy linework. While an answer's places or an open change show, the other pins step back, and the unexplained hollow rings are gone.",
     "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
   },
@@ -5778,6 +5794,10 @@
   {
     "en": "The U-value and sound insulation checks no longer treat a wall or slab without a readable IsExternal value as internal. The Prüfbuch now shows it as not decidable, and Was dem Modell fehlt lists the missing value.",
     "de": "Die Prüfung von U-Wert und Schalldämmung behandelt eine Wand oder Decke ohne auswertbaren IsExternal-Wert nicht mehr als innenliegend. Im Prüfbuch erscheint sie jetzt als nicht entscheidbar, und „Was dem Modell fehlt“ nennt den fehlenden Wert."
+  },
+  {
+    "en": "The Word, Excel, PowerPoint and PDF files ARCHOS makes for you are now set in one consistent look: the same typeface in every format, embedded in a Word file so it reads the same on any computer, with the conclusion first and one accent on the finding. Before handing a file over, ARCHOS looks at its first page once and fixes what it sees.",
+    "de": "Die Word-, Excel-, PowerPoint- und PDF-Dateien, die ARCHOS für Sie erstellt, haben jetzt ein einheitliches Erscheinungsbild: dieselbe Schriftart in jedem Format, in einer Word-Datei eingebettet, damit die Darstellung auf jedem Computer gleich ist, mit dem Fazit an erster Stelle und einer Akzentuierung der Erkenntnis. Bevor ARCHOS eine Datei übergibt, prüft es einmal die erste Seite und behebt, was ihm auffällt."
   },
   {
     "en": "The activity chart in a project's Übersicht is now drawn in calm ink instead of a loud blue.",
@@ -7844,6 +7864,10 @@
     "de": "Bei Tastaturbedienung schließt einmaliges Drücken der Escape-Taste den Schieberegler „Aufwand“: Beim Öffnen liegt der Fokus auf dem Schieberegler, nicht auf dessen Hilfe."
   },
   {
+    "en": "With a mouse, the bar under a plan or PDF now has − and + to zoom out and in, with „Einpassen“ between them once you have zoomed.",
+    "de": "Wenn Sie eine Maus verwenden, zeigt die Leiste unter einem Plan oder PDF jetzt − und + zum Heraus- und Hineinzoomen an; nach dem Zoomen erscheint dazwischen „Einpassen“."
+  },
+  {
     "en": "With no project yet, the projects page shows one button to create the first project instead of two.",
     "de": "Wenn noch kein Projekt vorhanden ist, wird auf der Projektseite statt zwei Schaltflächen nur eine zum Erstellen des ersten Projekts angezeigt."
   },
@@ -7854,6 +7878,10 @@
   {
     "en": "Without a known site, a question about a limit or a distance is answered with a question for the site, and no longer with a figure from a guideline.",
     "de": "Ist der Standort nicht bekannt, beantwortet ARCHOS eine Frage nach einem Grenzwert oder einer Entfernung mit der Frage nach dem Standort und nennt keine Zahl aus einer Richtlinie mehr."
+  },
+  {
+    "en": "Word documents, workbooks, slide decks and PDFs the agent makes now share one look, set in General Sans with the same colours, type sizes and page margins. A report and the slides that go with it read as the work of one office, and captions and chart colours are always dark enough to read.",
+    "de": "Word-Dokumente, Arbeitsmappen, Präsentationen und PDFs, die der Agent erstellt, haben jetzt ein einheitliches Erscheinungsbild: General Sans sowie dieselben Farben, Schriftgrößen und Seitenränder. Ein Bericht und die dazugehörigen Folien wirken wie aus demselben Büro, und Beschriftungen und Diagrammfarben sind immer dunkel genug, um gut lesbar zu sein."
   },
   {
     "en": "Word, Excel and PowerPoint files now open in the document viewer as a PDF preview, and a reference to one opens that preview instead of only offering a download. Download still gives you the original file, unchanged.",

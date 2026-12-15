@@ -431,6 +431,7 @@ export const EXPOSURE = {
   'design-system-file-delete': OFFERED,
   'design-system-file-put': OFFERED,
   'design-system-get': OFFERED,
+  'design-system-import': OFFERED,
   'design-system-list': OFFERED,
   'design-system-preview': OFFERED,
   'design-system-resolve': OFFERED,
