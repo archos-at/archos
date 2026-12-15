@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type FC, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type FC, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { AgentResponse } from '@/features/chat/components/AgentResponse'
 import { CitationSheet } from '@/features/chat/components/CitationMarker'
@@ -228,7 +228,7 @@ const SheetOnLoad: FC = () => {
 
 /** Inside a project, as the plans are: their peeks lead on to the project's files. */
 const InProject: FC = () => {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previous = useChatStore.getState().projectId
     useChatStore.setState({ projectId: 'preview-project' })
     return () => {
@@ -287,8 +287,9 @@ const OpenOnLoad: FC = () => {
   return null
 }
 
+/** Installed before any passive effect, so the peeks' first version request already meets it. */
 const FixtureListings: FC = () => {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const real = window.fetch
     const answers: Record<string, unknown> = {
       '/api/knowledge-base': { files: [{ fileName: OIB, state: 'ingested' }] },
