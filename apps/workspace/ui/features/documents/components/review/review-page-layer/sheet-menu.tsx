@@ -66,6 +66,7 @@ export function useMenuSpot(
 ): { spot: MenuSpot | null; setSpot: (spot: MenuSpot | null) => void; measureFrom: MeasureFrom } {
   const [spot, setSpot] = useState<MenuSpot | null>(null)
   const [pending, setPending] = useState<{ at: PagePoint; size: PageSize } | null>(null)
+  const { hover } = review
   useEffect(() => {
     const sheet = layer.current?.parentElement?.parentElement
     if (!sheet || !enabled) return
@@ -74,11 +75,12 @@ export function useMenuSpot(
       if (!point) return
       event.preventDefault()
       const pin = event.target instanceof Element ? event.target.closest('[data-annotation-id]') : null
+      hover(null)
       setSpot({ page, ...point, annotationId: pin?.getAttribute('data-annotation-id') ?? null })
     }
     sheet.addEventListener('contextmenu', open)
     return () => sheet.removeEventListener('contextmenu', open)
-  }, [layer, page, enabled])
+  }, [layer, page, enabled, hover])
   const { tool, tape } = review
   useEffect(() => {
     if (!pending || tool !== 'measure' || !tape.active) return

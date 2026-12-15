@@ -297,8 +297,11 @@ describe('a right-click on an open file’s page', () => {
     render(managed())
     await sheetOf()
     const pin = document.querySelector('[data-annotation-id="ann-1"]')!
+    fireEvent.pointerEnter(screen.getByTestId('review-pin'))
+    expect(await screen.findByTestId('review-pin-tip')).toBeInTheDocument()
     fireEvent.contextMenu(pin, { clientX: 200, clientY: 300 })
     const menu = await screen.findByTestId('review-sheet-menu')
+    expect(screen.queryByTestId('review-pin-tip')).toBeNull()
 
     expect(within(menu).getByTestId('sheet-menu-heading')).toHaveTextContent('Annotation 1')
     expect(within(menu).getByRole('menuitem', { name: 'Open' })).toBeInTheDocument()
