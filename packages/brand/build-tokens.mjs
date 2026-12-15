@@ -60,8 +60,18 @@ function themeBlocks(themed) {
 
 const SCALAR_GROUPS = ['spacing', 'radius', 'stroke', 'effect', 'layout', 'motion']
 
+function scalarPairs(tokens, { app }) {
+  const scalars = SCALAR_GROUPS.flatMap((group) => tokensOf(tokens, group, { app }))
+  const base = scalars.map((t) => [t.name, String(t.supports === undefined ? t.value : t.fallback)])
+  const conditional = Map.groupBy(scalars.filter((t) => t.supports !== undefined), (t) => t.supports)
+  return { base, conditional: [...conditional].map(([condition, list]) => [condition, list.map((t) => [t.name, String(t.value)])]) }
+}
+
+const supportsBlocks = (conditional, named = (pairs) => pairs) =>
+  conditional.map(([condition, pairs]) => `@supports (${condition}) {\n  :root {\n${declarations(named(pairs)).replace(/^/gm, '  ')}\n  }\n}`)
+
 function rootBlock(tokens) {
-  const scalars = SCALAR_GROUPS.flatMap((group) => tokensOf(tokens, group, { app: false }).map((t) => [t.name, t.value]))
+  const scalars = scalarPairs(tokens, { app: false }).base
   const families = Object.entries(tokens.type.families).map(([key, value]) => [`font-${key}`, value])
   const texts = tokens.type.groups.flatMap((group) =>
     group.styles.map((s) => [
@@ -125,20 +135,20 @@ export function renderVarsCss(tokens, prefix = 'ds') {
   const named = (pairs) => pairs.map(([name, value]) => [`${prefix}-${name}`, value.replace(/var\(--/g, `var(--${prefix}-`)])
   const themed = [...tokensOf(tokens, 'color', { app: true }), ...tokensOf(tokens, 'shadow', { app: true })].filter((t) => isThemed(t.value))
   const { light, dark } = themePairs(themed)
-  const scalars = SCALAR_GROUPS.flatMap((group) => tokensOf(tokens, group, { app: true }).map((t) => [t.name, String(t.value)]))
+  const { base, conditional } = scalarPairs(tokens, { app: true })
   return `${HEADER}
 :root {
-${declarations(named([...light, ...scalars]))}
+${declarations(named([...light, ...base]))}
 }
 .dark, [data-theme="dark"] {
 ${declarations(named(dark))}
 }
-`
+${supportsBlocks(conditional, named).map((block) => `${block}\n`).join('')}`
 }
 
 export function renderTokensCss(tokens) {
   const themed = [...tokensOf(tokens, 'color', { app: false }), ...tokensOf(tokens, 'shadow', { app: false })].filter((t) => isThemed(t.value))
-  const blocks = [...themeBlocks(themed), rootBlock(tokens), ...textClasses(tokens), ...fontFaces(tokens)]
+  const blocks = [...themeBlocks(themed), rootBlock(tokens), ...supportsBlocks(scalarPairs(tokens, { app: false }).conditional), ...textClasses(tokens), ...fontFaces(tokens)]
   return `${HEADER}\n${blocks.join('\n')}\n`
 }
 
@@ -165,6 +175,7 @@ export function renderDist() {
   for (const group of [...SCALAR_GROUPS, 'color', 'shadow']) {
     for (const t of tokens[group].tokens) {
       if (t.scope !== undefined && t.scope !== 'app') throw new Error(`tokens.json ${t.name}: unknown scope "${t.scope}" (only "app" exists)`)
+      if ((t.supports === undefined) !== (t.fallback === undefined)) throw new Error(`tokens.json ${t.name}: "supports" and "fallback" come together`)
     }
   }
   const out = new Map()
