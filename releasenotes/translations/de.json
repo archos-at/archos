@@ -2800,6 +2800,10 @@
     "de": "Vergleichs- und Datentabellen in Chat-Antworten erscheinen jetzt in normaler Schriftgröße statt in der kleinsten, und ihre Spaltenüberschriften heben sich deutlicher ab."
   },
   {
+    "en": "Components exported from Revit are named without Revit's internal number in the IFC viewer's pill, menu and element list, and a family that repeats as its type is said once. The question sent to ARCHOS still carries the full name.",
+    "de": "Bei aus Revit exportierten Komponenten wird die interne Revit-Nummer im Pill, im Menü und in der Elementliste des IFC-Viewers nicht angezeigt. Ist der Familienname identisch mit dem Typnamen, wird er nur einmal angezeigt. Die an ARCHOS gesendete Frage enthält weiterhin den vollständigen Namen."
+  },
+  {
     "en": "Confirm the decisions that are right, or record a lesson in your own words, and Piloti cites them in later projects as confirmed by a person.",
     "de": "Bestätigen Sie die richtigen Entscheidungen oder halten Sie eine Erkenntnis mit eigenen Worten fest. Piloti zitiert sie in späteren Projekten als von einer Person bestätigt."
   },
@@ -3882,6 +3886,10 @@
   {
     "en": "In a view under 480 px wide, a plan that opens with nothing to show fits its drawing instead of the whole sheet, so the pane is not mostly margin.",
     "de": "Bei einer Ansichtsbreite unter 480 px wird ein Plan, der ohne sichtbaren Inhalt geöffnet wird, an die Zeichnung statt an das ganze Blatt angepasst, damit der Ansichtsbereich nicht größtenteils aus Rand besteht."
+  },
+  {
+    "en": "In an IFC model, the pointer, a click and the right-click menu now all land on the component you see, looking through rooms and openings. Before, the menu could open for a room while a click selected the floor under it.",
+    "de": "In einem IFC-Modell beziehen sich Mauszeiger, Klick und Rechtsklick-Menü jetzt alle auf das sichtbare Bauteil, auch wenn Sie durch Räume und Öffnungen hindurchsehen. Bisher konnte sich das Menü für einen Raum öffnen, während ein Klick den Boden darunter auswählte."
   },
   {
     "en": "In an Outlook archive import, a line of a mail that looks like a heading, a list or a code block now stays plain text in the mail's note, so a mail can no longer pose as a section of its own when ARCHOS cites it.",
