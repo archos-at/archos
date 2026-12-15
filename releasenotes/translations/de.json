@@ -2328,6 +2328,10 @@
     "de": "Lassen Sie den Assistenten beliebige zwei Dateien Ihrer Wahl mit # im Chat vergleichen, nicht nur zwei Versionen desselben Dokuments. Zwei Listen, etwa Raumlisten in Excel, CSV oder als Tabelle in einem PDF, werden zeilenweise verglichen: Welche Zeilen sich unterscheiden und in welcher Spalte, welche Zeilen nur in einer Datei vorkommen und an welcher Stelle sie in beiden Dateien stehen."
   },
   {
+    "en": "Ask {productName} in the chat to set up your office's look, or open Settings › Appearance: pick your logo, a highlight colour and text colours, see a page in that look as you choose, and get sample PDF, Word, Excel and PowerPoint files. When {productName} suggests a change, the chat shows the look itself and what changes, and you apply it with one press.",
+    "de": "Bitten Sie {productName} im Chat, das Erscheinungsbild Ihres Büros einzurichten, oder öffnen Sie Einstellungen › Erscheinungsbild: Wählen Sie Ihr Logo, eine Akzentfarbe und Textfarben aus, sehen Sie sich während der Auswahl eine Seite in diesem Erscheinungsbild an und erhalten Sie Beispieldateien für PDF, Word, Excel und PowerPoint. Wenn {productName} eine Änderung vorschlägt, zeigt der Chat das Erscheinungsbild selbst und die Änderungen, die Sie mit einem Klick übernehmen."
+  },
+  {
     "en": "Asked for an Excalidraw diagram or a sketch, Piloti now draws it, and you can open the drawing as a sketch to rework it, instead of being told it cannot. Asked about itself, such as whether it works inside your own assistant, Piloti now answers instead of searching your files.",
     "de": "Wenn Sie Piloti um ein Excalidraw-Diagramm oder eine Skizze bitten, erstellt es diese jetzt. Sie können die Zeichnung als Skizze öffnen und weiterbearbeiten, statt die Meldung zu erhalten, dass dies nicht möglich ist. Fragen Sie Piloti nach sich selbst, etwa ob es in Ihrem eigenen Assistenten funktioniert, antwortet es jetzt, statt Ihre Dateien zu durchsuchen."
   },
@@ -2502,6 +2506,10 @@
   {
     "en": "Changes Piloti proposes are filed again in every chat, and a proposed action now shows every value it would set in full and names the project or document it changes, so you never apply text you were not shown.",
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
+  },
+  {
+    "en": "Changing your office's highlight colour in the chat no longer leaves a pale red ground under it: wherever you change it, the ground becomes the same pale tint of your own colour.",
+    "de": "Wenn Sie die Hervorhebungsfarbe Ihres Büros im Chat ändern, ist der Hintergrund darunter nicht mehr blassrot: Wo immer Sie die Farbe ändern, erhält der Hintergrund denselben blassen Farbton wie Ihre eigene Farbe."
   },
   {
     "en": "Charts and other views in an answer now switch to the new theme at once when you change between light and dark; axis labels no longer keep the old colour until you reload the page.",
