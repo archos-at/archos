@@ -1,28 +1,33 @@
 -- 0335: deck.js holds what the pptx skill said in rules, and the skill
--- ends on completion criteria. A misspelt colour, alpha in a colour, an
--- unknown layout or placeholder, and stacked bars labelled outEnd throw with
--- the fix, where pptxgenjs wrote black, a blank slide, a loose box or a file
--- PowerPoint repairs. Placeholders sit top left, charts start in the design
--- system's faces, colours and grid, colW is scaled to the table's w, a cell
--- margin is in points, and "&" in a layout name or company is escaped. save()
--- returns what it measured: overlaps, leftover placeholder text and orphans (a
--- last line of one word). columns(), rows() and inset() split a box, and the
--- slide's margins and gap are the design system's slide slot when it has one.
--- document-design and the pptx skill let a chart take the colours of a
--- convention the reader reads as meaning (existing, demolished and new work,
--- energy classes, status), as the brand default's README now says.
+-- ends on completion criteria. A slip with one meaning is made right: a slide
+-- without a layout takes Page, colW scales to the table's w, "column" is a bar
+-- chart, a negative shadow offset or box size turns, a combo on a second axis
+-- gets its axes, a control character becomes a line break, a picture by path
+-- is read from the run's files, an option left undefined is skipped. What has
+-- no one meaning throws with the fix: an unknown colour, layout, placeholder,
+-- section, shape or chart type, alpha in a colour, a layout defined twice,
+-- stacked bars labelled outEnd, autoPage, an SVG or a web address as a
+-- picture. Placeholders sit top left, charts start in the design system's
+-- faces, colours and grid, a cell margin is in points, and "&" in a layout
+-- name or company is escaped. save() returns what it measured: overlaps,
+-- leftover placeholder text and orphans (a last line of one word). columns(),
+-- rows() and inset() split a box, and the slide's margins and gap are the
+-- design system's slide slot when it has one. document-design and the pptx
+-- skill let a chart take the colours of a convention the reader reads as
+-- meaning (existing, demolished and new work, energy classes, status), as the
+-- brand default's README now says.
 --
 -- Generated through `bff/skills/folder.ts` as 0334 was: the folder is
 -- validated as a platform skill, and name, description, metadata, body and
 -- `revision` are what folder.ts derives. An edit to pptx or
 -- document-design made in Platform -> Skills is overwritten.
 
--- pptx: 8 files, revision cb08153d3eec9cb3c2ed328930ce5a82cd940a7555ef0da9feee43e60afd828a
+-- pptx: 8 files, revision 91fa496a21bbeb085cf4943059803e7de42c40373e743d0ba16e17b7c3a3ebd4
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'pptx',
   $s_fa5785d8$Making a PowerPoint deck? Slides people respect, one idea each, composed in the office's design system and looked at slide by slide.$s_fa5785d8$,
-  $s_c008282d$# A PowerPoint deck
+  $s_baa7c988$# A PowerPoint deck
 
 An architect judges a deck slide by slide, in the first seconds. The goal: the
 person presents it as the office's own without touching it.
@@ -153,20 +158,18 @@ is the floor).
 - **Lists**: one `addText` with runs, `bullet: true` (or `{ type: "number" }`)
   on each, `breakLine: true` on all but the last, spacing by `paraSpaceAfter`
   (`lineSpacing` opens huge gaps). A typed `•` doubles the bullet.
-- **Shapes**: `rectRadius` only on `ROUNDED_RECTANGLE`; no gradients; a
-  negative shadow `offset` corrupts.
-- **Tables**: `colW` in proportion (scaled to `w`); a cell `margin` in points. Borders
-  `[top, right, bottom, left]`, each
+- **Shapes**: `rectRadius` only on `roundRect`; no gradients.
+- **Tables**: `colW` in proportion (scaled to `w`); a cell `margin` in points.
+  Borders `[top, right, bottom, left]`, each
   `{ type: "solid", pt, color }` or `{ type: "none" }`. A long table runs off
   the slide: split it.
 - **Charts** stay native (`addChart`), in the design system's faces and quiet
-  axes, coloured by `series` or by the convention the colour means (README). Values on the bars are `showValue` with `dataLabelPosition`
-  and `dataLabelFormatCode`, then `valAxisHidden`; `showLegend: false` for one
+  axes, coloured by `series` or by the convention the colour means (README).
+  Values on the bars are `showValue` with `dataLabelPosition` and
+  `dataLabelFormatCode`, then `valAxisHidden`; `showLegend: false` for one
   series. One series with a `chartColors` entry per bar colours bar by bar:
   `accent` on the one that matters. A format code follows the viewer's Office
   locale (31,000 where the text says 31 000).
-- **A combo chart on a secondary axis** needs two `valAxes` and two `catAxes`,
-  or PowerPoint calls the file corrupt.
 - One `new PptxGenJS()` per file; speaker notes through `slide.addNotes`.
 
 ## Check every slide
@@ -194,9 +197,9 @@ page 1.
    sentence. A deck held back reaches nobody.
 
 The preview has the design system's faces installed. A face that is only named
-shows a fallback there: give its boxes a tenth more room.$s_c008282d$,
+shows a fallback there: give its boxes a tenth more room.$s_baa7c988$,
   $s_74b6d0cf${"agents":"researcher","title":"PowerPoint decks"}$s_74b6d0cf$::jsonb,
-  true, 'always', 'cb08153d3eec9cb3c2ed328930ce5a82cd940a7555ef0da9feee43e60afd828a', 'migration'
+  true, 'always', '91fa496a21bbeb085cf4943059803e7de42c40373e743d0ba16e17b7c3a3ebd4', 'migration'
 )
 ON CONFLICT ("name") DO UPDATE SET
   "description" = EXCLUDED."description",
@@ -260,7 +263,7 @@ They learned from these sources, read on 2026-11-18; no text or code was copied:
   MIT License. Taken as structure only: a description that says when to use the
   skill, and short, focused skills instead of one long one.
 $f_a612fba9$, 'UTF8'), 3093, 'a612fba9fe11d274b925fa6174ed9e91688dcbcab944443a143c62c262c69346', true),
-  ('SKILL.md', convert_to($f_1a4d1f90$---
+  ('SKILL.md', convert_to($f_86c26cc6$---
 name: pptx
 description: Making a PowerPoint deck? Slides people respect, one idea each, composed in the office's design system and looked at slide by slide.
 license: Proprietary. Attribution in NOTICE.
@@ -400,20 +403,18 @@ is the floor).
 - **Lists**: one `addText` with runs, `bullet: true` (or `{ type: "number" }`)
   on each, `breakLine: true` on all but the last, spacing by `paraSpaceAfter`
   (`lineSpacing` opens huge gaps). A typed `•` doubles the bullet.
-- **Shapes**: `rectRadius` only on `ROUNDED_RECTANGLE`; no gradients; a
-  negative shadow `offset` corrupts.
-- **Tables**: `colW` in proportion (scaled to `w`); a cell `margin` in points. Borders
-  `[top, right, bottom, left]`, each
+- **Shapes**: `rectRadius` only on `roundRect`; no gradients.
+- **Tables**: `colW` in proportion (scaled to `w`); a cell `margin` in points.
+  Borders `[top, right, bottom, left]`, each
   `{ type: "solid", pt, color }` or `{ type: "none" }`. A long table runs off
   the slide: split it.
 - **Charts** stay native (`addChart`), in the design system's faces and quiet
-  axes, coloured by `series` or by the convention the colour means (README). Values on the bars are `showValue` with `dataLabelPosition`
-  and `dataLabelFormatCode`, then `valAxisHidden`; `showLegend: false` for one
+  axes, coloured by `series` or by the convention the colour means (README).
+  Values on the bars are `showValue` with `dataLabelPosition` and
+  `dataLabelFormatCode`, then `valAxisHidden`; `showLegend: false` for one
   series. One series with a `chartColors` entry per bar colours bar by bar:
   `accent` on the one that matters. A format code follows the viewer's Office
   locale (31,000 where the text says 31 000).
-- **A combo chart on a secondary axis** needs two `valAxes` and two `catAxes`,
-  or PowerPoint calls the file corrupt.
 - One `new PptxGenJS()` per file; speaker notes through `slide.addNotes`.
 
 ## Check every slide
@@ -442,7 +443,7 @@ page 1.
 
 The preview has the design system's faces installed. A face that is only named
 shows a fallback there: give its boxes a tenth more room.
-$f_1a4d1f90$, 'UTF8'), 10609, '1a4d1f905e50f6850fc6582fffee55d3ba27eab1c2b88823adf353f1c2583c7f', true),
+$f_86c26cc6$, 'UTF8'), 10445, '86c26cc6be1dc8d24b4c416123e675cf003c55624dd0c775c3103d6b102cdc0c', true),
   ('references/editing.md', convert_to($f_0210d8a1$# Changing a deck someone sent
 
 `pptxgenjs` writes new decks and cannot open one. A deck the person sent is a
@@ -518,7 +519,8 @@ export default async function () {
   return { themed };
 }
 $f_0c664a4f$, 'UTF8'), 1000, '0c664a4fe122291e9ee921a524fb80d36fd1229df4db9f5edac9386f3305a5a3', true),
-  ('scripts/deck.js', convert_to($f_37e8d4f9$import { readFile, writeFile } from "node:fs/promises";
+  ('scripts/deck.js', convert_to($f_2271898e$import { Buffer } from "node:buffer";
+import { readFile, writeFile } from "node:fs/promises";
 import JSZip from "jszip";
 import PptxGenJS from "pptxgenjs";
 import { applyTheme } from "/workspace/skills/pptx/scripts/apply-theme.js";
@@ -534,11 +536,19 @@ const json = async (path) => JSON.parse(await readFile(DESIGN + path, "utf8"));
 const SCHEME = /^(tx|bg)[12]$|^accent[1-6]$/;
 const ENTITY = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const escaped = (text) => String(text).replace(/[&<>"]/g, (char) => ENTITY[char]);
+const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
+const SHAPES = { circle: "ellipse", oval: "ellipse", rectangle: "rect", square: "rect", roundedrect: "roundRect", roundedrectangle: "roundRect" };
+const luminance = (hex) => {
+  const [r, g, b] = [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
 const inches = (margin) => (Array.isArray(margin) && margin[0] < 1 && margin.some((value) => value >= 1) ? margin.map((value) => value / 72) : margin);
-const chartLook = (look, type, data) => {
+const chartLook = (look, type, data, options) => {
   const label = Math.round((look.size.small + look.size.body) / 2);
   const values = (data ?? []).flatMap((series) => series.values ?? []);
   const round = ["pie", "doughnut"].includes(type);
+  const at = options.dataLabelPosition;
+  const inside = round ? at !== "outEnd" : /stacked/i.test(options.barGrouping ?? "") ? at !== "outEnd" : ["inEnd", "ctr", "inBase"].includes(at);
   return {
     chartColors: round || (data ?? []).length !== 1 ? look.series : look.series.slice(0, 1),
     ...Object.fromEntries(["catAxisLabel", "valAxisLabel", "dataLabel", "legend", "catAxisTitle", "valAxisTitle"].flatMap((part) => [[`${part}FontFace`, look.font.body], [`${part}FontSize`, label]])),
@@ -546,7 +556,7 @@ const chartLook = (look, type, data) => {
     titleFontSize: look.size.body,
     catAxisLabelColor: "muted",
     valAxisLabelColor: "muted",
-    dataLabelColor: round ? "paper" : "text",
+    dataLabelColor: inside ? "paper" : "text",
     legendColor: "text",
     titleColor: "ink",
     catAxisLineColor: "lineStrong",
@@ -556,31 +566,79 @@ const chartLook = (look, type, data) => {
     ...(["bar", "area"].includes(type) && values.length && values.every((value) => value >= 0) ? { valAxisMinVal: 0 } : {}),
   };
 };
+const shadowed = (options) =>
+  options?.shadow?.offset < 0 ? { ...options, shadow: { ...options.shadow, offset: -options.shadow.offset, angle: ((options.shadow.angle ?? 0) + 180) % 360 } } : options;
+const shapeOf = (pptx, given) => {
+  if (given !== null && typeof given === "object") return given;
+  const names = Object.values(pptx.ShapeType);
+  const asked = String(given).toLowerCase();
+  const name = names.includes(given) ? given : (names.find((known) => known.toLowerCase() === asked) ?? SHAPES[asked]);
+  if (!name) throw new Error(`no shape ${JSON.stringify(given)}: pptx.ShapeType names them (rect, roundRect, ellipse, line, triangle, rightArrow, chevron, ...)`);
+  return name;
+};
+const chartOf = (pptx, given, options) => {
+  const names = Object.values(pptx.ChartType);
+  const asked = String(given).toLowerCase();
+  if (asked === "column") return ["bar", { barDir: "col", ...options }];
+  const name = names.includes(given) ? given : names.find((known) => known.toLowerCase() === asked);
+  if (!name) throw new Error(`no chart type ${JSON.stringify(given)}: pptx.ChartType names them (${names.join(", ")})`);
+  return [name, options];
+};
 const CALLS = {
-  addText: ([text, options = {}, ...rest]) => [text, { ...(options.placeholder ? {} : { isTextBox: true }), ...options }, ...rest],
+  addText: ([text, options = {}, ...rest]) => [text, shadowed({ ...(options.placeholder ? {} : { isTextBox: true }), ...options }), ...rest],
+  addShape: ([type, options = {}, ...rest], { pptx }) => {
+    const box = { ...options };
+    if (box.w < 0) Object.assign(box, { x: (box.x ?? 0) + box.w, w: -box.w, flipH: !box.flipH });
+    if (box.h < 0) Object.assign(box, { y: (box.y ?? 0) + box.h, h: -box.h, flipV: !box.flipV });
+    return [shapeOf(pptx, type), shadowed(box), ...rest];
+  },
+  addImage: ([options = {}, ...rest]) => {
+    const source = String(options.path ?? options.data ?? "");
+    if (/\.svg$|svg\+xml/i.test(source)) throw new Error("pptxgenjs cannot turn an SVG into a picture inside a run: give it as PNG or JPG");
+    if (/^https?:/i.test(source)) throw new Error("a run has no network: the picture must be a file under /workspace or data");
+    return [shadowed(options), ...rest];
+  },
   addTable: ([rows, options = {}, ...rest]) => {
+    if (options.autoPage) throw new Error("autoPage loses rows here: give each slide its own addTable with the rows that fit");
     const width = Array.isArray(options.colW) ? options.colW.reduce((sum, part) => sum + part, 0) : 0;
     const colW = width && options.w ? { colW: options.colW.map((part) => (part * options.w) / width) } : {};
     const cells = rows.map((row) => row.map((cell) => (cell?.options?.margin === undefined ? cell : { ...cell, options: { ...cell.options, margin: inches(cell.options.margin) } })));
     return [cells, { color: "text", ...options, ...colW, ...(options.margin === undefined ? {} : { margin: inches(options.margin) }) }, ...rest];
   },
-  addChart: (args, look) => {
+  addChart: (args, { look, pptx }) => {
     const combo = Array.isArray(args[0]);
-    const [type, data, options = {}] = combo ? [null, null, args[1]] : args;
-    if (/stacked/i.test(options.barGrouping ?? "") && options.dataLabelPosition === "outEnd")
+    const [given, data, options = {}] = combo ? [null, null, args[1] ?? {}] : args;
+    const [type, own] = combo ? [null, options] : chartOf(pptx, given, options);
+    if (/stacked/i.test(own.barGrouping ?? "") && own.dataLabelPosition === "outEnd")
       throw new Error('stacked bars with dataLabelPosition "outEnd" corrupt the file: use "inEnd", "ctr" or "inBase"');
-    const styled = { ...chartLook(look, type, data), ...options };
-    return combo ? [args[0], styled] : [type, data, styled];
+    const axes = combo && args[0].some((entry) => entry.options?.secondaryValAxis) && !own.valAxes ? { valAxes: [{}, {}], catAxes: [{}, { catAxisHidden: true }] } : {};
+    const styled = { ...chartLook(look, type, data, own), ...axes, ...own };
+    if (!combo) return [type, data, styled];
+    let at = 0;
+    const types = args[0].map((entry) => {
+      const colors = (entry.data ?? []).map((_, index) => look.series[(at + index) % look.series.length]);
+      at += colors.length;
+      return { ...entry, type: chartOf(pptx, entry.type, {})[0], options: { chartColors: colors, ...entry.options } };
+    });
+    return [types, styled];
   },
 };
-const plain = (value) => value !== null && Object.getPrototypeOf(value) === Object.prototype;
+const plain = (value) => typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 const painted = (value, paint, key = "") =>
   Array.isArray(value)
     ? value.map((item) => painted(item, paint, key))
     : plain(value)
       ? Object.fromEntries(Object.entries(value).map(([name, item]) => [name, painted(item, paint, name)]))
-      : /color/i.test(key)
+      : /color|fill|highlight|bkgd/i.test(key) && typeof value === "string"
         ? paint(value)
+        : value;
+const cleaned = (value) =>
+  typeof value === "string"
+    ? value.replace(CONTROL, (char) => (char === "\v" || char === "\f" ? "\n" : ""))
+    : Array.isArray(value)
+      ? value.map(cleaned)
+      : plain(value)
+        ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cleaned(item)]))
         : value;
 const split = (along, size, box, parts, gap) => {
   const weights = typeof parts === "number" ? Array.from({ length: parts }, () => 1) : parts;
@@ -593,16 +651,19 @@ const split = (along, size, box, parts, gap) => {
     return part;
   });
 };
-const brushed = (target, look, placeholders) => {
+const optionsAt = (name, args) => (name === "addImage" ? args[0] : name === "addChart" && !Array.isArray(args[0]) ? args[2] : args[1]);
+const brushed = (target, deck, placeholders) => {
+  const { look } = deck;
   const proxy = new Proxy(target, {
     get: (object, name) =>
       typeof object[name] === "function" && String(name).startsWith("add")
-        ? (...args) => {
-            const own = args[name === "addChart" && !Array.isArray(args[0]) ? 2 : 1]?.placeholder;
+        ? (...given) => {
+            const args = cleaned(given);
+            const own = optionsAt(name, args)?.placeholder;
             if (own !== undefined && !placeholders.includes(own))
               throw new Error(`this slide's layout has ${placeholders.length ? `the placeholders ${placeholders.map((ph) => `"${ph}"`).join(", ")}` : "no placeholders"}, not "${own}"`);
-            const given = CALLS[name] ? CALLS[name](args, look) : args;
-            const result = object[name](...given.map((arg) => painted(arg, look.paint)));
+            const shaped = CALLS[name] ? CALLS[name](args, deck) : args;
+            const result = object[name](...shaped.map((arg) => painted(arg, look.paint)));
             return result === object ? proxy : result;
           }
         : object[name],
@@ -654,15 +715,19 @@ export async function newDeck({ title = "", footer = "" } = {}) {
   const defineSlideMaster = pptx.defineSlideMaster.bind(pptx);
   const layouts = new Map();
   pptx.addSlide = (options = {}) => {
-    const name = typeof options === "string" ? options : options.masterName;
+    const name = (typeof options === "string" ? options : options.masterName) ?? "Page";
     const known = [escaped(name), name].find((key) => layouts.has(key));
-    if (name && !known) throw new Error(`no layout "${name}": the layouts are ${[...layouts.values()].map((entry) => `"${entry.name}"`).join(", ")}`);
-    return brushed(addSlide({ ...(typeof options === "string" ? {} : options), masterName: known }), look, layouts.get(known)?.placeholders ?? []);
+    if (!known) throw new Error(`no layout "${name}": the layouts are ${[...layouts.values()].map((entry) => `"${entry.name}"`).join(", ")}`);
+    const section = typeof options === "string" ? undefined : options.sectionTitle;
+    if (section !== undefined && !pptx.sections.some((entry) => entry.title === section))
+      throw new Error(`no section "${section}": ${pptx.sections.length ? `the sections are ${pptx.sections.map((entry) => `"${entry.title}"`).join(", ")}` : "add it first with pptx.addSection({ title })"}`);
+    return brushed(addSlide({ ...(typeof options === "string" ? {} : options), masterName: known }), { look, pptx }, layouts.get(known).placeholders);
   };
   pptx.defineSlideMaster = (props) => {
     const objects = (props.objects ?? []).map((object) =>
       object.placeholder ? { ...object, placeholder: { ...object.placeholder, options: { align: "left", valign: "top", margin: 0, ...object.placeholder.options } } } : object,
     );
+    if (layouts.has(escaped(props.title))) throw new Error(`a layout "${props.title}" exists, and pptxgenjs keeps the first: give this one its own name`);
     layouts.set(escaped(props.title), { name: props.title, placeholders: objects.flatMap((object) => (object.placeholder ? [object.placeholder.options.name] : [])) });
     defineSlideMaster(painted({ ...props, title: escaped(props.title), objects }, look.paint));
   };
@@ -673,19 +738,23 @@ export async function newDeck({ title = "", footer = "" } = {}) {
   const edge = own ? { top: inch(own.margin.top), margin: inch(own.margin.side), bottom: inch(own.margin.bottom), gap: inch(own.gap) } : { top: 0.45, margin: 0.6, bottom: 0.45, gap: 0.3 };
   const frame = { w: 10, h: 5.625, ...edge, footer: 5.625 - edge.bottom, source: 5.625 - edge.bottom - 0.4 };
   const area = { x: frame.margin, y: frame.top, w: frame.w - 2 * frame.margin, h: frame.source - 0.15 - frame.top };
-  const on = (background, slot) => look.color(DARK.includes(background) ? "paper" : slot);
-  const layout = (name, { background = "paper", objects = [] } = {}) =>
-    pptx.defineSlideMaster({
+  const on = (dark, slot) => look.color(dark ? "paper" : slot);
+  const layout = (name, { background = "paper", objects = [] } = {}) => {
+    const ground = typeof background === "string" ? background : (background?.color ?? "paper");
+    const fill = look.paint(ground);
+    const dark = DARK.includes(ground) || luminance(fill) < 0.18;
+    return pptx.defineSlideMaster({
       title: name,
-      background: { color: look.color(background) },
+      background: { ...(typeof background === "string" ? {} : background), color: fill },
       objects: [
         ...objects,
         ...(footer
-          ? [{ text: { text: footer, options: { x: frame.margin, y: frame.footer, w: area.w - 1, h: 0.25, fontFace: look.font.strong, fontSize: look.size.small, color: on(background, "ink"), margin: 0, valign: "top" } } }]
+          ? [{ text: { text: footer, options: { x: frame.margin, y: frame.footer, w: area.w - 1, h: 0.25, fontFace: look.font.strong, fontSize: look.size.small, color: on(dark, "ink"), margin: 0, valign: "top" } } }]
           : []),
       ],
-      slideNumber: { x: frame.w - frame.margin - 1, y: frame.footer, w: 1, h: 0.25, fontFace: look.font.body, fontSize: look.size.small, color: on(background, "faint"), align: "right", valign: "top", margin: [0, 0, 0, 0] },
+      slideNumber: { x: frame.w - frame.margin - 1, y: frame.footer, w: 1, h: 0.25, fontFace: look.font.body, fontSize: look.size.small, color: on(dark, "faint"), align: "right", valign: "top", margin: [0, 0, 0, 0] },
     });
+  };
   const source = (slide, text) =>
     slide.addText(text, { x: frame.margin, y: frame.source, w: area.w, h: 0.25, fontFace: look.font.body, fontSize: Math.round((look.size.small + look.size.body) / 2), color: look.color("faint"), margin: 0, valign: "top", isTextBox: true });
   layout("Page");
@@ -701,13 +770,18 @@ export async function newDeck({ title = "", footer = "" } = {}) {
     inset: (box, by = frame.gap) => ({ x: box.x + by, y: box.y + by, w: box.w - 2 * by, h: box.h - 2 * by }),
     async save(name) {
       const path = `/workspace/${name}`;
+      const filed = new Set(pptx.sections.flatMap((section) => section._slides));
+      const loose = pptx.sections.length ? pptx._slides.filter((slide) => !filed.has(slide)).map((slide) => slide._slideNum) : [];
+      if (loose.length) throw new Error(`slides ${loose.join(", ")} belong to no section: add the first section before the first slide`);
+      const media = [...pptx._slides, ...pptx.slideLayouts].flatMap((target) => target._relsMedia ?? []).filter((rel) => rel.path && !rel.data && rel.type !== "online");
+      await Promise.all(media.map(async (rel) => (rel.data = Buffer.from(await readFile(rel.path)).toString("base64"))));
       await writeFile(path, await embedFonts(await applyTheme(await pptx.write({ outputType: "uint8array" }), look.theme)));
       const { theme, overlaps, leftovers, orphans } = await readDeck(path);
       return { path, theme, overlaps, leftovers, orphans };
     },
   };
 }
-$f_37e8d4f9$, 'UTF8'), 10711, '37e8d4f9157114d8297e9ea77acc9d1faa0187356251f732fa6f2becd90afdd8', true),
+$f_2271898e$, 'UTF8'), 16023, '2271898ef3e3dffa0923cf4392f541537e5f6ea01087dc568e8966b831661a39', true),
   ('scripts/embed-fonts.js', convert_to($f_167e041b$import { readdir, readFile, writeFile } from "node:fs/promises";
 import JSZip from "jszip";
 
@@ -1718,7 +1792,7 @@ DECLARE
 BEGIN
   SELECT string_agg("expected"."name", ', ') INTO missing
   FROM (VALUES
-    ('pptx', 'cb08153d3eec9cb3c2ed328930ce5a82cd940a7555ef0da9feee43e60afd828a', 8),
+    ('pptx', '91fa496a21bbeb085cf4943059803e7de42c40373e743d0ba16e17b7c3a3ebd4', 8),
     ('document-design', 'a5d93d68c796de4a71aa0d24483c2ee6eeb0283d877b66df7e11e069b7618437', 2)
   ) AS "expected"("name", "revision", "files")
   WHERE NOT EXISTS (

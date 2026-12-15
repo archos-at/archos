@@ -237,12 +237,17 @@ fallback face, as on any computer without it.
   answer first, chartjunk): how each slot reads on a slide, what makes a slide good, and
   when the deck is done. What code can hold, `deck.js` holds instead of a rule: the design
   system, the theme and faces, footer and page numbers on every layout, the faces embedded,
-  one row at the foot of a slide for its source, `columns()` and `rows()` to split a box,
-  and on every slide a colour given as a slot name (`"muted"`), options objects copied, text
-  boxes marked as such, placeholders top left, table text in `text` with cell margins in
-  points, and charts in the design system's faces, colours and grid. What pptxgenjs would
-  write wrong or broken throws with the fix: an unknown colour, layout or placeholder, alpha
-  in a colour, a table whose `colW` misses its `w`, stacked bars labelled `outEnd`. `save()`
+  one row at the foot of a slide for its source, `columns()`, `rows()` and `inset()` to split
+  a box, and on every slide a colour given as a slot name (`"muted"`), options objects copied,
+  text boxes marked as such, placeholders top left, table text in `text` with cell margins in
+  points, and charts in the design system's faces, colours and grid. A slip with one meaning
+  is made right: a slide without a layout takes the page layout, `colW` scales to `w`,
+  `"column"` is a bar chart, a negative shadow offset or box size turns, a combo on a second
+  axis gets its axes, a control character becomes a line break, a picture by path is read
+  from the run's files. What pptxgenjs would write wrong or broken, with no one meaning,
+  throws with the fix: an unknown colour, layout, placeholder, section, shape or chart type,
+  alpha in a colour, a layout defined twice, stacked bars labelled `outEnd`, `autoPage`, an
+  SVG or a web address as a picture. `save()`
   returns what `read.js` measured, set in the design system's faces rather than by box: text
   that runs into other text or off the slide, leftover placeholder text, and orphans (a last
   line of one word); the deck is done when all three are empty and every slide was seen.

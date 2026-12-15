@@ -178,6 +178,31 @@ export default async function () {
   assert.match(body.value.placeholder ?? "", /no placeholders, not "title"/);
 });
 
+test("a deck's slip that has one meaning is made right: no layout named, a column chart, a shadow cast up, a stray control character, an option left undefined, a picture by path", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
+  const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const mounted = [...designMount, { path: "/workspace/plan.png", base64: pixel }, ...[...folders.get("pptx")].map(([path, bytes]) => ({ path: `${MOUNT}pptx/${path}`, base64: bytes.toString("base64") }))];
+  const source = `import { newDeck } from "${MOUNT}pptx/scripts/deck.js";
+export default async function () {
+  const deck = await newDeck({ title: "t", footer: "Haus Linde" });
+  const slide = deck.pptx.addSlide();
+  slide.addText("Kosten\\vund Termine", { x: 0.6, y: 0.5, w: 8, h: 0.6, color: undefined, shadow: { type: "outer", offset: -2, angle: 45, blur: 3, opacity: 0.3, color: "ink" } });
+  slide.addChart("column", [{ name: "Kosten", labels: ["A", "B"], values: [1, 2] }], { x: 0.6, y: 1.3, w: 4, h: 3 });
+  slide.addImage({ path: "/workspace/plan.png", x: 5, y: 1.3, w: 2, h: 2 });
+  return deck.save("Slip.pptx");
+}`;
+  const body = await run("slips made right", source, mounted);
+  assert.equal(body.status, "ok", body.stderr);
+  const zip = await JSZip.loadAsync(Buffer.from(body.files.find((file) => file.path === "/workspace/Slip.pptx").base64, "base64"));
+  const read = (name) => zip.file(name).async("string");
+  const layout = (await read("ppt/slides/_rels/slide1.xml.rels")).match(/slideLayouts\/(slideLayout\d+\.xml)/)[1];
+  assert.match(await read(`ppt/slideLayouts/${layout}`), /<p:cSld name="Page"/, "a slide without masterName takes the Page layout, footer and number");
+  assert.match(await read("ppt/charts/chart1.xml"), /<c:barDir val="col"\/>/, "\"column\" is a bar chart with barDir col");
+  const xml = await read("ppt/slides/slide1.xml");
+  assert.match(xml, /<a:outerShdw [^>]*dist="\d+" dir="13500000"/, "a negative offset casts the shadow the other way, 45° + 180°");
+  assert.doesNotMatch(xml, /\v/, "a vertical tab is a line break, not a character that breaks the XML");
+  assert.ok(Object.keys(zip.files).some((name) => /^ppt\/media\/.+\.png$/.test(name)), "a picture given by path is read from the run's files");
+});
+
 test("a design system that names its own slide frame places the deck in it, millimetres to inches", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
   const own = { ...JSON.parse(design.get("design.json")), slide: { margin: { top: 25.4, side: 50.8, bottom: 12.7 }, gap: 12.7 } };
   const mounted = [
