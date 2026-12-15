@@ -2576,6 +2576,10 @@
     "de": "Claude, Cursor und andere Assistenten zeigen Piloti jetzt mit eigenem Namen und Icon an und erhalten Such- und Abfrageergebnisse in einem strukturierten Format, das sie zuverlässig auslesen können."
   },
   {
+    "en": "Click a component in an IFC model and choose „Fragen“: your next question is about exactly that wall, door or window, and ARCHOS reads it from the model by its GlobalId before it answers.",
+    "de": "Klicken Sie auf eine Komponente in einem IFC-Modell und wählen Sie „Fragen“: Ihre nächste Frage bezieht sich genau auf diese Wand, Tür oder dieses Fenster, und ARCHOS liest das Bauteil anhand seiner GlobalId aus dem Modell aus, bevor es antwortet."
+  },
+  {
     "en": "Click a passage to open its document at that spot; only documents you may open are listed.",
     "de": "Klicken Sie auf eine Textstelle, um das zugehörige Dokument an dieser Stelle zu öffnen; aufgelistet werden nur Dokumente, die Sie öffnen dürfen."
   },
@@ -4096,6 +4100,10 @@
     "de": "Menüs und Auswahllisten haben jetzt denselben Eckenradius wie die sie umgebenden Karten und wirken dadurch nicht mehr runder als der Rest der Seite."
   },
   {
+    "en": "Messen now works on Word, Excel and PowerPoint files and on DXF drawings, on the pages the preview shows: set the scale once at a length you know under „Maßstab prüfen“, on a DXF the scale bar in its frame, and lengths and areas follow.",
+    "de": "Messen funktioniert jetzt bei Word-, Excel- und PowerPoint-Dateien sowie bei DXF-Zeichnungen auf den von der Vorschau angezeigten Seiten: Stellen Sie unter „Maßstab prüfen“ einmal anhand einer bekannten Länge den Maßstab ein – bei DXF-Zeichnungen anhand des Maßstabsbalkens in seinem Rahmen. Danach werden Längen und Flächen ermittelt."
+  },
+  {
     "en": "Messen works the moment a drawing opens: two clicks make a length, three or more points an area, and Enter or a double click ends it. The value stands at the line, „Als Anmerkung“ beside it writes it into an annotation, and „≈“ with „Maßstab prüfen“ shows only when the scale is in doubt.",
     "de": "Messen geht, sobald ein Plan offen ist: Zwei Klicks ergeben eine Strecke, drei oder mehr Punkte eine Fläche, Enter oder ein Doppelklick beendet. Der Wert steht an der Linie, „Als Anmerkung“ daneben schreibt ihn in eine Anmerkung, und „≈“ mit „Maßstab prüfen“ erscheint nur, wenn der Maßstab unsicher ist."
   },
@@ -5298,6 +5306,14 @@
   {
     "en": "See what a new version of a document changed: filter for documents whose stated facts differ from the version they replaced, such as a new building class or one more storey, and each result names the change, before and after. The filter panel also says how many documents Piloti has not read yet, so a count never suggests they lack a value.",
     "de": "Sehen Sie, was eine neue Fassung geändert hat: Filtern Sie nach Dokumenten, deren Angaben von der ersetzten Fassung abweichen, etwa eine neue Gebäudeklasse oder ein Geschoss mehr, und jeder Treffer nennt die Änderung mit altem und neuem Wert. Die Filterleiste sagt außerdem, wie viele Dokumente Piloti noch nicht gelesen hat, damit eine Zahl nie den Eindruck erweckt, ihnen fehle ein Wert."
+  },
+  {
+    "en": "Select a passage in a Markdown, CSV or text file and choose „Anmerkung“: the Anmerkung sits on exactly those words, which stay shaded with its pin, and it finds them again in a new Fassung.",
+    "de": "Wählen Sie eine Passage in einer Markdown-, CSV- oder Textdatei aus und wählen Sie „Anmerkung“: Die Anmerkung bezieht sich genau auf diese Wörter, die mit ihrem Pin schattiert bleiben und in einer neuen Fassung wiedergefunden werden."
+  },
+  {
+    "en": "Select a passage in a Markdown, CSV or text file and choose „Fragen“: your next question is about exactly those words, and ARCHOS answers about that passage rather than the whole file.",
+    "de": "Wählen Sie eine Passage in einer Markdown-, CSV- oder Textdatei aus und wählen Sie „Fragen“: Ihre nächste Frage bezieht sich genau auf diese Wörter, und ARCHOS antwortet anhand dieser Passage statt anhand der gesamten Datei."
   },
   {
     "en": "Select several files as in Finder or Explorer: Shift-click selects a range, Ctrl- or Cmd-click adds one file, and dragging over empty space draws a box that selects every file it touches.",
