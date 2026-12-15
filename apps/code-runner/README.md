@@ -292,7 +292,8 @@ WebSocket, through the `BROWSER_RENDERER` service binding to the external servic
 configured only for a run whose source names the library, a run may open 2 browsers, and every socket
 is closed in the run's `finally`. The backend refuses a scoped specifier, so the manifest entry is named
 `cloudflare-puppeteer` with `import: "@cloudflare/puppeteer"`, and the runner rewrites the import
-specifier before the run.
+specifier before the run, in the source and in every script file sent in, so a skill's script such as
+`docx`'s `charts.js` reaches the browser when the run imports it.
 
 When the renderer answers `503` and the run then fails, the runner answers `503 busy` for the whole
 run, like a full slot. What the browser may do is the renderer's business:
