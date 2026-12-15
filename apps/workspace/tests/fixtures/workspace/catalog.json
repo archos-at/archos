@@ -15,7 +15,7 @@
    "name": "cross-project-brief",
    "domain": "projects",
    "summary": "Read another project’s key facts",
-   "description": "Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+   "description": "Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
    "readOnly": true,
    "destructive": false,
    "describe": "cross-project-brief is not offered to you: you do this with your own tool ops__cross_project_brief. Call that instead."
@@ -24,7 +24,7 @@
    "name": "cross-project-projects",
    "domain": "projects",
    "summary": "List the office’s other projects",
-   "description": "Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+   "description": "Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
    "readOnly": true,
    "destructive": false,
    "describe": "cross-project-projects is not offered to you: you do this with your own tool ops__cross_project_projects. Call that instead."
@@ -33,7 +33,7 @@
    "name": "cross-project-search",
    "domain": "projects",
    "summary": "Search the office’s other projects",
-   "description": "Searches the office’s OTHER projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, information requests). The project asked from is never included. One call searches at most 40 projects; a numeric `nextOffset` continues as `offset`. A hit is a precedent, not a norm, and only its passage is available. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+   "description": "Searches the office’s other projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, information requests). The project asked from is never included. One call searches at most 40 projects; a numeric `nextOffset` continues as `offset`. A hit is a precedent, not a norm, and only its passage is available. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
    "readOnly": true,
    "destructive": false,
    "describe": "cross-project-search is not offered to you: you do this with your own tool ops__cross_project_search. Call that instead."
