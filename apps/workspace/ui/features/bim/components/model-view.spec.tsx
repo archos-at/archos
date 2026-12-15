@@ -35,6 +35,7 @@ vi.mock('./ifc-viewer-canvas', () => ({
     onHover?: (hover: ViewerHover | null) => void
     onContextTarget?: (target: { x: number; y: number; element: BimViewerElement | null; atMetres: number | null }) => void
     boxedExpressId?: number | null
+    fitNonce?: number
   }) => {
     const { onStatus, onBounds } = props
     useEffect(() => {
@@ -46,7 +47,7 @@ vi.mock('./ifc-viewer-canvas', () => ({
     }, [onStatus])
     return (
       <>
-        <canvas data-testid="ifc-canvas" data-boxed={props.boxedExpressId ?? ''} tabIndex={0} />
+        <canvas data-testid="ifc-canvas" data-boxed={props.boxedExpressId ?? ''} data-fit={props.fitNonce ?? 0} tabIndex={0} />
         <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
         <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
         <button type="button" data-testid="click-wall" onClick={() => props.onSelect?.(WALL)} />
@@ -338,6 +339,20 @@ describe('ModelView — search', () => {
     await user.click(await screen.findByRole('option', { name: /AW 38/ }))
     expect(controller.selectedGlobalId).toBe('g-w1')
     expect(screen.queryByTestId('model-search')).not.toBeInTheDocument()
+  })
+
+  it('isolates every hit and frames them, as Home does while they are all that is shown', async () => {
+    const user = userEvent.setup()
+    state.elements = [WALL, { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }]
+    render(<Harness />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled())
+    const fitsBefore = Number(screen.getByTestId('ifc-canvas').dataset.fit)
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.keyboard('walls')
+    await user.click(await screen.findByRole('option', { name: /^Isolate all/ }))
+
+    expect(controller.viewport.visibility.isolated?.size).toBe(2)
+    expect(Number(screen.getByTestId('ifc-canvas').dataset.fit)).toBe(fitsBefore + 1)
   })
 
   it('opens on ⌘F too, and Escape closes it without touching the selection', async () => {

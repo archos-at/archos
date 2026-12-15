@@ -14,7 +14,7 @@ export interface ModelSearchState {
 
 /** The search's open state and what a pick does: select the element on its storey and bring it into view. */
 export function useModelSearch(
-  viewport: Pick<ModelViewport, 'focus'> & { visibility: Pick<ModelViewport['visibility'], 'isolate'> },
+  viewport: Pick<ModelViewport, 'focus' | 'fit'> & { visibility: Pick<ModelViewport['visibility'], 'isolate'> },
   select: (element: BimViewerElement) => void,
   focusViewport: () => void
 ): ModelSearchState {
@@ -34,6 +34,7 @@ export function useModelSearch(
   const isolate = useCallback(
     (expressIds: readonly number[]) => {
       viewport.visibility.isolate(expressIds)
+      viewport.fit()
       close()
     },
     [viewport, close]
