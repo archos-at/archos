@@ -180,6 +180,10 @@
     "de": "Ein Diagramm, das ARCHOS in ein Word-Dokument einfügt, ist jetzt immer ein echtes Diagramm – mit Achse sowie den Farben und Füllungen der Datenreihen des Büros, auch wenn es nur zwei Werte vergleicht; zuvor konnte ein kurzer Vergleich als einfache dunkle Balken ohne Achse erscheinen."
   },
   {
+    "en": "A chart in a Word file ARCHOS writes is drawn as a picture again: the helper that draws it could not start its browser, so the chart showed as an empty box outside recent versions of Word.",
+    "de": "Ein Diagramm in einer von ARCHOS erstellten Word-Datei wird wieder als Bild dargestellt: Das Hilfsprogramm konnte seinen Browser nicht starten, sodass das Diagramm in älteren Word-Versionen als leeres Feld erschien."
+  },
+  {
     "en": "A chart in a Word file ARCHOS writes now shows in every program that opens the file, in the office's typeface, instead of only in recent versions of Word.",
     "de": "Ein von ARCHOS erstelltes Diagramm in einer Word-Datei wird jetzt in jedem Programm, das die Datei öffnet, in der Schriftart des Büros angezeigt – nicht mehr nur in aktuellen Word-Versionen."
   },
@@ -4664,6 +4668,10 @@
     "de": "Offene Punkte werden nur dann farblich markiert, wenn sie Ihnen zugewiesen oder überfällig sind. Die Filter stehen in einer Zeile aus abgerundeten Chips; „Alle“ setzt sie zurück. Wer für einen Punkt zuständig ist und bis wann, steht rechts jeweils in einer eigenen Spalte."
   },
   {
+    "en": "Opening Eigenschaften from the selected component's pill now moves the keyboard into the panel, so Esc closes it straight away. Before, the focus fell to the page and Esc did nothing until the model was clicked again.",
+    "de": "Beim Öffnen von Eigenschaften über die Pill der ausgewählten Komponente liegt der Tastaturfokus nun im Panel, sodass Esc es sofort schließt. Zuvor fiel der Fokus auf die Seite, und Esc bewirkte nichts, bis die Komponente erneut angeklickt wurde."
+  },
+  {
     "en": "Opening a change now zooms and pans the plan to it, above the sheet that covers the plan in a narrow view. A thread card beside a mark ends above the plan's bar instead of under it.",
     "de": "Wenn Sie eine Änderung öffnen, zoomt der Plan jetzt darauf und verschiebt sich dorthin – über das Sheet, das den Plan in der schmalen Ansicht verdeckt. Eine Thread-Karte neben einer Markierung endet oberhalb der Planleiste statt darunter."
   },
@@ -5810,6 +5818,10 @@
   {
     "en": "The E-Mail-Verlauf now names the folder each filed attachment lies in, under the file's name.",
     "de": "Der E-Mail-Verlauf gibt jetzt unter dem Dateinamen den Ordner an, in dem der jeweilige Anhang abgelegt ist."
+  },
+  {
+    "en": "The Eigenschaften panel of an IFC component now heads with the same readable name as the pill and the menu, without Revit's internal number.",
+    "de": "Im Eigenschaften-Panel einer IFC-Komponente steht jetzt derselbe lesbare Name wie auf der Pill und im Menü, ohne Revit-interne Nummer."
   },
   {
     "en": "The English home page no longer plays the knowledge animation, whose frames carry German text; it shows the section's text alone until an English version exists. Website headings no longer break short words with an automatic hyphen (\"com-pares\"); a long German word breaks only where the text marks it.",
