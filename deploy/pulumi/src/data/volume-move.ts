@@ -2,7 +2,7 @@ import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from "../config";
 import { scaledCpuRequest } from "../config/cpu-requests";
-import { BOOTSTRAP_JOB_RESOURCES, JOB_DEFAULTS } from "../constants";
+import { BOOTSTRAP_JOB_RESOURCES, JOB_DEFAULTS, volumeMoveJob } from "../constants";
 import { commonLabels } from "../platform/namespaces";
 import { onNodeGroup } from "../platform/scheduling";
 import { hardenedJobSecurityContext } from "../platform/security";
@@ -32,9 +32,13 @@ bind() {
   kubectl patch pv "$2" -p '{"spec": {"persistentVolumeReclaimPolicy": "Delete"}}'
   kubectl annotate pv "$2" "$CLAIM_ANNOTATION-"
 }
+present() {
+  deleting=$(k get pvc "$1" -o jsonpath='{.metadata.deletionTimestamp}' 2>/dev/null) || return 1
+  [ -z "$deleting" ]
+}
 scale_back() {
   for i in $(seq 0 $((REPLICAS - 1))); do
-    k get pvc "$CLAIM-$STS-$i" >/dev/null 2>&1 && continue
+    present "$CLAIM-$STS-$i" && continue
     echo "$CLAIM-$STS-$i is missing: $STS stays at 0 replicas, so no peer starts on an empty volume. Its copy is the PV annotated $CLAIM_ANNOTATION=$NS/$CLAIM-$STS-$i, its old volume the PV annotated $REPLACED_ANNOTATION; docs/deployment/kubernetes.md#storage--what-it-is-and-isnt"
     return 1
   done
@@ -43,7 +47,8 @@ scale_back() {
 
 for i in $(seq 0 $((REPLICAS - 1))); do
   pvc="$CLAIM-$STS-$i"
-  k get pvc "$pvc" >/dev/null 2>&1 && continue
+  present "$pvc" && continue
+  k wait --for=delete "pvc/$pvc" --timeout=5m
   pv=$(annotated_pv "$CLAIM_ANNOTATION" "$pvc" | head -n 1)
   [ -n "$pv" ] && { echo "finishing the move of $pvc onto $pv"; bind "$pvc" "$pv" '{}'; }
 done
@@ -51,7 +56,7 @@ done
 moves=""
 for i in $(seq 0 $((REPLICAS - 1))); do
   pvc="$CLAIM-$STS-$i"
-  k get pvc "$pvc" >/dev/null 2>&1 || continue
+  present "$pvc" || continue
   class=$(k get pvc "$pvc" -o jsonpath='{.spec.storageClassName}')
   size=$(k get pvc "$pvc" -o jsonpath='{.spec.resources.requests.storage}')
   if [ "$class" != "$CLASS" ] || [ "$(bytes "$size")" -gt "$WANT_BYTES" ]; then
@@ -84,6 +89,12 @@ for i in $(seq 0 $((REPLICAS - 1))); do
 done
 
 for p in $moves; do
+  k delete pod "move-$p" --ignore-not-found --timeout=5m
+  k delete pvc "$p-next" --ignore-not-found --timeout=5m
+  for stale in $(annotated_pv "$CLAIM_ANNOTATION" "$p"); do
+    echo "discarding $stale, a copy of $p an earlier run never swapped in"
+    kubectl patch pv "$stale" -p "$(jq -nc --arg a "$CLAIM_ANNOTATION" '{metadata: {annotations: {($a): null}}, spec: {persistentVolumeReclaimPolicy: "Delete"}}')"
+  done
   kubectl patch pv "$(k get pvc "$p" -o jsonpath='{.spec.volumeName}')" -p '{"spec": {"persistentVolumeReclaimPolicy": "Retain"}}'
   pvc_json "$p-next" "" '{}' | k apply -f -
   jq -n --arg n "move-$p" --arg img "$COPY_IMAGE" --arg from "$p" --arg to "$p-next" --arg sts "$STS" --arg cmd "$COPY_SCRIPT" \
@@ -102,6 +113,7 @@ for p in $moves; do
   [ "$phase" = Succeeded ] || { echo "the copy of $p failed; $p is untouched"; exit 1; }
 done
 
+for p in $moves; do k delete pod "move-$p" --timeout=5m; done
 moved=1
 for p in $moves; do
   labels=$(k get pvc "$p" -o json | jq -c '.metadata.labels // {}')
@@ -110,8 +122,8 @@ for p in $moves; do
   kubectl patch pv "$new" -p '{"spec": {"persistentVolumeReclaimPolicy": "Retain"}}'
   kubectl annotate --overwrite pv "$new" "$CLAIM_ANNOTATION=$NS/$p"
   kubectl annotate --overwrite pv "$old" "$REPLACED_ANNOTATION=$NS/$p"
-  k delete pvc "$p-next"
-  k delete pvc "$p"
+  k delete pvc "$p-next" --timeout=5m
+  k delete pvc "$p" --timeout=5m
   bind "$p" "$new" "$labels"
 done
 
@@ -147,7 +159,7 @@ export function moveVolumesToConfigured(
     claim?: string;
   },
 ): k8s.batch.v1.Job {
-  const name = `${args.name}-volume-move`;
+  const name = volumeMoveJob(args.name);
   const labels = commonLabels(name);
   const { namespace } = args;
   const account = new k8s.core.v1.ServiceAccount(name, { metadata: { name, namespace, labels } }, { provider });

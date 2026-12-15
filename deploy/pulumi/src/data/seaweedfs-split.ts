@@ -448,5 +448,6 @@ export function installSplitSeaweedFS(
     masterAddress,
     filerAddress: `${SEAWEED.filer}:${PORT.seaweedFiler}`,
     pdbs,
+    ready: [],
   };
 }

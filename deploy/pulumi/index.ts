@@ -190,7 +190,7 @@ const migratedSchema = runMigrations(wiring, cfg, secrets, [
   onlineIndexes,
 ]);
 const migrations = postgres.renameRlsRoles([migratedSchema]);
-const backfillsBefore = installBackfills(wiring, cfg, secrets, "before-readers", [migrations, qdrant.service]);
+const backfillsBefore = installBackfills(wiring, cfg, secrets, "before-readers", [migrations, ...qdrant.ready]);
 const afterBackfills = backfillsBefore ? [backfillsBefore] : [];
 
 if (cfg.auth.requireAuth) {
@@ -205,7 +205,7 @@ const apiDependsOn = [
   postgres.initJob,
   seaweed.bucketInitJob,
   dragonfly.service,
-  qdrant.service,
+  ...qdrant.ready,
   ...afterBackfills,
 ];
 const api = installApi(wiring, cfg, secrets, apiDependsOn);
@@ -218,7 +218,7 @@ const backendDependsOn = [
   postgres.pooler,
   seaweed.bucketInitJob,
   dragonfly.service,
-  qdrant.service,
+  ...qdrant.ready,
   ...afterBackfills,
 ];
 const backend = installBackend(wiring, cfg, secrets, backendDependsOn);
@@ -238,7 +238,7 @@ const files = installFiles(wiring, cfg, secrets, [
   ...postgres.filesStoreDeps,
   seaweed.bucketInitJob,
   dragonfly.service,
-  qdrant.service,
+  ...qdrant.ready,
   api.deployment,
   frontend.deployment,
 ]);
@@ -276,7 +276,7 @@ const agentWorker = installAgentWorker(wiring, cfg, secrets, [
   postgres.pooler,
   dragonfly.service,
   seaweed.bucketInitJob,
-  qdrant.service,
+  ...qdrant.ready,
   ...queueScalerDeps,
   ...afterBackfills,
 ]);
@@ -286,7 +286,7 @@ const folderCardsWorker = installFolderCardsWorker(wiring, cfg, secrets, [
   postgres.pooler,
   dragonfly.service,
   seaweed.bucketInitJob,
-  qdrant.service,
+  ...qdrant.ready,
   ...queueScalerDeps,
   ...afterBackfills,
 ]);
@@ -365,6 +365,7 @@ if (cfg.observability.enabled) {
           [
             gatewayResources.gateway,
             clickhouse.service,
+            clickhouse.move,
             langfuseQueue.service,
             seaweed.bucketInitJob,
             ...postgres.langfuseStoreDeps,

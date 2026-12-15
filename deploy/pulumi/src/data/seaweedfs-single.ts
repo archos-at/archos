@@ -158,5 +158,6 @@ export function installSingleNodeSeaweedFS(
     masterAddress: `${SEAWEED.filer}:${PORT.seaweedMaster}`,
     filerAddress: `${SEAWEED.filer}:${PORT.seaweedFiler}`,
     pdbs: [],
+    ready: [move],
   };
 }
