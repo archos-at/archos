@@ -688,16 +688,18 @@ not in it. The viewer's pill (`document-view/plan-tools.tsx`) carries two words,
 and on touch a third, „Fragen“.
 „Anmerkung" takes the pin in hand, and the next click on the page sets it and
 opens the draft card there. „Messen" takes the tape everywhere but a phone,
-for anyone who may read the document, since it keeps nothing; where the
-organization holds `drawing-measure` but the file is a DXF drawing
-(`isDrawingRenditionSource`), the read says `measureNeedsPdf` and the word
-stays, refused, saying why; an office file carries no Messen at all. A JPG, PNG
-or WebP is measured as a scanned page: the tape reads it as an upright one-page
-PDF (`as_page` in `packages/agent/src/agent/tools/drawings/sheet_source.py`),
-so it measures once a person sets a scale at a known length. Which files the
-tape, its snap, rooms and calibrations read is one rule, `isTapeDocument`
-(`apps/workspace/bff/drawing-tape/wire.ts`), by the name's ending as the
-backend reads it. Every document its reader may write carries Anmerkungen, on
+for anyone who may read the document, since it keeps nothing, on every file
+with pages: a PDF, a JPG, PNG or WebP, an office file and a DXF drawing. Which
+file has pages is one rule, `surfaceOf` (`apps/workspace/bff/documents/file-surface.ts`),
+which the view, the tape, its snap, rooms and calibrations read. The tape reads
+the pages the view shows: the file's `pdf` form, which is a PDF itself and the
+file service's drawing of an office file or a DXF, and a picture as an upright
+one-page PDF (`as_page` in `packages/agent/src/agent/tools/drawings/sheet_source.py`).
+A file with no `pdf` form answers `no_such_form`, and the tape says the file
+has no pages to read. A page whose own figures do not confirm a scale, which a
+picture, a scan, an office page and a drawn DXF usually are, measures once a
+person sets a scale at a known length; on a DXF the scale bar in its frame is
+one. Every document its reader may write carries Anmerkungen, on
 every shelf, and the tape and a wake reach Meine Ablage as they reach a
 project: the tape's call names its file, so the envelope carries the owner's
 own shelf for it alone (`askTapeEngine`, `apps/workspace/bff/drawing-tape/engine.ts`), and a

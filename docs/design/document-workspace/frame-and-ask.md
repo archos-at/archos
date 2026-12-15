@@ -140,8 +140,8 @@ gets everything, with no target under 44 px.
 
 | Kind | The view |
 |---|---|
-| vector PDF, DXF | everything |
-| Office file | served as a PDF, and behaves like any paged document |
+| vector PDF | everything |
+| Office file, DXF | its PDF pages, with everything a PDF has; Messen once a person sets a scale at a known length, as the page's own figures seldom confirm one |
 | scanned PDF | Anmerkung and asking (read from the image); the Index chip says „nicht verglichen“; no rooms |
 | image, site photo | a scanned page: Messen once a person sets its scale at a known length, Anmerkung and asking; no rooms |
 | text, HTML | no bar |
@@ -149,7 +149,9 @@ gets everything, with no target under 44 px.
 | a held file | a notice |
 | a mail thread | keeps its rail |
 
-A tool the kind cannot use is not drawn.
+A tool the kind cannot use is not drawn. Which row a file takes is one rule,
+`surfaceOf` (`apps/workspace/bff/documents/file-surface.ts`), which the view and
+the tape both read.
 
 **Every shelf.** A document of a project, the Bürobibliothek, the Grundlagen
 or Meine Ablage carries the same words; what the person may do decides them,

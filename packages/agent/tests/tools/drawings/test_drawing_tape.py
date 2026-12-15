@@ -172,12 +172,40 @@ async def test_a_stated_pdf_is_measured_through_the_scoped_lookup_and_the_statem
     assert not turn_file_kinds.turn_states("pdf")
 
 
-async def test_a_file_that_cannot_be_read_is_a_refusal_with_its_sentence(looked_up) -> None:
-    request = TapeRequest(file_name="site.dxf", collection=COLLECTION, operation="snap", points=[[0.5, 0.5]])
+@pytest.mark.parametrize(
+    ("name", "media"), [("Lageplan.dxf", "application/dxf"), ("Baubeschreibung.docx", "application/msword")]
+)
+async def test_an_office_file_or_a_dxf_is_measured_on_the_pages_it_is_shown_as(looked_up, monkeypatch, name, media):
+    held = stand_in_file_service(monkeypatch)
+    held.hold(data=b"not a page itself", media=media, pdf=PDF)
+    request = TapeRequest(file_name=name, collection=COLLECTION, page=1, operation="distance", points=CORNERS[:2])
+
     with turn_file_kinds.stating(frozenset({"pdf"})):
         answer = await tape.run_tape(request)
 
-    assert "is no PDF" in answer["noNumber"]["reason"]
+    assert answer["measurement"]["value"] == pytest.approx(4.0, abs=0.05)
+    assert [asked.query for asked in held.asked_of("GET /v1/files/{id}/bytes")] == [{"form": "pdf"}]
+
+
+async def test_a_picture_is_read_as_it_was_stored(looked_up, monkeypatch) -> None:
+    held = stand_in_file_service(monkeypatch)
+    held.hold(data=_photo(400, 300, format="PNG"), media="image/png")
+
+    loaded = await sheet_source.load_resolved_sheet(Resolved("Skizze.png", COLLECTION), 1)
+
+    assert not isinstance(loaded, str), loaded
+    assert [asked.query for asked in held.asked_of("GET /v1/files/{id}/bytes")] == [{}]
+
+
+async def test_a_file_without_pages_is_a_refusal_with_its_sentence(looked_up, monkeypatch) -> None:
+    stand_in_file_service(monkeypatch).hold(data=b"ISO-10303-21;", media="application/x-step")
+    request = TapeRequest(file_name="Haus.ifc", collection=COLLECTION, operation="snap", points=[[0.5, 0.5]])
+
+    with turn_file_kinds.stating(frozenset({"pdf"})):
+        answer = await tape.run_tape(request)
+
+    assert answer["noNumber"]["reason"].startswith("'Haus.ifc' has no pages to read")
+    assert "ifc_measure" in answer["noNumber"]["reason"]
 
 
 def _photo(width: int, height: int, *, format: str, turned: bool = False) -> bytes:

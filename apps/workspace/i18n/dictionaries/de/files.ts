@@ -182,7 +182,6 @@ export const files: typeof en.files = {
       takeRoom: 'Raum messen',
       annotate: 'Anmerkung',
       ask: 'Fragen',
-      needsPdf: 'Messen geht auf PDF-Plänen',
       askOnlyCurrent: 'Fragen geht auf der aktuellen Fassung',
       hint: {
         measure: 'Strecken und Flächen im Maßstab der Zeichnung',

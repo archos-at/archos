@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@/test-utils'
+import { surfaceOf } from '@/lib/documents/file-surface'
 import type { FileItem } from '../file-types'
 import { usePreviewLoader } from './use-preview-loader'
 
@@ -8,7 +9,7 @@ vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: capture }))
 
 const fetchMock = vi.fn()
 const pdf = { id: 'd1', filename: 'Plan.pdf', contentType: 'application/pdf' } as FileItem
-const load = () => renderHook(() => usePreviewLoader({ file: pdf, canPreview: true, isTextual: false, isOfficeRendition: false }))
+const load = () => renderHook(() => usePreviewLoader({ file: pdf, surface: surfaceOf(pdf) }))
 
 beforeEach(() => {
   capture.mockReset()
@@ -77,15 +78,10 @@ describe('a document whose stored file is missing (usePreviewLoader)', () => {
 })
 
 describe('a preview that opens (usePreviewLoader)', () => {
-  const open = (file: Partial<FileItem>, flags: { isTextual?: boolean; isOfficeRendition?: boolean } = {}) =>
-    renderHook(() =>
-      usePreviewLoader({
-        file: { id: 'd2', filename: 'x', contentType: null, ...file } as FileItem,
-        canPreview: true,
-        isTextual: flags.isTextual ?? false,
-        isOfficeRendition: flags.isOfficeRendition ?? false,
-      })
-    )
+  const open = (shown: Partial<FileItem>) => {
+    const file = { id: 'd2', filename: 'x', contentType: null, ...shown } as FileItem
+    return renderHook(() => usePreviewLoader({ file, surface: surfaceOf(file) }))
+  }
   const opened = () => capture.mock.calls.filter(([event]) => event === 'document_opened')
 
   it('counts an image once, drawn by the browser', async () => {
@@ -109,12 +105,12 @@ describe('a preview that opens (usePreviewLoader)', () => {
 
   it('names an office file and a drawing by what they were, not by the PDF rendition', async () => {
     fetchMock.mockImplementation(async () => new Response(JSON.stringify({ url: 'https://files/r.pdf', contentType: 'application/pdf' })))
-    const office = open({ filename: 'a.docx' }, { isOfficeRendition: true })
+    const office = open({ filename: 'a.docx' })
     act(() => office.result.current.loadPreview())
     await waitFor(() => expect(opened()).toHaveLength(1))
     expect(opened()[0][1]).toEqual({ kind: 'office', library: 'rendition' })
     capture.mockReset()
-    const drawing = open({ id: 'd3', filename: 'a.dxf' }, { isOfficeRendition: true })
+    const drawing = open({ id: 'd3', filename: 'a.dxf' })
     act(() => drawing.result.current.loadPreview())
     await waitFor(() => expect(opened()).toHaveLength(1))
     expect(opened()[0][1]).toEqual({ kind: 'dxf', library: 'rendition' })
@@ -122,7 +118,7 @@ describe('a preview that opens (usePreviewLoader)', () => {
 
   it('counts a text preview, and leaves a PDF to its viewer', async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ text: 'hallo' })))
-    const text = open({ filename: 'a.md', contentType: 'text/markdown' }, { isTextual: true })
+    const text = open({ filename: 'a.md', contentType: 'text/markdown' })
     act(() => text.result.current.loadPreview())
     await waitFor(() => expect(opened()).toHaveLength(1))
     expect(opened()[0][1]).toEqual({ kind: 'text', library: 'inline' })

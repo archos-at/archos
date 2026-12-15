@@ -178,7 +178,6 @@ export const files = {
       takeRoom: 'Measure a room',
       annotate: 'Annotation',
       ask: 'Ask',
-      needsPdf: 'Measuring works on PDF drawings',
       askOnlyCurrent: 'Asking works on the current revision',
       hint: {
         measure: 'Distances and areas, in the drawing’s scale',

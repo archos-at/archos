@@ -122,14 +122,14 @@ describe('snapTargetsOfDocument', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store')
   })
 
-  it('refuses without the entitlement before reading the document, and refuses a file that is no PDF', async () => {
+  it('refuses without the entitlement before reading the document, and refuses a file without pages', async () => {
     await expect(
       snapTargetsOfDocument({ ...SESSION, featureFlags: [] } as never, 'doc-1', 1, null)
     ).rejects.toBeInstanceOf(FeatureDisabledError)
     expect(getAccessibleDocument).not.toHaveBeenCalled()
     vi.mocked(getAccessibleDocument).mockResolvedValue({
       ...DOC,
-      filename: 'plan.dxf',
+      filename: 'Haus.ifc',
       contentType: null,
     } as never)
     await expect(snapTargetsOfDocument(SESSION, 'doc-1', 1, null)).rejects.toMatchObject({

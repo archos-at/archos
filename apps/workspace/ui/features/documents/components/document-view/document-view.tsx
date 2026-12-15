@@ -46,7 +46,7 @@ function VersionView({ placeLabel, ref, ...props }: DocumentViewHostProps): JSX.
       onKeyDown={(event) =>
         planKey(
           event,
-          { stepBack, measureKey: state.isModel ? state.model.measureKey : plan.measureKey },
+          { stepBack, measureKey: state.surface.kind === 'model' ? state.model.measureKey : plan.measureKey },
           (key) => frame.frameKey(key) || round.walkKey(key)
         )
       }

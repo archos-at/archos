@@ -39,7 +39,7 @@ FIGURE_WEIGHT = 8
 BYTES_FILES = 2
 READ_TIMEOUT_S = 90
 MAX_RENDERED_PDF_BYTES = 40 * 1024 * 1024
-SHEET_SUFFIXES = (".pdf", ".png", ".jpg", ".jpeg", ".webp")
+PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
 _SheetKey = tuple[str, str, int]
 _SHEETS: OrderedDict[_SheetKey, Sheet] = OrderedDict()
@@ -81,11 +81,6 @@ async def load_sheet(document: str, page: int) -> LoadedSheet | str:
 async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | str:
     if not resolved.collection:
         return f"'{resolved.file_name}' is a base-corpus document, not a drawing of this project."
-    if not resolved.file_name.lower().endswith(SHEET_SUFFIXES):
-        return (
-            f"'{resolved.file_name}' is no PDF or picture. {TOOL} reads the pages of a PDF drawing and a picture as "
-            "one page; for a DXF use dxf_measure, for an IFC model ifc_measure."
-        )
     licence = await licence_of(resolved)
     if licence is not None and licence.licensed:
         return f"'{resolved.file_name}' is a licensed copy: {TOOL} does not read it. Look at the page instead."
@@ -137,7 +132,7 @@ def _read_once(reading: threading.Lock, key: _SheetKey, located: StoredFile, fil
     with reading:
         sheet = _cached(key)
         if sheet is None:
-            data = _bytes(located)
+            data = _bytes(located, file_name)
             sheet = _read_sheet(data, key[2], file_name)
             _keep_page_render(sheet, data, key[2])
             _remember(key, sheet)
@@ -197,13 +192,13 @@ def _held() -> int:
     return sum(len(kept.segments) + FIGURE_WEIGHT * len(kept.figures) for kept in _SHEETS.values())
 
 
-def _bytes(located: StoredFile) -> bytes:
+def _bytes(located: StoredFile, file_name: str) -> bytes:
     key = (located.organization_id, located.file_id)
     with _LOCK:
         if key in _BYTES:
             _BYTES.move_to_end(key)
             return _BYTES[key]
-    data = _read(located)
+    data = _read(located, file_name)
     with _LOCK:
         _BYTES[key] = data
         while len(_BYTES) > BYTES_FILES:
@@ -220,6 +215,11 @@ _REASONS = {
     "too_large": "The PDF is larger than 150 MB; ask for the sheet in question as its own file.",
     "read_failed": "The stored PDF could not be read; try again shortly.",
     "ambiguous": ambiguous_name_message("{name}"),
+    "no_pdf_form": (
+        f"'{{name}}' has no pages to read: {TOOL} reads a PDF, a picture, an Office file or a DXF drawing as the "
+        "pages it shows, and this file is none of them or could not be drawn as pages. For an IFC model use "
+        "ifc_measure."
+    ),
 }
 
 
@@ -232,11 +232,12 @@ def _locate(
         raise SheetUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 
 
-def _read(located: StoredFile) -> bytes:
+def _read(located: StoredFile, file_name: str) -> bytes:
+    form = "original" if file_name.lower().endswith(PICTURE_SUFFIXES) else "pdf"
     try:
-        return as_page(read_stored_file(located, MAX_PDF_BYTES))
+        return as_page(read_stored_file(located, MAX_PDF_BYTES, form=form, timeout=READ_TIMEOUT_S))
     except StoredFileUnavailable as exc:
-        raise SheetUnavailableError(_REASONS[exc.reason]) from exc
+        raise SheetUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 
 
 def as_page(data: bytes) -> bytes:

@@ -36,7 +36,8 @@ const CITED_PLACE_TINT = EVIDENCE_INK
 const NO_ROOMS: readonly RoomView[] = []
 
 export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
-  const { canPreview, isLoading, isModel, isTextual, pagesInWell, previewUrl, wellRef } = state
+  const { isLoading, pagesInWell, previewUrl, surface, wellRef } = state
+  const isModel = surface.kind === 'model'
   const fillsWell = isModel || pagesInWell
   const [well, setWell] = useState<HTMLDivElement | null>(null)
   const holdWell = useCallback(
@@ -65,8 +66,8 @@ export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting
           state={state}
           meeting={meeting}
           well={well}
-          loading={(isTextual || canPreview) && isLoading}
-          shown={canPreview && Boolean(previewUrl)}
+          loading={isLoading}
+          shown={Boolean(previewUrl)}
         />
       )}
     </div>
@@ -86,7 +87,7 @@ function PlanContent({
   loading: boolean
   shown: boolean
 }): JSX.Element {
-  const { actions, file, isHtmlView, isOfficeRendition, isTextual, previewText, t } = state
+  const { actions, file, previewText, surface, t } = state
   const bcfProject = isBcfFilename(file.filename) && state.showModels && state.scope !== 'officeShelf' ? state.projectId : null
   if (bcfProject) {
     return (
@@ -103,7 +104,7 @@ function PlanContent({
       />
     )
   }
-  if (isHtmlView) {
+  if (surface.kind === 'web') {
     return (
       <div
         className="bg-sheet h-full min-h-[320px] w-full max-w-[960px] overflow-hidden rounded-surface shadow-md"
@@ -114,9 +115,10 @@ function PlanContent({
     )
   }
   if (loading) {
-    return <PageMock skeleton caption={isOfficeRendition && !isTextual ? t('preview.renditionPending') : undefined} />
+    const converting = surface.kind === 'pages' && surface.converted
+    return <PageMock skeleton caption={converting ? t('preview.renditionPending') : undefined} />
   }
-  if (isTextual && previewText) {
+  if (previewText) {
     return (
       <FileTextPage
         text={previewText.text}
@@ -311,7 +313,7 @@ function PlanPicture({ state }: { state: DocumentViewState }): JSX.Element {
 }
 
 function PlanUnavailable({ state }: { state: DocumentViewState }): JSX.Element {
-  const { actions, canPreview, isHeld, isTextual, previewFailed, previewFailures, previewGone, previewMissing, t } = state
+  const { actions, isHeld, previewFailed, previewFailures, previewGone, previewMissing, t } = state
   const caption = previewGone
     ? t('preview.gone')
     : previewMissing
@@ -338,7 +340,7 @@ function PlanUnavailable({ state }: { state: DocumentViewState }): JSX.Element {
     )
   } else if (previewMissing || (previewFailed && isHeld)) {
     action = null
-  } else if (previewFailed && (canPreview || isTextual)) {
+  } else if (previewFailed) {
     action = (
       <Button
         type="button"

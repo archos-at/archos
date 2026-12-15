@@ -45,6 +45,9 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (/\/api\/documents\/dev-photo[a-z-]*\/preview$/.test(url)) {
         return Response.json({ url: SITE_PHOTO_SVG })
       }
+      if (/\/api\/documents\/dev-doc-office-converted\/annotations$/.test(url)) {
+        return Response.json({ annotations: [], canAnnotate: true, canMeasure: true })
+      }
       const officeMatch = /\/api\/documents\/dev-doc-(office-[a-z]+)\/preview$/.exec(url)
       if (officeMatch?.[1] === 'office-converting') {
         return new Promise<Response>(() => {})

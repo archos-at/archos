@@ -5,12 +5,6 @@ import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { parseDelimited } from '@/lib/text/delimited'
 import { cn } from '@/lib/utils'
 
-export const TEXT_PAGE_TYPES = ['text/plain', 'text/markdown', 'text/x-markdown', 'text/csv']
-
-export function isTextPageType(contentType: string | null | undefined): boolean {
-  return TEXT_PAGE_TYPES.includes(contentType ?? '')
-}
-
 export function FileTextPage({
   text,
   truncated,

@@ -18,8 +18,7 @@ import {
 import { answerSetOnce } from './answer-annotation-repository'
 import { findingChanges, toMark } from './mark-values'
 import { keptReadingFor } from '@/lib/drawing-tape/kept-reading'
-import { isTapeDocument } from '@/lib/drawing-tape/wire'
-import { isDrawingRenditionSource } from '@/lib/documents/preview-types'
+import { hasPages } from '@/lib/documents/file-surface'
 import { isCollaborationEnabled, isDrawingMeasureEnabled, isReviewInvitesEnabled, isReviewMeetingsEnabled } from '@/lib/authz/feature-flags'
 import { onMarkDeleted } from './attention'
 import { keepMentions, newlyMentioned, noLongerMentioned } from './mentions'
@@ -103,8 +102,7 @@ export async function listAnnotations(session: AuthorizedSession, documentId: st
   return {
     annotations,
     canAnnotate: writable,
-    canMeasure: measures && isTapeDocument(doc),
-    measureNeedsPdf: measures && isDrawingRenditionSource(doc),
+    canMeasure: measures && hasPages(doc),
     pilotiWakes: wakesEnabled(session),
     canInvite: writable && isReviewInvitesEnabled(session),
     canMeet: writable && isReviewMeetingsEnabled(session),

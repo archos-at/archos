@@ -256,7 +256,7 @@ describe('setCalibration', () => {
     reads(doc({ filename: 'EG.ifc', contentType: null }))
     await expect(setCalibration(session(), DOC_ID, INPUT)).rejects.toMatchObject({
       status: 422,
-      message: 'Only a PDF drawing or a picture can be calibrated.',
+      message: 'Only a file with pages can be calibrated.',
     })
     expect(setDrawingCalibration).not.toHaveBeenCalled()
   })
