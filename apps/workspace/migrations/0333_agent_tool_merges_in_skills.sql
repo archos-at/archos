@@ -1,11 +1,17 @@
--- Reverse 0332: reading-drawings back to the text 0331 wrote (revision
--- 9db8fa0b...), on the same row, with a `files` audit row. An edit made
--- in Platform -> Skills after 0332 is overwritten.
+-- 0333: the chat agent has fewer tools, and the reading-drawings skill
+-- that names them follows. canvas__point and canvas__highlight are one tool,
+-- canvas__room, which points or frames when given a place; changing a mark
+-- runs `annotation-update` through `workspace__call`, so the skill's table of
+-- native tools loses that row and its worked examples call the operation.
+-- The text is 0331's; every other byte is its. Written as 0331 wrote its
+-- edit: the same row, a new revision, the files written again with their size
+-- and sha256, and a `files` audit row. An edit made in Platform -> Skills
+-- after 0331 is overwritten.
 
--- reading-drawings: 2 files, revision 9db8fa0bf26dfd2edf64b63989b5351b9d8717453d53cc726984a571b6197bc0
+-- reading-drawings: 2 files, revision e182a6874083cdaea53594531fd17a17fca5993b499a546cf5cec4c5fa8beef8
 UPDATE "platform_skills" SET
   "description" = $s_061bac17$A new index, a count, a site photo or the sheet list? What the drawings say, with what was not read.$s_061bac17$,
-  "body" = $s_ee02aed7$# Read drawings
+  "body" = $s_619351fc$# Read drawings
 
 Four cases an architect brings, in the order they meet them, each worked with
 the operations a person uses. The error to prevent is a check that writes on
@@ -37,13 +43,12 @@ its own word, or reports as checked what it never read.
 ## Names
 
 In the chat an operation runs through `workspace__call`, at the door through
-`call-operation`. Four have a native tool in the chat:
+`call-operation`. Three have a native tool in the chat:
 
 | Chat | Door |
 |---|---|
 | `drawing_measure` | `document-measure` |
 | `ops__annotation_create` (one mark a call) | `annotation-create`, `annotation-batch-create` (200, all or none) |
-| `ops__annotation_update` | `annotation-update` |
 | `canvas__marks` | `annotation-list` |
 
 A finding has a `finding` state and the `kind` that goes with it: `deviation`
@@ -79,8 +84,8 @@ two files: one write per file, the same `link` (chat) or `findingGroupId`
    "Steckdosen") and `region` for the area they framed or named (none: the
    page). Only when the words fit no symbol, `look` for one clean instance
    on the plan, not in the legend, and pass it as `from`.
-2. Give the number found and the places to check apart; `canvas__highlight`
-   a few of those. Name what was not looked at (`could not be looked at`,
+2. Give the number found and the places to check apart; frame a few
+   of those with `canvas__room`. Name what was not looked at (`could not be looked at`,
    `were not looked at`) and the remedy as given. "No count" is never zero.
 3. Places become findings only on request, in the state the person names:
    one `annotation-batch-create` with one `findingGroupId`, or
@@ -106,9 +111,9 @@ two files: one write per file, the same `link` (chat) or `findingGroupId`
    one is current. A null number, index or scale was not read from the title
    block: say so.
 
-Calls and answers per case: [worked examples](references/worked-examples.md).$s_ee02aed7$,
+Calls and answers per case: [worked examples](references/worked-examples.md).$s_619351fc$,
   "metadata" = $s_5178673a${"agents":"researcher","title":"Reading drawings"}$s_5178673a$::jsonb,
-  "revision" = '9db8fa0bf26dfd2edf64b63989b5351b9d8717453d53cc726984a571b6197bc0',
+  "revision" = 'e182a6874083cdaea53594531fd17a17fca5993b499a546cf5cec4c5fa8beef8',
   "updated_at" = now()
 WHERE "name" = 'reading-drawings';
 --> statement-breakpoint
@@ -119,7 +124,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_b67841c3$---
+  ('SKILL.md', convert_to($f_a0730334$---
 name: reading-drawings
 description: A new index, a count, a site photo or the sheet list? What the drawings say, with what was not read.
 metadata:
@@ -159,13 +164,12 @@ its own word, or reports as checked what it never read.
 ## Names
 
 In the chat an operation runs through `workspace__call`, at the door through
-`call-operation`. Four have a native tool in the chat:
+`call-operation`. Three have a native tool in the chat:
 
 | Chat | Door |
 |---|---|
 | `drawing_measure` | `document-measure` |
 | `ops__annotation_create` (one mark a call) | `annotation-create`, `annotation-batch-create` (200, all or none) |
-| `ops__annotation_update` | `annotation-update` |
 | `canvas__marks` | `annotation-list` |
 
 A finding has a `finding` state and the `kind` that goes with it: `deviation`
@@ -201,8 +205,8 @@ two files: one write per file, the same `link` (chat) or `findingGroupId`
    "Steckdosen") and `region` for the area they framed or named (none: the
    page). Only when the words fit no symbol, `look` for one clean instance
    on the plan, not in the legend, and pass it as `from`.
-2. Give the number found and the places to check apart; `canvas__highlight`
-   a few of those. Name what was not looked at (`could not be looked at`,
+2. Give the number found and the places to check apart; frame a few
+   of those with `canvas__room`. Name what was not looked at (`could not be looked at`,
    `were not looked at`) and the remedy as given. "No count" is never zero.
 3. Places become findings only on request, in the state the person names:
    one `annotation-batch-create` with one `findingGroupId`, or
@@ -229,8 +233,8 @@ two files: one write per file, the same `link` (chat) or `findingGroupId`
    block: say so.
 
 Calls and answers per case: [worked examples](references/worked-examples.md).
-$f_b67841c3$, 'UTF8'), 5360, 'b67841c31fa37e08837be514f07f16725e8f8155446cb83c0023f239583b5208', true),
-  ('references/worked-examples.md', convert_to($f_c98e63d0$# Worked examples
+$f_a0730334$, 'UTF8'), 5316, 'a073033456cb3d637c892967fb2e5cb4e8d63569e513f32e812f6bfcc12fd1bf', true),
+  ('references/worked-examples.md', convert_to($f_049965f8$# Worked examples
 
 One per case, as a turn should go. Ids are shortened; inputs are
 `{ params, query, body }` as `describe-operation` shows them. Replies are in
@@ -253,7 +257,7 @@ the person's language; the examples quote German where a person typed German.
 5. Reply by verdict and ask: "Nr. 3 sieht behoben aus: soll ich sie
    erledigen? Nr. 5 und 7 übernehme ich auf Index C, wenn du willst; Nr. 9
    konnte ich nicht prüfen, Seite 4 fehlt in Index C."
-6. On yes for no. 3: `ops__annotation_update` `{ params: { annotationId: "3" },
+6. On yes for no. 3: `annotation-update` `{ params: { annotationId: "3" },
    body: { status: "resolved",
    note: "In Index C behoben: Brüstung auf 1,00 m kotiert." } }`. Carrying no. 5
    and 7: at the door `annotation-update` with `carryToCurrent: true`; in the
@@ -266,7 +270,7 @@ the person's language; the examples quote German where a person typed German.
 2. `look` at the three to check: two are double sockets, one is a data
    outlet.
 3. Reply: "45 Steckdosen, dazu 2 Doppelsteckdosen, die du prüfen solltest;
-   eine Datendose habe ich nicht gezählt." `canvas__highlight` the two.
+   eine Datendose habe ich nicht gezählt." Frame the two with `canvas__room`.
 4. A count that answers "No count" is reported with its reason and remedy,
    never as 0.
 5. "Markier sie als erfüllt": `annotation-batch-create` `{ params: { id: <doc> },
@@ -282,7 +286,7 @@ the person's language; the examples quote German where a person typed German.
    on `Schnitt_A.pdf` `unclear`.
 2. Reply: "Das Foto zeigt Nr. 12 (Geländer Stiege 2) als behoben, Nr. 4 ist
    darauf nicht eindeutig. Soll ich Nr. 12 erledigen?"
-3. On yes: `ops__annotation_update` `{ params: { id: "2OG_Grundriss.pdf",
+3. On yes: `annotation-update` `{ params: { id: "2OG_Grundriss.pdf",
    annotationId: "12" }, body: { status: "resolved", note: "Laut
    Baustellenfoto vom 03.12. behoben." } }`.
 4. With `outcome` `partly`: "Nur ein Teil der offenen Punkte wurde gegen das
@@ -297,7 +301,7 @@ the person's language; the examples quote German where a person typed German.
 3. "Welche Pläne haben wir?": `query: { kind: "drawing" }`, follow
    `nextCursor`; one table row per drawing number with index, scale and
    storey. A null value: "nicht aus dem Plankopf gelesen".
-$f_c98e63d0$, 'UTF8'), 3687, 'c98e63d03d9b551713d6c12edcf574f39c7680ed584b2ee32c8b66fff4d386d3', true)
+$f_049965f8$, 'UTF8'), 3683, '049965f87a3c80dedda5452b391bc68f209b5a5d02057164406cb43d2f2a5752', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'reading-drawings';
 --> statement-breakpoint
@@ -311,14 +315,14 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM "platform_skills"
     WHERE "name" = 'reading-drawings'
-      AND "revision" = '9db8fa0bf26dfd2edf64b63989b5351b9d8717453d53cc726984a571b6197bc0'
+      AND "revision" = 'e182a6874083cdaea53594531fd17a17fca5993b499a546cf5cec4c5fa8beef8'
       AND (SELECT count(*) FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id") = 2
       AND EXISTS (
         SELECT 1 FROM "platform_skill_files"
         WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md'
       )
   ) THEN
-    RAISE EXCEPTION '0332 down: the reading-drawings skill is not its folder with its revision';
+    RAISE EXCEPTION '0333: the reading-drawings skill is not its folder with its revision';
   END IF;
 END
 $$;
