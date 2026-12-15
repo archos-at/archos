@@ -43,6 +43,9 @@ and answers `200` with
   hashed (SHA-256) before the run and compared after it.
 - `deleted` lists the files sent in that are gone after the run (removed or renamed), sorted. The
   agent removes them from the conversation's working files.
+- A `.ttf` or `.otf` file sent under `/workspace/design/fonts/` is a face Typst can set text in
+  ([Typst](#typst)). The runner treats `/workspace/design/` like any other input; the agent keeps it
+  read-only and drops what a run changes there.
 - `language` defaults to `js`. `ts` strips types with `sucrase` (`transforms: ["typescript"]`) inside
   the worker before the run; plain JavaScript sent as `ts` passes through unchanged, which is what the
   agent sends. The measured cost is about 2 ms per run.
@@ -337,6 +340,12 @@ markup as `sys.inputs`. A compile error throws with Typst's diagnostics (`main.t
   0.4.1 and 0.3.4 (the drawing layer each of them pins) and `oxifmt`, each with its sha256. The build
   downloads a package from `packages.typst.org` once, checks the hash, and caches it in
   `node_modules/.cache/typst-packages`; at run time an import of any other package fails and names it.
+- **A run's own faces come from `/workspace/design/fonts/`.** When a run first compiles, `src/typst.js`
+  reads every `.ttf` and `.otf` file there (the fonts of the design system the agent sends with every
+  run, [file-design-system.md](../../docs/design/file-design-system.md#how-a-run-gets-it)) through the
+  isolate's `node:fs` and adds it beside the bundled faces with `add_raw_font`; other files there are
+  passed over, and a run without the folder gets the bundled faces only. The compiler lives in the run's
+  isolate, so one run's faces never reach the next (`test/typst.test.mjs`).
 - **Licences.** Everything is permissive except `cetz`, LGPL-3.0-or-later, shipped unmodified as Typst
   source; the build admits it only because its entry carries `license_note`.
 - **Cost.** 28 MiB of WebAssembly and 2.7 MiB of fonts and packages per workerd process (mapped, idle
