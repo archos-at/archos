@@ -2229,7 +2229,7 @@
    "name": "memory-note-create",
    "domain": "collaboration",
    "summary": "Remember a note in project, personal or organization memory",
-   "description": "Writes one memory note; `scope` decides who reads it by what it is about: `personal` (the person asking, only they), `project` (this project, with `projectId`; needs project:memory:write) or `organization` (a convention for every project). `kind`, `content` (one self-contained sentence), optional `confidence`, `topic` and, for a correction, `supersedesContent`. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret. To correct a personal note, remove it with personal-memory-forget first.",
+   "description": "Writes one memory note; `scope` decides who reads it. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret.",
    "readOnly": false,
    "destructive": false,
    "describe": "memory-note-create is not offered to you: you do this with your own tool ops__memory_note_create. Call that instead."

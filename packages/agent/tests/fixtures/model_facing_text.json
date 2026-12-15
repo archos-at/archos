@@ -14145,7 +14145,7 @@
     }
   },
   "tool:chat:ops__memory_note_create": {
-    "description": "Writes one memory note; `scope` decides who reads it by what it is about: `personal` (the person asking, only they), `project` (this project, with `projectId`; needs project:memory:write) or `organization` (a convention for every project). `kind`, `content` (one self-contained sentence), optional `confidence`, `topic` and, for a correction, `supersedesContent`. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret. To correct a personal note, remove it with personal-memory-forget first.",
+    "description": "Writes one memory note; `scope` decides who reads it. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret.",
     "schema": {
       "properties": {
         "body": {
@@ -14166,7 +14166,7 @@
               "type": "string"
             },
             "kind": {
-              "description": "`decision`, `constraint`, `open_question`, `derived_fact` or `preference` for a project or organization note; `preference` (how the person wants the agent to work) or `profile` (their role, responsibilities, recurring topics) for a personal one.",
+              "description": "A personal note is a `preference` (how the person wants the agent to work) or a `profile` (their role, responsibilities, recurring topics); a project or organization note is any kind but `profile`.",
               "enum": [
                 "decision",
                 "constraint",
@@ -14178,7 +14178,7 @@
               "type": "string"
             },
             "scope": {
-              "description": "Who reads the note, decided by what it is about. `personal`: the person asking, only they read it (a preference that may be theirs or the team’s is theirs). `project`: this project, its members read it. `organization`: a convention for every project, everyone in the organization reads it.",
+              "description": "Who reads the note, by what it is about. `personal`: only the person asking (a preference that may be theirs or the team’s is theirs). `project`: the project’s members. `organization`: everyone, a convention for every project.",
               "enum": [
                 "project",
                 "personal",

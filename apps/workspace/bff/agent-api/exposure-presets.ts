@@ -42,8 +42,8 @@ export const MEMORY =
   'and a proposal would lose it; the route records the conversation it came from and keeps a restricted one in its project'
 export const MEMORY_NOTE_TOOL = 'native:ops__memory_note_create'
 export const MEMORY_BY_SCOPE =
-  'The agent writes every note, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it; ' +
-  'one tool for one act, so it never weighs three. Outside agents keep this operation'
+  'Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with ' +
+  '`memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three'
 export const PERSONAL_MEMORY =
   'The agent keeps or forgets a note about the person directly: only that person reads it, and the route records the conversation and answer it came from'
 export const TASK =

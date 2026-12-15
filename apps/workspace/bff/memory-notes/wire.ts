@@ -16,9 +16,8 @@ export const memoryNoteEnvelopeSchema = z.object({
   scope: z
     .enum(MEMORY_SCOPES)
     .describe(
-      'Who reads the note, decided by what it is about. `personal`: the person asking, only they read it (a preference ' +
-        'that may be theirs or the team’s is theirs). `project`: this project, its members read it. `organization`: a ' +
-        'convention for every project, everyone in the organization reads it.',
+      'Who reads the note, by what it is about. `personal`: only the person asking (a preference that may be theirs or ' +
+        'the team’s is theirs). `project`: the project’s members. `organization`: everyone, a convention for every project.',
     ),
   projectId: z.string().uuid().optional().describe('The project of a `project` note, from project-list.'),
 })
@@ -27,9 +26,8 @@ const noteFields = memoryNoteEnvelopeSchema.extend({
     kind: z
       .enum(NOTE_KINDS)
       .describe(
-        '`decision`, `constraint`, `open_question`, `derived_fact` or `preference` for a project or organization note; ' +
-          '`preference` (how the person wants the agent to work) or `profile` (their role, responsibilities, recurring ' +
-          'topics) for a personal one.',
+        'A personal note is a `preference` (how the person wants the agent to work) or a `profile` (their role, ' +
+          'responsibilities, recurring topics); a project or organization note is any kind but `profile`.',
       ),
     content: z
       .string()

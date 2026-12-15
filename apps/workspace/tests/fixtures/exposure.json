@@ -291,12 +291,12 @@
    "kind": "catalog",
    "domain": "projects",
    "sensitivity": null,
-   "external": true,
+   "external": false,
    "agent": "native:ops__memory_note_create",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent writes every note, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it; one tool for one act, so it never weighs three. Outside agents keep this operation"
+   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three"
   },
   "project-memory-delete": {
    "kind": "catalog",
@@ -3309,12 +3309,12 @@
    "kind": "catalog",
    "domain": "collaboration",
    "sensitivity": null,
-   "external": true,
+   "external": false,
    "agent": "native:ops__memory_note_create",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent writes every note, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it; one tool for one act, so it never weighs three. Outside agents keep this operation"
+   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three"
   },
   "personal-memory-delete": {
    "kind": "catalog",
@@ -4751,12 +4751,12 @@
    "kind": "catalog",
    "domain": "organization",
    "sensitivity": null,
-   "external": true,
+   "external": false,
    "agent": "native:ops__memory_note_create",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent writes every note, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it; one tool for one act, so it never weighs three. Outside agents keep this operation"
+   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three"
   },
   "organization-memory-delete": {
    "kind": "catalog",
