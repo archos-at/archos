@@ -145,6 +145,7 @@ export const files: typeof en.files = {
       'Für diesen Dateityp gibt es keine Inline-Vorschau. Laden Sie die Datei herunter, um das vollständige Dokument anzusehen.',
     textTruncated:
       'Es wird nur der Anfang dieser Datei angezeigt. Laden Sie die Datei herunter, um den vollständigen Inhalt zu lesen.',
+    passageMissing: 'Textstelle nicht mehr gefunden:',
     status: 'Status',
     properties: 'Eigenschaften',
     summaryMore: 'Vollständige Zusammenfassung',
@@ -2907,6 +2908,8 @@ export const files: typeof en.files = {
         marks: 'Anmerkungen',
         none: 'Keine Anmerkungen in dieser Auswahl.',
         entry: 'Nr. {number} · Seite {page} · {kind} · {status}',
+        entryOnPassage: 'Nr. {number} · Textstelle · {kind} · {status}',
+        passage: 'Zu „{text}“',
         status: {
           open: 'offen',
           resolved: 'erledigt',

@@ -21,6 +21,7 @@ import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from '..
 import { useFileFacts } from '../../hooks/use-file-facts'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { useDocumentReview } from '../../hooks/use-document-review'
+import { usePassageMarks } from '../../hooks/use-passage-marks'
 import { usePreviewLoader } from '../../hooks/use-preview-loader'
 import { usePlanCalibration } from './plan-layer'
 import { usePlanMarks, type PlanTool, type StepFrom } from './use-plan-marks'
@@ -201,6 +202,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       chatHosted,
     },
   }), file.id)
+  const textMarked = surface.kind === 'text' && Boolean(previewText) && showMetadataPanel && !isHeld
+  const passageMarks = usePassageMarks(file.id, { enabled: textMarked, viewerUserId, revision: reviewRevision })
   const shownMarks = file.marks ?? null
   useEffect(() => {
     if (!reviewEnabled || review.load !== 'ready' || !onMarksChanged) return
@@ -598,6 +601,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     answer,
     askAbout,
     askPassage: canAskHeld && surface.kind === 'text' ? askAbout : null,
+    passageMarks: textMarked ? passageMarks : null,
     askSearch,
     searchable,
     searchRequest,

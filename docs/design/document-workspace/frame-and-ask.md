@@ -278,10 +278,14 @@ there, and on the page it opens the person's conversation about the model
 beside it. The question carries the element by its GlobalId (`focus_element`,
 [websocket-protocol.md](../../api/websocket-protocol.md#an-element-of-the-model-focus_element)),
 and the agent reads it with `ifc_query` before it answers. A text file
-(Markdown, CSV, plain text) asks the same way about a selected passage:
-„Fragen“ over the selection holds it as „Textstelle · „…““ and the question
-carries its words (`focus_passage`,
+(Markdown, CSV, plain text) takes both the same way over a selected passage:
+„Anmerkung · Fragen“ stands above the selection as above a frame. „Fragen“
+holds it as „Textstelle · „…““ and the question carries its words
+(`focus_passage`,
 [websocket-protocol.md](../../api/websocket-protocol.md#a-passage-of-a-text-focus_passage)).
+„Anmerkung“ sets the mark on the words, shaded in the page's ink with its pin
+at their end
+([document-annotations.md](../../architecture/document-annotations.md#marks-on-a-passage-of-a-text)).
 Details lists Struktur (the explorer), Tabellen, Modell prüfen,
 and BCF Importieren and Exportieren. An Anmerkung on a model keeps its view, as
 built (BCF viewpoint). A phone has no Messen here either.

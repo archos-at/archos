@@ -540,6 +540,33 @@
                     "additionalProperties": false,
                     "description": "A view of the model: camera, section planes, and the selected, hidden and coloured elements by IFC GlobalId."
                   },
+                  "passage": {
+                    "type": "object",
+                    "properties": {
+                      "exact": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "The words the mark is about, as they read in the text file."
+                      },
+                      "prefix": {
+                        "default": "",
+                        "description": "Up to 64 characters just before them, to tell apart words that occur twice.",
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "suffix": {
+                        "default": "",
+                        "description": "Up to 64 characters just after them.",
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "exact"
+                    ],
+                    "additionalProperties": false
+                  },
                   "link": {
                     "type": "string",
                     "minLength": 1,
@@ -1077,6 +1104,33 @@
                     },
                     "additionalProperties": false,
                     "description": "A view of the model: camera, section planes, and the selected, hidden and coloured elements by IFC GlobalId."
+                  },
+                  "passage": {
+                    "type": "object",
+                    "properties": {
+                      "exact": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "The words the mark is about, as they read in the text file."
+                      },
+                      "prefix": {
+                        "default": "",
+                        "description": "Up to 64 characters just before them, to tell apart words that occur twice.",
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "suffix": {
+                        "default": "",
+                        "description": "Up to 64 characters just after them.",
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "exact"
+                    ],
+                    "additionalProperties": false
                   },
                   "link": {
                     "type": "string",
@@ -1633,6 +1687,12 @@
                   {
                     "type": "null"
                   }
+                ]
+              },
+              "passage": {
+                "type": [
+                  "string",
+                  "null"
                 ]
               },
               "alsoIn": {

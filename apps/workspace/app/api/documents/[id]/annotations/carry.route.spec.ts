@@ -374,6 +374,19 @@ describe('carrying a mark of a document another one replaced', () => {
     expect(carryAnnotationToDocument).toHaveBeenCalledTimes(2)
   })
 
+  it('carries a mark on a passage only to a text file, with its words and no place read from a drawing', async () => {
+    const quoted: AnnotationRecord = { ...ON_B, anchor: 'passage', passageExact: 'Raumhöhe 2,50 m', passagePrefix: null, passageSuffix: null }
+    vi.mocked(findDocumentAnnotation).mockResolvedValue(quoted)
+    await expect(carry('doc_b', 'ann_b')).rejects.toMatchObject({ status: 422, reason: 'not-a-text' })
+    expect(carryAnnotationToDocument).not.toHaveBeenCalled()
+
+    DOCS.set('doc_c', { ...C, filename: 'Baubeschreibung Index C.md', contentType: 'text/markdown' })
+    await carry('doc_b', 'ann_b')
+    DOCS.set('doc_c', C)
+    expect(placeOnReplacement).not.toHaveBeenCalled()
+    expect(vi.mocked(carryAnnotationToDocument).mock.calls[0][0]).toMatchObject({ source: quoted, place: null })
+  })
+
   it('needs the right to write the replacing document too', async () => {
     vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id, intent) => {
       if (id === 'doc_c' && intent === 'write') throw new NotFoundError()

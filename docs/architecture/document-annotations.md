@@ -2443,6 +2443,56 @@ the file names another IfcProject than this model's. The import is audited as
 through `annotation-viewpoint-get`, `annotation-viewpoint-snapshot-get`,
 `model-marks-bcf-export` and `model-marks-bcf-import`.
 
+## Marks on a passage of a text
+
+A Markdown, CSV or plain text file has no page to put a pin on, so a mark on it
+sits on its words. It is the same Anmerkung as one on a drawing or a model;
+only its place differs.
+
+**The anchor** (migration 0328). `anchor` `passage` holds the words as they read
+on screen in `passage_exact` (1 to 2000 characters), with up to 64 characters
+before and after them (`passage_prefix`, `passage_suffix`) to tell apart words
+that occur twice: W3C Web Annotation's TextQuoteSelector. Like a `view` mark it
+is a point on page 1 and no finding (CHECK
+`document_annotations_passage_is_a_pin`), so every list, count and Postfach row
+reads it without a branch; `document_annotations_passage_quoted` gives the words
+to a passage mark and to no other. The wire is `bff/annotations/passage-wire.ts`.
+
+**Setting one.** `POST …/annotations` with `passage` (`exact`, `prefix`,
+`suffix`). Only a text file takes one (422 `not-a-text`), and a text file takes
+no other mark (422 `text-needs-passage`, `bff/annotations/passage-place.ts`),
+so the batch, which carries no passage, is refused on it as well. The agent's
+`mark` sets one with `passage`, the words copied as they read, and `marks` lists
+it with those words where a page mark has its place. The Protokoll heads it
+„Textstelle“ and quotes the words where a page mark names its page.
+
+**Finding the words again.** The view
+(`ui/features/documents/lib/passage-anchor.ts`) compares letters and digits
+only, so the same words are found however the page renders spaces, quotes or
+Markdown marks, and the words an agent copied from the Markdown source are found
+in the rendered page. Where they stand twice, the place whose neighbours match
+the prefix and suffix best wins. The layer
+(`ui/features/documents/components/document-view/passage-marks-layer.tsx`)
+shades the words through the CSS Custom Highlight API (`::highlight(…)` in
+`app/globals.css`) and sets the mark's `CommentPin` at their end. A click on the
+words or the pin opens the thread below them. A mark whose words are gone is
+named under the text and still opens.
+
+**Selecting.** A selection of the text offers „Anmerkung“ and „Fragen“
+(`passage-pill.tsx`), as the frame on a page does. „Anmerkung“ quotes the
+selection, trimmed and at most 2000 characters, with 64 characters on either
+side (`ui/features/documents/lib/selected-passage.ts`).
+
+**Carrying one.** In place, a passage mark keeps its words and is found again on
+the new Fassung. To a document that replaced its own, it goes only if that
+document is a text file (422 `not-a-text`), with its words and no place read
+from a drawing (`keptByCarry`, `bff/annotations/carry-kept.ts`). A comparison
+reads pages, so nothing carries a passage mark on arrival
+(`carriedOnArrival`).
+
+**Down.** `0328_annotation_passages.down.sql` deletes every passage mark with its
+thread; `scripts/rls-test-db.sh` verifies the CHECKs and the down.
+
 ## Narrowing to issues (ADR-0218)
 
 Today a change item, a kept measurement, a kept room and a proposal are rows of

@@ -141,6 +141,7 @@ export const files = {
     noInlinePreview: 'No inline preview for this file type. Download the file to view the full document.',
     textTruncated:
       'Only the beginning of this file is shown. Download it to read the whole thing.',
+    passageMissing: 'Passage no longer found:',
     status: 'Status',
     properties: 'Properties',
     summaryMore: 'Show full summary',
@@ -2887,6 +2888,8 @@ export const files = {
         marks: 'Annotations',
         none: 'No annotations in this selection.',
         entry: 'No. {number} · Page {page} · {kind} · {status}',
+        entryOnPassage: 'No. {number} · Passage · {kind} · {status}',
+        passage: 'On “{text}”',
         status: {
           open: 'open',
           resolved: 'resolved',

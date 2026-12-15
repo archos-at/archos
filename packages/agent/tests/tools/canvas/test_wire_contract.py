@@ -105,6 +105,15 @@ async def test_a_mark_on_a_models_elements_validates(annotations, monkeypatch, c
     assert calls[0][0]["proposals"][0]["viewpoint"]["components"]["selection"] == ["2O2Fr$t4X7Zf8NOew3FLOH"]
 
 
+async def test_a_mark_on_the_words_of_a_text_validates(annotations, monkeypatch, calls, registry) -> None:
+    on_text = {"passage": "Raumhöhe 2,50 m", "kind": "question", "body": "Gilt das im Dachgeschoss?"}
+    answering(monkeypatch, calls, PROPOSE_BODY)
+    await run_mark([on_text])
+
+    _validator(annotations, "InternalAnnotationRequest").validate(calls[0][0])
+    assert calls[0][0]["proposals"][0]["passage"] == {"exact": "Raumhöhe 2,50 m"}
+
+
 async def test_an_open_mark_validates(annotations, monkeypatch, calls, registry) -> None:
     answering(monkeypatch, calls, CREATE_BODY)
     await run_mark([PROPOSAL], open=True)

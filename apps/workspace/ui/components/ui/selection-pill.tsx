@@ -22,6 +22,8 @@ export interface SelectionWithin {
   source: string
   text: string
   rect: DOMRect
+  element: Element
+  range: Range
 }
 
 const markedBy = (node: Node | null, attribute: string): Element | null => {
@@ -36,7 +38,8 @@ export function selectionWithin(selection: Selection | null, attribute: string):
   const source = marked.getAttribute(attribute)
   const text = selection.toString()
   if (!source || !text.trim()) return null
-  return { source, text, rect: selection.getRangeAt(0).getBoundingClientRect() }
+  const range = selection.getRangeAt(0)
+  return { source, text, rect: range.getBoundingClientRect(), element: marked, range }
 }
 
 export function useSelectionReading<T>(

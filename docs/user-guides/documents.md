@@ -906,12 +906,20 @@ text in it, Escape stays with the field. On a touch screen a finger drag moves t
 **Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger. With a
 frame already standing, **Fragen** asks about that frame at once.
 
-**Ask about a passage of a text.** In a Markdown, CSV or plain text file,
-select the words you mean: **Fragen** appears above them. It asks as a frame
-does: beside a conversation the chip above the field says
-„Textstelle · „…““ and the next question carries the passage; on the page it
+**A passage of a text.** In a Markdown, CSV or plain text file, select the
+words you mean: **Anmerkung · Fragen** appears above them, as over a frame on a
+plan. **Anmerkung** sets an Anmerkung on exactly those words. They stay
+shaded, with the Anmerkung's numbered pin at their end, and a click on the
+words or the pin opens its thread below them. It is an Anmerkung like any
+other: it has a number, a Zuständige, a Frist, a thread, a row in the
+Postfach and a line in the Protokoll, where „Textstelle“ and the quoted words
+stand in place of the page. When a new Fassung moves the words, the Anmerkung
+finds them again. When the words are gone, the Anmerkung is named under the
+text as „Textstelle nicht mehr gefunden“ and still opens. **Fragen** asks the
+way a frame does: beside a conversation, the chip above the field says
+„Textstelle · „…““ and the next question carries the passage. On the page, it
 opens your own conversation about the file. ARCHOS answers about exactly that
-passage.
+passage, and when it proposes an Anmerkung on a text, it quotes the words too.
 
 **The bar under the plan** carries those words and, with a mouse or trackpad,
 **−** and **+** to zoom out and in (on a touch screen you pinch instead). The

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Download, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -25,6 +25,7 @@ import { RoomsScaleLine, ScaleSuggestion, scaleCheck } from './rooms-scale'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
 import { PassagePill } from './passage-pill'
+import { PassageMarksLayer } from './passage-marks-layer'
 import { ModelView } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
 import type { DocumentReview } from '../../hooks/use-document-review'
@@ -119,22 +120,29 @@ function PlanContent({
     const converting = surface.kind === 'pages' && surface.converted
     return <PageMock skeleton caption={converting ? t('preview.renditionPending') : undefined} />
   }
-  if (previewText) {
-    return (
-      <>
-        <FileTextPage
-          text={previewText.text}
-          truncated={previewText.truncated}
-          contentType={file.contentType}
-          truncatedLabel={t('preview.textTruncated')}
-          passageSource={file.id}
-        />
-        {state.askPassage && <PassagePill documentId={file.id} onAsk={state.askPassage} />}
-      </>
-    )
-  }
+  if (previewText) return <PlanText state={state} />
   if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} well={well} /> : <PlanPicture state={state} />
   return <PlanUnavailable state={state} />
+}
+
+function PlanText({ state }: { state: DocumentViewState }): JSX.Element | null {
+  const { file, passageMarks, previewText, t } = state
+  const sourceRef = useRef<HTMLDivElement | null>(null)
+  if (!previewText) return null
+  return (
+    <div className="relative h-fit w-full max-w-[720px]">
+      <FileTextPage
+        text={previewText.text}
+        truncated={previewText.truncated}
+        contentType={file.contentType}
+        truncatedLabel={t('preview.textTruncated')}
+        passageSource={file.id}
+        sourceRef={sourceRef}
+      />
+      {passageMarks && <PassageMarksLayer marks={passageMarks} sourceRef={sourceRef} />}
+      <PassagePill documentId={file.id} onAsk={state.askPassage} onMark={passageMarks?.mark ?? null} />
+    </div>
+  )
 }
 
 function PlanPages({ state, meeting, well }: { state: DocumentViewState; meeting: ViewMeeting; well: HTMLElement | null }): JSX.Element {

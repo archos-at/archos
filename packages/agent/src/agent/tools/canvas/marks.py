@@ -13,10 +13,10 @@ from pydantic import ValidationError
 from agent.common.agent_kind import is_agent_kind
 from agent.common.turn_file_kinds import turn_states
 
+from .anchored_marks import anchored_payload
 from .calls import ANNOTATION_GONE
 from .calls import Refused
 from .cards import excerpt
-from .view_marks import view_payload
 
 MAX_BODY = 2000
 MAX_BASIS = 300
@@ -53,6 +53,7 @@ class AnnotationProposal(BaseModel):
     link: str | None = None
     subject: str | None = None
     elements: list[str] = []
+    passage: str = ""
 
 
 MAX_FINDING_SUBJECT = 120
@@ -112,6 +113,8 @@ def _reading(item: dict[str, Any]) -> str:
 
 
 def _place(item: dict[str, Any]) -> str:
+    if passage := _text(item.get("passage")):
+        return f"on the words „{_clipped(passage, MAX_LISTED_REPLY)}“"
     box = item.get("box") if isinstance(item.get("box"), list) and len(item["box"]) == 4 else [None] * 4
     if item.get("shape") in MEASURE_SHAPES:
         count = len(item["points"]) if isinstance(item.get("points"), list) else 0
@@ -221,11 +224,12 @@ def _measure_points(proposal: AnnotationProposal, index: int) -> list[list[float
 
 
 def _proposal_payload(proposal: AnnotationProposal, index: int) -> dict[str, Any]:
-    if (on_model := view_payload(proposal, index, max_body=MAX_BODY, max_basis=MAX_BASIS)) is not None:
-        return on_model
+    if (anchored := anchored_payload(proposal, index, max_body=MAX_BODY, max_basis=MAX_BASIS)) is not None:
+        return anchored
     if proposal.page is None:
         raise Refused(
-            f"Error: Proposal {index}: give `page` (from 1) on a document, or `elements` on a building model."
+            f"Error: Proposal {index}: give `page` (from 1) on a document, `elements` on a building model "
+            "or `passage` on a text file."
         )
     if proposal.page < 1:
         raise Refused(f"Error: Proposal {index}: `page` counts from 1.")
