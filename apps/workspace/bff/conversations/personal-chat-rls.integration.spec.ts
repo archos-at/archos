@@ -98,10 +98,10 @@ describe.skipIf(!url)('a chat without a project against live Postgres (migration
       return cause instanceof Error ? cause.message : String(error)
     }
   }
-  const internalRequest = (path: string, body: unknown) =>
+  const internalRequest = (path: string, body: unknown, envelope: Record<string, string> = {}) =>
     new Request(`https://example.test${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-internal-token': TOKEN },
+      headers: { 'content-type': 'application/json', 'x-internal-token': TOKEN, ...envelope },
       body: JSON.stringify(body),
     })
 
@@ -257,6 +257,11 @@ describe.skipIf(!url)('a chat without a project against live Postgres (migration
       code: 'TEMPORARY_CONVERSATION',
     })
     const { POST } = await import('@/app/api/internal/memory/route')
+    const { buildRequestContextEnvelopeHeaders } = await import('@/lib/request-context')
+    const envelope = buildRequestContextEnvelopeHeaders(
+      { organizationId: ORG, userId: OWNER, projectId, conversationId: TEMPORARY_CHAT, issuedAt: Date.now(), contextTransport: 'bff' },
+      TOKEN
+    )
     const response = await POST(
       internalRequest('/api/internal/memory', {
         scope: 'project',
@@ -265,7 +270,7 @@ describe.skipIf(!url)('a chat without a project against live Postgres (migration
         kind: 'derived_fact',
         content: 'Die Bauklasse ist II.',
         sourceConversationId: TEMPORARY_CHAT,
-      })
+      }, envelope)
     )
     expect(response.status).toBe(403)
     expect(await response.json()).toMatchObject({ code: 'TEMPORARY_CONVERSATION' })
