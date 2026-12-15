@@ -49,19 +49,17 @@ def _default_max_dim() -> int:
 
 DESCRIPTION = (
     "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue "
-    "with its surroundings lightened around it, so what the box cuts is seen whole. "
-    "`document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means "
+    "in its lightened surroundings, so what it cuts is seen whole. "
+    "`document`: the file name from the inventory or a hit's `Citation:` line, or a document id; empty means "
     "the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the "
-    "page as shown: 0 to 1, origin top left, never pixels. A hit's `Region:` line gives the numbers for the "
-    "place it sits. "
+    "page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line gives its place. "
     "Where something lies on a sheet is read off the image, not off the text. "
-    "`question` (optional): a second reader, the office's vision model, answers it from the same crop as short "
-    "lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a "
-    "look. A look's result carries its `[N]` to cite. A look that finds nothing is reported as absence in the "
+    "`question` (optional): a second reader, the office's vision model, answers it from the same crop in "
+    "lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look's result carries its "
+    "`[N]` to cite. A look that finds nothing is reported as absence in the "
     f"prose, not shown as a card. At most {MAX_IMAGE_VIEWS_PER_TURN} looks per turn, at most "
-    f"{MAX_OVERVIEW_VIEWS_PER_TURN} of them whole pages; every result says how many are left. An answer about a "
-    "drawing covers the whole thing asked about: a box too tight is looked at again wider while looks are left, "
-    "never ended on a caveat that the crop cut it. Fails open with a sentence saying why."
+    f"{MAX_OVERVIEW_VIEWS_PER_TURN} of them whole pages; every result says how many are left. Fails open with a "
+    "sentence saying why."
 )
 
 
