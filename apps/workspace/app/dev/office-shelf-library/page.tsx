@@ -206,7 +206,7 @@ export default function OfficeShelfLibraryDevPage(): JSX.Element {
   return (
     <DevRailShell projectId="dev" projectName="Stadthaus Wien" pathname={OFFICE_SHELF_FILES_HREF}>
       {/* A page beside the rail, as /app/office-shelf renders since KAN-86: no sheet, no Schließen. */}
-      <FilePreviewBridge>
+      <FilePreviewBridge side={undefined}>
         <div className="@container/section h-full min-h-0">
           {withNorms ? (
             <OfficeShelfWithNorms canManage={!readOnly} organizationName="Atelier Nord" places={places} normsInFolders />

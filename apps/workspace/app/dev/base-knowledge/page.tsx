@@ -138,7 +138,7 @@ function Preview(): JSX.Element {
   const variant = useSearchParams().get('variant')
   return (
     <DevRailShell projectId="dev" projectName="Stadthaus Wien" pathname={OFFICE_SHELF_NORMS_HREF}>
-      <FilePreviewBridge>
+      <FilePreviewBridge side={undefined}>
         <div className="@container/section h-full min-h-0" data-testid="base-knowledge-preview">
           <BaseKnowledgeWorkspace
             key={variant ?? 'default'}

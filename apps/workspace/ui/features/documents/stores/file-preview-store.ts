@@ -127,7 +127,7 @@ interface FilePreviewState {
   open: (file: FileItem, mode: FilePreviewMode, context?: FilePreviewContext) => void
   /** Shows a file as a page in the place that lists it, with that place's whole context; closing it there keeps what the chat asks about. */
   reveal: (file: FileItem, context: FilePreviewContext) => void
-  showOn: (side: string | null) => void
+  showOn: (side: string | null | undefined) => void
   peek: () => void
   expand: () => void
   hide: () => void
