@@ -165,9 +165,14 @@ admission in its read gate before #1901's door lets the turn's session through.
 A widening of such a chat is refused with `personal-shelf-content` until its
 creator confirms (`confirmPersonalShelf`).
 
-A conversation with a subject (a document's annotation thread, whose answers
-reach every reader of the document as replies) never draws on the shelf, even
-when it is private and has no project. Once a chat has read the shelf it is
+A document's annotation thread answers every reader of the document, as
+replies. It draws on the shelf only when its file lies on that shelf: then its
+owner is the file's only reader, and the thread was started in Persönlich. The
+thread of any other file without a project is unplaced and never draws on it
+(`unplaced`, in the decision and again at admission). A call that names no
+chat, the tape's, carries the owner's shelf only when it names a file on it
+(`ContextRequest.document`); its answer goes to the caller alone and records
+nothing, so the file route serves it without an admission. Once a chat has read the shelf it is
 confined like one that drew on a restricted folder: deep research and tasks
 stay off, because a run would carry the personal content out of the chat. A
 personal file enters a project only by an explicit act (ADR-0193, rule 4),

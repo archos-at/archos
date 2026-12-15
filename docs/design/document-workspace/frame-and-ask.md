@@ -154,9 +154,9 @@ A tool the kind cannot use is not drawn.
 **Every shelf.** A document of a project, the Bürobibliothek, the Grundlagen
 or Meine Ablage carries the same words; what the person may do decides them,
 never where the file lies: write sets an Anmerkung, chat asks, and a frame
-offers whichever of the two they may. Meine Ablage has no Messen and wakes no
-agent yet: the tape and a wake read a personal file only inside a solo chat
-without a subject (ADR-0194), and neither runs in one.
+offers whichever of the two they may. Messen and a wake of {productName} reach
+Meine Ablage too: its owner alone reads a file there, its thread and what the
+tape says about it (ADR-0193, amendment of 2026-12-15).
 
 **Live faces.** The faces of who is here show only when a second person has
 the document open, behind `collaboration`, oneself first.

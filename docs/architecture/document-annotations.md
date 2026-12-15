@@ -698,9 +698,10 @@ so it measures once a person sets a scale at a known length. Which files the
 tape, its snap, rooms and calibrations read is one rule, `isTapeDocument`
 (`apps/workspace/bff/drawing-tape/wire.ts`), by the name's ending as the
 backend reads it. Every document its reader may write carries Anmerkungen, on
-every shelf; on Meine Ablage the list says no `canMeasure` and no
-`pilotiWakes` (`backendReads` in `listAnnotations`), since the tape and a wake
-read a personal file only inside a solo chat without a subject (ADR-0194).
+every shelf, and the tape and a wake reach Meine Ablage as they reach a
+project: the tape's call names its file, so the envelope carries the owner's
+own shelf for it alone (`askTapeEngine`, `apps/workspace/bff/drawing-tape/engine.ts`), and a
+file's thread there draws on that shelf (ADR-0193, amendment of 2026-12-15).
 Rooms are no third word: Details offer „Raum messen" (the tape in its room
 mode, Messen pressed) only where the file's `contentTypes` include `drawing`,
 or, where no reading says what its pages hold, where its tags or a drawing word

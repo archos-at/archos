@@ -233,6 +233,17 @@ describe('GET /api/internal/document-file', () => {
       expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
 
+    it('answers a call that names no chat for its owner’s own shelf alone, which nothing records, and no one else’s (ADR-0193)', async () => {
+      const own = 'personal_org_1__user_asker'
+      const colleagues = 'personal_org_1__user_ina'
+      const headers = envelope({ collectionScope: [own, colleagues], conversationId: null })
+      const read = async (collection: string) => (await GET(request(`?collection=${collection}&filename=plan.png`, 'test-token', headers))).status
+
+      expect(await read(own)).toBe(200)
+      expect(await read(colleagues)).toBe(404)
+      expect(admitPersonalShelf).not.toHaveBeenCalled()
+    })
+
     it('404s a restricted folder in an envelope with no conversation to admit it in', async () => {
       const headers = envelope({ collectionScope: ['proj_1', RESTRICTED], conversationId: null })
       const res = await GET(request(`?collection=${RESTRICTED}&filename=gehalt.png`, 'test-token', headers))

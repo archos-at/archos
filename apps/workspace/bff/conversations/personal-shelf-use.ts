@@ -48,7 +48,7 @@ export async function admitPersonalShelf(
   const admitted = await getDb().transaction(async (tx) => {
     await lockConversationAudience(tx, organizationId, conversationId)
     const audience = await readConversationAudience(tx, organizationId, conversationId)
-    if (!audience.exists || audience.subject || audience.projectId !== null || !isSoloAudience(audience, request.userId)) return false
+    if (!audience.exists || audience.unplaced || audience.projectId !== null || !isSoloAudience(audience, request.userId)) return false
     if (answerMessageId) {
       const recorded = await recordAnswerReads(tx, organizationId, conversationId, answerMessageId, { personalShelf: true })
       if (!recorded) return false

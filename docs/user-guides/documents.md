@@ -817,8 +817,8 @@ DXF drawing it stays and says „Messen geht auf PDF-Plänen“, and an office f
 carries Anmerkung alone. A photo or another picture (JPG, PNG, WebP) is measured
 like a scanned plan: set its scale once at a length you know under „Maßstab
 prüfen“, then Messen gives lengths and areas. On Meine Ablage you set
-Anmerkungen and frame a place to ask as anywhere else; Messen is not offered
-there yet. On a drawing, and on a file named as one
+Anmerkungen, measure and frame a place to ask as anywhere else, and
+ARCHOS answers an Anmerkung addressed to it there too. On a drawing, and on a file named as one
 (Grundriss, Schnitt, Lageplan) whose pages have not been read, rooms are measured from
 the „Räume“ section of **Details**: „Raum messen“ takes Messen in its room mode, and a click inside a
 room gives its outline, area and perimeter. Escape puts back one thing at a

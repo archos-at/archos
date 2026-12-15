@@ -99,14 +99,13 @@ export async function listAnnotations(session: AuthorizedSession, documentId: st
     directoryNames(session.organizationId),
   ])
   const annotations = (await documentAnnotationViews(session, doc, records, { writable, names })).sort(compareAnnotations)
-  const backendReads = doc.scope !== 'personal'
-  const measures = backendReads && isDrawingMeasureEnabled(session)
+  const measures = isDrawingMeasureEnabled(session)
   return {
     annotations,
     canAnnotate: writable,
     canMeasure: measures && isTapeDocument(doc),
     measureNeedsPdf: measures && isDrawingRenditionSource(doc),
-    pilotiWakes: backendReads && wakesEnabled(session),
+    pilotiWakes: wakesEnabled(session),
     canInvite: writable && isReviewInvitesEnabled(session),
     canMeet: writable && isReviewMeetingsEnabled(session),
     canMention: isCollaborationEnabled(session),

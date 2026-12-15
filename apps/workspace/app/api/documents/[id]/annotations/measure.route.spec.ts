@@ -288,9 +288,9 @@ describe('whether the review view offers the tape', () => {
     expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: false, measureNeedsPdf: false })
   })
 
-  it('carries Anmerkungen on Meine Ablage, without the tape the backend cannot read there', async () => {
+  it('offers it on Meine Ablage as on a project, with Anmerkungen beside it', async () => {
     vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, scope: 'personal', projectId: null })
-    expect(await listAnnotations('doc_1', run)).toMatchObject({ canAnnotate: true, canMeasure: false, measureNeedsPdf: false })
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canAnnotate: true, canMeasure: true, measureNeedsPdf: false })
   })
 })
 
