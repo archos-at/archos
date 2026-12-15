@@ -15,3 +15,10 @@ export function togglePick(picks: ReadonlySet<number>, selected: number | null, 
   const keep = removed ? (selected !== null && selected !== id ? selected : [...next].at(-1)!) : id
   return { picks: next, selected: keep }
 }
+
+/** A marquee's components join the picks, starting from the selected component; the selected one stays selected. */
+export function gatherPicks(picks: ReadonlySet<number>, selected: number | null, ids: readonly number[]): PickStep {
+  const next = new Set([...(picks.size > 0 ? picks : selected !== null ? [selected] : []), ...ids])
+  if (next.size <= 1) return { picks: NO_PICKS, selected: next.size === 1 ? [...next][0] : null }
+  return { picks: next, selected: selected ?? ids[0] ?? null }
+}

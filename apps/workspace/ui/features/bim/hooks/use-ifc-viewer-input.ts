@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { prefersReducedMotion } from '../lib/reduced-motion'
 import type { BimViewerElement } from '../lib/model-index'
 import type { Vec3 } from '../lib/viewpoint'
+import { useIfcViewerMarquee } from './use-ifc-viewer-marquee'
 import { continuesWheelGesture, dragSlopFor, isDoubleTap, keyboardCameraStep, pointerDragged, wheelZoomDelta, wheelZooms } from '../lib/viewer-camera'
 import { completeMeasurement } from '../lib/viewer-measure'
 import { HOVER_BUDGET_MS, KEY_ORBIT_PX, KEY_PAN_PX } from '../components/ifc-viewer-canvas-helpers'
@@ -30,6 +31,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     onMeasurePendingRef,
     onMeasureRef,
     onSelectRef,
+    onSelectManyRef,
     onHoverRef,
     onContextTargetRef,
     overlayRef,
@@ -54,7 +56,16 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     moved: boolean
     pointerType: string
     pivoted?: boolean
+    marquee?: boolean
   } | null>(null)
+  const { marqueeRef, showMarquee, hideMarquee, finishMarquee } = useIfcViewerMarquee({
+    rendererRef,
+    canvasRef,
+    isolatedRef,
+    hiddenPickOption,
+    elementsRef,
+    onSelectManyRef,
+  })
   const wheelPivotRef = useRef<{ at: number; x: number; y: number; point: Vec3 | null } | null>(null)
   const lastTapRef = useRef<{ at: number; x: number; y: number } | null>(null)
   const touchFramedAtRef = useRef(0)
@@ -125,11 +136,17 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       button: event.button,
       moved: false,
       pointerType: event.pointerType || 'mouse',
+      marquee:
+        (event.pointerType || 'mouse') === 'mouse' &&
+        event.button === 0 &&
+        (event.metaKey || event.ctrlKey) &&
+        !measuringRef.current,
     }
   }
 
   const handlePointerCancel = (event: React.PointerEvent<HTMLCanvasElement>) => {
     dragRef.current = null
+    hideMarquee()
     endPointer(event)
   }
 
@@ -248,6 +265,10 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     ) {
       drag.moved = true
     }
+    if (drag.marquee) {
+      if (drag.moved) showMarquee({ x: drag.originX, y: drag.originY }, { x: event.clientX, y: event.clientY })
+      return
+    }
     if (drag.pointerType !== 'mouse' && !drag.moved) return
     drag.x = event.clientX
     drag.y = event.clientY
@@ -301,6 +322,10 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     dragRef.current = null
     endPointer(event)
     if (wasPinching) return
+    if (drag?.marquee && drag.moved) {
+      await finishMarquee({ x: drag.originX, y: drag.originY }, { x: event.clientX, y: event.clientY })
+      return
+    }
     if (!rendererRef.current || !drag || drag.moved) return
     if (drag.button === 2) {
       openMenuAt(event.currentTarget, event.clientX, event.clientY)
@@ -488,6 +513,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   }
 
   return {
+    marqueeRef,
     dragRef,
     lastTapRef,
     touchFramedAtRef,

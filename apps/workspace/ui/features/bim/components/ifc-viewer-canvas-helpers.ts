@@ -9,6 +9,7 @@ export type RendererLike = Pick<
   | 'render'
   | 'destroy'
   | 'pick'
+  | 'pickRect'
   | 'raycastScene'
   | 'onDeviceLost'
   | 'getModelBounds'

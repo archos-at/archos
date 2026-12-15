@@ -114,7 +114,9 @@ Shift-click, or ⌘- or Ctrl-click, adds a component to the selection, and the
 same click on a selected one takes it out again. With two or more, the pill
 counts them (**3 Bauteile**) and offers **Isolieren**, which frames them,
 **Ausblenden** and **×**, which clears the selection. A plain click goes back
-to one component.
+to one component. ⌘-drag, or Ctrl-drag, draws a box and adds every component
+that lies wholly inside it, as a window selection in CAD does, so a box around
+the furniture leaves the floor and walls it crosses alone.
 
 A right-click on a component selects it and opens a short menu, also by a long
 press on a tablet or the context-menu key on the selected component:

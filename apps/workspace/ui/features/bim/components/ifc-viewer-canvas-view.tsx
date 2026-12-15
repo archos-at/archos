@@ -30,6 +30,7 @@ export function IfcViewerCanvasView({
     handlePointerUp,
     hovering,
     keysId,
+    marqueeRef,
     measuring,
     overlayLabelsRef,
     overlaySvgRef,
@@ -74,6 +75,13 @@ export function IfcViewerCanvasView({
       <div
         ref={overlayLabelsRef}
         className="pointer-events-none absolute inset-0 overflow-hidden"
+        aria-hidden="true"
+      />
+      <div
+        ref={marqueeRef}
+        hidden
+        className="border-foreground/70 bg-foreground/5 pointer-events-none absolute border"
+        data-testid="model-marquee"
         aria-hidden="true"
       />
       {pins ? (
