@@ -7,6 +7,7 @@ import { listReviews, type ReviewRecord } from '@/lib/drawing-reviews/repository
 import { reviewView } from '@/lib/drawing-reviews/service'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { getAccessibleDocument } from './access'
+import { deliveredFilename } from './agent-namespace'
 import { uploadDocument } from './shelf-upload'
 import { currentTitleBlock, stampedReading } from './revision-title-block'
 import { asOfRevision, broughtBy, itemsOfRevision, revisionSpans, spanAt, type ChangeCount, type RevisionSpan } from './sheet-revision-facts'
@@ -114,8 +115,8 @@ export async function uploadNextRevision(
 ): Promise<NextRevisionUploaded> {
   const doc = await getAccessibleDocument(session, documentId, 'write')
   if (doc.scope !== 'project' || !doc.projectId) throw new NotFoundError()
-  const file = new File([upload], doc.filename, { type: upload.type })
-  const uploaded = await uploadDocument(session, { projectId: doc.projectId, folderId: doc.folderId, file, onConflict: 'replace', olderRevision }, request)
+  const file = new File([upload], deliveredFilename(doc.filename), { type: upload.type })
+  const uploaded = await uploadDocument(session, { projectId: doc.projectId, folderId: doc.folderId, file, onConflict: { replaces: doc.id }, olderRevision }, request)
   const revisions = revisionsOf(await readSheet(session, doc.id))
   return {
     documentId: doc.id,

@@ -10,7 +10,7 @@ import { contentTokens, jaccardSimilarity, normalizeContentGerman } from '@/lib/
 import { cosineSimilaritySql, embedNote, type EmbeddedNote } from '@/lib/knowledge/embeddings'
 import { fuseHybridRelevance } from '@/lib/knowledge/recall-scoring'
 import { AmbiguousDocumentNameError } from '../documents/ambiguous-name'
-import { NAMESPACED_AGENT_PRODUCERS } from '../documents/agent-namespace'
+import { underLiveNameIndex } from '../documents/repository/live-name'
 import type { LiveFolderAccess } from './live-access'
 
 export const PERMIT_MAX_RECORDS = CROSS_PROJECT_MAX_PERMITS
@@ -111,7 +111,7 @@ export async function findPermitDocument(organizationId: string, ref: PermitDocu
           : and(
               eq(documents.filename, ref.fileName),
               eq(documents.lifecycle, 'active'),
-              or(eq(documents.authoredBy, 'user'), inArray(documents.authoredByProducer, [...NAMESPACED_AGENT_PRODUCERS]))
+              underLiveNameIndex()
             ),
         sql`NOT EXISTS (SELECT 1 FROM project_folders f WHERE f.id = ${documents.folderId} AND f.deleted_at IS NOT NULL)`,
         documentVisibleTo(internalRead('ingest'))

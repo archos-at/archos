@@ -271,7 +271,8 @@ and `plan.pdf` are the same name, and so are the two ways a Mac and Windows
 write `ä`. The same name in another folder is another document, with its own
 Fassungen, tags, answers and citations: `Bestand/Grundriss EG.pdf` and
 `Entwurf/Grundriss EG.pdf` are two documents, and ARCHOS keeps them apart.
-The top level of the Ablage counts as a folder of its own.
+The top level of the Ablage counts as a folder of its own. A document ARCHOS
+filed holds the name it shows, like a file you uploaded.
 
 When a file comes into a folder that already holds its name, by an upload or a
 move, ARCHOS asks, per file:

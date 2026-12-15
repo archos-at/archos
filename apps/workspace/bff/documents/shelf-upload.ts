@@ -12,6 +12,7 @@ import { admitDocument, copyFile, forgetFile, storeFile, type StoredFile } from 
 import { publishShelfChanged } from './shelf-live'
 import { announceDocumentUploaded, uploadShelfOf } from '@/lib/analytics/ingest-events'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { internalRead } from './document-reader'
 import { documentReadFamily, type DocumentStatus } from './document-status'
 import { FILING_CHOICE_METADATA_KEY, filingChoiceRecord } from './filing-choice'
 import { resolveRevisionOf, type RevisionOfIgnoredReason } from './revision-upload'
@@ -23,13 +24,14 @@ import { refuseUnseenHolder } from './name-holder'
 import { normalizeOriginPath, sanitizeOriginPath } from './origin-path'
 import { resolveShelfFolderPath } from './folder-path'
 import {
+  findDocumentInOrg,
   findFreeDocumentName,
   findLiveDocumentByFilename,
   replaceDocumentFile,
   type DocumentNamePlace,
   type LiveDocumentNameHolder,
 } from './repository'
-import { retryRacedUpload } from './unique-conflicts'
+import { ReplacedDocumentGoneError, retryRacedUpload } from './unique-conflicts'
 import { recordUploadedVersionOrForget } from './version-creation'
 import { findOpenVersion } from './version-repository'
 import { projectShelf, shelfOwner, type DocumentShelf } from './shelf'
@@ -70,7 +72,7 @@ export interface ShelfUploadInput {
   olderRevision?: OlderRevisionChoice
 }
 
-export type UploadConflictPolicy = NameConflictResolution | 'refuse'
+export type UploadConflictPolicy = NameConflictResolution | 'refuse' | { replaces: string }
 
 export interface UploadDocumentResult {
   documentId: string
@@ -184,13 +186,18 @@ async function keepTitleBlockBeforeReplacing(session: AuthorizedSession, documen
 }
 
 async function destinationFor(session: AuthorizedSession, input: PlaceUploadInput, contentHash: string): Promise<Destination> {
-  const { filename, folderId } = input
+  const { filename, folderId, onConflict } = input
+  if (typeof onConflict === 'object') {
+    const named = await findDocumentInOrg(onConflict.replaces, session.organizationId, internalRead('identity'))
+    if (!named) throw new ReplacedDocumentGoneError(onConflict.replaces)
+    return replacing(session, named, filename, contentHash)
+  }
   const place = namePlace(input.collectionName, folderId)
   const holder = await findLiveDocumentByFilename(session.organizationId, place, filename)
   if (!holder) return { kind: 'new', filename }
   const kept = { documentId: holder.id, filename: holder.filename }
   const freeName = () => findFreeDocumentName(session.organizationId, place, filename)
-  switch (input.onConflict) {
+  switch (onConflict) {
     case 'keep_both':
       return { kind: 'new', filename: await freeName() }
     case 'skip':
@@ -201,10 +208,14 @@ async function destinationFor(session: AuthorizedSession, input: PlaceUploadInpu
       if (sameBytesReadable(holder, contentHash)) return { kind: 'unchanged', ...kept }
       throw new NameConflictError(nameConflictWith(holder, filename, folderId, await freeName()))
     case 'replace':
-      await assertMayReplaceHeld(session, holder, filename)
-      if (sameBytesReadable(holder, contentHash)) return { kind: 'unchanged', ...kept }
-      return { kind: 'replace', holder }
+      return replacing(session, holder, filename, contentHash)
   }
+}
+
+async function replacing(session: AuthorizedSession, holder: LiveDocumentNameHolder, filename: string, contentHash: string): Promise<Destination> {
+  await assertMayReplaceHeld(session, holder, filename)
+  if (sameBytesReadable(holder, contentHash)) return { kind: 'unchanged', documentId: holder.id, filename: holder.filename }
+  return { kind: 'replace', holder }
 }
 
 async function skippedBeforeStoring(session: AuthorizedSession, input: PlaceUploadInput): Promise<LeftAlone | null> {

@@ -34,6 +34,17 @@ A Fassung is stored in one of two ways, and the reader sees one of them.
 | Undo | Not needed, the old bytes stay | Unlink. No citation, share, assignment or folder placement moves |
 | Owner | `apps/workspace/bff/documents/lifecycle*.ts`, `version-repository.ts` | `packages/agent/src/agent/knowledge/document_metadata_store.py` |
 
+**A document the agent filed takes a same-name upload like any other.** Its row
+keeps a storage name of its own, `generated/<document id>/<name>`, and shows its
+title as `display_name`; an upload under either name is its next version. The
+unique index, the upload's lookup (`findLiveDocumentByFilename`) and the upload
+dialog's name probe read the same rows, `underLiveNameIndex`
+(`bff/documents/repository/live-name.ts`). When a person's document is stored
+under the very name the agent's only shows, the upload goes to the person's.
+An upload that already knows its document (`POST /api/documents/{id}/revisions`,
+a move answered „Ersetzen“) names it by id, `onConflict: { replaces: id }`, and
+looks up no name.
+
 `supersedes` is never stored. It is the reverse of `superseded_by`, derived when
 the listing is read.
 

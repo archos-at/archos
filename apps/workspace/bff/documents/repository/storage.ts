@@ -1,12 +1,12 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withOptionalTenant } from '@/lib/db/tenant-context'
 import { documents } from '@/lib/db/schema/documents'
-import { NAMESPACED_AGENT_PRODUCERS } from '../agent-namespace'
 import { outsideTheBin } from '../shelf'
 import type { DocumentScreeningOutcome } from '@/lib/db/schema/documents'
 import { documentVisibleTo, internalRead, screenedFor } from '../visibility'
+import { underLiveNameIndex } from './live-name'
 
 export interface StoredDocumentFile {
   id: string
@@ -149,7 +149,7 @@ export async function listDocumentIdsInCollection(
           and(
             eq(documents.collectionName, collectionName),
             ...(organizationId ? [eq(documents.organizationId, organizationId)] : []),
-            or(eq(documents.authoredBy, 'user'), inArray(documents.authoredByProducer, [...NAMESPACED_AGENT_PRODUCERS])),
+            underLiveNameIndex(),
             documentVisibleTo(internalRead('identity')),
           ),
         )
