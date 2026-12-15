@@ -5,6 +5,7 @@ import { rendererSectionPlane } from '../lib/viewer-camera'
 import { sectionBoxAround } from '../lib/section-box'
 import { capStyle, selectedCapHighlight } from '../lib/plan-cut'
 import { notifyFrame } from '../lib/viewpoint-pins'
+import { pickHiddenIds, volumeIds } from '../lib/pick-through'
 import type { Vec3 } from '../lib/viewpoint'
 import { interactiveFrameOptions } from '../lib/viewer-performance'
 import {
@@ -26,6 +27,7 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     boxedRef,
     canvasRef,
     compactRef,
+    elementsRef,
     hiddenRef,
     hoveredIdRef,
     interactingRef,
@@ -46,11 +48,19 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
       hiddenCopyRef.current = { source, copy: new Set(source) }
     return hiddenCopyRef.current.copy
   }, [])
-  const hiddenPickOption = useCallback(
-    (): { hiddenIds?: Set<number> } =>
-      hiddenRef.current && hiddenRef.current.size > 0 ? { hiddenIds: hiddenCopy() } : {},
-    [hiddenCopy]
-  )
+  const pickedPastRef = useRef<{ elements: unknown; hidden: unknown; isolated: unknown; volumes: ReadonlySet<number>; ids: Set<number> } | null>(null)
+  const hiddenPickOption = useCallback((): { hiddenIds?: Set<number> } => {
+    const elements = elementsRef.current
+    const hidden = hiddenRef.current
+    const isolated = isolatedRef.current
+    const cached = pickedPastRef.current
+    if (cached?.elements !== elements || cached.hidden !== hidden || cached.isolated !== isolated) {
+      const volumes = cached?.elements === elements ? cached.volumes : volumeIds(elements)
+      pickedPastRef.current = { elements, hidden, isolated, volumes, ids: pickHiddenIds(hidden, volumes, isolated) }
+    }
+    const ids = pickedPastRef.current?.ids
+    return ids && ids.size > 0 ? { hiddenIds: ids } : {}
+  }, [])
 
   const renderFailedRef = useRef(false)
   const drawOverlay = useCallback((renderer: RendererLike) => {

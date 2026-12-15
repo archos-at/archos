@@ -82,7 +82,10 @@ the view menu: Draufsicht and the four elevations, Parallel, Durchsichtig,
 **Bild speichern** and **Ansicht kopieren**.
 
 Resting the pointer on a component outlines it and says what it is, with its
-storey when the pane is wide enough. A click names it in a small pill above the
+storey when the pane is wide enough. The pointer, a click and the right-click
+look through rooms and openings to the component you see behind them, so
+pointing at a room's floor finds the floor; a room itself is picked once only
+rooms are shown (**Alle Räume isolieren**). A click names it in a small pill above the
 bar and offers
 **Fragen** ([below](#asking-questions-in-chat)), **Anmerkung** from a tablet up, and
 **Eigenschaften**, which stays open while you click one component after
