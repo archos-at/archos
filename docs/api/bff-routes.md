@@ -565,6 +565,17 @@ A **task** is a prompt the agent carries out on a schedule, once at a due time, 
 
 Source: `apps/workspace/app/api/projects/[id]/tasks/…` and `…/runs/…`; the task service is `apps/workspace/bff/jobs/service.ts`, the run services `apps/workspace/bff/tasks/` and `apps/workspace/bff/runs/`. See `docs/architecture/agent-skills.md`.
 
+## Design systems (slice 2 of [file-design-system.md](../design/file-design-system.md#every-part-is-an-operation))
+
+The look a file the agent makes takes. Both routes are read-only, any member may call them, and both are on the agent door as `design-system-resolve` and `design-system-get` (`bff/agent-api/catalog/design-systems.ts`). Only the brand default exists until office design systems land (slice 6); its id is `platform-default`, which no stored system's UUID can take. Resolution is `bff/document-design/resolve.ts`, shared with `/api/internal/design-system`, so both answer the same `revision`.
+
+| Method | Path | Auth | Description | Request Body / Params | Response |
+|--------|------|------|-------------|-----------------------|----------|
+| `GET` | `/api/design-systems/resolved` | org member; with `projectId`, project:view (404 otherwise) | Which system the project's files get, narrowest scope first (project, organization, platform), or the office's without `projectId`. `revision` folds in the office's `locale`, as the run's mount does. | `?projectId` | `{ designSystem: { id, name, scope, revision, locale, projectId } }` |
+| `GET` | `/api/design-systems/{id}` | org member; the brand default is every office's | The system as data: `design` (`design.json`, every slot with its `usage`), `readme`, `manifest` (with `locale`), and `files: [{ path, bytes, sha256, mediaType, text? }]`, where `text` carries each `build/` file of at most 32 KiB. A font is listed only where the manifest marks it `embed: true`. With `?path=` it answers that one file's bytes instead (`application/octet-stream`, `Content-Disposition` with its name, the revision as `ETag`); a path the listing does not hold, a face that may not be embedded included, is a 404, as is an unknown id. | `?path` | `{ designSystem: { id, name, scope, revision, locale, design, readme, manifest, files } }`, or the file's bytes |
+
+Source: `apps/workspace/app/api/design-systems/`, `apps/workspace/bff/document-design/service.ts`.
+
 ## Organizations
 
 | Method | Path | Auth | Description | Request Body | Response |

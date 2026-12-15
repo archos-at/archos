@@ -299,8 +299,8 @@ every write there does.
 
 | Operation | Route | What it does | Slice |
 |---|---|---|---|
-| `design-system-resolve` | `GET /api/design-systems/resolved?project_id=` | Which system a project's files get and from which scope, with its revision | 2 |
-| `design-system-get` | `GET /api/design-systems/{id}` | The slots with their usage lines, the README, the manifest (fonts, `lifted`) and the compiled files, so an outside agent can set its own files in the office's look | 2 |
+| `design-system-resolve` | `GET /api/design-systems/resolved?projectId=` | Which system a project's files get and from which scope, with its id and revision | 2 |
+| `design-system-get` | `GET /api/design-systems/{id}` | The slots with their usage lines, the README, the manifest (fonts, `lifted`) and the compiled files, so an outside agent can set its own files in the office's look; small `build/` files inline, any other file's bytes by `?path=` | 2 |
 | `design-system-list` | `GET /api/design-systems` | The office's systems and the brand default, each with the projects that use it | 6 |
 | `design-system-check` | `POST /api/design-systems/check` | Compiles a proposed `design.json` without saving and answers what the compiler refuses or lifts | 6 |
 | `design-system-create` | `POST /api/design-systems` | Saves a new system for the office or a project; refused with the check's reasons | 6 |
@@ -311,6 +311,10 @@ every write there does.
 | `project-design-system-set` | `PUT /api/projects/{id}/design-system` | Gives a project a system of its own, the anonymous one or none (the office's) | 6 |
 | `design-system-delete` | `DELETE /api/design-systems/{id}` | Deletes an office's system; its projects fall back to the office's | 6 |
 | `design-system-import` | `POST /api/design-systems/import` | Reads a letterhead, template, past PDFs or the website and answers a proposed `design.json` and README, which `design-system-create` saves | 7 |
+
+The brand default's id is `platform-default`; a stored system's id is a UUID, so the two
+never collide. Both reads resolve through `bff/document-design/resolve.ts`, the same
+resolution the internal route uses, so a door caller and a run see one `revision`.
 
 The internal route a run reads (below) is transport, not a capability, and needs no
 operation. The test of this section is the door alone: an outside agent with no
@@ -461,7 +465,7 @@ under the folder, `build/` and `manifest.json` included. The agent caches it by 
 | # | Slice | Lands in | Estimate | State |
 |---|---|---|---|---|
 | 1 | The contract and the compiler; the brand default's `design.json` from `packages/brand`; the static General Sans and Source Code Pro files with their licences (ADR-0220); snapshot tests | `packages/document-design`, `packages/brand` | 4 days | built |
-| 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts; `design-system-resolve` and `design-system-get` on the door | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | mount built; the door's two operations not started |
+| 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts; `design-system-resolve` and `design-system-get` on the door | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | built |
 | 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; Word embeds the face; the `office-*` skills retired; `house-style` deleted; golden files before and after. Lands after slice 4: the brief's completion criterion looks at a draft | a migration, `apps/code-runner` | 4 days | not started |
 | 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | in progress |
 | 5 | Folded into slices 1 and 3: the font files land with the compiler that needs them, Word embedding with the `docx` skill | | | folded |

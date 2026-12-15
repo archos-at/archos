@@ -425,6 +425,8 @@ export const EXPOSURE = {
   'organization-download-log-retention-set': withheld('product-config', 'how long the agent keeps the download log; a retention policy a person sets'),
   'office-conventions-decide': OFFERED,
   'office-conventions-list': OFFERED,
+  'design-system-get': OFFERED,
+  'design-system-resolve': OFFERED,
   'organization-failed-document-reingest': OFFERED,
   'organization-instructions-get': withheld('product-config', 'the standing instructions shape every answer of the agent; they configure the product, and the agent already reads them'),
   'organization-instructions-set': withheld('product-config', 'the standing instructions shape every answer of the agent; configuring the product is a person’s act'),

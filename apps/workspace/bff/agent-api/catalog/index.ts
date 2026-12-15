@@ -7,6 +7,7 @@ import { binOperations } from './bins'
 import { collaborationOperations } from './collaboration'
 import { consultOperations } from './consult'
 import { conversationsOperations } from './conversations'
+import { designSystemOperations } from './design-systems'
 import { documentRoomOperations } from './document-rooms'
 import { documentsOperations } from './documents'
 import { foldersOperations } from './folders'
@@ -58,6 +59,7 @@ export type OperationName = (
   | typeof bimOperations
   | typeof modelMarkOperations
   | typeof organizationOperations
+  | typeof designSystemOperations
   | typeof releaseNotesOperations
   | typeof platformOperations
   | typeof platformKnowledgeOperations
@@ -92,6 +94,7 @@ const unordered: readonly AgentOperation[] = [
   ...bimOperations,
   ...modelMarkOperations,
   ...organizationOperations,
+  ...designSystemOperations,
   ...releaseNotesOperations,
   ...platformOperations,
   ...platformKnowledgeOperations,
