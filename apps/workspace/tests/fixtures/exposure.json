@@ -3215,7 +3215,7 @@
    "agent": "native:create_task",
    "platform": false,
    "withheld": null,
-   "reason": "The agent proposes a task, or commissions a run, with its own `create_task`, whose card the person confirms"
+   "reason": "The agent creates a task, or commissions a run, with its own `create_task`, which writes it directly through the internal tasks route"
   },
   "task-delete": {
    "kind": "catalog",
