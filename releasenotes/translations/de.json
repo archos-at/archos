@@ -5932,6 +5932,10 @@
     "de": "Der Assistent nutzt persönliche Informationen, die er über Sie gespeichert hat, nur in Chats, die nur Sie lesen. In einem Chat, den Sie mit Kolleginnen und Kollegen teilen, lässt er diese Notizen weg, weil dort auch andere die Antworten lesen."
   },
   {
+    "en": "The assistant keeps working on long questions instead of stopping early: it sees how much of its budget is left and only shortens the conversation once half of what the model can hold is used. It also has fewer, clearer tools, so it picks the right one more often.",
+    "de": "Der Assistent arbeitet an langen Fragen weiter, statt frühzeitig aufzuhören: Er erkennt, wie viel seines Budgets noch verfügbar ist, und fasst die Unterhaltung erst zusammen, wenn die Hälfte seines maximalen Kontextfensters belegt ist. Außerdem stehen ihm weniger, klarer definierte Tools zur Verfügung, sodass er häufiger das richtige auswählt."
+  },
+  {
     "en": "The assistant now does its work in the workspace, such as notes, tasks, marks on a plan and model questions, through the same operations an outside agent uses. What it may do for you is checked in one place, with the same permissions as everyone else.",
     "de": "Der Assistent erledigt seine Arbeit jetzt im Workspace – etwa Notizen, Aufgaben, Markierungen im Plan und Modellfragen – über dieselben Vorgänge wie ein externer Agent. Was er für Sie tun darf, wird an einer Stelle geprüft und unterliegt denselben Berechtigungen wie für alle anderen."
   },
