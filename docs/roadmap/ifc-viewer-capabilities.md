@@ -36,59 +36,20 @@ knowing what is *there*.
 | lighting + edge/contact/separation passes | `environment`, `visualEnhancement` | `viewer-scene.ts` |
 | quantized vertices, LOD1, contribution culling | `enableQuantizedBatches`, `Scene.setLodBuildsEnabled`, `contributionCull`, `lod` | `viewer-performance.ts` |
 | view capture | `captureScreenshot` + `restoreEvictedForCapture` | `viewer-performance.ts` |
+| section cap: the cut drawn as a filled plan | `uploadSection2DOverlay`, `capStyle` | `use-ifc-viewer-cut.ts`, `plan-cut.ts` |
+| box around the selection | `RenderOptions.clipBox` | `section-box.ts`, `use-ifc-viewer-frame.ts` |
 
 ## What is there and unused
 
 Ordered by what a reviewer of an Austrian submission would miss first.
 
-### 1. The section cap — the biggest visual gap
-
-A cut currently shows open rooms, not a poché section. The renderer WILL
-draw a hatched, outlined cap (`sectionPlane.showCap` / `showOutlines`,
-`capStyle` with hatch pattern, spacing, angle) — but only over polygons
-the host uploads through `uploadSection2DOverlay(polygons, lines, axis,
-position, …)`. `render-section-draw.js` gates the cap on
-`cap.hasGeometry()`, so the two flags we already pass are inert.
-
-The polygons come from a `SectionCutter` that lives in ifc-lite's own
-app and is **not published** in any of the four packages. So this is
-ours to compute: intersect each batch's triangles with the plane, chain
-the resulting segments into closed loops, project them onto the plane
-basis (`planeBasis`, which IS exported, and is the same basis the cap
-shader expects). Cost is proportional to the triangle count, so it wants
-to run off the interaction path — recompute on cut-change and on
-cut-release, not per frame.
-
-Worth doing: it is the difference between "a model with a wall deleted"
-and "a Schnitt".
-
-### 2. A section box
-
-`RenderOptions.clipBox` is an axis-aligned six-plane clip, real geometry
-clipping in the shader, independent of `sectionPlane` and live at the
-same time. Nothing uses it.
-
-The high-value shape is not six sliders: it is **cut to this storey** —
-a box spanning the selected level's elevation to the next level's, and
-the model's full extent horizontally. That answers what a reviewer
-filtering to a floor actually wants, and it is immune to the two failure
-modes the current name-matched element filter has (elements assigned to
-no storey vanish; a curtain wall spanning three floors appears whole).
-
-Caveat to design around: storey elevations come from the server-side
-extraction in IFC coordinates, and the renderer's world is Y-up and
-**RTC-shifted** for models far from the origin
-(`CoordinateHandler.needsShift`). The band must be validated against
-`getModelBounds()` and the feature must decline rather than blank the
-building when they do not intersect.
-
-### 3. Walking the building
+### 1. Walking the building
 
 `Camera.enableFirstPersonMode` / `moveFirstPerson` exist. For a product
 whose subject is escape routes, clear widths and head heights, walking a
 corridor at eye height is not a demo feature — it is the review.
 
-### 4. Grid axes and level lines
+### 2. Grid axes and level lines
 
 `GeometryProcessor.parseGridAxes(buffer)` returns the IFC grid, and
 `Renderer.uploadGridLines3D(vertices)` draws it without expanding the
@@ -97,16 +58,16 @@ the measurement overlay is DOM and not GPU). Architects orient by grid
 references; we show none.
 
 Needs the source bytes after the parse, which the canvas currently drops
-— see §7.
+— see §5.
 
-### 5. Multi-select
+### 3. Multi-select
 
 `pickRect(x0, y0, x1, y1)` returns the set of ids in a rubber band, and
 `RenderOptions.selectedIds` highlights a set rather than one. Today
 selection is strictly single, so "hide these fourteen" is fourteen
 actions.
 
-### 6. Snapshots in BCF
+### 4. Snapshots in BCF
 
 `lib/bim/bcf.ts` deliberately writes no viewpoint image, and the reason
 given is sound: the export runs on the server, which has no kernel, no
@@ -119,7 +80,7 @@ image per topic is reachable by capturing in the client at export time.
 It is a real architectural change (export becomes client-assisted), not
 a flag.
 
-### 7. Exports the kernel already implements
+### 5. Exports the kernel already implements
 
 `GeometryProcessor` exposes `exportGlb`, `exportObj`, `exportCsv`,
 `exportJson`, `exportJsonld`, `exportStep`, `exportIfcx`, `exportMerged`
@@ -127,12 +88,12 @@ and `exportKmz`, all taking the source buffer and honouring hidden /
 isolated id sets. "Give me the visible selection as GLB" and "give me
 the element table as CSV" are single calls.
 
-All of them, and §4, need the `.ifc` bytes to still be around. The
+All of them, and §2, need the `.ifc` bytes to still be around. The
 canvas frees the buffer after `processAdaptive` on purpose — these are
 100–200 MB files. Retaining it must be a deliberate, bounded decision
 (re-fetch on demand through the presigned URL is the cheaper default).
 
-### 8. Diagnostics
+### 6. Diagnostics
 
 `getFrameStats()`, `getDiagnostics()` and
 `onPersistentRenderDegradation` report frame timings, resident GPU
@@ -140,7 +101,7 @@ bytes, dropped frames and a renderer that is quietly failing. We surface
 none of it, which means a user reporting "it is slow" gives us nothing
 to work with.
 
-### 9. Federation and point clouds
+### 7. Federation and point clouds
 
 `FederationRegistry`, multi-model ranges, `setPointClouds` and
 `computeDeviations` (scan-versus-model deviation) are a whole product
