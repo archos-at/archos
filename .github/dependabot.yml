@@ -277,6 +277,20 @@ updates:
     allow:
       - dependency-name: "ghcr.io/actions/actions-runner"
 
+  - package-ecosystem: docker
+    directory: "/deploy/gotenberg"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Vienna
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 1
+    ignore:
+      - dependency-name: "gotenberg/gotenberg"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: bun
     directory: "/apps/browser-renderer"
     schedule:
