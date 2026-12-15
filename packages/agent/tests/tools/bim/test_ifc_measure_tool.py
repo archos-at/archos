@@ -1403,7 +1403,7 @@ class TestTheDescriptionDescribesTheRealTool:
     def test_it_tells_the_agent_to_call_the_briefing_first(self):
         description, _ = self._description_and_parameters()
 
-        assert "CALL 'briefing' FIRST" in description
+        assert "Call 'briefing' first" in description
         assert "copied verbatim" in description
         assert "BLIND" in description
 
@@ -1413,32 +1413,38 @@ class TestTheDescriptionDescribesTheRealTool:
         assert "declared" in description
         assert "gemessen" in description
         assert "vermutlich" in description
-        assert "NEVER write a computed number as something the model states" in description
+        assert "Never write a computed number as something the model states" in description
 
     def test_it_explains_that_undecidable_is_about_the_export(self):
         description, _ = self._description_and_parameters()
 
-        assert "'decidable: false' is NOT an error" in description
+        assert "'decidable: false' is not an error" in description
         assert "missing.remedy" in description
         assert "what the architect changes in their CAD" in description
 
     def test_it_forbids_arithmetic_and_reading_numbers_off_a_drawing(self):
         description, _ = self._description_and_parameters()
 
-        assert "NEVER recompute, round, convert or extrapolate" in description
-        assert "NEVER read a measurement off a" in description
+        assert "Never recompute, round, convert or extrapolate" in description
+        assert "Never read a measurement off a" in description
+
+    def test_a_declared_quantity_is_read_and_other_arithmetic_runs_in_execute(self):
+        description, _ = self._description_and_parameters()
+
+        assert "is read as declared and never summed from its rooms" in description
+        assert "runs in execute on the returned data, never in the reply" in description
 
     def test_it_states_what_the_expensive_calls_cost_before_they_are_made(self):
         description, _ = self._description_and_parameters()
 
-        assert "COST" in description
+        assert "Cost:" in description
         assert "opensTo" in description
         assert "speculatively" in description
 
     def test_it_says_which_tool_the_metadata_questions_belong_to(self):
         description, _ = self._description_and_parameters()
 
-        assert "NOT a replacement for ops__bim_model_query" in description
+        assert "not a replacement for ops__bim_model_query" in description
         assert "Reach for it first" in description
 
 

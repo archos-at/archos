@@ -53,6 +53,10 @@ async def _call(name: str, body: dict[str, Any], **given: Any) -> str:
     return await workspace.run_call(name, {"body": body, **given})
 
 
+async def _note(scope: str, body: dict[str, Any], **given: Any) -> str:
+    return await _call("memory-note-create", {"scope": scope, **body}, **given)
+
+
 def _patch_scope(monkeypatch, scope):
     from agent.knowledge import scoping
 
@@ -86,15 +90,21 @@ class TestProjectNote:
     async def test_is_written_into_the_turns_project_and_kept_on_the_turns_ledger(self, door):
         token = pm.begin_turn_memory_log()
         try:
-            result = await _call("project-memory-create", {**_NOTE, "supersedesContent": "The roof load is 1 kN/m2."})
+            result = await _note("project", {**_NOTE, "supersedesContent": "The roof load is 1 kN/m2."})
             notes = pm.turn_memory_notes()
         finally:
             pm.end_turn_memory_log(token)
 
         (sent,) = door.calls
-        assert sent["name"] == "project-memory-create"
-        assert sent["input"]["params"] == {"id": "p1"}
-        assert sent["input"]["body"] == {**_NOTE, "supersedesContent": "The roof load is 1 kN/m2."}
+        assert sent["name"] == "memory-note-create"
+        assert sent["input"] == {
+            "body": {
+                "scope": "project",
+                "projectId": "p1",
+                **_NOTE,
+                "supersedesContent": "The roof load is 1 kN/m2.",
+            }
+        }
         assert result == (
             "Recorded derived_fact in project memory, replacing the earlier note where it still matched; "
             "the project's members can read it."
@@ -102,33 +112,31 @@ class TestProjectNote:
         assert [note.id for note in notes] == ["item-1"]
 
     async def test_names_no_project_to_the_model_and_refuses_another_one(self, door, monkeypatch):
-        assert (
-            "params"
-            not in presenter_for("project-memory-create").schema(
-                {"type": "object", "properties": {"params": {}, "body": {}}, "required": ["params", "body"]}
-            )["properties"]
+        shaped = presenter_for("memory-note-create").schema(
+            {"type": "object", "properties": {"body": {"properties": {"scope": {}, "projectId": {}, "kind": {}}}}}
         )
-        assert await _call("project-memory-create", _NOTE, params={"id": "p2"}) == presenting.OTHER_PROJECT_RESULT
+        assert list(shaped["properties"]["body"]["properties"]) == ["scope", "kind"]
+        assert await _note("project", {**_NOTE, "projectId": "p2"}) == presenting.OTHER_PROJECT_RESULT
         monkeypatch.setattr(pc, "get_project_id_from_context", lambda: None)
-        assert await _call("project-memory-create", _NOTE) == presenting.NO_PROJECT_RESULT
+        assert await _note("project", _NOTE) == presenting.NO_PROJECT_RESULT
         assert door.calls == []
 
     @pytest.mark.parametrize("content", ["Erreichbar unter max.muster@example.com.", "IBAN AT61 1904 3002 3457 3201"])
     async def test_personal_data_is_kept_from_shared_memory_and_names_the_personal_note(self, door, content):
-        result = await _call("project-memory-create", {**_NOTE, "content": content})
+        result = await _note("project", {**_NOTE, "content": content})
 
         assert result.startswith("Not saved: the finding looks like personal data")
-        assert "personal-memory-create" in result
+        assert "scope personal" in result
         assert door.calls == []
 
     async def test_a_temporary_or_cross_project_conversation_keeps_nothing_and_calls_nobody(self, door, monkeypatch):
         token = pm.begin_turn_memory_log(temporary=True)
         try:
-            assert await _call("project-memory-create", _NOTE) == presenting.TEMPORARY_RESULT
+            assert await _note("project", _NOTE) == presenting.TEMPORARY_RESULT
         finally:
             pm.end_turn_memory_log(token)
         monkeypatch.setattr(presenting, "drew_on_other_projects", lambda: True)
-        assert await _call("organization-memory-create", _NOTE) == presenting.CROSS_PROJECT_RESULT
+        assert await _note("organization", _NOTE) == presenting.CROSS_PROJECT_RESULT
         assert door.calls == []
 
     @pytest.mark.parametrize(
@@ -144,7 +152,7 @@ class TestProjectNote:
     async def test_the_doors_refusal_is_worded_for_the_model(self, door, answer, said):
         door.answers = [answer]
 
-        assert await _call("project-memory-create", _NOTE) == said
+        assert await _note("project", _NOTE) == said
 
     async def test_a_note_that_only_refreshed_one_held_is_left_off_the_ledger(self, door):
         door.answers = [
@@ -152,7 +160,7 @@ class TestProjectNote:
         ]
         token = pm.begin_turn_memory_log()
         try:
-            await _call("project-memory-create", _NOTE)
+            await _note("project", _NOTE)
             assert (pm.turn_memory_notes(), pm.turn_refreshed_memory_ids()) == ((), frozenset({"item-9"}))
         finally:
             pm.end_turn_memory_log(token)
@@ -162,7 +170,7 @@ class TestRestriction:
     async def test_a_finding_from_a_read_restricted_folder_is_restricted_memory(self, door, monkeypatch):
         _patch_turn(monkeypatch, read=[_RESTRICTED])
 
-        result = await _call("project-memory-create", _NOTE)
+        result = await _note("project", _NOTE)
 
         assert door.calls[0]["input"]["body"]["restrictedCollections"] == [_RESTRICTED]
         assert "restrictionJudge" not in door.calls[0]["input"]["body"]
@@ -175,7 +183,7 @@ class TestRestriction:
     async def test_a_listed_but_unread_folder_is_judged(self, door, monkeypatch, judge, expected, verdict):
         _patch_turn(monkeypatch, judge=judge)
 
-        await _call("project-memory-create", _NOTE)
+        await _note("project", _NOTE)
 
         body = door.calls[0]["input"]["body"]
         assert body.get("restrictedCollections") == expected
@@ -188,29 +196,30 @@ class TestRestriction:
     async def test_a_restricted_organization_finding_is_kept_as_restricted_project_memory(self, door, monkeypatch):
         _patch_turn(monkeypatch, read=[_RESTRICTED])
 
-        result = await _call("organization-memory-create", _NOTE)
+        result = await _note("organization", _NOTE)
 
         (sent,) = door.calls
-        assert (sent["name"], sent["input"]["params"], sent["input"]["body"]["restrictedCollections"]) == (
-            "project-memory-create",
-            {"id": "p1"},
-            [_RESTRICTED],
+        assert (sent["name"], sent["input"]["body"]["scope"], sent["input"]["body"]["projectId"]) == (
+            "memory-note-create",
+            "project",
+            "p1",
         )
+        assert sent["input"]["body"]["restrictedCollections"] == [_RESTRICTED]
         assert "not organization-wide" in result
 
     async def test_a_restricted_organization_finding_without_a_project_is_not_saved(self, door, monkeypatch):
         _patch_turn(monkeypatch, read=[_RESTRICTED])
         monkeypatch.setattr(pc, "get_project_id_from_context", lambda: None)
 
-        assert await _call("organization-memory-create", _NOTE) == presenting.RESTRICTED_NO_PROJECT_RESULT
+        assert await _note("organization", _NOTE) == presenting.RESTRICTED_NO_PROJECT_RESULT
         assert door.calls == []
 
     async def test_an_open_turn_asks_no_judge_and_sends_no_restriction(self, door, monkeypatch):
         _patch_scope(monkeypatch, ["base_corpus", "proj_abc"])
 
-        await _call("organization-memory-create", _NOTE)
+        await _note("organization", _NOTE)
 
-        assert door.calls[0]["input"]["body"] == _NOTE
+        assert door.calls[0]["input"]["body"] == {"scope": "organization", **_NOTE}
 
 
 @pytest.fixture
@@ -233,9 +242,7 @@ class TestOrganizationNoteTheDeploymentHolds:
         door.answers = [_refused(403, "ORG_MEMORY_DISABLED"), created]
         note = {"kind": "decision", "content": "Das Büro plant in Achsmaßen.", "confidence": "high"}
 
-        result = await _call(
-            "organization-memory-create", {**note, "supersedesContent": "Das Büro plant in Rohbaumaßen."}
-        )
+        result = await _note("organization", {**note, "supersedesContent": "Das Büro plant in Rohbaumaßen."})
 
         _written, proposed = door.calls
         assert proposed["name"] == "proposal-create"
@@ -251,7 +258,7 @@ class TestOrganizationNoteTheDeploymentHolds:
     async def test_without_a_card_it_says_it_was_not_saved(self, door):
         door.answers = [_refused(403, "ORG_MEMORY_DISABLED")]
 
-        result = await _call("organization-memory-create", _NOTE)
+        result = await _note("organization", _NOTE)
 
         assert result == presenting.ORG_DISABLED_RESULT
 
@@ -260,39 +267,49 @@ class TestPersonalNote:
     async def test_is_written_as_asked_and_kept_on_the_turns_ledger(self, door):
         token = pm.begin_turn_memory_log()
         try:
-            result = await _call(
-                "personal-memory-create", {"kind": "preference", "content": " Maße in cm. ", "topic": "Maße"}
-            )
+            result = await _note("personal", {"kind": "preference", "content": " Maße in cm. ", "topic": "Maße"})
             assert pm.turn_memory_writes() == ("Maße in cm.",)
         finally:
             pm.end_turn_memory_log(token)
-        assert door.calls[0]["input"] == {"body": {"kind": "preference", "content": "Maße in cm.", "topic": "Maße"}}
+        assert door.calls[0]["input"] == {
+            "body": {"scope": "personal", "kind": "preference", "content": "Maße in cm.", "topic": "Maße"}
+        }
         assert result == "Recorded preference in personal memory; only this person can read it."
 
     async def test_says_when_the_person_already_held_it(self, door):
         door.answers = [ToolResult(text="ok", structured={"item": {"id": "n-1"}, "created": False})]
 
-        result = await _call(
-            "personal-memory-create", {"kind": "profile", "content": "Im Büro für Brandschutz zuständig."}
-        )
+        result = await _note("personal", {"kind": "profile", "content": "Im Büro für Brandschutz zuständig."})
 
         assert result.startswith("Personal memory already held this profile; it was refreshed.")
 
     async def test_may_hold_contact_details_but_never_a_secret(self, door):
-        await _call("personal-memory-create", {"kind": "profile", "content": "Erreichbar unter max@example.com."})
+        await _note("personal", {"kind": "profile", "content": "Erreichbar unter max@example.com."})
         assert len(door.calls) == 1
-        assert (
-            await _call("personal-memory-create", {"kind": "profile", "content": "Passwort: hunter2!"})
-            == presenting.SECRET_RESULT
-        )
+        assert await _note("personal", {"kind": "profile", "content": "Passwort: hunter2!"}) == presenting.SECRET_RESULT
         assert len(door.calls) == 1
 
     async def test_a_temporary_conversation_keeps_nothing(self, door):
         door.answers = [_refused(403, "TEMPORARY_CONVERSATION")]
-        assert (
-            await _call("personal-memory-create", {"kind": "preference", "content": "Kurz."})
-            == presenting.TEMPORARY_RESULT
-        )
+        assert await _note("personal", {"kind": "preference", "content": "Kurz."}) == presenting.TEMPORARY_RESULT
+
+
+class TestScope:
+    async def test_an_unknown_scope_saves_nothing(self, door):
+        from agent.memory import scoped_notes
+
+        assert await _note("team", _NOTE) == scoped_notes.UNKNOWN_SCOPE_RESULT
+        assert door.calls == []
+
+    async def test_a_personal_note_drops_what_only_shared_notes_carry(self, door):
+        await _note("personal", {"kind": "preference", "content": "Kurz.", "confidence": "high", "projectId": "p1"})
+
+        assert door.calls[0]["input"] == {"body": {"scope": "personal", "kind": "preference", "content": "Kurz."}}
+
+    async def test_the_presenter_key_never_reaches_the_door(self, door):
+        await _note("organization", _NOTE)
+
+        assert set(door.calls[0]) == {"name", "input"}
 
 
 class TestForget:

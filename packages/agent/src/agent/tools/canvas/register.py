@@ -47,25 +47,24 @@ _FRAME = "Locations are a share of the page as displayed: 0 to 1, origin top lef
 
 DESCRIPTIONS = {
     "room": (
-        "Who has the document open right now: each person's page and viewport, which annotation they selected, "
-        "which frame they are drawing, and how many annotations are open. Use it when „hier“, "
-        f"„das“ or „diese Stelle“ is not already settled by the focus region. {_DOCUMENT}"
-    ),
-    "point": (
-        "Moves your pointer, for everyone in the document, to `page`, `x`, `y`, with a short `label` (at most 80 "
-        "characters). Disappears when your answer is finished; a spot your answer shows goes in it as `:place`. "
+        "The document's live room. Without `page`: who has it open right now, each person's page and viewport, "
+        "which annotation they selected, which frame they are drawing, and how many annotations are open; use it "
+        "when „hier“, „das“ or „diese Stelle“ is not already settled by the focus region. With `page`, `x`, `y`: "
+        "moves your pointer there for everyone in the document, with an optional short `label` (at most 80 "
+        "characters). With `w`, `h` and a `label` as well, e.g. „Hier: Fluchtweg 1,10 m“: shows the others that "
+        "frame; look first with `look`. Pointer and frame disappear when your answer is finished; a spot you show "
+        "the person who asked, „zeig mir die Stelle“ too, goes in the answer as `:place`, which stays on the plan. "
         f"{_FRAME} {_DOCUMENT}"
-    ),
-    "highlight": (
-        "Shows the others who have the document open a frame `page`, `x`, `y`, `w`, `h` with `label`, e.g. „Hier: "
-        "Fluchtweg 1,10 m“, while you answer; it disappears when your answer is finished. A spot you show the "
-        "person who asked, „zeig mir die Stelle“ too, goes in the answer as `:place`, which stays on the plan with "
-        f"the answer. Look first with `look`. {_FRAME} {_DOCUMENT}"
     ),
     "marks": (
         "Reads a document's annotations with number, page, kind, status, text, basis, assignee, "
-        "due date and replies. Read before a protocol, before a reply in the thread and before "
-        f"`ops__annotation_create`, so nothing is marked twice. {_DOCUMENT}"
+        "due date and replies. Read before a protocol and before `ops__annotation_create`, so nothing is marked "
+        "twice, and before you act on one through `workspace__call` (`params.annotationId`: its id or number, "
+        "`params.id`: the `document`, or leave it out): `annotation-reply-create` answers in its thread "
+        "(`body.body` short, readable on its own, no source marks; asked whether marks of an earlier Fassung are "
+        "fixed, one reply per mark beginning „In <Fassung> behoben:“ or „Weiterhin offen:“, the status unchanged); "
+        "`annotation-update` makes only the change the person asked for, its `body.note` one sentence on what you "
+        f"did, posted as your reply; `annotation-delete`. {_DOCUMENT}"
     ),
 }
 
@@ -90,15 +89,7 @@ declare(
             "returns Anmerkungen and room presence the BFF admitted for the turn; no page content of a collection",
         ),
         members=(
-            Member(
-                name="room", status=None, step="annotations", writes_project_state=False, scripts=Scripts.IN_THE_RUN
-            ),
-            Member(
-                name="point", status=None, step="annotations", writes_project_state=True, scripts=Scripts.IN_THE_RUN
-            ),
-            Member(
-                name="highlight", status=None, step="annotations", writes_project_state=True, scripts=Scripts.IN_THE_RUN
-            ),
+            Member(name="room", status=None, step="annotations", writes_project_state=True, scripts=Scripts.IN_THE_RUN),
             Member(
                 name="marks",
                 status="status.action.annotationsRead",
@@ -137,7 +128,33 @@ async def _refusing(step: str, run: Any) -> Any:
         return refused.message
 
 
-async def run_room(document: str = "") -> str:
+NEEDS_PLACE = "Error: a pointer needs `page`, `x` and `y`; leave all three out to read who is in the document."
+NEEDS_FRAME = "Error: a frame needs both `w` and `h`; leave both out to move only your pointer."
+
+
+async def run_room(
+    document: str = "",
+    page: int | None = None,
+    x: float | None = None,
+    y: float | None = None,
+    w: float | None = None,
+    h: float | None = None,
+    label: str = "",
+) -> str:
+    if page is None and x is None and y is None and w is None and h is None:
+        return await _read_room(document)
+    if page is None or x is None or y is None:
+        observe("room", {"step": "room"}, {"refused": "invalid_arguments"})
+        return NEEDS_PLACE
+    if w is None and h is None:
+        return await run_point(page, x, y, label, document)
+    if w is None or h is None:
+        observe("room", {"step": "room"}, {"refused": "invalid_arguments"})
+        return NEEDS_FRAME
+    return await run_highlight(page, x, y, w, h, label, document)
+
+
+async def _read_room(document: str) -> str:
 
     async def body() -> str:
         target, signed = await _target(document)
@@ -207,8 +224,6 @@ async def document_canvas(config: DocumentCanvasConfig, _builder: Builder):
     group = FunctionGroup(config=config)
     for name, fn in (
         ("room", run_room),
-        ("point", run_point),
-        ("highlight", run_highlight),
         ("marks", run_marks),
     ):
         group.add_function(name, fn, description=DESCRIPTIONS[name])

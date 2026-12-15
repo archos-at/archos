@@ -179,13 +179,18 @@ WEB_SEARCH_UNAVAILABLE_DESCRIPTION = "Web search tool (unavailable - missing TAV
 
 
 WEB_SEARCH_DESCRIPTION = (
-    "Retrieves relevant contexts from web search (using Tavily) for the given question.\n"
+    "Searches the public web (Tavily) and returns each result as a document with its URL, title and "
+    "excerpt. A result from some sites may be withheld, and the answer then says why. Use it for what "
+    "the project's documents and the legal corpus do not hold: a product or manufacturer's data, an "
+    "authority's current page, recent events. The law and its editions come from the legal sources the "
+    "other tools search, because a web page can lead to a binding passage and cannot stand in for one. "
+    "A query that repeats licensed text is refused.\n"
     "\n"
     "Args:\n"
-    "    question (str): The question to be answered. Will be truncated to 400 characters if longer.\n"
+    "    question (str): The question in plain words. Past 400 characters it is cut.\n"
     "\n"
     "Returns:\n"
-    "    str: The web search results containing relevant documents and their URLs."
+    "    str: The results, each with its URL, title and excerpt."
 )
 
 

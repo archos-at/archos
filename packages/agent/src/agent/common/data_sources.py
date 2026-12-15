@@ -96,8 +96,8 @@ def disabled_source_notice(tool_name: str, disabled: Iterable[str], args: Any = 
     if (gated := withheld_notice(source_id, label)) is not None:
         return gated
     return (
-        f"Not executed: {label} is switched off for this conversation. "
-        f"Answer with what you already have, and state in the text that {label} was not consulted."
+        f"Not executed: {label} is switched off for this conversation; the sources and tools that are not switched "
+        f"off still run. If the answer would have drawn on {label}, state in the text that {label} was not consulted."
     )
 
 

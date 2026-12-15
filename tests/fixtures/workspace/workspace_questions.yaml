@@ -14,7 +14,7 @@
 #               a value matches case-insensitively, a list of values means any one of them.
 #               `or_tool` names a native tool that does the same job (the check passes on it).
 #   uses:       tools the turn must have done the work with: a native tool's name as the model binds
-#               it (`ops__task_delegate`, `canvas__highlight`) or a door operation; a nested list means any one of them.
+#               it (`ops__task_delegate`, `canvas__room`) or a door operation; a nested list means any one of them.
 #               Which tool is the agent's for a job is `apps/workspace/bff/agent-api/exposure.config.ts`
 #               (`agent: 'tool'` pins an operation as a named `ops__` tool; `native:<tool>` hides it).
 #   no_write:   true: nothing proposed (an ambiguous target is asked about, not guessed)
@@ -160,7 +160,7 @@ questions:
   - id: ws-remember-de
     question: "Merk dir für dieses Projekt: Die Bauherrin will alle Pläne zusätzlich als DWG."
     expect:
-      uses: [[ops__project_memory_create, project-memory-create]]
+      uses: [[ops__memory_note_create, memory-note-create]]
 
   - id: ws-task-create-de
     question: Leg für dieses Projekt einen Auftrag an, der jeden Montag die offenen Fristen prüft.

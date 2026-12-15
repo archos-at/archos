@@ -123,9 +123,10 @@ class TestTheDoorsStayShut:
         monkeypatch.setattr(workspace, "call_tool_result", door)
         turn.drew_on_others = True
 
-        for name in ("project-memory-create", "organization-memory-create"):
+        for scope in ("project", "organization"):
             result = await workspace.run_call(
-                name, {"body": {"kind": "derived_fact", "content": "Traufe hinterlüftet."}}
+                "memory-note-create",
+                {"body": {"scope": scope, "kind": "derived_fact", "content": "Traufe hinterlüftet."}},
             )
             assert "other projects" in result
 
@@ -136,7 +137,8 @@ class TestTheDoorsStayShut:
         monkeypatch.setattr(memory_presenting, "_emit_memory_proposal_card", cards)
 
         result = await workspace.run_call(
-            "organization-memory-create", {"body": {"kind": "derived_fact", "content": "Traufe hinterlüftet."}}
+            "memory-note-create",
+            {"body": {"scope": "organization", "kind": "derived_fact", "content": "Traufe hinterlüftet."}},
         )
 
         assert "other projects" in result

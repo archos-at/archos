@@ -36,7 +36,7 @@ export interface PlanFrame {
   ask: (region: FramedRegion, started?: FrameStart) => void
   annotate: (region: FramedRegion) => void
   drawnWithWord: (outcome: Exclude<FrameOutcome, 'abandoned'>, region: FramedRegion) => void
-  stepBack: () => boolean
+  dropOffered: () => void
   dropHeld: () => boolean
   frameKey: (key: string) => boolean
 }
@@ -151,11 +151,10 @@ export function usePlanFrame({
     },
     [record]
   )
-  const stepBack = useCallback((): boolean => {
-    if (!shown) return false
+  const dropOffered = useCallback(() => {
+    if (!shown) return
     record('abandoned', shown, 'drag')
     setOffered(null)
-    return true
   }, [record, shown])
   const dropHeld = useCallback((): boolean => {
     if (askFrameOn(documentId)) {
@@ -187,7 +186,7 @@ export function usePlanFrame({
     ask,
     annotate,
     drawnWithWord,
-    stepBack,
+    dropOffered,
     dropHeld,
     frameKey,
   }

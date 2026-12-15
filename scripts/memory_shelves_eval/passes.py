@@ -8,11 +8,7 @@ from typing import Any
 
 PROJECT_ID = "eval-project"
 ORGANIZATION_ID = "eval-organization"
-NOTE_SHELVES = {
-    "project-memory-create": "project",
-    "organization-memory-create": "organization",
-    "personal-memory-create": "personal",
-}
+MEMORY_NOTE = "memory-note-create"
 
 TOOL_PASS_SYSTEM = (
     "You are the assistant of an architecture office. You are talking with one member of the office "
@@ -29,7 +25,7 @@ def _recording_call(_tool: str, arguments: dict[str, Any], *_: Any, **__: Any) -
 
     writes = _writes.get()
     body = (arguments.get("input") or {}).get("body") or {}
-    shelf = NOTE_SHELVES.get(str(arguments.get("name")), "forget")
+    shelf = str(body.get("scope") or "") if arguments.get("name") == MEMORY_NOTE else "forget"
     if writes is not None:
         writes.append({"shelf": shelf, "kind": body.get("kind"), "content": body.get("content")})
     answer = {"item": {"id": f"eval-{len(writes or [])}"}, "created": True, "removedId": "eval"}
@@ -115,7 +111,7 @@ async def memory_tools():
 
     tools = []
     for operation in pinned.PINNED:
-        if operation.name not in NOTE_SHELVES:
+        if operation.name != MEMORY_NOTE:
             continue
         call = pinned.pinned_function(operation)
         model = call.__annotations__["value"]
@@ -148,7 +144,6 @@ async def remember_once(llm: Any, tools: list[Any], case: dict[str, Any]) -> dic
         [SystemMessage(content=TOOL_PASS_SYSTEM), HumanMessage(content=case["user"])]
     )
     by_name = {tool.name: tool for tool in tools}
-    shelves = {name.replace("-", "_"): shelf for name, shelf in NOTE_SHELVES.items()}
     proposed = []
     for tool_call in getattr(reply, "tool_calls", None) or []:
         tool = by_name.get(str(tool_call.get("name")))
@@ -158,7 +153,7 @@ async def remember_once(llm: Any, tools: list[Any], case: dict[str, Any]) -> dic
         body = arguments.get("body") or {}
         proposed.append(
             {
-                "shelf": shelves[tool.name],
+                "shelf": str(body.get("scope") or "undecided"),
                 "kind": body.get("kind"),
                 "content": str(body.get("content") or ""),
                 "result": await _run_call(tool, arguments),

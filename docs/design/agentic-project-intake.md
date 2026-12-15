@@ -115,7 +115,12 @@ The run's budgets are `max_tool_steps` (80) and `max_run_seconds` (1200) on
 `ProjectIntakeAgentConfig`, handed to the agent by the runner
 (`_create_agent_instance`). The finish is guaranteed in code: past the step
 budget only `finish_intake` runs, and a run that stops, times out or fails is
-finished with a summary written in code.
+finished with a summary written in code. Each tool result ends with the run's
+clock (seconds elapsed of `max_run_seconds`, tool calls used of
+`max_tool_steps`), so the model paces itself against a time limit it cannot
+otherwise see (`IntakeToolMiddleware`). A tool that raises answers with its
+error's class and message, secrets and signed URLs taken out
+(`common/tool_errors.render_error_detail`).
 
 Two answers let the model see what its own work changed. A `record` answer
 names the needs the values opened (`building_type = gebaeude` opens the

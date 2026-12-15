@@ -34,7 +34,7 @@ def look(page: int) -> str:
     return f"Seite {page}: Tür links, Treppe rechts"
 
 
-@tool("canvas__highlight", description="Show a frame on the document.")
+@tool("canvas__room", description="Show a frame on the document.")
 def mark(target: str) -> str:
     RAN.append(f"mark:{target}")
     return f"Vorgeschlagen: {target}"
@@ -67,10 +67,8 @@ def _steers(messages: list) -> list[int]:
 class TestTheNextRoundReadsTheNote:
     async def test_a_note_typed_during_round_one_is_read_in_round_two_and_holds_the_door_mark(self, inbox, emitted):
         model = scripted(
-            AIMessage(
-                content="", tool_calls=[call("look", "l1", page=1), call("canvas__highlight", "m1", target="Tür")]
-            ),
-            AIMessage(content="", tool_calls=[call("canvas__highlight", "m2", target="Treppe")]),
+            AIMessage(content="", tool_calls=[call("look", "l1", page=1), call("canvas__room", "m1", target="Tür")]),
+            AIMessage(content="", tool_calls=[call("canvas__room", "m2", target="Treppe")]),
             AIMessage(content="Die Treppe ist markiert."),
             during={1: lambda: inbox.offer(_note())},
         )
@@ -166,7 +164,7 @@ class TestTheFinalCall:
     async def test_a_note_typed_during_the_final_call_is_read_and_the_answer_written_again(self, inbox):
         model = scripted(
             AIMessage(content="Die Tür ist markiert."),
-            AIMessage(content="", tool_calls=[call("canvas__highlight", "m1", target="Treppe")]),
+            AIMessage(content="", tool_calls=[call("canvas__room", "m1", target="Treppe")]),
             AIMessage(content="Die Treppe ist markiert."),
             during={1: lambda: inbox.offer(_note())},
         )
@@ -200,9 +198,7 @@ class TestAcrossTurns:
 class TestWithoutAnInbox:
     async def test_a_turn_outside_a_socket_runs_every_call(self):
         model = scripted(
-            AIMessage(
-                content="", tool_calls=[call("look", "l1", page=1), call("canvas__highlight", "m1", target="Tür")]
-            ),
+            AIMessage(content="", tool_calls=[call("look", "l1", page=1), call("canvas__room", "m1", target="Tür")]),
             AIMessage(content="Fertig."),
         )
 

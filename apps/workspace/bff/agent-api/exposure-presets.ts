@@ -40,6 +40,10 @@ export const NATIVE_READ = 'The agent reads with this native tool itself; the do
 export const MEMORY =
   'The agent keeps a note directly, as the person and with their permission: the person asked it to remember, or the turn established it, ' +
   'and a proposal would lose it; the route records the conversation it came from and keeps a restricted one in its project'
+export const MEMORY_NOTE_TOOL = 'native:ops__memory_note_create'
+export const MEMORY_BY_SCOPE =
+  'Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with ' +
+  '`memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three'
 export const PERSONAL_MEMORY =
   'The agent keeps or forgets a note about the person directly: only that person reads it, and the route records the conversation and answer it came from'
 export const TASK =
@@ -68,5 +72,6 @@ export const PROPOSAL_CREATE =
   'outside agent writes as the person instead'
 
 export const CROSS_PROJECT =
-  'The agent looks things up in the office’s other projects as a named tool whose presenter renders the hits as citable sources; ' +
-  'the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)'
+  'The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the ' +
+  'search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and ' +
+  'records the hand-out itself, so the read gate lets it through (selfJudged)'

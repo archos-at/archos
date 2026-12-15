@@ -123,3 +123,37 @@ class TestPointingAndHighlighting:
         presence.note_presence(DOCUMENT)
 
         await presence.leave_canvas(presence.current_canvas_presence())
+
+
+class TestOneToolForTheRoom:
+    async def test_a_place_moves_the_pointer(self, monkeypatch, calls):
+        answering(monkeypatch, calls, OK_BODY)
+
+        result = await run_room(page=2, x=0.4, y=0.5, label="Hier")
+
+        assert calls[0][0]["op"] == "point" and calls[0][0]["label"] == "Hier"
+        assert "Your pointer is on p. 2" in result
+
+    async def test_a_place_with_a_size_shows_a_frame(self, monkeypatch, calls):
+        answering(monkeypatch, calls, OK_BODY)
+
+        result = await run_room(page=1, x=0.1, y=0.1, w=0.2, h=0.2, label="Hier: Fluchtweg")
+
+        assert calls[0][0]["op"] == "highlight"
+        assert "„Hier: Fluchtweg“ on p. 1" in result
+
+    @pytest.mark.parametrize(
+        ("arguments", "expected"),
+        [
+            ({"page": 1, "x": 0.1}, "`page`, `x` and `y`"),
+            ({"x": 0.1, "y": 0.1}, "`page`, `x` and `y`"),
+            ({"page": 1, "x": 0.1, "y": 0.1, "w": 0.2}, "both `w` and `h`"),
+            ({"page": 1, "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.2}, "`label`"),
+        ],
+    )
+    async def test_a_half_given_place_is_refused_before_anything_is_sent(self, monkeypatch, calls, arguments, expected):
+        answering(monkeypatch, calls, OK_BODY)
+
+        result = await run_room(**arguments)
+
+        assert calls == [] and expected in result

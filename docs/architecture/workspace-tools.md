@@ -19,7 +19,7 @@ table to the receipt card: [`proposed-changes.md`](proposed-changes.md).
 | `canvas/` | the `document_canvas` group | The review canvas: the room, pointing and highlighting, and Anmerkungen. The agent's own findings are born proposals a person takes over or dismisses. What the person asks for (set a mark, change one, delete one they set) the agent does in their name, under their rights, with a note in the mark's thread. It acts on a document the model names, the one open on the canvas, or the conversation's subject, each checked by the BFF from the envelope. Details: the module docstring of `canvas/register.py` |
 | `viewer/` | `show_in_viewer` | Moves the asker's own document viewer (ADR-0144) |
 | `presenters.py` (`task-delegate`) | `task-delegate` | Hands work over as a task (ADR-0051, ADR-0221); no Python tool |
-| `cross_project/` | `ops__cross_project_search`, `ops__cross_project_projects`, `ops__cross_project_brief` | The presenter of the three `cross-project-*` operations: reads other projects as the conversation's audience (ADR-0094) and renders what they return as citable sources |
+| `cross_project/` | `ops__cross_project_search`, `ops__cross_project_brief`, and `cross-project-projects` through `workspace__call` | The presenter of the three `cross-project-*` operations: reads other projects as the conversation's audience (ADR-0094) and renders what they return as citable sources. The search and the brief stay named tools because their hits are passages the answer cites, and a citation registers only from a named tool (`citations/text_parsers.py` matches `cross_project_`); the project list is an index of names and ids and cites nothing |
 | `workspace/` | `workspace__*`, `ops__*` | The agent as a client of its own MCP server (ADR-0122), and the operations served to it as named tools (ADR-0221) |
 
 ## The working directory never creates a `documents` row
@@ -126,7 +126,7 @@ exactly one creator, and the card carries the returned `proposal_id`:
 | `kind` | Created by | Card | Payload |
 |---|---|---|---|
 | `file_operation` | `propose_file_change` (`files/register.py`, `files/cards.py`) | `file_operation_proposal` | `operation`, `operations`, `note` |
-| `memory` | `organization-memory-create` (`agent/memory/presenting.py`), only when an organization-scoped write is refused and the turn is not restricted | `memory_proposal` | `scope`, `kind`, `content`, `confidence`, `supersedes` |
+| `memory` | `memory-note-create` with `scope: organization` (`agent/memory/presenting.py`), only when an organization-scoped write is refused and the turn is not restricted | `memory_proposal` | `scope`, `kind`, `content`, `confidence`, `supersedes` |
 | `project_profile` | `register_envelope_card` (`cards/model_cards.py`), called by `_register_envelope_cards` in the chat agent's `envelope_cards.py`, for the model's own `project_profile_patch` card in a turn that is not confined | `project_profile_patch` | `title`, `rationale`, `patch` (the model's `preview` is neither rendered nor recorded) |
 | `operation` | The BFF's MCP server, when `workspace__call` runs a write (`apps/workspace/bff/agent-api/operation-proposals.ts`) | `operation_proposal` | the catalog operation and its input |
 
@@ -219,10 +219,17 @@ fixture with `task generate`; each is written by its spec:
 
 ## The workspace tools are the agent as a client of its own MCP server
 
-`workspace/` (the `workspace_tools` group, ADR-0122) is four tools,
-`workspace__search`, `workspace__describe`, `workspace__call` and
-`workspace__report_missing`: the meta-tools an external agent gets from
-`POST /api/mcp` in `search` mode. Each call is one stateless JSON-RPC
+`workspace/` (the `workspace_tools` group, ADR-0122) is two tools,
+`workspace__search` and `workspace__call`, over the four meta-tools an external
+agent gets from `POST /api/mcp` in `search` mode. A search that clearly matches
+one operation (its exact name, the only hit, or a score twice the next one's)
+returns that operation's description and input schema as `match`
+(`clearMatch`, `discovery-search.ts`), so a separate describe is rarely needed.
+The other two steps are names `workspace__call` takes: `describe-operation`
+with `{ name, field? }` and `report-missing-operation` with
+`{ description, category? }` run the server's own `describe-operation` and
+`report-missing-operation` (`DOOR_STEPS`, `workspace/register.py`). An outside
+client keeps all four as its own tools. Each call is one stateless JSON-RPC
 `tools/call` that echoes the turn's envelope beside `INTERNAL_API_TOKEN`. A
 write comes back as a proposal the person accepts; this tier applies nothing.
 Nothing is added per operation on this side: a new operation is a catalog entry
@@ -293,12 +300,12 @@ share is refused against the record), not ahead of time as the
 
 A mark, a change, a deletion, a reply, a highlight and a labelled `point` are read
 by everyone who opens the document. A conversation that drew on a restricted folder
-would otherwise leak it there. `highlight` and `point` call
+would otherwise leak it there. `canvas__room`'s frame and labelled pointer call
 `policy.shared_write_refusal()` first (`canvas/register.py`,
 `packages/agent/tests/tools/canvas/test_targets_and_policy.py`). The marks are the
-person's operations pinned as tools (`ops__annotation_create`, `ops__annotation_update`,
-`ops__annotation_delete`, `ops__annotation_reply_create`, and `annotation-batch-create`
-through `workspace__call`): the door's `write-gate.ts` refuses them once the
+person's operations (`annotation-create` pinned as `ops__annotation_create`;
+`annotation-update`, `annotation-delete`, `annotation-reply-create` and
+`annotation-batch-create` through `workspace__call`): the door's `write-gate.ts` refuses them once the
 conversation drew on a restricted folder, another project or the personal shelf
 (`apps/workspace/bff/agent-api/write-gate.spec.ts`). Their presenter,
 `canvas/writes.py` and `canvas/written.py`, resolves the document and a mark's number

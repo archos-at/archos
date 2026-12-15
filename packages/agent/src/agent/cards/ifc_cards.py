@@ -98,9 +98,9 @@ class IfcHighlight(CardModel):
         default=None,
         min_length=1,
         description=(
-            "IFC GlobalIds returned by ops__bim_model_query OR by ifc_measure. NEVER invent these — an id you did "
+            "IFC GlobalIds returned by ops__bim_model_query or by ifc_measure. Never invent these: an id you did "
             "not see is a wrong answer. Use for a handful of elements the answer names; use 'match' for "
-            "a set. When the answer came from a MEASUREMENT, the ids to highlight are the ones the "
+            "a set. When the answer came from a measurement, the ids to highlight are the ones the "
             "measurement itself names: every ifc_measure answer ends with a 'Bezug:' line listing exactly "
             "the elements the number was derived from, and highlighting those shows the user the thing "
             "that was measured rather than a description of it."
@@ -246,7 +246,7 @@ class IfcElementCard(CardModel):
     global_id: str = Field(
         min_length=1,
         description=(
-            "IFC GlobalId returned by ops__bim_model_query. NEVER invent one: an unseen id resolves to nothing."
+            "IFC GlobalId returned by ops__bim_model_query. Never invent one: an unseen id resolves to nothing."
         ),
     )
     model_file: str | None = Field(default=None, description="Model file name; empty when there is one model.")
@@ -268,9 +268,9 @@ class IfcDiffCard(CardModel):
 
     type: Literal["ifc_diff"]
     title: str = Field(min_length=1, description="Short heading, e.g. 'Änderungen seit Einreichung'")
-    base_model_file: str = Field(min_length=1, description="The OLDER revision's file name")
+    base_model_file: str = Field(min_length=1, description="The older revision's file name")
     model_file: str | None = Field(
-        default=None, description="The NEWER revision's file name. Empty uses the project's current model."
+        default=None, description="The newer revision's file name. Empty uses the project's current model."
     )
     note: str | None = Field(default=None, description="Optional one-line clarification")
 

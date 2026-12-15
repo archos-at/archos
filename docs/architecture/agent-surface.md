@@ -291,7 +291,10 @@ folder, another project or the owner's shelf. A direct write is the person's
 own call, so it needs the person's permission: since its memory notes moved
 onto the door (ADR-0221 step 4), an agent can no longer write a project note
 for a member who lacks `project:memory:write`, which the internal memory route
-it used before never asked. A memory route takes the fields only the agent may
+it used before never asked. The agent writes every note through
+`memory-note-create` (`/api/memory/notes`), whose `scope` hands it to the
+project, organization or personal path with that path's own check
+(`bff/memory-notes/service.ts`). A memory route takes the fields only the agent may
 send (the restriction, the judge's verdict, the salience, the provenance) only
 when `actingReaderIsAgent()`, and the conversation from `actingTurn()`
 (`bff/projects/agent-memory.ts`).
@@ -314,7 +317,7 @@ a client that lists 300 tools pays for them in every conversation.
 
 | Mode | The client sees | Use it when |
 |---|---|---|
-| `search` (default) | `search-operations`, `describe-operation`, `call-operation`, `report-missing-operation`; to an outside agent also `proposal-get`, the tool the agent's proposal card is drawn from, and the card's two app-only buttons a host keeps from its model ([MCP Apps](#mcp-apps-cards-in-the-persons-own-assistant)) | Almost always. The agent searches, reads one schema, calls |
+| `search` (default) | `search-operations`, `describe-operation`, `call-operation`, `report-missing-operation`; to an outside agent also `proposal-get`, the tool the agent's proposal card is drawn from, and the card's two app-only buttons a host keeps from its model ([MCP Apps](#mcp-apps-cards-in-the-persons-own-assistant)) | Almost always. The agent searches, reads one schema, calls. A search that clearly matches one operation (its exact name, the only hit, or twice the next hit's score) carries that operation's description and input schema as `match`, so describing it costs no round (`clearMatch`, `discovery-search.ts`). The agent in-product binds only `search-operations` and `call-operation` as `workspace__search` and `workspace__call`, and reaches the other two by name through `workspace__call` |
 | `tools` | One MCP tool per operation, each with its annotations | A client or model that copes with a long list |
 
 `report-missing-operation` is how an agent says "I wanted to do X and found
@@ -626,24 +629,26 @@ ceiling.
    ([testing-and-verification.md](../contributing/testing-and-verification.md#the-workspace-set));
    its `uses` rows check the job got done with the native tool.
 
-**What it holds today** (371 entries: 364 operations, 7 read tools; regenerate from `apps/workspace/tests/fixtures/exposure.json`):
+**What it holds today** (551 entries: 543 operations, 8 read tools; counted from `apps/workspace/tests/fixtures/exposure.json` on 2026-12-15, which is the source when the two differ):
 
 | Column | Count |
 |---|---|
-| `external: true` | 261 |
-| `agent: true` | 217 |
-| `agent: 'native:…'` | 16 |
-| `agent: false` | 138 (75 withheld, 35 platform, 14 sensitive, 3 asks, 3 decisions, 3 Outlook archive bytes, 2 held mail text and bytes, 2 skill reads, 1 standing decision: `mail-thread-unfollow`) |
-| `platform: true` | 35 (of the 55 console operations; the other 20 are `tenant-content`) |
-| `withheld` | 75 (29 `product-config`, 20 `tenant-content`, 17 `ui-state`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
+| `external: true` | 384 |
+| `agent: true` | 335 |
+| `agent: 'tool'` | 7 (served as a named `ops__…` tool, `pinned_tools.json`) |
+| `agent: 'native:…'` | 12 |
+| `agent: false` | 197 |
+| `agentWrites: 'direct'` | 11 |
+| `platform: true` | 78 |
+| `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
 
 | The agent uses | Instead of |
 |---|---|
 | `knowledge_search` | `knowledge-search` |
-| `task-delegate` (was `create_task`) | `task-delegate` |
 | `ifc_measure` | `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |
+| `ops__memory_note_create` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
 | `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
 | `drawing_measure` | `drawing-measure`, `document-measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
@@ -1366,8 +1371,9 @@ What the agent knows before its first call, and how it reports
   counted from its projects and stated as "usually" (ADR-0129, behind
   the `office-conventions` flag).
 - **The prompt's `<workspace>` facts** (`chat_static_deep.md`): queries in English,
-  in the catalog's words; search and describe in one round, call in the next;
-  a record is named, never cited; files and memory have their own native doors.
+  in the catalog's words; search (which carries the schema of a clear match),
+  then call; a record is named, never cited; files and memory have their own
+  native doors.
 - **Native tools first.** What the agent does with a tool of its own (memory,
   searching documents, querying the model, tasks, canvas marks, the read tools)
   is hidden from its door by the exposure config (`native:<tool>`), so the model
