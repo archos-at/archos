@@ -100,6 +100,87 @@ describe('renderAgentDocumentMarkdown', () => {
   })
 })
 
+describe('the stamp is idempotent: writing back the text that was read leaves exactly one', () => {
+  const marking = aiProvenanceMarking({ runId: 'run_1' })
+  const BODY = '# Aktenvermerk\n\nGK 4.\n\n---\n\n**Ergebnis — offen**\n\nWeiter prüfen.'
+  const resolved = (input: Partial<Parameters<typeof resolveDocumentBranding>[0]> = {}) =>
+    resolveDocumentBranding({ organizationName: 'Musterbüro ZT GmbH', locale: 'de', ...input })
+  type Branding = Awaited<ReturnType<typeof resolveDocumentBranding>>
+  const stamp = (body: string, branding: Branding, as = marking) =>
+    new TextDecoder().decode(renderAgentDocumentMarkdown(body, as, branding).bytes)
+
+  it.each([
+    ['German, a named office', {}],
+    ['English, a named office', { locale: 'en' as const }],
+    ['no office name', { organizationName: null }],
+    ['a filed document', { filed: true }],
+  ])('%s', async (_case, input) => {
+    const branding = await resolved(input)
+    const once = stamp(BODY, branding)
+    expect(once).toContain(BODY)
+    expect(stamp(once, branding)).toBe(once)
+  })
+
+  it('replaces a stamp of another language, office name, stage and run', async () => {
+    const now = await resolved()
+    const before = await resolved({ locale: 'en', organizationName: 'Altes Büro', filed: true })
+    expect(stamp(stamp(BODY, before, aiProvenanceMarking({})), now)).toBe(stamp(BODY, now))
+  })
+
+  it('replaces a stamp the product wrote under an earlier name, before the disclosure line existed', async () => {
+    const now = await resolved()
+    const disclosed = stamp(BODY, now).replaceAll(PRODUCT_NAME, 'Vorgänger')
+    expect(stamp(disclosed, now)).toBe(stamp(BODY, now))
+    const undisclosed = disclosed.replace(/\n\*Verfasst von .*\*\n/, '')
+    expect(undisclosed).not.toContain('KI-System')
+    expect(stamp(undisclosed, now)).toBe(stamp(BODY, now))
+  })
+
+  it('replaces the stamp of an office with its own wording, over several lines', async () => {
+    const branding = {
+      ...(await resolved()),
+      productName: 'Bürotool',
+      headerLine: 'Büro Nord (intern)',
+      prose: 'Von uns.\n\nGeprüft wird später.',
+    }
+    const once = stamp(BODY, branding)
+    expect(stamp(once, branding)).toBe(once)
+  })
+
+  it('heals a draft that already carries the stamp twice', async () => {
+    const branding = await resolved()
+    const once = stamp(BODY, branding)
+    const [opening, footer] = once.split(BODY)
+    expect(stamp(`${opening}${once}${footer}`, branding)).toBe(once)
+  })
+
+  it('keeps a section written below the footer, and reads Windows line ends', async () => {
+    const branding = await resolved()
+    const appended = `${stamp(BODY, branding)}\n## Nachtrag\n\nNeu.`.replaceAll('\n', '\r\n')
+    const text = stamp(appended, branding)
+    expect(text.match(/AIGenerated=true/g)).toHaveLength(1)
+    expect(text.indexOf('Weiter prüfen.')).toBeLessThan(text.indexOf('## Nachtrag'))
+    expect(text.indexOf('## Nachtrag')).toBeLessThan(text.indexOf(branding.prose))
+  })
+
+  it.each([
+    ['prose about the product', `# Werkzeuge\n\nWir arbeiten mit ${PRODUCT_NAME}. Erstellt mit ${PRODUCT_NAME} für uns.`],
+    ['a first line like the header', `Erstellt mit ${PRODUCT_NAME} für die Bauherrschaft\n\nText.`],
+    ['the disclosure quoted on its own', `# Muster\n\n*Verfasst von ${PRODUCT_NAME}, einem KI-System.*\n\nText.`],
+    ['a closing block without the marking', `Text.\n\n---\n\n**${PRODUCT_NAME} — Angebot**\n\na\n\nb\n\nc\n\n<!-- ${PRODUCT_NAME} -->`],
+    ['the marking quoted on its own', 'Text.\n\n```\nAIGenerated=true; AIGenerator=X; AIHumanReviewed=false\n```'],
+  ])('leaves %s untouched', async (_case, body) => {
+    const branding = await resolved()
+    const once = stamp(body, branding)
+    expect(once).toBe(
+      `${branding.headerLine}\n\n*${branding.aiDisclosure}*\n\n${body}${stamp('', branding).slice(
+        `${branding.headerLine}\n\n*${branding.aiDisclosure}*\n\n`.length,
+      )}`,
+    )
+    expect(stamp(once, branding)).toBe(once)
+  })
+})
+
 describe('the filing seam resolves the branding once', () => {
   it('hands the renderer the platform copy in the document’s language', async () => {
     const branding = await resolveDocumentBranding({
