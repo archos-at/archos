@@ -524,6 +524,10 @@
     "de": "Eine von der Inhaltsprüfung zurückgehaltene Datei ist jetzt als geprüft und zugelassen markiert, nicht als freigegeben, und lässt sich so nicht mehr mit der Freigabe einer Fassung verwechseln."
   },
   {
+    "en": "A file in the Bürobibliothek, the Grundlagen or Meine Ablage now opens in the same view as a project file, with „{productName} fragen“ in its head. Asking starts a personal chat about that file, with the file beside it.",
+    "de": "Eine Datei aus der Bürobibliothek, aus Grundlagen oder aus Meine Ablage öffnet sich jetzt in derselben Ansicht wie eine Projektdatei – mit „{productName} fragen“ im Kopfbereich. Eine Frage startet einen persönlichen Chat zu dieser Datei, wobei die Datei daneben angezeigt wird."
+  },
+  {
     "en": "A file is found by its name when the name holds all your words, in any order, so „FZK Haus“ finds AC20-FZK-Haus.ifc.",
     "de": "Eine Datei wird über ihren Namen gefunden, wenn dieser alle Ihre Suchbegriffe in beliebiger Reihenfolge enthält. So finden Sie mit „FZK Haus“ die Datei AC20-FZK-Haus.ifc."
   },
