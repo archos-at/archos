@@ -11,7 +11,7 @@ import {
   type CitedVersion,
   type CitedVersionStanding,
 } from '../lib/citations/cited-version'
-import type { CitedDocument } from '../lib/citations'
+import type { CitationRef } from '../lib/citations'
 
 const listings = new Map<string, Promise<DocumentVersionListResponse>>()
 let listedGeneration = -1
@@ -31,10 +31,11 @@ const listingOf = (documentId: string, generation: number): Promise<DocumentVers
 
 export const loadCitedVersionStanding = async (
   cited: CitedVersion,
-  generation: number
+  generation: number,
+  documentContentType?: string | null
 ): Promise<CitedVersionStanding> => {
   try {
-    return citedVersionStanding(cited, await listingOf(cited.documentId, generation))
+    return citedVersionStanding(cited, await listingOf(cited.documentId, generation), documentContentType)
   } catch {
     return CITED_AS_TODAY
   }
@@ -44,8 +45,8 @@ export interface CitedVersionState extends CitedVersionStanding {
   cited: CitedVersion | null
 }
 
-export const useCitedVersion = (doc: CitedDocument): CitedVersionState => {
-  const cited = citedVersionOf(doc)
+export const useCitedVersion = (citation: CitationRef): CitedVersionState => {
+  const cited = citedVersionOf(citation)
   const generation = useDocumentsGeneration()
   const key = cited ? `${generation}:${cited.documentId}:${cited.id}` : null
   const [known, setKnown] = useState<{ key: string; standing: CitedVersionStanding } | null>(null)

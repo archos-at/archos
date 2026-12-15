@@ -19,11 +19,18 @@ vi.mock('../store', () => ({
 const DOCUMENT = 'bbbbbbbb-0000-4000-8000-00000000000b'
 const UNREADABLE_NEWER = 'bbbbbbbb-0000-4000-8000-00000000000c'
 const STILL_CURRENT = 'bbbbbbbb-0000-4000-8000-00000000000d'
+const SPREADSHEET = 'bbbbbbbb-0000-4000-8000-00000000000e'
+const DRAFTED = 'bbbbbbbb-0000-4000-8000-00000000000f'
 const V2 = 'cccccccc-0000-4000-8000-000000000002'
 const V3 = 'cccccccc-0000-4000-8000-000000000003'
 
-const version = (id: string, versionNumber: number, state: DocumentVersionView['state'], bytesReadable = true) =>
-  ({ id, versionNumber, state, bytesReadable }) as DocumentVersionView
+const version = (
+  id: string,
+  versionNumber: number,
+  state: DocumentVersionView['state'],
+  bytesReadable = true,
+  contentType = 'application/pdf'
+) => ({ id, versionNumber, state, bytesReadable, contentType }) as DocumentVersionView
 
 const listing = (current: DocumentVersionView, documentId = DOCUMENT): DocumentVersionListResponse => ({
   documentId,
@@ -86,6 +93,35 @@ describe('a citation of a version that is no longer current', () => {
 
     await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalledWith(STILL_CURRENT))
     expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+  })
+})
+
+describe('a citation of an older spreadsheet', () => {
+  test('still says which version it quoted, though the file opens in the workspace viewer', async () => {
+    const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    lifecycle.listVersions.mockResolvedValue({
+      ...listing(version(V3, 3, 'published', true, xlsx), SPREADSHEET),
+      versions: [version(V3, 3, 'published', true, xlsx), version(V2, 2, 'superseded', true, xlsx)],
+    })
+
+    render(<CitationPeek citation={citationWith({ ...PINNED, fileName: 'Kosten.xlsx' }, SPREADSHEET)} />)
+
+    expect(await screen.findByText('Quoted from version v2. There is a newer version now.')).toBeInTheDocument()
+  })
+})
+
+describe('a citation of a draft not signed off', () => {
+  test('says it quoted a draft, and offers nothing newer', async () => {
+    lifecycle.listVersions.mockResolvedValue({
+      ...listing(version(V3, 3, 'published'), DRAFTED),
+      versions: [version(V3, 3, 'published'), version(V2, 2, 'draft', false)],
+    })
+
+    render(<CitationPeek citation={citationWith(PINNED, DRAFTED)} />)
+
+    expect(await screen.findByText('Quoted from version v2 (draft, not signed off)')).toBeInTheDocument()
+    expect(screen.queryByText(/There is a newer version now/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open the current version' })).not.toBeInTheDocument()
   })
 })
 
