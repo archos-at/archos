@@ -42,11 +42,11 @@ import { CommentPin } from '@/components/ui/comment-pin'
 import { foundByAgent, isChange, waitsOn } from '../../lib/review-balls'
 import { markWordKey } from '../../lib/mark-word'
 import { markInk } from './review-page-layer'
+import { toggleDelegation } from './thread-card/delegation'
 
 export { DraftCard } from './thread-card/draft-card'
 
-export const toggleDelegation = (review: DocumentReview, annotation: AnnotationView) =>
-  review.update(annotation.id, { delegateToAgent: !annotation.delegatedBy })
+export { toggleDelegation } from './thread-card/delegation'
 export { KIND_ICONS } from './thread-card/kind-picker'
 export { CARD_CLOSE, ReviewCard, type CardPlacement } from './thread-card/review-card'
 

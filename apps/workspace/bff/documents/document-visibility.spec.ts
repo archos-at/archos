@@ -132,6 +132,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'How many changes a comparison wrote on each revision of a sheet the revisions list or one revision read through `getAccessibleDocument` first. Counts per version id, no fact.',
   'lib/documents/version-repository/lookup.ts#listDocumentVersions|documentVersions':
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
+  'lib/documents/version-repository/lookup.ts#listVersionsToServe|documentVersions':
+    "The agent's byte lookup, after `findReadableStoredFileById` / `onlyDocumentNamed` read the document behind `documentVisibleTo`.",
   'lib/documents/version-repository/lookup.ts#findDocumentVersion|documentVersions':
     'A version of a document the transition, the view or the content read loaded through its reader first.',
   'lib/documents/version-repository/review-queue.ts#listReviewQueue|documentVersions':

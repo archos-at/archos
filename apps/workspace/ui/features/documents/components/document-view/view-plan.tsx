@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Download, RotateCcw, X } from 'lucide-react'
+import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { documentFileUrl, documentViewUrl } from '@/lib/documents/urls'
@@ -14,9 +15,11 @@ import { isBcfFilename } from '@/lib/bim/types'
 import type { RoomView } from '@/lib/document-rooms/wire'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
-import { ArmedHint, PlanTools, offersWords } from './plan-tools'
-import { AnnotateHelp } from '../review/annotate-help'
-import { MeasureHelp } from '../review/measure/measure-help'
+import { offersWords } from './plan-tools'
+import { TouchHint } from './plan-hint'
+import { PlanRail } from './plan-rail'
+import { useSheetMenuHost } from './use-sheet-menu-host'
+import { DeskMenu, type DeskSpot } from './desk-menu'
 import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
 import { LinkQuestionLine } from './link-question-line'
@@ -27,6 +30,7 @@ import { RoomsScaleLine, ScaleSuggestion, scaleCheck } from './rooms-scale'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
 import { PassagePill } from './passage-pill'
+import { PassageMenu } from './passage-menu'
 import { PassageMarksLayer } from './passage-marks-layer'
 import { ModelView } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
@@ -36,7 +40,7 @@ import type { ViewMeeting } from './view-round'
 const CITED_PLACE_TINT = EVIDENCE_INK
 const NO_ROOMS: readonly RoomView[] = []
 
-export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
+export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewState; meeting: ViewMeeting; fileMenu: readonly ActionMenuEntry[] }): JSX.Element {
   const { isLoading, pagesInWell, previewUrl, surface, wellRef } = state
   const isModel = surface.kind === 'model'
   const fillsWell = isModel || pagesInWell
@@ -66,6 +70,7 @@ export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting
         <PlanContent
           state={state}
           meeting={meeting}
+          fileMenu={fileMenu}
           well={well}
           loading={isLoading}
           shown={Boolean(previewUrl)}
@@ -78,12 +83,14 @@ export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting
 function PlanContent({
   state,
   meeting,
+  fileMenu,
   well,
   loading,
   shown,
 }: {
   state: DocumentViewState
   meeting: ViewMeeting
+  fileMenu: readonly ActionMenuEntry[]
   well: HTMLElement | null
   loading: boolean
   shown: boolean
@@ -119,12 +126,12 @@ function PlanContent({
     const converting = surface.kind === 'pages' && surface.converted
     return <PageMock skeleton caption={converting ? t('preview.renditionPending') : undefined} />
   }
-  if (previewText) return <PlanText state={state} />
-  if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} well={well} /> : <PlanPicture state={state} />
+  if (previewText) return <PlanText state={state} fileMenu={fileMenu} />
+  if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} well={well} fileMenu={fileMenu} /> : <PlanPicture state={state} />
   return <PlanUnavailable state={state} />
 }
 
-function PlanText({ state }: { state: DocumentViewState }): JSX.Element | null {
+function PlanText({ state, fileMenu }: { state: DocumentViewState; fileMenu: readonly ActionMenuEntry[] }): JSX.Element | null {
   const { file, passageMarks, previewText, t } = state
   const sourceRef = useRef<HTMLDivElement | null>(null)
   const [frame, setFrame] = useState<HTMLDivElement | null>(null)
@@ -141,11 +148,12 @@ function PlanText({ state }: { state: DocumentViewState }): JSX.Element | null {
       />
       {passageMarks && <PassageMarksLayer marks={passageMarks} sourceRef={sourceRef} />}
       <PassagePill documentId={file.id} onAsk={state.askPassage} onMark={passageMarks?.mark ?? null} container={frame} />
+      <PassageMenu container={frame} documentId={file.id} view={state.fileView.state} onAsk={state.askPassage} onMark={passageMarks?.mark ?? null} file={fileMenu} />
     </div>
   )
 }
 
-function PlanPages({ state, meeting, well }: { state: DocumentViewState; meeting: ViewMeeting; well: HTMLElement | null }): JSX.Element {
+function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewState; meeting: ViewMeeting; well: HTMLElement | null; fileMenu: readonly ActionMenuEntry[] }): JSX.Element {
   const { actions, calibration, changes, file, fileView, linkedLocus, plan, review, rooms, reportedPage, sentTo, shownFinding, shownPage, viewPage, viewerTarget } = state
   const { see } = rooms
   useEffect(() => {
@@ -170,7 +178,9 @@ function PlanPages({ state, meeting, well }: { state: DocumentViewState; meeting
     answer: state.answer,
     drawing: state.drawing,
     quiet: state.answer !== null || changes.selected !== null,
+    menu: useSheetMenuHost(state, fileMenu),
   }
+  const [desk, setDesk] = useState<DeskSpot | null>(null)
   const interactive = state.reviewEnabled && review.load === 'ready'
   const measuring = holds(fileView.state, 'measure')
   const { annotations, documentId, selectedId, focus, findingFilter } = review
@@ -249,22 +259,15 @@ function PlanPages({ state, meeting, well }: { state: DocumentViewState; meeting
             <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
           ) : undefined
         }
-        toolbarLead={
-          meeting.bar ??
-          (wordsShown ? (
-            <PlanTools
-              offered={state.planTools}
-              view={fileView.state}
-              onArm={fileView.take}
-              refused={state.refusedTools}
-              help={{
-                measure: <MeasureHelp touch={state.layout.device !== 'pointer'} onSheet={review.tape.unscaled(review.tape.page ?? viewPage)} />,
-                point: <AnnotateHelp touch={state.layout.device !== 'pointer'} />,
-              }}
-            />
-          ) : null)
+        stageOverlay={
+          <>
+            {wordsShown && <PlanRail state={state} footPx={wide ? 0 : coveredFoot} />}
+            {desk && marks.menu && <DeskMenu at={desk} state={state} host={marks.menu} onClose={() => setDesk(null)} />}
+          </>
         }
-        toolbarNote={wordsShown ? <ArmedHint waiting={fileView.state.wait} touch={state.layout.device !== 'pointer'} /> : null}
+        onStageMenu={interactive ? (at, fit) => setDesk({ ...at, fit }) : undefined}
+        toolbarLead={meeting.bar}
+        toolbarNote={wordsShown && state.layout.device !== 'pointer' ? <TouchHint waiting={fileView.state.wait} /> : null}
         controls="plan"
         searchRequest={state.searchRequest}
         stageHead={
@@ -286,6 +289,7 @@ function PlanPages({ state, meeting, well }: { state: DocumentViewState; meeting
       />
       {interactive && <PlanCardSheet {...marks} />}
       {interactive && !wide && <PlanRoomSheet rooms={rooms} checkScale={checkScale} />}
+      {marks.menu?.items.dialog}
     </ReviewStageContext.Provider>
   )
 }

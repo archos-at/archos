@@ -27,6 +27,38 @@ export async function listDocumentVersions(
     .limit(DOCUMENT_VERSION_LIST_LIMIT)
 }
 
+export type VersionPick = { readonly id: string } | { readonly number: number }
+
+export async function listVersionsToServe(
+  documentId: string,
+  organizationId: string,
+  picks: readonly VersionPick[],
+): Promise<DocumentVersion[]> {
+  const db = getDb()
+  const ofDocument = and(eq(documentVersions.documentId, documentId), eq(documentVersions.organizationId, organizationId))
+  const newest = await db
+    .select()
+    .from(documentVersions)
+    .where(ofDocument)
+    .orderBy(desc(documentVersions.versionNumber))
+    .limit(DOCUMENT_VERSION_LIST_LIMIT)
+  const missing = picks.filter((pick) =>
+    !newest.some((row) => ('id' in pick ? row.id === pick.id : row.versionNumber === pick.number)),
+  )
+  const older = await Promise.all(
+    missing.map(async (pick) => {
+      const [row] = await db
+        .select()
+        .from(documentVersions)
+        .where(and(ofDocument, 'id' in pick ? eq(documentVersions.id, pick.id) : eq(documentVersions.versionNumber, pick.number)))
+        .limit(1)
+      return row ?? null
+    }),
+  )
+  const all = [...newest, ...older.filter((row): row is DocumentVersion => row !== null)]
+  return [...new Map(all.map((row) => [row.id, row])).values()].sort((a, b) => a.versionNumber - b.versionNumber)
+}
+
 export async function findDocumentVersion(
   versionId: string,
   documentId: string,

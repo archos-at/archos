@@ -88,7 +88,10 @@ def _empty_message(file: EstateFile) -> str:
 def _rebuilt_line(text: stored_pages.PageText) -> str:
     if not text.rebuilt:
         return ""
-    return "Rebuilt from the index; page breaks inside a passage are approximate."
+    return (
+        "Rebuilt from the search index, because the stored file could not be read now: this is the current version "
+        "as last indexed, and page breaks inside a passage are approximate."
+    )
 
 
 def _read_preamble(file: EstateFile, text: stored_pages.PageText, served: Sequence[stored_pages.Page]) -> str:

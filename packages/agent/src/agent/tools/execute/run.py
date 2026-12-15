@@ -12,11 +12,14 @@ from typing import Any
 
 from agent import project_context
 from agent.common import bff_http
+from agent.common.stored_file import VERSION_REFUSALS
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
+from agent.common.stored_file import version_refusal_message
 from agent.common.tool_errors import ReportedFailure
+from agent.common.version_ref import version_tag
 from agent.knowledge.restricted_use import note_collections_read
 from agent.skills import RUN_SKILLS_ROOT
 from agent.skills import current_skills
@@ -133,7 +136,7 @@ def _too_large(file_name: str, size: int | None, budget: int) -> _Refusal:
     return _Refusal(over_budget_message(file_name, size or budget + 1, budget, MAX_INPUT_BYTES), "too_large")
 
 
-async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str | None]:
+async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str | None, str]:
     try:
         resolved = await resolve_document(name)
     except Refused as refused:
@@ -147,7 +150,12 @@ async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str 
     headers = _headers()
     try:
         stored = await asyncio.to_thread(
-            locate_stored_file, resolved.collection, resolved.file_name, headers, document_id=resolved.document_id
+            locate_stored_file,
+            resolved.collection,
+            resolved.file_name,
+            headers,
+            document_id=resolved.document_id,
+            version=resolved.version,
         )
         data = await asyncio.to_thread(read_stored_file, stored, min(budget, MAX_FILE_BYTES))
     except StoredFileUnavailable as exc:
@@ -155,11 +163,14 @@ async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str 
             raise _too_large(resolved.file_name, exc.size, budget) from exc
         if exc.reason == "ambiguous":
             raise _Refusal(ambiguous_name_message(resolved.file_name), "unresolved") from exc
+        if exc.reason in VERSION_REFUSALS:
+            message = version_refusal_message(resolved.file_name, resolved.version, exc.reason)
+            raise _Refusal(message, "unreadable") from exc
         raise _Refusal(
             f"'{resolved.file_name}' could not be read for the script ({exc.reason}).", "unreadable"
         ) from exc
     note_collections_read([resolved.collection])
-    return resolved.collection, resolved.file_name, data, resolved.document_id
+    return resolved.collection, resolved.file_name, data, resolved.document_id, version_tag(stored.served)
 
 
 def input_name(file_name: str) -> str:
@@ -189,6 +200,7 @@ class _Sent:
     not_loaded: list[str] = field(default_factory=list)
     origins: dict[str, dict[str, str]] = field(default_factory=dict)
     versions: dict[str, int] = field(default_factory=dict)
+    read_versions: dict[str, str] = field(default_factory=dict)
     data: list[tuple[str, str]] = field(default_factory=list)
     skills: list[str] = field(default_factory=list)
     skills_left_out: dict[str, str] = field(default_factory=dict)
@@ -203,16 +215,18 @@ async def _inputs(backend: DraftBackend, documents: list[str]) -> _Sent:
     sent = _Sent(dict(drafts), existing={path: len(data) for path, data in drafts.items()})
     sent.versions = await backend.aversions([_to_drafts(path) for path in drafts])
     used = sum(len(data) for data in sent.files.values())
-    read: set[tuple[str, str]] = set()
+    read: set[tuple[str, str, str]] = set()
     sent.not_loaded = list(dict.fromkeys(documents[MAX_DOCUMENTS:]))
     for name in documents[:MAX_DOCUMENTS]:
-        collection, file_name, data, document_id = await _document_bytes(name, MAX_INPUT_BYTES - used)
-        if (collection, file_name) in read:
+        collection, file_name, data, document_id, tag = await _document_bytes(name, MAX_INPUT_BYTES - used)
+        if (collection, file_name, tag) in read:
             continue
-        read.add((collection, file_name))
+        read.add((collection, file_name, tag))
         path = unique_input_path(file_name, {**sent.existing, **sent.files})
         sent.files[path] = data
         sent.inputs.append((file_name, path))
+        if tag:
+            sent.read_versions[path] = tag
         sent.documents.append((file_name, document_id))
         if document_id:
             sent.origins[path] = {
@@ -222,6 +236,11 @@ async def _inputs(backend: DraftBackend, documents: list[str]) -> _Sent:
             }
         used += len(data)
     return sent
+
+
+def _input_line(name: str, path: str, sent: _Sent) -> str:
+    tag = sent.read_versions.get(path)
+    return f"'{name}' ({tag}) at {path}" if tag else f"'{name}' at {path}"
 
 
 def dropped_inputs(sent: dict[str, bytes], result: RunResult) -> list[str]:
@@ -299,7 +318,7 @@ def _report(
         lines.extend(tools.failed())
         lines.extend(tools.proposed())
     if sent.inputs:
-        lines.append("documents read: " + ", ".join(f"'{name}' at {path}" for name, path in sent.inputs))
+        lines.append("documents read: " + ", ".join(_input_line(name, path, sent) for name, path in sent.inputs))
     if sent.not_loaded:
         lines.append(not_loaded_message(sent.not_loaded, MAX_DOCUMENTS))
     if sent.data:

@@ -60,7 +60,8 @@ DESCRIPTION = (
     "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue "
     "in its lightened surroundings, so what it cuts is seen whole. "
     "`document`: the file name from the inventory or a hit's `Citation:` line, a document id, or a draft's path "
-    "(`/drafts/…`); empty means the document open on the canvas, then this chat's document. `page` starts at 1. "
+    "(`/drafts/…`), `@v3` added for a version; empty means the document "
+    "open on the canvas, then this chat's document. `page` starts at 1. "
     f"`contact_sheet=true` tiles up to {PAGES_PER_CONTACT_SHEET} pages of a draft from `page` on into one numbered "
     "image, for one look. Before you present a file you made, look at page 1, or at every slide of a deck on a "
     "contact sheet; look closer where one seems off, fix it, and take the sheet again. "
@@ -333,6 +334,7 @@ async def _rendered(resolved: Resolved, page: int, region: list[float] | None, l
         tool=TOOL,
         document_id=resolved.document_id,
         text_region=roi,
+        version=resolved.version,
     )
     if _may_glow(resolved):
         glow = show_reading(resolved.target.body(), resolved.target.document_id, resolved.signed, page, region)

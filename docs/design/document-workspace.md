@@ -10,7 +10,7 @@ replaces the preview and the review („Prüfansicht“,
 `apps/workspace/ui/features/documents/components/review/document-review.tsx`).
 
 A document opens as the plan, its name, its Index chip and two words on the
-plan: **Messen** and **Anmerkung**. On touch the bar also carries **Fragen**.
+plan: **Messen** and **Anmerkung**, in a rail at its right edge. On touch the rail also carries **Fragen**.
 Nothing else shows until something calls it, so the page and the sidebar beside
 the chat are the same view at two widths:
 

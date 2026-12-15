@@ -90,7 +90,7 @@ describe('the drawing layer is the view', () => {
     serve([], { canMeasure: true })
     render(view({ file: { ...mockFile, contentTypes: ['drawing', 'text'] } }))
     const bar = await screen.findByTestId('plan-tools')
-    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Measure', 'Annotation'])
+    expect(within(bar).getAllByRole('button').map((tool) => tool.getAttribute('aria-label'))).toEqual(['Measure', 'Annotation'])
 
     openDetails()
     fireEvent.click(await screen.findByTestId('document-details-take-room'))
@@ -136,7 +136,7 @@ describe('the drawing layer is the view', () => {
     nav.params = new URLSearchParams('doc=drawn-3')
     render(view({ file: { ...mockFile, id: 'drawn-3', filename, contentType } }))
     const bar = await screen.findByTestId('plan-tools')
-    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Measure', 'Annotation'])
+    expect(within(bar).getAllByRole('button').map((tool) => tool.getAttribute('aria-label'))).toEqual(['Measure', 'Annotation'])
 
     const word = screen.getByTestId('plan-tool-measure')
     expect(word).not.toHaveAttribute('aria-disabled')
@@ -149,7 +149,7 @@ describe('the drawing layer is the view', () => {
     nav.params = new URLSearchParams('doc=img-2')
     render(view({ file: { ...mockFile, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
     const bar = await screen.findByTestId('plan-tools')
-    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Measure', 'Annotation'])
+    expect(within(bar).getAllByRole('button').map((tool) => tool.getAttribute('aria-label'))).toEqual(['Measure', 'Annotation'])
   })
 
   it('closes the Details sheet first on Escape when it covers the plan, though the plan has the focus', async () => {

@@ -494,14 +494,38 @@ Keys:
 | / | cursor chat |
 | Esc | backs out one layer at a time (the dialog's own Escape: an open menu or sheet takes its own first) |
 
-**A right-click is the menu of what is under it** (`review-page-layer/sheet-menu.tsx`, v13).
-On the paper: annotate here (C), measure from here (M), ask the agent here (A),
-then what the sheet has read at that spot: the room with its area and „Add to
-measurements“ once its rooms are found, „Count all alike“ on a symbol (the
-same count a click starts, `spotAt` in `use-sheet-screen.tsx`), and „Copy link
-to this spot“: `?review=1&spot=<page>:<x>:<y>` opens the review scrolled
-there. On a pin: open (↵), the next step with E's name, assignee, due date,
-who outside the office sees it, delegate to the agent, delete (Del). Pins that
+**A right-click is the menu of what is under it and of the tool in hand.**
+One pure rule picks its lines, `entriesAt(state, target, facts)` in
+`features/documents/lib/file-view-menu.ts`, from the file view's state (the
+tool and its wait, the open layers), what was pressed (the paper, a pin, a
+frame, the desk around the pages, a selected passage) and what the host
+offers; `review-page-layer/sheet-menu.tsx` and `sheet-menu-lines.tsx` draw it,
+under a heading that names the place („Seite 1 · Zimmer 1“, „Anmerkung 4“,
+„Messen“). With nothing in hand, on the paper: annotate here, measure from
+here, ask („Fragen“), then what the sheet has read at that spot: the room with
+its area and „Add to measurements“ once its rooms are found, „Count all
+alike“ on a symbol (the same count a click starts, `spotAt` in
+`use-sheet-screen.tsx`), and „Copy link to this spot“:
+`?review=1&spot=<page>:<x>:<y>` opens the review scrolled there. On a pin:
+open, the next step with E's name, assignee, due date, who outside the office
+sees it, delegate to the agent, delete. With „Messen“ in hand the menu offers
+measure from here and „Raum messen“ at the spot, „Maßstab prüfen“ and
+„Messen beenden“; with points set „Fertig“, „Fläche schließen“ (greyed until
+three points), take back the last point and discard; with a value standing
+„Als Anmerkung“; with „Anmerkung“ in hand annotate here or cancel; with a
+draft open, discard it. The line Escape would take carries „Esc“ (`back` of
+the machine), so the menu and the key never disagree. The review keeps its
+letters beside the lines it binds (C, M, A, ↵, E, Del: `REVIEW_MENU_KEYS` in
+`document-review.tsx`); the file view binds none of them, so it shows only
+Esc, ↵ and ⌫. In the file view the menu ends with „Datei ›“ (`FileSubmenu`,
+`document-actions/file-submenu.tsx`), the file's own entries one step down, so a mark's
+„Löschen“ never stands beside the file's. They are the same list as the head's
+⋯ (`useFileMenu`, `document-view/use-file-menu.ts`);
+the desk around the pages offers „Einpassen“ and that list
+(`document-view/desk-menu.tsx`), and a selected passage of a text offers its
+heading, „Kopieren“, „Anmerkung“, „Fragen“ and that list
+(`document-view/passage-menu.tsx`). The host the file view hands its pages is
+`useSheetMenuHost` (`document-view/use-sheet-menu-host.ts`). Pins that
 would cover each other on screen (closer than `STACK_PX`) stand as one „3×“
 that lists them (`lib/pin-stacks.ts`); zooming in parts them, and the open pin
 never stacks. A pin's number of three digits widens it.
@@ -682,8 +706,13 @@ the conversation beside it). The draft is one text field
 it says so, with no @ the raiser holds it (a guest's draft names no holder and
 shows no line: the office reviewer takes it), the kind is stored as `defect`, and
 „Setzen" sets it; Titel, Art, Frist, „Bei", the visibility and the photo are
-not in it. The viewer's pill (`document-view/plan-tools.tsx`) carries two words,
-and on touch a third, „Fragen“.
+not in it. The rail at the stage's right edge (`document-view/plan-rail.tsx`,
+its words `document-view/plan-tools.tsx`) carries two words, and on touch a
+third, „Fragen“; the pill at the foot keeps the pages and the zoom. While a
+word is in hand its short hint follows a mouse (`HintChip`), stands over the
+page bar on touch (`TouchHint`), and is a whole sentence for a screen reader
+(`ArmedStatus`, all in `document-view/plan-hint.tsx`); each reads the
+machine's `wait`.
 „Anmerkung" takes the pin in hand, and the next click on the page sets it and
 opens the draft card there. „Messen" takes the tape everywhere but a phone,
 for anyone who may read the document, since it keeps nothing, on every file

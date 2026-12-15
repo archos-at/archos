@@ -156,7 +156,8 @@ _ESTATE_DESCRIPTIONS = {
         "many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over "
         "files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per "
         "file. `max_count` caps the matches returned. It matches words, not meaning: a question worded "
-        "differently from the documents is knowledge_search's."
+        "differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or "
+        "`@<version id>` to search that version instead of the current one."
     ),
     "read_file": (
         f"Reads a file by its absolute path: a document, a draft under {DRAFT_ROOT} or a skill under "
@@ -166,7 +167,9 @@ _ESTATE_DESCRIPTIONS = {
         "OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one "
         "citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and "
         "100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what "
-        "the answer wrote, never evidence."
+        "the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or "
+        "`@<version id>`; without it the current version is read, and the header names the version read and "
+        "any newer one."
     ),
     **_WRITE_DESCRIPTIONS,
 }
