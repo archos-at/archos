@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from agent.common.version_ref import split_version
+
 from .revisions import MAX_CHAIN_CANDIDATES
 from .revisions import _chain_candidates
 from .revisions import _resolve_chain
@@ -59,6 +61,19 @@ def _other_document(
     return candidates[0], ""
 
 
+def _version_refusal(wanted: str, target: str) -> str:
+    named = [name for name in (target, wanted) if split_version(name)[1] is not None]
+    if not named:
+        return ""
+    base = split_version(named[0])[0]
+    return (
+        f'"{named[0]}" is a version of one file. `compare_to` compares files as indexed, and the index holds only '
+        f'each file\'s current version. Read the versions instead: `read_file("{named[0]}")` or '
+        f'`look(document="{named[0]}")` beside "{base}", or `document-version-diff` with version ids from '
+        "`document-version-list` for their text side by side."
+    )
+
+
 def resolve_compare(
     rows: Sequence[FileRow],
     wanted: str,
@@ -68,6 +83,8 @@ def resolve_compare(
     default_shelves: Sequence[str] = USER_SHELVES,
     folder: str | None = None,
 ) -> tuple[ComparePair | None, str]:
+    if versioned := _version_refusal(wanted, compare_to or ""):
+        return None, versioned
     members, refusal = _resolve_chain(rows, wanted, shelf=shelf, default_shelves=default_shelves, folder=folder)
     if refusal:
         return None, refusal

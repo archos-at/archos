@@ -444,6 +444,14 @@ class TestComparing:
         assert "Plan_Index_A.pdf" in text
         assert stored == []
 
+    async def test_a_version_of_one_file_is_sent_to_reading_it_not_called_missing(self, scope, stored):
+        text = await self._call(revisions_of="Plan_Index_B.pdf", compare_to="Plan_Index_B.pdf@v2", shelf="project")
+        assert '"Plan_Index_B.pdf@v2" is a version of one file' in text
+        assert 'read_file("Plan_Index_B.pdf@v2")' in text
+        assert "document-version-diff" in text
+        assert "is neither a Fassung" not in text
+        assert stored == []
+
     async def test_a_document_with_one_revision_has_nothing_to_compare(self, scope, stored):
         text = await self._call(revisions_of="Plan_Index_A.pdf", compare_to="vorige", shelf="office_shelf")
         assert "no previous Fassung" in text
