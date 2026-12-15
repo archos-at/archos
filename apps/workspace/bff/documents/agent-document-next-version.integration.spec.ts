@@ -10,12 +10,19 @@
  * so an upload that does not find the document there inserts a second row, which
  * the index refuses (409 `live_name_taken`) or, under the shown name, lets stand
  * beside the first.
+ *
+ * Who supplied the bytes decides whether they wait for screening, not who wrote
+ * the row: a colleague sees the agent's bytes as written, and a person's only
+ * once a verdict passed them.
  */
 
 import { createHash, randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { filesDocument, searchable } from '@/lib/files/files-document.fixtures'
+import { DECLARED_FILE_KEY, DECLARED_HASH_KEY, DECLARED_ROUND_KEY } from '@/lib/files/state-mapping'
+import { memberReader } from './document-reader'
 
 const files = vi.hoisted(() => ({ upload: vi.fn(), forgetFile: vi.fn() }))
 vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
@@ -51,6 +58,7 @@ const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
 const ORG = `org_agent_next_${STAMP}`
 const USER = 'user_agent_next'
+const COLLEAGUE = 'user_agent_next_colleague'
 const COLLECTION = `coll_agent_next_${STAMP}`
 const REQUEST = new Request('http://localhost/api/documents')
 
@@ -70,15 +78,22 @@ describe.skipIf(!url)('a document the agent filed takes the next version a perso
   let versions: typeof import('./version-creation')
   let sheet: typeof import('./sheet-revisions')
   let shelf: typeof import('./shelf-upload')
+  let lifecycle: typeof import('./lifecycle')
+  let stored: typeof import('./version-repository')
+  let repo: typeof import('./repository')
+  let ingestState: typeof import('./repository/ingest-state')
+  let reconcile: typeof import('./repository/reconcile')
+  let mapping: typeof import('@/lib/files/state-mapping')
   let projectId: string
+  let revision = 0
 
   const inTenant = <T>(run: () => Promise<T>): Promise<T> => withTenant({ organizationId: ORG, userId: USER }, run)
   const note = (name: string, text: string) => new File([text], name, { type: 'text/markdown' })
 
-  const filedByTheAgent = (title: string) =>
+  const filedByTheAgent = (title: string, op: 'file' | 'create' = 'file') =>
     inTenant(async () => {
       const { documentId } = await agent.fileAgentDocumentDraft({
-        op: 'file',
+        op,
         session,
         projectId,
         ref: randomUUID(),
@@ -110,6 +125,33 @@ describe.skipIf(!url)('a document the agent filed takes the next version a perso
       ),
     ).map((row) => [Number(row.version_number), row.state])
 
+  const colleagueSees = async (documentId: string) =>
+    (await inTenant(() => repo.findDocumentInOrg(documentId, ORG, memberReader(COLLEAGUE)))) !== null
+
+  const screenedClean = async (documentId: string) => {
+    const [row] = Array.from(
+      await inTenant(() =>
+        db.execute<{ file_id: string; content_hash: string | null }>(
+          sql`SELECT file_id, content_hash FROM documents WHERE id = ${documentId}::uuid`,
+        ),
+      ),
+    )
+    await ingestState.stampDeclarations(ORG, [
+      { documentId, metadata: { [DECLARED_FILE_KEY]: row.file_id, [DECLARED_ROUND_KEY]: 0, [DECLARED_HASH_KEY]: row.content_hash } },
+    ])
+    revision += 1
+    const applied = await reconcile.applyFilesState(ORG, documentId, revision, (current) =>
+      mapping.changeOf(
+        current,
+        filesDocument(documentId, searchable({ screened: 'clean' }), {
+          file: String(row.file_id),
+          reading: { priority: 'normal', facts: { filed_mail: false }, screening: { check: 'policy' } },
+        }),
+      ),
+    )
+    expect(applied).not.toBeNull()
+  }
+
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)
     files.forgetFile.mockResolvedValue(undefined)
@@ -124,6 +166,12 @@ describe.skipIf(!url)('a document the agent filed takes the next version a perso
     versions = await import('./version-creation')
     sheet = await import('./sheet-revisions')
     shelf = await import('./shelf-upload')
+    lifecycle = await import('./lifecycle')
+    stored = await import('./version-repository')
+    repo = await import('./repository')
+    ingestState = await import('./repository/ingest-state')
+    reconcile = await import('./repository/reconcile')
+    mapping = await import('@/lib/files/state-mapping')
 
     const [project] = Array.from(
       await inTenant(() =>
@@ -196,5 +244,48 @@ describe.skipIf(!url)('a document the agent filed takes the next version a perso
     await inTenant(() => sheet.uploadNextRevision(session, agents, note('egal.md', '# Für das Dokument des Agenten'), 'warn', REQUEST))
     expect(await versionsOf(agents)).toEqual([[1, 'superseded'], [2, 'published']])
     expect(await versionsOf(persons)).toEqual([[1, 'superseded'], [2, 'published']])
+  })
+  describe('screening follows who supplied the bytes, not who wrote the row', () => {
+    it("shows a colleague the agent's filing and its own rewrite of its draft as written, before any reading", async () => {
+      const filed = await filedByTheAgent('Baubeschreibung.md')
+      expect(await colleagueSees(filed)).toBe(true)
+
+      const drafted = await filedByTheAgent('Entwurf-Anrainer.md', 'create')
+      const [draft] = await inTenant(() => stored.listDocumentVersions(drafted, ORG))
+      await inTenant(() =>
+        lifecycle.replaceVersionContent(session, drafted, draft.id, '# Entwurf, vom Agenten ergänzt', draft.contentHash, { actingHuman: false }),
+      )
+      expect(await colleagueSees(drafted)).toBe(true)
+    })
+
+    it("holds a person's revision upload onto the agent's document from a colleague until a verdict passes it", async () => {
+      const documentId = await filedByTheAgent('Protokoll-Bauverhandlung.md')
+      await inTenant(() => sheet.uploadNextRevision(session, documentId, note('fremd.md', '# Von der Person'), 'warn', REQUEST))
+
+      expect(await colleagueSees(documentId)).toBe(false)
+      await expect(inTenant(() => repo.findDocumentInOrg(documentId, ORG, memberReader(USER)))).resolves.toMatchObject({ id: documentId })
+
+      await screenedClean(documentId)
+      expect(await colleagueSees(documentId)).toBe(true)
+    })
+
+    it("holds a person's replace upload under the agent's name from a colleague until a verdict passes it", async () => {
+      const documentId = await filedByTheAgent('Aktennotiz-Statik.md')
+      expect(await uploadAs('Aktennotiz-Statik.md', '# Ersetzt von der Person')).toMatchObject({ documentId })
+
+      expect(await colleagueSees(documentId)).toBe(false)
+      await screenedClean(documentId)
+      expect(await colleagueSees(documentId)).toBe(true)
+    })
+
+    it("holds the agent's draft once a person replaced its text, until a verdict passes it", async () => {
+      const documentId = await filedByTheAgent('Entwurf-Nachbar.md', 'create')
+      const [draft] = await inTenant(() => stored.listDocumentVersions(documentId, ORG))
+      await inTenant(() => lifecycle.replaceVersionContent(session, documentId, draft.id, '# Von der Person umgeschrieben', draft.contentHash))
+
+      expect(await colleagueSees(documentId)).toBe(false)
+      await screenedClean(documentId)
+      expect(await colleagueSees(documentId)).toBe(true)
+    })
   })
 })

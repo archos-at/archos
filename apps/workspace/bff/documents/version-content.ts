@@ -36,7 +36,13 @@ import {
 } from './generated'
 import type { DocumentVersionState } from './lifecycle-types'
 import { findDocumentInOrg, markDocumentNotIndexed } from './repository'
-import { hasPassedScreening, SCREENED_ONLY, versionBytesPassedScreening } from '@/lib/documents/document-reader'
+import {
+  hasPassedScreening,
+  SCREENED_ONLY,
+  screenedHashAtWrite,
+  versionBytesPassedScreening,
+  type BytesSupplier,
+} from '@/lib/documents/document-reader'
 import { maySeeHeld } from '@/lib/upload-screening/quarantine-reviewers'
 import {
   findDocumentVersion,
@@ -122,6 +128,7 @@ export interface WriteVersionContentInput {
   document: Document
   version: DocumentVersion
   rendered: RenderedVersionBytes
+  supplier: BytesSupplier
   stamp: Record<string, unknown>
 }
 
@@ -147,6 +154,7 @@ export async function writeVersionContent(input: WriteVersionContentInput): Prom
         contentType: rendered.contentType,
         fileSize: stored.fileSize,
         contentHash: stored.contentHash,
+        screenedHash: screenedHashAtWrite(document, input.supplier, stored.contentHash),
       },
       mirrorsItem: versionMirrorsItem(document, version),
     })

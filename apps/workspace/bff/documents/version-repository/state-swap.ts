@@ -3,6 +3,7 @@ import { and, eq, isNull, ne } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentVersionReviews, documentVersions, type DocumentReviewOutcome, type DocumentSubmitActor, type DocumentVersion, type NewDocumentVersion } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
+import { clearedItemBytes } from '../document-reader'
 import type { DocumentVersionState } from '../lifecycle-vocabulary'
 import { roundCondition } from './rounds'
 import type { Transaction } from './transaction'
@@ -163,6 +164,7 @@ export async function promoteVersionToPublished(
           contentType: swapped.contentType,
           fileSize: swapped.fileSize,
           contentHash: swapped.contentHash,
+          ...clearedItemBytes(swapped),
           updatedAt: new Date(),
         })
         .where(

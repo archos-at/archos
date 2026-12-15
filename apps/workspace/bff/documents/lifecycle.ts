@@ -191,6 +191,7 @@ export async function replaceVersionFile(
     document,
     version,
     rendered,
+    supplier: options.actingHuman === false ? 'agent' : 'person',
     stamp: {
       ...stampFor(transition, session, {}, new Date()),
       ...(options.versionFields ?? {}),

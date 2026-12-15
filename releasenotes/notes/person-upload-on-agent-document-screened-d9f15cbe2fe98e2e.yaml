@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-15
+security:
+  - >
+    A file a person uploads as the next Fassung of a document {productName}
+    filed, or new text a person writes into its draft, now waits for the
+    upload check before colleagues can open it, as every upload does;
+    {productName}'s own writes stay visible at once.

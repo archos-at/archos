@@ -1047,10 +1047,22 @@ an earlier upload's bytes is kept on its version: `document_versions.screened_ha
   reviewer's release marks the released bytes. A forked draft carries its
   source's value with the bytes it copies.
 - **Read by one rule.** `versionBytesPassedScreening` (`document-reader.ts`):
-  the item must have passed, and a version holding a person's upload
-  (`published`, `superseded`) must hold bytes a passing verdict judged, its own
+  the item must have passed, and a version holding item bytes (`published`,
+  `superseded`) must hold bytes a passing verdict judged, its own
   (`screened_hash = content_hash`) or the item's. Workflow text follows the
-  item, the agent's own documents are never held.
+  item.
+- **Who supplied the bytes decides, not who wrote the row.** On a document the
+  agent filed, the agent's bytes are cleared as written: the filing stamps
+  `documents.screened_hash`, and a version the agent writes, by filing or by
+  rewriting its own draft (`actingHuman: false`), is stamped
+  (`screenedHashAtWrite`). When a version becomes the item, by a publish or as
+  the draft that is the item's bytes, a version cleared this way or by its own
+  verdict carries its `screened_hash` onto the item (`clearedItemBytes`). A
+  person's bytes on that document, a revision upload, a replace under its name
+  or new text in its draft, are stamped by nothing: the item is held from
+  every member but the uploader and the reviewers until a verdict passes them,
+  as on a person's own document. The agent's item waits for no reading; a
+  person's on it waits for the reading's verdict like any upload.
 - **So** a member opens, downloads and compares every screened earlier upload,
   and an upload replaced while it was still being read, after its reading
   failed or while quarantined stays closed to everyone but its uploader and the
@@ -1061,6 +1073,9 @@ an earlier upload's bytes is kept on its version: `document_versions.screened_ha
   same bytes overrides. A version superseded before 0131 whose item verdict a
   re-upload had already reset carries no proof and stays closed to members, as
   it was before. `scripts/rls-test-db.sh` checks the rule row by row.
+- **Backfill (0340).** The agent's documents and versions written before carry
+  no stamp. Each was stamped with its current bytes except a person's upload
+  (`origin = 'upload'`), which keeps waiting for its verdict.
 
 ## Observability
 
@@ -1177,6 +1192,12 @@ title block on its version (`keepCurrentTitleBlock`), so the revision list
 still shows its code and date once the new file is current.
 
 ## Known gaps
+
+- **A person's text in the agent's draft written before 0340 stays open.** The
+  rows do not tell it from the agent's, so the backfill stamped it as the
+  agent's. A draft only the agent's document holds is never read by the file
+  service (`mayBeIndexed`), so a person's text in an unpublished agent draft
+  that is the item stays held from colleagues until it is published and read.
 
 - **An earlier upload superseded before migration 0131 may stay closed to
   members.** Where the item's verdict about it had already been reset by a

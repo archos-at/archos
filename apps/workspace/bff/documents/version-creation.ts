@@ -6,7 +6,7 @@ import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
 import { forgetFile } from '@/lib/storage/admission'
 import { getAccessibleDocument } from './access'
-import { internalRead } from './document-reader'
+import { internalRead, screenedHashAtWrite } from './document-reader'
 import { findDocumentInOrg } from './repository'
 import { findDocumentVersionTransition, type DocumentVersionOp, type DocumentVersionOrigin } from './lifecycle-types'
 import { DocumentDeletedError, OpenVersionExistsError } from './unique-conflicts'
@@ -59,6 +59,7 @@ export async function createDocumentVersion(
     contentType: input.contentType,
     fileSize: input.fileSize,
     contentHash: input.contentHash,
+    screenedHash: screenedHashAtWrite(input.document, input.op === 'upload' ? 'person' : 'agent', input.contentHash),
     createdBy: session.userId,
     originConversationId: input.originConversationId ?? null,
     createdByActor: input.actingHuman === false ? ('agent' as const) : ('human' as const),
