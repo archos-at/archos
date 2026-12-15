@@ -1211,6 +1211,22 @@ describe('runReindexSlice', () => {
     expect(result.payload.counts).toEqual({ queued: 1, skipped: 1, failed: 0, failedNames: [] })
   })
 
+  it('reads a filed document the agent wrote again, and leaves one nobody filed', async () => {
+    vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({
+      rows: [listRow('doc-filed', 'protokoll.md'), listRow('doc-unfiled', 'notiz.md')],
+      nextCursor: null,
+    })
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id: string) =>
+      makeDocument({ id, authoredBy: 'agent', status: 'completed' as const, publishedVersionId: id === 'doc-filed' ? 'version-1' : null })
+    )
+    vi.mocked(declareDocuments).mockResolvedValueOnce([declared('doc-filed')])
+
+    const result = await runReindexSlice(session, sliceState())
+
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-filed'], { readAgain: true, priority: 'bulk' })
+    expect(result.payload.counts).toEqual({ queued: 1, skipped: 1, failed: 0, failedNames: [] })
+  })
+
   it('counts a document the declaration left out as skipped', async () => {
     vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({ rows: [listRow('doc-1', 'plan.pdf')], nextCursor: null })
     vi.mocked(findDocumentInOrg).mockResolvedValue(
@@ -1286,13 +1302,11 @@ describe('runReindexSlice', () => {
     expect(second.payload.counts.queued).toBe(2)
     expect(listProjectDocumentPage).toHaveBeenNthCalledWith(1, 'proj-1', 'org-1', {
       reader: { kind: 'internal', why: 'ingest' },
-      authoredBy: 'user',
       cursor: undefined,
       limit: REINDEX_SLICE_DOCUMENTS,
     })
     expect(listProjectDocumentPage).toHaveBeenNthCalledWith(2, 'proj-1', 'org-1', {
       reader: { kind: 'internal', why: 'ingest' },
-      authoredBy: 'user',
       cursor,
       limit: REINDEX_SLICE_DOCUMENTS,
     })
