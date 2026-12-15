@@ -18,6 +18,7 @@ from agent.common.estate_paths import PathRefused
 from agent.common.estate_paths import parse_estate_path
 from agent.common.licensed_text import licensed_body
 from agent.common.passage_fence import fence
+from agent.common.source_records import SourceVersion
 from knowledge_layer import stored_pages
 from knowledge_layer.browse import MAX_CONTEXT_LINES
 from knowledge_layer.browse import MAX_MATCH_CHUNKS
@@ -65,6 +66,7 @@ class DocumentMatches:
     pages: dict[int | None, int] = field(default_factory=dict)
     verified_on: str = "chunks"
     texts: dict[int | None, str] = field(default_factory=dict)
+    version: SourceVersion | None = None
 
     @property
     def occurrences(self) -> int:
@@ -270,6 +272,7 @@ async def _search_version(
     if text is None:
         return ToolOutput(f"{file.path}@{version.shown()} could not be read right now; try again.", status="error")
     doc = DocumentMatches(file.row.collection, file.row.file_name, file.row.shelf, file, verified_on="stored")
+    doc.version = SourceVersion.of(text.served)
     for page in text.pages:
         found = _count(query, page.text)
         if found:
@@ -484,6 +487,7 @@ async def _verify_on_stored(docs: list[DocumentMatches], query: Query, backend: 
                 pages[page.number] = found
                 texts[page.number] = page.text
         doc.pages, doc.texts, doc.verified_on = pages, texts, "stored"
+        doc.version = SourceVersion.of(getattr(text, "served", None))
 
     await asyncio.gather(*(recount(doc) for doc in candidates))
     return [doc for doc in docs if doc.pages]
@@ -604,7 +608,7 @@ def _content(
             continue
         body, cut = _window(text, query)
         page_obj = stored_pages.Page(number=page or 0, text=body, source="text_layer")
-        hit = _page_hit(file, page_obj, budget=PASSAGE_CHARS, paged=page is not None)
+        hit = _page_hit(file, page_obj, budget=PASSAGE_CHARS, paged=page is not None, version=doc.version)
         hits.append(hit.model_copy(update={"body_truncated": cut}) if cut else hit)
     lines = [*head, *_file_lines(docs, "files_with_matches", max_count), *_gap_lines(gaps)]
     trailer = _context_index(picked, query, context)

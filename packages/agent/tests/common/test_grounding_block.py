@@ -24,6 +24,7 @@ from agent.common.passage_fence import OPEN_TAG
 from agent.common.provenance import AGENT_AUTHOR
 from agent.common.provenance import AgentProvenance
 from agent.common.source_kinds import Shelf
+from agent.common.source_records import SourceVersion
 from agent.common.turn_status import retrieval_round_scope
 from agent.common.wire_v2 import SourcesStep
 from agent.common.wire_v2 import TraceLane
@@ -717,3 +718,59 @@ class TestTheDocumentIdLine:
             if token is not None:
                 end_grounding_capture(token)
         assert entry.document_id == self.DOCUMENT_ID
+
+
+class TestTheVersionLine:
+    DOCUMENT_ID = "bbbbbbbb-0000-4000-8000-00000000000b"
+    VERSION = SourceVersion(id="cccccccc-0000-4000-8000-00000000000c", number=2, content_hash="sha256:ab12")
+
+    def _render(self, tool: str = "read_file", **fields) -> str:
+        return render_grounding_block(
+            GroundingBlock(
+                preamble="/projekt/Plan.pdf, page 2.",
+                degraded_banner="",
+                hits=(
+                    _hit(
+                        citation_key="Plan.pdf, p.2",
+                        file_name="Plan.pdf",
+                        collection="proj_abc",
+                        document_id=self.DOCUMENT_ID,
+                        **fields,
+                    ),
+                ),
+                lanes=(),
+                tool=tool,
+            )
+        )
+
+    def test_a_read_names_the_version_it_was_read_from_under_its_document(self):
+        text = self._render(version=self.VERSION)
+
+        assert (
+            f"\nDocument-ID: {self.DOCUMENT_ID}\nFassung: v2 (version_id {self.VERSION.id}, content hash sha256:ab12)\n"
+        ) in text
+
+    def test_a_read_with_no_version_renders_no_line(self):
+        assert "Fassung:" not in self._render()
+
+    @pytest.mark.parametrize("reader", ["records", "text"])
+    @pytest.mark.parametrize("tool", ["read_file", "grep", "look"])
+    def test_both_readers_read_the_version_back(self, reader, tool):
+        token = begin_grounding_capture() if reader == "records" else None
+        try:
+            (entry,) = extract_sources_from_tool_result(tool, self._render(tool, version=self.VERSION))
+        finally:
+            if token is not None:
+                end_grounding_capture(token)
+        assert (entry.version_id, entry.version_number, entry.content_hash) == (self.VERSION.id, 2, "sha256:ab12")
+
+    @pytest.mark.parametrize("reader", ["records", "text"])
+    def test_a_version_without_a_hash_still_reads_back(self, reader):
+        version = SourceVersion(id=self.VERSION.id, number=4)
+        token = begin_grounding_capture() if reader == "records" else None
+        try:
+            (entry,) = extract_sources_from_tool_result("read_file", self._render(version=version))
+        finally:
+            if token is not None:
+                end_grounding_capture(token)
+        assert (entry.version_id, entry.version_number, entry.content_hash) == (self.VERSION.id, 4, None)

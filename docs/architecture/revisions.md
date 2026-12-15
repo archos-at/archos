@@ -692,6 +692,42 @@ aktuell: …“ with a button that opens the current one
 `features/chat/hooks/use-open-current-revision.ts`). The link is visible to the
 peek only if the reader may open the newer document.
 
+A citation of a stored file pins the version it quoted. A passage that
+`read_file`, `grep` (on stored pages) or `look` read carries the version it was
+served as `GroundingHit.version` (`common/source_records.py`, `SourceVersion.of`
+over the read's `served`): its id, number and content hash. The model reads it as
+the hit's `Fassung: v2 (version_id …, content hash …)` line, both read-backs
+(`citations/extraction.py`, `citations/grounding_text.py`) put it on the
+`SourceEntry`, and the wire sends it as the citation line's `version`
+(`citations/wire.py`, `shared/citation-line.ts`), so the stored answer keeps it.
+A passage from the search index carries none: the index holds the current
+version as last indexed, not a version the read was served. The registry keeps
+each version of a page as its own source and passage (`citations/registry.py`,
+the version is part of the `_by_document` key and of the passage key): a read of
+v2 and a read of v3 of the same page stay apart, and a versioned read never
+merges into an index hit's text or the other way round.
+
+The version belongs to the citation, not to the document: the UI keeps it on
+each citation's locus (`CitationLocus.version`, `lib/citations/model.ts`), so
+one answer that quotes `Plan.pdf@v2` and `Plan.pdf` (v3) opens each at its own
+version. The peek opens the cited version, not whatever is current now. Opening
+asks the document's versions (`GET /api/documents/{id}/versions`) and, when the
+cited one is no longer current, its bytes are open to the reader and the version
+route shows it inline (a PDF or an image, `servesVersionInline` in
+`bff/documents/inline-version-types.ts`, the set `streamVersionFile` serves
+inline), shows that version's file (`features/chat/lib/citations/cited-version.ts`,
+`citedVersionStanding`; `source-preview/use-document-preview.tsx`). Any other
+type, an older `.xlsx` or `.md`, opens as today in the workspace viewer. When the
+current version is newer, the peek says „Zitiert aus Fassung v2 – inzwischen gibt
+es eine neuere Fassung“ with a button that opens the current one
+(`CitationPeek.tsx`, `CitedVersionLine`; `hooks/use-cited-version.ts`), only if
+the reader may open it. When the cited version is a draft not signed off, the
+peek opens the published version and says „Zitiert aus Fassung v4 (Entwurf,
+nicht freigegeben)“, only to a reader whose version list shows that draft. A
+citation stored before versions were cited has no `version` and opens as
+before. An Office file shown through its rendition opens the current rendition,
+which is the only one stored.
+
 ### Two different documents
 
 „Vergleiche die Raumliste mit dem Raumprogramm“ names two files that are not

@@ -54,10 +54,6 @@ export function pinnedToolName(name: string): string {
   return name.replaceAll('-', '_')
 }
 
-export function pinnedModelToolName(name: string): string {
-  return `${PINNED_TOOL_GROUP}__${pinnedToolName(name)}`
-}
-
 export function agentWritesOf(name: string): AgentWrites {
   return exposureOf(name)?.agentWrites ?? 'propose'
 }

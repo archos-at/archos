@@ -209,7 +209,7 @@ def test_a_judge_that_cannot_answer_fails_the_check_and_says_so() -> None:
 
 
 def test_no_workspace_counts_a_bound_tool_call_the_door_never_saw() -> None:
-    checks = workspace_eval.workspace_checks({"no_workspace": True}, [], ["workspace__search"], "a", "q", None, [])
+    checks = workspace_eval.workspace_checks({"no_workspace": True}, [], ["search_operations"], "a", "q", None, [])
     assert checks == {"no_workspace": False}
 
 

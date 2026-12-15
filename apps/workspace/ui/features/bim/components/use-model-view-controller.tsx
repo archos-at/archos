@@ -13,12 +13,23 @@ import {
   type BimModelView,
 } from '../lib/model-link'
 import { levelElevation, pickStageModel, stageLevels, stageModelMatched } from '../lib/stage-model'
+import {
+  cutOverFloor,
+  groundLevel,
+  heightAboveFloor,
+  levelNamed,
+  modeOf,
+  modelCamera,
+  planCamera,
+} from '../lib/plan-mode'
+import type { BimViewerCameraState } from '../lib/viewer-camera'
 import { dropModelView, onModelViewHanded, readModelView } from '../lib/model-view-handoff'
 import { createHoverStore } from '../lib/hover-store'
 import type { BimModelHeaderView } from '../lib/model-header'
 import { back } from '@/features/documents'
 
-import { modelMenuEntries } from '../lib/model-menu'
+import { elementName, modelMenuEntries } from '../lib/model-menu'
+import { classmates, classTitle, isolationOf, namedClass } from '../lib/model-classes'
 import { modelViewOf, type ModelLayer } from '../lib/model-view-state'
 import type { ViewerContextTarget } from './ifc-viewer-canvas-contract'
 
@@ -182,8 +193,8 @@ export function useModelViewController(options: ModelViewOptions) {
   const setPropertiesOpen = useCallback((open: boolean) => setPropertiesFor(open ? own : null), [own])
   const handleSelect = useCallback(
     (element: BimViewerElement | null) => {
-      setPropertiesOpen(false)
       if (!element) {
+        setPropertiesOpen(false)
         setView({ element: undefined })
         return
       }
@@ -289,10 +300,65 @@ export function useModelViewController(options: ModelViewOptions) {
   const levels = useMemo(() => stageLevels(model?.summary), [model?.summary])
   const cutDefault = viewport.defaultCut(levelElevation(model?.summary, storey))
   const section = viewport.section
+  const mode = modeOf(viewport.camera)
   const toggleSection = useCallback(
     () => viewport.setSection(section ? null : { atMetres: cutDefault, flipped: false }),
     [viewport, section, cutDefault]
   )
+
+  const storeyBase = viewport.bounds?.storeyBaseMetres ?? 0
+  const floorOf = useCallback(
+    (name: string | null): number | null => {
+      const elevation = levelNamed(levels, name)?.elevation ?? null
+      return elevation === null ? null : elevation + storeyBase
+    },
+    [levels, storeyBase]
+  )
+  const cutAboveFloor = heightAboveFloor(section, floorOf(storey))
+
+  const cutFollowing = useCallback(
+    (camera: BimViewerCameraState, from: string | null, to: string | null): BimViewerCameraState => {
+      const floor = floorOf(to)
+      if (!camera.section || floor === null) return camera
+      const above = heightAboveFloor(camera.section, floorOf(from)) ?? undefined
+      return { ...camera, section: { ...camera.section, atMetres: cutOverFloor(floor, above) } }
+    },
+    [floorOf]
+  )
+
+  const showStorey = useCallback(
+    (name: string | null) => {
+      const camera = viewport.camera
+      const next = name === null && modeOf(camera) === 'plan' ? modelCamera(camera) : cutFollowing(camera, storey, name)
+      setView({ storey: name ?? undefined, element: undefined, ...(next === camera ? {} : { camera: next }) })
+    },
+    [viewport.camera, cutFollowing, storey, setView]
+  )
+
+  const showPlan = useCallback(() => {
+    const name = floorOf(storey) === null ? groundLevel(levels) : storey
+    const floor = floorOf(name)
+    const above = heightAboveFloor(viewport.camera.section, floorOf(storey)) ?? undefined
+    const atMetres = floor === null ? viewport.defaultCut(null) : cutOverFloor(floor, above)
+    asOneStep(() => {
+      if (name !== storey) setView({ storey: name ?? undefined })
+      viewport.applyCamera(planCamera(atMetres))
+    })
+  }, [storey, levels, floorOf, viewport, asOneStep, setView])
+  const showModel = useCallback(() => viewport.applyCamera(modelCamera(viewport.camera)), [viewport])
+
+  const openedOnPlanRef = useRef<string | null>(null)
+  const boundsKnown = viewport.bounds !== null
+  useEffect(() => {
+    if (!own || openedOnPlanRef.current === own || !ready || !boundsKnown) return
+    openedOnPlanRef.current = own
+    const current = viewRef.current
+    if (current.camera || current.storey || current.element || current.mark || current.highlights || current.tab) return
+    const name = groundLevel(levels)
+    const floor = floorOf(name)
+    if (name === null || floor === null) return
+    showView(withModelView(current, { storey: name, camera: planCamera(cutOverFloor(floor)) }))
+  }, [own, ready, boundsKnown, levels, floorOf, showView])
 
   const { copied, copyFailed, copyLink } = useCopyLink()
   const copyViewLink = useMemo(() => {
@@ -412,6 +478,30 @@ export function useModelViewController(options: ModelViewOptions) {
     return true
   }
 
+  const className = useCallback(
+    (ifcType: string): string => {
+      const named = namedClass(ifcType)
+      return named ? t(`classes.${named}`) : t('classes.other', { type: classTitle(ifcType) })
+    },
+    [t]
+  )
+  const classmatesOf = useCallback(
+    (element: BimViewerElement) => {
+      const count = classmates(elementList, element.ifcType, storey).length
+      return count > 1
+        ? { label: className(element.ifcType), count, expressIds: classmates(elementList, element.ifcType, null) }
+        : null
+    },
+    [elementList, storey, className]
+  )
+  const isolation = useMemo(() => {
+    const shown = isolationOf(elementList, viewport.visibility.isolated, storey)
+    if (!shown) return null
+    if (shown.kind === 'class') return t('stage.isolatedClass', { class: className(shown.ifcType), count: shown.count })
+    if (shown.kind === 'one') return t('stage.isolatedOne', { name: elementName(shown.element) })
+    return t('stage.isolatedSome', { count: shown.count })
+  }, [elementList, viewport.visibility.isolated, storey, className, t])
+
   const [menuTarget, setMenuTarget] = useState<ViewerContextTarget | null>(null)
   const menuEntries = useMemo(() => {
     const element = menuTarget?.element ?? null
@@ -423,6 +513,7 @@ export function useModelViewController(options: ModelViewOptions) {
         edited: visibility.edited,
         isolatedAlone: isolated && isolated.size === 1 ? ([...isolated][0] ?? null) : null,
         section: section !== null,
+        classmates: element ? classmatesOf(element) : null,
       },
       menuTarget,
       {
@@ -433,6 +524,10 @@ export function useModelViewController(options: ModelViewOptions) {
             : null,
         focus,
         isolate: (expressId) => visibility.isolate([expressId]),
+        isolateMany: (expressIds) => {
+          visibility.isolate(expressIds)
+          focusViewport()
+        },
         hide: (expressId) => {
           asOneStep(() => {
             visibility.hide(expressId)
@@ -449,7 +544,7 @@ export function useModelViewController(options: ModelViewOptions) {
       },
       t
     )
-  }, [menuTarget, state, visibility, measure, section, openProperties, ask, focus, asOneStep, setView, focusViewport, setSection, fit, t])
+  }, [menuTarget, state, visibility, measure, section, classmatesOf, openProperties, ask, focus, asOneStep, setView, focusViewport, setSection, fit, t])
   const onMenuOpenChange = useCallback(
     (open: boolean) => {
       const element = menuTarget?.element
@@ -485,6 +580,12 @@ export function useModelViewController(options: ModelViewOptions) {
     measureLabels,
     measures,
     menuEntries,
+    isolation,
+    mode,
+    showModel,
+    showPlan,
+    showStorey,
+    cutAboveFloor,
     onMenuOpenChange,
     setMenuTarget,
     model,

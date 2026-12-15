@@ -74,7 +74,7 @@ def _directory_message(path: str) -> str:
 def _model_message(file: EstateFile) -> str:
     return (
         f"{file.path} is a building model (IFC), not a text: its numbers are measured, not read. "
-        f'`ops__bim_model_query` and `ifc_measure` answer from it (document="{file.row.file_name}").'
+        f'`bim_model_query` and `ifc_measure` answer from it (document="{file.row.file_name}").'
     )
 
 
@@ -213,7 +213,9 @@ def licensed_passage_sources(
     return terms, [text for text in texts if text]
 
 
-def _page_hit(file: EstateFile, page: stored_pages.Page, *, budget: int, paged: bool = True) -> Any:
+def _page_hit(
+    file: EstateFile, page: stored_pages.Page, *, budget: int, paged: bool = True, version: Any = None
+) -> Any:
     from agent.common.grounding_block import GroundingHit
     from agent.common.source_kinds import parse_shelf
     from knowledge_layer.search import _citation_key_for
@@ -242,6 +244,7 @@ def _page_hit(file: EstateFile, page: stored_pages.Page, *, budget: int, paged: 
         body_truncated=truncated,
         path=file.path,
         licence=file_licence(file.row),
+        version=version,
     )
 
 

@@ -653,7 +653,7 @@ otherwise to state as „not verified because“ in the closing checklist.
   (`agent/drawings/sheet_proposal.py`): the longest agreeing dimension figure
   inside the region, its two ends and its PRINTED value. A measurement on an
   `estimated` region ends with the one call that proposes it
-  (`workspace__call`, `drawing-calibration-set`, the input given whole), and
+  (`call_operation`, `drawing-calibration-set`, the input given whole), and
   the model makes the call: the tool files nothing itself, so the card exists
   when the model follows the line, not by construction. The same sheet and
   region give the same call, so a repeat opens no second card. A proposal is

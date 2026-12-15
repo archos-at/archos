@@ -14,7 +14,7 @@ def _skill(name: str):
 
 
 def _config(**fields) -> ResearchAgentConfig:
-    return ResearchAgentConfig(llm="research_llm", tools=["web_search_tool"], **fields)
+    return ResearchAgentConfig(llm="research_llm", tools=["web_search"], **fields)
 
 
 async def test_skills_disabled_skips_resolution():

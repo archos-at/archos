@@ -36,7 +36,7 @@ def describe(law: LawSource) -> str:
     examples = ", ".join(f'"{choice}"' for choice in choices)
     conjunction = law.lookup.locus.conjunctions[0] if law.lookup.locus.conjunctions else ","
     work = wording.example_work
-    return f"""Answers a legal question from {name} ({law.source.title}) with the actual provisions, \
+    return f"""Answers a legal question from {name} with the actual provisions, \
 quotable and citable: the statutes of the state and of each {word}, building codes among them, and court \
 decisions. The office's uploads and the technical guidelines in the knowledge base are in knowledge_search, \
 not here.

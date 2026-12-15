@@ -281,7 +281,7 @@ async def _run_look(
         else:
             rendered = await _rendered(resolved, page, region, limits)
             if isinstance(rendered, View):
-                place = place_facts(resolved, page, rendered.region)
+                place = place_facts(resolved, page, rendered.region, rendered.version)
                 licence = await licence_of(resolved)
                 refuse_unattested_look(licence)
                 sees = await turn_sees()
@@ -424,7 +424,7 @@ async def _place_blocks(resolved: Resolved, frame: Any, limits: Any) -> list[dic
     view = replace(
         rendered, jpeg=jpeg, text=place_text(frame, resolved.file_name, shown, (rendered.width, rendered.height))
     )
-    place = place_facts(resolved, frame.page, frame.box)
+    place = place_facts(resolved, frame.page, frame.box, rendered.version)
     blocks, reading, read = await _blocks_for(view, "", sees, frame.box, place, licence)
     note_look(resolved, frame.page, frame.box, "", reading=reading, read=read, revision_id=rendered.version_id)
     if sees is False or isinstance(whole, str) or (licence is not None and licence.licensed):

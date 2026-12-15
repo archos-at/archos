@@ -17,7 +17,7 @@ from agent.core.models.conversation import ConversationState
 from .deep_chat import ScriptedChatModel
 from .deep_chat import deep_chat
 
-TOOL_NAMES = ("knowledge_search", "workspace__search", "read_file")
+TOOL_NAMES = ("knowledge_search", "search_operations", "read_file")
 
 
 @tool(description="Search the knowledge base.")

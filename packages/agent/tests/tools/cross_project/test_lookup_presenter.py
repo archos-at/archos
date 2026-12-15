@@ -37,7 +37,7 @@ SCHEMA_PATH = (
     Path(__file__).resolve().parents[5] / "apps" / "workspace" / "tests" / "fixtures" / "cross-project.schema.json"
 )
 
-TOOL = "ops__cross_project_search"
+TOOL = "cross_project_search"
 OTHER = "22222222-0000-4000-8000-000000000002"
 OTHER_COLLECTION = "proj_22222222"
 FEES = f"{OTHER_COLLECTION}_rabcdef012345"
@@ -420,7 +420,7 @@ class TestFindAndBrief:
         door.answers(body)
 
         result = await _lookup("brief", projectId=OTHER)
-        sources = extract_sources_from_tool_result("ops__cross_project_brief", result)
+        sources = extract_sources_from_tool_result("cross_project_brief", result)
         registry = SourceRegistry()
         for source in sources:
             registry.add(source)

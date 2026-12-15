@@ -16,6 +16,7 @@ export interface ModelMenuState {
   edited: boolean
   isolatedAlone: number | null
   section: boolean
+  classmates: { label: string; count: number; expressIds: readonly number[] } | null
 }
 
 export interface ModelMenuActions {
@@ -23,6 +24,7 @@ export interface ModelMenuActions {
   ask: (() => void) | null
   focus: () => void
   isolate: (expressId: number) => void
+  isolateMany: (expressIds: readonly number[]) => void
   hide: (expressId: number) => void
   cutAt: (atMetres: number) => void
   stopMeasuring: () => void
@@ -68,6 +70,17 @@ export function modelMenuEntries(
           icon: Scan,
           onSelect: () => actions.isolate(element.expressId),
         },
+        ...(state.classmates
+          ? [
+              {
+                type: 'item',
+                id: 'isolate-class',
+                label: t('menu.isolateClass', { class: state.classmates.label, count: state.classmates.count }),
+                icon: Scan,
+                onSelect: () => state.classmates && actions.isolateMany(state.classmates.expressIds),
+              } as const,
+            ]
+          : []),
         { type: 'item', id: 'hide', label: t('stage.selection.hide'), icon: EyeOff, onSelect: () => actions.hide(element.expressId) },
       ]
     : []

@@ -15,10 +15,12 @@ import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { FloatingToolbar } from '@/components/ui/floating-toolbar'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 
 import { measurementText } from '../lib/measure-overlay'
 import { elementName } from '../lib/model-menu'
+import { formatLevelElevation } from '../lib/stage-model'
 import type { BimModelTab } from '../lib/model-link'
 
 import { ModelAdvancedSheet } from './model-advanced-sheet'
@@ -44,15 +46,23 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
       <ModelCanvasLayer model={model} />
       <ModelPointLayer model={model} narrow={narrow} />
       <ModelBar model={model} />
+      {!model.toolTab && <ModelModeSwitch model={model} />}
       {!narrow && !model.toolTab && (
-        <div className="pointer-events-none absolute top-3 bottom-16 left-3 z-20 flex items-center">
+        <div className="pointer-events-none absolute top-14 bottom-16 left-3 z-20 flex items-center">
           <ModelStoreys
             levels={model.levels}
             storey={model.storey}
-            onSelect={(storey) => model.setView({ storey: storey ?? undefined, element: undefined })}
+            onSelect={model.showStorey}
             label={model.t('overview.storeys')}
             allLabel={model.t('tree.allStoreys')}
             disabled={model.viewport.status.phase !== 'ready'}
+            locale={model.locale}
+            plan={model.mode === 'plan'}
+            cut={
+              model.cutAboveFloor === null
+                ? null
+                : model.t('viewer.section.aboveFloor', { value: formatLevelElevation(model.cutAboveFloor, model.locale) })
+            }
           />
         </div>
       )}
@@ -64,6 +74,34 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
         stageRef={model.stageRef}
         text={!model.touch && model.state.wait ? model.t(`viewer.measure.chip.${model.state.wait}`) : null}
       />
+    </div>
+  )
+}
+
+function ModelModeSwitch({ model }: { model: ModelViewController }): JSX.Element {
+  const { mode, t, viewport } = model
+  return (
+    <div className="absolute top-3 left-3 z-20">
+      <ToggleGroup
+        type="single"
+        segmented
+        aria-label={t('view.mode')}
+        data-testid="model-mode"
+        className="ring-border shadow-sm ring-1"
+        value={mode}
+        disabled={viewport.status.phase !== 'ready'}
+        onValueChange={(next) => {
+          if (next === 'plan' && mode !== 'plan') model.showPlan()
+          if (next === 'model' && mode !== 'model') model.showModel()
+        }}
+      >
+        <ToggleGroupItem value="plan" size="sm" className="px-3 text-xs" data-attr="model-mode-plan">
+          {t('view.plan')}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="model" size="sm" className="px-3 text-xs" data-attr="model-mode-model">
+          {t('view.model')}
+        </ToggleGroupItem>
+      </ToggleGroup>
     </div>
   )
 }
@@ -216,6 +254,20 @@ function ModelBar({ model }: { model: ModelViewController }): JSX.Element {
         data-testid="model-bar"
         className="flex max-w-full flex-wrap-reverse items-center justify-center gap-2"
       >
+        {model.isolation && (
+          <FloatingToolbar data-testid="model-isolation" className="pointer-events-auto pl-3">
+            <span className="text-sm">{model.isolation}</span>
+            <ViewerIconButton
+              label={t('stage.isolatedClear')}
+              icon={X}
+              data-attr="model-isolation-clear"
+              onClick={() => {
+                viewport.visibility.clearIsolation()
+                model.focusViewport()
+              }}
+            />
+          </FloatingToolbar>
+        )}
         <FloatingToolbar
           aria-label={t('view.place')}
           data-testid="model-place"

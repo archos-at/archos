@@ -50,12 +50,12 @@ def _workspace_read(call_id: str = "w1") -> list:
             tool_calls=[
                 {
                     "id": call_id,
-                    "name": "workspace__call",
+                    "name": "call_operation",
                     "args": {"name": "project-approvals-list", "input": {"params": {"projectId": "p1"}}},
                 }
             ],
         ),
-        ToolMessage(content=APPROVALS, tool_call_id=call_id, name="workspace__call"),
+        ToolMessage(content=APPROVALS, tool_call_id=call_id, name="call_operation"),
     ]
 
 

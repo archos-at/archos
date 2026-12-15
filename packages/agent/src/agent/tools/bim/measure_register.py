@@ -441,7 +441,7 @@ declare(
         writes_project_state=False,
         needs=frozenset(),
         scripts=Scripts.IN_THE_RUN,
-        restricted=Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "same model data as ops__bim_model_query"),
+        restricted=Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "same model data as bim_model_query"),
     )
 )
 

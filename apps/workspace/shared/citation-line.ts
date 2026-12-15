@@ -24,6 +24,12 @@ const routeSchema = z.object({
 
 const revisionSchema = z.object({ index: z.string().min(1).max(16).optional(), date: day.optional() })
 
+const versionSchema = z.object({
+  id: z.uuid(),
+  number: z.number().int().positive(),
+  content_hash: z.string().min(1).max(200).optional(),
+})
+
 export const CITATION_LINE_FIELDS = {
   role: token,
   role_qualifier: token,
@@ -44,6 +50,7 @@ export const CITATION_LINE_FIELDS = {
   site_name: name,
   retrieved_at: day,
   revision: revisionSchema,
+  version: versionSchema,
 } as const
 
 export type CitationLineKey = keyof typeof CITATION_LINE_FIELDS

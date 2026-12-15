@@ -339,7 +339,7 @@ class TestWhatCountsAsALook:
     def test_every_name_of_the_capability_is_a_look(self, name):
         assert visual_eval.is_look(name)
 
-    @pytest.mark.parametrize("name", ["knowledge_search", "list_files", "read_passage", "canvas__room", "looking"])
+    @pytest.mark.parametrize("name", ["knowledge_search", "list_files", "read_passage", "presence", "looking"])
     def test_other_tools_are_not(self, name):
         assert not visual_eval.is_look(name)
 

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from agent.common.tool_declaration import INDEX_PATH
+from agent.common.tool_declaration import RETIRED_TOOL_NAMES
 from agent.common.tool_declaration import Member
 from agent.common.tool_declaration import Needs
 from agent.common.tool_declaration import NotASource
@@ -16,8 +17,11 @@ from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declared_member
+from agent.common.tool_declaration import declared_tool
 from agent.common.tool_declaration import declared_tools
 from agent.common.tool_declaration import from_record
+from agent.common.tool_declaration import model_tool_name
 from agent.common.tool_declaration import to_record
 from scripts.generate_tool_declarations import TS_PATH
 
@@ -143,3 +147,9 @@ def test_a_script_may_call_every_bound_tool_but_these() -> None:
 
     assert not_script_callable() == {"execute", "ask_user"}
     assert after_the_run() == {"present_draft"}
+
+
+def test_every_retired_name_reaches_a_tool_that_is_still_declared() -> None:
+    for retired, current in RETIRED_TOOL_NAMES.items():
+        assert model_tool_name(retired) == current
+        assert declared_tool(current) is not None or declared_member(current) is not None, retired

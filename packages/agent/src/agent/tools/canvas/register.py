@@ -39,32 +39,25 @@ logger = logging.getLogger(__name__)
 
 GROUP = "canvas"
 
-_DOCUMENT = (
-    "`document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, "
-    "otherwise this chat's document."
-)
-_FRAME = "Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels."
+_DOCUMENT = "`document`: file name or id; empty means the document open on the canvas, then this chat's."
 
 DESCRIPTIONS = {
-    "room": (
-        "The document's live room. Without `page`: who has it open right now, each person's page and viewport, "
-        "which annotation they selected, which frame they are drawing, and how many annotations are open; use it "
-        "when „hier“, „das“ or „diese Stelle“ is not already settled by the focus region. With `page`, `x`, `y`: "
-        "moves your pointer there for everyone in the document, with an optional short `label` (at most 80 "
-        "characters). With `w`, `h` and a `label` as well, e.g. „Hier: Fluchtweg 1,10 m“: shows the others that "
-        "frame; look first with `look`. Pointer and frame disappear when your answer is finished; a spot you show "
-        "the person who asked, „zeig mir die Stelle“ too, goes in the answer as `:place`, which stays on the plan. "
-        f"{_FRAME} {_DOCUMENT}"
+    "presence": (
+        "Who has this document open now: page, viewport, selected annotation, frame being drawn. Use it when "
+        "„hier“ or „das“ is not settled by the focus region. With `page`, `x`, `y`: your pointer there for "
+        "everyone, optional `label` (at most 80 characters); add `w`, `h` and a `label` to show a frame, after "
+        "`look`. Both vanish when your answer ends; a place the asker keeps goes in the answer as `:place`. "
+        f"Coordinates are shares of the page as shown, 0 to 1, origin top left. {_DOCUMENT}"
     ),
-    "marks": (
-        "Reads a document's annotations with number, page, kind, status, text, basis, assignee, "
-        "due date and replies. Read before a protocol and before `ops__annotation_create`, so nothing is marked "
-        "twice, and before you act on one through `workspace__call` (`params.annotationId`: its id or number, "
-        "`params.id`: the `document`, or leave it out): `annotation-reply-create` answers in its thread "
-        "(`body.body` short, readable on its own, no source marks; asked whether marks of an earlier Fassung are "
-        "fixed, one reply per mark beginning „In <Fassung> behoben:“ or „Weiterhin offen:“, the status unchanged); "
-        "`annotation-update` makes only the change the person asked for, its `body.note` one sentence on what you "
-        f"did, posted as your reply; `annotation-delete`. {_DOCUMENT}"
+    "annotation_list": (
+        "A document's annotations: number, page, kind, status, text, basis, assignee, due date, replies. "
+        "Read it before a protocol and before `annotation_create`, so nothing is marked twice, and before "
+        "acting on one through `call_operation` (`params.annotationId`: id or number; `params.id`: the "
+        "document, or leave it out): `annotation-reply-create` answers in its thread (`body.body` short, "
+        "readable alone, no source marks; asked whether an earlier Fassung's marks are fixed, one reply per "
+        "mark starting „In <Fassung> behoben:“ or „Weiterhin offen:“, status unchanged); `annotation-update` "
+        "makes only the change asked for, `body.note` one sentence posted as your reply; `annotation-delete`. "
+        f"{_DOCUMENT}"
     ),
 }
 
@@ -89,9 +82,11 @@ declare(
             "returns Anmerkungen and room presence the BFF admitted for the turn; no page content of a collection",
         ),
         members=(
-            Member(name="room", status=None, step="annotations", writes_project_state=True, scripts=Scripts.IN_THE_RUN),
             Member(
-                name="marks",
+                name="presence", status=None, step="annotations", writes_project_state=True, scripts=Scripts.IN_THE_RUN
+            ),
+            Member(
+                name="annotation_list",
                 status="status.action.annotationsRead",
                 step="annotations",
                 writes_project_state=False,
@@ -223,8 +218,8 @@ async def run_marks(document: str = "") -> str:
 async def document_canvas(config: DocumentCanvasConfig, _builder: Builder):
     group = FunctionGroup(config=config)
     for name, fn in (
-        ("room", run_room),
-        ("marks", run_marks),
+        ("presence", run_room),
+        ("annotation_list", run_marks),
     ):
         group.add_function(name, fn, description=DESCRIPTIONS[name])
     yield group

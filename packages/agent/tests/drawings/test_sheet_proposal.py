@@ -56,7 +56,7 @@ def test_the_same_sheet_proposes_the_same_call_every_time() -> None:
     _, again = floor()
 
     assert proposal_lines(proposal_for(again, _reading(again, drawn), 1), "doc-1") == first
-    assert "workspace__call operation 'drawing-calibration-set'" in first[0] and '"id":"doc-1"' in first[0]
+    assert "call_operation operation 'drawing-calibration-set'" in first[0] and '"id":"doc-1"' in first[0]
 
 
 def test_a_scale_note_alone_proposes_nothing_because_no_region_there_has_an_edge() -> None:

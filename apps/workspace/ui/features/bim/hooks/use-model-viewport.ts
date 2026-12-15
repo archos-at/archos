@@ -26,6 +26,7 @@ import {
   type BimViewerCameraState,
 } from '../lib/viewer-camera'
 import { addMeasurement, type Measurement } from '../lib/viewer-measure'
+import { modeOf } from '../lib/plan-mode'
 import type { IfcViewerCanvasProps, IfcViewerStatus } from '../components/ifc-viewer-canvas'
 import type { ModelHeights } from '../components/ifc-viewer-canvas-contract'
 
@@ -60,6 +61,7 @@ export interface ModelVisibility extends ViewerVisibility {
   hide: (expressId: number) => void
   isolate: (expressIds: readonly number[]) => void
   showEverything: () => void
+  clearIsolation: () => void
   restore: (edits: ViewerVisibility) => void
 }
 
@@ -83,6 +85,7 @@ export interface ModelViewport {
   setView: (view: BimCameraView) => void
   selectInPlace: (element: BimViewerElement | null) => void
   setSection: (section: BimSection | null) => void
+  applyCamera: (camera: BimViewerCameraState) => void
   previewCut: (atMetres: number) => void
   setOrthographic: (orthographic: boolean) => void
   fit: () => void
@@ -178,6 +181,13 @@ export function useModelViewport({
   )
 
   const setSection = useCallback((next: BimSection | null) => setCamera({ section: next }), [setCamera])
+  const applyCamera = useCallback(
+    (next: BimViewerCameraState) => {
+      setViewNonce((n) => n + 1)
+      setCamera(next)
+    },
+    [setCamera]
+  )
 
   const previewCut = useCallback(
     (atMetres: number) =>
@@ -269,6 +279,7 @@ export function useModelViewport({
         apply({ ...edits, isolated: pressedAgain ? null : next })
       },
       showEverything: () => apply(NOTHING_HIDDEN),
+      clearIsolation: () => apply({ ...edits, isolated: null }),
       restore: (restored) => setEdits(restored),
     }
   }, [edits])
@@ -340,6 +351,7 @@ export function useModelViewport({
       captureNonce,
       onCapture,
       orthographic: cameraState.orthographic,
+      planar: modeOf(cameraState) === 'plan',
       section,
       onBounds: setBounds,
       onSelect: handleCanvasSelect,
@@ -360,8 +372,8 @@ export function useModelViewport({
     edits.hidden,
     selectedExpressId,
     xrayKeepIds,
-    cameraState.view,
-    cameraState.orthographic,
+    cameraState,
+
     viewNonce,
     fitNonce,
     focusNonce,
@@ -391,6 +403,7 @@ export function useModelViewport({
     setView,
     selectInPlace: handleCanvasSelect,
     setSection,
+    applyCamera,
     previewCut,
     setOrthographic,
     fit,

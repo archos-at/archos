@@ -776,17 +776,17 @@ Two agent-side writers of durable findings, a project's and a person's: the
 in-turn memory operations and the post-answer reflection pass
 (`memory/reflection.py`, its system prompt in `memory/reflection_prompt.py`), plus
 the one decision both make about restricted folders (`memory/restriction.py`).
-The model writes every note with one pinned tool, `ops__memory_note_create`
-(the operation `memory-note-create`, `POST /api/memory/notes`), whose `scope`
+The model writes every note with one operation through `call_operation`,
+`memory-note-create` (`POST /api/memory/notes`), whose `scope`
 (`personal`, `project`, `organization`) decides who reads it; the route hands the
 note to the project, organization or personal path those three operations
 always ran (`bff/memory-notes/service.ts`), each with its own permission check.
 `memory/scoped_notes.py` dispatches the call to the presenter of its scope in
 `memory/presenting.py`, which refuses, restricts and words the answer, and
 remembers the scope asked for, so an organization note kept in the project says
-so. `personal-memory-forget` runs through `workspace__call`. The three single-scope
+so. `personal-memory-forget` runs through `call_operation`. The three single-scope
 operations stay in the catalog for outside agents; for the agent they are
-`native:ops__memory_note_create`. Reflection writes through `memory-note-create`
+`native:memory-note-create`. Reflection writes through `memory-note-create`
 too (`memory/notes.py`). `knowledge/project_memory.py` keeps the
 turn's memory log; `stages/memory_reflection.py` declares when the stage runs. The
 short form is [`memory/AGENTS.md`](../../packages/agent/src/agent/memory/AGENTS.md).

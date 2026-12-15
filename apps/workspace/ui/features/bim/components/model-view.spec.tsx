@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect, type JSX } from 'react'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import type { AnnotationView } from '@/lib/annotations/types'
@@ -33,6 +33,7 @@ vi.mock('./ifc-viewer-canvas', () => ({
     onBounds?: (bounds: { minMetres: number; maxMetres: number } | null) => void
     onSelect?: (element: BimViewerElement | null) => void
     onHover?: (hover: ViewerHover | null) => void
+    onContextTarget?: (target: { x: number; y: number; element: BimViewerElement | null; atMetres: number | null }) => void
   }) => {
     const { onStatus, onBounds } = props
     useEffect(() => {
@@ -48,6 +49,11 @@ vi.mock('./ifc-viewer-canvas', () => ({
         <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
         <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
         <button type="button" data-testid="click-wall" onClick={() => props.onSelect?.(WALL)} />
+        <button
+          type="button"
+          data-testid="right-click-wall"
+          onClick={() => props.onContextTarget?.({ x: 40, y: 30, element: WALL, atMetres: 1.2 })}
+        />
       </>
     )
   },
@@ -262,19 +268,96 @@ describe('ModelView — the bar', () => {
     expect(measure).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('cuts the building with Section and lifts the cut again', async () => {
+  it('cuts the building with Section in 3D and lifts the cut again', async () => {
     const user = userEvent.setup()
     render(<Harness />)
     await screen.findByTestId('ifc-canvas')
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await user.click(screen.getByRole('radio', { name: '3D' }))
     const section = screen.getByTestId('model-tool-section')
-
-    await user.click(section)
     expect(section).toHaveAttribute('aria-pressed', 'true')
-    expect(await screen.findByRole('slider')).toBeInTheDocument()
 
     await user.click(section)
     expect(section).toHaveAttribute('aria-pressed', 'false')
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+
+    await user.click(section)
+    expect(section).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('slider')).toBeInTheDocument()
+  })
+})
+
+describe('ModelView — Eigenschaften', () => {
+  it('stays open while the reader picks one element after another, and closes with the selection', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(await screen.findByRole('button', { name: 'Properties' }))
+    expect(controller.propertiesOpen).toBe(true)
+
+    act(() => controller.handleSelect({ ...WALL, globalId: 'g-w2', expressId: 22 }))
+    expect(controller.propertiesOpen).toBe(true)
+    expect(controller.selectedGlobalId).toBe('g-w2')
+
+    act(() => controller.handleSelect(null))
+    expect(controller.propertiesOpen).toBe(false)
+  })
+})
+
+describe('ModelView — the plan', () => {
+  it('opens on the ground storey, cut a metre above its floor, and keeps Section on', async () => {
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    expect(controller.storey).toBe('Erdgeschoss')
+    expect(controller.section?.atMetres).toBe(1)
+    expect(screen.getByRole('radio', { name: 'Floor plan' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('model-storey-cut')).toHaveTextContent('Cut +1')
+    expect(screen.getByTestId('model-tool-section')).toBeDisabled()
+  })
+
+  it('carries the cut to the storey the reader moves to, at the same height above its floor', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+
+    await user.click(screen.getByRole('button', { name: /Obergeschoss/ }))
+    expect(controller.storey).toBe('Obergeschoss')
+    expect(controller.section?.atMetres).toBe(4.2)
+    expect(controller.mode).toBe('plan')
+  })
+
+  it('offers no plan of a storey without a height, and draws its plan from the ground floor', async () => {
+    const user = userEvent.setup()
+    const shed = model()
+    shed.summary?.storeys.push({ globalId: null, expressId: 3, name: 'Technik', elevation: null, elementCount: 4 })
+    state.models = [shed]
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    expect(screen.getByRole('button', { name: /Technik/ })).toBeDisabled()
+
+    await user.click(screen.getByRole('radio', { name: '3D' }))
+    await user.click(screen.getByRole('button', { name: /Technik/ }))
+    await user.click(screen.getByRole('radio', { name: 'Floor plan' }))
+    expect(controller.storey).toBe('Erdgeschoss')
+    expect(controller.section?.atMetres).toBe(1)
+  })
+
+  it('keeps the cut in 3D, and goes back to the plan at that height', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    act(() => controller.viewport.setSection({ atMetres: 1.4, flipped: false }))
+
+    await user.click(screen.getByRole('radio', { name: '3D' }))
+    expect(controller.mode).toBe('model')
+    expect(controller.section?.atMetres).toBe(1.4)
+    expect(screen.getByRole('button', { name: /All storeys/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Floor plan' }))
+    expect(controller.mode).toBe('plan')
+    expect(controller.section?.atMetres).toBe(1.4)
   })
 })
 
@@ -320,6 +403,30 @@ describe('ModelView — an element', () => {
     await user.click(within(offer).getByRole('button', { name: 'Ask' }))
 
     expect(ask).toHaveBeenCalledWith({ globalId: 'g-w1', name: 'AW 38', ifcClass: 'IfcWall', storey: 'Erdgeschoss' })
+  })
+
+  it('isolates every wall from the right-click menu, keeps them across storeys, and clears only the isolation', async () => {
+    const user = userEvent.setup()
+    state.elements = [
+      WALL,
+      { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' },
+      { ...WALL, globalId: 'g-w3', expressId: 23, name: 'AW OG', storeyName: 'Obergeschoss' },
+      { ...WALL, globalId: 'g-d1', expressId: 31, ifcType: 'IfcDoor', name: 'T1' },
+    ]
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    act(() => controller.viewport.visibility.hide(31))
+    await user.click(await screen.findByTestId('right-click-wall'))
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId('ifc-canvas') })
+    await user.click(await screen.findByRole('menuitem', { name: 'Isolate all walls (2)' }))
+
+    expect(screen.getByTestId('model-isolation')).toHaveTextContent('Only walls (2)')
+    await user.click(screen.getByRole('button', { name: /Obergeschoss/ }))
+    expect(screen.getByTestId('model-isolation')).toHaveTextContent('Only walls (1)')
+    expect(controller.viewport.visibility.isolated?.size).toBe(3)
+    await user.click(within(screen.getByTestId('model-isolation')).getByRole('button', { name: 'Show the rest again' }))
+    expect(screen.queryByTestId('model-isolation')).not.toBeInTheDocument()
+    expect(controller.viewport.visibility.hidden.has(31)).toBe(true)
   })
 
   it('offers no Ask where no question may be asked', async () => {

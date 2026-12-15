@@ -32,10 +32,10 @@ describe('the task-delegate operation', () => {
     expect(body.safeParse({ kind: 'document', goal: 'x', projectId: 'p' }).success).toBe(false)
   })
 
-  it('is pinned to the in-product agent as a direct write, with its reason', () => {
-    expect(isPinnedForAgent('task-delegate')).toBe(true)
+  it('reaches the in-product agent through the door as a direct write, with its reason', () => {
+    expect(isPinnedForAgent('task-delegate')).toBe(false)
     expect(agentWritesOf('task-delegate')).toBe('direct')
-    expect(exposure('task-delegate')).toMatchObject({ external: true, agent: 'tool', agentWrites: 'direct' })
+    expect(exposure('task-delegate')).toMatchObject({ external: true, agent: true, agentWrites: 'direct' })
     expect(exposure('task-delegate').reason?.length ?? 0).toBeGreaterThan(30)
   })
 

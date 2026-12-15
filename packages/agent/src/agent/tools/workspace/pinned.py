@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Awaitable
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -16,8 +15,6 @@ from pydantic import Field
 from pydantic import WithJsonSchema
 from pydantic import create_model
 
-from agent import project_context
-from agent.common.tool_call_scope import next_call_key
 from agent.common.tool_declaration import Member
 from agent.common.tool_declaration import Needs
 from agent.common.tool_declaration import NotASource
@@ -28,7 +25,6 @@ from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
 from agent.memory.presenting import bind_memory_judge
 from agent.memory.presenting import build_memory_judge
-from agent.turn.response import turn_answer_message_id
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionGroup
 from nat.plugin_api import FunctionGroupBaseConfig
@@ -36,17 +32,15 @@ from nat.plugin_api import LLMRef
 from nat.plugin_api import register_function_group
 
 from .presenters import presenter_for
+from .register import IDEMPOTENCY_KEY
+from .register import idempotency_key
 from .register import run_call
 
 PINNED_TOOLS_PATH = Path(__file__).with_name("pinned_tools.json")
 
 GROUP_NAME = json.loads(PINNED_TOOLS_PATH.read_text(encoding="utf-8"))["group"]
 
-IDEMPOTENCY_KEY = "idempotencyKey"
-
 DIRECT = "direct"
-
-_IDEMPOTENCY_KEY_PATTERN = re.compile(r"^[\x21-\x7e]{1,255}$")
 
 
 @dataclass(frozen=True)
@@ -122,7 +116,7 @@ declare(
         chat=True,
         evidence=NotASource(
             "workspace operations pinned as named tools: each runs one operation through the agent's own MCP door "
-            "as the asker; its results are records of the office's own state, like workspace__call's"
+            "as the asker; its results are records of the office's own state, like call_operation's"
         ),
         corpus=None,
         status=None,
@@ -149,16 +143,6 @@ class PinnedOperationsConfig(FunctionGroupBaseConfig, name="workspace_operations
             "folder in scope (fail closed)."
         ),
     )
-
-
-def idempotency_key() -> str | None:
-    conversation_id = project_context.get_conversation_id_from_context()
-    answer_id = turn_answer_message_id(conversation_id) if conversation_id else None
-    call_key = next_call_key()
-    if not answer_id or not call_key:
-        return None
-    key = f"{answer_id}:{call_key}"
-    return key if _IDEMPOTENCY_KEY_PATTERN.match(key) else None
 
 
 def operation_input(operation: PinnedOperation, value: BaseModel) -> dict[str, Any]:

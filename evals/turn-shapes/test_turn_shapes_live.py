@@ -108,7 +108,7 @@ async def _web(**_args) -> str:
     return _WEB_HIT
 
 
-_TOOLS = [stand_in("knowledge_search", _knowledge), stand_in("law_lookup", _law), stand_in("web_search_tool", _web)]
+_TOOLS = [stand_in("knowledge_search", _knowledge), stand_in("law_lookup", _law), stand_in("web_search", _web)]
 _DATA_SOURCE_TOOL_NAMES = frozenset(tool.name for tool in _TOOLS)
 
 _TRANSPORT_ERRORS = (openai.APIConnectionError, openai.RateLimitError, openai.InternalServerError)
@@ -209,7 +209,7 @@ def test_every_evidence_stand_in_counts_as_a_source_lookup_as_in_production():
     assert {name: get_source_id_for_tool(name) for name in _DATA_SOURCE_TOOL_NAMES} == {
         "knowledge_search": "knowledge_layer",
         "law_lookup": "ris",
-        "web_search_tool": "web_search",
+        "web_search": "web_search",
     }
 
 
@@ -263,7 +263,7 @@ def _filing_stubs(backend):
         shown = await backend.apresent(path, title or "")
         return f"Shown to the person: `{path}`." if shown is not None else f"Error: There is no file at `{path}`."
 
-    return [stand_in("ops__conversation_draft_file", conversation_draft_file), stand_in("present_draft", present_draft)]
+    return [stand_in("conversation_draft_file", conversation_draft_file), stand_in("present_draft", present_draft)]
 
 
 @pytest.fixture

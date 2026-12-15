@@ -317,7 +317,7 @@ a client that lists 300 tools pays for them in every conversation.
 
 | Mode | The client sees | Use it when |
 |---|---|---|
-| `search` (default) | `search-operations`, `describe-operation`, `call-operation`, `report-missing-operation`; to an outside agent also `proposal-get`, the tool the agent's proposal card is drawn from, and the card's two app-only buttons a host keeps from its model ([MCP Apps](#mcp-apps-cards-in-the-persons-own-assistant)) | Almost always. The agent searches, reads one schema, calls. A search that clearly matches one operation (its exact name, the only hit, or twice the next hit's score) carries that operation's description and input schema as `match`, so describing it costs no round (`clearMatch`, `discovery-search.ts`). The agent in-product binds only `search-operations` and `call-operation` as `workspace__search` and `workspace__call`, and reaches the other two by name through `workspace__call` |
+| `search` (default) | `search-operations`, `describe-operation`, `call-operation`, `report-missing-operation`; to an outside agent also `proposal-get`, the tool the agent's proposal card is drawn from, and the card's two app-only buttons a host keeps from its model ([MCP Apps](#mcp-apps-cards-in-the-persons-own-assistant)) | Almost always. The agent searches, reads one schema, calls. A search that clearly matches one operation (its exact name, the only hit, or twice the next hit's score) carries that operation's description and input schema as `match`, so describing it costs no round (`clearMatch`, `discovery-search.ts`). The agent in-product binds only `search-operations` and `call-operation` as `search_operations` and `call_operation`, and reaches the other two by name through `call_operation` |
 | `tools` | One MCP tool per operation, each with its annotations | A client or model that copes with a long list |
 
 `report-missing-operation` is how an agent says "I wanted to do X and found
@@ -349,7 +349,7 @@ the domain list is the office door's (never `platform`), and the agent's
 `call-operation` says a write comes back as a proposal. The agent's client reads its variant from
 `packages/agent/src/agent/tools/workspace/meta_tools.json`, which `meta-tools.spec.ts`
 writes (`task generate`) and holds current; Python keeps no copy and renames
-only the tool names to its own (`workspace__call`).
+only the tool names to its own (`call_operation`).
 
 `search-operations` matches plain words, never a pattern (a regular expression
 built from an agent's text would let one catastrophic pattern hold the event loop
@@ -602,7 +602,10 @@ audiences), `PLATFORM_PUBLIC` and `tenantContent` (in `exposure/platform.ts`), `
 the agent), `DECISION` (a proposal's own decision, never the agent) and `ASK` (the
 recursion lock). A `native:<tool>` is the name the model binds: a function of
 `shallow_research_agent.tools` in `configs/config_oib_openrouter.yml`, or a
-group's function as `<group>__<function>` (`canvas__marks`).
+group's function by its own name (`annotation_list`). It may also name an
+operation the agent reaches through `call_operation` (`native:memory-note-create`
+for the three single-scope memory writes): the door then tells the agent to call
+that operation instead.
 
 **What it decides, and what it does not.** Visibility only: what `tools/list`,
 `search-operations`, `describe-operation`, `call-operation`, the A2A door, the
@@ -623,7 +626,7 @@ ceiling.
    `packages/agent/src/agent/tools/workspace/pinned_tools.json` (the `'tool'` entries) and the
    workspace eval's catalog (what the agent sees).
 3. `.venv/bin/pytest packages/agent/tests/tools/test_exposure_config.py` checks that
-   every `native:<tool>` is a tool the agent has.
+   every `native:<tool>` is a tool the agent has or an operation on its door.
 4. A change to a `piloti` entry changes what the agent does: run the workspace set
    of the answer suite before and after
    ([testing-and-verification.md](../contributing/testing-and-verification.md#the-workspace-set));
@@ -635,7 +638,7 @@ ceiling.
 |---|---|
 | `external: true` | 384 |
 | `agent: true` | 335 |
-| `agent: 'tool'` | 7 (served as a named `ops__…` tool, `pinned_tools.json`) |
+| `agent: 'tool'` | 5 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `pinned_tools.json`) |
 | `agent: 'native:…'` | 12 |
 | `agent: false` | 197 |
 | `agentWrites: 'direct'` | 11 |
@@ -648,7 +651,7 @@ ceiling.
 | `knowledge_search` | `knowledge-search` |
 | `ifc_measure` | `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |
-| `ops__memory_note_create` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
+| `memory-note-create` through `call_operation` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
 | `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
 | `drawing_measure` | `drawing-measure`, `document-measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
@@ -1356,7 +1359,7 @@ card names each target for its reader, by name where they may read it, shows
 every input whole, and keeps „Apply“ waiting until each value shown in part has
 been unfolded ([`proposed-changes.md`](proposed-changes.md#operation)). The server answers a proposed write with the short text the model reads and
 `structuredContent` `{ decision: 'propose', proposalId, summary, operation }`;
-`workspace__call` shows the card from that shape
+`call_operation` shows the card from that shape
 ([`proposed-changes.md`](proposed-changes.md#operation)).
 
 What the agent knows before its first call, and how it reports
@@ -1394,7 +1397,7 @@ What the agent knows before its first call, and how it reports
   without naming it (`SENSITIVE_MATCH_NOTE`): „Mitglied hinzufügen" then lists
   the people list, which grants no access, with that note. The prompt still
   asks for English queries, which need no vocabulary entry.
-- **The text after a write.** `workspace__call` reads the server's „Proposed"
+- **The text after a write.** `call_operation` reads the server's „Proposed"
   line with the proposal's id and summary after it, so the work report and the
   next turn name the same proposal. A 429, from the door or from the route an
   operation runs, reads „rate limited; call again in the next round".

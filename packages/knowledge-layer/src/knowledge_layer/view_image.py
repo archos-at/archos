@@ -21,6 +21,7 @@ from agent.common.image_view_budget import note_region_viewed
 from agent.common.image_view_budget import remaining_views_text
 from agent.common.image_view_budget import try_consume_image_view
 from agent.common.source_kinds import office_shelf_organization_id
+from agent.common.source_records import SourceVersion
 from agent.common.stored_file import VERSION_REFUSALS
 from agent.common.stored_file import AmbiguousDocumentName
 from agent.common.stored_file import StoredFile
@@ -181,6 +182,7 @@ class View:
     version_id: str | None = None
     printed: CropText | None = None
     what: str = ""
+    version: SourceVersion | None = None
 
     def with_text(self, text: str) -> View:
         return replace(self, text=text)
@@ -338,7 +340,9 @@ async def _uploaded_image(
         "describes — inspect it for plans, drawings, scale and relationships."
     )
     result = await _raster_view(image_bytes, region, limits, describe, f"the image '{file_name}'", tool)
-    return replace(result, version_id=stored.version_id) if isinstance(result, View) else result
+    if not isinstance(result, View):
+        return result
+    return replace(result, version_id=stored.version_id, version=SourceVersion.of(stored.served))
 
 
 async def _page(
@@ -405,7 +409,7 @@ async def _stored_page(
     result = await _page(stored, page_number, region, limits, file_name, origin, tool, text_region)
     if isinstance(result, View):
         note_collections_read([collection])
-        return replace(result, version_id=stored.version_id)
+        return replace(result, version_id=stored.version_id, version=SourceVersion.of(stored.served))
     return result
 
 

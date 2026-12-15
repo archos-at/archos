@@ -6,7 +6,7 @@ const ledger = sanitizeRetrievalLedger([
   {
     index: 0,
     key: 'status.action.workspaceCall',
-    tools: ['workspace__call'],
+    tools: ['call_operation'],
     docs: [
       { name: 'project-member-list', shelf: 'workspace', repeat: false },
       { name: 'Baubeschreibung.docx', repeat: false },

@@ -132,7 +132,7 @@ class TestRefusalsAskNobody:
             )
 
         assert person.prompts == []
-        assert "`workspace__call` `annotation-reply-create`" in _reply(values)
+        assert "`call_operation` `annotation-reply-create`" in _reply(values)
 
 
 class TestANewMessageIsNotAnAnswer:

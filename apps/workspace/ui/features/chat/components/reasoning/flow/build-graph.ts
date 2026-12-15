@@ -177,13 +177,13 @@ export function buildGraph(
   }
   const truncationLine = (() => {
     if (!truncation) return undefined
-    if (!truncation.lastTool) {
+    const named = truncation.lastTool ? stepNameLabel(truncation.lastTool, t) : null
+    if (named === null) {
       return { before: t('thinking.node.findingsTruncated'), after: '', mono: false }
     }
-    const named = stepNameLabel(truncation.lastTool, t)
     const template = t('thinking.node.findingsTruncatedStep')
     const [before = '', after = ''] = template.split('{tool}')
-    return { before, step: named ?? truncation.lastTool, after, mono: named === null }
+    return { before, step: named, after, mono: false }
   })()
   const findingsData: FindingsData | null = hasFindings
     ? {

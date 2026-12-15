@@ -15,7 +15,7 @@ describe('roundKind', () => {
 
   test('a workspace or model round is no miss either', () => {
     expect(roundKind(false, 0, ['call'], t, true)).not.toBe('Kein Treffer')
-    expect(roundKind(false, 0, ['ops__bim_model_query'], t, true)).not.toBe('Kein Treffer')
+    expect(roundKind(false, 0, ['bim_model_query'], t, true)).not.toBe('Kein Treffer')
   })
 
   test('a search that came back empty still is', () => {

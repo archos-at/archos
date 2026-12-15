@@ -54,7 +54,7 @@ def _run_registry() -> SourceRegistry:
             tool_name="knowledge_retrieval",
         )
     )
-    registry.add(SourceEntry(url=REAL_URL, title="Zusammenfassung", source_type="generic", tool_name="web_search_tool"))
+    registry.add(SourceEntry(url=REAL_URL, title="Zusammenfassung", source_type="generic", tool_name="web_search"))
     return registry
 
 

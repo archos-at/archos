@@ -26,6 +26,7 @@ export interface IfcViewerCanvasProps {
   onStatus?: (status: IfcViewerStatus) => void
   view?: BimCameraView
   orthographic?: boolean
+  planar?: boolean
   section?: BimSection | null
   onBounds?: (bounds: ModelHeights | null) => void
   viewNonce?: number

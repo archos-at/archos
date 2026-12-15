@@ -39,6 +39,14 @@ An `.ifc` opens like every other file, in the same view as a plan: click it in
 beside the chat, the building takes the place where a PDF shows its pages,
 turnable, and the view works down to a 320 px wide pane.
 
+A model opens on the **Grundriss** of its ground storey — the one at ±0,00 —
+cut a metre above the floor, the way a plan is drawn. **Grundriss | 3D** at the
+top left switches between that plan and the turnable building. In the
+Grundriss a drag moves the sheet and never turns the building, and the wheel
+zooms; **3D** keeps the cut, so you look into the storey from above, and
+**Grundriss** comes back at the same height above the floor. A link that names
+a view, a storey or a component opens there instead.
+
 The tools stand in a rail at the building's right edge, as on a plan:
 
 - **Messen** measures between two points (below). It is not offered on a
@@ -47,7 +55,8 @@ The tools stand in a rail at the building's right edge, as on a plan:
   follows the pointer, with **Esc** beside it; once measurements exist, their
   count and **Messungen löschen** stand beside the word.
 - **Schnitt** cuts the building horizontally (below); its height slider and
-  **Blick nach unten / oben** stand beside the word.
+  **Blick nach unten / oben** stand beside the word. In the Grundriss the cut
+  is always on, so **Schnitt** only offers its slider there.
 - **Anmerkung** annotates the view you are looking at (below), when you may
   annotate.
 
@@ -56,8 +65,14 @@ In a narrow pane a sheet from the bottom takes the place of the rail until it
 closes.
 
 At the left edge, from a pane of 720 px up, the storeys stand from the top floor
-down, with **Alle Geschoße** under them: one click shows that storey alone, a
-second click or **Alle Geschoße** the whole building again.
+down, each with its height (**EG ±0,00**), and under them the cut's height
+above that storey's floor (**Schnitt +1,00**). One click shows that storey
+alone, and the cut moves with you: from **EG** at +1,00 to **1. OG** lands at
++1,00 over the 1. OG floor. In 3D, a second click or **Alle Geschoße** shows the
+whole building again; a Grundriss always shows one storey.
+
+While something is isolated, a pill above the bar says what, such as **Nur
+Wände (12)** or **Nur AW 38**, and its × shows the rest again; what you hid stays hidden.
 
 Under the building, in a pill of their own, sit **Letzte Änderung rückgängig machen**,
 **Alle Bauteile wieder einblenden** once something is hidden, **Einpassen**, and
@@ -68,7 +83,8 @@ Resting the pointer on a component outlines it and says what it is, with its
 storey when the pane is wide enough. A click names it in a small pill above the
 bar and offers
 **Fragen** ([below](#asking-questions-in-chat)), **Anmerkung** from a tablet up, and
-**Eigenschaften**, which opens its property sets, quantities, materials and
+**Eigenschaften**, which stays open while you click one component after
+another and opens its property sets, quantities, materials and
 the **Ausblenden / Isolieren** switches beside the building, or as a sheet
 from the bottom in a narrow pane. The selected component is drawn and
 outlined in a neutral ink, the page's own in light and dark, never in a person's
@@ -79,7 +95,8 @@ the open tool, the properties, the selection.
 A right-click on a component selects it and opens a short menu, also by a long
 press on a tablet or the context-menu key on the selected component:
 **Eigenschaften**, **Fragen**, **Heranzoomen**, **Isolieren** (or **Rest wieder
-zeigen**), **Ausblenden** and **Auf dieser Höhe schneiden**, which puts the
+zeigen**), **Alle Wände isolieren (12)** for every component of its class, which stay
+isolated as you move between storeys, **Ausblenden** and **Auf dieser Höhe schneiden**, which puts the
 Schnitt at the height you clicked. Below them, and alone on empty space, sit
 what concerns the whole view: **Alle Bauteile wieder einblenden** and **Schnitt
 entfernen** when you changed them, and **Ganzes Modell einpassen**. While measuring, the menu
