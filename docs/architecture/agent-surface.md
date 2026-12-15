@@ -11,6 +11,8 @@ WorkOS. The rule for contributors, in short, is
 
 Code: `apps/workspace/bff/agent-api/`. The route is `/api/mcp`.
 
+The product's own agent uses the same door: it reaches the workspace only through these operations. An internal route under `app/api/internal/` is runtime plumbing, registered with its kind in `app/api/internal/internal-routes.json`; `internal-routes.spec.ts` lets the capability routes only shrink, and `packages/agent/tests/architecture/test_one_door.py` fails on an internal path the agent calls that the registry does not list.
+
 ## How it works
 
 ```mermaid
