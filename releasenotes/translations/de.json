@@ -1492,6 +1492,10 @@
     "de": "Ein Schnitt, eine Treppe, ein Fluchtweg oder eine Strecke wird aus den Werten gezeichnet, die Piloti liest, sodass Zeichnung und Zahlen aus derselben Quelle stammen."
   },
   {
+    "en": "A selected component in an IFC model now keeps its own colour under a tint of ink and an outline, instead of turning solid black. A selected floor slab or room no longer reads as a hole in the model.",
+    "de": "Ein ausgewähltes Bauteil in einem IFC-Modell behält nun trotz dunkler Einfärbung und Kontur seine eigene Farbe, statt vollständig schwarz zu werden. Eine ausgewählte Geschossdecke oder ein Raum wirkt nicht mehr wie ein Loch im Modell."
+  },
+  {
     "en": "A sender's small signature logo is no longer offered for filing with every mail; it is listed as embedded instead. Photos placed in the text, from an iPhone for example, are still offered.",
     "de": "Das kleine Signaturlogo eines Absenders wird nicht mehr bei jeder E-Mail zur Ablage angeboten, sondern stattdessen als eingebettet aufgeführt. Fotos, die beispielsweise von einem iPhone aus in den Text eingefügt werden, werden weiterhin angeboten."
   },
