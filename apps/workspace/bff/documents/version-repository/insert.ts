@@ -3,7 +3,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentVersions, type DocumentVersion, type NewDocumentVersion } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
-import { clearedItemBytes } from '../document-reader'
+import { clearedItemBytes } from './item-bytes'
 import { mapVersionInsertError } from '../unique-conflicts'
 import type { Transaction } from './transaction'
 
@@ -78,7 +78,7 @@ export async function insertPublishedVersion(
         contentType: version.contentType,
         fileSize: version.fileSize,
         contentHash: version.contentHash,
-        ...clearedItemBytes(version),
+        ...clearedItemBytes(version, documents),
         updatedAt: new Date(),
       })
       .where(

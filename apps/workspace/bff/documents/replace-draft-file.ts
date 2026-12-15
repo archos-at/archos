@@ -19,7 +19,7 @@ export async function replaceDraftFile(
   await admitFileBeforeReading(session, { filename: upload.name, size: upload.size })
   await assertWithinStorageQuota(session.organizationId, upload.size)
   const bytes = Buffer.from(await upload.arrayBuffer())
-  return replaceVersionFile(session, documentId, versionId, ifMatch, { request, op: 'replace_file' }, (document, version) => {
+  return replaceVersionFile(session, documentId, versionId, ifMatch, { request, op: 'replace_file', supplier: 'person' }, (document, version) => {
     const kind = normalizeContentType(version.contentType ?? document.contentType ?? '')
     const sent = normalizeContentType(upload.type || kind)
     if (kind && sent !== kind) {

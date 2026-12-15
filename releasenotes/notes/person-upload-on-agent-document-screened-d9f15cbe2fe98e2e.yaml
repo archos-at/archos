@@ -4,6 +4,7 @@
 security:
   - >
     A file a person uploads as the next Fassung of a document {productName}
-    filed, or new text a person writes into its draft, now waits for the
-    upload check before colleagues can open it, as every upload does;
+    filed, or text a person writes into its draft, also from another AI
+    client, now waits for the upload check before colleagues can open it.
+    The writer still opens it; a changed draft is checked once published.
     {productName}'s own writes stay visible at once.

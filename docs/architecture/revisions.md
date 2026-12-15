@@ -1059,16 +1059,32 @@ an earlier upload's bytes is kept on its version: `document_versions.screened_ha
   item.
 - **Who supplied the bytes decides, not who wrote the row.** On a document the
   agent filed, the agent's bytes are cleared as written: the filing stamps
-  `documents.screened_hash`, and a version the agent writes, by filing or by
-  rewriting its own draft (`actingHuman: false`), is stamped
-  (`screenedHashAtWrite`). When a version becomes the item, by a publish or as
+  `documents.screened_hash`, and a version the in-product agent writes is
+  stamped (`screenedHashAtWrite`). Each write names its supplier
+  (`supplier` on `ReplaceVersionOptions` and `CreateVersionInput`); unnamed is
+  a person, so a path that forgets it holds rather than clears. The agent
+  supplies the bytes of a filing, of its own draft rewritten in its chat or a
+  task run (`draftWriteOf` for `writer.by === 'agent'`), and of the agent's
+  chat draft filed again (`reviseWithAgentWork`), whoever clicked. An outside
+  MCP client is a person: `actingHuman: false` says who may act, not whose
+  bytes they are. A filing that finds its reference already filed keeps the
+  row's bytes as the agent's only while they are cleared
+  (`recordGeneratedDraft`). When a version becomes the item, by a publish or as
   the draft that is the item's bytes, a version cleared this way or by its own
-  verdict carries its `screened_hash` onto the item (`clearedItemBytes`). A
-  person's bytes on that document, a revision upload, a replace under its name
-  or new text in its draft, are stamped by nothing: the item is held from
-  every member but the uploader and the reviewers until a verdict passes them,
-  as on a person's own document. The agent's item waits for no reading; a
-  person's on it waits for the reading's verdict like any upload.
+  verdict carries its `screened_hash` onto the item of an agent's document
+  (`clearedItemBytes`); a person's document keeps its item verdict. A person's
+  bytes on the agent's document, a revision upload, a replace under its name or
+  new text in its draft, are stamped by nothing: the item is held from every
+  member but its uploader and the quarantine's reviewers until a verdict passes
+  them, as on a person's own document. Text a person writes into the draft
+  that is the item's bytes makes them its uploader (`documents.created_by`,
+  as a replace upload does), so they still open what they just wrote.
+- **A held draft reaches its reading by its publish.** The file service never
+  reads a draft (`mayBeIndexed` in `apps/workspace/bff/files/declaration.ts`), and its contract
+  has no screening without indexing, so a person's text in the agent's
+  unpublished draft is held until it is published. It cannot be submitted for
+  review while held (409 `held`); its writer publishes it (`file`), the
+  publish declares it, and the verdict opens it to colleagues.
 - **So** a member opens, downloads and compares every screened earlier upload,
   and an upload replaced while it was still being read, after its reading
   failed or while quarantined stays closed to everyone but its uploader and the
@@ -1080,8 +1096,11 @@ an earlier upload's bytes is kept on its version: `document_versions.screened_ha
   re-upload had already reset carries no proof and stays closed to members, as
   it was before. `scripts/rls-test-db.sh` checks the rule row by row.
 - **Backfill (0341).** The agent's documents and versions written before carry
-  no stamp. Each was stamped with its current bytes except a person's upload
-  (`origin = 'upload'`), which keeps waiting for its verdict.
+  no stamp. Each was stamped with its current bytes except a person's upload:
+  a version or item whose bytes are an upload on the same document that no
+  verdict passed keeps waiting for its verdict, whether it came as the upload
+  (`origin = 'upload'`) or as a restored version or a person's fork that
+  copied it. `scripts/rls-test-db.sh` checks it row by row.
 
 ## Observability
 
@@ -1201,9 +1220,12 @@ still shows its code and date once the new file is current.
 
 - **A person's text in the agent's draft written before 0341 stays open.** The
   rows do not tell it from the agent's, so the backfill stamped it as the
-  agent's. A draft only the agent's document holds is never read by the file
-  service (`mayBeIndexed`), so a person's text in an unpublished agent draft
-  that is the item stays held from colleagues until it is published and read.
+  agent's.
+- **A person's text in the agent's unpublished draft waits for its publish.**
+  The file service reads no draft and screens nothing it does not index, so
+  until its writer publishes it only they and the quarantine's reviewers open
+  it, and it cannot go to review. A screening-only reading in the files
+  contract would close this.
 
 - **An earlier upload superseded before migration 0131 may stay closed to
   members.** Where the item's verdict about it had already been reset by a

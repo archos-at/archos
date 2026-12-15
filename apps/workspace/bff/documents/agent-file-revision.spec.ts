@@ -74,6 +74,15 @@ describe('reviseWithAgentWork', () => {
     expect(openDraftForRevision).not.toHaveBeenCalled()
   })
 
+  it("writes the agent's work as the agent's bytes, whether the agent or a person's click files it", async () => {
+    vi.mocked(findOpenVersion).mockResolvedValue(version({ id: 'ver_open', state: 'draft', contentHash: 'sha256:filed', contentType: DOCX }))
+
+    await revise({ ifMatch: 'sha256:filed', ownVersionId: 'ver_open' })
+    await revise({ ifMatch: 'sha256:filed', ownVersionId: 'ver_open', options: { request: undefined } })
+
+    expect(vi.mocked(replaceVersionFile).mock.calls.map(([, , , , written]) => written.supplier)).toEqual(['agent', 'agent'])
+  })
+
   it('makes the next Fassung of an approved or published document instead of refusing', async () => {
     vi.mocked(findPublishedVersion).mockResolvedValue(version({ id: 'ver_pub', state: 'published', contentHash: 'sha256:filed', contentType: DOCX }))
     vi.mocked(openDraftForRevision).mockResolvedValue({

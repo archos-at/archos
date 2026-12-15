@@ -56,10 +56,6 @@ export function screenedHashAtWrite(
   return supplier === 'agent' && document.authoredBy !== 'user' ? contentHash : null
 }
 
-export function clearedItemBytes(version: VersionScreeningFacts): { screenedHash?: string } {
-  return version.contentHash !== null && version.screenedHash === version.contentHash ? { screenedHash: version.contentHash } : {}
-}
-
 export function isHeldAtRest(row: ScreeningFacts): boolean {
   return !hasPassedScreening(row) && !IN_FLIGHT_DOCUMENT_STATUSES.has(row.status)
 }

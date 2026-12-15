@@ -15,9 +15,12 @@
 -- Rows written before carry no such stamp. An agent document is stamped with
 -- its current bytes unless they are a person's upload (`origin = 'upload'` on
 -- its published version), which keeps waiting for its verdict. Its versions
--- are stamped the same way, uploads excepted. A draft whose text a person
--- replaced cannot be told from the agent's on these rows; it stays open, as it
--- was before.
+-- are stamped the same way, uploads excepted. A person's upload also travels
+-- under another origin: a restored version and a person's fork are drafts
+-- that copy an upload's bytes. So neither UPDATE stamps bytes equal to an
+-- upload on the same document that no verdict passed. A draft whose text a
+-- person replaced cannot be told from the agent's on these rows; it stays
+-- open, as it was before.
 --
 -- ## Rollout and rollback
 --
@@ -33,6 +36,14 @@ UPDATE "documents" d
            FROM "document_versions" v
           WHERE v."id" = d."published_version_id"
             AND v."origin" = 'upload'
+       )
+   AND NOT EXISTS (
+         SELECT 1
+           FROM "document_versions" u
+          WHERE u."document_id" = d."id"
+            AND u."origin" = 'upload'
+            AND u."content_hash" = d."content_hash"
+            AND u."screened_hash" IS DISTINCT FROM u."content_hash"
        );
 
 UPDATE "document_versions" v
@@ -42,4 +53,12 @@ UPDATE "document_versions" v
    AND d."authored_by" <> 'user'
    AND v."origin" <> 'upload'
    AND v."content_hash" IS NOT NULL
-   AND v."screened_hash" IS DISTINCT FROM v."content_hash";
+   AND v."screened_hash" IS DISTINCT FROM v."content_hash"
+   AND NOT EXISTS (
+         SELECT 1
+           FROM "document_versions" u
+          WHERE u."document_id" = v."document_id"
+            AND u."origin" = 'upload'
+            AND u."content_hash" = v."content_hash"
+            AND u."screened_hash" IS DISTINCT FROM u."content_hash"
+       );

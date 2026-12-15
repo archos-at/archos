@@ -129,6 +129,7 @@ export interface WriteVersionContentInput {
   version: DocumentVersion
   rendered: RenderedVersionBytes
   supplier: BytesSupplier
+  writer: string
   stamp: Record<string, unknown>
 }
 
@@ -157,6 +158,7 @@ export async function writeVersionContent(input: WriteVersionContentInput): Prom
         screenedHash: screenedHashAtWrite(document, input.supplier, stored.contentHash),
       },
       mirrorsItem: versionMirrorsItem(document, version),
+      itemUploadedBy: input.supplier === 'person' ? input.writer : null,
     })
   } catch (error) {
     await forgetFile(organizationId, stored.fileId)
