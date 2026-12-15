@@ -2390,7 +2390,7 @@
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": "The transition table lets the agent withdraw only a review it opened, or a draft it made, in the same conversation (agent_own); anything else the route refuses"
+   "reason": "The transition table lets the agent withdraw only a review it opened in the same conversation (agent_own); anything else the route refuses"
   },
   "drawing-calibration-list": {
    "kind": "catalog",

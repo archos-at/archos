@@ -93,3 +93,32 @@ export function standingAfter(transition: Pick<DocumentVersionTransition, 'to' |
       return transition.to
   }
 }
+
+export interface RefusalRound extends StandingRound {
+  readonly comment: string | null
+  readonly decidedBy: string | null
+  readonly decidedAt: Date | null
+}
+
+export interface RefusalVersion extends StandingVersion {
+  readonly reviewComment: string | null
+  readonly reviewedBy: string | null
+  readonly reviewedAt: Date | null
+}
+
+export interface ShownRefusal {
+  readonly state: 'changes_requested' | 'rejected'
+  readonly comment: string
+  readonly decidedBy: string | null
+  readonly decidedAt: Date | null
+}
+
+export function refusalShown(version: RefusalVersion, latestRound: RefusalRound | null): ShownRefusal | null {
+  const standing = versionStanding(version, latestRound)
+  if (standing !== 'changes_requested' && standing !== 'rejected') return null
+  const decided = latestRound && latestRound.outcome === standing
+    ? { comment: latestRound.comment, decidedBy: latestRound.decidedBy, decidedAt: latestRound.decidedAt }
+    : { comment: version.reviewComment, decidedBy: version.reviewedBy, decidedAt: version.reviewedAt }
+  if (!decided.comment?.trim()) return null
+  return { state: standing, ...decided, comment: decided.comment }
+}

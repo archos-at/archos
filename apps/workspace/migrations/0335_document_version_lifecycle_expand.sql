@@ -49,12 +49,13 @@ ALTER TABLE "document_versions" DROP CONSTRAINT IF EXISTS "document_versions_res
 ALTER TABLE "document_versions" ADD CONSTRAINT "document_versions_restored_from_fkey"
   FOREIGN KEY ("restored_from_version_id", "document_id") REFERENCES "document_versions" ("id", "document_id") ON DELETE SET NULL ("restored_from_version_id");
 --> statement-breakpoint
--- Who made a version is a fact of its birth. The agent's drafts and filings
--- carry the chat that wrote them; that is the best record of the birth there is.
-UPDATE "document_versions"
-SET "created_by_actor" = 'agent', "created_in_conversation_id" = "origin_conversation_id"
-WHERE "origin" IN ('draft', 'filing') AND "origin_conversation_id" IS NOT NULL AND "created_in_conversation_id" IS NULL;
---> statement-breakpoint
+-- Who made a version is a fact of its birth, and rows older than this column do
+-- not record it: origin_conversation_id names the last chat that wrote, which
+-- may be an agent write on a person's draft. So every older row keeps the
+-- column default, made by a person in no chat, and the agent's own-work rights
+-- (withdraw, discard) start with the drafts made after this migration. No UPDATE
+-- touches the two columns, so the migration runs twice without meeting the
+-- trigger below.
 CREATE OR REPLACE FUNCTION document_version_birth_is_fixed() RETURNS trigger
   LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN

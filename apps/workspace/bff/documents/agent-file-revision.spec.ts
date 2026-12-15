@@ -215,6 +215,43 @@ describe('reviseWithAgentWork, before it writes any bytes', () => {
     ).rejects.toMatchObject({ status: 409 })
     expect(replaceVersionFile).not.toHaveBeenCalled()
   })
+
+  it('answers stale_draft, and writes nothing, when v4 is published after the first check but before the bytes land', async () => {
+    const draft = version({ id: 'ver_open', state: 'draft', baseVersionId: 'ver_3', contentHash: 'sha256:filed', contentType: DOCX })
+    vi.mocked(getAccessibleDocument)
+      .mockResolvedValueOnce({ ...filed, publishedVersionId: 'ver_3' })
+      .mockResolvedValue({ ...filed, publishedVersionId: 'ver_4' })
+    vi.mocked(findOpenVersion).mockResolvedValue(draft)
+    const { findDocumentVersion } = await import('./version-repository')
+    vi.mocked(findDocumentVersion).mockImplementation(async (id: string) =>
+      version({ id, versionNumber: id === 'ver_4' ? 4 : 3, state: id === 'ver_4' ? 'published' : 'superseded' }),
+    )
+
+    await expect(revise({ ifMatch: 'sha256:filed', ownVersionId: 'ver_open' })).rejects.toMatchObject({
+      status: 409,
+      details: { reason: 'stale_draft', current: { versionNumber: 4 } },
+    })
+    expect(replaceVersionFile).not.toHaveBeenCalled()
+  })
+
+  it('turns a publish lost to a v4 that landed mid-write into stale_draft, not a bare “version changed”', async () => {
+    const draft = version({ id: 'ver_open', state: 'draft', baseVersionId: 'ver_3', contentHash: 'sha256:filed', contentType: DOCX })
+    vi.mocked(getAccessibleDocument)
+      .mockResolvedValueOnce({ ...filed, publishedVersionId: 'ver_3' })
+      .mockResolvedValueOnce({ ...filed, publishedVersionId: 'ver_3' })
+      .mockResolvedValue({ ...filed, publishedVersionId: 'ver_4' })
+    vi.mocked(findOpenVersion).mockResolvedValue(draft)
+    vi.mocked(transitionDocumentVersion).mockRejectedValue(new ConflictError('The version changed while you were deciding'))
+    const { findDocumentVersion } = await import('./version-repository')
+    vi.mocked(findDocumentVersion).mockImplementation(async (id: string) =>
+      version({ id, versionNumber: id === 'ver_4' ? 4 : 3, state: id === 'ver_4' ? 'published' : 'superseded' }),
+    )
+
+    await expect(revise({ ifMatch: 'sha256:filed', ownVersionId: 'ver_open' })).rejects.toMatchObject({
+      status: 409,
+      details: { reason: 'stale_draft', current: { versionNumber: 4 } },
+    })
+  })
 })
 
 describe('renderRevisionFile', () => {

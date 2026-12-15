@@ -120,9 +120,15 @@ export const fileDraftRequestSchema = z
   })
   .strict()
 
+export const agentApproveRequestSchema = approveRequestSchema
+  .omit({ overNewer: true, overOlder: true })
+  .extend({ ifMatch: z.string().min(1) })
+
 export const withdrawRequestSchema = z.object({}).strict()
 
 export const discardRequestSchema = z.object({ ifMatch: z.string().min(1).optional() }).strict()
+
+export const agentDiscardRequestSchema = z.object({ ifMatch: z.string().min(1) }).strict()
 
 export const restoreRequestSchema = z.object({}).strict()
 
@@ -162,6 +168,8 @@ export const refuseRequestSchema = z
     ifMatch: z.string().min(1).optional(),
   })
   .strict()
+
+export const agentRefuseRequestSchema = refuseRequestSchema.extend({ ifMatch: z.string().min(1) })
 
 export const archiveRequestSchema = z.object({}).strict()
 

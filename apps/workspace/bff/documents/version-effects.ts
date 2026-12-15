@@ -30,6 +30,7 @@ export interface TransitionInput {
   ifMatch?: string | null
   request?: Request
   actingHuman?: boolean
+  throughAgentDoor?: boolean
   delegateRevision?: boolean
   locale?: Locale
   selfReview?: boolean

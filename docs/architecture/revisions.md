@@ -323,15 +323,30 @@ writes them any more. `approved` is gone.
   agent never sends it. Creating, editing and submitting a stale draft go on as
   before. A person's upload, and a mail filing, that will leave an open draft
   stale say so. The agent's revision of a person's document checks this before
-  it writes any bytes (`reviseWithAgentWork`).
-- **Withdraw, discard, restore.** The requester withdraws a round; a draft
-  nobody will sign off is discarded; a person restores an older published or
-  superseded version as a new draft based on the current one, and publishing it
-  runs ADR-0216's title-block check (409 `older_title_block`). The agent may
-  withdraw or discard only its own work: a draft it made in this conversation,
-  or a round it opened here.
+  it writes any bytes (`reviseWithAgentWork`), again once it has chosen the
+  draft it writes into, and answers `stale_draft` too when a version that became
+  current mid-write makes it lose the publish.
+- **Withdraw, discard, restore.** The requester withdraws a round; anyone else
+  needs `project:edit`, the reviewer's permission, so `documents:write` alone
+  never closes someone else's round and then files the draft past its
+  reviewers. A draft nobody will sign off is discarded; a person restores an
+  older published or superseded version as a new draft based on the current
+  one, and publishing it runs ADR-0216's title-block check (409
+  `older_title_block`). The agent withdraws only a round it opened in this
+  conversation, and discards only a draft it made here. Versions older than
+  migration 0335 count as a person's: the agent's own-work rights start with
+  the drafts made after it.
 - **Every agent write carries `ifMatch`**, the hash it read; without it the
-  write is refused (422 `if-match-required`).
+  write is refused (422 `if-match-required`), on approve, reject, request
+  changes and discard as on every edit. A filing as a revision whose draft does
+  not record the source version it was made from is refused with
+  `source-version-unknown`: the agent reads the source again and makes the
+  draft anew.
+- **A refusal the agent is told about is the latest round's.** The chat's
+  review-decisions block lists a version only while its standing is
+  `changes_requested` or `rejected`, with that round's comment; a draft
+  discarded after a request for changes, or withdrawn after an unchanged
+  resubmission, drops out.
 - **Only a published version is indexed.** The database holds the chain: a version
   that began as a draft (`origin = 'draft'`) may be published only if a person
   approved it, and only the `upload`, `file` and `approve` transitions promote

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import {
-  discardRequestSchema,
+  agentDiscardRequestSchema,
   fileDraftRequestSchema,
   restoreRequestSchema,
   withdrawRequestSchema,
@@ -32,7 +32,7 @@ export const versionDraftOperations = [
     summary: 'Take a draft back out of review',
     description:
       'Closes the open review round of a draft as withdrawn, so the draft can be changed again; the reviewers’ requests are resolved. ' +
-      'An agent withdraws only a review it opened, or a draft it made, in this conversation. Empty body.',
+      'An agent withdraws only a review it opened in this conversation; a person, one they requested or, with edit rights, any. Empty body.',
     method: 'POST',
     path: '/api/documents/[id]/versions/[versionId]/withdraw',
     params: versionParams,
@@ -45,11 +45,11 @@ export const versionDraftOperations = [
     summary: 'Discard a draft nobody will sign off',
     description:
       'Closes a draft that is not in review as discarded; its bytes are kept and it never becomes current. Withdraw a draft in review first. ' +
-      'An agent discards only a draft it made in this conversation. `ifMatch` is the `contentHash` read.',
+      'An agent discards only a draft it made in this conversation. `ifMatch` (required) is the `contentHash` read.',
     method: 'POST',
     path: '/api/documents/[id]/versions/[versionId]/discard',
     params: versionParams,
-    body: discardRequestSchema,
+    body: agentDiscardRequestSchema,
     load: () => import('@/app/api/documents/[id]/versions/[versionId]/discard/route'),
   },
   {

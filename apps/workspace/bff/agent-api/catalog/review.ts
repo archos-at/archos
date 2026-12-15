@@ -10,10 +10,10 @@ import {
 } from '@/lib/annotations/types'
 import { revisionLinkSchema } from '@/lib/documents/document-wire'
 import {
-  approveRequestSchema,
+  agentApproveRequestSchema,
+  agentRefuseRequestSchema,
   reviewQueueQuerySchema,
   forkDraftRequestSchema,
-  refuseRequestSchema,
   replaceContentRequestSchema,
   submitRequestSchema,
 } from '@/lib/documents/lifecycle-types'
@@ -173,12 +173,12 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Approve a version under review',
     description:
-      'Approves a version in review and makes it the current one. `ifMatch` is the `contentHash` the reviewer read; a mismatch is a 409. ' +
+      'Approves a version in review and makes it the current one. `ifMatch` (required) is the `contentHash` the reviewer read; a mismatch is a 409. ' +
       'A draft started before the current version answers 409 `stale_draft` with both versions; ask the person, who alone lets it go over the newer one.',
     method: 'POST',
     path: '/api/documents/[id]/versions/[versionId]/approve',
     params: versionParams,
-    body: approveRequestSchema.omit({ overNewer: true, overOlder: true }),
+    body: agentApproveRequestSchema,
     load: () => import('@/app/api/documents/[id]/versions/[versionId]/approve/route'),
   },
   {
@@ -186,11 +186,11 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Reject a version under review',
     description:
-      'Refuses a version in review. A `comment` saying why is required; `ifMatch` is the `contentHash` the reviewer read.',
+      'Refuses a version in review. A `comment` saying why is required, and `ifMatch`, the `contentHash` the reviewer read.',
     method: 'POST',
     path: '/api/documents/[id]/versions/[versionId]/reject',
     params: versionParams,
-    body: refuseRequestSchema,
+    body: agentRefuseRequestSchema,
     load: () => import('@/app/api/documents/[id]/versions/[versionId]/reject/route'),
   },
   {
@@ -198,11 +198,11 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Ask for changes on a version under review',
     description:
-      'Sends a version in review back for rework. `comment` is required; `delegateRevision` hands the rework to ' + PRODUCT_NAME + ' as a task.',
+      'Sends a version in review back for rework. `comment` is required, and `ifMatch`, the `contentHash` the reviewer read; `delegateRevision` hands the rework to ' + PRODUCT_NAME + ' as a task.',
     method: 'POST',
     path: '/api/documents/[id]/versions/[versionId]/changes',
     params: versionParams,
-    body: refuseRequestSchema,
+    body: agentRefuseRequestSchema,
     load: () => import('@/app/api/documents/[id]/versions/[versionId]/changes/route'),
   },
   {

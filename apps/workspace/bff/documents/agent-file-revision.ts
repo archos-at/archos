@@ -104,6 +104,12 @@ function refuseWrongDocument(document: Document, input: ReviseWithAgentWorkInput
   }
 }
 
+async function refuseIfStaleNow(session: AuthorizedSession, documentId: string, draft: DocumentVersion): Promise<void> {
+  const now = await getAccessibleDocument(session, documentId, 'write')
+  const stale = await staleDraftOf(session.organizationId, now, draft)
+  if (stale) throw new StaleDraftError(stale)
+}
+
 export async function reviseWithAgentWork(
   session: AuthorizedSession,
   input: ReviseWithAgentWorkInput,
@@ -127,20 +133,29 @@ export async function reviseWithAgentWork(
   }
   const birth = { actingHuman, conversationId: input.options.origin?.conversationId ?? null }
   const target = open ?? (await openDraftForRevision(session, document.id, birth)).version
+  if (!personAcceptsNewer) await refuseIfStaleNow(session, document.id, target)
   const note = input.changeNote?.trim().slice(0, MAX_CHANGE_NOTE_CHARS) || null
-  const written = await replaceVersionFile(
-    session,
-    document.id,
-    target.id,
-    target.contentHash,
-    { ...input.options, versionFields: { changeNote: note } },
-    async (doc, version) => render(input.work, doc, version),
-  )
-  const version = await transitionDocumentVersion(session, document.id, written.id, 'file', {
-    request: input.options.request,
-    actingHuman,
-    conversationId: input.options.origin?.conversationId ?? null,
-    ...(personAcceptsNewer ? { overNewer: 'accept' as const } : {}),
-  })
+  let version: DocumentVersion
+  try {
+    const written = await replaceVersionFile(
+      session,
+      document.id,
+      target.id,
+      target.contentHash,
+      { ...input.options, versionFields: { changeNote: note } },
+      async (doc, read) => render(input.work, doc, read),
+    )
+    version = await transitionDocumentVersion(session, document.id, written.id, 'file', {
+      request: input.options.request,
+      actingHuman,
+      conversationId: input.options.origin?.conversationId ?? null,
+      ...(personAcceptsNewer ? { overNewer: 'accept' as const } : {}),
+    })
+  } catch (error) {
+    if (error instanceof ConflictError && !(error instanceof StaleDraftError) && !personAcceptsNewer) {
+      await refuseIfStaleNow(session, document.id, target)
+    }
+    throw error
+  }
   return { document, version, forked: open === null, unchanged: false }
 }

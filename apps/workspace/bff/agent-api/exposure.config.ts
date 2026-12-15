@@ -306,7 +306,7 @@ export const EXPOSURE = {
     agent: true,
     agentWrites: 'direct',
     reason:
-      'The transition table lets the agent withdraw only a review it opened, or a draft it made, in the same conversation (agent_own); anything else the route refuses',
+      'The transition table lets the agent withdraw only a review it opened in the same conversation (agent_own); anything else the route refuses',
   },
   'project-annotation-list': OFFERED,
   'project-annotations-export': OFFERED,

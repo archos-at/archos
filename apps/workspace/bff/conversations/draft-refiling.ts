@@ -226,6 +226,13 @@ export async function fileAsRevision(
       reason: 'not-fileable',
     })
   }
+  if (context.actingHuman === false && !source.contentHash) {
+    throw new UnprocessableError(
+      `This draft does not record which version of ${source.name} it was made from, so it cannot become its Fassung. ` +
+        `Read ${source.name} again, make the draft anew from what you read, and file that draft as a revision.`,
+      { reason: 'source-version-unknown', next: 'reread-source', documentId: source.documentId },
+    )
+  }
   const revised = await revise(
     context,
     source.documentId,

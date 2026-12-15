@@ -61,9 +61,15 @@ Chosen: **review is a round, standing is derived, a stale draft waits for a yes.
   bytes of an older version, based on the current one), **replace_file** (a
   person's upload into a draft). Every earlier row keeps its effects and
   permission.
-* **`agent_own`**: the agent may withdraw or discard only its own work, a
-  draft it made in this conversation (`created_by_actor`,
-  `created_in_conversation_id`, both immutable) or a round it opened here.
+* **`agent_own`**: the agent may withdraw or discard only its own work: it
+  discards a draft it made in this conversation (`created_by_actor`,
+  `created_in_conversation_id`, both immutable) and withdraws a round it opened
+  here, never a person's round on its own draft. Rows older than migration 0335
+  count as a person's.
+* **Withdraw keeps sign-off where it was.** A person withdraws a round they
+  requested; anyone else needs `project:edit`, the reviewer's permission
+  (`requires.requesterOrReviewer`). Otherwise `documents:write` could close a
+  colleague's round and file the draft that only a reviewer could publish.
 * **A stale draft** is one whose `base_version_id` is not the current version.
   `file` and `approve` of it answer 409 `stale_draft`, naming the draft, its
   base and the current version. A person's `overNewer: accept` moves the base

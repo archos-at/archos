@@ -102,6 +102,7 @@ describe('who may do what', () => {
       }
     }
     expect(findDocumentVersionTransition('draft', 'open', 'approve')?.requires.notSubmitter).toBe(true)
+    expect(findDocumentVersionTransition('draft', 'open', 'withdraw')?.requires.requesterOrReviewer).toBe(true)
   })
 
   it('keeps every person-only act a person’s: upload, restore, replacing a draft’s file', () => {

@@ -64,6 +64,7 @@ export interface DocumentVersionTransition {
     readonly ifMatch?: true
     readonly reviewer?: true
     readonly current?: true
+    readonly requesterOrReviewer?: true
   }
   readonly auditAction: DocumentLifecycleAuditAction
   readonly promotes?: true
@@ -155,7 +156,7 @@ export const DOCUMENT_VERSION_TRANSITIONS = [
     op: 'withdraw',
     actor: 'agent_own',
     permission: WRITE_OR_EDIT,
-    requires: {},
+    requires: { requesterOrReviewer: true },
     auditAction: 'document.version.withdrawn',
     roundWrite: 'withdrawn',
     effects: ['resolveReviewInbox', 'audit', 'eventHint'],
@@ -204,7 +205,7 @@ export const DOCUMENT_VERSION_TRANSITIONS = [
     op: 'discard',
     actor: 'agent_own',
     permission: WRITE_OR_EDIT,
-    requires: {},
+    requires: { ifMatch: true },
     auditAction: 'document.version.discarded',
     effects: ['audit', 'eventHint'],
   },

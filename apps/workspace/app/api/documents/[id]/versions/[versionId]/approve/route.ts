@@ -1,3 +1,4 @@
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { toDocumentVersionView, transitionDocumentVersion } from '@/lib/documents/lifecycle'
 import { approveRequestSchema } from '@/lib/documents/lifecycle-types'
@@ -13,6 +14,7 @@ export const POST = apiRoute<Params>(
       overNewer,
       overOlder,
       request,
+      throughAgentDoor: actingReaderIsAgent(),
     })
     return { version: await toDocumentVersionView(session.organizationId, version) }
   },

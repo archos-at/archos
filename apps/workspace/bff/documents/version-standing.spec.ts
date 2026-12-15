@@ -7,6 +7,7 @@ import { DOCUMENT_VERSION_STANDINGS, DOCUMENT_VERSION_STATES } from './lifecycle
 import { findDocumentVersionTransition } from './lifecycle-transitions'
 import {
   draftIsStale,
+  refusalShown,
   standingAfter,
   standingPosition,
   transitionPosition,
@@ -107,5 +108,41 @@ describe('a stale draft', () => {
   it('is stale with no base once anything is current, and never while nothing is', () => {
     expect(draftIsStale({ baseVersionId: null }, 'v1')).toBe(true)
     expect(draftIsStale({ baseVersionId: null }, null)).toBe(false)
+  })
+})
+
+describe('refusalShown labels a refusal by the latest round', () => {
+  const asked = new Date('2026-10-01T00:00:00Z')
+  const changesRequested = {
+    outcome: 'changes_requested' as const,
+    decidedContentHash: HASH,
+    comment: 'Maßkette fehlt',
+    decidedBy: 'user_reviewer',
+    decidedAt: asked,
+  }
+  const refusedStamp = { reviewComment: 'Maßkette fehlt', reviewedBy: 'user_reviewer', reviewedAt: asked }
+
+  it('shows changes requested on a draft still holding the refused bytes', () => {
+    expect(refusalShown({ state: 'draft', contentHash: HASH, ...refusedStamp }, changesRequested)).toEqual({
+      state: 'changes_requested',
+      comment: 'Maßkette fehlt',
+      decidedBy: 'user_reviewer',
+      decidedAt: asked,
+    })
+  })
+
+  it('shows nothing once changes were requested and the draft was then discarded, never `rejected` with the old comment', () => {
+    expect(refusalShown({ state: 'discarded', contentHash: HASH, ...refusedStamp }, changesRequested)).toBeNull()
+  })
+
+  it('shows nothing once changes were requested, the draft resubmitted unedited, then withdrawn', () => {
+    const withdrawn = { outcome: 'withdrawn' as const, decidedContentHash: null, comment: null, decidedBy: 'user_author', decidedAt: asked }
+    expect(refusalShown({ state: 'draft', contentHash: HASH, ...refusedStamp }, withdrawn)).toBeNull()
+  })
+
+  it('shows a rejection with the rejecting round’s comment', () => {
+    const rejected = { ...changesRequested, outcome: 'rejected' as const, comment: 'Falscher Plan' }
+    expect(refusalShown({ state: 'discarded', contentHash: HASH, ...refusedStamp }, rejected)?.comment).toBe('Falscher Plan')
+    expect(refusalShown({ state: 'discarded', contentHash: HASH, ...refusedStamp }, rejected)?.state).toBe('rejected')
   })
 })

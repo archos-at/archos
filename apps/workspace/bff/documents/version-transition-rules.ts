@@ -1,5 +1,5 @@
 import 'server-only'
-import { ConflictError, ForbiddenError, UnprocessableError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { DocumentVersion, DocumentVersionReview } from '@/lib/db/schema/document-versions'
@@ -28,10 +28,13 @@ export function isAgentOwnWork(
   version: OwnWorkVersion,
   openRound: OwnWorkRound | null,
   conversationId: string | null | undefined,
+  round: Pick<DocumentVersionTransition, 'round'>['round'] = 'none',
 ): boolean {
   if (!conversationId) return false
+  const ownRound = openRound?.requestedByActor === 'agent' && openRound.requestedInConversationId === conversationId
+  if (round === 'open') return ownRound
   if (version.createdByActor === 'agent' && version.createdInConversationId === conversationId) return true
-  return openRound?.requestedByActor === 'agent' && openRound.requestedInConversationId === conversationId
+  return ownRound
 }
 
 export function assertActor(
@@ -41,7 +44,12 @@ export function assertActor(
   input: TransitionInput,
 ): void {
   if (input.actingHuman !== false || transition.actor === 'either') return
-  if (transition.actor === 'agent_own' && isAgentOwnWork(version, openRound, input.conversationId)) return
+  if (
+    transition.actor === 'agent_own' &&
+    isAgentOwnWork(version, openRound, input.conversationId, transition.round)
+  ) {
+    return
+  }
   throw new ForbiddenError(
     transition.actor === 'human'
       ? `${transition.op} is a person's decision`
@@ -62,7 +70,7 @@ export function assertGuards(
   }
   if (version.contentHash === null) return
   if (input.ifMatch == null) {
-    if (transition.requires.ifMatch && input.actingHuman === false) {
+    if (transition.requires.ifMatch && (input.actingHuman === false || input.throughAgentDoor === true)) {
       throw new UnprocessableError('An agent write names the bytes it read: send ifMatch', {
         op: transition.op,
         reason: 'if-match-required',
@@ -86,6 +94,24 @@ function requesterOf(
   return { userId: version.submittedBy, actor: version.submittedByActor }
 }
 
+async function assertRequesterOrReviewer(
+  session: AuthorizedSession,
+  document: Document,
+  requesterUserId: string | null,
+  transition: DocumentVersionTransition,
+): Promise<void> {
+  if (requesterUserId === session.userId || !document.projectId) return
+  try {
+    await requireProjectAccess(session, document.projectId, 'project:edit')
+  } catch (error) {
+    if (!(error instanceof NotFoundError)) throw error
+    throw new ForbiddenError(`Only who asked for the review, or a reviewer, may ${transition.op} it`, {
+      op: transition.op,
+      reason: 'not-requester',
+    })
+  }
+}
+
 export async function assertReviewGuards(
   session: AuthorizedSession,
   document: Document,
@@ -95,6 +121,9 @@ export async function assertReviewGuards(
   input: TransitionInput,
 ): Promise<{ reviewers?: readonly string[]; selfReview: boolean }> {
   const requester = requesterOf(version, openRound)
+  if (transition.requires.requesterOrReviewer) {
+    await assertRequesterOrReviewer(session, document, requester.userId, transition)
+  }
   if (transition.requires.notSubmitter && requester.userId === session.userId && requester.actor === 'human') {
     const candidates = await listReviewCandidates(session, document)
     if (candidates.length > 0) {
