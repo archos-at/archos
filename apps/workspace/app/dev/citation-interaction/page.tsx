@@ -259,8 +259,9 @@ export default function CitationInteractionPreview() {
       </Block>
 
       <Block
+        testId="older-revision-peek"
         title="A citation of an older Fassung"
-        note="When the cited document is a Fassung a person has since replaced, the peek adds one muted line — ‚Ältere Fassung — aktuell: …‘ — and the name opens the current Fassung beside the conversation. The citation itself stays as it was: an older Fassung is read on request."
+        note="When the cited document is a Fassung a person has since replaced, the meta line says ‚Ältere Fassung‘ and a chip beside the title, ‚Aktuelle Fassung ›‘, opens the current one beside the conversation (its tooltip names the file). The citation itself stays as it was: an older Fassung is read on request."
       >
         <div className="w-80 rounded-lg border bg-popover p-3">
           {(() => {
@@ -279,7 +280,7 @@ export default function CitationInteractionPreview() {
       <Block
         testId="cited-version-peeks"
         title="A citation of a quoted version"
-        note="A passage read from a stored file carries the Fassung it was read from. The peek says nothing while that is still the current one; it names an older one and offers the current one; a quoted draft is said to be a draft."
+        note="A passage read from a stored file carries the Fassung it was read from. The peek says nothing while that is still the current one. An older one joins the meta line (‚S. 1 · Fassung v2‘) with a chip beside the title that opens the current one (‚v3 ist aktuell ›‘); a quoted draft is marked ‚Entwurf‘. Neither makes the card taller than the plain one."
       >
         <div className="flex flex-wrap items-start gap-4">
           <VersionPeek

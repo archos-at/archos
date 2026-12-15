@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
 import { SectionLabel } from '@/components/ui/section-label'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -37,6 +38,45 @@ export const COPY_ACTION_CLASSES = cn(
   PRESSABLE,
   FOCUS_RING
 )
+
+export const COPY_ICON_CLASSES = cn(
+  'inline-flex size-6 shrink-0 items-center justify-center rounded-control outline-none pointer-coarse:size-11',
+  'text-muted-foreground hover:bg-hover hover:text-foreground',
+  PRESSABLE,
+  FOCUS_RING
+)
+
+/** A copy as a glyph alone: the label is its name and its tooltip, the tick its receipt. */
+export const CopyIconAction: FC<{
+  copied: boolean
+  icon: ReactNode
+  label: string
+  copiedLabel: string
+  children: (face: ReactNode) => ReactNode
+}> = ({ copied, icon, label, copiedLabel, children }) => {
+  const swap = useIconSwapTransition()
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {children(
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span
+              key={copied ? 'check' : 'idle'}
+              initial={{ opacity: 0, scale: 0.6 }}
+              animate={{ opacity: 1, scale: 1, transition: swap.enter }}
+              exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
+              className="inline-flex"
+              aria-hidden="true"
+            >
+              {copied ? <Check aria-hidden="true" className="size-3.5 pointer-coarse:size-4" /> : icon}
+            </motion.span>
+          </AnimatePresence>
+        )}
+      </TooltipTrigger>
+      <TooltipContent>{copied ? copiedLabel : label}</TooltipContent>
+    </Tooltip>
+  )
+}
 
 export const CopyActionFace: FC<{
   copied: boolean
@@ -92,7 +132,10 @@ export const CopiedAnnouncement: FC<{ copied: boolean }> = ({ copied }) => {
   )
 }
 
-export const CopySourceCitationButton: FC<{ citation: CitationRef }> = ({ citation }) => {
+export const CopySourceCitationButton: FC<{ citation: CitationRef; iconOnly?: boolean }> = ({
+  citation,
+  iconOnly = false,
+}) => {
   const t = useTranslations(chatCopy)
   const styles = useCitationStyles()
   const [copied, flashCopied] = useTransientFlag()
@@ -107,12 +150,34 @@ export const CopySourceCitationButton: FC<{ citation: CitationRef }> = ({ citati
     )
   }
 
+  const name = t('answerSources.copyCitationAria', { label: citation.document.title })
+
+  if (iconOnly) {
+    return (
+      <>
+        <CopyIconAction
+          copied={copied}
+          icon={<Copy aria-hidden="true" className="size-3.5 pointer-coarse:size-4" />}
+          label={t('answerSources.copyCitation')}
+          copiedLabel={t('answerSources.copied')}
+        >
+          {(face) => (
+            <button data-attr="chat-copy" type="button" onClick={() => void handleCopy()} aria-label={name} className={COPY_ICON_CLASSES}>
+              {face}
+            </button>
+          )}
+        </CopyIconAction>
+        <CopiedAnnouncement copied={copied} />
+      </>
+    )
+  }
+
   return (
     <>
       <button data-attr="chat-copy"
         type="button"
         onClick={() => void handleCopy()}
-        aria-label={t('answerSources.copyCitationAria', { label: citation.document.title })}
+        aria-label={name}
         className={COPY_ACTION_CLASSES}
       >
         <CopyActionFace

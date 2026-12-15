@@ -71,8 +71,8 @@ describe('a citation of a version that is no longer current', () => {
 
     render(<CitationPeek citation={citationWith(PINNED)} />)
 
-    expect(await screen.findByText('Quoted from version v2. There is a newer version now.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Open the current version' })).toBeInTheDocument()
+    expect(await screen.findByText('p. 2 · Version v2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open the current version, v3' })).toHaveTextContent('v3 is current')
     expect(lifecycle.listVersions).toHaveBeenCalledWith(DOCUMENT)
   })
 
@@ -82,7 +82,7 @@ describe('a citation of a version that is no longer current', () => {
     render(<CitationPeek citation={citationWith(PINNED, UNREADABLE_NEWER)} />)
 
     await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalledWith(UNREADABLE_NEWER))
-    expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Version v/)).not.toBeInTheDocument()
   })
 
   test('says nothing while the quoted version is still the current one', async () => {
@@ -92,7 +92,7 @@ describe('a citation of a version that is no longer current', () => {
     render(<CitationPeek citation={citationWith(PINNED, STILL_CURRENT)} />)
 
     await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalledWith(STILL_CURRENT))
-    expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Version v/)).not.toBeInTheDocument()
   })
 })
 
@@ -106,7 +106,7 @@ describe('a citation of an older spreadsheet', () => {
 
     render(<CitationPeek citation={citationWith({ ...PINNED, fileName: 'Kosten.xlsx' }, SPREADSHEET)} />)
 
-    expect(await screen.findByText('Quoted from version v2. There is a newer version now.')).toBeInTheDocument()
+    expect(await screen.findByText('p. 2 · Version v2')).toBeInTheDocument()
   })
 })
 
@@ -119,9 +119,10 @@ describe('a citation of a draft not signed off', () => {
 
     render(<CitationPeek citation={citationWith(PINNED, DRAFTED)} />)
 
-    expect(await screen.findByText('Quoted from version v2 (draft, not signed off)')).toBeInTheDocument()
-    expect(screen.queryByText(/There is a newer version now/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Open the current version' })).not.toBeInTheDocument()
+    expect(await screen.findByText('p. 2 · Version v2')).toBeInTheDocument()
+    expect(document.querySelector('[data-citation-draft-version]')).toHaveTextContent('Draft, not signed off')
+    expect(screen.queryByText(/is current/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Open the current version/ })).not.toBeInTheDocument()
   })
 })
 
@@ -144,7 +145,7 @@ describe('a passage found through the search, named by the hash it was read from
 
     render(<CitationPeek citation={citationWith({ line: { version: { content_hash: 'sha256:2' } } }, INDEXED_V2)} />)
 
-    expect(await screen.findByText('Quoted from version v2. There is a newer version now.')).toBeInTheDocument()
+    expect(await screen.findByText('p. 2 · Version v2')).toBeInTheDocument()
   })
 
   test('says nothing when no version has the hash', async () => {
@@ -153,7 +154,7 @@ describe('a passage found through the search, named by the hash it was read from
     render(<CitationPeek citation={citationWith({ line: { version: { content_hash: 'sha256:9' } } }, UNKNOWN_HASH)} />)
 
     await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalledWith(UNKNOWN_HASH))
-    expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Version v/)).not.toBeInTheDocument()
   })
 })
 
@@ -162,6 +163,6 @@ describe('a citation stored before versions were cited', () => {
     render(<CitationPeek citation={citationWith({})} />)
 
     expect(lifecycle.listVersions).not.toHaveBeenCalled()
-    expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Version v/)).not.toBeInTheDocument()
   })
 })

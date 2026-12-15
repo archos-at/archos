@@ -9,6 +9,7 @@ export interface CitedVersionStanding {
   newerThanCited: boolean
   draftCited: boolean
   citedNumber: number | null
+  currentNumber: number | null
 }
 
 export const CITED_AS_TODAY: CitedVersionStanding = {
@@ -16,6 +17,7 @@ export const CITED_AS_TODAY: CitedVersionStanding = {
   newerThanCited: false,
   draftCited: false,
   citedNumber: null,
+  currentNumber: null,
 }
 
 const BYTES_STATES: ReadonlySet<string> = new Set(['published', 'superseded'])
@@ -66,11 +68,13 @@ export const citedVersionStanding = (
     !draftCited &&
     quoted.view.bytesReadable !== false &&
     servesVersionInline(quoted.view.contentType ?? documentContentType)
+  const newerThanCited =
+    !draftCited && current !== undefined && current.versionNumber > quoted.number && current.bytesReadable !== false
   return {
     openVersionId: quotedOpens ? quoted.id : null,
-    newerThanCited:
-      !draftCited && current !== undefined && current.versionNumber > quoted.number && current.bytesReadable !== false,
+    newerThanCited,
     draftCited,
     citedNumber: quoted.number,
+    currentNumber: newerThanCited && current ? current.versionNumber : null,
   }
 }
