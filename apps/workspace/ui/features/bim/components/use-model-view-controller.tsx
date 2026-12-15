@@ -28,7 +28,8 @@ import { createHoverStore } from '../lib/hover-store'
 import type { BimModelHeaderView } from '../lib/model-header'
 import { back } from '@/features/documents'
 
-import { modelMenuEntries } from '../lib/model-menu'
+import { elementName, modelMenuEntries } from '../lib/model-menu'
+import { classmates, classTitle, isolationOf, namedClass } from '../lib/model-classes'
 import { modelViewOf, type ModelLayer } from '../lib/model-view-state'
 import type { ViewerContextTarget } from './ifc-viewer-canvas-contract'
 
@@ -477,6 +478,30 @@ export function useModelViewController(options: ModelViewOptions) {
     return true
   }
 
+  const className = useCallback(
+    (ifcType: string): string => {
+      const named = namedClass(ifcType)
+      return named ? t(`classes.${named}`) : t('classes.other', { type: classTitle(ifcType) })
+    },
+    [t]
+  )
+  const classmatesOf = useCallback(
+    (element: BimViewerElement) => {
+      const count = classmates(elementList, element.ifcType, storey).length
+      return count > 1
+        ? { label: className(element.ifcType), count, expressIds: classmates(elementList, element.ifcType, null) }
+        : null
+    },
+    [elementList, storey, className]
+  )
+  const isolation = useMemo(() => {
+    const shown = isolationOf(elementList, viewport.visibility.isolated, storey)
+    if (!shown) return null
+    if (shown.kind === 'class') return t('stage.isolatedClass', { class: className(shown.ifcType), count: shown.count })
+    if (shown.kind === 'one') return t('stage.isolatedOne', { name: elementName(shown.element) })
+    return t('stage.isolatedSome', { count: shown.count })
+  }, [elementList, viewport.visibility.isolated, storey, className, t])
+
   const [menuTarget, setMenuTarget] = useState<ViewerContextTarget | null>(null)
   const menuEntries = useMemo(() => {
     const element = menuTarget?.element ?? null
@@ -488,6 +513,7 @@ export function useModelViewController(options: ModelViewOptions) {
         edited: visibility.edited,
         isolatedAlone: isolated && isolated.size === 1 ? ([...isolated][0] ?? null) : null,
         section: section !== null,
+        classmates: element ? classmatesOf(element) : null,
       },
       menuTarget,
       {
@@ -498,6 +524,10 @@ export function useModelViewController(options: ModelViewOptions) {
             : null,
         focus,
         isolate: (expressId) => visibility.isolate([expressId]),
+        isolateMany: (expressIds) => {
+          visibility.isolate(expressIds)
+          focusViewport()
+        },
         hide: (expressId) => {
           asOneStep(() => {
             visibility.hide(expressId)
@@ -514,7 +544,7 @@ export function useModelViewController(options: ModelViewOptions) {
       },
       t
     )
-  }, [menuTarget, state, visibility, measure, section, openProperties, ask, focus, asOneStep, setView, focusViewport, setSection, fit, t])
+  }, [menuTarget, state, visibility, measure, section, classmatesOf, openProperties, ask, focus, asOneStep, setView, focusViewport, setSection, fit, t])
   const onMenuOpenChange = useCallback(
     (open: boolean) => {
       const element = menuTarget?.element
@@ -550,6 +580,7 @@ export function useModelViewController(options: ModelViewOptions) {
     measureLabels,
     measures,
     menuEntries,
+    isolation,
     mode,
     showModel,
     showPlan,

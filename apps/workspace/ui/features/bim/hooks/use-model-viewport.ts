@@ -61,6 +61,7 @@ export interface ModelVisibility extends ViewerVisibility {
   hide: (expressId: number) => void
   isolate: (expressIds: readonly number[]) => void
   showEverything: () => void
+  clearIsolation: () => void
   restore: (edits: ViewerVisibility) => void
 }
 
@@ -278,6 +279,7 @@ export function useModelViewport({
         apply({ ...edits, isolated: pressedAgain ? null : next })
       },
       showEverything: () => apply(NOTHING_HIDDEN),
+      clearIsolation: () => apply({ ...edits, isolated: null }),
       restore: (restored) => setEdits(restored),
     }
   }, [edits])

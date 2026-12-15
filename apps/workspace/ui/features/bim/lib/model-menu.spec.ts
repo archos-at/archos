@@ -9,7 +9,7 @@ const WALL: BimViewerElement = { globalId: 'g-w1', expressId: 21, ifcType: 'IfcW
 const t = (key: string): string => key
 
 const facts: ModelViewFacts = { measuring: false, pending: false, details: false, properties: false, marks: { open: false, draft: false, mark: false }, selected: false }
-const resting: ModelMenuState = { view: modelViewOf(facts), measurements: 0, edited: false, isolatedAlone: null, section: false }
+const resting: ModelMenuState = { view: modelViewOf(facts), measurements: 0, edited: false, isolatedAlone: null, section: false, classmates: null }
 
 function actions(): ModelMenuActions {
   return {
@@ -17,6 +17,7 @@ function actions(): ModelMenuActions {
     ask: vi.fn(),
     focus: vi.fn(),
     isolate: vi.fn(),
+    isolateMany: vi.fn(),
     hide: vi.fn(),
     cutAt: vi.fn(),
     stopMeasuring: vi.fn(),
@@ -51,6 +52,15 @@ describe('the model context menu', () => {
       '|',
       'fit',
     ])
+  })
+
+  it('isolates every element of the clicked class on its floor', () => {
+    const calls = actions()
+    const state = { ...resting, classmates: { label: 'Wände', count: 2, expressIds: [21, 22, 23] } }
+    const entries = modelMenuEntries(state, { x: 0, y: 0, element: WALL, atMetres: 2.4 }, calls, t)
+    expect(read(entries).slice(4, 7)).toEqual(['focus', 'isolate', 'isolate-class'])
+    item(entries, 'isolate-class').onSelect?.()
+    expect(calls.isolateMany).toHaveBeenCalledWith([21, 22, 23])
   })
 
   it('cuts at the height that was clicked, and acts on the element that was clicked', () => {

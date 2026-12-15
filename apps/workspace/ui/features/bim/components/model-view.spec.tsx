@@ -33,6 +33,7 @@ vi.mock('./ifc-viewer-canvas', () => ({
     onBounds?: (bounds: { minMetres: number; maxMetres: number } | null) => void
     onSelect?: (element: BimViewerElement | null) => void
     onHover?: (hover: ViewerHover | null) => void
+    onContextTarget?: (target: { x: number; y: number; element: BimViewerElement | null; atMetres: number | null }) => void
   }) => {
     const { onStatus, onBounds } = props
     useEffect(() => {
@@ -48,6 +49,11 @@ vi.mock('./ifc-viewer-canvas', () => ({
         <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
         <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
         <button type="button" data-testid="click-wall" onClick={() => props.onSelect?.(WALL)} />
+        <button
+          type="button"
+          data-testid="right-click-wall"
+          onClick={() => props.onContextTarget?.({ x: 40, y: 30, element: WALL, atMetres: 1.2 })}
+        />
       </>
     )
   },
@@ -397,6 +403,30 @@ describe('ModelView — an element', () => {
     await user.click(within(offer).getByRole('button', { name: 'Ask' }))
 
     expect(ask).toHaveBeenCalledWith({ globalId: 'g-w1', name: 'AW 38', ifcClass: 'IfcWall', storey: 'Erdgeschoss' })
+  })
+
+  it('isolates every wall from the right-click menu, keeps them across storeys, and clears only the isolation', async () => {
+    const user = userEvent.setup()
+    state.elements = [
+      WALL,
+      { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' },
+      { ...WALL, globalId: 'g-w3', expressId: 23, name: 'AW OG', storeyName: 'Obergeschoss' },
+      { ...WALL, globalId: 'g-d1', expressId: 31, ifcType: 'IfcDoor', name: 'T1' },
+    ]
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    act(() => controller.viewport.visibility.hide(31))
+    await user.click(await screen.findByTestId('right-click-wall'))
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId('ifc-canvas') })
+    await user.click(await screen.findByRole('menuitem', { name: 'Isolate all walls (2)' }))
+
+    expect(screen.getByTestId('model-isolation')).toHaveTextContent('Only walls (2)')
+    await user.click(screen.getByRole('button', { name: /Obergeschoss/ }))
+    expect(screen.getByTestId('model-isolation')).toHaveTextContent('Only walls (1)')
+    expect(controller.viewport.visibility.isolated?.size).toBe(3)
+    await user.click(within(screen.getByTestId('model-isolation')).getByRole('button', { name: 'Show the rest again' }))
+    expect(screen.queryByTestId('model-isolation')).not.toBeInTheDocument()
+    expect(controller.viewport.visibility.hidden.has(31)).toBe(true)
   })
 
   it('offers no Ask where no question may be asked', async () => {
