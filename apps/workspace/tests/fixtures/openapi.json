@@ -33999,6 +33999,89 @@
         }
       }
     },
+    "/api/design-systems/import": {
+      "post": {
+        "operationId": "design-system-import",
+        "summary": "Propose a design system from the office’s own files",
+        "description": "Reads a letterhead, template or past PDFs (`files`: `name`, `contentBase64`) and saves nothing. Returns `design` and `readme` from the brand default’s files, `sources` (where each slot came from; null: the brand default), `lifted` colours, `faces` and `files` found, with their `path` for design-system-file-put. Then design-system-check, then design-system-create.",
+        "tags": [
+          "organization"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 255,
+                          "description": "With its extension: .docx, .dotx, .pptx, .potx, .xlsx, .xltx or .pdf."
+                        },
+                        "contentBase64": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 33554432,
+                          "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "contentBase64"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "files"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Propose a design system from the office’s own files",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/design-systems/resolved": {
       "get": {
         "operationId": "design-system-resolve",

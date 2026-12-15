@@ -321,6 +321,7 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'design-system-list':
     'the office’s design systems (an id, a name, a revision); a project’s own system only where the person may view that project, and never its content',
   'design-system-check': 'the compiler’s verdict on a proposed look, read against the office’s or the brand default’s files; no project’s content',
+  'design-system-import': 'the files the request itself carries, read against the brand default; it reads no stored document and no project',
   'design-system-resolve': 'which look a project’s files take (an id, a name, a revision), never a project’s content; project:view is checked first',
   'office-conventions-list': 'the office’s conventions, counted as patterns over several projects and shown as shapes; every member reads them',
   'organization-storage-get': 'storage totals of the organization',
