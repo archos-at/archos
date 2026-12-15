@@ -8,7 +8,7 @@ office's, and no skill, the runner and the agent change for it. Before the agent
 hands a file over, it looks at the file once.
 
 Status: proposed ([ADR-0219](../adr/0219-a-files-look-is-a-design-system-the-run-is-given.md),
-[ADR-0220](../adr/0220-files-are-set-in-an-open-licence-face.md)). A part is built
+[ADR-0220](../adr/0220-files-are-set-in-the-brand-face.md)). A part is built
 only once its [slice](#slices) says so. Until slice 3 lands,
 [agent-code-execution.md § The office skills](agent-code-execution.md#the-office-skills)
 describes what runs.
@@ -74,7 +74,7 @@ and today's `house-style`):
 | `color.accent` | „Look here“: a finding, a defect or a deviation, and nothing else | `#c42b1c` (`markup`) |
 | `color.accentSoft` | The ground under an accent | `#fbe9e6` (`markup-soft`) |
 | `color.series` | Chart series in order; the accent is never a series | `ink`, `ink-muted`, `line-strong` |
-| `type.heading`, `type.body`, `type.mono` | Family, weights, the font files, and an Office fallback | The document face of ADR-0220 for heading and body, with Arial as fallback; Source Code Pro |
+| `type.heading`, `type.body`, `type.mono` | Family, weights, the font files, and an Office fallback | General Sans (ADR-0220) for heading and body, with Arial as fallback; Source Code Pro |
 | `type.print` (pt) | `title`, `heading`, `subheading`, `body`, `figure`, `small`, `footer`, with line heights | 22, 13, 10.5, 10/1.5, 20, 8.5, 7.5 |
 | `type.slide` (pt, 16:9) | `cover`, `section`, `title`, `body`, `small` | 36, 32, 26, 16, 9 |
 | `page` | Size and margins in mm (top, sides, bottom) | A4, 28, 22, 24 |
@@ -182,20 +182,20 @@ anywhere, or it is named, so the file shows it only where the face is installed.
 
 | Format | How the face travels | Brand default |
 |---|---|---|
-| PDF (Typst, browser) | Embedded as a subset | The document face |
-| Word | Embedded through the `docx` library's `fonts` option, and named in the theme | The document face, Arial as fallback |
+| PDF (Typst, browser) | Embedded as a subset | General Sans |
+| Word | Embedded through the `docx` library's `fonts` option, and named in the theme | General Sans, Arial as fallback |
 | PowerPoint | Named in the theme (`pptxgenjs` cannot embed) | Named, Arial as fallback; embedding is slice 8 |
 | Excel | Named in the theme | Named, Arial as fallback |
 
-**Licence.** A face that goes into customers' files must allow a SaaS to generate
-third parties' content with it and to embed it. General Sans does not. ITF's Free
-Font License 2.0 (17 Aug 2026), §02: „You may not host, serve, embed or otherwise
-make the Font Software available for use by third parties through any website,
-application, online service, SaaS platform, design tool, template editor or similar
-service.“ The workspace and the website are the product's own applications, which §01
-allows, so they keep it. ADR-0220 picks an open-licence document face. The same test
-applies to an office's own face at import. The office confirms that it holds a
-licence allowing this; a face without that confirmation is named, not embedded.
+**Licence.** Every face in a design system names its licence in `manifest.json`. The
+brand default's face is General Sans; the product owner confirmed its licence covers
+the files the agent makes (ADR-0220). An office's own face is embedded only when the
+office confirms its licence allows that. A face without that confirmation is named,
+not embedded.
+
+**Files.** Typst reads TTF and OTF, and Word embeds TTF. The repository holds General
+Sans only as a variable WOFF2, so slice 5 adds the static weights 400, 500 and 600 from
+the official Fontshare download.
 
 ## The skills
 
@@ -287,7 +287,7 @@ The only new things are storage, an editor and an import.
 | 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | not started |
 | 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; the `office-*` skills retired; `house-style` deleted; golden files before and after | a migration, `apps/code-runner` | 4 days | not started |
 | 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | not started |
-| 5 | The document face (ADR-0220): font files, licences, Word embedding | `packages/brand` | 1 day | not started |
+| 5 | General Sans in files (ADR-0220): the static TTF or OTF weights, licences in the manifest, Word embedding | `packages/brand` | 1 day | not started |
 | 6 | Office design systems: tables, resolution, editor, preview, permission | `apps/workspace` | 6 days | not started |
 | 7 | Import from the office's own files | `apps/workspace`, platform skill | 4 days | not started |
 | 8 | Embedding the face in PowerPoint | `pptx` skill | open | not started |
@@ -297,8 +297,7 @@ office has a design system.
 
 ## Open decisions
 
-1. The document face (ADR-0220).
-2. Which permission guards an office's design system: a new one, or the one that
+1. Which permission guards an office's design system: a new one, or the one that
    guards the office's skills.
-3. Whether a project's anonymous design for competitions comes with office design
+2. Whether a project's anonymous design for competitions comes with office design
    systems or earlier.

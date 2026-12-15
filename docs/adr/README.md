@@ -289,7 +289,7 @@ Consequences, where a reader looks for them.
 | [0217](0217-callers-of-the-file-service-prove-their-office-by-a-token-the-bff-signs.md) | Callers of the file service prove their office by a token the BFF signs | Accepted |
 | [0218](0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md) | A document opens as the plan with nothing beside it, and the agent adds nothing unasked | Accepted |
 | [0219](0219-a-files-look-is-a-design-system-the-run-is-given.md) | A file's look is a design system the run is given, and the format skills carry none | Proposed |
-| [0220](0220-files-are-set-in-an-open-licence-face.md) | Files the agent makes are set in an open-licence face, and General Sans stays on screen | Proposed |
+| [0220](0220-files-are-set-in-the-brand-face.md) | Files the agent makes are set in the brand face, General Sans | Proposed |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off
