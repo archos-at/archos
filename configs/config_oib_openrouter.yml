@@ -130,6 +130,7 @@ functions:
       - id: knowledge_layer
         name: "Knowledge Base"
         description: "Search uploaded documents and files."
+        always_on: true
       - id: ris
         name: "RIS – Österreichisches Recht"
         description: "Search Austrian federal/state law and case law in the official RIS (Rechtsinformationssystem des Bundes) and fetch entire documents on demand."
