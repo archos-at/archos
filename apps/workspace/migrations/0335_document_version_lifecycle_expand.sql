@@ -1,4 +1,4 @@
--- 0326: the simpler version lifecycle, expand step (ADR-0219, amends ADR-0054).
+-- 0335: the simpler version lifecycle, expand step (ADR-0222, amends ADR-0054).
 --
 -- A version is stored as draft, published, superseded or discarded. Review is
 -- the `document_version_reviews` round, not a state: an open round on a draft
@@ -11,8 +11,8 @@
 -- state CHECK is widened to the union and stays wide until the contract step
 -- migrates the old rows. `approved` leaves the CHECK: no transition has reached
 -- it since 0249, and the rows that hold it anyway are counted and moved to
--- draft below (to discarded when the document already has an open version,
--- which the open-version index would refuse).
+-- draft below: the newest per document, unless the document already has an
+-- open version; every other one to discarded, which the open-version index needs.
 --
 -- New columns on document_versions:
 --   created_by_actor           who made the version, a person or the agent; never rewritten
@@ -80,24 +80,28 @@ DECLARE
   undated_rows integer;
 BEGIN
   SELECT count(*) INTO approved_rows FROM "document_versions" WHERE "state" = 'approved';
-  RAISE NOTICE '0326: % version(s) stored as approved move to draft (or discarded beside an open version)', approved_rows;
+  RAISE NOTICE '0335: % version(s) stored as approved move to draft (or discarded beside an open version)', approved_rows;
   SELECT count(*) INTO undated_rows
     FROM "document_versions" WHERE "state" IN ('published', 'superseded') AND "published_at" IS NULL;
-  RAISE NOTICE '0326: % signed-off version(s) have no published_at; the base backfill dates them by created_at', undated_rows;
+  RAISE NOTICE '0335: % signed-off version(s) have no published_at; the base backfill dates them by created_at', undated_rows;
 END
 $$;
 --> statement-breakpoint
 UPDATE "document_versions" v
 SET "state" = CASE
-    WHEN EXISTS (
+    WHEN ranked."newest" AND NOT EXISTS (
       SELECT 1 FROM "document_versions" o
       WHERE o."document_id" = v."document_id" AND o."id" <> v."id"
         AND o."state" IN ('draft', 'in_review', 'changes_requested')
-    ) THEN 'discarded'
-    ELSE 'draft'
+    ) THEN 'draft'
+    ELSE 'discarded'
   END,
   "updated_at" = now()
-WHERE v."state" = 'approved';
+FROM (
+  SELECT "id", row_number() OVER (PARTITION BY "document_id" ORDER BY "version_number" DESC) = 1 AS "newest"
+  FROM "document_versions" WHERE "state" = 'approved'
+) ranked
+WHERE v."id" = ranked."id";
 --> statement-breakpoint
 ALTER TABLE "document_versions" ADD CONSTRAINT "document_versions_state_known"
   CHECK ("state" IN ('draft', 'published', 'superseded', 'discarded', 'in_review', 'changes_requested', 'rejected'));
@@ -128,7 +132,7 @@ ALTER TABLE "document_version_reviews" ADD CONSTRAINT "document_version_reviews_
 INSERT INTO "document_version_reviews"
   ("organization_id", "document_id", "version_id", "requested_by", "requested_by_actor", "requested_at")
 SELECT v."organization_id", v."document_id", v."id",
-  coalesce(v."submitted_by", v."created_by"), v."submitted_by_actor", coalesce(v."submitted_at", v."updated_at")
+  coalesce(v."submitted_by", v."created_by"), coalesce(v."submitted_by_actor", 'human'), coalesce(v."submitted_at", v."updated_at")
 FROM "document_versions" v
 WHERE v."state" = 'in_review'
   AND NOT EXISTS (SELECT 1 FROM "document_version_reviews" r WHERE r."version_id" = v."id" AND r."outcome" = 'requested');
@@ -137,7 +141,7 @@ INSERT INTO "document_version_reviews"
   ("organization_id", "document_id", "version_id", "requested_by", "requested_by_actor", "requested_at",
    "outcome", "decided_by", "decided_at", "comment")
 SELECT v."organization_id", v."document_id", v."id",
-  coalesce(v."submitted_by", v."created_by"), v."submitted_by_actor",
+  coalesce(v."submitted_by", v."created_by"), coalesce(v."submitted_by_actor", 'human'),
   coalesce(v."submitted_at", v."reviewed_at", v."updated_at"),
   v."state", coalesce(v."reviewed_by", v."created_by"), coalesce(v."reviewed_at", v."updated_at"),
   coalesce(v."review_comment", '')

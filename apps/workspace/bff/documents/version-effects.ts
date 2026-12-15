@@ -20,6 +20,7 @@ import { findPreviousVersion } from './version-repository'
 import type { DocumentVersionEffect, DocumentVersionTransition } from './lifecycle-types'
 import { declareDocuments } from '../files/declaration'
 import { ingestPublishedUpload } from './version-ingest'
+import { standingAfter } from './version-standing'
 
 export interface TransitionInput {
   comment?: string | null
@@ -32,11 +33,8 @@ export interface TransitionInput {
   delegateRevision?: boolean
   locale?: Locale
   selfReview?: boolean
-  /** The chat the agent acts in: what makes a version or round its own work. */
   conversationId?: string | null
-  /** A person's yes to a stale draft going over the newer version (`stale_draft`). */
   overNewer?: 'warn' | 'accept'
-  /** A person's yes to a restored draft with an older title block (`older_title_block`). */
   overOlder?: 'warn' | 'accept'
 }
 
@@ -162,7 +160,7 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
     )
   },
 
-  eventHint: async ({ session, document, version }) => {
+  eventHint: async ({ session, document, version, transition }) => {
     const audience = [session.userId, version.createdBy, version.submittedBy].filter(
       (userId): userId is string => Boolean(userId),
     )
@@ -170,7 +168,7 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
       kind: 'document.version.changed',
       documentId: document.id,
       versionId: version.id,
-      state: version.state,
+      state: standingAfter(transition),
     })
   },
 

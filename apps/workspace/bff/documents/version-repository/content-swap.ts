@@ -14,7 +14,6 @@ export interface ExpectedVersionContent {
   state: DocumentVersionState
   fileId: string | null
   contentHash: string | null
-  /** No edit lands while a review round is open: `none` unless the caller says otherwise. */
   round?: 'open' | 'none' | 'any'
 }
 

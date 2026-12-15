@@ -12,7 +12,7 @@ export const POST = apiRoute<Params>(
       ifMatch,
       request,
     })
-    return { version: toDocumentVersionView(version) }
+    return { version: await toDocumentVersionView(session.organizationId, version) }
   },
   { authz: { enforcedBy: 'transitionDocumentVersion(reject) -> getAccessibleDocument + requireProjectAccess (project:edit | project:documents:write)' } }
 )

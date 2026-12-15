@@ -20,7 +20,7 @@ vi.mock('@/lib/agent-api/acting-session', () => ({ actingReaderIsAgent: () => ac
 
 vi.mock('@/lib/documents/lifecycle', () => ({
   transitionDocumentVersion: vi.fn(async () => ({ id: 'v1' })),
-  toDocumentVersionView: (value: unknown) => value,
+  toDocumentVersionView: async (_organizationId: string, value: unknown) => value,
 }))
 
 vi.mock('@/lib/documents/access', () => ({

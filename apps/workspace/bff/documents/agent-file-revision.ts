@@ -23,10 +23,10 @@ export interface ReviseWithAgentWorkInput {
   documentId: string
   projectId: string
   work: AgentWork
-  /** The hash of the bytes the agent read: every agent write names them (ADR-0219). */
-  ifMatch: string
+  ifMatch?: string | null
   ownVersionId?: string | null
   overChanges?: boolean
+  overNewer?: 'warn' | 'accept'
   changeNote?: string | null
   agentFiledOnly?: boolean
   options: ReplaceVersionOptions
@@ -77,7 +77,7 @@ function refuseOtherHands(
     })
   }
   if (input.overChanges || !current) return
-  const changed = Boolean(current.contentHash && current.contentHash !== input.ifMatch)
+  const changed = Boolean(input.ifMatch && current.contentHash && current.contentHash !== input.ifMatch)
   const someoneElsesDraft = EDITABLE.has(current.state) && current.id !== input.ownVersionId
   if (changed || someoneElsesDraft) {
     throw new ConflictError('A person changed this document since the draft was made or filed', {
@@ -108,21 +108,24 @@ export async function reviseWithAgentWork(
   session: AuthorizedSession,
   input: ReviseWithAgentWorkInput,
 ): Promise<RevisedWithAgentWork> {
+  const actingHuman = input.options.actingHuman
+  if (actingHuman === false && !input.ifMatch) {
+    throw new UnprocessableError('An agent write names the bytes it read: send ifMatch', { reason: 'if-match-required' })
+  }
   const document = await getAccessibleDocument(session, input.documentId, 'write')
   refuseWrongDocument(document, input)
   const current = await currentVersion(session, document.id)
   const latest = current ? await latestRoundOf(current.id, session.organizationId) : null
   refuseOtherHands(document, current, latest?.outcome === 'requested', input)
   const open = current && EDITABLE.has(current.state) ? current : null
-  if (open) {
-    const stale = await staleDraftOf(session.organizationId, document, open)
-    if (stale) throw new StaleDraftError(stale)
-  }
+  const personAcceptsNewer = input.overNewer === 'accept' && actingHuman !== false
+  const stale = open ? await staleDraftOf(session.organizationId, document, open) : null
+  if (stale && !personAcceptsNewer) throw new StaleDraftError(stale)
   if (current) {
     const rendered = await render(input.work, document, current)
     if (rendered.contentHash === current.contentHash) return { document, version: current, forked: false, unchanged: true }
   }
-  const birth = { actingHuman: input.options.actingHuman, conversationId: input.options.origin?.conversationId ?? null }
+  const birth = { actingHuman, conversationId: input.options.origin?.conversationId ?? null }
   const target = open ?? (await openDraftForRevision(session, document.id, birth)).version
   const note = input.changeNote?.trim().slice(0, MAX_CHANGE_NOTE_CHARS) || null
   const written = await replaceVersionFile(
@@ -135,8 +138,9 @@ export async function reviseWithAgentWork(
   )
   const version = await transitionDocumentVersion(session, document.id, written.id, 'file', {
     request: input.options.request,
-    actingHuman: input.options.actingHuman,
+    actingHuman,
     conversationId: input.options.origin?.conversationId ?? null,
+    ...(personAcceptsNewer ? { overNewer: 'accept' as const } : {}),
   })
   return { document, version, forked: open === null, unchanged: false }
 }

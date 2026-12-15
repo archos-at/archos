@@ -1,14 +1,7 @@
-/** What `document_versions.state` is written as from now on (ADR-0219). */
 export const WRITTEN_DOCUMENT_VERSION_STATES = ['draft', 'published', 'superseded', 'discarded'] as const
 
-/**
- * What older builds wrote and a row may still hold until the contract step
- * migrates it: `in_review` reads as a draft with an open round,
- * `changes_requested` as a draft, `rejected` as discarded.
- */
 export const LEGACY_DOCUMENT_VERSION_STATES = ['in_review', 'changes_requested', 'rejected'] as const
 
-/** Every value the column may hold: the CHECK of migration 0326. */
 export const DOCUMENT_VERSION_STATES = [
   ...WRITTEN_DOCUMENT_VERSION_STATES,
   ...LEGACY_DOCUMENT_VERSION_STATES,
@@ -16,17 +9,12 @@ export const DOCUMENT_VERSION_STATES = [
 export type DocumentVersionState = (typeof DOCUMENT_VERSION_STATES)[number]
 export type WrittenDocumentVersionState = (typeof WRITTEN_DOCUMENT_VERSION_STATES)[number]
 
-/** The rows `uniq_document_versions_open_per_document` holds to one per document. */
 export const OPEN_DOCUMENT_VERSION_STATES = [
   'draft',
   'in_review',
   'changes_requested',
 ] as const satisfies readonly DocumentVersionState[]
 
-/**
- * Where a version stands, derived by `versionStanding` from its stored state
- * and its review rounds. This is what the wire and the UI show.
- */
 export const DOCUMENT_VERSION_STANDINGS = [
   'published',
   'superseded',

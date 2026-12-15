@@ -309,6 +309,7 @@ export const inboundMail = {
       whyRevisionIndex: 'Revision {to} becomes the current state, revision {from} is kept.',
       whyNew: '{name} stays the current state.',
       whyNone: 'The file is dismissed with the mail.',
+      draftGoesStale: 'The open draft (version {draft}) is then based on an older version; filing or approving it will ask for a confirmation.',
     },
     preview: 'Preview {name}',
     previewShort: 'Preview',

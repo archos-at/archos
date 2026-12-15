@@ -66,13 +66,13 @@
         "state": {
           "type": "string",
           "enum": [
+            "published",
+            "superseded",
             "draft",
             "in_review",
             "changes_requested",
-            "approved",
-            "published",
-            "superseded",
-            "rejected"
+            "rejected",
+            "discarded"
           ]
         },
         "contentType": {
@@ -163,6 +163,54 @@
         },
         "createdBy": {
           "type": "string"
+        },
+        "createdByActor": {
+          "type": "string",
+          "enum": [
+            "human",
+            "agent"
+          ]
+        },
+        "baseVersionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "restoredFromVersionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "behind": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "baseVersionNumber": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "currentVersionId": {
+                  "type": "string"
+                },
+                "currentVersionNumber": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "baseVersionNumber",
+                "currentVersionId",
+                "currentVersionNumber"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "createdAt": {
           "type": "string"
@@ -294,13 +342,13 @@
               "state": {
                 "type": "string",
                 "enum": [
+                  "published",
+                  "superseded",
                   "draft",
                   "in_review",
                   "changes_requested",
-                  "approved",
-                  "published",
-                  "superseded",
-                  "rejected"
+                  "rejected",
+                  "discarded"
                 ]
               },
               "contentType": {
@@ -391,6 +439,54 @@
               },
               "createdBy": {
                 "type": "string"
+              },
+              "createdByActor": {
+                "type": "string",
+                "enum": [
+                  "human",
+                  "agent"
+                ]
+              },
+              "baseVersionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "restoredFromVersionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "behind": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "baseVersionNumber": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "currentVersionId": {
+                        "type": "string"
+                      },
+                      "currentVersionNumber": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "baseVersionNumber",
+                      "currentVersionId",
+                      "currentVersionNumber"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "createdAt": {
                 "type": "string"
@@ -537,13 +633,13 @@
             "state": {
               "type": "string",
               "enum": [
+                "published",
+                "superseded",
                 "draft",
                 "in_review",
                 "changes_requested",
-                "approved",
-                "published",
-                "superseded",
-                "rejected"
+                "rejected",
+                "discarded"
               ]
             },
             "contentType": {
@@ -634,6 +730,54 @@
             },
             "createdBy": {
               "type": "string"
+            },
+            "createdByActor": {
+              "type": "string",
+              "enum": [
+                "human",
+                "agent"
+              ]
+            },
+            "baseVersionId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "restoredFromVersionId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "behind": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "baseVersionNumber": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "currentVersionId": {
+                      "type": "string"
+                    },
+                    "currentVersionNumber": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "baseVersionNumber",
+                    "currentVersionId",
+                    "currentVersionNumber"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "createdAt": {
               "type": "string"

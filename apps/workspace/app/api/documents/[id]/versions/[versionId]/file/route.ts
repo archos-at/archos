@@ -14,7 +14,7 @@ export const POST = apiRoute<Params>(
     if (!(file instanceof File)) throw new BadRequestError('file is required')
     if (typeof ifMatch !== 'string' || ifMatch.trim() === '') throw new BadRequestError('ifMatch is required')
     const version = await replaceDraftFile(session, params.id, params.versionId, file, ifMatch.trim(), request)
-    return { version: toDocumentVersionView(version) }
+    return { version: await toDocumentVersionView(session.organizationId, version) }
   },
   {
     authz: { enforcedBy: 'replaceDraftFile -> replaceVersionFile(replace_file) -> getAccessibleDocument + requireProjectAccess (project:documents:write | project:edit)' },

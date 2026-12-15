@@ -30,6 +30,7 @@ export interface RefilingContext {
 
 export interface RefilingInput {
   overChanges?: boolean
+  overNewer?: 'warn' | 'accept'
   changeNote?: string
 }
 
@@ -126,6 +127,7 @@ async function revise(
     ifMatch: input.ifMatch,
     ownVersionId: input.ownVersionId,
     overChanges: input.overChanges,
+    overNewer: input.overNewer,
     changeNote: input.changeNote,
     agentFiledOnly: input.agentFiledOnly,
     options: {

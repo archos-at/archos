@@ -1,4 +1,4 @@
--- Reverse 0326. ORDER: roll the frontend back first; the newer build writes
+-- Reverse 0335. ORDER: roll the frontend back first; the newer build writes
 -- drafts with review rounds and the state `discarded`, which the older build
 -- cannot read.
 --

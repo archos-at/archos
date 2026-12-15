@@ -141,7 +141,6 @@ export async function transitionDocumentVersion(
 export interface ReplaceVersionOptions {
   request?: Request
   actingHuman?: boolean
-  /** `replace_file`: a person puts new bytes into a draft. Default `update`. */
   op?: Extract<DocumentVersionOp, 'update' | 'replace_file'>
   origin?: ConversationOrigin
   versionFields?: { changeNote: string | null }

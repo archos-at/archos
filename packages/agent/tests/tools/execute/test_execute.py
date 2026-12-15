@@ -526,7 +526,7 @@ class TestAFiledDraftAPersonChanged:
                 FILED_DOCUMENT_KEY: "doc-1",
                 FILED_VERSION_KEY: "ver-1",
                 FILED_HASH_KEY: "sha256:filed",
-                FILED_STATE_KEY: "approved",
+                FILED_STATE_KEY: "published",
             },
             draft_version=1,
         )

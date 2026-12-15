@@ -173,11 +173,12 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Approve a version under review',
     description:
-      'Approves a version in review. `ifMatch` is the `contentHash` the reviewer read; a mismatch is a 409. Next: document-version-publish.',
+      'Approves a version in review and makes it the current one. `ifMatch` is the `contentHash` the reviewer read; a mismatch is a 409. ' +
+      'A draft started before the current version answers 409 `stale_draft` with both versions; ask the person, who alone lets it go over the newer one.',
     method: 'POST',
     path: '/api/documents/[id]/versions/[versionId]/approve',
     params: versionParams,
-    body: approveRequestSchema,
+    body: approveRequestSchema.omit({ overNewer: true, overOlder: true }),
     load: () => import('@/app/api/documents/[id]/versions/[versionId]/approve/route'),
   },
   {
@@ -204,18 +205,6 @@ export const reviewOperations = [
     body: refuseRequestSchema,
     load: () => import('@/app/api/documents/[id]/versions/[versionId]/changes/route'),
   },
-  {
-    name: 'document-version-publish',
-    domain: 'review',
-    summary: 'Publish an approved version',
-    description:
-      'Makes an approved version the document’s current published revision; the previous published version is superseded. Send no body.',
-    method: 'POST',
-    path: '/api/documents/[id]/versions/[versionId]/publish',
-    params: versionParams,
-    load: () => import('@/app/api/documents/[id]/versions/[versionId]/publish/route'),
-  },
-
   {
     name: 'annotation-list',
     domain: 'review',

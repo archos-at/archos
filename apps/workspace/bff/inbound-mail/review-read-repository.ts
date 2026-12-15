@@ -131,6 +131,7 @@ export async function findThreadDocuments(projectId: string, threadIds: readonly
       folderId: documents.folderId,
       folderPath: projectFolders.path,
       nextVersion: sql<string>`(SELECT coalesce(max(v.version_number), 0) + 1 FROM document_versions v WHERE v.document_id = ${documents.id})`,
+      openDraftVersion: sql<string | null>`(SELECT v.version_number FROM document_versions v WHERE v.document_id = ${documents.id} AND v.state IN ('draft', 'in_review', 'changes_requested') LIMIT 1)`,
       entryCount: mailThreads.entryCount,
       renderedBytes: mailThreads.renderedBytes,
       participantDomains: mailThreads.participantDomains,
@@ -166,6 +167,7 @@ export interface CandidateDocument {
   folderId: string | null
   folderPath: string | null
   nextVersion: number
+  openDraftVersion?: number | null
 }
 
 export async function findCandidateDocuments(projectId: string, documentIds: readonly string[]): Promise<CandidateDocument[]> {
@@ -197,6 +199,7 @@ export async function findCandidateDocuments(projectId: string, documentIds: rea
     folderId: row.folderId,
     folderPath: row.folderPath ?? null,
     nextVersion: Number(row.nextVersion),
+    openDraftVersion: row.openDraftVersion === null ? null : Number(row.openDraftVersion),
   }))
 }
 

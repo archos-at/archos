@@ -52,7 +52,6 @@ export async function staleDraftOf(
   }
 }
 
-/** What a draft's standing says when it is behind the current version. */
 export function behindOf(
   draft: Pick<DocumentVersion, 'state' | 'baseVersionId'>,
   currentVersionId: string | null,
@@ -69,12 +68,6 @@ export function behindOf(
   }
 }
 
-/**
- * The guard where a draft becomes current (`file`, `approve`). A stale draft
- * answers 409 `stale_draft` until a person accepts; then its base moves to the
- * current version. The agent's accept is never honoured. Answers the base the
- * publish writes, and the version it expects to replace.
- */
 export async function assertDraftMayBecomeCurrent(
   session: AuthorizedSession,
   document: Document,

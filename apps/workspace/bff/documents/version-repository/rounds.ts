@@ -3,7 +3,6 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentVersionReviews, documentVersions, type DocumentVersionReview } from '@/lib/db/schema/document-versions'
 
-/** The newest review round of each version: what `versionStanding` reads. */
 export async function latestRoundsFor(
   versionIds: readonly string[],
   organizationId: string,
@@ -32,7 +31,6 @@ export async function latestRoundOf(versionId: string, organizationId: string): 
   return (await latestRoundsFor([versionId], organizationId)).get(versionId) ?? null
 }
 
-/** The last refusal of a document's versions, newest first: who to send the next round to. */
 export async function lastRefusalOf(
   documentId: string,
   organizationId: string,
@@ -53,7 +51,6 @@ export async function lastRefusalOf(
   return row ?? null
 }
 
-/** A SQL condition: the version row in scope has an open round (`open`) or none (`none`). */
 export function roundCondition(round: 'open' | 'none' | 'any') {
   if (round === 'any') return undefined
   const open = sql`exists (
@@ -61,4 +58,8 @@ export function roundCondition(round: 'open' | 'none' | 'any') {
     where r.version_id = ${documentVersions.id} and r.outcome = 'requested'
   )`
   return round === 'open' ? open : sql`not ${open}`
+}
+
+export function inReviewCondition() {
+  return sql`(${documentVersions.state} = 'in_review' or (${documentVersions.state} = 'draft' and ${roundCondition('open')}))`
 }

@@ -27,16 +27,11 @@ function openDraftRefusal(open: Pick<DocumentVersion, 'id' | 'versionNumber'>): 
   })
 }
 
-/**
- * Restore: a new draft carrying the bytes of a signed-off version K, based on
- * the current version. It becomes current only as any draft does, by filing
- * or approval, and then a title block older than the current one waits for a yes.
- */
 export async function restoreDocumentVersion(
   session: AuthorizedSession,
   documentId: string,
   versionId: string,
-  request?: Request,
+  options: { request?: Request; actingHuman?: boolean } = {},
 ): Promise<DocumentVersion> {
   const document = await getAccessibleDocument(session, documentId, 'write')
   const source = await findDocumentVersion(versionId, documentId, session.organizationId)
@@ -49,7 +44,7 @@ export async function restoreDocumentVersion(
   }
   const transition = findDocumentVersionTransition(null, 'none', 'restore')
   if (!transition) throw new ConflictError('No transition restores a version')
-  assertActor(source, null, transition, { actingHuman: true })
+  assertActor(source, null, transition, { actingHuman: options.actingHuman })
   await requireTransitionPermission(session, document, transition)
   const open = await findOpenVersion(documentId, session.organizationId)
   if (open) throw openDraftRefusal(open)
@@ -78,11 +73,10 @@ export async function restoreDocumentVersion(
   })
   publishShelfChanged(session.organizationId, documentShelf(document))
 
-  await runEffects({ session, document, version, previous: null, transition, input: { request } })
+  await runEffects({ session, document, version, previous: null, transition, input: { request: options.request } })
   return version
 }
 
-/** A restored draft whose title block reads older than the current version's: what its publish must ask about. */
 export async function olderRestoredTitleBlock(
   session: AuthorizedSession,
   document: Document,

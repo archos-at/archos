@@ -2271,6 +2271,17 @@
    "withheld": null,
    "reason": null
   },
+  "document-version-discard": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The transition table lets the agent discard only a draft it made in the same conversation (agent_own); a proposal would ask the person to confirm the agent tidying up its own work"
+  },
   "document-version-fork": {
    "kind": "catalog",
    "domain": "review",
@@ -2337,6 +2348,17 @@
    "withheld": null,
    "reason": null
   },
+  "document-version-restore": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "document-version-reviewer-list": {
    "kind": "catalog",
    "domain": "review",
@@ -2358,6 +2380,17 @@
    "platform": false,
    "withheld": null,
    "reason": null
+  },
+  "document-version-withdraw": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The transition table lets the agent withdraw only a review it opened, or a draft it made, in the same conversation (agent_own); anything else the route refuses"
   },
   "drawing-calibration-list": {
    "kind": "catalog",

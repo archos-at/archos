@@ -31,6 +31,7 @@ import {
 } from './repository'
 import { retryRacedUpload } from './unique-conflicts'
 import { recordUploadedVersionOrForget } from './version-creation'
+import { findOpenVersion } from './version-repository'
 import { projectShelf, shelfOwner, type DocumentShelf } from './shelf'
 import { requireShelfWrite } from './shelf-authz'
 import { admitUpload } from './upload-admission'
@@ -79,6 +80,7 @@ export interface UploadDocumentResult {
   skipped?: true
   existingDocumentId?: string
   revisionOfIgnored?: RevisionOfIgnoredReason
+  staleDraft?: { versionId: string; versionNumber: number }
 }
 
 const FOLDER_SHELF_NAME: Record<DocumentShelf['kind'], string> = {
@@ -414,7 +416,16 @@ export async function uploadToShelf(
     request,
   )
 
-  return { documentId, status: await answeredStatusOf(session, documentId), filename, ...ignored }
+  const staleDraft = placed.replaced ? await openDraftLeftBehind(session, documentId) : null
+  return { documentId, status: await answeredStatusOf(session, documentId), filename, ...ignored, ...(staleDraft ? { staleDraft } : {}) }
+}
+
+async function openDraftLeftBehind(
+  session: AuthorizedSession,
+  documentId: string,
+): Promise<{ versionId: string; versionNumber: number } | null> {
+  const open = await findOpenVersion(documentId, session.organizationId)
+  return open ? { versionId: open.id, versionNumber: open.versionNumber } : null
 }
 
 type StoredAndPlaced = LeftAlone | (Extract<Placed, { kind: 'stored' }> & { stored: StoredFile })

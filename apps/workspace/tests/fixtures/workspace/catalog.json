@@ -1590,10 +1590,10 @@
    "name": "document-version-approve",
    "domain": "review",
    "summary": "Approve a version under review",
-   "description": "Approves a version in review. `ifMatch` is the `contentHash` the reviewer read; a mismatch is a 409. Next: document-version-publish.",
+   "description": "Approves a version in review and makes it the current one. `ifMatch` is the `contentHash` the reviewer read; a mismatch is a 409. A draft started before the current version answers 409 `stale_draft` with both versions; ask the person, who alone lets it go over the newer one.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"document-version-approve\",\"domain\":\"review\",\"summary\":\"Approve a version under review\",\"description\":\"Approves a version in review. `ifMatch` is the `contentHash` the reviewer read; a mismatch is a 409. Next: document-version-publish.\",\"annotations\":{\"title\":\"Approve a version under review\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"comment\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4000},\"ifMatch\":{\"type\":\"string\",\"minLength\":1}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"document-version-approve\",\"domain\":\"review\",\"summary\":\"Approve a version under review\",\"description\":\"Approves a version in review and makes it the current one. `ifMatch` is the `contentHash` the reviewer read; a mismatch is a 409. A draft started before the current version answers 409 `stale_draft` with both versions; ask the person, who alone lets it go over the newer one.\",\"annotations\":{\"title\":\"Approve a version under review\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"comment\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4000},\"ifMatch\":{\"type\":\"string\",\"minLength\":1}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "document-version-content-get",
@@ -1621,6 +1621,15 @@
    "readOnly": true,
    "destructive": false,
    "describe": "{\"name\":\"document-version-diff\",\"domain\":\"review\",\"summary\":\"Compare the text of two versions\",\"description\":\"Both versions (state and full text) side by side, `from` and `to`, ids from document-version-list.\",\"annotations\":{\"title\":\"Compare the text of two versions\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"description\":\"The version id to compare from, from document-version-list.\"},\"to\":{\"type\":\"string\",\"description\":\"The version id to compare to, from document-version-list.\"}},\"required\":[\"from\",\"to\"]}},\"additionalProperties\":false,\"required\":[\"params\",\"query\"]}}"
+  },
+  {
+   "name": "document-version-discard",
+   "domain": "review",
+   "summary": "Discard a draft nobody will sign off",
+   "description": "Closes a draft that is not in review as discarded; its bytes are kept and it never becomes current. Withdraw a draft in review first. An agent discards only a draft it made in this conversation. `ifMatch` is the `contentHash` read.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-version-discard\",\"domain\":\"review\",\"summary\":\"Discard a draft nobody will sign off\",\"description\":\"Closes a draft that is not in review as discarded; its bytes are kept and it never becomes current. Withdraw a draft in review first. An agent discards only a draft it made in this conversation. `ifMatch` is the `contentHash` read.\",\"annotations\":{\"title\":\"Discard a draft nobody will sign off\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"ifMatch\":{\"type\":\"string\",\"minLength\":1}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "document-version-fork",
@@ -1652,11 +1661,11 @@
   {
    "name": "document-version-publish",
    "domain": "review",
-   "summary": "Publish an approved version",
-   "description": "Makes an approved version the document’s current published revision; the previous published version is superseded. Send no body.",
+   "summary": "File a draft as the current version",
+   "description": "Signs a draft off as the person and makes it the current version; the previous one is superseded. A draft in review is approved instead. `ifMatch` is the `contentHash` read. A draft started before the current version answers 409 `stale_draft` with both versions; ask the person, who alone lets it go over the newer one.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"document-version-publish\",\"domain\":\"review\",\"summary\":\"Publish an approved version\",\"description\":\"Makes an approved version the document’s current published revision; the previous published version is superseded. Send no body.\",\"annotations\":{\"title\":\"Publish an approved version\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"document-version-publish\",\"domain\":\"review\",\"summary\":\"File a draft as the current version\",\"description\":\"Signs a draft off as the person and makes it the current version; the previous one is superseded. A draft in review is approved instead. `ifMatch` is the `contentHash` read. A draft started before the current version answers 409 `stale_draft` with both versions; ask the person, who alone lets it go over the newer one.\",\"annotations\":{\"title\":\"File a draft as the current version\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"ifMatch\":{\"type\":\"string\",\"minLength\":1}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "document-version-reject",
@@ -1677,6 +1686,15 @@
    "describe": "{\"name\":\"document-version-request-changes\",\"domain\":\"review\",\"summary\":\"Ask for changes on a version under review\",\"description\":\"Sends a version in review back for rework. `comment` is required; `delegateRevision` hands the rework to ARCHOS as a task.\",\"annotations\":{\"title\":\"Ask for changes on a version under review\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"comment\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4000},\"delegateRevision\":{\"type\":\"boolean\"},\"ifMatch\":{\"type\":\"string\",\"minLength\":1}},\"required\":[\"comment\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
+   "name": "document-version-restore",
+   "domain": "review",
+   "summary": "Start a draft from an older signed-off version",
+   "description": "Opens a new draft carrying the bytes of an older published or superseded version, based on the current one. It becomes current only when a person files or approves it. Refused while the document already has an open draft. Empty body.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-version-restore\",\"domain\":\"review\",\"summary\":\"Start a draft from an older signed-off version\",\"description\":\"Opens a new draft carrying the bytes of an older published or superseded version, based on the current one. It becomes current only when a person files or approves it. Refused while the document already has an open draft. Empty body.\",\"annotations\":{\"title\":\"Start a draft from an older signed-off version\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"body\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "document-version-reviewer-list",
    "domain": "review",
    "summary": "List who can be asked to review a document",
@@ -1693,6 +1711,15 @@
    "readOnly": false,
    "destructive": false,
    "describe": "{\"name\":\"document-version-submit\",\"domain\":\"review\",\"summary\":\"Send a draft version to review\",\"description\":\"Submits a draft for review. `reviewerUserIds` (from document-version-reviewer-list; empty asks the assignees) or `reviewer`, one colleague by name or email; `orderMessage` the one-sentence order, `dueAt` optional. Reviewers then approve, reject or request changes.\",\"annotations\":{\"title\":\"Send a draft version to review\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"reviewerUserIds\":{\"default\":[],\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1}},\"reviewer\":{\"description\":\"One colleague by name or email, instead of `reviewerUserIds`; an unknown or ambiguous name is refused.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"orderMessage\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":500},\"dueAt\":{\"type\":\"string\",\"minLength\":1}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "document-version-withdraw",
+   "domain": "review",
+   "summary": "Take a draft back out of review",
+   "description": "Closes the open review round of a draft as withdrawn, so the draft can be changed again; the reviewers’ requests are resolved. An agent withdraws only a review it opened, or a draft it made, in this conversation. Empty body.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-version-withdraw\",\"domain\":\"review\",\"summary\":\"Take a draft back out of review\",\"description\":\"Closes the open review round of a draft as withdrawn, so the draft can be changed again; the reviewers’ requests are resolved. An agent withdraws only a review it opened, or a draft it made, in this conversation. Empty body.\",\"annotations\":{\"title\":\"Take a draft back out of review\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"body\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "drawing-calibration-list",
@@ -3100,8 +3127,8 @@
    "base-knowledge-edition-add",
    "project-record-get",
    "task-run-document-add",
-   "organization-member-list",
-   "project-profile-patch"
+   "project-profile-patch",
+   "organization-member-list"
   ],
   "Mitglied zu Projekt hinzufügen": [
    "project-person-add",
@@ -3112,8 +3139,8 @@
    "base-knowledge-edition-add",
    "project-record-get",
    "task-run-document-add",
-   "organization-member-list",
-   "project-profile-patch"
+   "project-profile-patch",
+   "organization-member-list"
   ],
   "list project members": [
    "project-member-list",
@@ -3284,39 +3311,39 @@
   ],
   "document versions": [
    "document-version-list",
-   "document-version-approve",
    "document-version-content-get",
    "document-version-content-replace",
    "document-version-diff",
    "document-version-fork",
    "document-version-get",
-   "document-version-publish",
+   "document-version-restore",
    "document-version-submit",
-   "document-version-reject"
+   "document-version-approve",
+   "document-version-publish"
   ],
   "Fassungen eines Dokuments": [
    "document-revision-question-answer",
    "document-version-list",
    "document-revision-question-get",
-   "document-version-approve",
    "document-version-content-get",
    "document-version-content-replace",
    "document-version-diff",
    "document-version-fork",
    "document-version-get",
-   "document-version-publish"
+   "document-version-restore",
+   "document-version-submit"
   ],
   "request review release": [
    "mention-request-release",
    "document-quarantine-allow-request",
    "document-version-request-changes",
    "document-version-submit",
-   "conversation-awaiting-get",
+   "document-version-withdraw",
    "release-note-list",
+   "conversation-awaiting-get",
    "document-review-list",
    "document-version-reviewer-list",
-   "drawing-review-get",
-   "drawing-review-start"
+   "drawing-review-get"
   ],
   "Freigabe anfordern": [
    "document-version-approve",
@@ -3324,11 +3351,11 @@
    "document-version-reviewer-list",
    "drawing-review-get",
    "drawing-review-start",
-   "document-version-publish",
    "drawing-review-change",
    "review-guest-link-list",
    "review-meeting-change",
-   "review-meeting-proposal-get"
+   "review-meeting-proposal-get",
+   "project-intake-complete"
   ],
   "project memory": [
    "project-memory-list",

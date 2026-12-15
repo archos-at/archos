@@ -117,5 +117,10 @@ export async function uploadNextRevision(
   const file = new File([upload], doc.filename, { type: upload.type })
   const uploaded = await uploadDocument(session, { projectId: doc.projectId, folderId: doc.folderId, file, onConflict: 'replace', olderRevision }, request)
   const revisions = revisionsOf(await readSheet(session, doc.id))
-  return { documentId: doc.id, unchanged: uploaded.unchanged === true, revision: revisions.find((revision) => revision.current) ?? null }
+  return {
+    documentId: doc.id,
+    unchanged: uploaded.unchanged === true,
+    revision: revisions.find((revision) => revision.current) ?? null,
+    staleDraft: uploaded.staleDraft ?? null,
+  }
 }

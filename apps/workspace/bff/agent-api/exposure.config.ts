@@ -284,6 +284,13 @@ export const EXPOSURE = {
   'document-version-approve': OFFERED,
   'document-version-content-get': OFFERED,
   'document-version-content-replace': OFFERED,
+  'document-version-discard': {
+    external: true,
+    agent: true,
+    agentWrites: 'direct',
+    reason:
+      'The transition table lets the agent discard only a draft it made in the same conversation (agent_own); a proposal would ask the person to confirm the agent tidying up its own work',
+  },
   'document-version-diff': OFFERED,
   'document-version-fork': OFFERED,
   'document-version-get': OFFERED,
@@ -291,8 +298,16 @@ export const EXPOSURE = {
   'document-version-publish': OFFERED,
   'document-version-reject': OFFERED,
   'document-version-request-changes': OFFERED,
+  'document-version-restore': OFFERED,
   'document-version-reviewer-list': OFFERED,
   'document-version-submit': OFFERED,
+  'document-version-withdraw': {
+    external: true,
+    agent: true,
+    agentWrites: 'direct',
+    reason:
+      'The transition table lets the agent withdraw only a review it opened, or a draft it made, in the same conversation (agent_own); anything else the route refuses',
+  },
   'project-annotation-list': OFFERED,
   'project-annotations-export': OFFERED,
 

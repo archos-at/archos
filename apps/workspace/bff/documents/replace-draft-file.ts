@@ -8,11 +8,6 @@ import { contentDigest } from './content-digest'
 import { replaceVersionFile } from './lifecycle'
 import { admitFileBeforeReading } from './upload-admission'
 
-/**
- * A person puts a file of their own into a draft (`replace_file`). The draft
- * keeps its kind of file: a plan stays a PDF. The bytes are judged as any
- * draft's are until the draft becomes current, when ingestion screens them.
- */
 export async function replaceDraftFile(
   session: AuthorizedSession,
   documentId: string,

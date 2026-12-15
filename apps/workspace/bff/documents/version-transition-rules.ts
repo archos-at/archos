@@ -24,7 +24,6 @@ export async function requireTransitionPermission(
 type OwnWorkVersion = Pick<DocumentVersion, 'createdByActor' | 'createdInConversationId'>
 type OwnWorkRound = Pick<DocumentVersionReview, 'requestedByActor' | 'requestedInConversationId'>
 
-/** The agent's own work: a version it made in this chat, or a round it opened in this chat. */
 export function isAgentOwnWork(
   version: OwnWorkVersion,
   openRound: OwnWorkRound | null,
@@ -61,9 +60,9 @@ export function assertGuards(
   if (transition.requires.comment && !input.comment?.trim()) {
     throw new UnprocessableError('This decision needs a comment', { op: transition.op })
   }
-  if (!transition.requires.ifMatch || version.contentHash === null) return
+  if (version.contentHash === null) return
   if (input.ifMatch == null) {
-    if (input.actingHuman === false) {
+    if (transition.requires.ifMatch && input.actingHuman === false) {
       throw new UnprocessableError('An agent write names the bytes it read: send ifMatch', {
         op: transition.op,
         reason: 'if-match-required',
@@ -79,7 +78,6 @@ export function assertGuards(
   }
 }
 
-/** Who asked for the open review: the round, or the stamps an older build wrote on the version. */
 function requesterOf(
   version: DocumentVersion,
   openRound: DocumentVersionReview | null,

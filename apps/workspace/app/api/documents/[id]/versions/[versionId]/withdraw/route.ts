@@ -1,3 +1,4 @@
+import { actingReaderIsAgent, actingTurn } from '@/lib/agent-api/acting-session'
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { toDocumentVersionView, transitionDocumentVersion } from '@/lib/documents/lifecycle'
 import { withdrawRequestSchema } from '@/lib/documents/lifecycle-types'
@@ -7,8 +8,16 @@ type Params = { id: string; versionId: string }
 export const POST = apiRoute<Params>(
   async ({ session, params, request }) => {
     await parseJsonBody(request, withdrawRequestSchema)
-    const version = await transitionDocumentVersion(session, params.id, params.versionId, 'withdraw', { request })
-    return { version: toDocumentVersionView(version) }
+    const version = await transitionDocumentVersion(session, params.id, params.versionId, 'withdraw', {
+      request,
+      ...(actingReaderIsAgent() ? { actingHuman: false, conversationId: actingTurn()?.conversationId ?? null } : {}),
+    })
+    return { version: await toDocumentVersionView(session.organizationId, version) }
   },
-  { authz: { enforcedBy: 'transitionDocumentVersion(withdraw) -> getAccessibleDocument + requireProjectAccess (project:documents:write | project:edit)' } }
+  {
+    authz: {
+      enforcedBy:
+        'transitionDocumentVersion(withdraw) -> getAccessibleDocument + requireProjectAccess (project:documents:write | project:edit); the agent only on a version it made, or a round it opened, in the conversation of its own turn',
+    },
+  }
 )

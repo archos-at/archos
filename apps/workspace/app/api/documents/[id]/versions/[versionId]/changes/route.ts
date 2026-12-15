@@ -15,7 +15,7 @@ export const POST = apiRoute<Params>(
       'request_changes',
       { comment, delegateRevision, ifMatch, request, locale: await getLocale() }
     )
-    return { version: toDocumentVersionView(version) }
+    return { version: await toDocumentVersionView(session.organizationId, version) }
   },
   { authz: { enforcedBy: 'transitionDocumentVersion(request_changes) -> getAccessibleDocument + requireProjectAccess (project:edit | project:documents:write)' } }
 )

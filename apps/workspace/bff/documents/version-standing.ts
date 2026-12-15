@@ -1,10 +1,10 @@
+import type { DocumentVersionTransition } from './lifecycle-transitions'
 import type {
   DocumentReviewOutcome,
   DocumentVersionStanding,
   DocumentVersionState,
 } from './lifecycle-vocabulary'
 
-/** The latest review round of a version, as standing needs it. */
 export interface StandingRound {
   readonly outcome: DocumentReviewOutcome
   readonly decidedContentHash: string | null
@@ -15,12 +15,6 @@ export interface StandingVersion {
   readonly contentHash: string | null
 }
 
-/**
- * Where a version stands: the one place that reads a stored state and its
- * latest review round together (ADR-0219). Rows an older build wrote
- * (`in_review`, `changes_requested`, `rejected`) stand where their names say,
- * so both encodings read the same on every path.
- */
 export function versionStanding(version: StandingVersion, latestRound: StandingRound | null): DocumentVersionStanding {
   switch (version.state) {
     case 'published':
@@ -46,7 +40,6 @@ export function versionStanding(version: StandingVersion, latestRound: StandingR
 
 export type VersionPosition = 'draft' | 'published' | 'superseded' | 'discarded'
 
-/** Where the transition table reads a stored version from: `(from, round)`. */
 export function transitionPosition(
   state: DocumentVersionState,
   roundOpen: boolean,
@@ -65,7 +58,6 @@ export function transitionPosition(
   }
 }
 
-/** The same position read off a standing, for a client that holds only the wire. */
 export function standingPosition(standing: DocumentVersionStanding): { from: VersionPosition; round: 'open' | 'none' } {
   switch (standing) {
     case 'draft':
@@ -82,11 +74,22 @@ export function standingPosition(standing: DocumentVersionStanding): { from: Ver
   }
 }
 
-/** A draft is stale when the current version is not the one it was forked from. */
 export function draftIsStale(
   version: { readonly baseVersionId: string | null },
   currentVersionId: string | null,
 ): boolean {
   if (currentVersionId === null) return false
   return version.baseVersionId !== currentVersionId
+}
+
+export function standingAfter(transition: Pick<DocumentVersionTransition, 'to' | 'roundWrite'>): DocumentVersionStanding {
+  switch (transition.roundWrite) {
+    case 'open':
+      return 'in_review'
+    case 'changes_requested':
+    case 'rejected':
+      return transition.roundWrite
+    default:
+      return transition.to
+  }
 }

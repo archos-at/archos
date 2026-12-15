@@ -46,18 +46,11 @@ export type DocumentLifecycleAuditAction =
   | 'document.version.published'
   | 'document.archived'
 
-/** Whether the row needs the version's review round open, closed, or does not ask. */
 export type RoundPosition = 'open' | 'none' | 'any'
 
-/**
- * `human`: only a person. `either`: a person or the agent at a person's request.
- * `agent_own`: a person, or the agent on its own work (a version it made in
- * this chat, or a round it opened in this chat).
- */
 export type TransitionActor = 'human' | 'either' | 'agent_own'
 
 export interface DocumentVersionTransition {
-  /** The stored state the row starts from, read through `transitionPosition`; null creates a version. */
   readonly from: 'draft' | null
   readonly round: RoundPosition
   readonly to: WrittenDocumentVersionState
@@ -70,12 +63,10 @@ export interface DocumentVersionTransition {
     readonly notSubmitter?: true
     readonly ifMatch?: true
     readonly reviewer?: true
-    /** The draft's base must be the current version, or a person says yes (`stale_draft`). */
     readonly current?: true
   }
   readonly auditAction: DocumentLifecycleAuditAction
   readonly promotes?: true
-  /** What the row does to the version's review round. */
   readonly roundWrite?: 'open' | Exclude<DocumentReviewOutcome, 'requested'>
   readonly effects: readonly DocumentVersionEffect[]
 }
@@ -245,10 +236,6 @@ function roundMatches(row: DocumentVersionTransition, round: 'open' | 'none'): b
   return row.round === 'any' || row.round === round
 }
 
-/**
- * The one row `(from, round, op)` picks. `from` is the version's position
- * (`transitionPosition`), or null for an op that creates a version.
- */
 export function findDocumentVersionTransition(
   from: 'draft' | 'published' | 'superseded' | 'discarded' | null,
   round: 'open' | 'none',
@@ -262,7 +249,6 @@ export function transitionsForOp(op: DocumentVersionOp): readonly DocumentVersio
   return DOCUMENT_VERSION_TRANSITIONS.filter((row) => row.op === op)
 }
 
-/** The ops the agent may send at all: those with any row that is not a person's alone. */
 export const AGENT_REACHABLE_OPS: readonly DocumentVersionOp[] = DOCUMENT_VERSION_OPS.filter((op) =>
   transitionsForOp(op).some((row) => row.actor !== 'human'),
 )

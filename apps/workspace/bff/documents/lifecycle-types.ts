@@ -17,6 +17,7 @@ export {
   DOCUMENT_VERSION_STANDINGS,
   DOCUMENT_VERSION_STATES,
   OPEN_DOCUMENT_VERSION_STATES,
+  WRITTEN_DOCUMENT_VERSION_STATES,
   type DocumentLifecycle,
   type DocumentSubmitActor,
   type DocumentVersionOrigin,

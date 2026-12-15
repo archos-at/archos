@@ -120,7 +120,6 @@ export async function promoteVersionToPublished(
   expected: SwapExpectation,
   patch: Partial<Omit<NewDocumentVersion, 'id' | 'organizationId' | 'documentId'>> = {},
   review?: ReviewRoundWrite,
-  /** The version the caller saw as current; another one current by now loses the swap. Undefined: not checked. */
   expectedCurrentVersionId?: string | null,
 ): Promise<{ version: DocumentVersion; superseded: DocumentVersion[] } | null> {
   const db = getDb()

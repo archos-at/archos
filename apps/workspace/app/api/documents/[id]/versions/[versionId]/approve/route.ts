@@ -14,7 +14,7 @@ export const POST = apiRoute<Params>(
       overOlder,
       request,
     })
-    return { version: toDocumentVersionView(version) }
+    return { version: await toDocumentVersionView(session.organizationId, version) }
   },
   { authz: { enforcedBy: 'transitionDocumentVersion(approve) -> getAccessibleDocument + requireProjectAccess (project:edit | project:documents:write)' } }
 )
