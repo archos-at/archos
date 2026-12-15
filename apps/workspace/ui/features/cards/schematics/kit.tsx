@@ -69,7 +69,13 @@ export const NormRefFooter: FC<NormRefFooterProps> = ({ reference, bare = false 
         <Quote className="card-caption max-w-prose">{reference.excerpt}</Quote>
       )}
       {corpusFileName && viewerOpen && (
-        <PdfViewerDialog open onOpenChange={setViewerOpen} fileName={corpusFileName} title={reference.document} />
+        <PdfViewerDialog
+          open
+          onOpenChange={setViewerOpen}
+          fileName={corpusFileName}
+          title={reference.document}
+          highlight={reference.excerpt}
+        />
       )}
     </div>
   )

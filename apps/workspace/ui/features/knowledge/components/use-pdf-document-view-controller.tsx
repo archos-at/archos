@@ -17,6 +17,7 @@ import { usePdfPagePaints } from '../hooks/use-pdf-page-paints'
 import { usePdfPageNavigation } from '../hooks/use-pdf-page-navigation'
 import { usePdfPassageScroll } from '../hooks/use-pdf-passage-scroll'
 import { usePassageLandingReport } from '../hooks/use-passage-landing-report'
+import { usePassageAcrossDocument } from '../hooks/use-passage-across-document'
 import { usePdfQuoteSelection } from '../hooks/use-pdf-quote-selection'
 import { usePdfTextSearch } from '../hooks/use-pdf-text-search'
 import { usePdfRegionFrame } from '../hooks/use-pdf-region-frame'
@@ -167,8 +168,23 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     targetWidth,
   })
 
+  const candidatePages =
+    doc && page && highlight
+      ? pagesWithin(page, MAX_SEARCH_RADIUS, doc.numPages)
+      : []
+  const nearMissed =
+    !hit && candidatePages.length > 0 && candidatePages.every((number) => missed.includes(number))
+  const across = usePassageAcrossDocument({
+    doc,
+    page,
+    highlight,
+    nearSearched: nearMissed ? candidatePages : null,
+  })
+  const passagePage = across.located ?? page
+
   const { registerPage, registerWidth, regionsOnPage, scrollToRegion, scrollToRects, revealPassage, handlePassage, handleMiss, radius } = usePdfPassageScroll({
     page,
+    passagePage,
     regions,
     doc,
     missed,
@@ -294,12 +310,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     if (doc) capturePosthog('document_opened', { kind: picture ? 'image' : 'pdf', library: 'pdfjs' })
   }, [doc, picture])
 
-  const candidatePages =
-    doc && page && highlight
-      ? pagesWithin(page, MAX_SEARCH_RADIUS, doc.numPages)
-      : []
-  const passageMissing =
-    !hit && candidatePages.length > 0 && candidatePages.every((number) => missed.includes(number))
+  const passageMissing = !hit && across.exhausted
   usePassageLandingReport({ page, highlight, hit, passageMissing })
 
   const revealCited =
@@ -369,6 +380,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     pageWidths,
     pages,
     passageMissing,
+    passagePage,
     password,
     ping,
     position,

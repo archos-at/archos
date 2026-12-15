@@ -230,3 +230,15 @@ def test_a_replayed_turn_keeps_each_documents_id_read_from_the_text():
     registry = _registered(*TWO_PLANS, records=False)
 
     assert [entry.document_id for entry in registry.all_sources()] == [BESTAND, DRAFT]
+
+
+class TestACitedPageTheTurnNeverRead:
+    def test_resolves_to_the_read_page_nearest_it_not_the_first_read(self):
+        registry = _registered(_chunk(DRAFT, page=2), _chunk(DRAFT, page=40), _chunk(DRAFT, page=43))
+
+        assert registry.entry_for_citation_key("Plan.pdf, p.42").citation_key == "Plan.pdf, p.43"
+
+    def test_a_read_page_it_names_still_wins(self):
+        registry = _registered(_chunk(DRAFT, page=2), _chunk(DRAFT, page=42))
+
+        assert registry.entry_for_citation_key("Plan.pdf, p.42").citation_key == "Plan.pdf, p.42"
