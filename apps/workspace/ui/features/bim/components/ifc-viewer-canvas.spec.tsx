@@ -483,7 +483,7 @@ describe('two fingers on a tablet', () => {
 
     camera.orbit.mockClear()
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 140, clientY: 130 })
-    expect(camera.orbit).toHaveBeenCalledWith(40, 30, true)
+    expect(camera.orbit).toHaveBeenCalledWith(40, 30)
   })
 
   it('does not select whatever the surviving finger is lifted over', async () => {
@@ -498,6 +498,82 @@ describe('two fingers on a tablet', () => {
 
     await waitFor(() => expect(renders.length).toBeGreaterThan(0))
     expect(onSelect).not.toHaveBeenCalled()
+  })
+})
+
+function turnWheel(canvas: Element, init: { deltaY: number; clientX: number; clientY: number; ctrlKey?: boolean }): void {
+  const event = new WheelEvent('wheel', { deltaY: init.deltaY, cancelable: true })
+  for (const [key, value] of Object.entries({ ctrlKey: false, ...init })) Object.defineProperty(event, key, { value })
+  canvas.dispatchEvent(event)
+}
+
+describe('the mouse on the model', () => {
+  beforeEach(() => {
+    stubCanvasHost()
+  })
+
+  it('zooms into the surface under the cursor, and stops when the wheel stops', async () => {
+    const { container } = await mountLoaded()
+    const canvas = container.querySelector('canvas')!
+    camera.zoom.mockClear()
+    raycasts.push({ point: { x: 1, y: 2, z: 3 } })
+
+    turnWheel(canvas, { deltaY: -100, clientX: 50, clientY: 40 })
+
+    expect(camera.zoom).toHaveBeenLastCalledWith(
+      -80, false, expect.any(Number), expect.any(Number), expect.any(Number), expect.any(Number), false,
+      { x: 1, y: 2, z: 3 }
+    )
+  })
+
+  it('looks for the surface once per turn of the wheel', async () => {
+    const { container } = await mountLoaded()
+    const canvas = container.querySelector('canvas')!
+    camera.zoom.mockClear()
+    raycasts.push({ point: { x: 1, y: 2, z: 3 } })
+
+    turnWheel(canvas, { deltaY: -100, clientX: 50, clientY: 40 })
+    turnWheel(canvas, { deltaY: -100, clientX: 51, clientY: 40 })
+
+    expect(camera.zoom.mock.calls.map((call) => call[7])).toEqual([{ x: 1, y: 2, z: 3 }, { x: 1, y: 2, z: 3 }])
+  })
+
+  it('zooms a trackpad pinch as far as the fingers spread, not as a dolly', async () => {
+    const { container } = await mountLoaded()
+    const canvas = container.querySelector('canvas')!
+    camera.zoom.mockClear()
+
+    turnWheel(canvas, { deltaY: -3, ctrlKey: true, clientX: 50, clientY: 40 })
+
+    expect(camera.zoom.mock.calls[0]?.[0]).toBeCloseTo(-30)
+    expect(camera.zoom.mock.calls[0]?.[6]).toBe(false)
+  })
+
+  it('turns around the point it grabs, and only as far as the hand moves', async () => {
+    const { container } = await mountLoaded()
+    const canvas = container.querySelector('canvas')!
+    camera.setOrbitCenter.mockClear()
+    camera.orbit.mockClear()
+    raycasts.push({ point: { x: 4, y: 0, z: 1 } })
+
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 120, clientY: 100 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 130, clientY: 100 })
+
+    expect(camera.setOrbitCenter.mock.calls).toEqual([[{ x: 4, y: 0, z: 1 }]])
+    expect(camera.orbit.mock.calls).toEqual([[20, 0], [10, 0]])
+  })
+
+  it('keeps turning around the selected element when one is chosen', async () => {
+    const { container } = await mountLoaded({ selectedExpressId: 21 })
+    const canvas = container.querySelector('canvas')!
+    camera.setOrbitCenter.mockClear()
+    raycasts.push({ point: { x: 4, y: 0, z: 1 } })
+
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 120, clientY: 100 })
+
+    expect(camera.setOrbitCenter).not.toHaveBeenCalled()
   })
 })
 

@@ -264,7 +264,11 @@ each row states how many of its elements publish no value.
 
 ### The 3D view
 
-Drag to orbit, Shift-drag to pan, scroll to zoom, click to select.
+Drag to orbit, Shift-drag to pan, scroll to zoom, click to select. Scrolling
+zooms into whatever is under the pointer and stops when the wheel stops; a
+trackpad pinch zooms as far as your fingers spread. A drag turns the model
+around the point you grabbed, or around the selected element when there is
+one, and follows your hand without gliding on.
 **Durchsichtig** ghosts everything that is not selected or highlighted, so a wall
 inside a building is still findable.
 

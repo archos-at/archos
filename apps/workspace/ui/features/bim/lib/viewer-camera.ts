@@ -133,14 +133,32 @@ export function parseCameraState(params: URLSearchParams): BimViewerCameraState 
   return { view, section, orthographic }
 }
 
+export const WHEEL_ZOOM_SCALE = 0.8
+export const PINCH_ZOOM_SCALE = 10
+
 export function wheelZoomDelta(
   deltaY: number,
   deltaMode: number,
   canvasHeight: number,
-  scale = 0.5
+  pinch = false
 ): number {
   const unit = deltaMode === 1 ? 16 : deltaMode === 2 ? Math.max(canvasHeight, 1) : 1
-  return deltaY * unit * scale
+  return deltaY * unit * (pinch ? PINCH_ZOOM_SCALE : WHEEL_ZOOM_SCALE)
+}
+
+export const WHEEL_GESTURE_GAP_MS = 200
+export const WHEEL_GESTURE_DRIFT_PX = 4
+
+export function continuesWheelGesture(
+  previous: { at: number; x: number; y: number } | null,
+  next: { at: number; x: number; y: number }
+): boolean {
+  return (
+    previous !== null &&
+    next.at - previous.at < WHEEL_GESTURE_GAP_MS &&
+    Math.abs(next.x - previous.x) <= WHEEL_GESTURE_DRIFT_PX &&
+    Math.abs(next.y - previous.y) <= WHEEL_GESTURE_DRIFT_PX
+  )
 }
 
 export function pointerDragged(
