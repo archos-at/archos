@@ -44,7 +44,8 @@ vi.mock('@/features/documents', async (importOriginal) => ({
   },
 }))
 
-vi.mock('@/features/documents/file-preview', () => ({
+vi.mock('@/features/documents/file-preview', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/documents/file-preview')>()),
   fileItemFromStatus: (body: { id: string; filename: string }) => ({ ...body }),
 }))
 
