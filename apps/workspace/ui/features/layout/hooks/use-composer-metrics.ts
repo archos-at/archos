@@ -28,7 +28,9 @@ const heightOf = (node: Element): number => node.getBoundingClientRect().height
 
 const leadOf = (node: Element): number => {
   const card = node.querySelector('[data-composer-card]')
-  return card ? card.getBoundingClientRect().top - node.getBoundingClientRect().top : 0
+  if (!card) return 0
+  const corner = Number.parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0
+  return card.getBoundingClientRect().top - node.getBoundingClientRect().top + corner
 }
 
 export interface ComposerMetrics {

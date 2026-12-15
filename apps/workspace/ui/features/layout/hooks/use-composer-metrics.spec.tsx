@@ -63,7 +63,7 @@ const Harness = ({
     <div data-testid="column" data-h={columnHeight} style={metrics.columnVars}>
       {composerMounted && (
         <div data-testid="composer" data-h={composerHeight} data-top={700} ref={metrics.composerRef}>
-          <div data-composer-card data-top={716} />
+          <div data-composer-card data-top={716} style={{ borderTopLeftRadius: '12px' }} />
         </div>
       )}
     </div>
@@ -178,12 +178,12 @@ describe('useComposerMetrics', () => {
       expect(columnVar(container, '--composer-h')).toBe('240px')
     })
 
-    test('publishes how far the card stands below the composer’s top, the room a band above it must also cover', () => {
+    test('publishes how far below the composer’s top the card’s straight edge begins, the room a band above it must also cover', () => {
       const { container } = render(<Harness isThreadEmpty={false} />)
-      expect(columnVar(container, '--composer-lead')).toBe('16px')
+      expect(columnVar(container, '--composer-lead')).toBe('28px')
       container.querySelector<HTMLElement>('[data-composer-card]')!.dataset.top = '764'
       ticks.forEach((tick) => tick())
-      expect(columnVar(container, '--composer-lead')).toBe('64px')
+      expect(columnVar(container, '--composer-lead')).toBe('76px')
     })
   })
 })
