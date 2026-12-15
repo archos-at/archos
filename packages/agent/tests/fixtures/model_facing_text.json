@@ -783,19 +783,17 @@
     }
   },
   "backend_tool:law_lookup": {
-    "description": "Answers a legal question from RIS with the provisions themselves: the national statutes, each Bundesland's statutes (building codes among them) and court decisions. Office uploads and the technical guidelines are knowledge_search's.\nOne call reads the address out of the question (§/Artikel, the named law, the Bundesland), finds the law in the verified catalogue or searches RIS live, reads at most two documents and cuts out the provisions that answer; no document number is needed.\nReturns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, Citation and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
+    "description": "Answers a legal question from RIS with the provisions themselves: the national statutes, each Bundesland's statutes (building codes among them) and court decisions. Office uploads and the technical guidelines are knowledge_search's.\nOne call reads the address out of the question (§/Artikel, the named law, the Bundesland), finds the law in the verified catalogue or searches RIS live, reads at most two documents and cuts out the provisions that answer; no document number is needed.\n`question`: in German, as the person means it, not a search string. `instrument`: a law's name (\"Bauordnung für Wien\"), with a § (\"§ 63 Bauordnung für Wien\"; up to six, \"§§ 75 und 81 Bauordnung für Wien\", and past six it names those it did not read), a RIS document number or a www.ris.bka.gv.at URL; a route address from the project's legal basis goes in verbatim. `jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …); omitted, it comes from `instrument`, the question, then the project's site, and the answer says which. `as_of`: YYYY-MM-DD, a filing day; a past day is read only from RIS version documents of that day, a miss rather than today's text; which law binds that day is the project's legal basis (project-base-get with asOf). `application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees.\nReturns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, Citation and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
     "schema": {
       "additionalProperties": false,
       "properties": {
         "application": {
           "default": "",
-          "description": "Only for the non-statute collections: \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees. Empty for statute law.",
           "title": "Application",
           "type": "string"
         },
         "as_of": {
           "default": "",
-          "description": "YYYY-MM-DD: the text in force on that day (a submission's filing day). A past day is read only from RIS version documents of that day, a miss rather than today's text; today or a later day reads today's text and says so. Which law and edition bind on that day is the project's legal basis (project-base-get with asOf); `as_of` reads that law's text as it stood.",
           "title": "As Of",
           "type": "string"
         },
@@ -807,18 +805,15 @@
         },
         "instrument": {
           "default": "",
-          "description": "An address: \"Bauordnung für Wien\", \"§ 63 Bauordnung für Wien\", a RIS document number or a www.ris.bka.gv.at URL. A named § is cut out by its number, deterministically; up to six in one call (\"§§ 75 und 81 Bauordnung für Wien\"), and past six it names those it did not read. A line of the project's legal basis that names a route address gives the instrument of its route: pass it verbatim.",
           "title": "Instrument",
           "type": "string"
         },
         "jurisdiction": {
           "default": "",
-          "description": "The Bundesland (\"Wien\", \"Niederösterreich\", …). Omitted, it is taken from `instrument`, the question, then the project's site, and the answer says which.",
           "title": "Jurisdiction",
           "type": "string"
         },
         "question": {
-          "description": "The legal question in German, as the person means it, not a search string.",
           "title": "Question",
           "type": "string"
         }
@@ -12355,7 +12350,7 @@
     }
   },
   "tool:chat:annotation_create": {
-    "description": "Places one annotation (Anmerkung) on a document and returns its number: a lasting mark a person acts on (defect, question, hint, or a check's result). It applies at once, seen by everyone in the document, and unless `proposed` is false stays a proposal until a person takes it over or dismisses it: say it is proposed, not entered. Read annotation_list first so nothing is marked twice. To point the asker at a place, write `:place` in the answer; presence points for colleagues while you answer; many marks on one document go through call_operation `annotation-batch-create`. On a page: `page`, `shape` (default region), `x`, `y`, and `w`, `h` for a region, estimated with look, as shares of the page from the top left; a measurement on a PDF drawing is a `line`, `path` or `polygon` on the ordered `points` drawing_measure answered. In a text file give `passage`, on a building model `elements`, instead of a place. It lands on the current Fassung; `kind` defaults to defect. A check's result sets `finding` with its evidence in `basis`; the same finding on several documents takes one call each with one shared `link`. `finding` and `link` sit only on a page.",
+    "description": "Places one annotation (Anmerkung) on a document and returns its number: a lasting mark a person acts on (defect, question, hint, or a check's result). It applies at once, seen by everyone in the document, and unless `proposed` is false stays a proposal until a person takes it over or dismisses it: say it is proposed, not entered. Read annotation_list first so nothing is marked twice. To point the asker at a place, write `:place[A]{page= x= y=}` in the answer; presence points for colleagues while you answer; many marks on one document go through call_operation `annotation-batch-create`. On a page: `page`, `shape` (default region), `x`, `y`, and `w`, `h` for a region, estimated with look, as shares of the page from the top left; a measurement on a PDF drawing is a `line`, `path` or `polygon` on the ordered `points` drawing_measure answered. In a text file give `passage`, on a building model `elements`, instead of a place. It lands on the current Fassung; `kind` defaults to defect. A check's result sets `finding` with its evidence in `basis`; the same finding on several documents takes one call each with one shared `link`. `finding` and `link` sit only on a page.",
     "schema": {
       "properties": {
         "body": {
@@ -12867,7 +12862,7 @@
     }
   },
   "tool:chat:conversation_draft_file": {
-    "description": "Files a draft from the conversation’s working directory into the project when the person asks for it: at once, marked as made by the agent, not proposed. Filing again after the draft changed updates the filed document. Refused as `same-name`: set `force` once the person confirmed. Refused as `changed-in-project`: a person edited the filed copy, and only they decide `overChanges`.",
+    "description": "Files a draft (path from its card) into the project at once, as made by the agent, not proposed: into `folderId` or the folder named `folder`, under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` once the person confirmed. 409 `changed-in-project`: a person edited the filed copy; only they decide `overChanges`.",
     "schema": {
       "properties": {
         "body": {
@@ -13862,17 +13857,15 @@
     }
   },
   "tool:chat:law_lookup": {
-    "description": "Answers a legal question from RIS with the provisions themselves: the national statutes, each Bundesland's statutes (building codes among them) and court decisions. Office uploads and the technical guidelines are knowledge_search's.\nOne call reads the address out of the question (§/Artikel, the named law, the Bundesland), finds the law in the verified catalogue or searches RIS live, reads at most two documents and cuts out the provisions that answer; no document number is needed.\nReturns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, Citation and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
+    "description": "Answers a legal question from RIS with the provisions themselves: the national statutes, each Bundesland's statutes (building codes among them) and court decisions. Office uploads and the technical guidelines are knowledge_search's.\nOne call reads the address out of the question (§/Artikel, the named law, the Bundesland), finds the law in the verified catalogue or searches RIS live, reads at most two documents and cuts out the provisions that answer; no document number is needed.\n`question`: in German, as the person means it, not a search string. `instrument`: a law's name (\"Bauordnung für Wien\"), with a § (\"§ 63 Bauordnung für Wien\"; up to six, \"§§ 75 und 81 Bauordnung für Wien\", and past six it names those it did not read), a RIS document number or a www.ris.bka.gv.at URL; a route address from the project's legal basis goes in verbatim. `jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …); omitted, it comes from `instrument`, the question, then the project's site, and the answer says which. `as_of`: YYYY-MM-DD, a filing day; a past day is read only from RIS version documents of that day, a miss rather than today's text; which law binds that day is the project's legal basis (project-base-get with asOf). `application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees.\nReturns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, Citation and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
     "schema": {
       "properties": {
         "application": {
           "default": "",
-          "description": "Only for the non-statute collections: \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees. Empty for statute law.",
           "type": "string"
         },
         "as_of": {
           "default": "",
-          "description": "YYYY-MM-DD: the text in force on that day (a submission's filing day). A past day is read only from RIS version documents of that day, a miss rather than today's text; today or a later day reads today's text and says so. Which law and edition bind on that day is the project's legal basis (project-base-get with asOf); `as_of` reads that law's text as it stood.",
           "type": "string"
         },
         "conclusion": {
@@ -13882,16 +13875,13 @@
         },
         "instrument": {
           "default": "",
-          "description": "An address: \"Bauordnung für Wien\", \"§ 63 Bauordnung für Wien\", a RIS document number or a www.ris.bka.gv.at URL. A named § is cut out by its number, deterministically; up to six in one call (\"§§ 75 und 81 Bauordnung für Wien\"), and past six it names those it did not read. A line of the project's legal basis that names a route address gives the instrument of its route: pass it verbatim.",
           "type": "string"
         },
         "jurisdiction": {
           "default": "",
-          "description": "The Bundesland (\"Wien\", \"Niederösterreich\", …). Omitted, it is taken from `instrument`, the question, then the project's site, and the answer says which.",
           "type": "string"
         },
         "question": {
-          "description": "The legal question in German, as the person means it, not a search string.",
           "type": "string"
         }
       },
@@ -13902,7 +13892,7 @@
     }
   },
   "tool:chat:list_files": {
-    "description": "Lists the reader's files as the Files pane shows them and filters them by metadata `ls` and `glob` cannot see: Thema, Dokumentart, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the inventory.\nInputs, all optional: with none, every file under /project/, /office/ and /chat/, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` one shelf by key: project (/project/), office_shelf (/office/), session (/chat/), base (/law/oib/) or personal (Meine Ablage); base and personal are listed only when asked. `sort=` folder (default), name or newest. `limit=` rows per page (40, at most 100); `offset=` the next page.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. Write file names exactly as returned: each becomes a link.",
+    "description": "Lists the reader's files as the Files pane shows them and filters them by metadata `ls` and `glob` cannot filter on: Thema, Dokumentart, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the inventory.\nInputs, all optional: with none, every file under /project/, /office/ and /chat/, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` one shelf by key: project (/project/), office_shelf (/office/), session (/chat/), base (/law/oib/) or personal (Meine Ablage); base and personal are listed only when asked. `sort=` folder (default), name or newest. `limit=` rows per page (40, at most 100); `offset=` the next page.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. Write file names exactly as returned: each becomes a link.",
     "schema": {
       "properties": {
         "added_since": {
@@ -14080,7 +14070,7 @@
     }
   },
   "tool:chat:presence": {
-    "description": "Who has this document open now: page, viewport, selected annotation, frame being drawn; use it when „hier“ or „das“ is not settled by the focus region. `page`, `x`, `y` move your pointer there (optional `label`, at most 80 characters); `w`, `h` and a `label` add a frame, placed after `look`. Both show to colleagues in the document until your answer ends; for the asker write `:place` in the answer, and a lasting mark is annotation_create. Coordinates: shares of the page as shown, 0 to 1, from the top left. `document`: file name or id; empty: the document open on the canvas, else this chat's document.",
+    "description": "Who has this document open now: page, viewport, selected annotation, frame being drawn; use it when „hier“ or „das“ is not settled by the focus region. `page`, `x`, `y` move your pointer there (optional `label`, at most 80 characters); `w`, `h` and a `label` add a frame, placed after `look`. Both show to colleagues in the document until your answer ends; for the asker write `:place[A]{page= x= y=}` in the answer, and a lasting mark is annotation_create. Coordinates: shares of the page as shown, 0 to 1, from the top left. `document`: file name or id; empty: the document open on the canvas, else this chat's document.",
     "schema": {
       "properties": {
         "document": {
@@ -14258,7 +14248,7 @@
     }
   },
   "tool:chat:show_in_viewer": {
-    "description": "Moves the person's document viewer beside the chat to the one place your answer points at, once per answer: a second call is refused, and it is never for browsing. For a file the person only wants to open, surface_documents' card is lighter; to point at a spot inside your answer, write `:place` there. `action`: `open_document` (optionally at `page`), `highlight_passage` (`page` and `passage`, the exact words on that page, at most a sentence or two), `highlight_region` (`page` and `region=[x, y, w, h]`, shares of the page as shown, as `look` takes them), `compare_revisions` (`against`: an older Fassung of the same document), `focus_ifc_element` (an `.ifc` model and `element`, the element's IFC GlobalId). `document`: the file name from the inventory or a hit's `Citation:` line, or a document id; empty: the document open on the canvas, else this chat's document. It is a proposal: once your answer has arrived, their page offers it with a way back and they decide, so describe the place, not their screen. Only a document of the office or the project opens; a chat attachment, and a document they may not see, are refused.",
+    "description": "Moves the person's document viewer beside the chat to the one place your answer points at, once per answer: a second call is refused, and it is never for browsing. For a file the person only wants to open, surface_documents' card is lighter; to mark a spot in your answer, write `:place[A]{page=2 x=0.43 y=0.24}` there. `action`: `open_document` (optionally at `page`), `highlight_passage` (`page` and `passage`, the exact words on that page, at most a sentence or two), `highlight_region` (`page` and `region=[x, y, w, h]`, shares of the page as shown, as `look` takes them), `compare_revisions` (`against`: an older Fassung of the same document), `focus_ifc_element` (an `.ifc` model and `element`, the element's IFC GlobalId). `document`: the file name from the inventory or a hit's `Citation:` line, or a document id; empty: the document open on the canvas, else this chat's document. It is a proposal: once your answer has arrived, their page offers it with a way back and they decide, so describe the place, not their screen. Only a document of the office or the project opens; a chat attachment, and a document they may not see, are refused.",
     "schema": {
       "properties": {
         "action": {

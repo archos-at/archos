@@ -11,6 +11,8 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.estate_paths import ESTATE_MOUNTS
+from agent.common.estate_paths import MOUNT_ROOTS
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
@@ -191,6 +193,14 @@ logger = logging.getLogger(__name__)
 _EQUIVALENT.update({"ae": _EQUIVALENT["ä"], "oe": _EQUIVALENT["ö"], "ue": _EQUIVALENT["ü"], "ss": _EQUIVALENT["ß"]})
 
 
+def folder_without_mount(folder: str | None) -> str | None:
+    given = (folder or "").strip()
+    path = f"/{given.strip('/')}/"
+    mounts = ESTATE_MOUNTS if given.startswith("/") else ()
+    root = next((MOUNT_ROOTS[mount] for mount in mounts if path.startswith(MOUNT_ROOTS[mount])), "/")
+    return path[len(root) :].strip("/") or None
+
+
 async def _turn_rows(search_config: Any) -> list[FileRow]:
     from agent.knowledge.restricted_collections import is_restricted_collection
 
@@ -331,7 +341,7 @@ async def _list_body(
         rows,
         default_shelves=turn.own_shelves,
         shelf=shelf,
-        folder=(folder or "").strip().strip("/") or None,
+        folder=folder_without_mount(folder),
         name_contains=(name_contains or "").strip() or None,
         doc_class=doc_class,
         added_since=added_since,

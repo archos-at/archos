@@ -222,17 +222,15 @@ const ENTRIES = [
     domain: 'knowledge',
     summary: 'Look up a law at its official source and read the provision',
     description:
-      'Answer a legal question from the official legal database of the site’s country, with the actual provisions, quotable ' +
-      'and citable. Call it when the question turns on what a law says: the building codes and other statutes, the acts ' +
-      'behind them, and court decisions; a technical guideline a law makes binding belongs here for its binding force. For ' +
-      'the content of technical guidelines or the office’s documents, call knowledge-search. One call reads the address out ' +
-      'of the question, finds the law, downloads at most two documents and cuts out the provisions that answer it. ' +
-      '`question`: the legal question as the person means it, in the language of the law, not a list of search terms. ' +
-      '`jurisdiction`: the region (a state or province), when the person named one. `instrument`: an address when you have ' +
-      'one (a law’s name or a citation with its section, a document number of the source, or a URL on its site); name every ' +
-      'section you need in one call, up to six. `application`: only for case law, the gazettes or drafts; leave it empty for ' +
-      'statute law. Returns numbered passages, each with its source, document type, clause, a citation key to quote verbatim ' +
-      'and the provision’s text. A miss says what was searched and one concrete retry.',
+      'Answers a legal question from the official legal database of the site’s country with the provisions themselves, ' +
+      'quotable and citable: building codes and other statutes, court decisions, and a technical ' +
+      'guideline a law makes binding, for its binding force. A guideline’s content and the office’s documents are ' +
+      'knowledge-search’s. One call reads the address out of the question, finds the law, reads at most two documents and ' +
+      'cuts out the provisions. `question`: as the person means it, in the law’s language, not search terms. ' +
+      '`jurisdiction`: the region, when named. `instrument`: a law’s name or a section citation, a ' +
+      'document number or a URL of the source; up to six sections in one call. `application`: only for case law, the ' +
+      'gazettes or drafts. Returns passages headed by an id `[S…]` to cite, with source, document type, clause and text; ' +
+      'a miss says what was searched and one concrete retry.',
     needsProject: false,
     openWorld: true,
   },

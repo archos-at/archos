@@ -61,7 +61,7 @@ CHAT_WORDING = {
         ("Citation (the document's name)", "Citation (the document's name, for `document` in look or show_in_viewer)"),
     ),
     "list_files": (
-        ("filters them by metadata:", "filters them by metadata `ls` and `glob` cannot see:"),
+        ("filters them by metadata:", "filters them by metadata `ls` and `glob` cannot filter on:"),
         (
             "every file of the project, the Bürobibliothek and this conversation",
             "every file under /project/, /office/ and /chat/",

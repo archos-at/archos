@@ -47,8 +47,8 @@ DESCRIPTIONS = {
         "Who has this document open now: page, viewport, selected annotation, frame being drawn; use it when „hier“ "
         "or „das“ is not settled by the focus region. `page`, `x`, `y` move your pointer there (optional `label`, at "
         "most 80 characters); `w`, `h` and a `label` add a frame, placed after `look`. Both show to colleagues in the "
-        "document until your answer ends; for the asker write `:place` in the answer, and a lasting mark is "
-        "annotation_create. Coordinates: shares of the page as shown, 0 to 1, from the top left. "
+        "document until your answer ends; for the asker write `:place[A]{page= x= y=}` in the answer, and a "
+        "lasting mark is annotation_create. Coordinates: shares of the page as shown, 0 to 1, from the top left. "
         f"{_DOCUMENT}"
     ),
     "annotation_list": (

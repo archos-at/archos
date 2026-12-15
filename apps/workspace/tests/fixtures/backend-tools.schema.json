@@ -1144,19 +1144,17 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Answers a legal question from RIS with the provisions themselves: the national statutes, each Bundesland's statutes (building codes among them) and court decisions. Office uploads and the technical guidelines are knowledge_search's.\nOne call reads the address out of the question (§/Artikel, the named law, the Bundesland), finds the law in the verified catalogue or searches RIS live, reads at most two documents and cuts out the provisions that answer; no document number is needed.\nReturns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, Citation and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
+      "description": "Answers a legal question from RIS with the provisions themselves: the national statutes, each Bundesland's statutes (building codes among them) and court decisions. Office uploads and the technical guidelines are knowledge_search's.\nOne call reads the address out of the question (§/Artikel, the named law, the Bundesland), finds the law in the verified catalogue or searches RIS live, reads at most two documents and cuts out the provisions that answer; no document number is needed.\n`question`: in German, as the person means it, not a search string. `instrument`: a law's name (\"Bauordnung für Wien\"), with a § (\"§ 63 Bauordnung für Wien\"; up to six, \"§§ 75 und 81 Bauordnung für Wien\", and past six it names those it did not read), a RIS document number or a www.ris.bka.gv.at URL; a route address from the project's legal basis goes in verbatim. `jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …); omitted, it comes from `instrument`, the question, then the project's site, and the answer says which. `as_of`: YYYY-MM-DD, a filing day; a past day is read only from RIS version documents of that day, a miss rather than today's text; which law binds that day is the project's legal basis (project-base-get with asOf). `application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees.\nReturns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, Citation and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "application": {
             "default": "",
-            "description": "Only for the non-statute collections: \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees. Empty for statute law.",
             "title": "Application",
             "type": "string"
           },
           "as_of": {
             "default": "",
-            "description": "YYYY-MM-DD: the text in force on that day (a submission's filing day). A past day is read only from RIS version documents of that day, a miss rather than today's text; today or a later day reads today's text and says so. Which law and edition bind on that day is the project's legal basis (project-base-get with asOf); `as_of` reads that law's text as it stood.",
             "title": "As Of",
             "type": "string"
           },
@@ -1168,18 +1166,15 @@
           },
           "instrument": {
             "default": "",
-            "description": "An address: \"Bauordnung für Wien\", \"§ 63 Bauordnung für Wien\", a RIS document number or a www.ris.bka.gv.at URL. A named § is cut out by its number, deterministically; up to six in one call (\"§§ 75 und 81 Bauordnung für Wien\"), and past six it names those it did not read. A line of the project's legal basis that names a route address gives the instrument of its route: pass it verbatim.",
             "title": "Instrument",
             "type": "string"
           },
           "jurisdiction": {
             "default": "",
-            "description": "The Bundesland (\"Wien\", \"Niederösterreich\", …). Omitted, it is taken from `instrument`, the question, then the project's site, and the answer says which.",
             "title": "Jurisdiction",
             "type": "string"
           },
           "question": {
-            "description": "The legal question in German, as the person means it, not a search string.",
             "title": "Question",
             "type": "string"
           }

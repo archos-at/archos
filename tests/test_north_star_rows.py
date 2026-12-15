@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import ast
 import json
 import re
 import sys
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
@@ -37,8 +37,9 @@ def _canvas_members() -> set[str]:
 
 
 def _file_change_operations() -> set[str]:
-    source = (REPO_ROOT / "packages/agent/src/agent/tools/files/register.py").read_text(encoding="utf-8")
-    return set(ast.literal_eval(re.search(r"^_OPERATIONS = (\(.*?\))", source, re.MULTILINE).group(1)))
+    from agent.cards.file_operation_card import FileOperationKind
+
+    return set(get_args(FileOperationKind))
 
 
 ESTATE_TOOLS = {"ls", "glob", "grep", "read_file"}

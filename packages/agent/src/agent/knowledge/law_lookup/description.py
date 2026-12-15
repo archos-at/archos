@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from typing import Any
 from urllib.parse import urlparse
 
 from pydantic import BaseModel
@@ -37,68 +36,41 @@ def _document_host(law: LawSource) -> str:
 def describe(law: LawSource) -> str:
     name, word = law.wording.source, law.wording.subdivision
     units = "/".join(unit.forms[0] for unit in law.lookup.locus.units)
+    sign, plural, work = law.section_sign, law.section_plural, law.wording.example_work
+    choices = law.lookup.territory.choices[:2] if law.lookup.territory else ()
+    conjunction = law.lookup.locus.conjunctions[0] if law.lookup.locus.conjunctions else ","
+    examples = ", ".join(f'"{choice}"' for choice in choices)
     return (
-        f"Answers a legal question from {name} with the provisions themselves: the national "
-        f"statutes, each {word}'s statutes (building codes among them) and court decisions. Office uploads and "
-        "the technical guidelines are knowledge_search's.\n"
+        f"Answers a legal question from {name} with the provisions themselves: the national statutes, each "
+        f"{word}'s statutes (building codes among them) and court decisions. Office uploads and the technical "
+        "guidelines are knowledge_search's.\n"
         f"One call reads the address out of the question ({units}, the named law, the {word}), finds the law in "
         f"the verified catalogue or searches {name} live, reads at most two documents and cuts out the provisions "
         "that answer; no document number is needed.\n"
+        f"`question`: in {law.wording.language or law.lookup.language}, as the person means it, not a search "
+        "string. "
+        f'`instrument`: a law\'s name ("{work}"), with a {sign} ("{sign} 63 {work}"; up to six, '
+        f'"{plural} 75 {conjunction} 81 {work}", and past six it names those it did not read), a {name} document '
+        f"number or a {_document_host(law)} URL; a route address from the project's legal basis goes in verbatim. "
+        f"`jurisdiction`: the {word} ({examples}, …); omitted, it comes from `instrument`, the question, then the "
+        "project's site, and the answer says which. "
+        f"`as_of`: YYYY-MM-DD, a filing day; a past day is read only from {name} version documents of that day, a "
+        "miss rather than today's text; which law binds that day is the project's legal basis (project-base-get "
+        f"with asOf). `application`: only for {_collections_line(law)}.\n"
         "Returns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, "
-        "Citation and the provision's text. A miss says what was searched, which "
-        f"{word} was assumed and where that came from, what matched but was not read, and one concrete retry."
+        f"Citation and the provision's text. A miss says what was searched, which {word} was assumed and where "
+        "that came from, what matched but was not read, and one concrete retry."
     )
 
 
 def input_model(law: LawSource) -> type[BaseModel]:
-    wording = law.wording
-    name, word = wording.source, wording.subdivision
-    sign, plural = law.section_sign, law.section_plural
-    choices = law.lookup.territory.choices[:2] if law.lookup.territory else ()
-    examples = ", ".join(f'"{choice}"' for choice in choices)
-    conjunction = law.lookup.locus.conjunctions[0] if law.lookup.locus.conjunctions else ","
-    work = wording.example_work
-    language = wording.language or law.lookup.language
-
-    def text(description: str) -> Any:
-        return Field(default="", description=description)
-
     return create_model(
         "LawLookupInput",
         __config__=ConfigDict(extra="forbid"),
-        question=(
-            str,
-            Field(description=f"The legal question in {language}, as the person means it, not a search string."),
-        ),
-        conclusion=(str, text(CONCLUSION_DESCRIPTION)),
-        jurisdiction=(
-            str,
-            text(
-                f"The {word} ({examples}, …). Omitted, it is taken from `instrument`, the question, then the "
-                "project's site, and the answer says which."
-            ),
-        ),
-        instrument=(
-            str,
-            text(
-                f'An address: "{work}", "{sign} 63 {work}", a {name} document number or a {_document_host(law)} '
-                f"URL. A named {sign} is cut out by its number, deterministically; up to six in one call "
-                f'("{plural} 75 {conjunction} 81 {work}"), and past six it names those it did not read. A line of '
-                "the project's legal basis that names a route address gives the instrument of its route: pass it "
-                "verbatim."
-            ),
-        ),
-        application=(
-            str,
-            text(f"Only for the non-statute collections: {_collections_line(law)}. Empty for statute law."),
-        ),
-        as_of=(
-            str,
-            text(
-                "YYYY-MM-DD: the text in force on that day (a submission's filing day). A past day is read only "
-                f"from {name} version documents of that day, a miss rather than today's text; today or a later day "
-                "reads today's text and says so. Which law and edition bind on that day is the project's legal "
-                "basis (project-base-get with asOf); `as_of` reads that law's text as it stood."
-            ),
-        ),
+        question=(str, ...),
+        conclusion=(str, Field(default="", description=CONCLUSION_DESCRIPTION)),
+        jurisdiction=(str, ""),
+        instrument=(str, ""),
+        application=(str, ""),
+        as_of=(str, ""),
     )

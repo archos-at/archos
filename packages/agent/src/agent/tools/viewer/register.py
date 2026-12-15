@@ -43,7 +43,8 @@ ACTIONS: tuple[str, ...] = get_args(ViewerActionName)
 DESCRIPTION = (
     "Moves the person's document viewer beside the chat to the one place your answer points at, once per answer: a "
     "second call is refused, and it is never for browsing. For a file the person only wants to open, "
-    "surface_documents' card is lighter; to point at a spot inside your answer, write `:place` there. `action`: "
+    "surface_documents' card is lighter; to mark a spot in your answer, write `:place[A]{page=2 x=0.43 y=0.24}` "
+    "there. `action`: "
     "`open_document` (optionally at `page`), `highlight_passage` (`page` and `passage`, the exact words on that "
     "page, at most a sentence or two), `highlight_region` (`page` and `region=[x, y, w, h]`, shares of the page as "
     "shown, as `look` takes them), `compare_revisions` (`against`: an older Fassung of the same document), "
