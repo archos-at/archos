@@ -1064,6 +1064,10 @@
     "de": "Ein Textabschnitt, der über einen Seitenumbruch reicht, zeigt jetzt den Seitenbereich an, zum Beispiel Seiten 4 bis 5, statt nur die erste Seite."
   },
   {
+    "en": "A passage the agent found by searching your files now opens in the version it was found in, too. If a newer version was uploaded since, the source says so (\"Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung\") and offers the current one.",
+    "de": "Eine Passage, die der Agent in Ihren Dateien gefunden hat, wird jetzt ebenfalls in der Fassung geöffnet, in der sie gefunden wurde. Wurde seitdem eine neuere Fassung hochgeladen, weist die Quelle darauf hin („Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung“) und bietet die aktuelle Fassung an."
+  },
+  {
     "en": "A password-protected PDF asks for its password instead of failing. A PDF that cannot be opened offers to try again, or to open it in the browser.",
     "de": "Ein passwortgeschütztes PDF fordert zur Eingabe des Passworts auf, statt einen Fehler auszugeben. Lässt sich ein PDF nicht öffnen, können Sie es erneut versuchen oder im Browser öffnen."
   },
