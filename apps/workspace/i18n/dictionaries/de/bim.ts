@@ -513,6 +513,11 @@ export const bim: typeof en.bim = {
     measure: 'Messen',
     section: 'Schnitt',
     annotate: 'Anmerkung',
+    hint: {
+      measure: 'Strecken am Modell, Punkt für Punkt',
+      section: 'Das Gebäude waagrecht aufschneiden',
+      annotate: 'Eine Anmerkung an das Modell setzen',
+    },
     ask: 'Fragen',
     properties: 'Eigenschaften',
     mode: 'Grundriss oder 3D',

@@ -508,6 +508,11 @@ export const bim = {
     measure: 'Measure',
     section: 'Section',
     annotate: 'Annotation',
+    hint: {
+      measure: 'Distances on the model, point by point',
+      section: 'Cut the building horizontally',
+      annotate: 'Put an annotation on the model',
+    },
     ask: 'Ask',
     properties: 'Properties',
     mode: 'Floor plan or 3D',

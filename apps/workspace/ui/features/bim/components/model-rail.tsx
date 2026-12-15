@@ -4,6 +4,7 @@ import type { JSX, ReactNode } from 'react'
 import { ArrowDownToLine, ArrowUpToLine, MessageSquarePlus, Ruler, Scissors, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FloatingToolbar, ToolbarTextButton } from '@/components/ui/floating-toolbar'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 import { formatMetresIn } from '../lib/format-value'
@@ -13,9 +14,9 @@ import { ViewerSlider, ViewerSurface } from './viewer'
 
 const ARMED =
   'bg-primary text-primary-foreground hover:bg-interaction-primary-hover hover:text-primary-foreground contrast-more:text-primary-foreground'
-const RAIL_WORD = 'h-auto w-full min-w-14 flex-col gap-1 px-2 py-1.5 [&_svg]:size-4 pointer-coarse:h-auto pointer-coarse:min-h-11'
+const RAIL_TOOL = 'size-10 p-0 [&_svg]:size-5 pointer-coarse:size-11'
 
-/** The model's tools at the right edge of the stage, as on a plan; what the armed tool needs stands beside its word. */
+/** The model's tools at the right edge of the stage, square glyphs as in the file view, each named in its tooltip; what the armed one needs stands beside it. */
 export function ModelRail({ model, touch }: { model: ModelViewController; touch: boolean }): JSX.Element {
   const { marks, measures, section, t, viewport } = model
   const ready = viewport.status.phase === 'ready'
@@ -30,6 +31,7 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
       {measures && (
         <RailWord
           label={t('view.measure')}
+          hint={t('view.hint.measure')}
           icon={Ruler}
           armed={measuring}
           disabled={!ready}
@@ -41,6 +43,7 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
       )}
       <RailWord
         label={t('view.section')}
+          hint={t('view.hint.section')}
         icon={Scissors}
         armed={section !== null}
         disabled={!ready || model.mode === 'plan'}
@@ -52,6 +55,7 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
       {marks.available && marks.review.canAnnotate && (
         <RailWord
           label={t('view.annotate')}
+          hint={t('view.hint.annotate')}
           icon={MessageSquarePlus}
           armed={marks.capturing || marks.draft !== null}
           disabled={!marks.canCapture}
@@ -66,6 +70,7 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
 
 function RailWord({
   label,
+  hint,
   icon: Icon,
   armed,
   disabled,
@@ -75,6 +80,7 @@ function RailWord({
   beside = null,
 }: {
   label: string
+  hint: string
   icon: LucideIcon
   armed: boolean
   disabled: boolean
@@ -85,17 +91,25 @@ function RailWord({
 }): JSX.Element {
   return (
     <div className="relative flex w-full">
-      <ToolbarTextButton
-        aria-pressed={armed}
-        disabled={disabled}
-        className={cn('text-foreground', RAIL_WORD, armed && ARMED)}
-        data-attr={attr}
-        data-testid={testId}
-        onClick={onClick}
-      >
-        <Icon aria-hidden />
-        {label}
-      </ToolbarTextButton>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolbarTextButton
+            aria-label={label}
+            aria-pressed={armed}
+            disabled={disabled}
+            className={cn('text-foreground', RAIL_TOOL, armed && ARMED)}
+            data-attr={attr}
+            data-testid={testId}
+            onClick={onClick}
+          >
+            <Icon aria-hidden />
+          </ToolbarTextButton>
+        </TooltipTrigger>
+        <TooltipContent side="left" className="max-w-56">
+          <span className="block font-medium">{label}</span>
+          <span className="text-background/75 block font-normal">{hint}</span>
+        </TooltipContent>
+      </Tooltip>
       {beside && <div className="absolute top-1/2 right-full mr-2 -translate-y-1/2">{beside}</div>}
     </div>
   )
