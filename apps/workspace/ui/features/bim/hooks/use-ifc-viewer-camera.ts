@@ -4,6 +4,7 @@ import { cameraMoveDuration } from '../lib/reduced-motion'
 import { boundsCentre, rendererPreset } from '../lib/viewer-camera'
 import { captureFrameOptions } from '../lib/viewer-performance'
 import { modelBoundsMetres } from '../components/ifc-viewer-canvas-helpers'
+import { storeyBaseOf } from '../lib/render-frame'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 
@@ -124,7 +125,9 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
       onBoundsRef.current?.(null)
       return
     }
-    onBoundsRef.current?.(modelBoundsMetres(rendererRef.current))
+    const renderer = rendererRef.current
+    const bounds = modelBoundsMetres(renderer)
+    onBoundsRef.current?.(bounds && renderer ? { ...bounds, storeyBaseMetres: storeyBaseOf(renderer) } : null)
   }, [ready])
 
   useEffect(() => {

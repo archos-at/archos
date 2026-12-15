@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
+import type { IfcViewerCut } from './use-ifc-viewer-cut'
+import { withReceded } from '../lib/plan-cut'
 
-export function useIfcViewerScene(viewer: IfcViewerState & IfcViewerFrame) {
+export function useIfcViewerScene(viewer: IfcViewerState & IfcViewerFrame & IfcViewerCut) {
   const {
     canvasRef,
     colorOverrides,
@@ -10,6 +12,7 @@ export function useIfcViewerScene(viewer: IfcViewerState & IfcViewerFrame) {
     hiddenExpressIds,
     isolatedExpressIds,
     ready,
+    receded,
     rendererRef,
     requestFrame,
     selectedExpressId,
@@ -21,13 +24,14 @@ export function useIfcViewerScene(viewer: IfcViewerState & IfcViewerFrame) {
     const device = renderer.getGPUDevice()
     const pipeline = renderer.getPipeline()
     if (!device || !pipeline) return
-    if (colorOverrides && colorOverrides.size > 0) {
-      renderer.getScene().setColorOverrides(colorOverrides, device, pipeline)
+    const overrides = withReceded(colorOverrides, receded)
+    if (overrides) {
+      renderer.getScene().setColorOverrides(overrides, device, pipeline)
     } else {
       renderer.getScene().clearColorOverrides()
     }
     requestFrame()
-  }, [colorOverrides, ready, requestFrame])
+  }, [colorOverrides, receded, ready, requestFrame])
 
   useEffect(() => {
     if (ready) requestFrame()
