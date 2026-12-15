@@ -11,9 +11,9 @@ const guests = [
   { personId: 'guest_lena', name: 'Lena Gruber', label: 'MEP', external: true },
 ]
 
-function guestMenu(update: DocumentReview['update']) {
+async function guestMenu(update: DocumentReview['update']) {
   const review = { round: { review: { people: guests } }, documentId: 'doc-1', update } as unknown as DocumentReview
-  render(
+  const { unmount } = render(
     <I18nProvider initialLocale="en" fixedLocale>
       <DropdownMenu open>
         <DropdownMenuTrigger asChild>
@@ -28,19 +28,36 @@ function guestMenu(update: DocumentReview['update']) {
   const trigger = screen.getByRole('menuitem', { name: 'Visible to' })
   trigger.focus()
   fireEvent.keyDown(trigger, { key: 'ArrowRight' })
-  return screen.findByRole('menu', { name: 'Visible to' })
+  return { choice: await screen.findByRole('menu', { name: 'Visible to' }), unmount }
+}
+
+function pending() {
+  let land: () => void = () => undefined
+  const update = vi.fn(() => new Promise<never>((resolve) => (land = () => resolve(undefined as never))))
+  return { update: update as unknown as DocumentReview['update'], calls: update, land: () => land() }
 }
 
 describe('who a mark is visible to, from its right-click', () => {
   it('holds the other guests while one change is saved, so a second never starts from the list before it', async () => {
-    let land: () => void = () => undefined
-    const update = vi.fn(() => new Promise<never>((resolve) => (land = () => resolve(undefined as never))))
-    const choice = await guestMenu(update as unknown as DocumentReview['update'])
+    const { update, calls, land } = pending()
+    const { choice } = await guestMenu(update)
     fireEvent.click(within(choice).getByRole('menuitemcheckbox', { name: /Jakob Huber/ }))
-    expect(update).toHaveBeenCalledWith('ann-1', { sharedWith: ['guest_lena'] })
+    expect(calls).toHaveBeenCalledWith('ann-1', { sharedWith: ['guest_lena'] })
     expect(within(choice).getByRole('menuitemcheckbox', { name: /Lena Gruber/ })).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(within(choice).getByRole('menuitemcheckbox', { name: /Lena Gruber/ }))
-    expect(update).toHaveBeenCalledTimes(1)
+    expect(calls).toHaveBeenCalledTimes(1)
+    await act(async () => land())
+    expect(within(choice).getByRole('menuitemcheckbox', { name: /Lena Gruber/ })).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('still holds them when the menu is closed and opened again before the change lands', async () => {
+    const { update, calls, land } = pending()
+    const first = await guestMenu(update)
+    fireEvent.click(within(first.choice).getByRole('menuitemcheckbox', { name: /Jakob Huber/ }))
+    first.unmount()
+    const { choice } = await guestMenu(update)
+    fireEvent.click(within(choice).getByRole('menuitemcheckbox', { name: /Lena Gruber/ }))
+    expect(calls).toHaveBeenCalledTimes(1)
     await act(async () => land())
     expect(within(choice).getByRole('menuitemcheckbox', { name: /Lena Gruber/ })).not.toHaveAttribute('aria-disabled')
   })

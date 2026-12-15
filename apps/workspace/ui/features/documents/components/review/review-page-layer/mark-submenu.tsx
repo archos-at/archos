@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import { useSyncExternalStore, type JSX } from 'react'
 import { CalendarDays, Eye, User } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -25,16 +25,29 @@ const dayAfter = (days: number): string => {
   return localCalendarDay(date)
 }
 
+const writesInFlight = new Map<string, number>()
+const listeners = new Set<() => void>()
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
+}
+function track(annotationId: string, by: 1 | -1): void {
+  const count = (writesInFlight.get(annotationId) ?? 0) + by
+  if (count > 0) writesInFlight.set(annotationId, count)
+  else writesInFlight.delete(annotationId)
+  listeners.forEach((listener) => listener())
+}
+
 export function MarkSubmenu({ entry, annotation, review }: { entry: 'assignee' | 'due' | 'visibleTo'; annotation: AnnotationView; review: DocumentReview }): JSX.Element {
   const t = useTranslations(filesCopy)
   const failed = () => toast.error(t('review.actionFailed'), reviewToast())
-  const [saving, setSaving] = useState(false)
+  const saving = useSyncExternalStore(subscribe, () => writesInFlight.has(annotation.id), () => false)
   const update = (changes: Parameters<DocumentReview['update']>[1]) => {
-    setSaving(true)
+    track(annotation.id, 1)
     void review
       .update(annotation.id, changes)
       .catch(failed)
-      .finally(() => setSaving(false))
+      .finally(() => track(annotation.id, -1))
   }
   const [assignees] = useDocumentAssignees(review.documentId, entry === 'assignee')
   const [Icon, label, attr] = entry === 'assignee' ? [User, t('review.menu.assignee'), 'sheet-menu-assignee'] : entry === 'due' ? [CalendarDays, t('review.menu.due'), 'sheet-menu-due'] : [Eye, t('review.menu.visibleTo'), 'sheet-menu-visible']
@@ -80,7 +93,7 @@ function AssigneeChoice({ annotation, assignees, update }: { annotation: Annotat
   )
 }
 
-/** Each guest box writes the whole list, so the boxes wait for one write to land before the next starts from it. */
+/** Each guest box writes the whole list, so the boxes wait for one write to land before the next starts from it, even across a closed and reopened menu. */
 function GuestChoice({ annotation, review, update, saving }: { annotation: AnnotationView; review: DocumentReview; update: Update; saving: boolean }): JSX.Element {
   const guests = (review.round.review?.people ?? []).filter((person) => person.external)
   const shared = annotation.sharedWith ?? []
