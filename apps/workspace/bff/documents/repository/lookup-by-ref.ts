@@ -7,9 +7,8 @@ import { documentNameFamily, nextFreeDocumentName } from '../next-free-name'
 import { documentNameKey, documentNameMatchKey, holdsDocumentName } from '../name-match'
 import { documents, type Document, type DocumentAuthor } from '@/lib/db/schema/documents'
 import type { DocumentScreeningOutcome } from '@/lib/db/schema/documents'
-import { documentVisibleTo, internalRead } from '../visibility'
+import { documentVisibleTo, internalRead, underLiveNameIndex } from '../visibility'
 import { DOCUMENT_LIST_LIMIT } from './list'
-import { underLiveNameIndex } from './live-name'
 
 export async function findDocumentAuthoredByRef(
   ref: string,

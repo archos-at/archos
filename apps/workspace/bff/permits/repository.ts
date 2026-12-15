@@ -2,7 +2,7 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import { CROSS_PROJECT_MAX_PERMIT_REQUIREMENTS, CROSS_PROJECT_MAX_PERMITS } from '@/lib/cross-project/types'
 import { getDb } from '@/lib/db'
-import { documentVisibleTo, internalRead, SCREENED_ONLY } from '@/lib/documents/visibility'
+import { documentVisibleTo, internalRead, SCREENED_ONLY, underLiveNameIndex } from '@/lib/documents/visibility'
 import { documents } from '@/lib/db/schema/documents'
 import { permitRecords, permitRequirements, type PermitRecordKind, type PermitRequirementKind } from '@/lib/db/schema/permit-records'
 import { projects } from '@/lib/db/schema/projects'
@@ -10,7 +10,6 @@ import { contentTokens, jaccardSimilarity, normalizeContentGerman } from '@/lib/
 import { cosineSimilaritySql, embedNote, type EmbeddedNote } from '@/lib/knowledge/embeddings'
 import { fuseHybridRelevance } from '@/lib/knowledge/recall-scoring'
 import { AmbiguousDocumentNameError } from '../documents/ambiguous-name'
-import { underLiveNameIndex } from '../documents/repository/live-name'
 import type { LiveFolderAccess } from './live-access'
 
 export const PERMIT_MAX_RECORDS = CROSS_PROJECT_MAX_PERMITS

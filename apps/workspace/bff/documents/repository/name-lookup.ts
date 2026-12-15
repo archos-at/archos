@@ -7,9 +7,8 @@ import { isUuid } from '@/lib/ids'
 import { documentAliasKey, documentNameVariants } from '../name-match'
 import { FILENAME_LOOKUP_MAX_NAMES } from '../filename-lookup'
 import { documents, type DocumentAuthor, type DocumentLifecycle } from '@/lib/db/schema/documents'
-import { documentVisibleTo, type DocumentReader } from '../visibility'
+import { documentVisibleTo, underLiveNameIndex, type DocumentReader } from '../visibility'
 import { DOCUMENT_LIST_LIMIT, type ListProjectDocumentsOptions, outsideHiddenFolders } from './list'
-import { underLiveNameIndex } from './live-name'
 
 export interface RevisionCounterpartRow {
   id: string

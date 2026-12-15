@@ -39,7 +39,7 @@ keeps a storage name of its own, `generated/<document id>/<name>`, and shows its
 title as `display_name`; an upload under either name is its next version. The
 unique index, the upload's lookup (`findLiveDocumentByFilename`) and the upload
 dialog's name probe read the same rows, `underLiveNameIndex`
-(`bff/documents/repository/live-name.ts`). When a person's document is stored
+(`bff/documents/visibility.ts`). When a person's document is stored
 under the very name the agent's only shows, the upload goes to the person's.
 An upload that already knows its document (`POST /api/documents/{id}/revisions`,
 a move answered „Ersetzen“) names it by id, `onConflict: { replaces: id }`, and

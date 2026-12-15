@@ -5,8 +5,7 @@ import { withOptionalTenant } from '@/lib/db/tenant-context'
 import { documents } from '@/lib/db/schema/documents'
 import { outsideTheBin } from '../shelf'
 import type { DocumentScreeningOutcome } from '@/lib/db/schema/documents'
-import { documentVisibleTo, internalRead, screenedFor } from '../visibility'
-import { underLiveNameIndex } from './live-name'
+import { documentVisibleTo, internalRead, screenedFor, underLiveNameIndex } from '../visibility'
 
 export interface StoredDocumentFile {
   id: string
