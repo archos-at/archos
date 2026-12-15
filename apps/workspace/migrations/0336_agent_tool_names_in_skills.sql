@@ -1,12 +1,19 @@
--- Reverse 0335: ifc-spatial-reasoning, reading-drawings and execute back to
--- the text 0331 and 0333 wrote (revisions bd8dca55..., e182a687...,
--- 39b954e9...), on the same rows, with a `files` audit row each. An edit made
--- in Platform -> Skills after 0335 is overwritten.
+-- 0336: the agent's tools now reach the model by their own names, without the
+-- group they are registered in, and the platform skills that name them follow:
+--   ops__bim_model_query -> bim_model_query, ops__annotation_create ->
+--   annotation_create, ops__conversation_draft_file -> conversation_draft_file,
+--   canvas__marks -> annotation_list, canvas__room -> presence,
+--   workspace__call -> call_operation.
+-- The skills are the latest text of ifc-spatial-reasoning and execute (0331)
+-- and reading-drawings (0333); every other byte is theirs. Written as 0333
+-- wrote its edit: the same rows, a new revision, the files written again with
+-- their size and sha256, and a `files` audit row. An edit made in
+-- Platform -> Skills after 0331 and 0333 is overwritten.
 
--- ifc-spatial-reasoning: 3 files, revision bd8dca55c38e38640c55c53d377eefa57042969211d393c43940745c0617efa0
+-- ifc-spatial-reasoning: 3 files, revision cdbf3602735c9aedc1c285b6fc7d2bd81b5ac74873beb8fcf26c4a792ccadd1d
 UPDATE "platform_skills" SET
   "description" = $s_b762e645$A figure from the building model? Measure it, and name it right.$s_b762e645$,
-  "body" = $s_233af448$# Measure on the model
+  "body" = $s_8fd1bae2$# Measure on the model
 
 The tool descriptions list every operation and measure. This skill holds what
 they leave out: the round budget, one call for many elements, and numbers that
@@ -57,15 +64,15 @@ rest".
 
 ## Which tool
 
-`ops__bim_model_query` reads what the file **declares**: fast, model-wide,
+`bim_model_query` reads what the file **declares**: fast, model-wide,
 empty where the export wrote nothing. `ifc_measure` measures the **geometry**,
 also where nothing is declared, always with a tolerance.
 
 | The question | Call |
 |---|---|
-| How many, which, what value the file holds | `ops__bim_model_query`, `body.op`: `types`, `elements`, `aggregate`, `properties` |
-| Room schedule, quantities by material | `ops__bim_model_query`, `body.op`: `schedule`, `takeoff` |
-| How complete the model is, what changed | `ops__bim_model_query`, `body.op`: `health`, `compare`, `compliance-diff` |
+| How many, which, what value the file holds | `bim_model_query`, `body.op`: `types`, `elements`, `aggregate`, `properties` |
+| Room schedule, quantities by material | `bim_model_query`, `body.op`: `schedule`, `takeoff` |
+| How complete the model is, what changed | `bim_model_query`, `body.op`: `health`, `compare`, `compliance-diff` |
 | One measure on one element or a known id list | `ifc_measure`: `measure` |
 | One measure across a storey, a room group, a type | `ifc_measure`: `survey` |
 | Every measure on one element | `ifc_measure`: `element_profile` |
@@ -73,7 +80,7 @@ also where nothing is declared, always with a tolerance.
 | What borders, contains or lies above what | `ifc_measure`: `relations` |
 | A whole fire-safety or envelope question | `ifc_measure`: `fire`, `envelope`, each with `kind` |
 
-With several models in the project, name the one you mean: `ops__bim_model_query`
+With several models in the project, name the one you mean: `bim_model_query`
 takes `params.modelId` (an id or a piece of the file name), `ifc_measure` takes
 `model_name`. The project's only model needs no name. Without one the tool
 answers with the list of models: pass that on rather than pick one.
@@ -130,14 +137,14 @@ questions.
 
 - Highlight exactly the ids on the measurement's `Bezug:` line: they are the
   elements the number came from.
-- Every GlobalId and rule id comes from a line `ops__bim_model_query` or
-  `ifc_measure` returned this turn (rule ids from `ops__bim_model_query` with
+- Every GlobalId and rule id comes from a line `bim_model_query` or
+  `ifc_measure` returned this turn (rule ids from `bim_model_query` with
   `body.op: "compliance"`). An invented id highlights the wrong element and
   looks real.
 - `status` follows the provision: `info` until a limit is applied. A red
-  `fail` is a finding and needs a clause behind it.$s_233af448$,
+  `fail` is a finding and needs a clause behind it.$s_8fd1bae2$,
   "metadata" = $s_1399a8e1${"agents":"researcher","cards":"ifc_viewer,ifc_element,ifc_schedule,ifc_compliance,ifc_diff","title":"Measuring the model"}$s_1399a8e1$::jsonb,
-  "revision" = 'bd8dca55c38e38640c55c53d377eefa57042969211d393c43940745c0617efa0',
+  "revision" = 'cdbf3602735c9aedc1c285b6fc7d2bd81b5ac74873beb8fcf26c4a792ccadd1d',
   "updated_at" = now()
 WHERE "name" = 'ifc-spatial-reasoning';
 --> statement-breakpoint
@@ -148,7 +155,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_05d29cee$---
+  ('SKILL.md', convert_to($f_5c7ccbea$---
 name: ifc-spatial-reasoning
 description: A figure from the building model? Measure it, and name it right.
 metadata:
@@ -208,15 +215,15 @@ rest".
 
 ## Which tool
 
-`ops__bim_model_query` reads what the file **declares**: fast, model-wide,
+`bim_model_query` reads what the file **declares**: fast, model-wide,
 empty where the export wrote nothing. `ifc_measure` measures the **geometry**,
 also where nothing is declared, always with a tolerance.
 
 | The question | Call |
 |---|---|
-| How many, which, what value the file holds | `ops__bim_model_query`, `body.op`: `types`, `elements`, `aggregate`, `properties` |
-| Room schedule, quantities by material | `ops__bim_model_query`, `body.op`: `schedule`, `takeoff` |
-| How complete the model is, what changed | `ops__bim_model_query`, `body.op`: `health`, `compare`, `compliance-diff` |
+| How many, which, what value the file holds | `bim_model_query`, `body.op`: `types`, `elements`, `aggregate`, `properties` |
+| Room schedule, quantities by material | `bim_model_query`, `body.op`: `schedule`, `takeoff` |
+| How complete the model is, what changed | `bim_model_query`, `body.op`: `health`, `compare`, `compliance-diff` |
 | One measure on one element or a known id list | `ifc_measure`: `measure` |
 | One measure across a storey, a room group, a type | `ifc_measure`: `survey` |
 | Every measure on one element | `ifc_measure`: `element_profile` |
@@ -224,7 +231,7 @@ also where nothing is declared, always with a tolerance.
 | What borders, contains or lies above what | `ifc_measure`: `relations` |
 | A whole fire-safety or envelope question | `ifc_measure`: `fire`, `envelope`, each with `kind` |
 
-With several models in the project, name the one you mean: `ops__bim_model_query`
+With several models in the project, name the one you mean: `bim_model_query`
 takes `params.modelId` (an id or a piece of the file name), `ifc_measure` takes
 `model_name`. The project's only model needs no name. Without one the tool
 answers with the list of models: pass that on rather than pick one.
@@ -281,13 +288,13 @@ questions.
 
 - Highlight exactly the ids on the measurement's `Bezug:` line: they are the
   elements the number came from.
-- Every GlobalId and rule id comes from a line `ops__bim_model_query` or
-  `ifc_measure` returned this turn (rule ids from `ops__bim_model_query` with
+- Every GlobalId and rule id comes from a line `bim_model_query` or
+  `ifc_measure` returned this turn (rule ids from `bim_model_query` with
   `body.op: "compliance"`). An invented id highlights the wrong element and
   looks real.
 - `status` follows the provision: `info` until a limit is applied. A red
   `fail` is a finding and needs a clause behind it.
-$f_05d29cee$, 'UTF8'), 6984, '05d29cee8022add2c4918e9755d294456e7b8150fe371c8e6b32e0b631b25ccc', true),
+$f_5c7ccbea$, 'UTF8'), 6949, '5c7ccbeaa544e886029885248c8197da238e898799d5f0702acce886496146d7', true),
   ('references/chains.md', convert_to($f_e1dbaa33$# Worked chains
 
 Examples of the four steps, not the method itself. For any other rule the same
@@ -395,10 +402,10 @@ SELECT "id", "name", 'files', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
 WHERE "name" = 'ifc-spatial-reasoning';
 --> statement-breakpoint
--- reading-drawings: 2 files, revision e182a6874083cdaea53594531fd17a17fca5993b499a546cf5cec4c5fa8beef8
+-- reading-drawings: 2 files, revision b1fa8dacf93f610ed78e25505a13e61a52c9563204e9bb4e6a0b2d135d9ef032
 UPDATE "platform_skills" SET
   "description" = $s_061bac17$A new index, a count, a site photo or the sheet list? What the drawings say, with what was not read.$s_061bac17$,
-  "body" = $s_619351fc$# Read drawings
+  "body" = $s_581a74ab$# Read drawings
 
 Four cases an architect brings, in the order they meet them, each worked with
 the operations a person uses. The error to prevent is a check that writes on
@@ -408,7 +415,7 @@ its own word, or reports as checked what it never read.
 
 - **Ask before you write.** Say what you will compare, at which index, what
   you leave out and why; write after the person's yes. Your findings stay
-  proposals (`ops__annotation_create`). Resolving or carrying a mark and
+  proposals (`annotation_create`). Resolving or carrying a mark and
   linking two files as indexes of one drawing each need the person's yes in
   this conversation.
 - **Show it on the plan.** The result is the card a call returns
@@ -423,27 +430,27 @@ its own word, or reports as checked what it never read.
 - **Set aside stays aside.** Give a finding its `subject` (room number,
   schedule row). A finding a person set aside (`annotation-set-aside`, with a
   reason) is not raised again: `annotation-batch-create` and
-  `ops__annotation_create` list it under `notRaised`; a single `annotation-create` answers 409
+  `annotation_create` list it under `notRaised`; a single `annotation-create` answers 409
   `set-aside-earlier` with it in `details.notRaised`. Say "2 set aside
   earlier, not raised again" in one line and never propose it again.
 
 ## Names
 
-In the chat an operation runs through `workspace__call`, at the door through
+In the chat an operation runs through `call_operation`, at the door through
 `call-operation`. Three have a native tool in the chat:
 
 | Chat | Door |
 |---|---|
 | `drawing_measure` | `document-measure` |
-| `ops__annotation_create` (one mark a call) | `annotation-create`, `annotation-batch-create` (200, all or none) |
-| `canvas__marks` | `annotation-list` |
+| `annotation_create` (one mark a call) | `annotation-create`, `annotation-batch-create` (200, all or none) |
+| `annotation_list` | `annotation-list` |
 
 A finding has a `finding` state and the `kind` that goes with it: `deviation`
 a `defect`, `undecidable` a `question`, `met` and `not_read` (a region only) a
 `hint`. Its evidence is in `basis`: the schedule row,
 both printed figures, the measured value with its interval. The same finding on
 two files: one write per file, the same `link` (chat) or `findingGroupId`
-(door). Read `canvas__marks` first so nothing is marked twice.
+(door). Read `annotation_list` first so nothing is marked twice.
 
 ## 1. A new index of a plan
 
@@ -472,11 +479,11 @@ two files: one write per file, the same `link` (chat) or `findingGroupId`
    page). Only when the words fit no symbol, `look` for one clean instance
    on the plan, not in the legend, and pass it as `from`.
 2. Give the number found and the places to check apart; frame a few
-   of those with `canvas__room`. Name what was not looked at (`could not be looked at`,
+   of those with `presence`. Name what was not looked at (`could not be looked at`,
    `were not looked at`) and the remedy as given. "No count" is never zero.
 3. Places become findings only on request, in the state the person names:
    one `annotation-batch-create` with one `findingGroupId`, or
-   `ops__annotation_create`, one call per place.
+   `annotation_create`, one call per place.
 
 ## 3. A site photo against the open marks
 
@@ -498,9 +505,9 @@ two files: one write per file, the same `link` (chat) or `findingGroupId`
    one is current. A null number, index or scale was not read from the title
    block: say so.
 
-Calls and answers per case: [worked examples](references/worked-examples.md).$s_619351fc$,
+Calls and answers per case: [worked examples](references/worked-examples.md).$s_581a74ab$,
   "metadata" = $s_5178673a${"agents":"researcher","title":"Reading drawings"}$s_5178673a$::jsonb,
-  "revision" = 'e182a6874083cdaea53594531fd17a17fca5993b499a546cf5cec4c5fa8beef8',
+  "revision" = 'b1fa8dacf93f610ed78e25505a13e61a52c9563204e9bb4e6a0b2d135d9ef032',
   "updated_at" = now()
 WHERE "name" = 'reading-drawings';
 --> statement-breakpoint
@@ -511,7 +518,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_a0730334$---
+  ('SKILL.md', convert_to($f_8b2cee99$---
 name: reading-drawings
 description: A new index, a count, a site photo or the sheet list? What the drawings say, with what was not read.
 metadata:
@@ -529,7 +536,7 @@ its own word, or reports as checked what it never read.
 
 - **Ask before you write.** Say what you will compare, at which index, what
   you leave out and why; write after the person's yes. Your findings stay
-  proposals (`ops__annotation_create`). Resolving or carrying a mark and
+  proposals (`annotation_create`). Resolving or carrying a mark and
   linking two files as indexes of one drawing each need the person's yes in
   this conversation.
 - **Show it on the plan.** The result is the card a call returns
@@ -544,27 +551,27 @@ its own word, or reports as checked what it never read.
 - **Set aside stays aside.** Give a finding its `subject` (room number,
   schedule row). A finding a person set aside (`annotation-set-aside`, with a
   reason) is not raised again: `annotation-batch-create` and
-  `ops__annotation_create` list it under `notRaised`; a single `annotation-create` answers 409
+  `annotation_create` list it under `notRaised`; a single `annotation-create` answers 409
   `set-aside-earlier` with it in `details.notRaised`. Say "2 set aside
   earlier, not raised again" in one line and never propose it again.
 
 ## Names
 
-In the chat an operation runs through `workspace__call`, at the door through
+In the chat an operation runs through `call_operation`, at the door through
 `call-operation`. Three have a native tool in the chat:
 
 | Chat | Door |
 |---|---|
 | `drawing_measure` | `document-measure` |
-| `ops__annotation_create` (one mark a call) | `annotation-create`, `annotation-batch-create` (200, all or none) |
-| `canvas__marks` | `annotation-list` |
+| `annotation_create` (one mark a call) | `annotation-create`, `annotation-batch-create` (200, all or none) |
+| `annotation_list` | `annotation-list` |
 
 A finding has a `finding` state and the `kind` that goes with it: `deviation`
 a `defect`, `undecidable` a `question`, `met` and `not_read` (a region only) a
 `hint`. Its evidence is in `basis`: the schedule row,
 both printed figures, the measured value with its interval. The same finding on
 two files: one write per file, the same `link` (chat) or `findingGroupId`
-(door). Read `canvas__marks` first so nothing is marked twice.
+(door). Read `annotation_list` first so nothing is marked twice.
 
 ## 1. A new index of a plan
 
@@ -593,11 +600,11 @@ two files: one write per file, the same `link` (chat) or `findingGroupId`
    page). Only when the words fit no symbol, `look` for one clean instance
    on the plan, not in the legend, and pass it as `from`.
 2. Give the number found and the places to check apart; frame a few
-   of those with `canvas__room`. Name what was not looked at (`could not be looked at`,
+   of those with `presence`. Name what was not looked at (`could not be looked at`,
    `were not looked at`) and the remedy as given. "No count" is never zero.
 3. Places become findings only on request, in the state the person names:
    one `annotation-batch-create` with one `findingGroupId`, or
-   `ops__annotation_create`, one call per place.
+   `annotation_create`, one call per place.
 
 ## 3. A site photo against the open marks
 
@@ -620,8 +627,8 @@ two files: one write per file, the same `link` (chat) or `findingGroupId`
    block: say so.
 
 Calls and answers per case: [worked examples](references/worked-examples.md).
-$f_a0730334$, 'UTF8'), 5316, 'a073033456cb3d637c892967fb2e5cb4e8d63569e513f32e812f6bfcc12fd1bf', true),
-  ('references/worked-examples.md', convert_to($f_049965f8$# Worked examples
+$f_8b2cee99$, 'UTF8'), 5295, '8b2cee99375fe3a857ccb78deb1db1fba0415b95cee5cfc93538b94610796417', true),
+  ('references/worked-examples.md', convert_to($f_b6304ca2$# Worked examples
 
 One per case, as a turn should go. Ids are shortened; inputs are
 `{ params, query, body }` as `describe-operation` shows them. Replies are in
@@ -657,7 +664,7 @@ the person's language; the examples quote German where a person typed German.
 2. `look` at the three to check: two are double sockets, one is a data
    outlet.
 3. Reply: "45 Steckdosen, dazu 2 Doppelsteckdosen, die du prüfen solltest;
-   eine Datendose habe ich nicht gezählt." Frame the two with `canvas__room`.
+   eine Datendose habe ich nicht gezählt." Frame the two with `presence`.
 4. A count that answers "No count" is reported with its reason and remedy,
    never as 0.
 5. "Markier sie als erfüllt": `annotation-batch-create` `{ params: { id: <doc> },
@@ -688,7 +695,7 @@ the person's language; the examples quote German where a person typed German.
 3. "Welche Pläne haben wir?": `query: { kind: "drawing" }`, follow
    `nextCursor`; one table row per drawing number with index, scale and
    storey. A null value: "nicht aus dem Plankopf gelesen".
-$f_049965f8$, 'UTF8'), 3683, '049965f87a3c80dedda5452b391bc68f209b5a5d02057164406cb43d2f2a5752', true)
+$f_b6304ca2$, 'UTF8'), 3679, 'b6304ca2d9665fb61cbdb210c45128eb691ef850f9999bb54922365e47ad916f', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'reading-drawings';
 --> statement-breakpoint
@@ -697,10 +704,10 @@ SELECT "id", "name", 'files', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
 WHERE "name" = 'reading-drawings';
 --> statement-breakpoint
--- execute: 4 files, revision 39b954e970057bcea769d5d8e5551f85addd581f2e8ab26ed641a1c32c7b3cf3
+-- execute: 4 files, revision df9aba5efaa5fbd3fec456a36e91a3546f97ac4908a47e296a945643520e9b69
 UPDATE "platform_skills" SET
   "description" = $s_81572c0c$Computing a figure or making a file? Runs that work first time.$s_81572c0c$,
-  "body" = $s_aa76e739$# Running code with execute
+  "body" = $s_85a49977$# Running code with execute
 
 Use `execute` for every figure that has to be computed and for every file the
 office will open. A figure is done when a run computed it. A file is done when
@@ -779,7 +786,7 @@ Office refuse or repair a file, and the scripts to start from.
 | `agent-tools` | the agent's own tools, called from a run | the `execute` tool description |
 
 A CSV for Excel takes `delimiter: ";"` when its numbers carry a decimal comma,
-and `"$s_aa76e739$ || chr(65279) || $s_aa76e739$"` before the text so Excel reads accented characters.
+and `"$s_85a49977$ || chr(65279) || $s_85a49977$"` before the text so Excel reads accented characters.
 
 ## Calculations
 
@@ -833,10 +840,10 @@ answer can show the derivation, and round only for display, at the end.
   stay out of the chat.
 - Say in one sentence what you made: its name, what is in it, the figure that
   matters.
-- File it into the project with `ops__conversation_draft_file`
+- File it into the project with `conversation_draft_file`
   (`body.path`: `/drafts/<Name>.<ext>`) only when the person asks. It takes
   .docx, .xlsx, .pptx, .pdf, .svg and .png. Submitting it for review is a
-  separate call, `document-version-submit` through `workspace__call`, which
+  separate call, `document-version-submit` through `call_operation`, which
   the person confirms.
 - A figure in the file that came from a document keeps its citation in your
   answer. The file is your work, never a source.
@@ -846,9 +853,9 @@ answer can show the derivation, and round only for display, at the end.
 When the person names a template (their letterhead, a .docx or .xlsx in the
 project), pass it in `documents` and fill it, keeping its fonts, styles and
 layout exactly. `docx` cannot open an existing file: fill a Word template with
-`jszip` (`docx`), an Excel template with `exceljs` (`xlsx`).$s_aa76e739$,
+`jszip` (`docx`), an Excel template with `exceljs` (`xlsx`).$s_85a49977$,
   "metadata" = $s_01174761${"agents":"researcher","title":"Computing and files"}$s_01174761$::jsonb,
-  "revision" = '39b954e970057bcea769d5d8e5551f85addd581f2e8ab26ed641a1c32c7b3cf3',
+  "revision" = 'df9aba5efaa5fbd3fec456a36e91a3546f97ac4908a47e296a945643520e9b69',
   "updated_at" = now()
 WHERE "name" = 'execute';
 --> statement-breakpoint
@@ -889,7 +896,7 @@ They learned from these sources, read on 2026-11-18; no text or code was copied:
   MIT License. Taken as structure only: a description that says when to use the
   skill, and short, focused skills instead of one long one.
 $f_a04dc56e$, 'UTF8'), 1877, 'a04dc56e7379ba4e02bc30748be935e205feb8134234d051a8228781f95428e5', true),
-  ('SKILL.md', convert_to($f_e55ec414$---
+  ('SKILL.md', convert_to($f_55f6120d$---
 name: execute
 description: Computing a figure or making a file? Runs that work first time.
 license: Proprietary. Attribution in NOTICE.
@@ -977,7 +984,7 @@ Office refuse or repair a file, and the scripts to start from.
 | `agent-tools` | the agent's own tools, called from a run | the `execute` tool description |
 
 A CSV for Excel takes `delimiter: ";"` when its numbers carry a decimal comma,
-and `"$f_e55ec414$ || chr(65279) || $f_e55ec414$"` before the text so Excel reads accented characters.
+and `"$f_55f6120d$ || chr(65279) || $f_55f6120d$"` before the text so Excel reads accented characters.
 
 ## Calculations
 
@@ -1031,10 +1038,10 @@ answer can show the derivation, and round only for display, at the end.
   stay out of the chat.
 - Say in one sentence what you made: its name, what is in it, the figure that
   matters.
-- File it into the project with `ops__conversation_draft_file`
+- File it into the project with `conversation_draft_file`
   (`body.path`: `/drafts/<Name>.<ext>`) only when the person asks. It takes
   .docx, .xlsx, .pptx, .pdf, .svg and .png. Submitting it for review is a
-  separate call, `document-version-submit` through `workspace__call`, which
+  separate call, `document-version-submit` through `call_operation`, which
   the person confirms.
 - A figure in the file that came from a document keeps its citation in your
   answer. The file is your work, never a source.
@@ -1045,7 +1052,7 @@ When the person names a template (their letterhead, a .docx or .xlsx in the
 project), pass it in `documents` and fill it, keeping its fonts, styles and
 layout exactly. `docx` cannot open an existing file: fill a Word template with
 `jszip` (`docx`), an Excel template with `exceljs` (`xlsx`).
-$f_e55ec414$, 'UTF8'), 8382, 'e55ec414ca83f3d0158265dad6a861e92bac9c36ae0bcb3a8cbb76af75f33702', true),
+$f_55f6120d$, 'UTF8'), 8376, '55f6120d22bc77e92f8338c2428e841ea650b77c69d205df22379930ea411c78', true),
   ('references/tables.md', convert_to($f_c8262fe0$# A table of figures from several sources
 
 Figures gathered from different documents compare only after they are made
@@ -1124,39 +1131,39 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM "platform_skills"
-    WHERE "name" = 'undefined'
-      AND "revision" = 'bd8dca55c38e38640c55c53d377eefa57042969211d393c43940745c0617efa0'
+    WHERE "name" = 'ifc-spatial-reasoning'
+      AND "revision" = 'cdbf3602735c9aedc1c285b6fc7d2bd81b5ac74873beb8fcf26c4a792ccadd1d'
       AND (SELECT count(*) FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id") = 3
       AND EXISTS (
         SELECT 1 FROM "platform_skill_files"
         WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md'
       )
   ) THEN
-    RAISE EXCEPTION '0335 down: the undefined skill is not its folder with its revision';
+    RAISE EXCEPTION '0336: the ifc-spatial-reasoning skill is not its folder with its revision';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM "platform_skills"
-    WHERE "name" = 'undefined'
-      AND "revision" = 'e182a6874083cdaea53594531fd17a17fca5993b499a546cf5cec4c5fa8beef8'
+    WHERE "name" = 'reading-drawings'
+      AND "revision" = 'b1fa8dacf93f610ed78e25505a13e61a52c9563204e9bb4e6a0b2d135d9ef032'
       AND (SELECT count(*) FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id") = 2
       AND EXISTS (
         SELECT 1 FROM "platform_skill_files"
         WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md'
       )
   ) THEN
-    RAISE EXCEPTION '0335 down: the undefined skill is not its folder with its revision';
+    RAISE EXCEPTION '0336: the reading-drawings skill is not its folder with its revision';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM "platform_skills"
-    WHERE "name" = 'undefined'
-      AND "revision" = '39b954e970057bcea769d5d8e5551f85addd581f2e8ab26ed641a1c32c7b3cf3'
+    WHERE "name" = 'execute'
+      AND "revision" = 'df9aba5efaa5fbd3fec456a36e91a3546f97ac4908a47e296a945643520e9b69'
       AND (SELECT count(*) FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id") = 4
       AND EXISTS (
         SELECT 1 FROM "platform_skill_files"
         WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md'
       )
   ) THEN
-    RAISE EXCEPTION '0335 down: the undefined skill is not its folder with its revision';
+    RAISE EXCEPTION '0336: the execute skill is not its folder with its revision';
   END IF;
 END
 $$;

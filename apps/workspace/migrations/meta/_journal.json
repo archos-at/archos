@@ -2348,10 +2348,10 @@
       "breakpoints": true
     },
     {
-      "idx": 335,
+      "idx": 336,
       "version": "7",
-      "when": 1797481000000,
-      "tag": "0335_agent_tool_names_in_skills",
+      "when": 1797482000000,
+      "tag": "0336_agent_tool_names_in_skills",
       "breakpoints": true
     }
   ]
