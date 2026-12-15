@@ -77,9 +77,15 @@ While something is isolated, a pill above the bar says what, such as **Nur
 Wände (12)** or **Nur AW 38**, and its × shows the rest again; what you hid stays hidden.
 
 Under the building, in a pill of their own, sit **Letzte Änderung rückgängig machen**,
-**Alle Bauteile wieder einblenden** once something is hidden, **Einpassen**, and
+**Alle Bauteile wieder einblenden** once something is hidden, **Suchen**, **Einpassen**, and
 the view menu: Draufsicht and the four elevations, Parallel, Durchsichtig,
 **Bild speichern** and **Ansicht kopieren**.
+
+**Suchen** (or `/`, or ⌘F / Strg+F while the model has the focus) drops a field
+in at the top of the model. It finds components by name, class („Tür“ finds the
+doors), storey, Kennzeichen or GlobalId; picking one selects it on its storey
+and zooms to it, and with more than one hit the first row isolates them all.
+Esc closes the field and leaves the selection as it was.
 
 Resting the pointer on a component outlines it and says what it is, with its
 storey when the pane is wide enough. The pointer, a click and the right-click

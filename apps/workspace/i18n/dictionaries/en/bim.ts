@@ -477,6 +477,13 @@ export const bim = {
     failed: 'The models for this project could not be loaded.',
     openAria: 'Open the model {name}',
   },
+  search: {
+    open: 'Search',
+    placeholder: 'Search components, rooms, storeys or tags…',
+    empty: 'Nothing found.',
+    isolateAll: 'Isolate all {count}',
+    more: '{count} more – narrow the search',
+  },
   classes: {
     Wall: 'walls',
     Door: 'doors',
