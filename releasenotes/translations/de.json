@@ -3652,6 +3652,10 @@
     "de": "Bilder in PDFs werden jetzt so gründlich gelesen wie ganze Zeichnungsseiten, sodass jede eingebettete gescannte Zeichnung für sich erfasst wird, mit ihrem eigenen Maßstab."
   },
   {
+    "en": "In Chrome and Edge, buttons, cards, dialogs and chat messages now have softer corners that curve gradually into the edge, at the same size as before. Safari and Firefox keep the round corners.",
+    "de": "In Chrome und Edge haben Buttons, Karten, Dialoge und Chatnachrichten jetzt weichere Ecken, die sanft in den Rand übergehen – bei gleicher Größe wie bisher. Safari und Firefox behalten die runden Ecken."
+  },
+  {
     "en": "In Dateien on a phone you can select several files and move them in one step, and moving a file opens a searchable list of folders.",
     "de": "In Dateien können Sie auf dem Smartphone mehrere Dateien auswählen und in einem Schritt verschieben; beim Verschieben einer Datei öffnet sich eine durchsuchbare Ordnerliste."
   },
