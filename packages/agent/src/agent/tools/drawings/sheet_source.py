@@ -40,6 +40,7 @@ BYTES_FILES = 2
 READ_TIMEOUT_S = 90
 MAX_RENDERED_PDF_BYTES = 40 * 1024 * 1024
 PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
+PICTURE_TYPES = frozenset({"image/png", "image/jpeg", "image/jpg", "image/webp"})
 
 _SheetKey = tuple[str, str, int]
 _SHEETS: OrderedDict[_SheetKey, Sheet] = OrderedDict()
@@ -232,8 +233,15 @@ def _locate(
         raise SheetUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 
 
+def _is_picture(located: StoredFile, file_name: str) -> bool:
+    media = (located.content_type or "").split(";", 1)[0].strip().lower()
+    if media and media != "application/octet-stream":
+        return media in PICTURE_TYPES
+    return file_name.lower().endswith(PICTURE_SUFFIXES)
+
+
 def _read(located: StoredFile, file_name: str) -> bytes:
-    form = "original" if file_name.lower().endswith(PICTURE_SUFFIXES) else "pdf"
+    form = "original" if _is_picture(located, file_name) else "pdf"
     try:
         return as_page(read_stored_file(located, MAX_PDF_BYTES, form=form, timeout=READ_TIMEOUT_S))
     except StoredFileUnavailable as exc:

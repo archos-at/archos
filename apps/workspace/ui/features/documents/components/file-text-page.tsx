@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
+import { mediaTypeOf } from '@/lib/documents/preview-types'
 import { parseDelimited } from '@/lib/text/delimited'
 import { cn } from '@/lib/utils'
 
@@ -18,7 +19,8 @@ export function FileTextPage({
   truncatedLabel: string
   className?: string
 }) {
-  const kind = contentType === 'text/csv' ? 'csv' : contentType === 'text/plain' ? 'plain' : 'markdown'
+  const type = mediaTypeOf(contentType)
+  const kind = type === 'text/csv' ? 'csv' : type === 'text/plain' ? 'plain' : 'markdown'
 
   return (
     <div

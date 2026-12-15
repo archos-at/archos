@@ -30,5 +30,6 @@ describe('the surface a file is shown on', () => {
     expect(hasPages({ filename: 'Protokoll.odt', contentType: null })).toBe(true)
     expect(hasPages({ filename: 'Haus.ifc', contentType: null })).toBe(false)
     expect(hasPages({ filename: 'Notizen.txt', contentType: 'text/plain' })).toBe(false)
+    expect(surfaceOf({ filename: 'Notizen.txt', contentType: 'text/plain; charset=utf-8' })).toEqual({ kind: 'text' })
   })
 })

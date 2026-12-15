@@ -138,3 +138,20 @@ describe('a preview that opens (usePreviewLoader)', () => {
     expect(opened()).toHaveLength(0)
   })
 })
+
+describe('a file without a preview, opened while another one loads (usePreviewLoader)', () => {
+  it('stops loading, so the file shows its own state instead of a skeleton', async () => {
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}))
+    const zip = { id: 'd3', filename: 'Pläne.zip', contentType: 'application/zip' } as FileItem
+    const { result, rerender } = renderHook(({ file }) => usePreviewLoader({ file, surface: surfaceOf(file) }), {
+      initialProps: { file: pdf },
+    })
+    act(() => result.current.loadPreview())
+    expect(result.current.isLoading).toBe(true)
+
+    rerender({ file: zip })
+    act(() => result.current.loadPreview())
+
+    expect(result.current.isLoading).toBe(false)
+  })
+})

@@ -4,6 +4,7 @@ import {
   isInlinePreviewable,
   isPagePicture,
   isRenditionSource,
+  mediaTypeOf,
   TEXT_PREVIEW_CONTENT_TYPES,
 } from './preview-types'
 
@@ -15,7 +16,7 @@ export type FileSurface =
 
 const TEXT_TYPES = new Set<string>(TEXT_PREVIEW_CONTENT_TYPES)
 
-const typeOf = (file: StoredFile): string => file.contentType?.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+const typeOf = (file: StoredFile): string => mediaTypeOf(file.contentType)
 
 const isPdf = (file: StoredFile): boolean =>
   typeOf(file) === 'application/pdf' || (file.filename?.trim().toLowerCase().endsWith('.pdf') ?? false)

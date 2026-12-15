@@ -197,6 +197,20 @@ async def test_a_picture_is_read_as_it_was_stored(looked_up, monkeypatch) -> Non
     assert [asked.query for asked in held.asked_of("GET /v1/files/{id}/bytes")] == [{}]
 
 
+async def test_a_picture_is_known_by_its_stored_type_before_its_name(looked_up, monkeypatch) -> None:
+    def picture_named_as_a_pdf(path: str, **kwargs: Any) -> dict[str, Any]:
+        return {"fileId": FILE_ID, "documentId": "doc-1", "versionId": "ver-1", "contentType": "image/png"}
+
+    monkeypatch.setattr(sheet_source.bff_http, "get_json", picture_named_as_a_pdf)
+    held = stand_in_file_service(monkeypatch)
+    held.hold(data=_photo(400, 300, format="PNG"), media="image/png")
+
+    loaded = await sheet_source.load_resolved_sheet(Resolved("Plan.pdf", COLLECTION), 1)
+
+    assert not isinstance(loaded, str), loaded
+    assert [asked.query for asked in held.asked_of("GET /v1/files/{id}/bytes")] == [{}]
+
+
 async def test_a_file_without_pages_is_a_refusal_with_its_sentence(looked_up, monkeypatch) -> None:
     stand_in_file_service(monkeypatch).hold(data=b"ISO-10303-21;", media="application/x-step")
     request = TapeRequest(file_name="Haus.ifc", collection=COLLECTION, operation="snap", points=[[0.5, 0.5]])

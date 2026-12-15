@@ -125,7 +125,10 @@ export function usePreviewLoader({ file, surface }: { file: FileItem; surface: F
     }
 
     setPreviewText(null)
-    if (!canPreview) return
+    if (!canPreview) {
+      setIsLoading(false)
+      return
+    }
 
     setIsLoading(true)
     let absent: Absence = null
