@@ -956,6 +956,10 @@
     "de": "Eine fehlende Chat-Berechtigung nennt jetzt Piloti statt eines internen Rechercheschritts. Der letzte Schritt der Herleitung zeigt, wie weit das Lesen gekommen ist, nicht eine Bewertung der Antwort."
   },
   {
+    "en": "A model now opens on the floor plan of its ground storey, and „Grundriss | 3D“ at the top left switches between that plan, where a drag moves the sheet, and the turnable building.",
+    "de": "Ein Modell wird jetzt mit dem Grundriss seines Erdgeschosses geöffnet. Über „Grundriss | 3D“ links oben wechseln Sie zwischen diesem Plan, bei dem Sie das Blatt durch Ziehen verschieben, und dem drehbaren Gebäude."
+  },
+  {
     "en": "A model question answered in several calculations in a row no longer stops with \"nothing was run\" when the first calculation queried many elements: those queries no longer push the earlier model results out.",
     "de": "Eine Modellfrage, die in mehreren Berechnungen hintereinander beantwortet wird, endet nicht mehr mit „Es wurde nichts ausgeführt“, wenn die erste Berechnung viele Elemente abgefragt hat: Diese Abfragen verdrängen frühere Modellergebnisse nicht mehr."
   },
@@ -6840,6 +6844,10 @@
     "de": "Die Geschosse stehen jetzt am linken Rand des 3D-Modells, sodass ein Klick ein einzelnes Geschoss anzeigt, statt Sie über Details zu führen."
   },
   {
+    "en": "The storeys show their heights and the cut's height above the floor, the cut moves with you to the next storey, and Eigenschaften stays open while you click from one component to the next.",
+    "de": "Die Geschosse zeigen ihre Höhen und die Höhe des Schnitts über dem Boden an, der Schnitt wandert mit Ihnen ins nächste Geschoss, und Eigenschaften bleibt geöffnet, während Sie von einer Komponente zur nächsten klicken."
+  },
+  {
     "en": "The subprocessor page in the legal section now names everyone who receives your data, including address search, voice dictation and our team's Slack notices, with the legal basis for each transfer, and says plainly that the AI reads whole pages of a document when a question needs them.",
     "de": "Die Seite zu den Unterauftragsverarbeitern im Rechtsbereich nennt jetzt alle, die Ihre Daten erhalten – darunter die Adresssuche, die Spracheingabe und die Slack-Mitteilungen unseres Teams – samt Rechtsgrundlage für jede Übermittlung und hält klar fest, dass die KI ganze Dokumentseiten liest, wenn eine Frage dies erfordert."
   },
@@ -7566,6 +7574,10 @@
   {
     "en": "When the Tasks list updates while you read it, a card that changes place now glides there and the cards around it make room, instead of jumping. Switching the filter still simply fades the new list in.",
     "de": "Wenn die Aufgabenliste aktualisiert wird, während Sie sie lesen, gleitet eine Karte, die ihre Position ändert, nun an ihre neue Stelle, während die umliegenden Karten Platz machen, statt zu springen. Beim Wechsel des Filters wird die neue Liste weiterhin einfach eingeblendet."
+  },
+  {
+    "en": "When the agent quotes a file, the source now opens the exact version it quoted, even after a newer version was uploaded. If a newer version exists, the source says so (\"Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung\") and offers a button to open the current one.",
+    "de": "Wenn der Agent eine Datei zitiert, öffnet sich in der Quelle jetzt genau die Fassung, aus der zitiert wurde – auch wenn inzwischen eine neuere Fassung hochgeladen wurde. Gibt es eine neuere Fassung, weist die Quelle darauf hin („Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung“) und bietet eine Schaltfläche zum Öffnen der aktuellen Fassung."
   },
   {
     "en": "When the app moves to a new web address, an AI client you connected before the move, such as Claude, Cursor or Claude Code, keeps working at the address you set it up with, without signing in again.",
