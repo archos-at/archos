@@ -31,6 +31,7 @@ from .room import highlight_payload
 from .room import point_payload
 from .room import render_room
 from .room import room_observation
+from .target import DEFAULT_DOCUMENT
 from .target import Target
 from .target import Unresolved
 from .target import resolve_target
@@ -39,25 +40,27 @@ logger = logging.getLogger(__name__)
 
 GROUP = "canvas"
 
-_DOCUMENT = "`document`: file name or id; empty means the document open on the canvas, then this chat's."
+_DOCUMENT = f"`document`: file name or id; {DEFAULT_DOCUMENT}."
 
 DESCRIPTIONS = {
     "presence": (
-        "Who has this document open now: page, viewport, selected annotation, frame being drawn. Use it when "
-        "„hier“ or „das“ is not settled by the focus region. With `page`, `x`, `y`: your pointer there for "
-        "everyone, optional `label` (at most 80 characters); add `w`, `h` and a `label` to show a frame, after "
-        "`look`. Both vanish when your answer ends; a place the asker keeps goes in the answer as `:place`. "
-        f"Coordinates are shares of the page as shown, 0 to 1, origin top left. {_DOCUMENT}"
+        "Who has this document open now: page, viewport, selected annotation, frame being drawn; use it when „hier“ "
+        "or „das“ is not settled by the focus region. `page`, `x`, `y` move your pointer there (optional `label`, at "
+        "most 80 characters); `w`, `h` and a `label` add a frame, placed after `look`. Both show to colleagues in the "
+        "document until your answer ends; for the asker write `:place` in the answer, and a lasting mark is "
+        "annotation_create. Coordinates: shares of the page as shown, 0 to 1, from the top left. "
+        f"{_DOCUMENT}"
     ),
     "annotation_list": (
-        "A document's annotations: number, page, kind, status, text, basis, assignee, due date, replies. "
-        "Read it before a protocol and before `annotation_create`, so nothing is marked twice, and before "
-        "acting on one through `call_operation` (`params.annotationId`: id or number; `params.id`: the "
-        "document, or leave it out): `annotation-reply-create` answers in its thread (`body.body` short, "
-        "readable alone, no source marks; asked whether an earlier Fassung's marks are fixed, one reply per "
-        "mark starting „In <Fassung> behoben:“ or „Weiterhin offen:“, status unchanged); `annotation-update` "
-        "makes only the change asked for, `body.note` one sentence posted as your reply; `annotation-delete`. "
-        f"{_DOCUMENT}"
+        "Lists a document's annotations (Anmerkungen): number, page and place, kind, status, text, basis, "
+        "assignee, due date, replies; open and proposed first, beyond 100 only a count. Read it before a protocol "
+        "and before annotation_create, so nothing is marked twice, and before acting on one with call_operation "
+        "(`params.annotationId`: number or id; `params.id`: the document, or leave it out). These apply at once, "
+        "so make only the change asked for: `annotation-reply-create` answers in its thread (`body.body` short, "
+        "readable alone, no source marks; asked whether an earlier Fassung's marks are fixed, one reply per mark "
+        "starting „In <Fassung> behoben:“ or „Weiterhin offen:“, status unchanged); `annotation-update` changes "
+        "status, assignee, due date, kind or text, `body.note` one sentence posted as your reply; "
+        f"`annotation-delete` removes your own mark. {_DOCUMENT}"
     ),
 }
 

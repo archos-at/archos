@@ -345,11 +345,15 @@ each large one reduced to its type, description and field names with the
 again if it is still large. The result carries `layered: true` and `field`.
 
 The meta-tools are written once, `metaToolsFor` in `discovery-meta-tools.ts`, per caller:
-the domain list is the office door's (never `platform`), and the agent's
-`call-operation` says a write comes back as a proposal. The agent's client reads its variant from
+the domain list is the office door's (never `platform`). The agent's
+`search-operations` offers what its other tools do not cover and drops "Start
+here", since knowledge, the law, measuring and BIM models are its own tools; its
+`call-operation` says which writes come back as a proposal and lists the ones
+that apply at once (`agentWrites: 'direct'`). The agent's client reads its variant from
 `packages/agent/src/agent/tools/workspace/meta_tools.json`, which `meta-tools.spec.ts`
-writes (`task generate`) and holds current; Python keeps no copy and renames
-only the tool names to its own (`call_operation`).
+writes (`task generate`) and holds current; Python keeps no copy, hands the
+model each tool's `inputSchema` with its field descriptions, and renames only
+the tool names to its own (`call_operation`).
 
 `search-operations` matches plain words, never a pattern (a regular expression
 built from an agent's text would let one catastrophic pattern hold the event loop

@@ -42,25 +42,31 @@ const DIRECT_DOOR_WRITES = Object.entries(EXPOSURE as Readonly<Record<string, Ex
   .join(', ')
 
 export function metaToolsFor(principal: Pick<AgentPrincipal, 'actor' | 'door'>): Record<MetaToolName, MetaTool> {
-  const piloti = isAgentKind(principal.actor)
+  const inProduct = isAgentKind(principal.actor)
   const door = doorOfPrincipal(principal)
   const scope = SEARCH_SCOPE[door]
   const flatTools =
-    piloti || door !== 'office' ? '' : '; the agent read tools such as knowledge-search take their own arguments flat in `input` instead'
-  const writes = piloti
-    ? 'A write is a proposal: the result says "Proposed" and nothing changed, because the person decides on a card. Say in one ' +
-      `sentence what is proposed, and never claim it is done. These writes run directly and say what changed: ${DIRECT_DOOR_WRITES}. ` +
-      'Two more steps run through call-operation too: name describe-operation with input { name } reads an operation\'s ' +
-      'schema that search did not hand over; name report-missing-operation with input { description, category } counts a ' +
-      'gap after two phrasings found nothing, or friction with an operation, without names or document contents.'
+    inProduct || door !== 'office' ? '' : '; the agent read tools such as knowledge-search take their own arguments flat in `input` instead'
+  const writes = inProduct
+    ? 'Most writes come back "Proposed": nothing changed until the person accepts the card, so say in one sentence what is ' +
+      `proposed, not that it is done. These apply at once and say what changed: ${DIRECT_DOOR_WRITES}. ` +
+      'Two door steps go by name too: describe-operation with input { name } returns an operation\'s input schema that ' +
+      'search did not hand over; report-missing-operation with input { description, category } counts a gap after two ' +
+      'phrasings found nothing, or friction with an operation, without names or document contents.'
     : 'Destructive operations are marked in search and describe results; confirm those with the person first.'
+  const searchDescription = inProduct
+    ? 'Finds workspace operations your other tools do not cover (projects, members, folders, document versions and ' +
+      'review, the inbox, tasks, conversations, skills, the organization) by plain words. Answers names, one line each, ' +
+      'marked reads, writes or destroys; a clear match brings its description and input schema as `match`. Run one with ' +
+      'call-operation. Documents, the law, measuring and BIM models have their own tools; an operation for those is ' +
+      'refused with the tool\'s name.'
+    : `Find what can be done in ${scope.area} by plain words, ranked over each operation's name, summary and description. Start here. Answers ` +
+      'operation names with one line each and whether each reads, writes or destroys; when one clearly matches, its ' +
+      'description and input schema come with it as `match`. Then call-operation.'
   return {
     'search-operations': {
       title: 'Search operations',
-      description:
-        `Find what can be done in ${scope.area} by plain words, ranked over each operation's name, summary and description. Start here. Answers ` +
-        'operation names with one line each and whether each reads, writes or destroys; when one clearly matches, its ' +
-        'description and input schema come with it as `match`. Then call-operation.',
+      description: searchDescription,
       inputSchema: {
         type: 'object',
         properties: {

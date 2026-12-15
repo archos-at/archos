@@ -217,6 +217,15 @@ def test_a_constant_and_the_order_of_an_enum_reach_the_model_as_the_operation_wr
     assert untitled(schema.model_json_schema()["properties"]["body"]) == part
 
 
+def test_a_presenter_description_is_what_the_model_reads_in_place_of_the_bffs() -> None:
+    overridden = [operation for operation in pinned.PINNED if presenters.presenter_for(operation.name).description]
+
+    assert {operation.name for operation in overridden} >= {"annotation-create", "cross-project-search"}
+    for operation in pinned.PINNED:
+        own = presenters.presenter_for(operation.name).description
+        assert pinned.model_description(operation) == (own or operation.description)
+
+
 def untitled(part: dict) -> dict:
     return {key: value for key, value in part.items() if key != "title"}
 

@@ -12355,67 +12355,47 @@
     }
   },
   "tool:chat:annotation_create": {
-    "description": "Sets an annotation (page position or text range) with a body; returns its number. It is stored on the revision `versionId` names (else the current one) and, when a newer revision is current, carried on to it at once; `kind` stays `defect` unless given. A check’s result is a `finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told. On a model: a point on page 1 and a `viewpoint`; no `camera` frames its `selection`.",
+    "description": "Places one annotation (Anmerkung) on a document and returns its number: a lasting mark a person acts on (defect, question, hint, or a check's result). It applies at once, seen by everyone in the document, and unless `proposed` is false stays a proposal until a person takes it over or dismisses it: say it is proposed, not entered. Read annotation_list first so nothing is marked twice. To point the asker at a place, write `:place` in the answer; presence points for colleagues while you answer; many marks on one document go through call_operation `annotation-batch-create`. On a page: `page`, `shape` (default region), `x`, `y`, and `w`, `h` for a region, estimated with look, as shares of the page from the top left; a measurement on a PDF drawing is a `line`, `path` or `polygon` on the ordered `points` drawing_measure answered. In a text file give `passage`, on a building model `elements`, instead of a place. It lands on the current Fassung; `kind` defaults to defect. A check's result sets `finding` with its evidence in `basis`; the same finding on several documents takes one call each with one shared `link`. `finding` and `link` sit only on a page.",
     "schema": {
       "properties": {
         "body": {
           "additionalProperties": false,
           "properties": {
             "basis": {
-              "anyOf": [
-                {
-                  "maxLength": 300,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "description": "The evidence for the mark or its `finding`: the value and the rule it rests on.",
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
             },
             "body": {
-              "description": "The mark's text in the office's German, concrete and short. A mark stays a proposal until a person takes it over or dismisses it: never say a defect has been entered. `proposed` false only when the person asks for exactly this mark; your own findings always stay proposals. Estimate the spot with `look` first. A measurement on a PDF drawing is a `line`, `path` or `polygon` with ordered `points`. The same finding on several documents: one call per document, one shared `link`. The file is called Dokument or Fassung, never Plan.",
+              "description": "The mark's text in the office's German, short and concrete; the file is a Dokument or Fassung, never a Plan.",
               "maxLength": 2000,
               "minLength": 1,
               "type": "string"
             },
             "elements": {
-              "description": "On a building model, instead of `page` and a place: the GlobalIds of the elements the mark sits on, as `bim_model_query` or `ifc_measure` gave them this turn. No `finding` there.",
+              "description": "The GlobalIds of the building model's elements the mark sits on, as bim_model_query or ifc_measure gave them this turn.",
               "items": {
                 "type": "string"
               },
               "type": "array"
             },
             "finding": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "deviation",
-                    "undecidable",
-                    "met",
-                    "not_read"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "description": "A check's verdict here; not_read only on a region you could not read.",
+              "enum": [
+                "deviation",
+                "undecidable",
+                "met",
+                "not_read"
+              ],
+              "type": "string"
             },
             "h": {
-              "anyOf": [
-                {
-                  "maximum": 1,
-                  "minimum": 0,
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
             },
             "kind": {
-              "default": "defect",
               "enum": [
                 "hint",
                 "question",
@@ -12424,7 +12404,7 @@
               "type": "string"
             },
             "link": {
-              "description": "Sent only by the workspace’s own agent; refused from anyone else. One short label that joins the same finding on several documents of this conversation.",
+              "description": "One short label the same finding shares on several documents of this conversation.",
               "maxLength": 80,
               "minLength": 1,
               "type": "string"
@@ -12445,13 +12425,11 @@
                   "type": "string"
                 },
                 "prefix": {
-                  "default": "",
                   "description": "Up to 64 characters just before them, to tell apart words that occur twice.",
                   "maxLength": 64,
                   "type": "string"
                 },
                 "suffix": {
-                  "default": "",
                   "description": "Up to 64 characters just after them.",
                   "maxLength": 64,
                   "type": "string"
@@ -12463,36 +12441,22 @@
               "type": "object"
             },
             "points": {
-              "anyOf": [
-                {
-                  "items": {
-                    "maxItems": 2,
-                    "minItems": 2,
-                    "prefixItems": [
-                      {
-                        "maximum": 1,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      {
-                        "maximum": 1,
-                        "minimum": 0,
-                        "type": "number"
-                      }
-                    ],
-                    "type": "array"
-                  },
-                  "maxItems": 60,
-                  "minItems": 2,
-                  "type": "array"
+              "items": {
+                "items": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
                 },
-                {
-                  "type": "null"
-                }
-              ]
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "maxItems": 60,
+              "minItems": 2,
+              "type": "array"
             },
             "proposed": {
-              "description": "Sent only by the workspace’s own agent; refused from anyone else. Unset or true: a proposal, which counts once a person takes it over. false: set open in the asker’s name, only when they asked for exactly this annotation; an office may allow only proposals.",
+              "description": "Unset or true: a proposal. false: entered open in the asker's name, only when they asked for exactly this mark; your own findings stay proposals. An office may allow only proposals.",
               "type": "boolean"
             },
             "shape": {
@@ -12512,16 +12476,9 @@
               "type": "string"
             },
             "w": {
-              "anyOf": [
-                {
-                  "maximum": 1,
-                  "minimum": 0,
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
             },
             "x": {
               "maximum": 1,
@@ -12543,7 +12500,7 @@
           "default": null,
           "properties": {
             "id": {
-              "description": "The file name from the overview, or the document id. Omit it for the document open on the canvas, otherwise this chat's document.",
+              "description": "File name from the inventory, or document id; empty: the document open on the canvas, else this chat's document.",
               "type": "string"
             }
           },
@@ -12557,7 +12514,7 @@
     }
   },
   "tool:chat:annotation_list": {
-    "description": "A document's annotations: number, page, kind, status, text, basis, assignee, due date, replies. Read it before a protocol and before `annotation_create`, so nothing is marked twice, and before acting on one through `call_operation` (`params.annotationId`: id or number; `params.id`: the document, or leave it out): `annotation-reply-create` answers in its thread (`body.body` short, readable alone, no source marks; asked whether an earlier Fassung's marks are fixed, one reply per mark starting „In <Fassung> behoben:“ or „Weiterhin offen:“, status unchanged); `annotation-update` makes only the change asked for, `body.note` one sentence posted as your reply; `annotation-delete`. `document`: file name or id; empty means the document open on the canvas, then this chat's.",
+    "description": "Lists a document's annotations (Anmerkungen): number, page and place, kind, status, text, basis, assignee, due date, replies; open and proposed first, beyond 100 only a count. Read it before a protocol and before annotation_create, so nothing is marked twice, and before acting on one with call_operation (`params.annotationId`: number or id; `params.id`: the document, or leave it out). These apply at once, so make only the change asked for: `annotation-reply-create` answers in its thread (`body.body` short, readable alone, no source marks; asked whether an earlier Fassung's marks are fixed, one reply per mark starting „In <Fassung> behoben:“ or „Weiterhin offen:“, status unchanged); `annotation-update` changes status, assignee, due date, kind or text, `body.note` one sentence posted as your reply; `annotation-delete` removes your own mark. `document`: file name or id; empty: the document open on the canvas, else this chat's document.",
     "schema": {
       "properties": {
         "document": {
@@ -12890,22 +12847,16 @@
     }
   },
   "tool:chat:call_operation": {
-    "description": "Run one operation as the signed-in person, with that person's rights. `input` is { params, query, body } as describe-operation shows it (params: path ids; query: the query string; body: the JSON body). Input that does not fit comes back with the reason. A refusal names the reason and the next step; do not repeat the same call. A write is a proposal: the result says \"Proposed\" and nothing changed, because the person decides on a card. Say in one sentence what is proposed, and never claim it is done. These writes run directly and say what changed: annotation-batch-create, annotation-delete, annotation-reply-create, annotation-update, document-version-content-replace, document-version-discard, document-version-fork, document-version-withdraw, memory-note-create, personal-memory-forget, project-intake-reading-record, project-intake-reading-withdraw, proposal-create, task-delegate. Two more steps run through call_operation too: name describe-operation with input { name } reads an operation's schema that search did not hand over; name report-missing-operation with input { description, category } counts a gap after two phrasings found nothing, or friction with an operation, without names or document contents.",
+    "description": "Run one operation as the signed-in person, with that person's rights. `input` is { params, query, body } as describe-operation shows it (params: path ids; query: the query string; body: the JSON body). Input that does not fit comes back with the reason. A refusal names the reason and the next step; do not repeat the same call. Most writes come back \"Proposed\": nothing changed until the person accepts the card, so say in one sentence what is proposed, not that it is done. These apply at once and say what changed: annotation-batch-create, annotation-delete, annotation-reply-create, annotation-update, document-version-content-replace, document-version-discard, document-version-fork, document-version-withdraw, memory-note-create, personal-memory-forget, project-intake-reading-record, project-intake-reading-withdraw, proposal-create, task-delegate. Two door steps go by name too: describe-operation with input { name } returns an operation's input schema that search did not hand over; report-missing-operation with input { description, category } counts a gap after two phrasings found nothing, or friction with an operation, without names or document contents.",
     "schema": {
       "properties": {
         "input": {
-          "anyOf": [
-            {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+          "default": null,
+          "description": "The operation's input, as describe-operation shows it.",
+          "type": "object"
         },
         "name": {
+          "description": "An operation name from search_operations.",
           "type": "string"
         }
       },
@@ -12993,7 +12944,7 @@
     }
   },
   "tool:chat:cross_project_brief": {
-    "description": "Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+    "description": "Reads one other project's confirmed key facts and summary, to judge whether a precedent from cross_project_search fits; not found means out of reach. In a conversation it reaches only projects every reader may open; text it hands out (`handOut`) from a running project or a folder with its own access list keeps the conversation to the people who may open it and switches off project memory, tasks, deep research and filing. Without a conversation it reaches what the person may chat in.",
     "schema": {
       "properties": {
         "body": {
@@ -13017,13 +12968,12 @@
     }
   },
   "tool:chat:cross_project_search": {
-    "description": "Searches the office’s other projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, information requests). The project asked from is never included. One call searches at most 40 projects; a numeric `nextOffset` continues as `offset`. A hit is a precedent, not a norm, and only its passage is available. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+    "description": "Searches the office's other projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, requests for information); never the project asked from. A hit is a precedent, not a norm; only its passage is available, headed by its id `[S…]` to cite. At most 40 projects per call; a numeric `nextOffset` continues as `offset`. In a conversation it reaches only projects every reader may open; text it hands out (`handOut`) from a running project or a folder with its own access list keeps the conversation to the people who may open it and switches off project memory, tasks, deep research and filing. Without a conversation it reaches what the person may chat in.",
     "schema": {
       "properties": {
         "body": {
           "properties": {
             "disciplines": {
-              "default": [],
               "description": "Only documents of these disciplines.",
               "items": {
                 "enum": [
@@ -13040,7 +12990,6 @@
               "type": "array"
             },
             "documentTypes": {
-              "default": [],
               "description": "Only documents of these types.",
               "items": {
                 "enum": [
@@ -13076,14 +13025,12 @@
               "type": "integer"
             },
             "offset": {
-              "default": 0,
               "description": "The previous answer’s `nextOffset`, to continue.",
               "maximum": 10000,
               "minimum": 0,
               "type": "integer"
             },
             "openFoldersOnly": {
-              "default": false,
               "description": "Leave out folders with their own access list.",
               "type": "boolean"
             },
@@ -13177,7 +13124,6 @@
               "type": "object"
             },
             "projectIds": {
-              "default": [],
               "description": "The projects `scope: named` searches.",
               "items": {
                 "format": "uuid",
@@ -14134,7 +14080,7 @@
     }
   },
   "tool:chat:presence": {
-    "description": "Who has this document open now: page, viewport, selected annotation, frame being drawn. Use it when „hier“ or „das“ is not settled by the focus region. With `page`, `x`, `y`: your pointer there for everyone, optional `label` (at most 80 characters); add `w`, `h` and a `label` to show a frame, after `look`. Both vanish when your answer ends; a place the asker keeps goes in the answer as `:place`. Coordinates are shares of the page as shown, 0 to 1, origin top left. `document`: file name or id; empty means the document open on the canvas, then this chat's.",
+    "description": "Who has this document open now: page, viewport, selected annotation, frame being drawn; use it when „hier“ or „das“ is not settled by the focus region. `page`, `x`, `y` move your pointer there (optional `label`, at most 80 characters); `w`, `h` and a `label` add a frame, placed after `look`. Both show to colleagues in the document until your answer ends; for the asker write `:place` in the answer, and a lasting mark is annotation_create. Coordinates: shares of the page as shown, 0 to 1, from the top left. `document`: file name or id; empty: the document open on the canvas, else this chat's document.",
     "schema": {
       "properties": {
         "document": {
@@ -14270,18 +14216,38 @@
     }
   },
   "tool:chat:search_operations": {
-    "description": "Find what can be done in the ARCHOS workspace (projects, members, documents and their versions, review, the inbox, tasks, building-law knowledge, BIM models) by plain words, ranked over each operation's name, summary and description. Start here. Answers operation names with one line each and whether each reads, writes or destroys; when one clearly matches, its description and input schema come with it as `match`. Then call_operation.",
+    "description": "Finds workspace operations your other tools do not cover (projects, members, folders, document versions and review, the inbox, tasks, conversations, skills, the organization) by plain words. Answers names, one line each, marked reads, writes or destroys; a clear match brings its description and input schema as `match`. Run one with call_operation. Documents, the law, measuring and BIM models have their own tools; an operation for those is refused with the tool's name.",
     "schema": {
       "properties": {
         "domain": {
-          "default": "",
+          "default": null,
+          "description": "Only operations of this area.",
+          "enum": [
+            "projects",
+            "documents",
+            "folders",
+            "mail",
+            "review",
+            "conversations",
+            "collaboration",
+            "tasks",
+            "skills",
+            "knowledge",
+            "bim",
+            "organization"
+          ],
           "type": "string"
         },
         "limit": {
-          "default": 10,
+          "default": null,
+          "description": "At most this many (default 10).",
+          "maximum": 50,
+          "minimum": 1,
           "type": "integer"
         },
         "query": {
+          "description": "The goal in a few plain words, e.g. \"add project member\". Empty lists everything, or a whole domain.",
+          "maxLength": 200,
           "type": "string"
         }
       },

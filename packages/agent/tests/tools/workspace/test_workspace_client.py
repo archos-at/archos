@@ -257,6 +257,43 @@ def test_the_descriptions_are_the_servers_words_read_from_the_fixture() -> None:
         assert not any(workspace.SERVER_TOOLS[other] in workspace.DESCRIPTIONS[step] for other in workspace.MODEL_TOOLS)
 
 
+def test_the_model_reads_the_servers_input_schemas_with_their_field_descriptions() -> None:
+    tools = json.loads(workspace.META_TOOLS_PATH.read_text(encoding="utf-8"))["tools"]
+
+    for step, name in (("search", workspace.SEARCH_TOOL), ("call", workspace.CALL_TOOL)):
+        model = workspace.model_function(step, name, workspace.run_search).__annotations__["value"]
+        seen = model.model_json_schema()
+        served = tools[workspace.SERVER_TOOLS[step]]["inputSchema"]
+        assert set(seen["properties"]) == set(served["properties"])
+        assert seen["required"] == served["required"]
+        for field, part in served["properties"].items():
+            assert seen["properties"][field]["description"] == workspace._local_names(part["description"])
+    domain = workspace.SCHEMAS["search"]["properties"]["domain"]
+    assert domain["enum"] == tools["search-operations"]["inputSchema"]["properties"]["domain"]["enum"]
+    assert "search_operations" in workspace.SCHEMAS["call"]["properties"]["name"]["description"]
+
+
+async def test_the_schema_bound_tool_hands_the_runner_only_what_the_model_sent() -> None:
+    received: list[dict[str, Any]] = []
+
+    async def run(**given: Any) -> str:
+        received.append(given)
+        return "ok"
+
+    search = workspace.model_function("search", workspace.SEARCH_TOOL, run)
+    model = search.__annotations__["value"]
+
+    assert await search(model(query="add a member", domain="projects")) == "ok"
+    assert received == [{"query": "add a member", "domain": "projects"}]
+
+
+def test_the_in_product_search_points_past_the_tools_the_agent_has() -> None:
+    text = workspace.DESCRIPTIONS["search"]
+
+    assert "Start here" not in text and "building-law" not in text
+    assert "other tools do not cover" in text
+
+
 def test_the_call_description_names_the_two_steps_it_reaches_by_name() -> None:
     assert all(name in workspace.DESCRIPTIONS["call"] for name in workspace.DOOR_STEPS)
 

@@ -23,6 +23,8 @@ from .client import lookup_document_id
 
 _UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
+DEFAULT_DOCUMENT = "empty: the document open on the canvas, else this chat's document"
+
 _MAX_NAMED = 8
 _MAX_PROBED_COLLECTIONS = 8
 

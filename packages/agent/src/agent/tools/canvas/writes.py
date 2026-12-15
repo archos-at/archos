@@ -16,6 +16,7 @@ from .calls import list_marks
 from .marks import MEASURE_SHAPES
 from .marks import annotation_entry
 from .marks import annotation_number
+from .target import DEFAULT_DOCUMENT
 from .target import Unresolved
 from .target import is_uuid
 from .target import resolve_target
@@ -35,21 +36,36 @@ CLEAR = "-"
 _EDGE_SLACK = 0.02
 _PLACE = frozenset({"page", "shape", "x", "y", "w", "h", "points"})
 
-DOCUMENT_PARAM = (
-    "The file name from the overview, or the document id. Omit it for the document open on the canvas, otherwise "
-    "this chat's document."
+CREATE_DESCRIPTION = (
+    "Places one annotation (Anmerkung) on a document and returns its number: a lasting mark a person acts on "
+    "(defect, question, hint, or a check's result). It applies at once, seen by everyone in the document, and "
+    "unless `proposed` is false stays a proposal until a person takes it over or dismisses it: say it is proposed, "
+    "not entered. Read annotation_list first so nothing is marked twice. To point the asker at a place, write "
+    "`:place` in the answer; presence points for colleagues while you answer; many marks on one document go through"
+    " call_operation `annotation-batch-create`. On a page: `page`, `shape` (default region), `x`, `y`, and `w`, `h`"
+    " for a region, estimated with look, as shares of the page from the top left; a measurement on a PDF drawing is"
+    " a `line`, `path` or `polygon` on the ordered `points` drawing_measure answered. In a text file give "
+    "`passage`, on a building model `elements`, instead of a place. It lands on the current Fassung; `kind` "
+    "defaults to defect. A check's result sets `finding` with its evidence in `basis`; the same finding on several "
+    "documents takes one call each with one shared `link`. `finding` and `link` sit only on a page."
 )
+DOCUMENT_PARAM = f"File name from the inventory, or document id; {DEFAULT_DOCUMENT}."
 ELEMENTS = (
-    "On a building model, instead of `page` and a place: the GlobalIds of the elements the mark sits on, as "
-    "`bim_model_query` or `ifc_measure` gave them this turn. No `finding` there."
+    "The GlobalIds of the building model's elements the mark sits on, as bim_model_query or ifc_measure gave them "
+    "this turn."
 )
-MARK_GUIDE = (
-    "The mark's text in the office's German, concrete and short. A mark stays a proposal until a person takes it "
-    "over or dismisses it: never say a defect has been entered. `proposed` false only when the person asks for "
-    "exactly this mark; your own findings always stay proposals. Estimate the spot with `look` first. A "
-    "measurement on a PDF drawing is a `line`, `path` or `polygon` with ordered `points`. The same finding on "
-    "several documents: one call per document, one shared `link`. The file is called Dokument or Fassung, never Plan."
-)
+FIELD_GUIDES = {
+    "body": (
+        "The mark's text in the office's German, short and concrete; the file is a Dokument or Fassung, never a Plan."
+    ),
+    "proposed": (
+        "Unset or true: a proposal. false: entered open in the asker's name, only when they asked for exactly this "
+        "mark; your own findings stay proposals. An office may allow only proposals."
+    ),
+    "link": "One short label the same finding shares on several documents of this conversation.",
+    "finding": "A check's verdict here; not_read only on a region you could not read.",
+    "basis": "The evidence for the mark or its `finding`: the value and the rule it rests on.",
+}
 MARK_FIELDS = frozenset(
     {
         "page",
@@ -126,9 +142,25 @@ def _guided(fields: dict[str, Any], name: str, guide: str) -> dict[str, Any]:
     return {**fields, name: {**_dict(fields.get(name)), "description": guide}}
 
 
+def _plain(part: Any) -> Any:
+    if isinstance(part, list):
+        return [_plain(item) for item in part]
+    if not isinstance(part, dict):
+        return part
+    shaped = {key: _plain(value) for key, value in part.items() if key != "default"}
+    branches = [branch for branch in shaped.get("anyOf") or [] if branch != {"type": "null"}]
+    if "anyOf" in shaped and len(branches) == 1:
+        shaped = {**branches[0], **{key: value for key, value in shaped.items() if key != "anyOf"}}
+    tuple_items = shaped.get("prefixItems")
+    if isinstance(tuple_items, list) and tuple_items and all(item == tuple_items[0] for item in tuple_items):
+        shaped = {**{key: value for key, value in shaped.items() if key != "prefixItems"}, "items": tuple_items[0]}
+    return shaped
+
+
 def _mark_fields(body: dict[str, Any]) -> dict[str, Any]:
-    fields = {key: value for key, value in _dict(body.get("properties")).items() if key in MARK_FIELDS}
-    fields = _guided(fields, "body", MARK_GUIDE)
+    fields = {key: _plain(value) for key, value in _dict(body.get("properties")).items() if key in MARK_FIELDS}
+    for name, guide in FIELD_GUIDES.items():
+        fields = _guided(fields, name, guide)
     fields["elements"] = {"type": "array", "items": {"type": "string"}, "description": ELEMENTS}
     return _required({**body, "properties": fields}, ["body"])
 

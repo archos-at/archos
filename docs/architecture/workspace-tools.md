@@ -257,7 +257,11 @@ made of the answer's id and the tool call's id (`common/tool_call_scope.py`,
 bound around each call in `ToolGuardMiddleware`), so a repeated call changes
 nothing twice. What happens around a call is the operation's `Presenter`
 (`workspace/presenters.py`): `prepare` shapes the input, `present` turns the
-result into the model's text and the cards. `PRESENTERS` is keyed by operation;
+result into the model's text and the cards. A presenter may also narrow the
+schema the model gets (`schema`) and give the tool its own `description`, which
+the model reads instead of the BFF's; that is where the agent's words go when the
+operation also serves external clients (`annotation-create`) or the model's
+schema lacks fields the BFF text names. `PRESENTERS` is keyed by operation;
 an operation without its own gets `DEFAULT` (the proposal card, the read in the
 retrieval ledger, the result kept for `execute`). `call_operation` and a
 pinned tool use the same one. `test_pinned_tools.py` pins the envelope, the

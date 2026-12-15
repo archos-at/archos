@@ -4,16 +4,11 @@ import json
 from collections.abc import Awaitable
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import cache
 from pathlib import Path
-from typing import Annotated
 from typing import Any
 
 from pydantic import BaseModel
-from pydantic import ConfigDict
 from pydantic import Field
-from pydantic import WithJsonSchema
-from pydantic import create_model
 
 from agent.common.tool_declaration import Member
 from agent.common.tool_declaration import Needs
@@ -35,6 +30,7 @@ from .presenters import presenter_for
 from .register import IDEMPOTENCY_KEY
 from .register import idempotency_key
 from .register import run_call
+from .tool_model import model_of
 
 PINNED_TOOLS_PATH = Path(__file__).with_name("pinned_tools.json")
 
@@ -163,21 +159,8 @@ def operation_input(operation: PinnedOperation, value: BaseModel) -> dict[str, A
     return {**call_input, IDEMPOTENCY_KEY: key} if key else call_input
 
 
-def model_of(tool: str, schema: dict[str, Any]) -> type[BaseModel]:
-    return _model_of(tool, json.dumps(schema, sort_keys=True))
-
-
-@cache
-def _model_of(tool: str, written: str) -> type[BaseModel]:
-    schema = json.loads(written)
-    required = set(schema.get("required") or [])
-    fields: dict[str, Any] = {
-        key: (Annotated[Any, WithJsonSchema(part)], ...)
-        if key in required
-        else (Annotated[Any, WithJsonSchema(part)], None)
-        for key, part in (schema.get("properties") or {}).items()
-    }
-    return create_model(tool, __config__=ConfigDict(extra="forbid"), **fields)
+def model_description(operation: PinnedOperation) -> str:
+    return presenter_for(operation.name).description or operation.description
 
 
 def pinned_function(operation: PinnedOperation) -> Callable[[BaseModel], Awaitable[str]]:
@@ -197,5 +180,5 @@ async def workspace_operations(config: PinnedOperationsConfig, builder: Builder)
     bind_memory_judge(await build_memory_judge(builder, config.memory_judge_llm))
     group = FunctionGroup(config=config)
     for operation in PINNED:
-        group.add_function(operation.tool, pinned_function(operation), description=operation.description)
+        group.add_function(operation.tool, pinned_function(operation), description=model_description(operation))
     yield group
