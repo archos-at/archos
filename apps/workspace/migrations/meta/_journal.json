@@ -2374,6 +2374,13 @@
       "when": 1797568400000,
       "tag": "0338_skills_share_files",
       "breakpoints": true
+    },
+    {
+      "idx": 339,
+      "version": "7",
+      "when": 1797569400000,
+      "tag": "0339_docx_charts_are_pictures",
+      "breakpoints": true
     }
   ]
 }

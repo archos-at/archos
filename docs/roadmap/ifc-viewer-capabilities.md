@@ -23,7 +23,7 @@ knowing what is *there*.
 | capability | API | where |
 |---|---|---|
 | streamed parse | `GeometryProcessor.processAdaptive` | `features/bim/hooks/use-ifc-model-load.ts` |
-| orbit / pan / zoom-to-cursor / pinch, with inertia | `Camera.orbit/pan/zoom/update` | canvas input |
+| orbit about the grabbed point / pan / zoom into the surface under the cursor / pinch, without inertia | `Camera.orbit/pan/zoom/setOrbitCenter`, `raycastScene` | canvas input |
 | named views + parallel projection | `setPresetView`, `setProjectionMode` | `viewer-camera.ts` |
 | adaptive home framing | `fitBoundsAdaptive` | `fitModel` |
 | frame selection | `frameBounds` | selection effect |

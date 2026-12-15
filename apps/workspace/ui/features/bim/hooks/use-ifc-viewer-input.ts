@@ -2,7 +2,8 @@ import { capturePosthogException } from '@/lib/analytics/posthog'
 import { useCallback, useEffect, useRef } from 'react'
 import { prefersReducedMotion } from '../lib/reduced-motion'
 import type { BimViewerElement } from '../lib/model-index'
-import { dragSlopFor, isDoubleTap, keyboardCameraStep, pointerDragged, wheelZoomDelta, wheelZooms } from '../lib/viewer-camera'
+import type { Vec3 } from '../lib/viewpoint'
+import { continuesWheelGesture, dragSlopFor, isDoubleTap, keyboardCameraStep, pointerDragged, wheelZoomDelta, wheelZooms } from '../lib/viewer-camera'
 import { completeMeasurement } from '../lib/viewer-measure'
 import { HOVER_BUDGET_MS, KEY_ORBIT_PX, KEY_PAN_PX } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerState } from './use-ifc-viewer-state'
@@ -52,7 +53,9 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     button: number
     moved: boolean
     pointerType: string
+    pivoted?: boolean
   } | null>(null)
+  const wheelPivotRef = useRef<{ at: number; x: number; y: number; point: Vec3 | null } | null>(null)
   const lastTapRef = useRef<{ at: number; x: number; y: number } | null>(null)
   const touchFramedAtRef = useRef(0)
   const pointersRef = useRef(new Map<number, { x: number; y: number }>())
@@ -101,6 +104,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   }
 
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    wheelPivotRef.current = null
     event.currentTarget.focus({ preventScroll: true })
     event.currentTarget.setPointerCapture(event.pointerId)
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -249,9 +253,13 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     drag.y = event.clientY
     if (drag.pointerType !== 'mouse' && !wasMoved) return
     if (planarRef.current || drag.button === 1 || drag.button === 2 || event.shiftKey) {
-      renderer.getCamera().pan(dx, dy, !prefersReducedMotion())
+      renderer.getCamera().pan(dx, dy)
     } else {
-      renderer.getCamera().orbit(dx, dy, !prefersReducedMotion())
+      if (!drag.pivoted) {
+        drag.pivoted = true
+        if (selectedRef.current === null) renderer.getCamera().setOrbitCenter(surfaceAt(drag.originX, drag.originY))
+      }
+      renderer.getCamera().orbit(dx, dy)
     }
     runCameraLoop()
   }
@@ -269,6 +277,22 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     const expressId = hit?.expressId
     if (expressId === undefined) return null
     return elementsRef.current.find((candidate) => candidate.expressId === expressId) ?? null
+  }, [hiddenPickOption])
+
+  const surfaceAt = useCallback((clientX: number, clientY: number): Vec3 | null => {
+    const renderer = rendererRef.current
+    const canvas = canvasRef.current
+    if (!renderer?.raycastScene || !canvas) return null
+    const rect = canvas.getBoundingClientRect()
+    try {
+      const hit = renderer.raycastScene(clientX - rect.left, clientY - rect.top, {
+        isolatedIds: isolatedRef.current,
+        ...hiddenPickOption(),
+      })
+      return hit ? { ...hit.intersection.point } : null
+    } catch {
+      return null
+    }
   }, [hiddenPickOption])
 
   const handlePointerUp = async (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -385,24 +409,31 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       if (!wheelZooms(event, compact, document.activeElement === canvas)) return
       event.preventDefault()
       const rect = canvas.getBoundingClientRect()
+      const at = { at: event.timeStamp, x: event.clientX, y: event.clientY }
+      const previous = wheelPivotRef.current
+      const reuse = continuesWheelGesture(previous, at) && previous !== null
+      const point = reuse ? previous.point : surfaceAt(event.clientX, event.clientY)
+      wheelPivotRef.current = reuse ? { ...previous, at: at.at } : { ...at, point }
       renderer
         .getCamera()
         .zoom(
-          wheelZoomDelta(event.deltaY, event.deltaMode, rect.height),
-          !prefersReducedMotion(),
+          wheelZoomDelta(event.deltaY, event.deltaMode, rect.height, event.ctrlKey),
+          false,
           event.clientX - rect.left,
           event.clientY - rect.top,
           rect.width,
           rect.height,
-          event.ctrlKey
+          false,
+          point ?? undefined
         )
       runCameraLoop()
     }
     canvas.addEventListener('wheel', onWheel, { passive: false })
     return () => canvas.removeEventListener('wheel', onWheel)
-  }, [runCameraLoop, compact])
+  }, [runCameraLoop, compact, surfaceAt])
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
+    wheelPivotRef.current = null
     const renderer = rendererRef.current
     if (!renderer || !ready) return
     const step = keyboardCameraStep(event.key)

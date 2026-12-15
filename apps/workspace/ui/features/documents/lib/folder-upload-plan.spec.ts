@@ -177,12 +177,12 @@ describe('buildFolderUploadPlan — what happens to each file', () => {
     expect(result.files[0].action).toBe('new')
   })
 
-  it('leaves a machine-authored row alone — a person is not correcting the agent', () => {
+  it('makes a file under the name a document of the agent shows its next Fassung, as the server does', () => {
     const result = plan({
-      files: [new File(['x'], 'Bericht.pdf')],
-      documents: [doc({ id: 'd1', filename: 'Bericht.pdf', authoredBy: 'agent' })],
+      files: [new File(['x'], 'Protokoll.md')],
+      documents: [doc({ id: 'd1', filename: 'generated/d1/protokoll-2026-12-15.md', displayName: 'Protokoll.md', authoredBy: 'agent' })],
     })
-    expect(result.files[0].action).toBe('new')
+    expect(result.files[0]).toMatchObject({ action: 'update', existingId: 'd1' })
   })
 
   it('plans two files of one name in different folders of one drop as two documents', () => {
@@ -526,13 +526,13 @@ describe('a loose file against the listing', () => {
     expect(needsUploadDecision(result)).toBe(true)
   })
 
-  it('ignores a machine-authored row of the same name, as the server does', () => {
+  it('asks when a document of the agent shows the same name, as the server does', () => {
     const result = plan({
-      files: [loose('Bericht.pdf')],
-      documents: [doc({ id: 'a1', filename: 'Bericht.pdf', authoredBy: 'agent' })],
+      files: [loose('Protokoll.md')],
+      documents: [doc({ id: 'a1', filename: 'generated/a1/protokoll-2026-12-15.md', displayName: 'Protokoll.md', authoredBy: 'agent' })],
     })
 
-    expect(needsUploadDecision(result)).toBe(false)
+    expect(needsUploadDecision(result)).toBe(true)
   })
 })
 
@@ -557,7 +557,6 @@ describe('buildFolderUploadPlan — an archived match', () => {
           contentHash: null,
           status: 'completed',
           folderId: null,
-          authoredBy: 'user',
           lifecycle: 'active',
         },
       ],

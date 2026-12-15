@@ -277,7 +277,9 @@ fallback face, as on any computer without it.
   format's example opens as the deck and the memo do (migration 0338): Word's
   `report.js` exports `figures` (key figures on the band) and `finding` (the
   accent's one place), and Excel's `room-schedule.js` puts a title, a `note` line
-  and `figures` above the table, each figure a formula over it.
+  and `figures` above the table, each figure a formula over it. A Word chart is
+  the picture `toSvg` draws, for two bars as for twenty (migration 0339): on dev
+  a note drew its bars from shaded table cells, with no axis and no series colour.
 - **`execute`** names `/workspace/design/` and the report line.
 
 ## Look once
