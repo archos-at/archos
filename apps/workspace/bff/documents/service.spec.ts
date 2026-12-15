@@ -930,6 +930,12 @@ describe('getDocumentStatus', () => {
     expect(listIssuedRevisionStates).toHaveBeenCalledWith(session.organizationId, projectDoc.id)
   })
 
+  it('names the bytes it serves by their hash, so an open viewer sees a new version as new (#2183)', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue({ ...projectDoc, contentHash: 'sha256:v3' })
+
+    await expect(getDocumentStatus(session, 'doc-1')).resolves.toHaveProperty('contentHash', 'sha256:v3')
+  })
+
   it('carries why a held document is held, as the stored verdict says', async () => {
     await expect(getDocumentStatus(session, 'doc-1')).resolves.toHaveProperty('quarantine', null)
 
