@@ -24,11 +24,16 @@ export default async function () {
 
   const last = rooms.length + 1;
   sheet.addRow([null, "Summe", { formula: `SUM(C2:C${last})`, result: total }]);
-  sheet.getRow(1).eachCell((cell) => Object.assign(cell, styles.header));
+  const setStyle = (cell, { font, border, alignment }) => {
+    cell.font = font;
+    cell.border = border;
+    cell.alignment = alignment;
+  };
+  sheet.getRow(1).eachCell((cell) => setStyle(cell, styles.header));
   for (let row = 2; row <= last; row++) {
-    sheet.getRow(row).eachCell((cell, column) => Object.assign(cell, column === 3 ? styles.number : styles.cell));
+    sheet.getRow(row).eachCell((cell, column) => setStyle(cell, column === 3 ? styles.number : styles.cell));
   }
-  sheet.getRow(last + 1).eachCell((cell) => Object.assign(cell, styles.total));
+  sheet.getRow(last + 1).eachCell((cell) => setStyle(cell, styles.total));
   sheet.autoFilter = { from: "A1", to: { row: last, column: 3 } };
 
   await writeFile("/workspace/Flaechenaufstellung.xlsx", new Uint8Array(await workbook.xlsx.writeBuffer()));
