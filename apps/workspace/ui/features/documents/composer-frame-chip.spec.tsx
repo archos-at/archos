@@ -38,4 +38,16 @@ describe('the chip above the composer for a held frame', () => {
     rerender(<ComposerFrameChip />)
     expect(screen.queryByTestId('composer-frame-chip')).not.toBeInTheDocument()
   })
+
+  it('quotes a passage, cut short, and drops it on its cross', async () => {
+    useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
+    holdAskFrame('doc-1', { passage: { text: `Die Fluchtweglänge\n darf ${'sehr '.repeat(20)}lang sein.` } })
+    const user = userEvent.setup()
+    const { rerender } = render(<ComposerFrameChip />)
+    expect(screen.getByTestId('composer-frame-chip')).toHaveTextContent(/^Passage · “Die Fluchtweglänge darf sehr .*…”$/)
+
+    await user.click(screen.getByRole('button', { name: 'Ask without the passage' }))
+    rerender(<ComposerFrameChip />)
+    expect(screen.queryByTestId('composer-frame-chip')).not.toBeInTheDocument()
+  })
 })

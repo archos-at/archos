@@ -26,6 +26,7 @@ const SESSION = { userId: 'user_anna', organizationId: 'org_1' } as AuthorizedSe
 const doc = (over: Partial<FocusedDocument> = {}): FocusedDocument => ({
   id: '66666666-6666-4666-8666-666666666666',
   filename: 'A-101_Grundriss_EG.pdf',
+  contentType: 'application/pdf',
   scope: 'project',
   projectId: PROJECT,
   conversationId: null,
@@ -110,6 +111,18 @@ describe('focusFields', () => {
     expect(() => focusFields(doc(), { documentId: doc().id, element: { globalId: '2O2Fr$t4X7Zf8NOew3FLOH' } })).toThrow(
       /Only an IFC model has elements/,
     )
+  })
+
+  it('sends a passage of a text file as written', () => {
+    const notes = doc({ filename: 'Brandschutz.md', contentType: 'text/markdown' })
+    expect(focusFields(notes, { documentId: notes.id, passage: { text: '§ 3 Abs. 2' } })).toMatchObject({
+      focus_file_name: 'Brandschutz.md',
+      focus_passage: { text: '§ 3 Abs. 2' },
+    })
+  })
+
+  it('refuses a passage of a document that is no text file', () => {
+    expect(() => focusFields(doc(), { documentId: doc().id, passage: { text: '§ 3 Abs. 2' } })).toThrow(/Only a text file/)
   })
 
   it('sends no region for a question about the whole document', () => {

@@ -1,3 +1,4 @@
+import { selectionWithin } from '@/components/ui/selection-pill'
 import type { AnswerExcerpt, ComposerExcerpt } from '../composer-types'
 
 export const MAX_ANSWER_EXCERPT_CHARS = 2000
@@ -14,19 +15,10 @@ export const clipExcerpt = (text: string): string => {
   return Array.from(trimmed).slice(0, MAX_ANSWER_EXCERPT_CHARS).join('').trimEnd()
 }
 
-const sourceOf = (node: Node | null): Element | null => {
-  const element = node instanceof Element ? node : (node?.parentElement ?? null)
-  return element?.closest(`[${EXCERPT_SOURCE_ATTRIBUTE}]`) ?? null
-}
-
 export const selectedExcerpt = (selection: Selection | null): SelectedExcerpt | null => {
-  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null
-  const source = sourceOf(selection.anchorNode)
-  if (!source || source !== sourceOf(selection.focusNode)) return null
-  const messageId = source.getAttribute(EXCERPT_SOURCE_ATTRIBUTE)
-  const text = clipExcerpt(selection.toString())
-  if (!messageId || !text) return null
-  return { messageId, text, rect: selection.getRangeAt(0).getBoundingClientRect() }
+  const within = selectionWithin(selection, EXCERPT_SOURCE_ATTRIBUTE)
+  const text = within ? clipExcerpt(within.text) : ''
+  return within && text ? { messageId: within.source, text, rect: within.rect } : null
 }
 
 export const excerptFor = (

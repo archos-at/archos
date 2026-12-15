@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { focusElementOf, focusRegionOf } from './canvas-bridge'
+import { focusElementOf, focusPassageOf, focusRegionOf } from './canvas-bridge'
 
 describe('focusRegionOf', () => {
   it('sends a drawn frame as its four corners, clockwise from top left', () => {
@@ -46,5 +46,13 @@ describe('focusElementOf', () => {
       ifc_class: null,
       storey: 'x'.repeat(200),
     })
+  })
+})
+
+describe('focusPassageOf', () => {
+  it('sends a passage trimmed, cut to what the server takes, and nothing for blank text', () => {
+    expect(focusPassageOf({ text: '  § 3 Abs. 2 \n' })).toEqual({ text: '§ 3 Abs. 2' })
+    expect(focusPassageOf({ text: 'ä'.repeat(2500) })?.text).toHaveLength(2000)
+    expect(focusPassageOf({ text: ' \n ' })).toBeNull()
   })
 })

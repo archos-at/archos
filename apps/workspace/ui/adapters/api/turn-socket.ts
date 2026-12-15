@@ -104,6 +104,10 @@ export const forServer = (message: ClientMessage, accepts: ReadonlySet<string>):
     const { focus_element: _unread, ...rest } = shaped
     shaped = rest
   }
+  if (shaped.focus_passage !== undefined && !accepts.has('user_message.focus_passage')) {
+    const { focus_passage: _unread, ...rest } = shaped
+    shaped = rest
+  }
   if (shaped.reply_in_thread !== undefined && !accepts.has('user_message.reply_in_thread')) {
     const { reply_in_thread: _unread, ...rest } = shaped
     shaped = rest

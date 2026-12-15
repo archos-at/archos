@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { Box, SquareDashed, X } from 'lucide-react'
+import { Box, SquareDashed, TextQuote, X } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { dropAskFrame, useAskFrame } from '@/features/chat/ask-frame'
 import { useTranslations } from '@/i18n'
@@ -12,20 +12,35 @@ const WHOLE = 0.95
 
 const wholePage = ({ w, h }: { w: number; h: number }) => w >= WHOLE && h >= WHOLE
 
+const QUOTED = 60
+
+const quoted = (text: string): string => {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  return flat.length > QUOTED ? `${flat.slice(0, QUOTED).trimEnd()}…` : flat
+}
+
 export function ComposerFrameChip(): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const frame = useAskFrame((state) => state.frame)
   const beside = useFilePreviewStore((state) => isFilePeekVisible(state) && state.file?.id === frame?.documentId)
   if (!frame || !beside) return null
-  const element = 'element' in frame ? frame.element : null
-  const clear = t(element ? 'assignment.elementClear' : 'assignment.frameClear')
-  const label = element
-    ? t('assignment.askingAboutElement', { name: element.name?.trim() || element.ifcClass || element.globalId })
-    : 'region' in frame &&
-      t(wholePage(frame.region) ? 'assignment.askingAboutPage' : 'assignment.askingAboutFrame', { page: frame.region.page })
+  const [Icon, label, clear] =
+    'element' in frame
+      ? [
+          Box,
+          t('assignment.askingAboutElement', { name: frame.element.name?.trim() || frame.element.ifcClass || frame.element.globalId }),
+          t('assignment.elementClear'),
+        ]
+      : 'passage' in frame
+        ? [TextQuote, t('assignment.askingAboutPassage', { text: quoted(frame.passage.text) }), t('assignment.passageClear')]
+        : [
+            SquareDashed,
+            t(wholePage(frame.region) ? 'assignment.askingAboutPage' : 'assignment.askingAboutFrame', { page: frame.region.page }),
+            t('assignment.frameClear'),
+          ]
   return (
     <Chip variant="outline" size="md" className="mb-2 gap-1.5 self-start pr-0.5" data-testid="composer-frame-chip">
-      {element ? <Box aria-hidden /> : <SquareDashed aria-hidden />}
+      <Icon aria-hidden />
       <span className="min-w-0 truncate">{label}</span>
       <button
         type="button"

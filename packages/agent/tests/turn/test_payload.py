@@ -163,6 +163,20 @@ class TestTheReviewCanvas:
 
         assert inputs.focus_region is not None and inputs.focus_element is None
 
+    def test_a_passage_is_lifted_and_the_turn_is_a_question_about_the_document(self):
+        inputs = extract_turn_inputs(_message(focus_passage={"text": "§ 3 Abs. 2"}))
+
+        assert inputs.focus_passage is not None and inputs.focus_passage.text == "§ 3 Abs. 2"
+        assert inputs.surface == "document_question"
+
+    def test_a_question_with_a_region_or_an_element_is_not_about_a_passage(self):
+        region = {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.2}
+        element = {"global_id": "2O2Fr$t4X7Zf8NOew3FLOH"}
+        passage = {"text": "§ 3 Abs. 2"}
+
+        assert extract_turn_inputs(_message(focus_region=region, focus_passage=passage)).focus_passage is None
+        assert extract_turn_inputs(_message(focus_element=element, focus_passage=passage)).focus_passage is None
+
     def test_a_plain_question_is_a_chat_turn(self):
         assert extract_turn_inputs(_message()).surface == "chat"
         assert extract_turn_inputs("Wie hoch?").surface == "chat"

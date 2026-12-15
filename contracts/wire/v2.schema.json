@@ -1033,6 +1033,23 @@
       "title": "FocusElement",
       "type": "object"
     },
+    "FocusPassage": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "description": "The passage as the person selected it on screen.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "FocusPassage",
+      "type": "object"
+    },
     "FocusRegion": {
       "additionalProperties": false,
       "properties": {
@@ -4294,6 +4311,18 @@
           ],
           "default": null,
           "title": "Focus File Name"
+        },
+        "focus_passage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FocusPassage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A passage of the conversation's text document that the person selected: the turn answers about it. A question with a focus_region or a focus_element is about that, and its focus_passage is ignored. Sent only to a server whose hello accepts 'user_message.focus_passage'."
         },
         "focus_region": {
           "anyOf": [

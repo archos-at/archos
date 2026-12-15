@@ -175,6 +175,7 @@ def _turn_state(
         focus_shelf=inputs.focus_shelf,
         focus_region=inputs.focus_region,
         focus_element=inputs.focus_element,
+        focus_passage=inputs.focus_passage,
         reply_in_thread=inputs.reply_in_thread,
         trigger=inputs.trigger,
         answer_excerpt=inputs.answer_excerpt,

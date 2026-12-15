@@ -33,6 +33,10 @@ describe('the focus of an ask', () => {
     })
   })
 
+  it('takes a passage of a text file', () => {
+    expect(parse({ documentId, passage: { text: ' § 3 Abs. 2 ' } }).data?.focus?.passage).toEqual({ text: '§ 3 Abs. 2' })
+  })
+
   it.each([
     ['an outline on one line', { documentId, region: { page: 1, points: [[0.1, 0.1], [0.2, 0.2], [0.3, 0.3]] } }],
     ['two points', { documentId, region: { page: 1, points: [[0.1, 0.1], [0.3, 0.3]] } }],
@@ -43,6 +47,8 @@ describe('the focus of an ask', () => {
     ['a field it does not know', { documentId, x: 0.1 }],
     ['an element that is no GlobalId', { documentId, element: { globalId: 'wall-1' } }],
     ['a place and an element at once', { documentId, region: { page: 1, points: box }, element: { globalId: '2O2Fr$t4X7Zf8NOew3FLOH' } }],
+    ['an element and a passage at once', { documentId, element: { globalId: '2O2Fr$t4X7Zf8NOew3FLOH' }, passage: { text: 'x' } }],
+    ['an empty passage', { documentId, passage: { text: '  ' } }],
   ])('refuses %s', (_why, focus) => {
     expect(parse(focus).success).toBe(false)
   })

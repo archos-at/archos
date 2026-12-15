@@ -15,7 +15,14 @@ export interface AskedElement {
   storey: string | null
 }
 
-export type DrawnFrame = { region: FramedRegion; drawnOn: string | null } | { element: AskedElement }
+export interface AskedPassage {
+  text: string
+}
+
+export type DrawnFrame =
+  | { region: FramedRegion; drawnOn: string | null }
+  | { element: AskedElement }
+  | { passage: AskedPassage }
 
 export type AskFrame = DrawnFrame & { documentId: string; key: number }
 

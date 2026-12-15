@@ -3,6 +3,7 @@
 import { useMemo } from 'react'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { mediaTypeOf } from '@/lib/documents/preview-types'
+import { PASSAGE_SOURCE_ATTRIBUTE } from '../lib/selected-passage'
 import { parseDelimited } from '@/lib/text/delimited'
 import { cn } from '@/lib/utils'
 
@@ -11,12 +12,14 @@ export function FileTextPage({
   truncated,
   contentType,
   truncatedLabel,
+  passageSource,
   className,
 }: {
   text: string
   truncated: boolean
   contentType: string | null | undefined
   truncatedLabel: string
+  passageSource?: string
   className?: string
 }) {
   const type = mediaTypeOf(contentType)
@@ -29,7 +32,7 @@ export function FileTextPage({
         className
       )}
     >
-      <div className="overflow-x-auto p-4 @2xl:p-6">
+      <div className="overflow-x-auto p-4 @2xl:p-6" {...(passageSource ? { [PASSAGE_SOURCE_ATTRIBUTE]: passageSource } : {})}>
         {kind === 'csv' ? (
           <DelimitedTable text={text} />
         ) : kind === 'plain' ? (

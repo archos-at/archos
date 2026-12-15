@@ -131,6 +131,14 @@ describe('an ask about a place on a document', () => {
     expect(turnRequest().requires).toEqual([...ASK_REQUIRES, 'user_message.focus_element'])
   })
 
+  it('needs a server that reads a passage when it asks about one of a text file', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...plan, filename: 'Brandschutz.md', contentType: 'text/markdown' } as Document)
+    const focus = { documentId: DOCUMENT, passage: { text: '§ 3 Abs. 2' } }
+    await askAgent(SESSION, { question: 'Gilt das im Keller?', focus }, { waitMs: 0 })
+    expect(turnRequest().message).toMatchObject({ focus_passage: { text: '§ 3 Abs. 2' } })
+    expect(turnRequest().requires).toEqual([...ASK_REQUIRES, 'user_message.focus_passage'])
+  })
+
   it('asks about the whole document when it names no place', async () => {
     await askAgent(SESSION, { question: 'Welcher Index?', focus: { documentId: DOCUMENT } }, { waitMs: 0 })
     expect(turnRequest().message).toMatchObject({ focus_document_id: DOCUMENT })

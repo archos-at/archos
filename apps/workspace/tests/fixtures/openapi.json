@@ -21193,6 +21193,22 @@
                           "globalId"
                         ],
                         "additionalProperties": false
+                      },
+                      "passage": {
+                        "description": "A passage of the document when it is a text file (Markdown, CSV, plain text): the answer is about that passage. Not with region or element.",
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2000,
+                            "description": "The passage, word for word as the document has it, at most 2000 characters."
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [

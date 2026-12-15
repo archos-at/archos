@@ -125,7 +125,10 @@ async def _drive(
     contributions = begin_trace_contributions()
     record_posthog_session(request.posthog_session_id)
     record_turn_surface(
-        turn_surface(request.focus_region or request.focus_element, reply_in_thread=thread_reply_requested(request))
+        turn_surface(
+            request.focus_region or request.focus_element or request.focus_passage,
+            reply_in_thread=thread_reply_requested(request),
+        )
     )
     record_turn_trigger(request.trigger)
     steering = bind_steer_inbox(turn.inbox)

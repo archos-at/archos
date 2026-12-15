@@ -9,6 +9,7 @@ from agent.common.focus_file import get_focused_shelf
 from agent.common.focus_file import set_turn_intent
 from agent.common.reasoning_settings import set_turn_reasoning_effort
 from agent.common.wire_v2 import FocusElement
+from agent.common.wire_v2 import FocusPassage
 from agent.common.wire_v2 import FocusRegion
 from agent.common.wire_v2 import TurnTrigger
 from agent.common.wire_v2 import UserMessage
@@ -36,7 +37,7 @@ def thread_reply_requested(message: UserMessage) -> bool:
     return bool(message.reply_in_thread) and region is not None and bool(region.annotation_id)
 
 
-def turn_surface(pointed: FocusRegion | FocusElement | None, *, reply_in_thread: bool) -> TurnSurface:
+def turn_surface(pointed: FocusRegion | FocusElement | FocusPassage | None, *, reply_in_thread: bool) -> TurnSurface:
     if reply_in_thread:
         return "annotation_thread"
     return "document_question" if pointed is not None else "chat"
@@ -56,10 +57,13 @@ class TurnInputs(NamedTuple):
     beside_file_name: str | None = None
     beside_document_id: str | None = None
     focus_element: FocusElement | None = None
+    focus_passage: FocusPassage | None = None
 
     @property
     def surface(self) -> TurnSurface:
-        return turn_surface(self.focus_region or self.focus_element, reply_in_thread=self.reply_in_thread)
+        return turn_surface(
+            self.focus_region or self.focus_element or self.focus_passage, reply_in_thread=self.reply_in_thread
+        )
 
 
 def extract_turn_inputs(request: UserMessage | str) -> TurnInputs:
@@ -93,4 +97,5 @@ def extract_turn_inputs(request: UserMessage | str) -> TurnInputs:
         (request.beside_file_name or "").strip() or None,
         (request.beside_document_id or "").strip() or None,
         request.focus_element if request.focus_region is None else None,
+        request.focus_passage if request.focus_region is None and request.focus_element is None else None,
     )

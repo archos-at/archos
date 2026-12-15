@@ -418,21 +418,18 @@ describe('optional fields, by what the hello accepts', () => {
     })
   })
 
-  describe('a question about an element of a model', () => {
-    const question = {
-      type: 'user_message',
-      conversation_id: 'conv_1',
-      message_id: 'm3',
-      text: 'Ist die breit genug?',
-      focus_element: { global_id: '2O2Fr$t4X7Zf8NOew3FLOH', name: 'Tür T03', ifc_class: 'IfcDoor', storey: 'EG' },
-    } satisfies ClientMessage
-    const { focus_element: _element, ...bareQuestion } = question
+  describe.each([
+    ['an element of a model', 'focus_element', { global_id: '2O2Fr$t4X7Zf8NOew3FLOH', name: 'Tür T03', ifc_class: 'IfcDoor', storey: 'EG' }],
+    ['a passage of a text', 'focus_passage', { text: '§ 3 Abs. 2' }],
+  ] as const)('a question about %s', (_what, field, place) => {
+    const bareQuestion = { type: 'user_message', conversation_id: 'conv_1', message_id: 'm3', text: 'Was heißt das?' } as const
+    const question = { ...bareQuestion, [field]: place } as ClientMessage
 
     it('goes to a server whose hello names it', async () => {
       const { socket } = setup()
       await socket.connect()
       latest().open()
-      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.focus_element'] } })
+      latest().receive({ ...HELLO, value: { build: 'new', accepts: [`user_message.${field}`] } })
       socket.send(question)
       expect(latest().sent).toEqual([question])
     })

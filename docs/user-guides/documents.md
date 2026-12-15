@@ -906,6 +906,13 @@ text in it, Escape stays with the field. On a touch screen a finger drag moves t
 **Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger. With a
 frame already standing, **Fragen** asks about that frame at once.
 
+**Ask about a passage of a text.** In a Markdown, CSV or plain text file,
+select the words you mean: **Fragen** appears above them. It asks as a frame
+does: beside a conversation the chip above the field says
+„Textstelle · „…““ and the next question carries the passage; on the page it
+opens your own conversation about the file. ARCHOS answers about exactly that
+passage.
+
 **The bar under the plan** carries those words and, with a mouse or trackpad,
 **−** and **+** to zoom out and in (on a touch screen you pinch instead). The
 page turning joins them on a document of more than one page, and once you zoom,

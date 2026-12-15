@@ -9,7 +9,7 @@ import type { HeadlessUserMessage } from '@/lib/turns/headless-turn'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { AskFocus } from './ask-wire'
 
-export type FocusedDocument = Pick<Document, 'id' | 'filename' | 'scope' | 'projectId' | 'conversationId'>
+export type FocusedDocument = Pick<Document, 'id' | 'filename' | 'contentType' | 'scope' | 'projectId' | 'conversationId'>
 
 export interface FocusThread {
   conversationId: string
@@ -19,11 +19,12 @@ export interface FocusThread {
 
 export type FocusFields = Pick<
   HeadlessUserMessage,
-  'focus_file_name' | 'focus_document_id' | 'focus_shelf' | 'focus_region' | 'focus_element'
+  'focus_file_name' | 'focus_document_id' | 'focus_shelf' | 'focus_region' | 'focus_element' | 'focus_passage'
 >
 
 export const FOCUS_REGION_FIELD = 'user_message.focus_region.points'
 export const FOCUS_ELEMENT_FIELD = 'user_message.focus_element'
+export const FOCUS_PASSAGE_FIELD = 'user_message.focus_passage'
 
 export async function findFocusedDocument(session: AuthorizedSession, documentId: string): Promise<FocusedDocument> {
   try {
@@ -66,18 +67,24 @@ export function requireFocusFits(document: FocusedDocument, thread: FocusThread)
 }
 
 export function focusFields(document: FocusedDocument, focus: AskFocus): FocusFields {
-  const { region, element } = focus
-  if (element && surfaceOf(document).kind !== 'model') {
+  const { region, element, passage } = focus
+  const kind = surfaceOf(document).kind
+  if (element && kind !== 'model') {
     throw new UnprocessableError('Only an IFC model has elements; for a place on a page of this document, name a region.')
+  }
+  if (passage && kind !== 'text') {
+    throw new UnprocessableError('Only a text file (Markdown, CSV, plain text) has passages; name a region or an element instead.')
   }
   return {
     ...documentFocus(document),
     ...(region ? { focus_region: { page: region.page, points: region.points, annotation_id: null } } : {}),
     ...(element ? { focus_element: { global_id: element.globalId } } : {}),
+    ...(passage ? { focus_passage: { text: passage.text } } : {}),
   }
 }
 
 export const fieldsFocusNeeds = (focus: FocusFields | undefined): string[] => [
   ...(focus?.focus_region ? [FOCUS_REGION_FIELD] : []),
   ...(focus?.focus_element ? [FOCUS_ELEMENT_FIELD] : []),
+  ...(focus?.focus_passage ? [FOCUS_PASSAGE_FIELD] : []),
 ]

@@ -1,5 +1,5 @@
-import type { WireFocusElement, WireFocusRegion } from '@/adapters/api/wire-v2'
-import type { AskedElement } from '../ask-frame'
+import type { WireFocusElement, WireFocusPassage, WireFocusRegion } from '@/adapters/api/wire-v2'
+import type { AskedElement, AskedPassage } from '../ask-frame'
 import { cornersOfBox } from '@/lib/annotations/measure-shapes'
 import type { ChatEffort } from '@/lib/reasoning-settings/catalog'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
@@ -21,6 +21,7 @@ export interface CanvasFocus {
   shelf: 'session' | 'project' | 'office_shelf' | null
   region: CanvasFocusRegion | null
   element?: AskedElement | null
+  passage?: AskedPassage | null
   replyInThread: boolean
 }
 
@@ -105,4 +106,11 @@ export function focusElementOf(element: AskedElement): WireFocusElement | null {
     ifc_class: element.ifcClass && IFC_CLASS.test(element.ifcClass) ? element.ifcClass : null,
     storey: named(element.storey),
   }
+}
+
+const PASSAGE_CHARS = 2000
+
+export function focusPassageOf(passage: AskedPassage): WireFocusPassage | null {
+  const text = Array.from(passage.text.trim()).slice(0, PASSAGE_CHARS).join('').trimEnd()
+  return text ? { text } : null
 }

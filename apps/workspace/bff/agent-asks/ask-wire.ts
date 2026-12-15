@@ -68,6 +68,17 @@ export const askElementSchema = z
   })
   .strict()
 
+export const askPassageSchema = z
+  .object({
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .describe('The passage, word for word as the document has it, at most 2000 characters.'),
+  })
+  .strict()
+
 export const askFocusSchema = z
   .object({
     documentId: z.guid().describe('The document the question is about, from document-list or document-search.'),
@@ -83,9 +94,18 @@ export const askFocusSchema = z
         'An element of the document when it is an IFC model: the answer reads that element from the model first ' +
           'and is about it. Not with region.',
       ),
+    passage: askPassageSchema
+      .optional()
+      .describe(
+        'A passage of the document when it is a text file (Markdown, CSV, plain text): the answer is about that ' +
+          'passage. Not with region or element.',
+      ),
   })
   .strict()
-  .refine((focus) => !(focus.region && focus.element), 'Name a place on a page or an element of a model, not both.')
+  .refine(
+    (focus) => [focus.region, focus.element, focus.passage].filter(Boolean).length <= 1,
+    'Name one place: a region on a page, an element of a model or a passage of a text, not two.',
+  )
 export type AskFocus = z.infer<typeof askFocusSchema>
 
 export const createAskSchema = z

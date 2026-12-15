@@ -198,6 +198,7 @@ class TestGetCheckpointer:
 
         from agent.common import _build_checkpointer_serde
         from agent.common.focus_element import FocusElement
+        from agent.common.focus_passage import FocusPassage
         from agent.core.models import ConversationState
         from agent.knowledge.schema import AvailableDocument
 
@@ -215,6 +216,7 @@ class TestGetCheckpointer:
                 available_documents=[AvailableDocument(file_name="doc.txt", summary="s", tags=["oib"])],
                 confidence_pending=True,
                 focus_element=FocusElement(global_id="2O2Fr$t4X7Zf8NOew3FLOH", ifc_class="IfcDoor"),
+                focus_passage=FocusPassage(text="§ 3 Abs. 2"),
             )
 
             checkpoint = empty_checkpoint()
@@ -224,6 +226,7 @@ class TestGetCheckpointer:
                 "available_documents": state.available_documents,
                 "confidence_pending": state.confidence_pending,
                 "focus_element": state.focus_element,
+                "focus_passage": state.focus_passage,
             }
             config = {"configurable": {"thread_id": "t1", "checkpoint_ns": ""}}
             saved_config = await checkpointer.aput(config, checkpoint, {}, {})
@@ -236,6 +239,7 @@ class TestGetCheckpointer:
             assert restored["confidence_pending"] is True
             assert restored["focus_element"] == state.focus_element
             assert isinstance(restored["focus_element"], FocusElement)
+            assert isinstance(restored["focus_passage"], FocusPassage)
             assert [m.content for m in restored["messages"]] == ["hi", "hello"]
         finally:
             await conn.close()

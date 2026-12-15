@@ -24,6 +24,7 @@ import { ReviewStageContext } from '../review/review-stage'
 import { RoomsScaleLine, ScaleSuggestion, scaleCheck } from './rooms-scale'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
+import { PassagePill } from './passage-pill'
 import { ModelView } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
 import type { DocumentReview } from '../../hooks/use-document-review'
@@ -120,12 +121,16 @@ function PlanContent({
   }
   if (previewText) {
     return (
-      <FileTextPage
-        text={previewText.text}
-        truncated={previewText.truncated}
-        contentType={file.contentType}
-        truncatedLabel={t('preview.textTruncated')}
-      />
+      <>
+        <FileTextPage
+          text={previewText.text}
+          truncated={previewText.truncated}
+          contentType={file.contentType}
+          truncatedLabel={t('preview.textTruncated')}
+          passageSource={file.id}
+        />
+        {state.askPassage && <PassagePill documentId={file.id} onAsk={state.askPassage} />}
+      </>
     )
   }
   if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} well={well} /> : <PlanPicture state={state} />
