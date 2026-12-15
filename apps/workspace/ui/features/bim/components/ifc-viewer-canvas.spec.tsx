@@ -7,6 +7,7 @@ import type { Measurement } from '../lib/viewer-measure'
 import { pageInk, SELECTION_INK } from '../lib/viewer-scene'
 
 interface RecordedRender {
+  clipBox?: { min: number[]; max: number[]; enabled: boolean }
   sectionPlane?: {
     axis: string
     position: number
@@ -58,6 +59,7 @@ const renderRequests = { pending: 0 }
 const sceneMeshes: unknown[] = []
 const caps: { uploads: unknown[][]; clears: number } = { uploads: [], clears: 0 }
 
+const entityBoxes = new Map<number, { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }>()
 const raycasts: ({ point: { x: number; y: number; z: number }; snap?: string } | null)[] = []
 
 const camera = {
@@ -140,7 +142,7 @@ vi.mock('@ifc-lite/renderer', () => ({
       return {
         setColorOverrides: vi.fn(),
         clearColorOverrides: vi.fn(),
-        getEntityBoundingBox: () => null,
+        getEntityBoundingBox: (expressId: number) => entityBoxes.get(expressId) ?? null,
         forEachMeshData: (visit: (mesh: unknown) => void) => sceneMeshes.forEach(visit),
         setLodBuildsEnabled: () => loadOrder.push('setLodBuildsEnabled'),
         finalizeStreamingAsync: async () => {
@@ -205,6 +207,7 @@ const lastRender = (): RecordedRender => {
 beforeEach(() => {
   renders.length = 0
   raycasts.length = 0
+  entityBoxes.clear()
   sceneMeshes.length = 0
   caps.uploads.length = 0
   caps.clears = 0
@@ -604,6 +607,17 @@ describe('the mouse on the model', () => {
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 120, clientY: 100 })
 
     expect(camera.setOrbitCenter).not.toHaveBeenCalled()
+  })
+})
+
+describe('a box around one element', () => {
+  it('keeps only what lies in a box around the element, and lets the whole model back when it goes', async () => {
+    entityBoxes.set(21, { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 2, z: 0.1 } })
+    const { rerender } = await mountLoaded({ boxedExpressId: 21 })
+    await waitFor(() => expect(lastRender().clipBox).toEqual({ min: [-0.5, -0.5, -0.5], max: [1.5, 2.5, 0.6], enabled: true }))
+
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} boxedExpressId={null} />)
+    await waitFor(() => expect(lastRender().clipBox).toBeUndefined())
   })
 })
 

@@ -1,4 +1,4 @@
-import { Crosshair, EyeOff, Home, Info, Layers, MessageSquare, Ruler, Scan, Scissors, Trash2 } from 'lucide-react'
+import { BoxSelect, Crosshair, EyeOff, Home, Info, Layers, MessageSquare, Ruler, Scan, Scissors, Trash2 } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import type { Translator } from '@/i18n'
 import type { ViewerContextTarget } from '../components/ifc-viewer-canvas-contract'
@@ -16,6 +16,7 @@ export interface ModelMenuState {
   edited: boolean
   isolatedAlone: number | null
   section: boolean
+  boxed?: number | null
   classmates: { label: string; count: number; expressIds: readonly number[] } | null
 }
 
@@ -26,6 +27,8 @@ export interface ModelMenuActions {
   isolate: (expressId: number) => void
   isolateMany: (expressIds: readonly number[]) => void
   hide: (expressId: number) => void
+  box: (expressId: number) => void
+  removeBox: () => void
   cutAt: (atMetres: number) => void
   stopMeasuring: () => void
   clearMeasurements: () => void
@@ -81,6 +84,13 @@ export function modelMenuEntries(
               } as const,
             ]
           : []),
+        {
+          type: 'item',
+          id: 'box',
+          label: state.boxed === element.expressId ? t('menu.removeBox') : t('menu.box'),
+          icon: BoxSelect,
+          onSelect: () => actions.box(element.expressId),
+        },
         { type: 'item', id: 'hide', label: t('stage.selection.hide'), icon: EyeOff, onSelect: () => actions.hide(element.expressId) },
       ]
     : []
@@ -89,6 +99,9 @@ export function modelMenuEntries(
   const view: ActionMenuEntry[] = [
     ...(state.edited
       ? [{ type: 'item', id: 'show-everything', label: t('stage.showEverything'), icon: Layers, onSelect: actions.showEverything } as const]
+      : []),
+    ...(state.boxed != null && state.boxed !== element?.expressId
+      ? [{ type: 'item', id: 'remove-box', label: t('menu.removeBox'), icon: BoxSelect, onSelect: actions.removeBox } as const]
       : []),
     ...(state.section
       ? [{ type: 'item', id: 'remove-section', label: t('menu.removeSection'), icon: Scissors, onSelect: actions.removeSection } as const]

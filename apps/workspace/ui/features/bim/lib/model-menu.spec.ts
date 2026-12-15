@@ -19,6 +19,8 @@ function actions(): ModelMenuActions {
     isolate: vi.fn(),
     isolateMany: vi.fn(),
     hide: vi.fn(),
+    box: vi.fn(),
+    removeBox: vi.fn(),
     cutAt: vi.fn(),
     stopMeasuring: vi.fn(),
     clearMeasurements: vi.fn(),
@@ -47,11 +49,30 @@ describe('the model context menu', () => {
       '|',
       'focus',
       'isolate',
+      'box',
       'hide',
       'cut',
       '|',
       'fit',
     ])
+  })
+
+  it('boxes the clicked element, and offers to remove the box once it is boxed', () => {
+    const calls = actions()
+    const entries = modelMenuEntries(resting, { x: 0, y: 0, element: WALL, atMetres: 2.4 }, calls, t)
+    item(entries, 'box').onSelect?.()
+    expect(calls.box).toHaveBeenCalledWith(21)
+
+    const boxed = modelMenuEntries({ ...resting, boxed: 21 }, { x: 0, y: 0, element: WALL, atMetres: 2.4 }, actions(), t)
+    expect(item(boxed, 'box').label).toBe('menu.removeBox')
+    expect(read(boxed)).not.toContain('remove-box')
+  })
+
+  it('offers to remove a box from anywhere else in the model', () => {
+    const calls = actions()
+    const entries = modelMenuEntries({ ...resting, boxed: 99 }, { x: 0, y: 0, element: null, atMetres: null }, calls, t)
+    item(entries, 'remove-box').onSelect?.()
+    expect(calls.removeBox).toHaveBeenCalled()
   })
 
   it('isolates every element of the clicked class on its floor', () => {

@@ -9,6 +9,7 @@ export function useIfcViewerScene(viewer: IfcViewerState & IfcViewerFrame & IfcV
     canvasRef,
     colorOverrides,
     drawFrame,
+    boxedExpressId,
     hiddenExpressIds,
     isolatedExpressIds,
     ready,
@@ -35,7 +36,7 @@ export function useIfcViewerScene(viewer: IfcViewerState & IfcViewerFrame & IfcV
 
   useEffect(() => {
     if (ready) requestFrame()
-  }, [isolatedExpressIds, hiddenExpressIds, selectedExpressId, xrayKeepIds, ready, requestFrame])
+  }, [isolatedExpressIds, hiddenExpressIds, boxedExpressId, selectedExpressId, xrayKeepIds, ready, requestFrame])
 
   useEffect(() => {
     const canvas = canvasRef.current
