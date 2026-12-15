@@ -1,12 +1,12 @@
 ---
-# area: agent
+# area: agents
 # date: 2026-12-15
 fixes:
   - >
     The agent now reads every file you can open, including tables and documents
-    it created and filed itself. Before, it could not load its own files and
-    fell back to an older indexed copy, so an export could be built on the
-    previous Fassung.
+    it created and filed itself. Before, it could not open its own files and
+    fell back to text of the previous Fassung, so an export could be built on
+    the old state.
 features:
   - >
     You can ask the agent about a specific version of a file, for example
