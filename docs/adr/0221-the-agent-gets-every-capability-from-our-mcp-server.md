@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-15
 decision-makers: product owner
 consulted: Grid engineering
