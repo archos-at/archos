@@ -898,9 +898,12 @@ text in it, Escape stays with the field. On a touch screen a finger drag moves t
 **Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger. With a
 frame already standing, **Fragen** asks about that frame at once.
 
-**The bar under the plan** carries only those words. The page turning joins them
-on a document of more than one page, and once you zoom, the zoom („125 %“)
-stands beside them: press it to fit the page again. **Im Dokument suchen** is in
+**The bar under the plan** carries those words and, with a mouse or trackpad,
+**−** and **+** to zoom out and in (on a touch screen you pinch instead). The
+page turning joins them on a document of more than one page, and once you zoom,
+the zoom („Einpassen 125 %“) stands between − and +: press it to fit the page
+again. A pinch on a trackpad zooms as far as your fingers move, and Ctrl or ⌘
+with the mouse wheel zooms at the pointer. **Im Dokument suchen** is in
 ⋯ (and on Ctrl+F or ⌘F while the plan has the focus). From 280 px up the bar fits
 the view; on the narrowest view the words drop their icons.
 
