@@ -332,6 +332,7 @@ export const bim = {
     isolatedOne: 'Only {name}',
     isolatedSome: 'Only {count} elements',
     isolatedClear: 'Show the rest again',
+    boxed: 'Box around {name}',
     home: 'Fit the whole model',
     back: 'Undo the last change',
     views: 'View',
@@ -500,6 +501,8 @@ export const bim = {
     unisolate: 'Show the rest again',
     cutHere: 'Cut at this height',
     removeSection: 'Remove the section',
+    box: 'Box around selection',
+    removeBox: 'Remove the box',
     stopMeasuring: 'Stop measuring',
   },
   view: {

@@ -268,6 +268,20 @@ function ModelBar({ model }: { model: ModelViewController }): JSX.Element {
             />
           </FloatingToolbar>
         )}
+        {model.boxed && (
+          <FloatingToolbar data-testid="model-box" className="pointer-events-auto pl-3">
+            <span className="text-sm">{model.boxed}</span>
+            <ViewerIconButton
+              label={t('menu.removeBox')}
+              icon={X}
+              data-attr="model-box-clear"
+              onClick={() => {
+                viewport.visibility.clearBox()
+                model.focusViewport()
+              }}
+            />
+          </FloatingToolbar>
+        )}
         <FloatingToolbar
           aria-label={t('view.place')}
           data-testid="model-place"

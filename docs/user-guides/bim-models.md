@@ -92,15 +92,17 @@ from the bottom in a narrow pane. The selected component is drawn and
 outlined in a neutral ink, the page's own in light and dark, never in a person's
 colour or the viewer's blue, so a selection is never mistaken for someone's
 annotation. Esc steps back one layer at a time: the measurement,
-the open tool, the properties, the selection.
+the open tool, the properties, the box, the selection.
 
 A right-click on a component selects it and opens a short menu, also by a long
 press on a tablet or the context-menu key on the selected component:
 **Eigenschaften**, **Fragen**, **Heranzoomen**, **Isolieren** (or **Rest wieder
 zeigen**), **Alle Wände isolieren (12)** for every component of its class, which stay
-isolated as you move between storeys, **Ausblenden** and **Auf dieser Höhe schneiden**, which puts the
-Schnitt at the height you clicked. Below them, and alone on empty space, sit
-what concerns the whole view: **Alle Bauteile wieder einblenden** and **Schnitt
+isolated as you move between storeys, **Box um Auswahl**, which cuts away everything outside a
+box around the component and zooms to it, **Ausblenden** and **Auf dieser Höhe schneiden**, which puts the
+Schnitt at the height you clicked. The box shows as **Box um …** at the bottom of the model;
+its × or Escape takes it off again. Below them, and alone on empty space, sit
+what concerns the whole view: **Alle Bauteile wieder einblenden**, **Box entfernen** and **Schnitt
 entfernen** when you changed them, and **Ganzes Modell einpassen**. While measuring, the menu
 ends the measurement instead. Dragging with the right button still pans; the
 menu opens only when the button is released where it was pressed.

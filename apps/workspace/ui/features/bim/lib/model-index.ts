@@ -123,16 +123,17 @@ export function expressIdsForStorey(
 export interface ViewerVisibility {
   hidden: ReadonlySet<number>
   isolated: ReadonlySet<number> | null
+  boxed?: number | null
 }
 
-export const NOTHING_HIDDEN: ViewerVisibility = { hidden: new Set(), isolated: null }
+export const NOTHING_HIDDEN: ViewerVisibility = { hidden: new Set(), isolated: null, boxed: null }
 
 export function hasVisibilityEdits(visibility: ViewerVisibility): boolean {
-  return visibility.hidden.size > 0 || visibility.isolated !== null
+  return visibility.hidden.size > 0 || visibility.isolated !== null || (visibility.boxed ?? null) !== null
 }
 
 export function sameVisibility(a: ViewerVisibility, b: ViewerVisibility): boolean {
-  return sameIdSet(a.hidden, b.hidden) && sameIdSet(a.isolated, b.isolated)
+  return sameIdSet(a.hidden, b.hidden) && sameIdSet(a.isolated, b.isolated) && (a.boxed ?? null) === (b.boxed ?? null)
 }
 
 export function sameIdSet(a: ReadonlySet<number> | null, b: ReadonlySet<number> | null): boolean {

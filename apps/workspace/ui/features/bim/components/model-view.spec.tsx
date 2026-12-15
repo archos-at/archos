@@ -34,6 +34,7 @@ vi.mock('./ifc-viewer-canvas', () => ({
     onSelect?: (element: BimViewerElement | null) => void
     onHover?: (hover: ViewerHover | null) => void
     onContextTarget?: (target: { x: number; y: number; element: BimViewerElement | null; atMetres: number | null }) => void
+    boxedExpressId?: number | null
   }) => {
     const { onStatus, onBounds } = props
     useEffect(() => {
@@ -45,7 +46,7 @@ vi.mock('./ifc-viewer-canvas', () => ({
     }, [onStatus])
     return (
       <>
-        <canvas data-testid="ifc-canvas" tabIndex={0} />
+        <canvas data-testid="ifc-canvas" data-boxed={props.boxedExpressId ?? ''} tabIndex={0} />
         <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
         <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
         <button type="button" data-testid="click-wall" onClick={() => props.onSelect?.(WALL)} />
@@ -441,6 +442,26 @@ describe('ModelView — an element', () => {
     await user.click(within(screen.getByTestId('model-isolation')).getByRole('button', { name: 'Show the rest again' }))
     expect(screen.queryByTestId('model-isolation')).not.toBeInTheDocument()
     expect(controller.viewport.visibility.hidden.has(31)).toBe(true)
+  })
+
+  it('cuts away everything outside a box around the right-clicked element, and Escape or × takes the box off', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('right-click-wall'))
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId('ifc-canvas') })
+    await user.click(await screen.findByRole('menuitem', { name: 'Box around selection' }))
+
+    expect(screen.getByTestId('model-box')).toHaveTextContent('Box around AW 38')
+    expect(screen.getByTestId('ifc-canvas')).toHaveAttribute('data-boxed', '21')
+    stepBack()
+    expect(screen.queryByTestId('model-box')).not.toBeInTheDocument()
+    expect(screen.getByTestId('ifc-canvas')).toHaveAttribute('data-boxed', '')
+    expect(screen.getByTestId('model-element-offer')).toBeInTheDocument()
+
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId('ifc-canvas') })
+    await user.click(await screen.findByRole('menuitem', { name: 'Box around selection' }))
+    await user.click(within(screen.getByTestId('model-box')).getByRole('button', { name: 'Remove the box' }))
+    expect(screen.queryByTestId('model-box')).not.toBeInTheDocument()
   })
 
   it('offers no Ask where no question may be asked', async () => {
