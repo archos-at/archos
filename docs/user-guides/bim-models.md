@@ -90,7 +90,8 @@ view to it; the Grundriss has no cube, since it always looks from above.
 **Suchen** (or `/`, or ⌘F / Strg+F while the model has the focus) drops a field
 in at the top of the model. It finds components by name, class („Tür“ finds the
 doors), storey, Kennzeichen or GlobalId; picking one selects it on its storey
-and zooms to it, and with more than one hit the first row isolates them all.
+and zooms to it, and with more than one hit the first row isolates them all
+and zooms to them.
 Esc closes the field and leaves the selection as it was.
 
 Resting the pointer on a component outlines it and says what it is, with its
@@ -355,7 +356,8 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   hide and every isolation at once, which is what you want after eight of them
   and never after one. For one, use the switch itself, or **Letzte Änderung
   rückgängig machen** below.
-- **Einpassen** re-frames the whole building without reloading it.
+- **Einpassen** re-frames the whole building without reloading it, or only what
+  is isolated while something is.
 - **Letzte Änderung rückgängig machen** steps back through what you changed —
   the element you selected, the level you filtered to, the cut, the open tool, the
   model, and anything you hid or isolated. It sits beside Einpassen because the

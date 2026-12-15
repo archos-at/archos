@@ -1,7 +1,7 @@
 import { capturePosthogException } from '@/lib/analytics/posthog'
 import { useCallback, useEffect, useRef } from 'react'
 import { cameraMoveDuration } from '../lib/reduced-motion'
-import { boundsCentre, rendererPreset } from '../lib/viewer-camera'
+import { boundsCentre, framedBounds, rendererPreset } from '../lib/viewer-camera'
 import { captureFrameOptions } from '../lib/viewer-performance'
 import { modelBoundsMetres } from '../components/ifc-viewer-canvas-helpers'
 import { storeyBaseOf } from '../lib/render-frame'
@@ -15,6 +15,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
     fittedOnLoadRef,
     focusNonce,
     frameOptions,
+    isolatedRef,
     onBoundsRef,
     onCaptureRef,
     orthographic,
@@ -31,7 +32,8 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
   const fitModel = useCallback(() => {
     const renderer = rendererRef.current
     if (!renderer) return
-    const bounds = renderer.getModelBounds()
+    const scene = renderer.getScene()
+    const bounds = framedBounds(renderer.getModelBounds(), isolatedRef.current, (id) => scene.getEntityBoundingBox(id))
     const preset = rendererPreset(view)
     if (preset !== null) {
       renderer.getCamera().resetPresetTracking()

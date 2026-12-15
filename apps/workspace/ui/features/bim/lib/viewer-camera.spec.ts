@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCut, defaultCutForStorey, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, wheelZoomDelta, wheelZooms, continuesWheelGesture, WHEEL_GESTURE_GAP_MS, type BimViewerCameraState } from './viewer-camera'
+import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCut, defaultCutForStorey, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, framedBounds, wheelZoomDelta, wheelZooms, continuesWheelGesture, WHEEL_GESTURE_GAP_MS, type BimViewerCameraState } from './viewer-camera'
 
 const roundTrip = (state: BimViewerCameraState): BimViewerCameraState => {
   const params = new URLSearchParams()
@@ -506,5 +506,27 @@ describe('the default cut of a storey', () => {
   it('takes a third of the building without a storey', () => {
     expect(defaultCut(null, { minMetres: -3, maxMetres: 9, storeyBaseMetres: 0 })).toBe(1)
     expect(defaultCut(null, null)).toBe(0)
+  })
+})
+
+describe('what Home frames', () => {
+  const model = { min: { x: 0, y: 0, z: 0 }, max: { x: 40, y: 9, z: 20 } }
+  const boxes: Record<number, { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }> = {
+    1: { min: { x: 1, y: 0, z: 1 }, max: { x: 2, y: 3, z: 2 } },
+    2: { min: { x: 5, y: 0, z: 4 }, max: { x: 6, y: 3, z: 8 } },
+  }
+  const boxOf = (id: number) => boxes[id] ?? null
+
+  it('is the whole model while nothing is isolated', () => {
+    expect(framedBounds(model, null, boxOf)).toBe(model)
+    expect(framedBounds(model, new Set(), boxOf)).toBe(model)
+  })
+
+  it('is the box around the isolated components, skipping one without geometry', () => {
+    expect(framedBounds(model, new Set([1, 2, 99]), boxOf)).toEqual({ min: { x: 1, y: 0, z: 1 }, max: { x: 6, y: 3, z: 8 } })
+  })
+
+  it('falls back to the model when nothing isolated has geometry', () => {
+    expect(framedBounds(model, new Set([99]), boxOf)).toBe(model)
   })
 })

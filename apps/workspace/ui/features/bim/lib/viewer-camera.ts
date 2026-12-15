@@ -1,4 +1,5 @@
 import type { SectionPlane } from '@ifc-lite/renderer'
+import { unionBox, type WorldBox } from '@/lib/annotations/view-frame'
 
 export const BIM_CAMERA_VIEWS = ['iso', 'top', 'north', 'south', 'east', 'west'] as const
 export type BimCameraView = (typeof BIM_CAMERA_VIEWS)[number]
@@ -292,4 +293,14 @@ export function wheelZooms(
   focused: boolean
 ): boolean {
   return !compact || focused || event.ctrlKey || event.metaKey
+}
+
+/** What Home frames: the isolated components when some are, else the whole model. */
+export function framedBounds(
+  model: WorldBox | null,
+  isolated: ReadonlySet<number> | null | undefined,
+  boxOf: (expressId: number) => WorldBox | null
+): WorldBox | null {
+  if (!isolated || isolated.size === 0) return model
+  return unionBox(Array.from(isolated, boxOf)) ?? model
 }
