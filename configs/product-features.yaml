@@ -293,7 +293,7 @@ features:
     uses:
       - event: ifc_model_opened
     visits: ['/app/projects/[id]/model']
-    clicks: [model-card-open, model-measure, model-section, model-element-properties, model-details-structure, model-capture, model-copy-link]
+    clicks: [model-card-open, model-measure, model-section, model-element-properties, model-details-structure, model-capture, model-copy-link, model-cube-turn]
   - id: model.tables
     capability: The building model
     label: Raumbuch und Mengen

@@ -56,6 +56,7 @@ export function ViewCube({
           type="button"
           tabIndex={-1}
           data-face={face}
+          data-attr="model-cube-turn"
           ref={(node) => {
             if (node) faceRefs.current.set(face, node)
             else faceRefs.current.delete(face)
