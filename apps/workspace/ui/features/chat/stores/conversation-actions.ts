@@ -14,8 +14,7 @@ import {
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 import { titledByFirstMessage } from '../lib/conversation-title'
 import { composerSubjectFor, subjectOnSide } from '../lib/composer-subject-side'
-
-const sideKeyOf = (projectId: string | null): string => projectId ?? ''
+import { rememberedOnSide } from '../lib/project-scope'
 
 const withoutOpenConversation = (projectId: string | null) => ({
   projectId,
@@ -351,16 +350,15 @@ export const createConversationActions = (
       if (composerSubjectFor(get(), projectId) !== get().composerSubject) {
         set(subjectOnSide(null, undefined), false, 'enterSide:dropOtherSideSubject')
       }
-      const { currentConversation: open, conversations, currentUserId, lastChatBySide } = get()
+      const { currentConversation: open, conversations, currentUserId } = get()
       const onSide = (c: Conversation): boolean => (projectId === null ? !c.projectId : c.projectId === projectId)
       if (open && onSide(open)) {
         set({ projectId }, false, 'enterSide')
         return
       }
-      const left = open ? { ...lastChatBySide, [sideKeyOf(open.projectId ?? null)]: open.id } : lastChatBySide
-      if (open) set({ ...withoutOpenConversation(projectId), lastChatBySide: left }, false, 'enterSide:leaveOtherSide')
+      if (open) set(withoutOpenConversation(projectId), false, 'enterSide:leaveOtherSide')
       else set({ projectId }, false, 'enterSide')
-      const reopen = linkedId ?? left[sideKeyOf(projectId)]
+      const reopen = linkedId ?? rememberedOnSide(get(), projectId)
       const last = conversations.find((c) => c.id === reopen && onSide(c) && c.userId === currentUserId)
       if (last) get().selectConversation(last.id)
     },

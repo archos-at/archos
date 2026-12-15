@@ -164,3 +164,13 @@ call states it (`statedKinds`), because the door checked the entitlement before
 it. The calibration operations stay shut on the door for another reason: an
 outside agent would set a person's scale without the card the chat agent's
 proposal shows.
+
+## Amendment (2026-12-15): a region look shows the box with its surroundings
+
+A look at a region renders the box grown on each side by 20 % of its side or 3 %
+of the page's side, whichever is more (`tools/look/place_look.py` `context_of`),
+with the box outlined in blue and the rest lightened. A thing the box cuts reaches
+the model whole, and the text no longer tells it to say that something lies
+outside the box (#2181). The frame of every value stays the box asked for: the
+printed text, the card, the citation place, the glow and `note_look` carry the box,
+never the context.

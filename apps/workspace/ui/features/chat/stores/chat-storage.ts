@@ -10,10 +10,15 @@ import {
   logStorageWrite,
 } from '../lib/storage-logger'
 
-export type PersistedChatState = Pick<
-  ChatStore,
-  'currentUserId' | 'conversations' | 'currentConversation' | 'composerDrafts'
->
+export const PERSISTED_CHAT_FIELDS = [
+  'currentUserId',
+  'conversations',
+  'currentConversation',
+  'composerDrafts',
+  'lastChatBySide',
+] as const satisfies readonly (keyof ChatStore)[]
+
+export type PersistedChatState = Pick<ChatStore, (typeof PERSISTED_CHAT_FIELDS)[number]>
 
 type PersistedChatStorageValue = StorageValue<PersistedChatState>
 
@@ -22,10 +27,8 @@ type ConversationEntry = Omit<Conversation, 'messages'>
 type StoredIndex = {
   version?: number
   shape?: number
-  state: {
-    currentUserId: string | null
+  state: Omit<PersistedChatState, 'conversations' | 'currentConversation'> & {
     currentConversation: string | null
-    composerDrafts: PersistedChatState['composerDrafts']
     conversations: ConversationEntry[]
     awaitingServerMessages?: string[]
   }
@@ -161,6 +164,7 @@ export const readStoredChat = (name: string): PersistedChatStorageValue | null =
       conversations: conversations as Conversation[],
       currentConversation: (index.state.currentConversation ?? null) as unknown as Conversation | null,
       composerDrafts: index.state.composerDrafts ?? {},
+      lastChatBySide: index.state.lastChatBySide ?? {},
     },
   }
 }
@@ -266,6 +270,7 @@ class ChatStorageArea {
         currentUserId: state.currentUserId ?? null,
         currentConversation: state.currentConversation?.id ?? null,
         composerDrafts: state.composerDrafts ?? {},
+        lastChatBySide: state.lastChatBySide ?? {},
         conversations: (state.conversations ?? []).map(entryOf),
         awaitingServerMessages: (state.conversations ?? [])
           .filter((c) => isAwaitingServerMessages(c.id))
@@ -381,6 +386,7 @@ const dropCachedMessages = (name: string, from: StoredIndex): void => {
       currentUserId: from.state.currentUserId ?? null,
       currentConversation: typeof open === 'string' ? open : ((open as { id?: string } | null)?.id ?? null),
       composerDrafts: from.state.composerDrafts ?? {},
+      lastChatBySide: from.state.lastChatBySide ?? {},
       conversations: entries,
       awaitingServerMessages: entries.map((entry) => entry.id),
     },
@@ -480,6 +486,7 @@ export const createResilientStorage = (): PersistStorage<PersistedChatState> | u
         conversations,
         currentConversation: index.state.currentConversation as unknown as Conversation | null,
         composerDrafts: index.state.composerDrafts ?? {},
+        lastChatBySide: index.state.lastChatBySide ?? {},
       },
     }
   }

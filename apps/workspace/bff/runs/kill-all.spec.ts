@@ -9,7 +9,7 @@ vi.mock('@/lib/tasks/service', () => ({ recordRunOutcome: vi.fn() }))
 vi.mock('@/lib/jobs/backend-client', () => ({ killActiveBackendJobs: vi.fn() }))
 vi.mock('./reconcile', () => ({
   reconcileRunWithEnding: vi.fn(),
-  readReconcileConfig: () => ({ staleMinutes: 10, unknownGraceMinutes: 120, batch: 25 }),
+  readReconcileConfig: () => ({ staleMinutes: 10, unknownGraceMinutes: 120, maxLiveMinutes: 1440, batch: 25 }),
 }))
 vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: vi.fn(async (_scope: unknown, run: () => Promise<unknown>) => run()),

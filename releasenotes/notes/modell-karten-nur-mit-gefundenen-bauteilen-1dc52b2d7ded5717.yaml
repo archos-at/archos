@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-15
+fixes:
+  - >
+    An answer shows a model element or a highlighted view only for elements
+    {productName} actually found in the model, never for one it made up.
