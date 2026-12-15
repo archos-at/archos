@@ -35,6 +35,7 @@ const design = await folderAt(DESIGN);
 design.set("manifest.json", Buffer.from(JSON.stringify({ ...JSON.parse(design.get("manifest.json")), locale: "de" })));
 const officeTheme = design.get("build/office-theme.xml").toString("utf8");
 const designFaces = JSON.parse(design.get("manifest.json")).fonts.map((font) => font.file.replace(/^fonts\/|\.ttf$/g, ""));
+const palette = Object.values(JSON.parse(design.get("design.json")).color).flat().map((slot) => slot.value.slice(1).toUpperCase());
 const designMount = [...design].map(([path, bytes]) => ({ path: `/workspace/design/${path}`, base64: bytes.toString("base64") }));
 const folders = await skillFolders(process.env.SKILLS_DIR);
 
@@ -48,7 +49,13 @@ async function looksOf(path, bytes) {
   const zip = await JSZip.loadAsync(bytes);
   const theme = await zip.file(THEME_PART[extension])?.async("string");
   const fonts = Object.keys(zip.files).filter((name) => /^(word|ppt)\/fonts\//.test(name));
-  return { designTheme: theme === officeTheme, ...(extension === ".docx" || extension === ".pptx" ? { embedsFace: fonts.length > 0 } : {}) };
+  const slides = await Promise.all(Object.keys(zip.files).filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name)).map((name) => zip.file(name).async("string")));
+  const offPalette = [...new Set(slides.flatMap((xml) => [...xml.matchAll(/srgbClr val="([0-9A-Fa-f]{6})"/g)].map((match) => match[1].toUpperCase())))].filter((hex) => !palette.includes(hex));
+  return {
+    designTheme: theme === officeTheme,
+    ...(extension === ".docx" || extension === ".pptx" ? { embedsFace: fonts.length > 0 } : {}),
+    ...(extension === ".pptx" ? { offPalette } : {}),
+  };
 }
 
 if (folders.size === 0) {
@@ -142,6 +149,7 @@ test("each format skill's own file carries the design system (a file made from a
   }
   assert.equal(looks["docx:/workspace/Building-description.docx"].embedsFace, true, "Word embeds the design system's face");
   assert.equal(looks["pptx:/workspace/Client-meeting.pptx"].embedsFace, true, "PowerPoint embeds the design system's faces the deck uses");
+  assert.deepEqual(looks["pptx:/workspace/Client-meeting.pptx"].offPalette, [], "every colour on a slide is the design system's: a slot name like \"muted\" reaches pptxgenjs as its colour, not as black");
   assert.equal(looks["pdf:/workspace/File-note.pdf"]?.designFace, true, `the Typst memo is set in the design system's face (${JSON.stringify(looks)})`);
   assert.equal(looks["docx:/workspace/Letter.docx"]?.designTheme, false, "a letter written into the person's letterhead keeps its theme");
 });
