@@ -6524,6 +6524,10 @@
     "de": "Die Modellansicht sieht jetzt wie der Rest von ARCHOS aus: mit undurchsichtigen Werkzeugleisten und denselben abgerundeten Ecken wie die anderen Menüs, einem schlichten Hintergrund statt eines Himmels, einer Ansichtsauswahl, durch die Sie mit den Pfeiltasten navigieren können, und „Fassung“ statt „Revision“."
   },
   {
+    "en": "The model's view menu now names the uncut view from above „Draufsicht“, so it is not mistaken for the Grundriss, and every entry stands on one line, with Durchsichtig greyed under a short reason until something is chosen.",
+    "de": "Das Ansichtsmenü des Modells bezeichnet die ungeschnittene Ansicht von oben jetzt als „Draufsicht“, damit sie nicht mit dem Grundriss verwechselt wird. Jeder Eintrag wird einzeilig angezeigt; „Durchsichtig“ ist bis zur Auswahl eines Elements ausgegraut und mit einer kurzen Begründung darunter versehen."
+  },
+  {
     "en": "The navigation rail can be resized by dragging its right edge, and it opens at the width you chose. Dragging it all the way in folds it to the icon column.",
     "de": "Die Navigationsleiste lässt sich an ihrem rechten Rand breiter und schmäler ziehen und öffnet in der gewählten Breite. Ganz zugezogen klappt sie auf die Symbolspalte zusammen."
   },
