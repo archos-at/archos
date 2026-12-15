@@ -155,8 +155,7 @@ an object store. So:
   **SeaweedFS (`single`) grows via config**: with `seaweedfsGrowVolume: "true"`
   (dev and prod) the deploy reads `data-seaweedfs-0` and patches it to the
   larger of its current size and `seaweedfsStorageSize`, so raising the value
-  grows the volume and a smaller value is a no-op, never a shrink
-  (`src/data/pvc-grow.ts`). Prod sets 200Gi: grown by hand to about 100Gi, it
+  grows the volume (`src/data/pvc-grow.ts`); a smaller value is a move (below). Prod sets 200Gi: grown by hand to about 100Gi, it
   was 91 % full on 2026-11-14, 74 GB of it Qdrant snapshots retaken by failed
   retries of the snapshot Job (since fixed in its script). **On a new cluster, leave `seaweedfsGrowVolume`
   unset for the first `pulumi up`**: the read fails while `data-seaweedfs-0`
@@ -167,14 +166,25 @@ an object store. So:
   then update the config value so future clusters start at the new size. Only
   `pgStorageSize` (CNPG manages its own PVCs) expands via config + `pulumi up`.
   Volumes cannot shrink. **VolumeSnapshots** via the `lightbits` SnapshotClass.
-- **A smaller size or another class means a new volume.** `storageClass`,
-  `qdrantStorageSize` and `clickhouseStorageSize` reach only volumes created
-  after the change, and CNPG refuses a smaller `pgStorageSize` or
-  `backgroundWorkPgStorageSize`. Qdrant moves one peer at a time: delete the
-  peer's PVC and pod and follow [Peer and volume lost](qdrant-runbook.md#peer-and-volume-lost),
-  waiting for each peer's shards to be back before the next. ClickHouse and
-  SeaweedFS (`single`) are one replica each: on dev their data may start empty;
-  on prod it moves by backup and restore.
+- **The deploy moves a volume to a smaller size or another class.** For Qdrant,
+  ClickHouse and SeaweedFS (`single`), the Job `<store>-volume-move`
+  (`src/data/volume-move.ts`) runs after the StatefulSet when `storageClass` or
+  the store's size changes. A volume on another class, or asking for more than
+  the configured size, is copied: the store stops (every Qdrant peer at once,
+  so search is down for the copy, minutes for a few GB), each volume is copied
+  to a new one with `cp -a --sparse=always`, the file counts are compared, the
+  new volume takes the old claim's name, and the store starts again. The old
+  volume is kept until the store is back, then released. A failed copy leaves
+  the old volume in place and restarts the store; the deploy fails. A run that
+  fails after deleting a claim leaves the store at 0 replicas rather than start
+  it on an empty volume: the copy is the PV annotated
+  `volume-move/claim=<namespace>/<claim>` and the next run of the Job
+  binds it; the old volume is the PV annotated `volume-move/replaced`.
+  The StatefulSet's `volumeClaimTemplates` keep the old class and size (they
+  are immutable and `ignoreChanges`d), which matters only when a claim is
+  deleted by hand: the next move after it puts it right. CNPG refuses a smaller
+  `pgStorageSize` or `backgroundWorkPgStorageSize`, and Postgres and RabbitMQ
+  take a new class only on volumes created after it.
 - The **CSI driver / StorageClasses are provider-installed**; Pulumi only
   references a class by name. We do not install the driver.
 - **S3 is provided by SeaweedFS**, which runs on top of one of these PVCs (§4).
