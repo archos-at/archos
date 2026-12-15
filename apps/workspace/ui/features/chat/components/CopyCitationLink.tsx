@@ -6,11 +6,12 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
 import { citationShareUrl, type CitationRef } from '../lib/citations'
-import { COPY_ACTION_CLASSES, CopiedAnnouncement, CopyActionFace } from './CopyCitation'
+import { COPY_ACTION_CLASSES, COPY_ICON_CLASSES, CopiedAnnouncement, CopyActionFace, CopyIconAction } from './CopyCitation'
 
-export const CopyCitationLinkButton: FC<{ citation: CitationRef; icon?: ReactNode }> = ({
+export const CopyCitationLinkButton: FC<{ citation: CitationRef; icon?: ReactNode; iconOnly?: boolean }> = ({
   citation,
   icon,
+  iconOnly = false,
 }) => {
   const t = useTranslations(chatCopy)
   const [copied, flashCopied] = useTransientFlag()
@@ -29,12 +30,34 @@ export const CopyCitationLinkButton: FC<{ citation: CitationRef; icon?: ReactNod
     }
   }
 
+  const name = t('citationPeek.copyLinkAria', { label: citation.document.title })
+
+  if (iconOnly) {
+    return (
+      <>
+        <CopyIconAction
+          copied={copied}
+          icon={icon}
+          label={t('citationPeek.copyLink')}
+          copiedLabel={t('answerSources.copied')}
+        >
+          {(face) => (
+            <button data-attr="chat-copy" type="button" onClick={() => void handleCopy()} aria-label={name} className={COPY_ICON_CLASSES}>
+              {face}
+            </button>
+          )}
+        </CopyIconAction>
+        <CopiedAnnouncement copied={copied} />
+      </>
+    )
+  }
+
   return (
     <>
       <button data-attr="chat-copy"
         type="button"
         onClick={() => void handleCopy()}
-        aria-label={t('citationPeek.copyLinkAria', { label: citation.document.title })}
+        aria-label={name}
         className={COPY_ACTION_CLASSES}
       >
         <CopyActionFace

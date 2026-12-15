@@ -6648,6 +6648,10 @@
     "de": "Die Vorschau einer zurückgehaltenen Datei zeigt, was die Inhaltsprüfung gefunden hat und auf welcher Seite, und öffnet das Dokument auf dieser Seite mit dem aufgeführten Wort markiert."
   },
   {
+    "en": "The preview of a source in an answer is quieter: the quoted passage stands out, page and version share one line, and link and quote are copied with two small buttons. A quote from an older version or a draft says so beside the kind of source, and a file someone has since replaced says \"Ältere Fassung\" and opens the file that replaced it.",
+    "de": "Die Vorschau einer Quelle in einer Antwort ist ruhiger: Die zitierte Stelle steht im Vordergrund, Seite und Fassung stehen in einer Zeile, und Link und Zitat kopieren Sie über zwei kleine Schaltflächen. Ein Zitat aus einer älteren Fassung oder einem Entwurf sagt das neben der Art der Quelle, und eine inzwischen ersetzte Datei zeigt „Ältere Fassung“ und öffnet die Datei, die sie ersetzt hat."
+  },
+  {
     "en": "The preview of a source names „Projektwissen“ once, and on a phone or tablet offers „An dieser Stelle öffnen“ as the same link as at the desk, with a page picture that uses the sheet's width.",
     "de": "Die Vorschau einer Quelle nennt „Projektwissen“ einmal und bietet auf Smartphone oder Tablet „An dieser Stelle öffnen“ als denselben Link wie auf dem Desktop; die Seitenansicht nutzt die gesamte Blattbreite."
   },

@@ -33,7 +33,7 @@ describe('which version a citation opens, and whether it says a newer one exists
       publishedVersionId: V3,
       versions: [version(V3, 3, 'published'), version(V2, 2, 'superseded')],
     }
-    expect(citedVersionStanding(CITED, listing)).toEqual({ openVersionId: V2, newerThanCited: true, draftCited: false, citedNumber: 2 })
+    expect(citedVersionStanding(CITED, listing)).toEqual({ openVersionId: V2, newerThanCited: true, draftCited: false, citedNumber: 2, currentNumber: 3 })
   })
 
   test('an older spreadsheet opens as today, since only a PDF or an image shows inline, and still says a newer one exists', () => {
@@ -41,7 +41,7 @@ describe('which version a citation opens, and whether it says a newer one exists
       publishedVersionId: V3,
       versions: [version(V3, 3, 'published', true, XLSX), version(V2, 2, 'superseded', true, XLSX)],
     }
-    expect(citedVersionStanding(CITED, listing)).toEqual({ openVersionId: null, newerThanCited: true, draftCited: false, citedNumber: 2 })
+    expect(citedVersionStanding(CITED, listing)).toEqual({ openVersionId: null, newerThanCited: true, draftCited: false, citedNumber: 2, currentNumber: 3 })
   })
 
   test('a version without its own content type is judged by the document’s', () => {
@@ -58,7 +58,7 @@ describe('which version a citation opens, and whether it says a newer one exists
       publishedVersionId: V3,
       versions: [version(V3, 3, 'published', false), version(V2, 2, 'superseded')],
     }
-    expect(citedVersionStanding(CITED, listing)).toEqual({ openVersionId: V2, newerThanCited: false, draftCited: false, citedNumber: 2 })
+    expect(citedVersionStanding(CITED, listing)).toEqual({ openVersionId: V2, newerThanCited: false, draftCited: false, citedNumber: 2, currentNumber: null })
   })
 
   test('a quoted draft opens the published version and says it was a draft, not that it is outdated', () => {
@@ -71,6 +71,7 @@ describe('which version a citation opens, and whether it says a newer one exists
       newerThanCited: false,
       draftCited: true,
       citedNumber: 2,
+      currentNumber: null,
     })
   })
 
@@ -85,6 +86,7 @@ describe('which version a citation opens, and whether it says a newer one exists
       newerThanCited: false,
       draftCited: true,
       citedNumber: 4,
+      currentNumber: null,
     })
   })
 
@@ -115,6 +117,7 @@ describe('a passage found through the search names its version only by the hash 
       newerThanCited: true,
       draftCited: false,
       citedNumber: 2,
+      currentNumber: 3,
     })
   })
 
