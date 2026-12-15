@@ -319,6 +319,9 @@ export const chat = {
     olderRevision: 'Older revision. Current:',
     openCurrentRevisionAria: 'Open the current revision: {name}',
     currentRevisionUnavailable: 'The current revision cannot be opened.',
+    citedVersion: 'Quoted from version v{number}. There is a newer version now.',
+    openCurrentVersion: 'Open the current version',
+    citedDraftVersion: 'Quoted from version v{number} (draft, not signed off)',
   },
   viewAsk: {
     replaceTitle: 'Replace your draft?',

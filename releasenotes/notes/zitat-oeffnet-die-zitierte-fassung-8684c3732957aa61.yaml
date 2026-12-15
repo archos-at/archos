@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-15
+features:
+  - >
+    When the agent quotes a file, the source now opens the exact version it
+    quoted, even after a newer version was uploaded. If a newer version exists,
+    the source says so ("Zitiert aus Fassung v2 – inzwischen gibt es eine
+    neuere Fassung") and offers a button to open the current one.

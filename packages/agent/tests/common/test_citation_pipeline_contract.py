@@ -643,3 +643,84 @@ class TestAUserDocumentsIdReachesTheWire:
 
     def test_the_base_corpus_renders_no_document_id_line(self):
         assert "Document-ID:" not in format_hits([TestProducerParserContract.OIB])
+
+
+class TestAReadVersionReachesTheWire:
+    DOCUMENT_ID = "bbbbbbbb-0000-4000-8000-00000000000b"
+    VERSION_ID = "cccccccc-0000-4000-8000-00000000000c"
+
+    def _read(self, version) -> str:
+        from agent.common.grounding_block import GroundingBlock
+        from agent.common.grounding_block import GroundingHit
+        from agent.common.grounding_block import render_grounding_block
+
+        hit = GroundingHit(
+            citation_key="Plan.pdf, p.2",
+            file_name="Plan.pdf",
+            document_id=self.DOCUMENT_ID,
+            page=2,
+            shelf=None,
+            collection="proj_abc",
+            doc_class=None,
+            display_title="Plan.pdf",
+            folder_path=None,
+            clause=None,
+            score=1.0,
+            content_type="text",
+            provenance=None,
+            stored_image_index=None,
+            status_note=None,
+            body="Fluchtweg über Stiege B.",
+            version=version,
+        )
+        return render_grounding_block(
+            GroundingBlock(preamble="", degraded_banner="", hits=(hit,), lanes=(), tool="read_file")
+        )
+
+    def _entry(self, reader: str, version) -> SourceEntry:
+        token = begin_grounding_capture() if reader == "records" else None
+        try:
+            (entry,) = extract_sources_from_tool_result("read_file", self._read(version))
+        finally:
+            if token is not None:
+                end_grounding_capture(token)
+        return entry
+
+    @pytest.mark.parametrize("reader", ["records", "text"])
+    def test_the_wire_names_the_version_the_passage_was_read_from(self, reader):
+        from agent.common.source_records import SourceVersion
+
+        entry = self._entry(reader, SourceVersion(id=self.VERSION_ID, number=2, content_hash="sha256:ab12"))
+
+        assert source_entry_to_wire(entry)["version"] == {
+            "id": self.VERSION_ID,
+            "number": 2,
+            "content_hash": "sha256:ab12",
+        }
+
+    @pytest.mark.parametrize("reader", ["records", "text"])
+    def test_a_read_with_no_version_carries_no_version_key(self, reader):
+        assert "version" not in source_entry_to_wire(self._entry(reader, None))
+
+    def test_the_turns_cached_registry_keeps_the_version(self):
+        from agent.citations.session import _entry_from_cached
+        from agent.common.source_records import SourceVersion
+
+        entry = self._entry("records", SourceVersion(id=self.VERSION_ID, number=2, content_hash="sha256:ab12"))
+        restored = _entry_from_cached(json.loads(json.dumps(dataclasses.asdict(entry), default=list)))
+
+        assert (restored.version_id, restored.version_number, restored.content_hash) == (
+            self.VERSION_ID,
+            2,
+            "sha256:ab12",
+        )
+
+    def test_two_reads_of_one_page_in_two_versions_stay_two_sources(self):
+        from agent.common.source_records import SourceVersion
+
+        registry = SourceRegistry()
+        registry.add(self._entry("records", SourceVersion(id=self.VERSION_ID, number=2)))
+        registry.add(self._entry("records", SourceVersion(id="dddddddd-0000-4000-8000-00000000000d", number=3)))
+
+        kept = [entry for entry in registry._all if entry.citation_key == "Plan.pdf, p.2"]
+        assert sorted(entry.version_number for entry in kept) == [2, 3]

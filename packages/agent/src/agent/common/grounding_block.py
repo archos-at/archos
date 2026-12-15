@@ -32,6 +32,7 @@ from agent.common.source_kinds import MAIL_SOURCE_FORMAT
 from agent.common.source_kinds import Shelf
 from agent.common.source_records import SourceRegion
 from agent.common.source_records import SourceRevision
+from agent.common.source_records import SourceVersion
 from agent.common.turn_status import current_retrieval_round
 from agent.common.turn_status import emit_step
 from agent.common.wire_v2 import SourcesStep
@@ -84,6 +85,7 @@ class GroundingHit(BaseModel):
     public_url: str | None = None
     revision: SourceRevision | None = None
     document_id: str | None = None
+    version: SourceVersion | None = None
 
     @property
     def authored_by(self) -> str | None:
@@ -235,11 +237,20 @@ def _header_lines(hit: GroundingHit) -> Iterator[str]:
     yield f"Citation: {_key(hit.citation_key)}"
     if hit.document_id:
         yield f"Document-ID: {_key(hit.document_id)}"
+    if hit.version is not None:
+        yield version_header(hit.version)
     yield f"Content Type: {_key(hit.content_type)}"
     yield f"Relevance Score: {hit.score:.2f}"
 
 
 MAX_RENDERED_REGIONS = 3
+
+VERSION_HEADER = "Fassung"
+
+
+def version_header(version: SourceVersion) -> str:
+    hashed = f", content hash {_key(version.content_hash)}" if version.content_hash else ""
+    return f"{VERSION_HEADER}: v{version.number} (version_id {_key(version.id)}{hashed})"
 
 
 def _region_line(region: SourceRegion) -> str:

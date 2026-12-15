@@ -31,6 +31,13 @@ export interface CitationLocus {
   reading?: boolean
   citationKey?: string
   regions?: PageRegion[]
+  /** The stored-file version this passage was read from; each citation carries its own. */
+  version?: LocusVersion
+}
+
+export interface LocusVersion {
+  id: string
+  number: number
 }
 
 export type LocusObservation = Omit<CitationLocus, 'key' | 'isCited'> & { isCited?: boolean }
@@ -188,11 +195,24 @@ export const identityMatches = (a: string, b: string): boolean => {
   return fa.collection === null || fb.collection === null
 }
 
-export const locusKey = (page: number | undefined, citationKey?: string): string => {
+const placeKey = (page: number | undefined, citationKey?: string): string => {
   if (typeof page === 'number' && Number.isFinite(page)) return `p:${page}`
   const key = citationKey?.trim().toLowerCase()
   return key ? `k:${key}` : 'whole'
 }
+
+export const locusKey = (page: number | undefined, citationKey?: string, versionId?: string): string =>
+  versionId ? `${placeKey(page, citationKey)}@${versionId}` : placeKey(page, citationKey)
+
+const lineWithoutVersion = (line: CitationLineWire | undefined): CitationLineWire | undefined => {
+  if (!line?.version) return line
+  const rest: CitationLineWire = { ...line }
+  delete rest.version
+  return Object.keys(rest).length ? rest : undefined
+}
+
+export const locusVersionOf = (line: CitationLineWire | undefined): LocusVersion | undefined =>
+  line?.version ? { id: line.version.id, number: line.version.number } : undefined
 
 export const stripOriginToken = (text: string): string =>
   text.replace(/^\s*\[(KB|Web|RIS)\]\s*/i, '').trim()
@@ -383,7 +403,7 @@ export class CitationAccumulator {
     doc.tool = doc.tool ?? (observation.tool?.trim() || undefined)
     doc.bindingNote = doc.bindingNote ?? (observation.bindingNote?.trim() || undefined)
     doc.bindingStatus = doc.bindingStatus ?? (observation.bindingStatus?.trim() || undefined)
-    doc.line = doc.line ?? observation.line
+    doc.line = doc.line ?? lineWithoutVersion(observation.line)
     doc.project = doc.project ?? observation.project
     doc.snippet = doc.snippet ?? (observation.snippet?.trim() || undefined)
     doc.laneLabel = doc.laneLabel ?? (observation.laneLabel?.trim() || undefined)
@@ -422,7 +442,7 @@ export class CitationAccumulator {
       typeof locus.page === 'number' && Number.isFinite(locus.page) ? locus.page : undefined
     const score =
       typeof locus.score === 'number' && Number.isFinite(locus.score) ? locus.score : undefined
-    const key = locusKey(page, locus.citationKey)
+    const key = locusKey(page, locus.citationKey, locus.version?.id)
     const existing = doc.loci.find((candidate) => candidate.key === key)
     if (existing) {
       existing.isCited = existing.isCited || !!locus.isCited
@@ -452,6 +472,7 @@ export class CitationAccumulator {
       ...(locus.snippet?.trim() && locus.reading ? { reading: true } : {}),
       citationKey: locus.citationKey?.trim() || undefined,
       regions: locus.regions?.length ? locus.regions : undefined,
+      ...(locus.version ? { version: locus.version } : {}),
     })
   }
 
@@ -550,7 +571,7 @@ const FILENAME_LIKE_RE = /^\S*\.\w{2,5}$/
 const looksLikeFilename = (value: string): boolean => FILENAME_LIKE_RE.test(value.trim())
 
 export const locusOf = (citation: CitationSource): CitationLocus => ({
-  key: locusKey(citation.page, citation.citationKey),
+  key: locusKey(citation.page, citation.citationKey, citation.line?.version?.id),
   page: typeof citation.page === 'number' ? citation.page : undefined,
   clause: citation.clause?.trim() || undefined,
   score: typeof citation.score === 'number' ? citation.score : undefined,
@@ -558,4 +579,5 @@ export const locusOf = (citation: CitationSource): CitationLocus => ({
   isCited: !!citation.isCited,
   citationKey: citation.citationKey?.trim() || undefined,
   regions: citation.regions,
+  ...(citation.line?.version ? { version: locusVersionOf(citation.line) } : {}),
 })

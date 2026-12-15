@@ -89,12 +89,22 @@ def _line_fields(entry: SourceEntry, use: EditionUse | None) -> dict[str, Any]:
         "site_name": source_name_at(entry.url or public_url),
         "retrieved_at": entry.retrieved_at,
         "revision": _wire_revision(entry),
+        "version": _wire_version(entry),
     }
 
 
 def _wire_revision(entry: SourceEntry) -> dict[str, str] | None:
     revision = {"index": entry.revision_index, "date": entry.revision_date}
     return {key: value for key, value in revision.items() if value} or None
+
+
+def _wire_version(entry: SourceEntry) -> dict[str, object] | None:
+    if not entry.version_id or entry.version_number is None:
+        return None
+    version: dict[str, object] = {"id": entry.version_id, "number": entry.version_number}
+    if entry.content_hash:
+        version["content_hash"] = entry.content_hash
+    return version
 
 
 def _wire_project(entry: SourceEntry) -> dict[str, str] | None:

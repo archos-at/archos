@@ -324,6 +324,9 @@ export const chat: typeof en.chat = {
     olderRevision: 'Ältere Fassung – aktuell:',
     openCurrentRevisionAria: 'Aktuelle Fassung öffnen: {name}',
     currentRevisionUnavailable: 'Die aktuelle Fassung lässt sich nicht öffnen.',
+    citedVersion: 'Zitiert aus Fassung v{number} – inzwischen gibt es eine neuere Fassung.',
+    openCurrentVersion: 'Aktuelle Fassung öffnen',
+    citedDraftVersion: 'Zitiert aus Fassung v{number} (Entwurf, nicht freigegeben)',
   },
   viewAsk: {
     replaceTitle: 'Entwurf ersetzen?',
