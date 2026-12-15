@@ -119,7 +119,7 @@ identity attributes on. Tags are labels, never ids or text, with the one
 exception of the tenant tag.
 
 Each `cross-project-*` lookup the agent makes (ADR-0094; the pinned tools
-`ops__cross_project_*`, rendered by `tools/cross_project/presenter.py`) is also
+`cross_project_search` and `cross_project_brief`, rendered by `tools/cross_project/presenter.py`) is also
 a `retrieve.project_lookup` retriever observation, as `knowledge_search` is:
 its input the action (`search`, `find`, `brief`) and the body sent (`scope`,
 `query`, `offset`, `openFoldersOnly`), or `refused` with the door's code, its output what came
@@ -243,7 +243,7 @@ these rows: `docs/audit/turn-latency-measured-2026-09.md` §3.6.
 ### A tool call on the agent door
 
 Each MCP tool call at `/api/mcp` (ADR-0122), from an external agent or from
-the agent's own `workspace__*` tools, is a root trace `agent-tool-call` holding one
+the agent's own `search_operations` and `call_operation`, is a root trace `agent-tool-call` holding one
 `TOOL` observation named `mcp.<operation>` (`search-operations`, `call-operation`
 is recorded under the operation it ran, `unknown` for a name no operation has:
 that is the agent's own text). Each A2A method at `/api/a2a` (ADR-0124) is one

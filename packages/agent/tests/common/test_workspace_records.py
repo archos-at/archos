@@ -21,10 +21,8 @@ def _call(call_id: str, operation: str, result: str, *, tool: str = "call_operat
     ]
 
 
-def test_the_qualified_name_is_matched_and_a_bare_call_is_not():
+def test_the_door_call_is_matched_by_the_name_the_model_calls_it():
     assert is_workspace_call("call_operation")
-    assert is_workspace_call("piloti__workspace__call")
-    assert is_workspace_call("workspace.call")
     assert not is_workspace_call("call")
     assert not is_workspace_call("annotation_list")
     assert not is_workspace_call("search_operations")

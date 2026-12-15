@@ -15,7 +15,7 @@ from agent.tools.execute.description import execute_description
 from agent.tools.execute.turn_scope import EXECUTE
 
 SYSTEM_CEILING = 4_000
-TOOLS_CEILING = 21_500
+TOOLS_CEILING = 20_000
 
 _ENCODING = tiktoken.get_encoding("o200k_base")
 

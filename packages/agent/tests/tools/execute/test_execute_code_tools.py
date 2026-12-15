@@ -110,7 +110,7 @@ class TestCodeTools:
         assert "agent-tools" not in execute_description([])
         description = execute_description([_tool("call_operation", ""), _tool("ifc_query", "")])
         assert 'import tools from "agent-tools"' in description
-        assert description.endswith("The tools a run can call: ifc_query, call_operation.")
+        assert description.endswith("The tools a run can call: call_operation, ifc_query.")
         assert "storey" not in description and "Promise<" not in description
 
 
@@ -153,9 +153,9 @@ class TestExecuteHandsTheToolsToTheRunner:
             },
         )
 
-        assert seen["tools"] == ["ifc_query", "call_operation"]
+        assert seen["tools"] == ["call_operation", "ifc_query"]
         assert seen["answer"] == {"ok": True, "value": {"text": "ok", "data": None}}
-        assert "tools called: 2 (ifc_query, call_operation)" in report
+        assert "tools called: 2 (call_operation, ifc_query)" in report
         assert "proposed by this run, nothing changed until the person accepts: 1." in report
         assert "- Rename the folder (call_operation)" in report
 

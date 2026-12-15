@@ -20,7 +20,7 @@ table to the receipt card: [`proposed-changes.md`](proposed-changes.md).
 | `viewer/` | `show_in_viewer` | Moves the asker's own document viewer (ADR-0144) |
 | `presenters.py` (`task-delegate`) | `task-delegate` | Hands work over as a task (ADR-0051, ADR-0221); no Python tool |
 | `cross_project/` | `cross_project_search`, `cross_project_brief`, and `cross-project-projects` through `call_operation` | The presenter of the three `cross-project-*` operations: reads other projects as the conversation's audience (ADR-0094) and renders what they return as citable sources. The search and the brief stay named tools because their hits are passages the answer cites, and a citation registers only from a named tool (`citations/text_parsers.py` matches `cross_project_`); the project list is an index of names and ids and cites nothing |
-| `workspace/` | `workspace__*`, `ops__*` | The agent as a client of its own MCP server (ADR-0122), and the operations served to it as named tools (ADR-0221) |
+| `workspace/` | `search_operations`, `call_operation`, the pinned operations | The agent as a client of its own MCP server (ADR-0122), and the operations served to it as named tools (ADR-0221) |
 
 ## The working directory never creates a `documents` row
 
@@ -246,7 +246,7 @@ the turn's own context, and nothing is connected or cached between calls.
 (`packages/agent/tests/tools/workspace/test_workspace_client.py`) pin it.
 
 An operation the exposure config marks `agent: 'tool'` is also a named tool of
-its own, `ops__<operation>` (`workspace/pinned.py`, the `workspace_operations`
+its own, named after the operation (`annotation-create` is `annotation_create`; `workspace/pinned.py`, the `workspace_operations`
 group, ADR-0221). The list is `workspace/pinned_tools.json`, written by
 `apps/workspace/bff/agent-api/pinned-tools.spec.ts`; the graph binds tools once
 at boot, so the list is a committed fixture, never asked for at run time. Each
@@ -267,7 +267,7 @@ key, the schema round trip and the presenter.
 
 The `cross-project-search`, `cross-project-projects` and `cross-project-brief`
 operations (ADR-0094) read other projects, from any chat, as the conversation's
-whole audience. The agent calls them as the pinned tools `ops__cross_project_*`
+whole audience. The agent calls them as the pinned tools `cross_project_search` and `cross_project_brief`
 through its MCP door; a person calls the same routes (`/api/cross-project/*`)
 and reaches what they may chat in. They are the one read here whose answers
 come from outside the turn's signed scope, so the usual admission (a tool

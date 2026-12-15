@@ -202,7 +202,7 @@ The UI's words are `chat.thinking.work.place*`; the `/dev/derivation` variants `
 | `/law/oib/` | the platform's OIB corpus, flat, file names as oib.or.at publishes them | the base collection | no |
 | `/drafts/` | this conversation's drafts | today's `StoreBackend` (`tools/documents/draft_store.py`) | `write_file`, `edit_file` |
 
-Not mounted: other projects (`ops__cross_project_*`, ADR-0094, because the BFF records a
+Not mounted: other projects (`cross_project_search`, `cross_project_brief`, ADR-0094, because the BFF records a
 cross-project hand-out first), RIS (a live API with no tree; `law_lookup`), the web.
 If the MCP door later serves this projection to outside agents, which span
 projects, it uses `/projects/<project id>/…`, and `/project/` is the agent's alias for
@@ -584,7 +584,7 @@ our own caching stays), the general-purpose subagent, `write_todos`.
 | `knowledge_search(match="exact"\|"regex")` | `grep` |
 | draft `ls`, `read_file`, `write_file`, `edit_file` | the same tools, on `/drafts/` |
 | `knowledge_search` (meaning) | stays, with `path` |
-| `look`, `law_lookup`, `web_search`, `bim_model_query`, `ifc_measure`, `ops__cross_project_*`, `workspace__*`, `canvas__*` and the write tools | stay |
+| `look`, `law_lookup`, `web_search`, `bim_model_query`, `ifc_measure`, `cross_project_*`, `search_operations`, `call_operation`, `presence`, `annotation_list` and the write tools | stay |
 
 Since slice 6 `read_passage` and the literal `knowledge_search` are off the agent's chat binding
 where the estate is read. A `read_passage` call is answered by the tool node's own error, which

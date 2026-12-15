@@ -252,7 +252,7 @@ def test_the_descriptions_are_the_servers_words_read_from_the_fixture() -> None:
     for step in workspace.MODEL_TOOLS:
         expected = tools[workspace.SERVER_TOOLS[step]]["description"]
         for other in workspace.MODEL_TOOLS:
-            expected = expected.replace(workspace.SERVER_TOOLS[other], f"workspace__{other}")
+            expected = expected.replace(workspace.SERVER_TOOLS[other], workspace.SERVER_TOOLS[other].replace("-", "_"))
         assert workspace.DESCRIPTIONS[step] == expected
         assert not any(workspace.SERVER_TOOLS[other] in workspace.DESCRIPTIONS[step] for other in workspace.MODEL_TOOLS)
 

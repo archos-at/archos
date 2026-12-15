@@ -635,7 +635,7 @@ ceiling.
 |---|---|
 | `external: true` | 384 |
 | `agent: true` | 335 |
-| `agent: 'tool'` | 7 (served as a named `ops__…` tool, `pinned_tools.json`) |
+| `agent: 'tool'` | 5 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `pinned_tools.json`) |
 | `agent: 'native:…'` | 12 |
 | `agent: false` | 197 |
 | `agentWrites: 'direct'` | 11 |
@@ -648,7 +648,7 @@ ceiling.
 | `knowledge_search` | `knowledge-search` |
 | `ifc_measure` | `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |
-| `ops__memory_note_create` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
+| `memory-note-create` through `call_operation` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
 | `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
 | `drawing_measure` | `drawing-measure`, `document-measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 

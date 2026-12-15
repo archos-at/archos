@@ -40,7 +40,7 @@ model to do next.
 
 ## 2. The surface today
 
-A project turn binds 25 tools, about 21.3k tokens (o200k, `execute` with its per-turn tools sentence;
+A project turn binds 23 tools, about 19.2k tokens (o200k, 2026-12-15; `execute` with its per-turn tools sentence;
 `test_static_prefix_size.py` prints each tool's cost and holds the total under `TOOLS_CEILING`). Tool schemas were 38 % of a
 research call's input ([turns audit](../audit/turns-per-answer-audit-2026-09.md)).
 
@@ -56,9 +56,7 @@ research call's input ([turns audit](../audit/turns-per-answer-audit-2026-09.md)
 | `list_files` | Browse: folder, name, Dokumentart, date, paged, uncapped; opens with the selection's document types (`Dokumentart (assigned by Piloti): …`); output labels are English, domain words (Dokumentart, Fassung, Plankopf) and file names stay. `view="tree"` (`depth` 1-4) returns a tier-0 card per folder instead (direct and subtree counts, Dokumentart mix, pages, dates, current Fassung per series), bounded at 30 cards, and rows show page counts when stored and closes by saying unreadable files are not listed (they are in `documents_unreadable:`). `revisions_of=<file name>` returns one document's chain of Fassungen instead, and with `compare_to=` what changed between two of them; where two files share a name, the folder path, the `Document-ID` (each row of a shared name prints it) or `folder=` picks one, and an ambiguous name is refused with each in a form that reaches it. On the agent's chat the tree view is left out (`ls(depth=…)` draws the tree); the date filter, paging and Fassungen stay | 770 | `packages/knowledge-layer/src/knowledge_layer/browse/tool.py` |
 | `surface_documents` | Shows a file or a 1–3 thumbnail choice | 510 | `packages/agent/src/agent/cards/surface_documents.py` |
 | `ask_user` | Blocking multiple-choice question | 490 | `packages/agent/src/agent/core/ask_user.py` |
-| `ops__memory_note_create` | One memory note, as the person: `scope` `personal`, `project` or `organization` says who reads it (2026-12-15: replaced `ops__project_memory_create`, `ops__organization_memory_create`, `ops__personal_memory_create`; forgetting a personal note is `personal-memory-forget` through `call_operation`) | 648 (o200k, 2026-12-15; the four memory tools it replaced were 1,320) | `apps/workspace/app/api/memory/notes/route.ts`, `apps/workspace/bff/memory-notes/` (pinned, ADR-0221), presenters `packages/agent/src/agent/memory/scoped_notes.py`, `presenting.py` |
 | `cross_project_search`, `cross_project_brief` | Reads the office's other projects as the conversation's audience (ADR-0094): passages and permits, or one project's key facts, each a citable grounding block. The project list (`cross-project-projects`) runs through `call_operation` since 2026-12-15: it is an index of names and ids and cites nothing | 1,177 / 209 (o200k, 2026-12-15; 2,156 with the project list) | `apps/workspace/bff/agent-api/catalog/cross-project.ts` (pinned), presenter `packages/agent/src/agent/tools/cross_project/` |
-| `task-delegate` (was `create_task`) | Delegates work as a task | 400 | `apps/workspace/bff/agent-api/catalog/tasks.ts` (pinned, ADR-0221) |
 | `propose_file_change` | Move, rename, create folder, assign; proposes only | 390 | `packages/agent/src/agent/tools/files/register.py` |
 | `presence`, `annotation_list` | The review canvas's mechanics, one runtime function group (looking is `look`, below). `presence` is the document's live room: without a place it reads who is in the document and where, with `page`, `x`, `y` it moves the agent's pointer for everyone, with `w`, `h` and `label` as well it shows them a frame (it was three tools, `room`, `point` and `highlight`, until 2026-12-15). `annotation_list` reads Anmerkungen and says how to change, delete or answer one through `call_operation`. Each takes an optional `document`; the default is the document open on the canvas, then the conversation's subject | 477 / 269 (o200k, 2026-12-15) | `packages/agent/src/agent/tools/canvas/register.py` |
 | `annotation_create` | The person's mark operation pinned as a tool (ADR-0221): propose a mark (a person takes it over) or, with `proposed` false, set one the person asked for. Changing one (`annotation-update`, with a required `note` posted in its thread), deleting one (`annotation-delete`) and answering in a thread (`annotation-reply-create`) go through `call_operation` since 2026-12-15, writing directly as before (`agentWrites: 'direct'`) and shown by the same presenters; there too `params.id` takes a file name or is left out, `params.annotationId` a mark's number | 1,048 (o200k, 2026-12-15) | `apps/workspace/bff/annotations/agent-acts.ts`; presenter `packages/agent/src/agent/tools/canvas/writes.py`, `written.py` |
@@ -198,22 +196,45 @@ A tool in a new module also needs that module's `nat.plugins` entry point in its
 tool keeps its slot only where the model uses it often and needs its schema up
 front, or where it enforces a boundary):
 
-- The three memory writes became `ops__memory_note_create`, one operation
+- The three memory writes became `memory-note-create`, one operation
   (`memory-note-create`) with a `scope`. The routes differ in kind vocabulary,
   fields and answer, but a note is one act, and the model's error to prevent is
   the wrong scope: a preference of the person's written to a project its team
   reads. The route hands each scope to the path and permission check it always
   had; the single-scope operations stay for outside agents.
   `personal-memory-forget` is rare and runs through `call_operation`.
-- `workspace__describe` and `workspace__report_missing` are names
+- `describe-operation` and `report-missing-operation` are names
   `call_operation` takes; a search with a clear match carries the schema.
-- `ops__cross_project_projects` runs through `call_operation`: its answer is a
+- `cross-project-projects` runs through `call_operation`: its answer is a
   list of names and ids, not evidence. The search and the brief keep their slots
   because their grounding blocks are what the answer cites, and a citation
   registers only from a named tool.
 - Together: 37 chat tools at 23,864 tokens became 31 at 22,219 (o200k, the
   measure of `packages/agent/tests/core/test_static_prefix_size.py`); the system
   prompt stayed at 3,732.
+
+**Renamed and unpinned on 2026-12-15** (a name is the model's first and often
+only reading of a tool; `ops__`, `canvas__` and `workspace__` were the runtime's
+function groups and told the model nothing):
+
+- Every tool reaches the model by its own name (`model_tool_name` in
+  `packages/agent/src/agent/common/tool_declaration.py`, applied in
+  `load_agent_tools`): `annotation_create`, `bim_model_query`,
+  `conversation_draft_file`, `cross_project_search`, `cross_project_brief`,
+  `search_operations`, `call_operation`. `canvas__room` became `presence` and
+  `canvas__marks` became `annotation_list`, the words for what they read;
+  `web_search_tool` became `web_search`. The runtime still registers the
+  qualified names, and `qualified_tool_name` maps back where a lookup needs them.
+- `memory-note-create` and `task-delegate` run through `call_operation`: each is
+  a write a turn makes rarely, and a pinned slot cost its schema on every turn.
+  Both still write directly (`agentWrites: 'direct'`). The cross-project reads
+  stay pinned because a citation registers only from a named tool.
+- Descriptions were rewritten as contracts: what the tool does, its inputs,
+  what it returns and what it cannot see, with the booster words (MUST, NEVER,
+  capitals) and the worked examples taken out; the examples live in the skills.
+  `ifc_measure` went from about 5,000 tokens to about 1,200.
+- Together: 25 bound tools at about 21.3k tokens became 23 at 19,158 (o200k,
+  `test_static_prefix_size.py`, whose `TOOLS_CEILING` dropped to 20,000).
 
 **Kept separate.**
 
