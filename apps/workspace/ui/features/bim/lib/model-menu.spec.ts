@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
-import { modelMenuEntries, type ModelMenuActions, type ModelMenuState } from './model-menu'
+import { elementName, modelMenuEntries, readableElementName, type ModelMenuActions, type ModelMenuState } from './model-menu'
 import type { BimViewerElement } from './model-index'
 import { modelViewOf, type ModelViewFacts } from './model-view-state'
 
@@ -38,6 +38,28 @@ const item = (entries: ActionMenuEntry[], id: string) => {
   if (!found || found.type !== 'item') throw new Error(`no ${id}`)
   return found
 }
+
+describe('an element’s name on screen', () => {
+  it('drops the element id Revit writes after the type', () => {
+    expect(readableElementName('Basic Wall:Wall-Ext_102Bwk-75Ins-100LBlk-12P:285330')).toBe('Basic Wall: Wall-Ext_102Bwk-75Ins-100LBlk-12P')
+    expect(readableElementName('Doors_ExtDbl_Flush:1810x2110mm:285860')).toBe('Doors_ExtDbl_Flush: 1810x2110mm')
+  })
+
+  it('says a family once when its type repeats it', () => {
+    expect(readableElementName('Chair - Dining:Chair - Dining:289769')).toBe('Chair - Dining')
+  })
+
+  it('leaves every other name as it was written', () => {
+    expect(readableElementName('1 - Living room')).toBe('1 - Living room')
+    expect(readableElementName('Raum:12')).toBe('Raum:12')
+    expect(readableElementName('Achse A:B')).toBe('Achse A:B')
+    expect(readableElementName('  ')).toBeNull()
+  })
+
+  it('falls back to the class when the element has no name', () => {
+    expect(elementName({ name: null, ifcType: 'IfcWallStandardCase' })).not.toBe('')
+  })
+})
 
 describe('the model context menu', () => {
   it('names the element, offers what can be done with it, then the whole view', () => {
