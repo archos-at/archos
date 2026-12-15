@@ -5940,6 +5940,10 @@
     "de": "Der Assistent erledigt seine Arbeit jetzt im Workspace – etwa Notizen, Aufgaben, Markierungen im Plan und Modellfragen – über dieselben Vorgänge wie ein externer Agent. Was er für Sie tun darf, wird an einer Stelle geprüft und unterliegt denselben Berechtigungen wie für alle anderen."
   },
   {
+    "en": "The assistant now reads your folders, marks and file versions through the same checks as everyone else, so an answer that saw a restricted folder is always marked as such before it can be shared.",
+    "de": "Der Assistent liest Ihre Ordner, Markierungen und Dateiversionen jetzt nach denselben Zugriffsprüfungen wie alle anderen. Antworten, die einen eingeschränkten Ordner einsehen, werden vor dem Teilen immer entsprechend gekennzeichnet."
+  },
+  {
     "en": "The assistant you connected to Piloti, such as Claude or Cursor, can now ask Piloti a question for you and gets Piloti's own answer, with your rights; each question and answer is kept in a private conversation of yours. Agents built on the Agent2Agent standard can ask Piloti the same way.",
     "de": "Der mit Piloti verbundene Assistent, z. B. Claude oder Cursor, kann jetzt in Ihrem Namen Fragen an Piloti stellen und erhält Antworten direkt von Piloti – mit Ihren Berechtigungen. Jede Frage und Antwort wird in einer privaten Unterhaltung mit Ihnen gespeichert. Agents auf Basis des Agent2Agent-Standards können Piloti auf dieselbe Weise fragen."
   },
