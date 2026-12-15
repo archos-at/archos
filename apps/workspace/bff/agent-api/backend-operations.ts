@@ -229,7 +229,7 @@ const ENTRIES = [
       '`jurisdiction`: the state or province, if named. `instrument`: a law’s name or a section citation (up to six a call), ' +
       'a document number or a source URL. `application`: only for case law, gazettes, drafts or decrees. `as_of`: ' +
       'YYYY-MM-DD, the version in force that day; today or later reads today’s text; a past day with no version is a miss. ' +
-      'Returns passages headed by an id `[S…]` to cite, with source, type, clause and text; a miss says what was searched ' +
+      'Returns numbered passages: source, type, clause, a Citation key to quote verbatim, text; a miss says what was searched ' +
       'and how to retry.',
     needsProject: false,
     openWorld: true,

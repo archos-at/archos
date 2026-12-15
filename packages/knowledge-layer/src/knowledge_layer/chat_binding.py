@@ -59,17 +59,21 @@ CHAT_WORDING = {
             "by meaning and returns quotable passages as evidence. It does not put a file on screen "
             "(`surface_documents` does).",
         ),
-        ("Citation (the document's name)", "Citation (the document's name, for `document` in look or show_in_viewer)"),
+        (
+            "Returns: numbered passages with Source, Citation (the document's name; cite it as given),",
+            "Returns: passages, each headed by its id `[S…]`, which the answer cites, with Source, Citation (the "
+            "document's name, for `document` in look or show_in_viewer),",
+        ),
     ),
     "list_files": (
         ("filters them by metadata:", "filters them by metadata `ls` and `glob` cannot filter on:"),
         (
-            "every file of the project, the Bürobibliothek and this conversation",
+            "every file of the project, the Bürobibliothek and the session",
             "every file under /project/, /office/ and /chat/",
         ),
         ("one shelf by key: project,", f"one shelf by key: project ({MOUNT_ROOTS['project']}),"),
         ("office_shelf (the Bürobibliothek)", f"office_shelf ({MOUNT_ROOTS['office']})"),
-        ("session (files dropped into this conversation)", f"session ({MOUNT_ROOTS['chat']})"),
+        ("session (the files uploaded to it)", f"session ({MOUNT_ROOTS['chat']})"),
     ),
 }
 

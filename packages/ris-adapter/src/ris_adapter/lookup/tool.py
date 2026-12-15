@@ -60,8 +60,8 @@ submission), read only from RIS version documents of that day; a miss rather tha
 _RETURNS = """
 
 Returns:
-    str: Passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, a \
-Citation line naming the document, and the paragraph text. A miss says what was searched, which Bundesland was \
+    str: Numbered passages, each with Source, Dokumentart, Punkt, a Citation key to copy verbatim, and the \
+paragraph text. A miss says what was searched, which Bundesland was \
 assumed and where that came from, what matched but was not read, and one concrete retry."""
 
 RIS_LOOKUP_DESCRIPTION = _ARGS + AS_OF_ARG + _RETURNS
