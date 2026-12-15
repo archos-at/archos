@@ -1400,6 +1400,10 @@
     "de": "Ein Rechtsklick auf ein Bauteil öffnet die verfügbaren Aktionen: Eigenschaften anzeigen, Fragen dazu stellen, heranzoomen, isolieren oder ausblenden sowie das Modell auf Höhe des Klicks schneiden."
   },
   {
+    "en": "A right-click on a component now offers „Alle Wände isolieren (12)“ for every component of its class, across storeys, and a pill above the bar says what is isolated, with a × that shows the rest again.",
+    "de": "Ein Rechtsklick auf ein Bauteil bietet jetzt die Option „Alle Wände isolieren (12)“ für alle Bauteile derselben Klasse über alle Geschosse hinweg. Eine Pill oberhalb der Leiste zeigt an, was isoliert ist; über × werden die übrigen wieder angezeigt."
+  },
+  {
     "en": "A room named on two legend lines, such as German and English, now gets both, and every room pointing to the same entry gets the same name.",
     "de": "Ein Raum, der in zwei Legendenzeilen aufgeführt ist, etwa auf Deutsch und Englisch, erhält jetzt beide Bezeichnungen. Alle Räume, die auf denselben Eintrag verweisen, erhalten denselben Namen."
   },
@@ -5982,6 +5986,10 @@
   {
     "en": "The assistant you connected to Piloti, such as Claude or Cursor, can now ask Piloti a question for you and gets Piloti's own answer, with your rights; each question and answer is kept in a private conversation of yours. Agents built on the Agent2Agent standard can ask Piloti the same way.",
     "de": "Der mit Piloti verbundene Assistent, z. B. Claude oder Cursor, kann jetzt in Ihrem Namen Fragen an Piloti stellen und erhält Antworten direkt von Piloti – mit Ihren Berechtigungen. Jede Frage und Antwort wird in einer privaten Unterhaltung mit Ihnen gespeichert. Agents auf Basis des Agent2Agent-Standards können Piloti auf dieselbe Weise fragen."
+  },
+  {
+    "en": "The assistant's tools now carry plain names and short descriptions of what each one does and returns, and rarely used actions such as saving a memory note are looked up only when needed. It reads less before it starts on a question and picks the right tool more often.",
+    "de": "Die Tools des Assistenten haben jetzt einfache Namen und kurze Beschreibungen ihrer Funktion und Rückgabe. Selten genutzte Aktionen wie das Speichern einer Memory-Notiz werden nur bei Bedarf nachgeschlagen. Bevor er eine Frage bearbeitet, liest er weniger und wählt häufiger das passende Tool."
   },
   {
     "en": "The banner names where a report will be filed while the research is starting, when you can still stop it, and links to the finished file with „Im Projekt öffnen“. If nothing could be filed, it promises nothing.",
