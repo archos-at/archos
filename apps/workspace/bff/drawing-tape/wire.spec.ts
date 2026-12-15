@@ -102,8 +102,10 @@ describe('the example of a count', () => {
 })
 
 describe('which document it reads', () => {
-  it('reads a PDF by its file name, and addresses the route by the document’s id', () => {
+  it('reads a PDF or a picture by its file name, and addresses the route by the document’s id', () => {
     expect(isTapeDocument({ filename: 'Grundriss EG.PDF' })).toBe(true)
+    expect(isTapeDocument({ filename: 'Ansicht Süd.webp' })).toBe(true)
+    expect(isTapeDocument({ filename: 'Baustelle.JPG' })).toBe(true)
     expect(isTapeDocument({ filename: 'Lageplan.dxf' })).toBe(false)
     expect(measurePath('a/b')).toBe('/api/documents/a%2Fb/measure')
   })

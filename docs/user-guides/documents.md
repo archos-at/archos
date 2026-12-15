@@ -813,8 +813,12 @@ draft is one field: the first @ names who has it next, the line under it says
 so („Sie → Anna Berger · einarbeiten“; with no @, you keep it: „Sie · einarbeiten“), and **Setzen** sets
 it. Where your office measures, **Messen** stands beside it on a computer and a
 tablet, for everyone who may open the document, since it keeps nothing; on a
-DXF drawing it stays and says „Messen geht auf PDF-Plänen“, and a photo or an
-office file carries Anmerkung alone. On a drawing, and on a file named as one
+DXF drawing it stays and says „Messen geht auf PDF-Plänen“, and an office file
+carries Anmerkung alone. A photo or another picture (JPG, PNG, WebP) is measured
+like a scanned plan: set its scale once at a length you know under „Maßstab
+prüfen“, then Messen gives lengths and areas. On Meine Ablage you set
+Anmerkungen, measure and frame a place to ask as anywhere else, and
+ARCHOS answers an Anmerkung addressed to it there too. On a drawing, and on a file named as one
 (Grundriss, Schnitt, Lageplan) whose pages have not been read, rooms are measured from
 the „Räume“ section of **Details**: „Raum messen“ takes Messen in its room mode, and a click inside a
 room gives its outline, area and perimeter. Escape puts back one thing at a
@@ -885,7 +889,9 @@ the mouse: „Fragen · Anmerkung“ appears at its edge, and Enter means Fragen
 a conversation, in that conversation, where a chip above the field says
 „Ausschnitt · Seite 1“ and the next question you type carries the place; on the
 page, in your own conversation about this document, which opens beside the view
-and is listed in the chat history under the document's name. **ARCHOS fragen**
+and is listed in the chat history under the document's name; outside a project,
+in a new chat under „Persönlich“, as **ARCHOS fragen** starts one there. This
+works on a photo or a picture as on a PDF. **ARCHOS fragen**
 in the head opens that conversation without a frame, so the question is about
 the whole document. A question carries its frame once: the next one is about
 the document again, and × on the chip asks without it. Once sent, the frame
@@ -898,9 +904,12 @@ text in it, Escape stays with the field. On a touch screen a finger drag moves t
 **Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger. With a
 frame already standing, **Fragen** asks about that frame at once.
 
-**The bar under the plan** carries only those words. The page turning joins them
-on a document of more than one page, and once you zoom, the zoom („125 %“)
-stands beside them: press it to fit the page again. **Im Dokument suchen** is in
+**The bar under the plan** carries those words and, with a mouse or trackpad,
+**−** and **+** to zoom out and in (on a touch screen you pinch instead). The
+page turning joins them on a document of more than one page, and once you zoom,
+the zoom („Einpassen 125 %“) stands between − and +: press it to fit the page
+again. A pinch on a trackpad zooms as far as your fingers move, and Ctrl or ⌘
+with the mouse wheel zooms at the pointer. **Im Dokument suchen** is in
 ⋯ (and on Ctrl+F or ⌘F while the plan has the focus). From 280 px up the bar fits
 the view; on the narrowest view the words drop their icons.
 

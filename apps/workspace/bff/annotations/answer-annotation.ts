@@ -13,7 +13,7 @@ import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-st
 import { stripDirectives } from '@/lib/text/answer-directives'
 import { stripCardMarkers, viewCardLabels } from '@/lib/text/card-markers'
 import { storedSourcesKept, type CitedSourceFacts, type KeptSource } from '@/shared/citation-sources'
-import { annotatable, type AnnotationActor } from './annotation-access'
+import type { AnnotationActor } from './annotation-access'
 import { AnswerAlreadySetError, findAnswerAnnotation } from './answer-annotation-repository'
 import { MAX_ANNOTATION_BODY, type AnnotationView } from './types'
 import { createAnnotation } from './service'
@@ -159,7 +159,7 @@ async function readAnswerAnnotation(
   const [styles, revision, canSet, set] = await Promise.all([
     citationStylesFor(session.organizationId),
     currentRevision(session.organizationId, doc.id, versionId),
-    annotatable(doc) ? canWriteDocument(session, doc.id) : Promise.resolve(false),
+    canWriteDocument(session, doc.id),
     findAnswerAnnotation(session.organizationId, doc.id, message.id),
   ])
   const body = answerBody(message.content, metadata, answeredAt, doc.id, styles ?? undefined)

@@ -10,6 +10,22 @@ const WHEEL_SENSITIVITY = 0.002
 const MAX_WHEEL_DELTA = 100
 const WHEEL_COMMIT_MS = 160
 
+const PINCH_DELTA_PER_E = 100
+const PINCH_START_MAX_DELTA = 5
+
+function wheelIsPinch(
+  event: Pick<WheelEvent, 'ctrlKey' | 'metaKey' | 'deltaX' | 'deltaY'>,
+  controlHeld: boolean,
+): boolean {
+  return (
+    event.ctrlKey &&
+    !event.metaKey &&
+    !controlHeld &&
+    event.deltaX === 0 &&
+    Math.abs(event.deltaY) < PINCH_START_MAX_DELTA
+  )
+}
+
 interface SafariGestureEvent extends UIEvent {
   scale: number
   clientX: number
@@ -192,13 +208,28 @@ export function useZoomGestures(
       press = null
     }
 
-    let wheel: (Held & { raw: number; at: { x: number; y: number } }) | null = null
+    let controlHeld = false
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Control') controlHeld = true
+    }
+    const onKeyUp = (event: KeyboardEvent): void => {
+      if (event.key === 'Control') controlHeld = false
+    }
+    const onBlur = (): void => {
+      controlHeld = false
+    }
+
+    let wheel: (Held & { raw: number; pinch: boolean; at: { x: number; y: number } }) | null = null
     let wheelTimer: number | null = null
     const endWheel = (): void => {
       wheelTimer = null
       const ended = wheel
       wheel = null
       if (!ended) return
+      if (ended.pinch) {
+        commit(ended, ended.raw, rubberBandZoom(ended.raw, maxRef.current), ended.at.x, ended.at.y)
+        return
+      }
       const shown = clampZoom(ended.raw, maxRef.current)
       commit(ended, shown, shown, ended.at.x, ended.at.y)
     }
@@ -208,11 +239,16 @@ export function useZoomGestures(
       if (!wheel) {
         const held = hold(event.clientX, event.clientY)
         if (!held) return
-        wheel = { ...held, raw: held.zoom, at: { x: event.clientX, y: event.clientY } }
+        wheel = { ...held, raw: held.zoom, pinch: wheelIsPinch(event, controlHeld), at: { x: event.clientX, y: event.clientY } }
       }
-      const delta = Math.max(-MAX_WHEEL_DELTA, Math.min(MAX_WHEEL_DELTA, event.deltaY))
-      wheel.raw = clampZoom(wheel.raw * Math.exp(-delta * WHEEL_SENSITIVITY), maxRef.current)
-      show(wheel, wheel.raw, wheel.at.x, wheel.at.y)
+      if (wheel.pinch) {
+        wheel.raw *= Math.exp(-event.deltaY / PINCH_DELTA_PER_E)
+        show(wheel, rubberBandZoom(wheel.raw, maxRef.current), wheel.at.x, wheel.at.y)
+      } else {
+        const delta = Math.max(-MAX_WHEEL_DELTA, Math.min(MAX_WHEEL_DELTA, event.deltaY))
+        wheel.raw = clampZoom(wheel.raw * Math.exp(-delta * WHEEL_SENSITIVITY), maxRef.current)
+        show(wheel, wheel.raw, wheel.at.x, wheel.at.y)
+      }
       if (wheelTimer !== null) window.clearTimeout(wheelTimer)
       wheelTimer = window.setTimeout(endWheel, WHEEL_COMMIT_MS)
     }
@@ -244,6 +280,9 @@ export function useZoomGestures(
       commit(ended, ended.raw, rubberBandZoom(ended.raw, maxRef.current), ended.at.x, ended.at.y)
     }
 
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
     frame.addEventListener('wheel', onWheel, { passive: false })
     frame.addEventListener('touchstart', onTouchStart, { passive: true })
     frame.addEventListener('touchstart', countFingers, { passive: true })
@@ -257,6 +296,9 @@ export function useZoomGestures(
     frame.addEventListener('gestureend', onGestureEnd)
     return () => {
       if (wheelTimer !== null) window.clearTimeout(wheelTimer)
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
       frame.removeEventListener('wheel', onWheel)
       frame.removeEventListener('touchstart', onTouchStart)
       frame.removeEventListener('touchstart', countFingers)

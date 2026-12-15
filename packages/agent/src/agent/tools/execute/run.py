@@ -30,6 +30,10 @@ from ..documents.scratch import is_scratch_path
 from ..documents.scratch import read_scratch
 from ..look.resolve import resolve_document
 from .code_tools import CodeTools
+from .design import DESIGN_DIR
+from .design import DesignSystem
+from .design import DesignSystemUnavailable
+from .design import fetch_design_system
 from .progress import FileRunProgress
 from .project_state import changed_in_project
 from .runner_client import WORKSPACE
@@ -55,7 +59,9 @@ INPUT_DIR = f"{WORKSPACE}in/"
 
 SKILLS_DIR = RUN_SKILLS_ROOT
 
-READ_ONLY_DIRS = (INPUT_DIR, SKILLS_DIR)
+READ_ONLY_DIRS = (INPUT_DIR, SKILLS_DIR, DESIGN_DIR)
+
+MOUNTED_DIRS = (SKILLS_DIR, DESIGN_DIR)
 
 MAX_INPUT_BYTES = 50 * 1024 * 1024
 
@@ -186,11 +192,13 @@ class _Sent:
     data: list[tuple[str, str]] = field(default_factory=list)
     skills: list[str] = field(default_factory=list)
     skills_left_out: dict[str, str] = field(default_factory=dict)
+    design: DesignSystem | None = None
+    design_left_out: str | None = None
 
 
 async def _inputs(backend: DraftBackend, documents: list[str]) -> _Sent:
     drafts = {
-        _to_runner(path): data for path, data in await backend.afiles() if not _to_runner(path).startswith(SKILLS_DIR)
+        _to_runner(path): data for path, data in await backend.afiles() if not _to_runner(path).startswith(MOUNTED_DIRS)
     }
     sent = _Sent(dict(drafts), existing={path: len(data) for path, data in drafts.items()})
     sent.versions = await backend.aversions([_to_drafts(path) for path in drafts])
@@ -224,14 +232,19 @@ def dropped_inputs(sent: dict[str, bytes], result: RunResult) -> list[str]:
     ]
 
 
-def dropped_skill_changes(result: RunResult) -> str | None:
-    changed = [path for path in (*result.files, *result.deleted) if path.startswith(SKILLS_DIR)]
-    if not changed:
-        return None
-    return (
-        f"{len(changed)} change(s) under {SKILLS_DIR} were dropped: a skill's folder is read-only in a run. "
-        f"Write a changed copy elsewhere under {WORKSPACE}."
-    )
+MOUNTED_FOLDERS = {SKILLS_DIR: "a skill's folder", DESIGN_DIR: "the design system"}
+
+
+def dropped_mounted_changes(result: RunResult) -> list[str]:
+    dropped = []
+    for root, folder in MOUNTED_FOLDERS.items():
+        changed = [path for path in (*result.files, *result.deleted) if path.startswith(root)]
+        if changed:
+            dropped.append(
+                f"{len(changed)} change(s) under {root} were dropped: {folder} is read-only in a run. "
+                f"Write a changed copy elsewhere under {WORKSPACE}."
+            )
+    return dropped
 
 
 async def _keep(backend: DraftBackend, sent: _Sent, result: RunResult) -> tuple[list[KeptFile], dict[str, str]]:
@@ -294,6 +307,7 @@ def _report(
     if sent.skills:
         lines.append("skills in the run: " + ", ".join(f"{name} at {SKILLS_DIR}{name}/" for name in sent.skills))
     lines.extend(f"skill not in the run: {name} ({reason})" for name, reason in sent.skills_left_out.items())
+    lines.extend(design_lines(sent))
     if result.value is not None:
         lines.append("value: " + _clip(json.dumps(result.value, ensure_ascii=False, default=str)))
     if result.stdout:
@@ -306,9 +320,7 @@ def _report(
     lines.append("files written: " + (written or "none"))
     lines.extend(f"not kept: {reason}" for reason in refused.values())
     lines.extend(f"not kept: {reason}" for reason in dropped_inputs(sent.files, result))
-    skill_changes = dropped_skill_changes(result)
-    if skill_changes:
-        lines.append(f"not kept: {skill_changes}")
+    lines.extend(f"not kept: {dropped}" for dropped in dropped_mounted_changes(result))
     if kept:
         lines.append(
             "A written file stays in the working directory, unseen by the person: present_draft shows one they "
@@ -413,6 +425,32 @@ async def _with_skills(sent: _Sent) -> _Sent:
     return sent
 
 
+async def _with_design(sent: _Sent, conversation_id: str) -> _Sent:
+    try:
+        design = await asyncio.to_thread(fetch_design_system, conversation_id, _headers())
+    except _Refusal:
+        sent.design_left_out = "the run carries no signed request context to ask for it"
+        return sent
+    except DesignSystemUnavailable as exc:
+        sent.design_left_out = str(exc)
+        return sent
+    if sum(len(body) for body in sent.files.values()) + design.size > MAX_INPUT_BYTES:
+        sent.design_left_out = f"its {size_text(design.size)} do not fit beside this run's other inputs"
+        return sent
+    sent.files.update({f"{DESIGN_DIR}{path}": body for path, body in design.files.items()})
+    sent.design = design
+    return sent
+
+
+def design_lines(sent: _Sent) -> list[str]:
+    if sent.design is not None:
+        design = sent.design
+        return [f"design system in the run: {design.name} (r {design.revision[:8]}) at {DESIGN_DIR}"]
+    if sent.design_left_out is not None:
+        return [f"design system not in the run: {sent.design_left_out}; the files take no look from it"]
+    return []
+
+
 def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
     if not tools.calls:
         return f"Nothing was run: {exc}. Try once more; if it fails again, answer without running code."
@@ -461,11 +499,13 @@ async def _execute(
     async with _lock(conversation_id):
         backend = await get_draft_backend(conversation_id)
         try:
-            sent = await _with_skills(await _with_data(await _inputs(backend, documents), conversation_id, data))
+            given = await _with_data(await _inputs(backend, documents), conversation_id, data)
+            sent = await _with_skills(await _with_design(given, conversation_id))
         except _Refusal as refusal:
             facts.stop("refused", refusal.code)
             return f"Nothing was run. {refusal}"
         facts.sent(sent.files, timeout_s)
+        facts.design_system = sent.design.trace() if sent.design is not None else None
         stale = await changed_in_project(backend, [_to_drafts(path) for path in sent.files if path in sent.existing])
         progress = FileRunProgress.begin(code, sent.existing, sent.documents)
         callable_here = CodeTools(tools, conversation_id)

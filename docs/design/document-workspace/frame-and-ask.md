@@ -58,10 +58,14 @@ Stelle.“ on touch (Messen: „… auf den ersten Punkt.“), until the first p
 set. On a page with no scale, where a click sets no point, it says „Kein
 Maßstab gefunden“ and where to set it ([Messen](flaechen-und-messen.md#messen)).
 The line is a live region that stays in place, empty while nothing waits, so a
-screen reader hears each line. Nothing else shows until something calls it: the page turning, the way
-back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms, the
-press that fits the page again („Einpassen 125 %“, the percent in muted ink) stand in one row over the
-words, in the same place at every width and on every device. While a sheet
+screen reader hears each line. With a mouse or trackpad (`pointer: fine`, not
+`coarse`) the zoom steps „−“ and „+“ stand in one row over the words, since
+without them a reader with a mouse has no visible way to zoom; touch pinches
+and gets none. Nothing else shows until something calls it: the page turning,
+the way back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms,
+the press that fits the page again („Einpassen 125 %“, the percent in muted
+ink, between − and +) join that row, in the same place at every width and on
+every device. While a sheet
 covers the stage's foot the bar steps back under it, never peeking out. Finding text is
 in ⋯. From 280 px up the bar fits without scrolling; under 304 px the words
 drop their glyphs.
@@ -143,13 +147,20 @@ gets everything, with no target under 44 px.
 | vector PDF, DXF | everything |
 | Office file | served as a PDF, and behaves like any paged document |
 | scanned PDF | Anmerkung and asking (read from the image); the Index chip says „nicht verglichen“; no rooms |
-| image, site photo | Anmerkung only |
+| image, site photo | a scanned page: Messen once a person sets its scale at a known length, Anmerkung and asking; no rooms |
 | text, HTML | no bar |
 | IFC | the model ([Models](#models)) |
 | a held file | a notice |
 | a mail thread | keeps its rail |
 
 A tool the kind cannot use is not drawn.
+
+**Every shelf.** A document of a project, the Bürobibliothek, the Grundlagen
+or Meine Ablage carries the same words; what the person may do decides them,
+never where the file lies: write sets an Anmerkung, chat asks, and a frame
+offers whichever of the two they may. Messen and a wake of {productName} reach
+Meine Ablage too: its owner alone reads a file there, its thread and what the
+tape says about it (ADR-0193, amendment of 2026-12-15).
 
 **Live faces.** The faces of who is here show only when a second person has
 the document open, behind `collaboration`, oneself first.

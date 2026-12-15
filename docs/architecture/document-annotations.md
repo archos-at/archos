@@ -691,7 +691,17 @@ opens the draft card there. „Messen" takes the tape everywhere but a phone,
 for anyone who may read the document, since it keeps nothing; where the
 organization holds `drawing-measure` but the file is a DXF drawing
 (`isDrawingRenditionSource`), the read says `measureNeedsPdf` and the word
-stays, refused, saying why; a photo or an office file carries no Messen at all.
+stays, refused, saying why; an office file carries no Messen at all. A JPG, PNG
+or WebP is measured as a scanned page: the tape reads it as an upright one-page
+PDF (`as_page` in `packages/agent/src/agent/tools/drawings/sheet_source.py`),
+so it measures once a person sets a scale at a known length. Which files the
+tape, its snap, rooms and calibrations read is one rule, `isTapeDocument`
+(`apps/workspace/bff/drawing-tape/wire.ts`), by the name's ending as the
+backend reads it. Every document its reader may write carries Anmerkungen, on
+every shelf, and the tape and a wake reach Meine Ablage as they reach a
+project: the tape's call names its file, so the envelope carries the owner's
+own shelf for it alone (`askTapeEngine`, `apps/workspace/bff/drawing-tape/engine.ts`), and a
+file's thread there draws on that shelf (ADR-0193, amendment of 2026-12-15).
 Rooms are no third word: Details offer „Raum messen" (the tape in its room
 mode, Messen pressed) only where the file's `contentTypes` include `drawing`,
 or, where no reading says what its pages hold, where its tags or a drawing word
@@ -730,8 +740,11 @@ On the page `askInDocumentConversation`
 (`POST /api/documents/{id}/thread`), holds the frame once it has one, and moves
 the view beside it; a refusal (403, no `project:chat`) is told and holds
 nothing. „Fragen" is offered where the person may chat (`project:chat` among
-the view's permissions), on a PDF beside a chat or in a project, never on an
-image or a site photo. On a Fassung that is not the current one „Fragen" stays
+the view's permissions), on any page of the view, PDF or picture, beside a chat
+or wherever the document is filed: in a project, or on a shelf, where it starts
+the personal chat about the file (`askAboutFile`) with the frame held, as the
+head's „{productName} fragen“ does; a chat's own attachment asks only in its
+chat. On a Fassung that is not the current one „Fragen" stays
 at the frame and in the bar but asks nothing and says why (`askRefusal` of
 `usePlanFrame`, the bar's refused word), and a „Fragen" in hand goes back to
 select: the agent looks at and renders the

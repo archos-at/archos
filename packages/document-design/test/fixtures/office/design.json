@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "name": "Test office design",
+  "color": {
+    "paper": {
+      "value": "#fdfcf8",
+      "usage": "The page."
+    },
+    "ink": {
+      "value": "#14213d",
+      "usage": "Titles and key figures."
+    },
+    "text": {
+      "value": "#1f2a44",
+      "usage": "Running text."
+    },
+    "muted": {
+      "value": "#4a5568",
+      "usage": "Labels."
+    },
+    "faint": {
+      "value": "#5a6578",
+      "usage": "The footer."
+    },
+    "line": {
+      "value": "#e2e8f0",
+      "usage": "Table rules."
+    },
+    "lineStrong": {
+      "value": "#718096",
+      "usage": "The rule under a table head."
+    },
+    "band": {
+      "value": "#edf2f7",
+      "usage": "A quiet ground."
+    },
+    "accent": {
+      "value": "#2f855a",
+      "usage": "A finding."
+    },
+    "accentSoft": {
+      "value": "#e6fffa",
+      "usage": "Under the accent."
+    },
+    "series": [
+      {
+        "value": "#14213d",
+        "usage": "First."
+      },
+      {
+        "value": "#4a5568",
+        "usage": "Second."
+      },
+      {
+        "value": "#cbd5e0",
+        "usage": "Third, too light for a bar on paper."
+      }
+    ]
+  },
+  "type": {
+    "heading": {
+      "family": "General Sans",
+      "files": {
+        "600": "fonts/GeneralSans-Semibold.ttf"
+      },
+      "weight": 600,
+      "officeFallback": "Arial",
+      "licence": {
+        "name": "ITF FFL 2.0",
+        "text": "fonts/FFL.txt",
+        "embed": true
+      },
+      "usage": "Headings."
+    },
+    "body": {
+      "family": "General Sans",
+      "files": {
+        "400": "fonts/GeneralSans-Regular.ttf"
+      },
+      "weight": 400,
+      "officeFallback": "Arial",
+      "licence": {
+        "name": "ITF FFL 2.0",
+        "text": "fonts/FFL.txt",
+        "embed": true
+      },
+      "usage": "Text."
+    },
+    "mono": {
+      "family": "Source Code Pro",
+      "files": {
+        "400": "fonts/SourceCodePro-Regular.ttf"
+      },
+      "weight": 400,
+      "officeFallback": "Consolas",
+      "licence": {
+        "name": "OFL-1.1",
+        "text": "fonts/OFL.txt",
+        "embed": true
+      },
+      "usage": "Codes."
+    },
+    "print": {
+      "title": {
+        "size": 24,
+        "leading": 1.15
+      },
+      "heading": {
+        "size": 14,
+        "leading": 1.25
+      },
+      "subheading": {
+        "size": 11,
+        "leading": 1.3
+      },
+      "body": {
+        "size": 9.5,
+        "leading": 1.45
+      },
+      "figure": {
+        "size": 18,
+        "leading": 1.1
+      },
+      "small": {
+        "size": 8,
+        "leading": 1.4
+      },
+      "footer": {
+        "size": 7,
+        "leading": 1.3
+      }
+    },
+    "slide": {
+      "cover": 40,
+      "section": 30,
+      "title": 24,
+      "body": 15,
+      "small": 9
+    }
+  },
+  "page": {
+    "size": "A4",
+    "margin": {
+      "top": 25,
+      "side": 20,
+      "bottom": 25
+    }
+  },
+  "assets": {
+    "logo": "assets/logo.svg",
+    "letterhead": null
+  },
+  "templates": {
+    "docx": "templates/report.dotx",
+    "pptx": null,
+    "xlsx": null
+  }
+}

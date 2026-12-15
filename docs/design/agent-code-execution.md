@@ -63,6 +63,17 @@ Start here; each row names the code and the page that owns its detail.
    imports a skill's script by absolute path, `import x from "/workspace/skills/<name>/scripts/x.js"`,
    and `readFile`s any other file; the sandbox imports only `.js` modules, never `.mjs`. A working
    file under `/drafts/skills/` is not sent, so no draft can stand in for a skill's file.
+   Every run also gets the conversation's design system whole, read-only, at `/workspace/design/`
+   ([file-design-system.md](file-design-system.md#how-a-run-gets-it), `tools/execute/design.py`):
+   fetched from `GET /api/internal/design-system?conversation_id=` with the signed envelope, cached
+   under `designsystem:{revision}` with the conversation's last revision beside it, so a later run asks
+   with `If-None-Match` and a `304` takes the folder from the cache. The revision folds in the office's
+   locale, so two offices never share an entry. It goes in before the skills and counts against the
+   50 MB. The report says `design system in the run: <name> (r <first 8 of the revision>) at
+   /workspace/design/`; a fetch that fails, a run without an envelope or a folder the budget cannot take
+   leaves it out with a `design system not in the run:` line, and the run goes ahead. A working file
+   under `/drafts/design/` is not sent. Typst adds every `.ttf` and `.otf` under
+   `/workspace/design/fonts/` beside its bundled faces.
 4. The runner gives the run a free slot, a fresh Durable Object and a fresh isolate, runs the module
    with a 60 s limit (180 s maximum), and returns the module's value, stdout, stderr and only the files
    it created or changed under `/workspace/`.
@@ -71,12 +82,13 @@ Start here; each row names the code and the page that owns its detail.
    A file written under the file name of a document the run read records it, with the hash of the
    bytes it read (`derived_from`), so the card can offer it as that document's next Fassung. When the
    conversation was erased while the run ran, nothing is kept.
-6. The tool keeps those files in the working directory, except files under `/workspace/in/` or
-   `/workspace/skills/` and any
+6. The tool keeps those files in the working directory, except files under `/workspace/in/`,
+   `/workspace/skills/` or `/workspace/design/` and any
    that would take the conversation's files past 25 MB, and answers with the status, value, output and
    the files kept. An input the script changed, or a file it wrote under `/workspace/in/`, is dropped,
    and the report says so on a `not kept:` line. Whatever the run wrote, changed or deleted under
-   `/workspace/skills/` is dropped too, never a draft and never removed, with one `not kept:` line. The agent may fix and run again, at most three times
+   `/workspace/skills/` or `/workspace/design/` is dropped too, never a draft and never removed, with
+   one `not kept:` line for each folder. The agent may fix and run again, at most three times
    per file.
 
 **What a document read leaves behind.** A named document is located through
@@ -351,6 +363,10 @@ from its card („Ins Projekt ablegen“), choosing folder and name; that path g
 marking ([Filing, in the chat](agent-made-files-ux.md#what-this-change-ships)).
 
 ## The office skills
+
+Proposed to be replaced: [file-design-system.md](file-design-system.md) moves the look out of
+`house-style` into a design system mounted into every run (ADR-0219). Until its slice 3 lands, this
+section is what runs.
 
 The office skills are `always` platform skills, folders in the database (ADR-0206), seeded by
 `apps/workspace/migrations/0278_seed_platform_skills.sql` and edited in Platform → Skills:

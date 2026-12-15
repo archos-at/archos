@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import logging
 from dataclasses import dataclass
@@ -22,12 +24,22 @@ REQUEST_TIMEOUT_SECONDS = 30
 
 ERROR_PREFIX = "Error: "
 
+CALL_OPERATION = "call-operation"
+
+
+@dataclass(frozen=True)
+class Attached:
+    mime_type: str
+    data: bytes
+
 
 @dataclass(frozen=True)
 class ToolResult:
     text: str
     structured: dict[str, Any] | None = None
     is_error: bool = False
+    problem: dict[str, Any] | None = None
+    attached: tuple[Attached, ...] = ()
 
 
 class WorkspaceError(bff_http.BffError):
@@ -77,6 +89,29 @@ def _is_error(message: dict[str, Any]) -> bool:
     return isinstance(result, dict) and bool(result.get("isError"))
 
 
+def _problem(message: dict[str, Any]) -> dict[str, Any] | None:
+    result = message.get("result")
+    structured = result.get("structuredContent") if isinstance(result, dict) else None
+    problem = structured.get("problem") if isinstance(structured, dict) else None
+    return problem if isinstance(problem, dict) else None
+
+
+def _attached(message: dict[str, Any]) -> tuple[Attached, ...]:
+    result = message.get("result")
+    found: list[Attached] = []
+    for item in (result.get("content") or []) if isinstance(result, dict) else []:
+        resource = item.get("resource") if isinstance(item, dict) and item.get("type") == "resource" else None
+        blob = resource.get("blob") if isinstance(resource, dict) else None
+        if not isinstance(blob, str):
+            continue
+        try:
+            data = base64.b64decode(blob, validate=True)
+        except binascii.Error, ValueError:
+            continue
+        found.append(Attached(str(resource.get("mimeType") or "application/octet-stream"), data))
+    return tuple(found)
+
+
 def _result_text(message: dict[str, Any]) -> str:
     error = message.get("error")
     if isinstance(error, dict):
@@ -112,7 +147,11 @@ def call_tool_result(
         )
         message = _jsonrpc_from(response.body.decode("utf-8"), response.content_type)
         return ToolResult(
-            text=_result_text(message), structured=_structured_content(message), is_error=_is_error(message)
+            text=_result_text(message),
+            structured=_structured_content(message),
+            is_error=_is_error(message),
+            problem=_problem(message),
+            attached=_attached(message),
         )
     except bff_http.BffNotConfiguredError as exc:
         raise WorkspaceError(str(exc)) from exc

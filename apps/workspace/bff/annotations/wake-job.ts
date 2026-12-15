@@ -74,7 +74,6 @@ export function wakeMessage(input: {
     text: input.text,
     author_name: input.authorName,
     ...documentFocus(doc),
-    focus_shelf: doc.scope === 'office_shelf' ? 'office_shelf' : 'project',
     focus_region: { page: mark.page, points: outlineOf(mark), annotation_id: mark.id },
     reply_in_thread: true,
     trigger: { kind: payload.trigger, event_id: payload.eventId, annotation_id: payload.annotationId },

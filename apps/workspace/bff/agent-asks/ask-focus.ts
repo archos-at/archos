@@ -63,14 +63,10 @@ export function requireFocusFits(document: FocusedDocument, thread: FocusThread)
   if (reason) throw new ConflictError(reason, { reason: 'agent-ask-focus-elsewhere' })
 }
 
-const shelfOf = (scope: FocusedDocument['scope']): FocusFields['focus_shelf'] =>
-  scope === 'office_shelf' || scope === 'session' || scope === 'project' ? scope : null
-
 export function focusFields(document: FocusedDocument, focus: AskFocus): FocusFields {
   const region = focus.region
   return {
     ...documentFocus(document),
-    focus_shelf: shelfOf(document.scope),
     ...(region ? { focus_region: { page: region.page, points: region.points, annotation_id: null } } : {}),
   }
 }

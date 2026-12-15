@@ -387,10 +387,11 @@ const describeFinding = (f) => {
 
 const measureRenderedNestings = ({ unevenSides }) => {
   const px = (v) => parseFloat(v) || 0
+  const radiusScale = px(getComputedStyle(document.documentElement).getPropertyValue('--ds-radius-scale')) || 1
   const uniformRadius = (el) => {
     const cs = getComputedStyle(el)
     const radii = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(px)
-    return radii.every((v) => v === radii[0]) && radii[0] < 999 ? radii[0] : 0
+    return radii.every((v) => v === radii[0]) && radii[0] < 999 ? Math.round((radii[0] / radiusScale) * 10) / 10 : 0
   }
   const label = (el) => `${el.tagName.toLowerCase()}${el.dataset.slot ? `[${el.dataset.slot}]` : ''}`
   const out = new Set()

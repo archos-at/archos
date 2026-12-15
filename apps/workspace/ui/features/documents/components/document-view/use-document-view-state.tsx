@@ -226,24 +226,22 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   useBroughtAnswerMark(review, plan.bring, file.id)
   const router = useRouter()
   const mayChat = lifecyclePermissions ? lifecyclePermissions.includes('project:chat') : true
-  const canAsk = reviewEnabled && !isImage && !isHeld && mayChat && (chatHosted || Boolean(projectId))
   const askShelf = projectId ? null : outsideProjectShelfOf(scope)
-  const canAskDocument = !isHeld && mayChat && (Boolean(projectId) || askShelf !== null)
+  const filed = Boolean(projectId) || askShelf !== null
+  const canAsk = reviewEnabled && mayChat && (chatHosted || filed)
+  const canAskDocument = !isHeld && mayChat && filed
   const askRefusal = canAsk && !review.revisions.isCurrent ? t('preview.drawingTools.askOnlyCurrent') : null
   const shownVersion = review.revisions.shown?.versionId ?? null
   const askAbout = useCallback(
     (region: FramedRegion | null) => {
       const drawn = region ? { region, drawnOn: shownVersion } : null
       if (drawn) dropAskedArea()
-      if (chatHosted) {
+      if (!chatHosted && askShelf) askAboutFile({ projectId: null, shelf: askShelf, file, navigate: (href) => router.push(href) })
+      if (chatHosted || askShelf) {
         if (drawn) holdAskFrame(file.id, drawn)
         return
       }
-      if (!projectId) {
-        if (askShelf && !drawn) askAboutFile({ projectId: null, shelf: askShelf, file, navigate: (href) => router.push(href) })
-        return
-      }
-      void askInDocumentConversation({ projectId, file, scope, frame: drawn, navigate: (href) => router.push(href) }).then(
+      void askInDocumentConversation({ projectId: projectId ?? null, file, scope, frame: drawn, navigate: (href) => router.push(href) }).then(
         (outcome) => {
           if (outcome === 'refused') toast.error(t('preview.view.askRefused'))
           else if (outcome === 'failed') toast.error(t('preview.view.askFailed'))
@@ -553,7 +551,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     isFailed,
     isHeld,
     isHtmlView,
-    isImage,
     isLoading,
     isModel,
     isOfficeRendition,

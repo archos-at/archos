@@ -320,8 +320,8 @@ describe('listing the rooms of a drawing', () => {
 })
 
 describe('reading the rooms of a page', () => {
-  it('refuses a document that is no PDF drawing', async () => {
-    vi.mocked(getAccessibleDocument).mockResolvedValue(doc({ filename: 'Foto.jpg' }))
+  it('refuses a document the tape does not read', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue(doc({ filename: 'Lageplan.dxf' }))
     await expect(readRooms(session(), DOC_ID, { page: 1 })).rejects.toBeInstanceOf(UnprocessableError)
   })
 

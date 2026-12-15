@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
@@ -38,6 +39,7 @@ FIGURE_WEIGHT = 8
 BYTES_FILES = 2
 READ_TIMEOUT_S = 90
 MAX_RENDERED_PDF_BYTES = 40 * 1024 * 1024
+SHEET_SUFFIXES = (".pdf", ".png", ".jpg", ".jpeg", ".webp")
 
 _SheetKey = tuple[str, str, int]
 _SHEETS: OrderedDict[_SheetKey, Sheet] = OrderedDict()
@@ -79,10 +81,10 @@ async def load_sheet(document: str, page: int) -> LoadedSheet | str:
 async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | str:
     if not resolved.collection:
         return f"'{resolved.file_name}' is a base-corpus document, not a drawing of this project."
-    if not resolved.file_name.lower().endswith(".pdf"):
+    if not resolved.file_name.lower().endswith(SHEET_SUFFIXES):
         return (
-            f"'{resolved.file_name}' is no PDF. {TOOL} reads the pages of a PDF drawing; for a DXF use dxf_measure, "
-            "for an IFC model ifc_measure, for an image look."
+            f"'{resolved.file_name}' is no PDF or picture. {TOOL} reads the pages of a PDF drawing and a picture as "
+            "one page; for a DXF use dxf_measure, for an IFC model ifc_measure."
         )
     licence = await licence_of(resolved)
     if licence is not None and licence.licensed:
@@ -232,9 +234,25 @@ def _locate(
 
 def _read(located: StoredFile) -> bytes:
     try:
-        return read_stored_file(located, MAX_PDF_BYTES)
+        return as_page(read_stored_file(located, MAX_PDF_BYTES))
     except StoredFileUnavailable as exc:
         raise SheetUnavailableError(_REASONS[exc.reason]) from exc
+
+
+def as_page(data: bytes) -> bytes:
+    if b"%PDF" in data[:1024]:
+        return data
+    from PIL import Image
+    from PIL import ImageOps
+
+    try:
+        with Image.open(io.BytesIO(data)) as opened:
+            upright = ImageOps.exif_transpose(opened).convert("RGB")
+    except (OSError, ValueError) as exc:
+        raise SheetUnavailableError("The stored file is neither a PDF nor a picture.") from exc
+    page = io.BytesIO()
+    upright.save(page, format="PDF", resolution=72.0)
+    return page.getvalue()
 
 
 def clear_cache() -> None:

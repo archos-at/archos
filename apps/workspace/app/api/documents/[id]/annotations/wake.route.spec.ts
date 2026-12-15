@@ -306,6 +306,12 @@ describe('a reply that wakes the agent', () => {
     await expect(listAnnotations(DOC_ID, run)).resolves.toMatchObject({ pilotiWakes: false })
   })
 
+  it('offers a wake on Meine Ablage as on a project, since the thread of a file there reads it', async () => {
+    const wakes = (listed: object) => Object.entries(listed).flatMap(([key, on]) => (key.endsWith('Wakes') ? [on] : []))
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, scope: 'personal', projectId: null })
+    expect(wakes(await listAnnotations(DOC_ID, run))).toEqual([true])
+  })
+
   it('answers `suppressed` when a cap holds the wake, records it, and puts it in the audit trail', async () => {
     vi.mocked(countWakes).mockImplementation(async (_tx, query) => (query.annotationId ? 6 : 0))
 

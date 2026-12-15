@@ -1040,6 +1040,10 @@
     "de": "Ein Foto von der Baustelle, das in einem Projekt abgelegt ist, kann jetzt mit den offenen Markierungen des Projekts abgeglichen werden: {productName} zeigt an, welche Markierungen darauf zu sehen sind und ob sie behoben wirken, noch vorhanden sind oder überprüft werden sollten. Das Foto bleibt als Nachweis bei der Markierung, und eine scheinbar behobene Markierung wird mit einem Klick erledigt – niemals automatisch."
   },
   {
+    "en": "A photo or a picture (JPG, PNG, WebP) now offers what a PDF plan does: frame a place to ask {productName} about it, and measure once you set its scale at a length you know under „Maßstab prüfen“.",
+    "de": "Ein Foto oder Bild (JPG, PNG, WebP) bietet jetzt dieselben Möglichkeiten wie ein PDF-Plan: Markieren Sie einen Bereich, um {productName} dazu Fragen zu stellen, und messen Sie, sobald Sie unter „Maßstab prüfen“ den Maßstab anhand einer bekannten Länge festgelegt haben."
+  },
+  {
     "en": "A photo you upload into a project is now compared with its open marks by itself, with no button to press. The photo's side panel then says how many open marks it shows fixed and names them.",
     "de": "Ein Foto, das Sie in ein Projekt hochladen, wird jetzt automatisch mit den offenen Markierungen abgeglichen – ohne dass Sie eine Schaltfläche betätigen müssen. Im Seitenpanel des Fotos sehen Sie anschließend, wie viele offene Markierungen darauf als behoben erkannt werden und welche."
   },
@@ -1970,6 +1974,10 @@
   {
     "en": "An archived document no longer turns up as a source in answers, whoever wrote it. The file and its versions stay where they were; archiving is not deleting.",
     "de": "Ein archiviertes Dokument taucht nicht mehr als Quelle in Antworten auf, gleich wer es verfasst hat. Die Datei und ihre Fassungen bleiben erhalten; Archivieren ist kein Löschen."
+  },
+  {
+    "en": "An assistant connected to ARCHOS, such as Claude, can now read the look the office's files take: its colours, type sizes, page margins and fonts, and the ready-made Word, Excel and PowerPoint styles. A report it makes outside ARCHOS then reads like one the office made inside it.",
+    "de": "Ein mit ARCHOS verbundener Assistent wie Claude kann jetzt das Erscheinungsbild der Bürodokumente erfassen: Farben, Schriftgrößen, Seitenränder und Schriftarten sowie die vorbereiteten Word-, Excel- und PowerPoint-Formatvorlagen. Ein Bericht, den er außerhalb von ARCHOS erstellt, sieht dadurch so aus wie ein Bericht, den das Büro in ARCHOS erstellt."
   },
   {
     "en": "An assistant connected to your workspace can now measure on a PDF drawing as you do in the review view: a distance, an area, a room or every room of a page, or how often a symbol recurs, and keep the rooms it found on the sheet. It is offered where your office measures drawings.",
@@ -3652,6 +3660,10 @@
     "de": "Bilder in PDFs werden jetzt so gründlich gelesen wie ganze Zeichnungsseiten, sodass jede eingebettete gescannte Zeichnung für sich erfasst wird, mit ihrem eigenen Maßstab."
   },
   {
+    "en": "In Chrome and Edge, buttons, cards, dialogs and chat messages now have softer corners that curve gradually into the edge, at the same size as before. Safari and Firefox keep the round corners.",
+    "de": "In Chrome und Edge haben Buttons, Karten, Dialoge und Chatnachrichten jetzt weichere Ecken, die sanft in den Rand übergehen – bei gleicher Größe wie bisher. Safari und Firefox behalten die runden Ecken."
+  },
+  {
     "en": "In Dateien on a phone you can select several files and move them in one step, and moving a file opens a searchable list of folders.",
     "de": "In Dateien können Sie auf dem Smartphone mehrere Dateien auswählen und in einem Schritt verschieben; beim Verschieben einer Datei öffnet sich eine durchsuchbare Ordnerliste."
   },
@@ -4170,6 +4182,10 @@
   {
     "en": "Older and unpublished versions of a file now count towards the storage your office uses. They were kept but not counted, so the storage figure was lower than what was really in use.",
     "de": "Ältere und nicht veröffentlichte Fassungen einer Datei zählen jetzt zum Speicher Ihres Büros. Sie wurden bisher aufbewahrt, aber nicht mitgezählt, sodass die angezeigte Speichermenge kleiner war als das, was tatsächlich belegt war."
+  },
+  {
+    "en": "On Meine Ablage you can set Anmerkungen, measure, frame a place to ask, and ask {productName} in an Anmerkung, as in a project.",
+    "de": "In Meine Ablage können Sie wie in einem Projekt Anmerkungen hinzufügen, messen, einen Bereich für eine Frage markieren und {productName} in einer Anmerkung fragen."
   },
   {
     "en": "On Profil and Organisation the way back says „Zurück zum Chat“, since it now leads to the chat you last worked in rather than to the projects.",
@@ -7584,6 +7600,10 @@
     "de": "Wenn Sie in einem Chat nach oben scrollen, wird zwischen der Schaltfläche zum Springen zur neuesten Nachricht und dem Eingabefeld kein Gesprächsausschnitt mehr angezeigt."
   },
   {
+    "en": "When you scroll up in a chat, the button that jumps to the latest message now floats over the conversation, without the dark bar behind it that cut the answer off.",
+    "de": "Wenn Sie in einem Chat nach oben scrollen, schwebt die Schaltfläche zum Sprung zur neuesten Nachricht jetzt über der Unterhaltung – ohne die dunkle Leiste dahinter, die die Antwort abgeschnitten hat."
+  },
+  {
     "en": "When you send a new question while Piloti is still answering the previous one, the earlier answer is now stopped completely before the new one starts, so the two can no longer mix in one conversation. In the rare case that the earlier answer does not stop within a few seconds, Piloti says it is still finishing and asks you to send the question again.",
     "de": "Wenn Sie eine neue Frage senden, während Piloti noch die vorherige beantwortet, wird die frühere Antwort vollständig beendet, bevor die neue beginnt. So können sich die beiden nicht mehr in einer Unterhaltung vermischen. Falls die frühere Antwort ausnahmsweise nicht innerhalb weniger Sekunden stoppt, teilt Piloti Ihnen mit, dass sie noch abgeschlossen wird, und bittet Sie, die Frage erneut zu senden."
   },
@@ -7838,6 +7858,10 @@
   {
     "en": "Without a known site, a question about a limit or a distance is answered with a question for the site, and no longer with a figure from a guideline.",
     "de": "Ist der Standort nicht bekannt, beantwortet ARCHOS eine Frage nach einem Grenzwert oder einer Entfernung mit der Frage nach dem Standort und nennt keine Zahl aus einer Richtlinie mehr."
+  },
+  {
+    "en": "Word documents, workbooks, slide decks and PDFs the agent makes now share one look, set in General Sans with the same colours, type sizes and page margins. A report and the slides that go with it read as the work of one office, and captions and chart colours are always dark enough to read.",
+    "de": "Word-Dokumente, Arbeitsmappen, Präsentationen und PDFs, die der Agent erstellt, haben jetzt ein einheitliches Erscheinungsbild: General Sans sowie dieselben Farben, Schriftgrößen und Seitenränder. Ein Bericht und die dazugehörigen Folien wirken wie aus demselben Büro, und Beschriftungen und Diagrammfarben sind immer dunkel genug, um gut lesbar zu sein."
   },
   {
     "en": "Word, Excel and PowerPoint files now open in the document viewer as a PDF preview, and a reference to one opens that preview instead of only offering a download. Download still gives you the original file, unchanged.",

@@ -91,7 +91,7 @@ UI_INPUTS = (
     "tests/fixtures/**",
 )
 
-_SOURCE_DIRS = ("app", "bff", "ui", "i18n", "shared", "types", "utils")
+_SOURCE_DIRS = ("app", "bff", "ui", "i18n", "shared", "types", "utils", "config")
 _SPEC_INCLUDE = (
     *(f"{root}/**/*.{kind}.{ext}" for root in _SOURCE_DIRS for kind in ("spec", "test") for ext in ("ts", "tsx")),
     "*.spec.ts",
@@ -106,6 +106,7 @@ _SPEC_INCLUDE = (
     "observability/**/*.spec.mjs",
     "workers/**/*.spec.mjs",
     "scripts/**/*.spec.mjs",
+    "config/**/*.spec.mjs",
     "eslint-rules/**/*.spec.mjs",
 )
 UI_SPECS = _SPEC_INCLUDE + tuple(glob.replace("/**/", "/") for glob in _SPEC_INCLUDE)

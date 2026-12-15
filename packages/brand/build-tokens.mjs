@@ -60,8 +60,18 @@ function themeBlocks(themed) {
 
 const SCALAR_GROUPS = ['spacing', 'radius', 'stroke', 'effect', 'layout', 'motion']
 
+function scalarPairs(tokens, { app }) {
+  const scalars = SCALAR_GROUPS.flatMap((group) => tokensOf(tokens, group, { app }))
+  const base = scalars.map((t) => [t.name, String(t.supports === undefined ? t.value : t.fallback)])
+  const conditional = Map.groupBy(scalars.filter((t) => t.supports !== undefined), (t) => t.supports)
+  return { base, conditional: [...conditional].map(([condition, list]) => [condition, list.map((t) => [t.name, String(t.value)])]) }
+}
+
+const supportsBlocks = (conditional, named = (pairs) => pairs) =>
+  conditional.map(([condition, pairs]) => `@supports (${condition}) {\n  :root {\n${declarations(named(pairs)).replace(/^/gm, '  ')}\n  }\n}`)
+
 function rootBlock(tokens) {
-  const scalars = SCALAR_GROUPS.flatMap((group) => tokensOf(tokens, group, { app: false }).map((t) => [t.name, t.value]))
+  const scalars = scalarPairs(tokens, { app: false }).base
   const families = Object.entries(tokens.type.families).map(([key, value]) => [`font-${key}`, value])
   const texts = tokens.type.groups.flatMap((group) =>
     group.styles.map((s) => [
@@ -125,20 +135,20 @@ export function renderVarsCss(tokens, prefix = 'ds') {
   const named = (pairs) => pairs.map(([name, value]) => [`${prefix}-${name}`, value.replace(/var\(--/g, `var(--${prefix}-`)])
   const themed = [...tokensOf(tokens, 'color', { app: true }), ...tokensOf(tokens, 'shadow', { app: true })].filter((t) => isThemed(t.value))
   const { light, dark } = themePairs(themed)
-  const scalars = SCALAR_GROUPS.flatMap((group) => tokensOf(tokens, group, { app: true }).map((t) => [t.name, String(t.value)]))
+  const { base, conditional } = scalarPairs(tokens, { app: true })
   return `${HEADER}
 :root {
-${declarations(named([...light, ...scalars]))}
+${declarations(named([...light, ...base]))}
 }
 .dark, [data-theme="dark"] {
 ${declarations(named(dark))}
 }
-`
+${supportsBlocks(conditional, named).map((block) => `${block}\n`).join('')}`
 }
 
 export function renderTokensCss(tokens) {
   const themed = [...tokensOf(tokens, 'color', { app: false }), ...tokensOf(tokens, 'shadow', { app: false })].filter((t) => isThemed(t.value))
-  const blocks = [...themeBlocks(themed), rootBlock(tokens), ...textClasses(tokens), ...fontFaces(tokens)]
+  const blocks = [...themeBlocks(themed), rootBlock(tokens), ...supportsBlocks(scalarPairs(tokens, { app: false }).conditional), ...textClasses(tokens), ...fontFaces(tokens)]
   return `${HEADER}\n${blocks.join('\n')}\n`
 }
 
@@ -148,16 +158,45 @@ export function renderTokensCss(tokens) {
  */
 const DOCUMENT_COLORS = ['surface', 'surface-sunken', 'line', 'line-strong', 'ink', 'ink-hover', 'ink-muted', 'ink-faint', 'markup', 'markup-soft']
 
-export function renderDocumentColors(tokens) {
+function lightColor(tokens, purpose) {
   const byName = new Map(tokens.color.tokens.map((t) => [t.name, t]))
   const light = (name) => {
     const token = byName.get(name)
-    if (!token) throw new Error(`tokens.json has no colour "${name}" (document-colors.json)`)
+    if (!token) throw new Error(`tokens.json has no colour "${name}" (${purpose})`)
     const value = isThemed(token.value) ? token.value.light : token.value
     return isAlias(value) ? light(value.slice(1, -1)) : value
   }
+  return light
+}
+
+export function renderDocumentColors(tokens) {
+  const light = lightColor(tokens, 'document-colors.json')
   const colors = Object.fromEntries(DOCUMENT_COLORS.map((name) => [name, light(name)]))
   return `${JSON.stringify(colors, null, 2)}\n`
+}
+
+export const DOCUMENT_DESIGN = resolve(BRAND, '../document-design/default')
+
+export function renderDocumentDesign(tokens, identity) {
+  const light = lightColor(tokens, 'design.json')
+  const slot = ({ value, usage }) => ({ value: isAlias(value) ? light(value.slice(1, -1)) : value, usage })
+  const { color, type, page } = tokens.document
+  const colors = Object.fromEntries(Object.entries(color).map(([name, value]) => [name, Array.isArray(value) ? value.map(slot) : slot(value)]))
+  const design = {
+    schema: 1,
+    name: `${identity.name} Design`,
+    color: colors,
+    type,
+    page,
+    assets: { logo: null, letterhead: null },
+    templates: { docx: null, pptx: null, xlsx: null },
+  }
+  return `${JSON.stringify(design, null, 2)}\n`
+}
+
+export function renderDocumentDesignFromSources() {
+  const read = (name) => JSON.parse(readFileSync(join(BRAND, name), 'utf8'))
+  return renderDocumentDesign(read('tokens.json'), read('identity.json'))
 }
 
 export function renderDist() {
@@ -165,6 +204,7 @@ export function renderDist() {
   for (const group of [...SCALAR_GROUPS, 'color', 'shadow']) {
     for (const t of tokens[group].tokens) {
       if (t.scope !== undefined && t.scope !== 'app') throw new Error(`tokens.json ${t.name}: unknown scope "${t.scope}" (only "app" exists)`)
+      if ((t.supports === undefined) !== (t.fallback === undefined)) throw new Error(`tokens.json ${t.name}: "supports" and "fallback" come together`)
     }
   }
   const out = new Map()
@@ -193,5 +233,6 @@ export function writeDist(outputs) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   writeDist(renderDist())
-  console.log(`built ${resolve(BRAND, 'dist')}`)
+  writeFileSync(join(DOCUMENT_DESIGN, 'design.json'), renderDocumentDesignFromSources())
+  console.log(`built ${resolve(BRAND, 'dist')} and ${join(DOCUMENT_DESIGN, 'design.json')}`)
 }
