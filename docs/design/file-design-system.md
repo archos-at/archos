@@ -280,7 +280,10 @@ The only new things are storage, an editor and an import.
   `secure_table`. The shape is that of `platform_skill_files`, but the limits are
   the runner's, not a skill's: a skill file is at most 256 KiB, and an office's .potx
   is often bigger. One file may be up to 16 MiB and one system up to 24 MiB; a run
-  takes 50 MB of input, one file at most 32 MiB.
+  takes 50 MB of input, one file at most 32 MiB. As built (migration 0327): an
+  office holds at most one system of its own and a project at most one; the files
+  table also keeps what the compiler made (`manifest.json`, `build/`), replaced on
+  every save, so a run never compiles. The limits count the office's own files.
 - **Editor.** In the office's settings („Erscheinungsbild“): the slots with colour
   and font pickers, the rules, the assets and the templates. A preview shows one
   sample per format, made the way the agent makes files. Saving compiles and
@@ -289,8 +292,9 @@ The only new things are storage, an editor and an import.
 - **Import.** From a letterhead .docx, a .dotx or .potx, past PDFs or the office's
   website. The agent reads the theme parts and the fonts and colours the PDFs use,
   proposes `design.json` and the README, and the person accepts them in the editor.
-- **Who may change it** is a permission of its own, checked through
-  `bff/authz/decide.ts`.
+- **Who may change it** is a permission of its own, `org:design-systems:manage`,
+  checked through `bff/authz/decide.ts`; a project's own system takes
+  `project:manage` on that project (decided, see [Open decisions](#open-decisions)).
 - **The door.** Storage, editor and import are each a route and an operation first;
   the next section lists them.
 
@@ -307,15 +311,15 @@ every write there does.
 |---|---|---|---|
 | `design-system-resolve` | `GET /api/design-systems/resolved?projectId=` | Which system a project's files get and from which scope, with its id and revision | 2 |
 | `design-system-get` | `GET /api/design-systems/{id}` | The slots with their usage lines, the README, the manifest (fonts, `lifted`) and the compiled files, so an outside agent can set its own files in the office's look; small `build/` files inline, any other file's bytes by `?path=` | 2 |
-| `design-system-list` | `GET /api/design-systems` | The office's systems and the brand default, each with the projects that use it | 6 |
-| `design-system-check` | `POST /api/design-systems/check` | Compiles a proposed `design.json` without saving and answers what the compiler refuses or lifts | 6 |
-| `design-system-create` | `POST /api/design-systems` | Saves a new system for the office or a project; refused with the check's reasons | 6 |
+| `design-system-list` | `GET /api/design-systems` | The office's system, each project's own (with its `projectId`, only for a project the person may view) and the brand default; the office's serves every project without its own | 6 |
+| `design-system-check` | `POST /api/design-systems/check` | Compiles a proposed `design.json` against the files of `from` without saving and answers what the compiler refuses or lifts | 6 |
+| `design-system-create` | `POST /api/design-systems` | Saves the office's system, or a project's own with `projectId`, starting from the files of `from` (the brand default unless named); refused with the check's reasons | 6 |
 | `design-system-update` | `PATCH /api/design-systems/{id}` | Changes slots, the README or a face's licence confirmation; compiles and checks again | 6 |
-| `design-system-file-put` | `PUT /api/design-systems/{id}/files/{path}` | Adds or replaces a logo, letterhead, font or template | 6 |
+| `design-system-file-put` | `PUT /api/design-systems/{id}/files/{path}` | Adds or replaces a logo, letterhead, font or template under `fonts/`, `assets/` or `templates/`; a face no slot names is kept but not used until `design-system-update` names it | 6 |
 | `design-system-file-delete` | `DELETE /api/design-systems/{id}/files/{path}` | Removes one of them | 6 |
 | `design-system-preview` | `POST /api/design-systems/{id}/preview` | Makes one sample per format the way the agent makes files and answers them as drafts to look at | 6 |
-| `project-design-system-set` | `PUT /api/projects/{id}/design-system` | Gives a project a system of its own, the anonymous one or none (the office's) | 6 |
-| `design-system-delete` | `DELETE /api/design-systems/{id}` | Deletes an office's system; its projects fall back to the office's | 6 |
+| `project-design-system-set` | `PUT /api/projects/{id}/design-system` | Gives a project a copy of a system as its own, or none (the office's); the anonymous one waits for open decision 2 | 6 |
+| `design-system-delete` | `DELETE /api/design-systems/{id}` | Deletes a stored system; a project's own falls back to the office's, the office's to the brand default | 6 |
 | `design-system-import` | `POST /api/design-systems/import` | Reads a letterhead, template, past PDFs or the website and answers a proposed `design.json` and README, which `design-system-create` saves | 7 |
 
 The brand default's id is `platform-default`; a stored system's id is a UUID, so the two
@@ -428,7 +432,9 @@ The brand default's `design.json` is written from the `document` group of
 
 The compiler writes it without `locale`. The BFF adds the office's locale when it
 serves the folder, and answers a `revision` that hashes the compiled revision with the
-locale, so two offices on one system with different locales never share a cache entry.
+scope and the locale, so two offices on one system with different locales never share a
+cache entry, and a project's copy of the office's system is never served from the
+office's.
 `office` is the face's family name in Office, which names a static
 weight („General Sans Semibold“). Typst and Word load every font marked `embed`; the
 Word `fonts` option takes one entry per `office` name. The revision is the sha256 over
@@ -475,7 +481,7 @@ under the folder, `build/` and `manifest.json` included. The agent caches it by 
 | 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; Word embeds the face; the `office-*` skills retired; `house-style` deleted; golden files before and after. Lands after slice 4: the brief's completion criterion looks at a draft | a migration, `apps/code-runner` | 4 days | built: migration 0326; golden files before and after attached to the pull request; Hanken Grotesk and Source Sans 3 stay in the Typst bundle until every run is sure to get the mount |
 | 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | built: PDF, Word, Excel, PowerPoint, PNG and JPEG drafts; HTML and SVG refused with the screenshot route |
 | 5 | Folded into slices 1 and 3: the font files land with the compiler that needs them, Word embedding with the `docx` skill | | | folded |
-| 6 | Office design systems: tables, resolution, permission, and their operations before the editor, which is wired to them | `apps/workspace` | 6 days | not started |
+| 6 | Office design systems: tables, resolution, permission, and their operations before the editor, which is wired to them | `apps/workspace` | 6 days | 6a built: `design_systems` and `design_system_files` (migration 0327), resolution project, office, brand default, `org:design-systems:manage`, and every operation of the table above but `design-system-preview`; 6b, the editor and `design-system-preview`, not started |
 | 7 | Import from the office's own files, as `design-system-import` | `apps/workspace`, platform skill | 4 days | not started |
 | 8 | Embedding the face in PowerPoint | `pptx` skill | open | not started |
 
@@ -484,7 +490,12 @@ office has a design system.
 
 ## Open decisions
 
-1. Which permission guards an office's design system: a new one, or the one that
-   guards the office's skills.
+1. Decided (slice 6a): a new permission, `org:design-systems:manage`, held by the
+   roles that hold `org:skills:manage` (the Admin), and every member reads. Who
+   owns the office's look is often not who writes its skills: an office hands its
+   corporate design to one person or an outside designer, and a custom role can
+   now give them that without its skills. A project's own system takes
+   `project:manage` on the project, the permission that guards the project's
+   settings, so a project admin gives a client's design to their project.
 2. Whether a project's anonymous design for competitions comes with office design
    systems or earlier.

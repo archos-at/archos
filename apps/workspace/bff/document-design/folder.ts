@@ -23,10 +23,12 @@ export interface DesignFolder {
   readonly id: string
   readonly manifest: DesignManifest
   readonly files: ReadonlyMap<string, Uint8Array>
+  readonly projectId?: string | null
 }
 
 export interface LocalisedDesignSystem {
   readonly id: string
+  readonly projectId: string | null
   readonly name: string
   readonly scope: string
   readonly revision: string
@@ -49,13 +51,22 @@ export async function readDesignFolder(dir: string, id: string): Promise<DesignF
     const absolute = join(entry.parentPath, entry.name)
     files.set(relative(dir, absolute).split(sep).join('/'), await readFile(absolute))
   }
+  return designFolder(id, files, null)
+}
+
+export function designFolder(id: string, files: ReadonlyMap<string, Uint8Array>, projectId: string | null): DesignFolder {
   const manifest = files.get(MANIFEST_FILE)
-  if (!manifest) throw new Error(`The design system at ${dir} has no ${MANIFEST_FILE}.`)
-  return { id, manifest: manifestSchema.parse(JSON.parse(Buffer.from(manifest).toString('utf8'))), files }
+  if (!manifest) throw new Error(`The design system ${id} has no ${MANIFEST_FILE}.`)
+  return { id, manifest: manifestSchema.parse(JSON.parse(Buffer.from(manifest).toString('utf8'))), files, projectId }
+}
+
+export function localRevision(revision: string, scope: string, locale: string): string {
+  return createHash('sha256').update(`${revision}\n${scope}\n${locale}`).digest('hex')
 }
 
 export function localised(folder: DesignFolder, locale: string): LocalisedDesignSystem {
-  const revision = createHash('sha256').update(`${folder.manifest.revision}\n${locale}`).digest('hex')
+  const { name, scope } = folder.manifest
+  const revision = localRevision(folder.manifest.revision, scope, locale)
   const manifest = { ...folder.manifest, locale }
   const embedded = new Set(folder.manifest.fonts.filter((font) => font.embed === true).map((font) => font.file))
   const files = new Map(
@@ -67,8 +78,7 @@ export function localised(folder: DesignFolder, locale: string): LocalisedDesign
       ])
       .sort(([a], [b]) => (a < b ? -1 : 1)),
   )
-  const { name, scope } = folder.manifest
-  return { id: folder.id, name, scope, revision, locale, manifest, files }
+  return { id: folder.id, projectId: folder.projectId ?? null, name, scope, revision, locale, manifest, files }
 }
 
 export function served(system: LocalisedDesignSystem): ServedDesignSystem {

@@ -4,6 +4,7 @@ import { HOME_COUNTRY_LOCALES, homeCountrySchema } from '@/lib/organizations/hom
 import { localised, readDesignFolder, served, type DesignFolder, type LocalisedDesignSystem, type ServedDesignSystem } from './folder'
 import { PLATFORM_DEFAULT_DIR } from './platform-default'
 import { PLATFORM_DEFAULT_ID } from './design-system-wire'
+import { officeDesignSystem, projectDesignSystem, storedDesignSystemById } from './stored'
 
 export interface DesignSystemScope {
   readonly organizationId: string
@@ -14,15 +15,15 @@ export type DesignSystemLookup = (scope: DesignSystemScope) => Promise<DesignFol
 
 export type DesignSystemById = (organizationId: string, id: string) => Promise<DesignFolder | null>
 
-export const PROJECT_THEN_ORGANIZATION: readonly DesignSystemLookup[] = []
+export const PROJECT_THEN_ORGANIZATION: readonly DesignSystemLookup[] = [projectDesignSystem, officeDesignSystem]
 
-export const OFFICE_SYSTEMS_BY_ID: readonly DesignSystemById[] = []
+export const OFFICE_SYSTEMS_BY_ID: readonly DesignSystemById[] = [storedDesignSystemById]
 
 const UNPLACED_LOCALE = HOME_COUNTRY_LOCALES.AT
 
 let platformDefault: Promise<DesignFolder> | null = null
 
-function platformDesignSystem(): Promise<DesignFolder> {
+export function platformDesignSystem(): Promise<DesignFolder> {
   platformDefault ??= readDesignFolder(PLATFORM_DEFAULT_DIR, PLATFORM_DEFAULT_ID).catch((error: unknown) => {
     platformDefault = null
     throw error

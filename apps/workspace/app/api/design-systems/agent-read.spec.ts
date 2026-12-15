@@ -10,6 +10,11 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/document-design/repository', () => ({
+  findScopedDesignSystemRow: vi.fn(async () => null),
+  findDesignSystemRow: vi.fn(async () => null),
+  listDesignSystemFiles: vi.fn(async () => new Map()),
+}))
 vi.mock('@/lib/organizations/repository', () => ({ findOrganization: vi.fn() }))
 vi.mock('@/lib/authz/decide', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/decide')>()),
@@ -73,13 +78,13 @@ beforeEach(() => {
 })
 
 describe('an outside agent finds the office’s look on its own', () => {
-  it('ranks both operations for the words an agent uses, on both doors', () => {
+  it('finds both reads among the office’s design-system operations, and the read first for the words of a read, on both doors', () => {
     for (const principal of [outside, agent]) {
-      expect(found(principal, 'design system').slice(0, 3)).toEqual(
-        expect.arrayContaining(['design-system-resolve', 'design-system-get']),
-      )
+      expect(found(principal, 'design system')).toEqual(expect.arrayContaining(['design-system-resolve', 'design-system-get']))
+      expect(found(principal, 'read the design system')[0]).toBe('design-system-get')
     }
   })
+
 })
 
 describe('design-system-resolve', () => {

@@ -2188,6 +2188,27 @@ reading before a rollback — published standard rows become ordinary offers, wh
 means they run for nobody until each organization switches them on, and nothing
 records which rows were standard.
 
+## design_systems / design_system_files (migration 0327, ADR-0219)
+
+An office's own design system, for the whole office or for one project
+([file-design-system.md](../design/file-design-system.md)). The brand default is
+no row: it ships with the image as `platform-default`.
+
+- `design_systems`: `id`, `organization_id`, `scope` (`organization` with no
+  `project_id`, or `project` with one; CHECK), `project_id` (FK to
+  `(projects.id, organization_id)`, ON DELETE CASCADE), `name` (1 to 120
+  characters), `revision` (the compiled revision, 64 hex), `design` (the
+  `design.json` object), `readme`, `created_by`, `updated_by`, `created_at`,
+  `updated_at`. One office system per organization and one own system per
+  project (partial unique indexes). `secure_table`.
+- `design_system_files`: `(design_system_id, path)` primary key,
+  `organization_id`, `content` bytea, `size` (equal to the content's length, at
+  most 32 MiB), `sha256`. FK to `(design_systems.id, organization_id)`, ON
+  DELETE CASCADE. Holds the office's own files (fonts, logos, templates) and the
+  compiled `manifest.json` and `build/`, replaced on every save, so a run never
+  compiles. The BFF holds a file to 16 MiB and a system's own files to 24 MiB.
+  `secure_table`.
+
 ## skill_categories (migration 0089)
 
 The skill categories — one table for both curators. `organization_id`

@@ -9,6 +9,11 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/document-design/platform-default', () => ({
   PLATFORM_DEFAULT_DIR: join(process.cwd(), 'bff', 'document-design', '__fixtures__', 'default'),
 }))
+vi.mock('@/lib/document-design/repository', () => ({
+  findScopedDesignSystemRow: vi.fn(async () => null),
+  findDesignSystemRow: vi.fn(async () => null),
+  listDesignSystemFiles: vi.fn(async () => new Map()),
+}))
 vi.mock('@/lib/organizations/repository', () => ({ findOrganization: vi.fn(async () => null) }))
 
 import type { DesignFolder } from './folder'
