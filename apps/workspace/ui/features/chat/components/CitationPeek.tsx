@@ -357,9 +357,9 @@ export const CitationPeek: FC<CitationPeekProps> = ({
       {snippet && (
         <figure className="min-w-0">
           {citation.locus?.reading ? (
-            <SectionLabel as="figcaption" className="mb-1">
-              {t('sourcePreview.readPassage')}
-            </SectionLabel>
+            <figcaption className="mb-1">
+              <SectionLabel as="span">{t('sourcePreview.readPassage')}</SectionLabel>
+            </figcaption>
           ) : (
             <figcaption className="sr-only">{t('sourcePreview.citedPassage')}</figcaption>
           )}
