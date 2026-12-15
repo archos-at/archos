@@ -91,11 +91,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Start a new draft from the published version',
     description:
-      'Forks an editable draft from the published version and returns it with its `contentHash`, the published one’s, so the hash from your read stays valid; empty body. ' +
-      'Changes nothing current. To change a text document start here, not with document-revision-upload. ' +
-      'A 409 names the draft already open (`versionId`): write into that one instead of forking another. ' +
-      'Next: document-version-content-replace, then document-version-publish (file) or document-version-submit (review). ' +
-      'When the write fails or you give up, discard your fork (document-version-discard), or it holds the document’s one open draft.',
+      'Forks a draft of the published version with its `contentHash`, for text edits; empty body. A 409 names the open draft. ' +
+      'Next: document-version-content-replace; discard a fork you abandon.',
     method: 'POST',
     path: '/api/documents/[id]/versions',
     params: documentParams,
@@ -128,10 +125,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Replace the text of a draft version',
     description:
-      'Writes the whole body of a draft version; nothing becomes current. `ifMatch` is the `contentHash` last read (the read’s header, document-version-get or the fork); a mismatch is a 409. ' +
-      'Drafts only. The in-product agent writes directly only into a draft it made in this chat; into any other draft the write becomes a proposal the person decides. ' +
-      'Next: document-version-publish to file it, or document-version-submit for review; the person decides. ' +
-      'When a write into your own fork fails and you give up, discard the fork (document-version-discard).',
+      'Replaces a draft’s whole text over `ifMatch`, the `contentHash` last read (else 409). ' +
+      'A draft not yours from this chat: a proposal. Then the person files or submits it.',
     method: 'PUT',
     path: '/api/documents/[id]/versions/[versionId]/content',
     params: versionParams,

@@ -44,8 +44,7 @@ export const sheetRevisionOperations = [
     summary: 'Upload a file as the next revision of a sheet',
     description:
       'One file in `files[0]`, kept under the sheet’s name. A title block older than the current one answers 409 ' +
-      '`older_title_block` with both readings: ask the person, then send `olderRevision: accept`. ' +
-      'To change a text document, fork a draft (document-version-fork) and replace its text instead.',
+      '`older_title_block` with both readings: ask the person, then send `olderRevision: accept`.',
     method: 'POST',
     path: '/api/documents/[id]/revisions',
     params: documentParams,

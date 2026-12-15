@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCut, defaultCutForStorey, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, wheelZoomDelta, wheelZooms, type BimViewerCameraState } from './viewer-camera'
+import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCut, defaultCutForStorey, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, wheelZoomDelta, wheelZooms, continuesWheelGesture, WHEEL_GESTURE_GAP_MS, type BimViewerCameraState } from './viewer-camera'
 
 const roundTrip = (state: BimViewerCameraState): BimViewerCameraState => {
   const params = new URLSearchParams()
@@ -184,9 +184,9 @@ describe('wheelZoomDelta', () => {
     1 + Math.sign(delta) * Math.min(Math.abs(delta) * 0.001, 0.1)
 
   it('turns one wheel notch into a step a person can see', () => {
-    expect(wheelZoomDelta(100, 0, 800)).toBeCloseTo(50)
-    expect(cameraFactor(wheelZoomDelta(100, 0, 800))).toBeCloseTo(1.05)
-    expect(wheelZoomDelta(-100, 0, 800)).toBeCloseTo(-50)
+    expect(wheelZoomDelta(100, 0, 800)).toBeCloseTo(80)
+    expect(cameraFactor(wheelZoomDelta(100, 0, 800))).toBeCloseTo(1.08)
+    expect(wheelZoomDelta(-100, 0, 800)).toBeCloseTo(-80)
   })
 
   it('leaves headroom above one notch rather than saturating on every event', () => {
@@ -196,14 +196,14 @@ describe('wheelZoomDelta', () => {
   })
 
   it('scales line-mode deltas, which Firefox reports instead of pixels', () => {
-    expect(wheelZoomDelta(3, 1, 800)).toBeCloseTo(24)
-    expect(wheelZoomDelta(3, 0, 800)).toBeCloseTo(1.5)
+    expect(wheelZoomDelta(3, 1, 800)).toBeCloseTo(38.4)
+    expect(wheelZoomDelta(3, 0, 800)).toBeCloseTo(2.4)
     expect(wheelZoomDelta(3, 1, 800)).toBeGreaterThan(wheelZoomDelta(3, 0, 800))
   })
 
   it('treats page-mode as one viewport, and survives a zero-height canvas', () => {
-    expect(wheelZoomDelta(1, 2, 900)).toBeCloseTo(450)
-    expect(wheelZoomDelta(1, 2, 0)).toBeCloseTo(0.5)
+    expect(wheelZoomDelta(1, 2, 900)).toBeCloseTo(720)
+    expect(wheelZoomDelta(1, 2, 0)).toBeCloseTo(0.8)
   })
 
   it('keeps direction, because the sign is what zooms in rather than out', () => {
@@ -211,6 +211,29 @@ describe('wheelZoomDelta', () => {
       expect(Math.sign(wheelZoomDelta(-5, mode, 800))).toBe(-1)
       expect(Math.sign(wheelZoomDelta(5, mode, 800))).toBe(1)
     }
+  })
+})
+
+describe('a trackpad pinch', () => {
+  const cameraStep = (delta: number): number => Math.min(Math.abs(delta) * 0.001, 0.1)
+
+  it('zooms about as far as the fingers spread, not a tenth of it', () => {
+    expect(cameraStep(wheelZoomDelta(-3, 0, 800, true))).toBeCloseTo(0.03)
+    expect(Math.abs(wheelZoomDelta(-3, 0, 800, true))).toBeGreaterThan(10 * Math.abs(wheelZoomDelta(-3, 0, 800)))
+  })
+})
+
+describe('continuesWheelGesture', () => {
+  it('reuses the point under the cursor while the wheel keeps turning in place', () => {
+    const start = { at: 1000, x: 200, y: 150 }
+    expect(continuesWheelGesture(start, { at: 1050, x: 202, y: 149 })).toBe(true)
+  })
+
+  it('looks again after a pause, a moved cursor, or with nothing before', () => {
+    const start = { at: 1000, x: 200, y: 150 }
+    expect(continuesWheelGesture(start, { at: 1000 + WHEEL_GESTURE_GAP_MS, x: 200, y: 150 })).toBe(false)
+    expect(continuesWheelGesture(start, { at: 1050, x: 220, y: 150 })).toBe(false)
+    expect(continuesWheelGesture(null, start)).toBe(false)
   })
 })
 
