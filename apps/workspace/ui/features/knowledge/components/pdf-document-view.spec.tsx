@@ -235,6 +235,42 @@ describe('PdfDocumentView', () => {
     expect(screen.queryByTestId('passage-mark')).toBeNull()
   })
 
+  describe('reports where a cited passage landed, once (#1872)', () => {
+    const located = () => vi.mocked(capturePosthog).mock.calls.filter(([event]) => event === 'passage_located')
+
+    it('found a page past the cited one', async () => {
+      state.pages = [
+        { items: [run('Vorbemerkungen zum Verfahren', 740, 160)] },
+        { items: [run('Inhaltsverzeichnis', 740, 100)] },
+        { items: [run('Die Frist betraegt vier Wochen', 700, 180)] },
+      ]
+      render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" page={2} highlight="Die Frist betraegt vier Wochen" />)
+
+      await screen.findByTestId('passage-mark')
+      await waitFor(() => expect(located()).toEqual([['passage_located', { found: true, fuzzy: false, page_offset: 1 }]]))
+    })
+
+    it('not found on any page it looked at', async () => {
+      state.pages = [
+        { items: [run('Vorbemerkungen zum Verfahren', 740, 160)] },
+        { items: [run('Inhaltsverzeichnis', 740, 100)] },
+        { items: [run('Anhang', 740, 90)] },
+      ]
+      render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" page={2} highlight="Die Frist betraegt vier Wochen" />)
+
+      await screen.findByText('Passage not found in the document')
+      expect(located()).toEqual([['passage_located', { found: false, fuzzy: null, page_offset: null }]])
+    })
+
+    it('says nothing when no passage was asked for', async () => {
+      state.pages = [{ items: [run('Die Frist betraegt vier Wochen', 700, 180)] }]
+      render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" page={1} />)
+
+      await waitFor(() => expect(capturePosthog).toHaveBeenCalledWith('document_opened', expect.anything()))
+      expect(located()).toEqual([])
+    })
+  })
+
   it('stays quiet about a passage it has not finished looking for', async () => {
     restoreObservers.current()
     restoreObservers.current = installLayoutObservers({
