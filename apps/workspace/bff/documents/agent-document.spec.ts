@@ -164,6 +164,16 @@ describe('the stamp is idempotent: writing back the text that was read leaves ex
   })
 
   it.each([
+    ['a header line', `Erstellt mit ${' für x'.repeat(100_000)}`],
+    ['a footer brand line', `Text.\n\n---\n\n**${'x — '.repeat(100_000)}`],
+  ])('reads %s of half a megabyte at once', async (_case, body) => {
+    const branding = await resolved()
+    const started = performance.now()
+    expect(stamp(body, branding)).toContain(body.trim())
+    expect(performance.now() - started).toBeLessThan(2_000)
+  })
+
+  it.each([
     ['prose about the product', `# Werkzeuge\n\nWir arbeiten mit ${PRODUCT_NAME}. Erstellt mit ${PRODUCT_NAME} für uns.`],
     ['a first line like the header', `Erstellt mit ${PRODUCT_NAME} für die Bauherrschaft\n\nText.`],
     ['the disclosure quoted on its own', `# Muster\n\n*Verfasst von ${PRODUCT_NAME}, einem KI-System.*\n\nText.`],

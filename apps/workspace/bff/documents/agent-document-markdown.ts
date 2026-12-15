@@ -26,22 +26,25 @@ const footerText = (parts: FooterParts, marking: string): string =>
 
 const NAMED_SLOTS = { product: '\uE000', organization: '\uE001', generator: '\uE002' } as const
 const ANY_LINE = '\uE003'
+const LONGEST_NAME = 300
 
 const ANY_MARKING =
   `${AI_PROVENANCE_PROPERTIES.generated}=true; ` +
   `${AI_PROVENANCE_PROPERTIES.generator}=${NAMED_SLOTS.generator}; ${ANY_LINE}`
 
-function patternOf(text: string): string {
+function stampPattern(text: string, end: string, flags = ''): RegExp {
   const literal = text
     .trim()
     .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     .replaceAll('\n', '\\r?\\n')
     .replaceAll(ANY_LINE, '.*')
-  return Object.entries(NAMED_SLOTS).reduce(
+  const source = Object.entries(NAMED_SLOTS).reduce(
     (pattern, [name, slot]) =>
-      pattern.replace(slot, `(?<${name}>.+?)`).replaceAll(slot, `\\k<${name}>`),
+      pattern.replace(slot, `(?<${name}>.{1,${LONGEST_NAME}}?)`).replaceAll(slot, `\\k<${name}>`),
     literal
   )
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- our own template, its wording escaped and its names bounded, so a long line stays cheap
+  return new RegExp(`^${source}${end}`, flags)
 }
 
 function withoutFooters(
@@ -61,7 +64,7 @@ function withoutFooters(
   const stripped = [ownWording, anyWording].reduce(
     (rest, parts) =>
       rest.replace(
-        new RegExp(`^${patternOf(footerText(parts, ANY_MARKING))}$`, 'gm'),
+        stampPattern(footerText(parts, ANY_MARKING), '$', 'gm'),
         (block: string, ...args) => {
           const found = args.at(-1) as { product?: string; generator: string }
           const product = found.product ?? branding.productName
@@ -76,7 +79,7 @@ function withoutFooters(
 }
 
 function withoutOpenings(text: string, openings: string[]): string {
-  const patterns = openings.map((opening) => new RegExp(`^${patternOf(opening)}(?![^\\r\\n])`))
+  const patterns = openings.map((opening) => stampPattern(opening, '(?![^\\r\\n])'))
   let rest = text
   for (;;) {
     const found = patterns.map((pattern) => pattern.exec(rest)).find((match) => match !== null)
