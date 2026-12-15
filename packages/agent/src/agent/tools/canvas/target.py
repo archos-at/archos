@@ -90,9 +90,8 @@ def _rows() -> list[_Row]:
 
 
 def _named(rows: list[_Row]) -> str:
-    shared = {
-        name_key(row.file_name) for row in rows if sum(name_key(other.file_name) == name_key(row.file_name) for other in rows) > 1
-    }
+    keys = [name_key(row.file_name) for row in rows]
+    shared = {key for key in keys if keys.count(key) > 1}
     shown = [row.shown() if name_key(row.file_name) in shared else f"`{row.file_name}`" for row in rows[:_MAX_NAMED]]
     rest = len(rows) - len(shown)
     return ", ".join(shown) + (f" (and {rest} more)" if rest > 0 else "")

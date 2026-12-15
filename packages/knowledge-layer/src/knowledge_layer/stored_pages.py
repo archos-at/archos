@@ -180,7 +180,8 @@ async def read_stored(
     except TimeoutError:
         logger.info("stored_pages: the lookup of a document did not finish")
         if version is not None:
-            raise StoredReadRefused(f"'{file_name}@{version.shown()}' could not be read right now; try again.") from None
+            message = f"'{file_name}@{version.shown()}' could not be read right now; try again."
+            raise StoredReadRefused(message) from None
         return None
     except StoredFileUnavailable as unavailable:
         if version is None and unavailable.reason in INDEX_FALLBACK_REASONS:

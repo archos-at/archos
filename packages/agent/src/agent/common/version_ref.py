@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from typing import Any
 
 _SELECTOR = re.compile(
-    r"^(?:v(?P<number>[1-9]\d{0,5})|(?P<id>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}))$"
+    r"^(?:v(?P<number>[1-9]\d{0,5})"
+    r"|(?P<id>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}))$"
 )
 
 SIGNED_OFF_STATES = frozenset({"published", "superseded"})
@@ -33,7 +34,9 @@ def parse_selector(raw: str) -> VersionSelector | None:
     return VersionSelector(f"v{int(match['number'])}" if match["number"] else match["id"].lower())
 
 
-def split_version(name: str, *, names_a_file: Callable[[str], bool] | None = None) -> tuple[str, VersionSelector | None]:
+def split_version(
+    name: str, *, names_a_file: Callable[[str], bool] | None = None
+) -> tuple[str, VersionSelector | None]:
     """`Plan.pdf@v3` → (`Plan.pdf`, v3). A name that is itself a file wins: `x@v2.pdf` is a legal file name."""
     text = (name or "").strip()
     if "@" not in text or (names_a_file is not None and names_a_file(text)):
@@ -123,7 +126,8 @@ def version_line(file_name: str, served: ServedVersion | None) -> str:
     standing = "current" if served.is_current else _STANDING.get(served.state, served.state)
     parts = [f"Version: {_label(served.number, served.index_code)} of {served.count}, {standing}."]
     if not served.is_current and served.current is not None:
-        parts.append(f"The current version is {_label(served.current.number, None)}: {file_name}@v{served.current.number}.")
+        current = served.current.number
+        parts.append(f"The current version is {_label(current, None)}: {file_name}@v{current}.")
     if served.current is None and served.state not in SIGNED_OFF_STATES:
         parts.append("Nothing of this file is signed off yet.")
     if served.newer_draft is not None:

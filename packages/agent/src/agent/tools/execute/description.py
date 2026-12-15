@@ -11,7 +11,8 @@ EXECUTE_DESCRIPTION = (
     "how data gets in and files get out. `code` is "
     "`export default async function () { … }`; its return value comes back as `value` and must be plain JSON. "
     f"{DRAFT_ROOT} is /workspace/ inside the run; `documents` named here appear read-only under "
-    "/workspace/in/ (the report names each path). `data` takes what a tool result names for execute: a "
+    "/workspace/in/ (the report names each path and version); a name may end in `@v3` or `@<version id>` for that "
+    "version, else the current one is read. `data` takes what a tool result names for execute: a "
     'reference (e.g. ["r3"]) or a /large_tool_results/ path; each result, exact and with its provenance, is '
     "put read-only under /workspace/in/: compute on that instead of typing figures into the code. "
     "A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: "

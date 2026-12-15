@@ -198,7 +198,9 @@ async def _search(
         if version is not None:
             if resolution.file is None:
                 return ToolOutput(resolution.miss(parsed.path), status="error")
-            return await _search_version(backend, resolution.file, version, query, output_mode, max_count, context_lines)
+            return await _search_version(
+                backend, resolution.file, version, query, output_mode, max_count, context_lines
+            )
     narrowed, refusal = _narrowing(searchable, listable, parsed, glob)
     if refusal:
         return ToolOutput(refusal, status="error")
