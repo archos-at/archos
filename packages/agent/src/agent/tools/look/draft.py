@@ -60,7 +60,9 @@ def names_draft(document: str | None) -> bool:
     return candidate.startswith(RUN_WORKSPACE) or (candidate.startswith("/") and is_draft_path(candidate))
 
 
-async def draft_view(document: str, page: int, region: Any, *, limits: Any, tool: str) -> Any:
+async def draft_view(
+    document: str, page: int, region: Any, *, limits: Any, tool: str, contact_sheet: bool = False
+) -> Any:
     from knowledge_layer.view_image import render_loaded_view
 
     path = draft_path(document)
@@ -91,6 +93,7 @@ async def draft_view(document: str, page: int, region: Any, *, limits: Any, tool
         picture=lowered.endswith(PICTURE_SUFFIXES),
         limits=limits,
         tool=tool,
+        contact_sheet=contact_sheet,
     )
 
 

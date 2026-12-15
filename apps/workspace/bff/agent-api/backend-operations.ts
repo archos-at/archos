@@ -60,6 +60,7 @@ interface Entry {
   readonly openWorld?: boolean
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
+  readonly chatOnlyArguments?: readonly string[]
 }
 
 const ENTRIES = [
@@ -152,6 +153,7 @@ const ENTRIES = [
       'once, then at one to three regions; a region costs about as much as a whole page and shows far more. Returns an ' +
       'image content block, or a sentence saying why it could not.',
     needsProject: true,
+    chatOnlyArguments: ['contact_sheet'],
   },
   {
     name: 'ifc-measure',
@@ -319,14 +321,14 @@ function withProjectId(schema: JsonSchemaObject, optional: boolean): JsonSchemaO
   }
 }
 
-const STATUS_ONLY_ARGUMENTS = new Set(['conclusion'])
+const STATUS_ONLY_ARGUMENTS = ['conclusion']
 
-function withoutStatusArguments(schema: JsonSchemaObject): JsonSchemaObject {
+function withoutArguments(schema: JsonSchemaObject, dropped: ReadonlySet<string>): JsonSchemaObject {
   if (!schema.properties) return schema
   return {
     ...schema,
-    properties: Object.fromEntries(Object.entries(schema.properties).filter(([key]) => !STATUS_ONLY_ARGUMENTS.has(key))),
-    ...(schema.required ? { required: schema.required.filter((key) => !STATUS_ONLY_ARGUMENTS.has(key)) } : {}),
+    properties: Object.fromEntries(Object.entries(schema.properties).filter(([key]) => !dropped.has(key))),
+    ...(schema.required ? { required: schema.required.filter((key) => !dropped.has(key)) } : {}),
   }
 }
 
@@ -336,7 +338,8 @@ function build(entry: Entry): BackendOperation {
   )
   if (!tool)
     throw new Error(`backend-tools.schema.json has no tool ${entry.tool} (operation ${entry.name})`)
-  const inputSchema = withoutPythonDocstring(withoutStatusArguments(compacted(glossed(tool.inputSchema))))
+  const dropped = new Set([...STATUS_ONLY_ARGUMENTS, ...(entry.chatOnlyArguments ?? [])])
+  const inputSchema = withoutPythonDocstring(withoutArguments(compacted(glossed(tool.inputSchema)), dropped))
   return {
     name: entry.name,
     domain: entry.domain,

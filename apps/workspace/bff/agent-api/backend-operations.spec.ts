@@ -117,9 +117,19 @@ describe('the operations', () => {
       expect(op?.description.length).toBeGreaterThan(200)
       expect(op?.description).not.toBe(tool.description)
       const own = Object.keys(op?.inputSchema.properties ?? {}).filter((key) => key !== 'projectId')
-      expect(own).toEqual(Object.keys(tool.inputSchema.properties ?? {}).filter((key) => key !== 'conclusion'))
+      const chatOnly = op?.name === 'document-look' ? ['contact_sheet'] : []
+      expect(own).toEqual(
+        Object.keys(tool.inputSchema.properties ?? {}).filter((key) => key !== 'conclusion' && !chatOnly.includes(key))
+      )
       expect(op?.inputSchema.required ?? []).not.toContain('conclusion')
     }
+  })
+
+  it('leave out what only a chat has: a contact sheet tiles a chat’s drafts, which the door has none of', () => {
+    const look = BACKEND_OPERATIONS.find((op) => op.name === 'document-look')
+
+    expect(look?.inputSchema.properties).toHaveProperty('region')
+    expect(look?.inputSchema.properties).not.toHaveProperty('contact_sheet')
   })
 
   it('are all reads, and ask for the project the person works in, except the law lookup', () => {

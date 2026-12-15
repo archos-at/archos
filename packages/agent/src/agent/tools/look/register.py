@@ -9,8 +9,10 @@ from typing import Any
 from pydantic import Field
 
 from agent.common.action_rows import ActionRow
+from agent.common.image_view_budget import MAX_CONTACT_SHEETS_PER_TURN
 from agent.common.image_view_budget import MAX_IMAGE_VIEWS_PER_TURN
 from agent.common.image_view_budget import MAX_OVERVIEW_VIEWS_PER_TURN
+from agent.common.image_view_budget import PAGES_PER_CONTACT_SHEET
 from agent.common.tool_declaration import NotASource
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
@@ -49,21 +51,28 @@ def _default_max_dim() -> int:
     return default_max_dim()
 
 
+NOT_A_DRAFT_SHEET = (
+    "A contact sheet is drawn of a draft of this chat only (`/drafts/…`). Look at the pages of this document one "
+    "by one."
+)
+
 DESCRIPTION = (
     "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue "
     "in its lightened surroundings, so what it cuts is seen whole. "
     "`document`: the file name from the inventory or a hit's `Citation:` line, a document id, or a draft's path "
-    "(`/drafts/…`); empty means the document open on the canvas, then this chat's document. A file you made is "
-    "worth one look before you present it: page 1, a deck's cover and fullest slide. `page` starts at 1. "
+    "(`/drafts/…`); empty means the document open on the canvas, then this chat's document. `page` starts at 1. "
+    f"`contact_sheet=true` tiles up to {PAGES_PER_CONTACT_SHEET} pages of a draft from `page` on into one numbered "
+    "image, for one look. Before you present a file you made, look at page 1, or at every slide of a deck on a "
+    "contact sheet; look closer where one seems off, fix it, and take the sheet again. "
     "`region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line "
     "gives its place. "
-    "Where something lies on a sheet is read off the image, not off the text. "
+    "Where something lies on a drawing is read off the image, not off the text. "
     "`question` (optional): a second reader, the office's vision model, answers it from the same crop in "
     "lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look at a document carries "
     "its `[N]` to cite. A look that finds nothing is reported as absence in the "
     f"prose, not shown as a card. At most {MAX_IMAGE_VIEWS_PER_TURN} looks per turn, at most "
-    f"{MAX_OVERVIEW_VIEWS_PER_TURN} of them whole pages; every result says how many are left. Fails open with a "
-    "sentence saying why."
+    f"{MAX_OVERVIEW_VIEWS_PER_TURN} of them whole pages and {MAX_CONTACT_SHEETS_PER_TURN} contact sheets; every "
+    "result says how many are left. Fails open with a sentence saying why."
 )
 
 
@@ -101,7 +110,9 @@ def _may_glow(resolved: Resolved) -> bool:
     return resolved.target is not None and resolved.signed is not None and current_canvas_presence() is not None
 
 
-def _observe(document: str, page: int, region: Any, result: Any, resolved: Any, *, asked: bool = False) -> None:
+def _observe(
+    document: str, page: int, region: Any, result: Any, resolved: Any, *, asked: bool = False, sheet: bool = False
+) -> None:
     emit_step_span(
         TOOL,
         {
@@ -110,6 +121,7 @@ def _observe(document: str, page: int, region: Any, result: Any, resolved: Any, 
             "named": bool((document or "").strip()),
             "question": asked,
             "draft": names_draft(document),
+            "contact_sheet": sheet,
         },
         {
             "viewed": isinstance(result, list),
@@ -224,10 +236,11 @@ async def run_look(
     question: str = "",
     *,
     limits: Any = None,
+    contact_sheet: bool = False,
 ) -> list[dict] | str:
     row = ActionRow("look", target=(document or "").strip(), pages=str(page))
     try:
-        result, resolved = await _run_look(document, page, region, question, limits=limits)
+        result, resolved = await _run_look(document, page, region, question, limits=limits, sheet=contact_sheet)
     except BaseException:
         row.finish("error")
         raise
@@ -251,6 +264,7 @@ async def _run_look(
     question: str,
     *,
     limits: Any,
+    sheet: bool = False,
 ) -> tuple[list[dict] | str, Resolved | str | None]:
     from knowledge_layer.view_image import View
     from knowledge_layer.view_image import turn_sees
@@ -258,7 +272,9 @@ async def _run_look(
     resolved: Resolved | str | None = None
     try:
         if names_draft(document):
-            result: list[dict] | str = await _look_at_draft(document, page, region, question, limits)
+            result: list[dict] | str = await _look_at_draft(document, page, region, question, limits, sheet)
+        elif sheet:
+            result = NOT_A_DRAFT_SHEET
         elif isinstance(resolved := await resolve_document(document), str):
             result = resolved
         else:
@@ -282,18 +298,19 @@ async def _run_look(
                 result = rendered
     except Refused as refused:
         result = refused.message
-    _observe(document, page, region, result, resolved, asked=bool((question or "").strip()))
+    _observe(document, page, region, result, resolved, asked=bool((question or "").strip()), sheet=sheet)
     return result, resolved
 
 
 async def _look_at_draft(
-    document: str, page: int, region: list[float] | None, question: str, limits: Any
+    document: str, page: int, region: list[float] | None, question: str, limits: Any, sheet: bool = False
 ) -> list[dict] | str:
     from knowledge_layer.view_image import View
     from knowledge_layer.view_image import turn_sees
 
-    roi = _roi(region)
-    rendered = await draft_view(document, page, list(context_of(roi)) if roi else region, limits=limits, tool=TOOL)
+    roi = None if sheet else _roi(region)
+    shown = list(context_of(roi)) if roi else region
+    rendered = await draft_view(document, page, shown, limits=limits, tool=TOOL, contact_sheet=sheet)
     if not isinstance(rendered, View):
         return rendered
     if roi is not None:
@@ -425,7 +442,8 @@ async def look(config: LookToolConfig, _builder: Builder):
         page: int = 1,
         region: list[float] | None = None,
         question: str = "",
+        contact_sheet: bool = False,
     ) -> list[dict] | str:
-        return await run_look(document, page, region, question, limits=limits)
+        return await run_look(document, page, region, question, limits=limits, contact_sheet=contact_sheet)
 
     yield FunctionInfo.from_fn(_look, description=DESCRIPTION)
