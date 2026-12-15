@@ -49,7 +49,7 @@ RETURNS_PARAGRAPH = (
 
 
 _KNOWLEDGE_SEARCH_DESCRIPTION = (
-    "Searches the office's documents and the OIB-Richtlinien by meaning and returns quotable passages as "
+    "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as "
     "evidence.\n"
     + SCOPE_PARAGRAPH
     + '`group_by="document"` (ranked search only) returns one entry per document: its best passage and how many '

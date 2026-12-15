@@ -13,7 +13,7 @@ from knowledge_layer.browse.tool import shelf_and_folder
         ("/chat/", "session", None),
         ("/law/", "base", None),
         ("/law/oib/", "base", None),
-        ("/law/oib/OIB-RL 2", "base", "OIB-RL 2"),
+        ("/law/oib/OIB-RL 2.md", "base", None),
         ("Gutachten/Statik", None, "Gutachten/Statik"),
         ("project/Gutachten", None, "project/Gutachten"),
         ("", None, None),

@@ -202,9 +202,9 @@ def shelf_and_folder(folder: str | None) -> tuple[str | None, str | None]:
     mount = next((mount for mount in ESTATE_MOUNTS if MOUNT_ROOTS[mount].strip("/").split("/")[0] == segments[0]), None)
     if mount is None:
         return None, "/".join(segments)
-    depth = len(MOUNT_ROOTS[mount].strip("/").split("/"))
-    rest = segments[depth:] if segments[:depth] == MOUNT_ROOTS[mount].strip("/").split("/") else segments[1:]
-    return MOUNT_SHELVES[mount], "/".join(rest) or None
+    if mount == "law":
+        return MOUNT_SHELVES[mount], None
+    return MOUNT_SHELVES[mount], "/".join(segments[1:]) or None
 
 
 async def _turn_rows(search_config: Any) -> list[FileRow]:

@@ -55,8 +55,9 @@ def _schema(schema: Any, drop: Sequence[str], hidden: Sequence[str]) -> Any:
 CHAT_WORDING = {
     "knowledge_search": (
         (
-            "quotable passages as evidence.",
-            "quotable passages as evidence. It does not put a file on screen (`surface_documents` does).",
+            "and returns quotable passages as evidence.",
+            "by meaning and returns quotable passages as evidence. It does not put a file on screen "
+            "(`surface_documents` does).",
         ),
         ("Citation (the document's name)", "Citation (the document's name, for `document` in look or show_in_viewer)"),
     ),
