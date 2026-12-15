@@ -43,6 +43,9 @@ and answers `200` with
   hashed (SHA-256) before the run and compared after it.
 - `deleted` lists the files sent in that are gone after the run (removed or renamed), sorted. The
   agent removes them from the conversation's working files.
+- A `.ttf` or `.otf` file sent under `/workspace/design/fonts/` is a face Typst can set text in
+  ([Typst](#typst)). The runner treats `/workspace/design/` like any other input; the agent keeps it
+  read-only and drops what a run changes there.
 - `language` defaults to `js`. `ts` strips types with `sucrase` (`transforms: ["typescript"]`) inside
   the worker before the run; plain JavaScript sent as `ts` passes through unchanged, which is what the
   agent sends. The measured cost is about 2 ms per run.
@@ -208,7 +211,8 @@ task runner:serve     # build, then node bin/server.mjs on :8080
 (`packages/agent/tests/tools/execute/test_execute_with_the_runner.py`, marker `code_runner`): it
 starts `node bin/server.mjs` on a free port (`PORT=0`, the port read from its first log line), runs
 three office modules from its `fixtures/` (Word memo, Excel area schedule with `SUM`, vega chart) through
-`agent.tools.execute.run.execute` into an in-memory draft store, checks the bytes with `zipfile` and
+`agent.tools.execute.run.execute` into an in-memory draft store, sets a PDF in a face the design system
+mounts under `/workspace/design/fonts/`, checks the bytes with `zipfile` and
 openpyxl, rewrites the workbook in a second run (draft version 1 to 2), files all three through
 `file_draft` with only `bff_http.post_json` stubbed, and checks a thrown error and an endless loop.
 It needs the root venv as well as this toolchain, so CI runs it in its own `runner-e2e` job. About
@@ -337,6 +341,12 @@ markup as `sys.inputs`. A compile error throws with Typst's diagnostics (`main.t
   0.4.1 and 0.3.4 (the drawing layer each of them pins) and `oxifmt`, each with its sha256. The build
   downloads a package from `packages.typst.org` once, checks the hash, and caches it in
   `node_modules/.cache/typst-packages`; at run time an import of any other package fails and names it.
+- **A run's own faces come from `/workspace/design/fonts/`.** When a run first compiles, `src/typst.js`
+  reads every `.ttf` and `.otf` file there (the fonts of the design system the agent sends with every
+  run, [file-design-system.md](../../docs/design/file-design-system.md#how-a-run-gets-it)) through the
+  isolate's `node:fs` and adds it beside the bundled faces with `add_raw_font`; other files there are
+  passed over, and a run without the folder gets the bundled faces only. The compiler lives in the run's
+  isolate, so one run's faces never reach the next (`test/typst.test.mjs`).
 - **Licences.** Everything is permissive except `cetz`, LGPL-3.0-or-later, shipped unmodified as Typst
   source; the build admits it only because its entry carries `license_note`.
 - **Cost.** 28 MiB of WebAssembly and 2.7 MiB of fonts and packages per workerd process (mapped, idle

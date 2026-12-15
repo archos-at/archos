@@ -701,7 +701,7 @@ async def test_a_document_named_for_a_script_is_read_from_the_file_service(store
 
     await run.execute(RUNNER, "export default () => 1", documents=["Raumbuch.xlsx"])
 
-    assert [call.path for call in bff.calls] == ["/api/internal/document-file"]
+    assert [call.path for call in bff.calls] == ["/api/internal/document-file", "/api/internal/design-system"]
     assert [(asked.route, asked.path) for asked in service.asked] == [
         ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes")
     ]
