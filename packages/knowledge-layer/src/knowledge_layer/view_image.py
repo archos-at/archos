@@ -162,6 +162,7 @@ class View:
     region: Region | None = None
     version_id: str | None = None
     printed: CropText | None = None
+    what: str = ""
 
     def with_text(self, text: str) -> View:
         return replace(self, text=text)
@@ -179,8 +180,8 @@ def _region_text(what: str, region: Region, width: int, height: int, widened: bo
     grown = " The box was smaller than about 8 mm and was widened about its centre." if widened else ""
     return (
         f"Region [x={x:.3f}, y={y:.3f}, w={w:.3f}, h={h:.3f}] (shares of the page, origin top left) of {what} "
-        f"({width}x{height}px). Only what lies inside this box is shown: answer about it, and say when "
-        f"something you need lies outside it.{grown}"
+        f"({width}x{height}px). Only what lies inside this box is shown; to see past it, look at a larger "
+        f"box.{grown}"
     )
 
 
@@ -232,7 +233,7 @@ async def _raster_view(
     if region is None:
         return View(describe.format(size=f"{width}x{height}px"), jpeg_bytes, width, height)
     note_region_viewed()
-    return View(_region_text(what, region, width, height, widened), jpeg_bytes, width, height, region)
+    return View(_region_text(what, region, width, height, widened), jpeg_bytes, width, height, region, what=what)
 
 
 def _page_text(file_name: str, page_number: int, origin: str, width: int, height: int) -> str:
@@ -335,8 +336,9 @@ async def _page(
         return View(_page_text(file_name, page_number, origin, width, height), jpeg, width, height, printed=printed)
     note_region_viewed()
     widened = words is not None and words.widened
-    text = _region_text(f"page {page_number} of '{file_name}'{origin}", region, width, height, widened)
-    return View(text, jpeg, width, height, region, printed=printed)
+    what = f"page {page_number} of '{file_name}'{origin}"
+    text = _region_text(what, region, width, height, widened)
+    return View(text, jpeg, width, height, region, printed=printed, what=what)
 
 
 async def _stored_page(

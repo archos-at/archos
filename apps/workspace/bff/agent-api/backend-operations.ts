@@ -147,8 +147,9 @@ const ENTRIES = [
       'See a stored document’s page, a region of it, or an image embedded in it, as an image you can inspect: a drawing, a ' +
       'section, a photo or a chart. `document` is a file name from files-list or from a hit’s citation line (not the display ' +
       'title), or a document id; the store it lives in is found for you. `page` starts at 1. `region: [x, y, w, h]` (shares ' +
-      'of the page as shown, 0 to 1, origin top left) shows only that box, sharper; `image_index` (from a hit that names an ' +
-      'embedded image) returns that image alone at its own resolution. On a large sheet look at the whole page once, then at ' +
+      'of the page as shown, 0 to 1, origin top left) shows that box, sharper, outlined in blue with its surroundings ' +
+      'lightened around it so that what it cuts is seen whole; `image_index` (from a hit that names an embedded image) ' +
+      'returns that image alone at its own resolution. On a large sheet look at the whole page once, then at ' +
       'one to three regions; a region costs about as much as a whole page and shows far more. Returns an image content ' +
       'block, or a sentence saying why it could not.',
     needsProject: true,
