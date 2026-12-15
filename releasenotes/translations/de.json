@@ -3936,6 +3936,10 @@
     "de": "In der englischen App nennen die Setup-Fragen das hochzuladende Dokument jetzt nur auf Englisch, zum Beispiel „the permit“, ohne deutschen Begriff in Klammern."
   },
   {
+    "en": "In the Grundriss of an IFC model, \"Ganzes Modell einpassen\" and picking another storey now keep the plan seen from above, the same way round. Before, the button tipped it into a 3D view, and coming back to the plan could turn it a quarter.",
+    "de": "Im Grundriss eines IFC-Modells behalten „Ganzes Modell einpassen“ und die Auswahl eines anderen Geschosses jetzt die Draufsicht und Ausrichtung bei. Bisher wechselte die Schaltfläche in eine 3D-Ansicht, und beim Zurückkehren zum Grundriss konnte dieser um 90 Grad gedreht sein."
+  },
+  {
     "en": "In the Herleitung a passage read by point now shows the point, such as „Pkt. 3.5.2“, before the page.",
     "de": "In der Herleitung steht bei einer punktgenau gelesenen Stelle jetzt der Punkt, etwa „Pkt. 3.5.2“, vor der Seite."
   },
