@@ -86,6 +86,17 @@ refuses a system in which any text slot falls under 4.5:1 against `paper` or `ba
 Claude's Data type replaces such a value at render time; a file is never re-themed
 after it is written, so ours refuses at save.
 
+`accentSoft` follows `accent`. Its value is the accent's ground: a tenth of the
+accent mixed onto `paper`, a hundredth lighter at a time until `text` reaches 4.5:1
+and the accent 3:1 on it, and `paper` itself when no share does
+(`accentGround` in `packages/document-design/src/accent-ground.mjs`). Every way a
+system changes gives the same ground: the import, the editor's highlight colour,
+and `design-system-check`, `-create` and `-update`, which the chat and the door
+both write through. A write that changes `accent` but leaves `accentSoft` as it was
+in the system it starts from (`from`, or the stored system for an update) saves the
+new accent's ground (`followAccent`); a write that also sets `accentSoft` keeps the
+ground it gives.
+
 Two things are not part of a design system:
 
 - **Number and date formats.** These belong to the office's country, not its look
@@ -298,6 +309,17 @@ The only new things are storage, an editor and an import.
   sample per format, made the way the agent makes files. Saving compiles and
   validates the system: every slot present, contrast, and a licence confirmation for
   each embedded face.
+  As built (6b): the basics come first (the logo, a highlight colour from swatches
+  that also sets `accentSoft` to its ground, the title and body text colours, the two
+  faces as samples), every other slot under „Weitere Einstellungen“, folded until a refusal
+  names something inside; a page drawn from the draft shows each pick before saving,
+  and the sample files sit beside it.
+- **In the chat.** The agent sets the look up with the person through the same
+  operations: it reads, imports and checks, and its `design-system-create` or
+  `design-system-update` is a proposal whose card is the proposed look and what
+  changes, not its JSON ([proposed-changes.md](../architecture/proposed-changes.md)),
+  drawn as it will be saved: a new accent with the ground that follows it.
+  The person applies it there; the settings page shows the result.
 - **Import** (slice 7, built). `design-system-import` reads the office's own files,
   at most four: a letterhead .docx, a .dotx, .potx or .xltx (or their documents) and
   past PDFs, each sent as bytes or named by `documentId` where the office keeps it.
@@ -322,9 +344,10 @@ The only new things are storage, an editor and an import.
   It answers a proposed `design.json` and README over the brand default's files
   (`from`: `platform-default`), so `design-system-check` accepts it and
   `design-system-create` saves it unchanged; `sources` says for each slot where its
-  value came from, `null` where the brand default's stands. A colour short of the
-  contrast its slot needs is lifted toward `ink` (toward black or white for `ink`
-  itself) as the compiler lifts, and `sources` keeps the office's own as
+  value came from, `null` where the brand default's stands. An accent the files
+  state gives `accentSoft` its ground ([Fixed slots](#fixed-slots)). A colour short
+  of the contrast its slot needs is lifted toward `ink` (toward black or white for
+  `ink` itself) as the compiler lifts, and `sources` keeps the office's own as
   `original`. A face the material names is listed in `faces` and not put into the
   slot, since a slot names files: once its files are put with
   `design-system-file-put` and its licence confirmed, `design-system-update` names
@@ -358,7 +381,7 @@ every write there does.
 | `design-system-update` | `PATCH /api/design-systems/{id}` | Changes slots, the README or a face's licence confirmation; compiles and checks again | 6 |
 | `design-system-file-put` | `PUT /api/design-systems/{id}/files/{path}` | Adds or replaces a logo, letterhead, font or template under `fonts/`, `assets/` or `templates/`; a face no slot names is kept but not used until `design-system-update` names it | 6 |
 | `design-system-file-delete` | `DELETE /api/design-systems/{id}/files/{path}` | Removes one of them | 6 |
-| `design-system-preview` | `POST /api/design-systems/{id}/preview` | Makes one sample per format the way the agent makes files and answers them as drafts to look at | 6 |
+| `design-system-preview` | `POST /api/design-systems/{id}/preview` | Makes one sample file in `format` (`pdf`, `docx`, `xlsx`, `pptx`) the way the agent makes files, with that format skill's own example script, and answers the file; call it once per format | 6 |
 | `project-design-system-set` | `PUT /api/projects/{id}/design-system` | Gives a project a copy of a system as its own, or none (the office's); the anonymous one waits for open decision 2 | 6 |
 | `design-system-delete` | `DELETE /api/design-systems/{id}` | Deletes a stored system; a project's own falls back to the office's, the office's to the brand default | 6 |
 | `design-system-import` | `POST /api/design-systems/import` | Reads a letterhead, template or past PDFs, sent or stored as documents (the website is a later slice) and answers a proposed `design.json` and README, where each slot came from, the lifted colours and the files found; `design-system-create` saves the proposal unchanged | 7 |
@@ -522,7 +545,7 @@ under the folder, `build/` and `manifest.json` included. The agent caches it by 
 | 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; Word embeds the face; the `office-*` skills retired; `house-style` deleted; golden files before and after. Lands after slice 4: the brief's completion criterion looks at a draft | a migration, `apps/code-runner` | 4 days | built: migration 0326; golden files before and after attached to the pull request; Hanken Grotesk and Source Sans 3 stay in the Typst bundle until every run is sure to get the mount |
 | 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | built: PDF, Word, Excel, PowerPoint, PNG and JPEG drafts; HTML and SVG refused with the screenshot route |
 | 5 | Folded into slices 1 and 3: the font files land with the compiler that needs them, Word embedding with the `docx` skill | | | folded |
-| 6 | Office design systems: tables, resolution, permission, and their operations before the editor, which is wired to them | `apps/workspace` | 6 days | 6a built: `design_systems` and `design_system_files` (migration 0327), resolution project, office, brand default, `org:design-systems:manage`, and every operation of the table above but `design-system-preview`; 6b, the editor and `design-system-preview`, not started |
+| 6 | Office design systems: tables, resolution, permission, and their operations before the editor, which is wired to them | `apps/workspace` | 6 days | 6a built: `design_systems` and `design_system_files` (migration 0327), resolution project, office, brand default, `org:design-systems:manage`, and every operation of the table above but `design-system-preview`; 6b: the editor „Erscheinungsbild“ built on these operations (office settings and project settings, read-only without the permission, each refusal at its slot); 6b: `design-system-preview` built, one file per call because the door cuts a JSON answer at 40,000 characters; the BFF cannot reach the runner, so the chat tier makes the sample (`POST /v1/internal/design-preview`, [agent-code-execution.md](agent-code-execution.md#the-runner)), and the editor shows the four samples of the saved state |
 | 7 | Import from the office's own files, as `design-system-import` | `apps/workspace` | 4 days | built: letterhead, Office templates and past PDFs, sent or stored as documents; no platform skill; the website not read |
 | 8 | Embedding the face in PowerPoint | `pptx` skill | open | not started |
 

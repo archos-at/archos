@@ -39,6 +39,9 @@ class DesignSystem:
     def size(self) -> int:
         return sum(len(body) for body in self.files.values())
 
+    def mounted(self) -> dict[str, bytes]:
+        return {f"{DESIGN_DIR}{path}": body for path, body in self.files.items()}
+
     def trace(self) -> dict[str, str]:
         return {"scope": self.scope, "name": self.name, "revision": self.revision}
 
@@ -55,7 +58,7 @@ def _revision_key(conversation_id: str) -> str:
     return f"designsystem:conversation:{conversation_id}"
 
 
-def _decoded(payload: Any) -> DesignSystem:
+def design_from_payload(payload: Any) -> DesignSystem:
     if not isinstance(payload, dict):
         raise DesignSystemUnavailable("the design system came back malformed")
     name, scope, revision, listed = (payload.get(key) for key in ("name", "scope", "revision", "files"))
@@ -83,7 +86,7 @@ def _cached(revision: Any) -> DesignSystem | None:
         return None
     held = shared_cache.get_json(_folder_key(revision))
     try:
-        return _decoded(held) if held is not None else None
+        return design_from_payload(held) if held is not None else None
     except DesignSystemUnavailable:
         return None
 
@@ -105,7 +108,7 @@ def fetch_design_system(conversation_id: str, headers: Mapping[str, str]) -> Des
     except bff_http.BffError as exc:
         logger.warning("The design system could not be fetched: %s", type(exc).__name__)
         raise DesignSystemUnavailable("the design system could not be fetched") from exc
-    design = _decoded(payload)
+    design = design_from_payload(payload)
     shared_cache.set_json(_folder_key(design.revision), design.to_cache(), FOLDER_TTL_SECONDS)
     shared_cache.set_json(_revision_key(conversation_id), design.revision, FOLDER_TTL_SECONDS)
     return design

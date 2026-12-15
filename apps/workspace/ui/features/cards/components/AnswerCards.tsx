@@ -3,11 +3,9 @@ import type { AnswerCard } from '@/shared/cards/schemas'
 import { cardKey } from '../card-decision'
 import { ProjectProfilePatchCard } from './ProjectProfilePatchCard'
 import { MemoryProposalCard } from './MemoryProposalCard'
-import { OperationReceipt } from './ProposalReceipts'
 import { OperationProposalGroup } from './OperationProposalGroup'
 import { APPLY_MANY_LIMIT } from '@/lib/proposals/apply-many-wire'
-import { CalibrationReceipt } from './CalibrationProposalPreview'
-import { isCalibrationProposal } from '@/lib/drawing-calibrations/operation'
+import { hasOwnReceipt, OperationProposalReceipt } from './operation-receipts'
 import { FileOperationProposalCard } from './FileOperationProposalCard'
 import { CanvasActivityCard } from './CanvasActivityCard'
 import { looksAtNothing } from '@/shared/cards/look'
@@ -431,16 +429,12 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
   if (card.type === 'operation_proposal') {
     return (
       <FadeIn distance={6}>
-        {isCalibrationProposal(card.operation) ? (
-          <CalibrationReceipt proposalId={card.proposal_id} input={card.input ?? {}} />
-        ) : (
-          <OperationReceipt
-            proposalId={card.proposal_id}
-            title={card.title}
-            operation={card.operation}
-            input={card.input ?? {}}
-          />
-        )}
+        <OperationProposalReceipt
+          proposalId={card.proposal_id}
+          title={card.title}
+          operation={card.operation}
+          input={card.input ?? {}}
+        />
       </FadeIn>
     )
   }
@@ -568,7 +562,7 @@ export const AnswerCards: FC<AnswerCardsProps> = ({
 }
 
 function isGroupedProposal(card: AnswerCard | undefined): boolean {
-  return card?.type === 'operation_proposal' && !isCalibrationProposal(card.operation)
+  return card?.type === 'operation_proposal' && !hasOwnReceipt(card.operation)
 }
 
 export function groupProposals(cards: readonly (AnswerCard | undefined)[], positions: readonly number[]): number[][] {

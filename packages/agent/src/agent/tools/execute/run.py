@@ -407,6 +407,10 @@ async def _with_data(sent: _Sent, conversation_id: str, data: list[str]) -> _Sen
     return sent
 
 
+def mounted_skill(name: str, files: dict[str, bytes]) -> dict[str, bytes]:
+    return {f"{SKILLS_DIR}{name}/{path}": body for path, body in files.items()}
+
+
 async def _with_skills(sent: _Sent) -> _Sent:
     runtime = current_skills()
     if runtime is None:
@@ -418,7 +422,7 @@ async def _with_skills(sent: _Sent) -> _Sent:
         if used + size > MAX_INPUT_BYTES:
             sent.skills_left_out[name] = f"its {size_text(size)} do not fit beside this run's other inputs"
             continue
-        sent.files.update({f"{SKILLS_DIR}{name}/{path}": body for path, body in files.items()})
+        sent.files.update(mounted_skill(name, files))
         sent.skills.append(name)
         used += size
     sent.skills_left_out.update(failed)
@@ -437,7 +441,7 @@ async def _with_design(sent: _Sent, conversation_id: str) -> _Sent:
     if sum(len(body) for body in sent.files.values()) + design.size > MAX_INPUT_BYTES:
         sent.design_left_out = f"its {size_text(design.size)} do not fit beside this run's other inputs"
         return sent
-    sent.files.update({f"{DESIGN_DIR}{path}": body for path, body in design.files.items()})
+    sent.files.update(design.mounted())
     sent.design = design
     return sent
 

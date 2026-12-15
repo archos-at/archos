@@ -1,3 +1,4 @@
+import { DESIGN_PREVIEW_FORMATS } from '@/shared/design-systems/preview'
 import { z } from 'zod'
 import { pageQueryShape } from '@/lib/api/offset-page'
 
@@ -131,3 +132,8 @@ export const designSystemImportSchema = z.object({
     .max(DESIGN_SYSTEM_IMPORT_MAX_FILES),
 })
 export type DesignSystemImportInput = z.infer<typeof designSystemImportSchema>
+
+export const designSystemPreviewSchema = z.object({
+  format: z.enum(DESIGN_PREVIEW_FORMATS).describe('The sample to make: `pdf`, `docx`, `xlsx` or `pptx`.'),
+})
+export type DesignSystemPreviewInput = z.infer<typeof designSystemPreviewSchema>

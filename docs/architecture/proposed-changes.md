@@ -531,6 +531,21 @@ view, which is one inline script with no cookie: the calibration receipt is repl
 stand-in that returns nothing, so the frame shows the generic receipt (`STAND_INS` in
 `scripts/build-mcp-app-views.ts`; the size budget is in `view-build.spec.ts`).
 
+**A proposed appearance is the look it makes.** For `design-system-update` and `design-system-create`,
+the receipt draws the page the proposed `design.json` makes (the editor's own `DesignSystemSamplePage`),
+and lists what changes against the system it replaces or starts from, read with `GET
+/api/design-systems/{id}`: each colour as two swatches, the chart series, a face's family and the
+name (`changesBetween` in `features/design-systems/lib/design-proposal.ts`). The operation's name and
+the input rows are not shown. What the picture and the list cannot show, new guidance (`readme`),
+another change (sizes, page, files, a slot's `usage`) or a system that could not be read, waits
+behind „Alle Details zeigen“, and „Übernehmen“ waits until it was opened once
+(`DesignSystemProposalReceipt` in `DesignSystemProposalPreview.tsx`).
+
+Which operations draw their own receipt is one table, `OWN_RECEIPTS` in
+`ui/features/cards/components/operation-receipts.tsx`; every other operation gets the generic one.
+An operation in that table is decided on its own card and never joins „Alle übernehmen“, since its
+card holds what must be seen first.
+
 After a profile change is applied, by this reader or a colleague, the facts the
 thread's answers bind (`:project[key]`) are told to re-read; after a file
 operation the Files list is.

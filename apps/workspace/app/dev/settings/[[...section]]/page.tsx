@@ -11,6 +11,7 @@ import {
   Gauge,
   GitCompareArrows,
   LayoutDashboard,
+  Palette,
   Sparkles,
   Users,
 } from 'lucide-react'
@@ -34,6 +35,8 @@ import { SimilarProjects } from '@/features/references/components/similar-projec
 import { SimilarProjectsTile } from '@/features/projects/components/overview/similar-projects-tile'
 import { answerProjectRecord, useDevProjectRecord } from '../../_fixtures/project-record'
 import { ADDRESS_VARIANTS, fixtureAddressClient } from '../../inbound-mail/fixtures'
+import { answerDesignSystem } from '../../_fixtures/design-system'
+import { DesignSystemEditor } from '@/features/design-systems'
 
 const ADDRESS_CLIENT = fixtureAddressClient(ADDRESS_VARIANTS.manager)
 
@@ -159,6 +162,8 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       const read = (init?.method ?? (input instanceof Request ? input.method : 'GET')) === 'GET'
       const projectRecord = await answerProjectRecord(PROJECT_ID, url, init)
       if (projectRecord) return projectRecord
+      const designSystem = await answerDesignSystem(PROJECT_ID, url, init)
+      if (designSystem) return designSystem
       if (read && url === `/api/projects/${PROJECT_ID}/uploads`)
         return Response.json({ uploads: HISTORY })
       if (read && url === `/api/projects/${PROJECT_ID}/members`) {
@@ -215,6 +220,7 @@ const ICONS = {
   skills: Sparkles,
   usage: Gauge,
   documents: FileStack,
+  design: Palette,
   references: GitCompareArrows,
 } as const
 
@@ -225,6 +231,7 @@ const LABELS: Record<ProjectSettingsSectionKey, string> = {
   skills: 'Skills',
   usage: 'Usage & budget',
   documents: 'Documents & index',
+  design: 'Appearance',
   references: 'Similar projects',
 }
 
@@ -302,6 +309,7 @@ export default function SettingsDevPage({
               canEditLimit={admin}
             />
           )}
+          {current === 'design' && <DesignSystemEditor projectId={PROJECT_ID} canManage={admin} />}
           {current === 'references' && <SimilarProjects projectId={PROJECT_ID} page={SIMILAR_PAGE} />}
           {current === 'documents' && (
             <DocumentsSettings
