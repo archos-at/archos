@@ -53,6 +53,24 @@ own drawings: white paper, black ink, one grey, exact alignment, generous white 
 - **The page** is `page.size` with `page.margin`; leave the margins empty but for the
   footer.
 
+## Slides
+
+The rules above are written for pages. A slide is seen from across a room, one
+idea at a time, and may carry more:
+
+- **Colour, with restraint.** `accent`, `accentSoft` and `series` may mark what
+  the reader should see first on a slide (the figure that matters, a bar, a
+  deadline, one card), not only a finding. Paper and ink still carry the deck:
+  one colour idea per slide, never decoration.
+- **Cards and diagram nodes.** On a slide, text may stand in a box: a card
+  filled in `band` or outlined in `lineStrong`, a diagram node filled in `ink`
+  with its text in `paper`, connectors between them. Square corners, no shadow;
+  a filled and an outlined box tell two kinds apart.
+- **One idea per slide,** its title a sentence with its full stop; a second
+  clause may follow in `muted`. Whitespace carries the slide.
+- **Every slide** carries the office's name small at the bottom left and its
+  number at the bottom right.
+
 ## What stays out
 
 - Pictures nobody supplied: icons, emoji, stock and generated images. A plan, a photo

@@ -5,7 +5,7 @@ as the work of a good office. It opens with its finding, carries one graphic, is
 in the office's type and colour, and has nothing decorative. Today that look is
 the brand default, the design system of `packages/brand`. Once an office has a design system of its own, the look is the
 office's, and no skill, the runner and the agent change for it. Before the agent
-hands a file over, it looks at the file once.
+hands a file over, it looks at the file once, and at every slide of a deck.
 
 Status: accepted ([ADR-0219](../adr/0219-a-files-look-is-a-design-system-the-run-is-given.md),
 [ADR-0220](../adr/0220-files-are-set-in-the-brand-face.md)). A part is built
@@ -108,7 +108,9 @@ Two things are not part of a design system:
 `README.md` holds the rules as prose that names slots: „`accent` marks a finding,
 never a heading“, „the office's name, never a logo of ours“. The brand default's README
 takes the document rules from `packages/brand/README.md` and the retired `office-design`
-skill.
+skill, and adds a paragraph for slides: a slide may carry `accent`, `accentSoft` and
+`series` wherever they help the reader, and filled or outlined cards and diagram nodes,
+with restraint, one idea per slide.
 
 ### The folder
 
@@ -230,9 +232,14 @@ fallback face, as on any computer without it.
   three Office formats (a script `apply-theme.js` replaces `theme1.xml` with
   `build/office-theme.xml` through JSZip after writing), `build/word-styles.json`
   for Word, and `build/print.css` or `build/typst.typ` for PDF. None has a colour,
-  a font or a layout of its own. Each starts from `templates/` when the folder has
-  one, so they already learn this against a test template in slice 3 and do not
-  change when offices arrive. The old names resolve through
+  a font or a layout of its own. `pptx` (migration 0329) teaches composing a deck
+  rather than handing over layouts: how each slot reads on a slide, what makes a
+  slide good (sentence titles, whitespace, one idea, something to look at on every
+  slide), the pptxgenjs pitfalls, and looking at every slide; its `deck.js` is
+  plumbing only (the design system, the theme and faces, footer and page numbers on
+  every layout), and its example deck is labelled as one. Each starts from
+  `templates/` when the folder has one, so they already learn this against a test
+  template in slice 3 and do not change when offices arrive. The old names resolve through
   `packages/agent/src/agent/skills/legacy_names.py`.
 - **`document-design`** replaces `office-design` and says how a good office
   composes a document. The conclusion comes first, then what the reader must
@@ -242,13 +249,16 @@ fallback face, as on any computer without it.
   decoration, numbered eyebrows, icons, more than three series, a coloured word in a
   title. It gives the goal, the reasons and the completion criterion, with no fixed
   steps and no boosters, as the harness post asks. The completion criterion is that
-  page 1 (a deck: its cover and its fullest slide) was looked at once and fixed once.
+  page 1 was looked at once and fixed once; for a deck, `pptx` asks for every slide.
 - **`execute`** names `/workspace/design/` and the report line.
 
 ## Look once
 
-The agent looks at page 1 once (a deck: its cover and its fullest slide; a
-workbook: its first sheet), fixes what it sees once, and hands the file over.
+The agent looks at page 1 once (a workbook: its first sheet), fixes what it sees
+once, and hands the file over. A deck is looked at slide by slide, as `pptx` says:
+the turn's six looks hold two whole pages, so slides after the second are looked at
+as the region `[0, 0, 1, 1]`, and a deck longer than the looks names the slides not
+seen.
 
 - `look` takes a draft's path as `document` (`/drafts/<name>.<ext>`, or the run's
   `/workspace/<name>.<ext>`), beside a document from the inventory or a document id
