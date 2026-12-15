@@ -2044,6 +2044,10 @@
     "de": "Eine interaktive Ansicht weiter unten in einer langen Antwort zeigte manchmal an, dass sie nicht geladen werden konnte; {productName} lädt sie jetzt und passt ihre Größe an, sobald Sie dorthin scrollen."
   },
   {
+    "en": "An office can now give the files ARCHOS makes its own look, with its colours, fonts, logo and templates, and give a project a client's look of its own. So far this is done by asking an assistant, ARCHOS or your own; admins hold the new permission \"Manage design systems\", and project admins choose a project's look.",
+    "de": "Ein Büro kann den von ARCHOS erstellten Dateien jetzt mit eigenen Farben, Schriftarten, Logo und Vorlagen ein eigenes Erscheinungsbild geben und Projekten ein eigenes Erscheinungsbild im Stil des jeweiligen Kunden verleihen. Bisher erledigt das eine Assistenzkraft von ARCHOS oder aus dem eigenen Büro. Admins verfügen über die neue Berechtigung „Manage design systems“, und Projekt-Admins wählen das Erscheinungsbild eines Projekts."
+  },
+  {
     "en": "An office's base knowledge entry keeps who proposed it after it is confirmed, and names who confirmed it.",
     "de": "Ein Eintrag in der Wissensbasis eines Büros zeigt auch nach der Bestätigung, wer ihn vorgeschlagen hat, und nennt die bestätigende Person."
   },
@@ -5790,6 +5794,10 @@
   {
     "en": "The U-value and sound insulation checks no longer treat a wall or slab without a readable IsExternal value as internal. The Prüfbuch now shows it as not decidable, and Was dem Modell fehlt lists the missing value.",
     "de": "Die Prüfung von U-Wert und Schalldämmung behandelt eine Wand oder Decke ohne auswertbaren IsExternal-Wert nicht mehr als innenliegend. Im Prüfbuch erscheint sie jetzt als nicht entscheidbar, und „Was dem Modell fehlt“ nennt den fehlenden Wert."
+  },
+  {
+    "en": "The Word, Excel, PowerPoint and PDF files ARCHOS makes for you are now set in one consistent look: the same typeface in every format, embedded in a Word file so it reads the same on any computer, with the conclusion first and one accent on the finding. Before handing a file over, ARCHOS looks at its first page once and fixes what it sees.",
+    "de": "Die Word-, Excel-, PowerPoint- und PDF-Dateien, die ARCHOS für Sie erstellt, haben jetzt ein einheitliches Erscheinungsbild: dieselbe Schriftart in jedem Format, in einer Word-Datei eingebettet, damit die Darstellung auf jedem Computer gleich ist, mit dem Fazit an erster Stelle und einer Akzentuierung der Erkenntnis. Bevor ARCHOS eine Datei übergibt, prüft es einmal die erste Seite und behebt, was ihm auffällt."
   },
   {
     "en": "The activity chart in a project's Übersicht is now drawn in calm ink instead of a loud blue.",
