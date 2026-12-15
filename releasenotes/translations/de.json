@@ -2696,6 +2696,10 @@
     "de": "Beim Zählen eines Symbols wird das eingerahmte Beispiel nicht mehr mitgezählt: Wenn Sie die Tür in der Legende einrahmen, zeigt die Zählung 14 Türen an und kennzeichnet das Beispiel als solches. Befindet sich das Beispiel direkt in der Zeichnung, wird außerdem die Gesamtzahl angezeigt."
   },
   {
+    "en": "Counting a symbol on a dense plan, such as chairs on a furniture plan, now finds them across the whole sheet, where before it could answer zero. A part of a very large sheet that could not be looked at in time is named, with a way to frame it, rather than counted as none.",
+    "de": "Das Zählen eines Symbols auf einem dicht befüllten Plan, etwa von Stühlen auf einem Möblierungsplan, erfasst diese nun über das gesamte Blatt hinweg; zuvor konnte das Ergebnis null sein. Ein Bereich eines sehr großen Plans, der nicht rechtzeitig ausgewertet werden konnte, wird nun ausgewiesen und lässt sich mit einem Rahmen markieren, statt als nicht vorhanden gezählt zu werden."
+  },
+  {
     "en": "Counting doors finds the doors drawn as a leaf and a swing line beside their walls, also on plans where walls carry most of the ink.",
     "de": "Die Türzählung erkennt Türen, die mit Türblatt und Öffnungsbogen neben den Wänden eingezeichnet sind – auch in Plänen, in denen die Wände den Großteil der Zeichnung ausmachen."
   },

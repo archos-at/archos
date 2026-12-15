@@ -42,6 +42,7 @@ const mockChatStore = {
   currentConversation: null as Conversation | null,
   currentUserId: null as string | null,
   conversations: [] as Conversation[],
+  lastChatBySide: {} as Record<string, string>,
   serverConversationsLoaded: true as boolean,
   selectConversation: vi.fn((id: string) => {
     mockChatStore.currentConversation = mockChatStore.getUserConversations().find((c) => c.id === id) ?? null

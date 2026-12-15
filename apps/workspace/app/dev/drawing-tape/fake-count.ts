@@ -34,7 +34,7 @@ const answer = (fields: { kind: 'door' | 'window' | 'other'; example: Box | null
   suggestions: KINDS.filter((each) => fields.kind === 'other' || each.kind !== KIND_WORDS[fields.kind]),
   kinds: KINDS,
   read: true,
-  ...(asked('notes') ? { notLookedAt: 2, leftOut: 7 } : {}),
+  ...(asked('notes') ? { notLookedAt: 2, leftOut: 7, unread: [[0.5, 0, 0.5, 1]] } : {}),
 })
 
 function asked(flag: string): number | null {

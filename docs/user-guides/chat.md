@@ -34,7 +34,10 @@ placeholder rows stand in. When the side has more, **„Alle Chats“** ends the
 side's history. Switching between Persönlich and Projekt moves the rail at once;
 the page follows when it has loaded. The chat you had open stays on its side:
 the other side reopens the chat you last had open there (a new one if there
-is none), never the one you left. A chat opens only on its own side: a link to a
+is none), never the one you left. Coming back to a side from another page, or
+after the page loads again, opens the chat you last had open on it, however old
+it is and wherever it sits in the history; only a side where you never opened a
+chat in this browser picks up its newest one. A chat opens only on its own side: a link to a
 project's chat on the personal page, or to a personal chat in a project, takes you to
 where that chat lives (to a new chat, if it is not yours to see). A chat without a project has no `@`: to bring someone in, share it
 through **Teilen**. Opening a side's chat fresh shows the greeting at once when no

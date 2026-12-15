@@ -194,7 +194,9 @@ card in the answer.
 
 - **Seit dem Ablegen geändert.** A filed card whose draft was written again
   says so and offers „Im Projekt aktualisieren“, which writes the new bytes
-  into the same document as its next published Fassung.
+  into the same document as its next published Fassung. A view of that
+  document held open beside the chat shows the new Fassung at once; every view
+  draws the version whose content hash it was given (`useShownVersion`).
 - **A person changed it in the project.** The card says so in one sentence,
   with the Fassung's number, and offers „Trotzdem als neue Fassung ablegen“ and
   „Als eigene Datei ablegen“ (the save dialog, as for a first filing); nothing is

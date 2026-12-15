@@ -32,7 +32,11 @@ def _margin(side: float) -> float:
 
 
 def surroundings(frame: FocusRegion) -> Box:
-    x, y, w, h = frame.box
+    return context_of(frame.box)
+
+
+def context_of(box: Box) -> Box:
+    x, y, w, h = box
     dx, dy = _margin(w), _margin(h)
     left, top = max(0.0, x - dx), max(0.0, y - dy)
     right, bottom = min(1.0, x + w + dx), min(1.0, y + h + dy)
@@ -83,6 +87,23 @@ def place_text(frame: FocusRegion, file_name: str, shown: Box, size: tuple[int, 
         f"shown with its surroundings (the box [x={x:.3f}, y={y:.3f}, w={w:.3f}, h={h:.3f}] of the page, "
         f"{size[0]}x{size[1]}px), everything outside it dimmed. Answer about what lies within the {shape}; "
         "what lies around it is there to orient you."
+    )
+
+
+def rectangle(box: Box) -> Outline:
+    x, y, w, h = box
+    return ((x, y), (x + w, y), (x + w, y + h), (x, y + h))
+
+
+def region_text(roi: Box, shown: Box, what: str, size: tuple[int, int]) -> str:
+    x, y, w, h = roi
+    cx, cy, cw, ch = shown
+    return (
+        f"Region [x={x:.3f}, y={y:.3f}, w={w:.3f}, h={h:.3f}] (shares of the page, origin top left) of {what}, "
+        f"outlined in blue. The image shows it with its surroundings (the box [x={cx:.3f}, y={cy:.3f}, w={cw:.3f}, "
+        f"h={ch:.3f}] of the page, {size[0]}x{size[1]}px), lightened outside the outline, so a thing the outline "
+        "cuts is seen whole. A thing is in the region when its centre lies inside the outline, so looks side by "
+        "side add up without counting it twice."
     )
 
 

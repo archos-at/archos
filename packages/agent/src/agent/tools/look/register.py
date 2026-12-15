@@ -32,6 +32,7 @@ from .place import PlaceFacts
 from .place import document_licence
 from .place import place_facts
 from .place import render_place
+from .place_look import context_of
 from .resolve import Resolved
 from .resolve import resolve_document
 
@@ -47,15 +48,15 @@ def _default_max_dim() -> int:
 
 
 DESCRIPTION = (
-    "Shows you a page of a document as an image; with `region=[x, y, w, h]` only that box, sharper. "
-    "`document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means "
+    "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue "
+    "in its lightened surroundings, so what it cuts is seen whole. "
+    "`document`: the file name from the inventory or a hit's `Citation:` line, or a document id; empty means "
     "the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the "
-    "page as shown: 0 to 1, origin top left, never pixels. A hit's `Region:` line gives the numbers for the "
-    "place it sits. "
+    "page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line gives its place. "
     "Where something lies on a sheet is read off the image, not off the text. "
-    "`question` (optional): a second reader, the office's vision model, answers it from the same crop as short "
-    "lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a "
-    "look. A look's result carries its `[N]` to cite. A look that finds nothing is reported as absence in the "
+    "`question` (optional): a second reader, the office's vision model, answers it from the same crop in "
+    "lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look's result carries its "
+    "`[N]` to cite. A look that finds nothing is reported as absence in the "
     f"prose, not shown as a card. At most {MAX_IMAGE_VIEWS_PER_TURN} looks per turn, at most "
     f"{MAX_OVERVIEW_VIEWS_PER_TURN} of them whole pages; every result says how many are left. Fails open with a "
     "sentence saying why."
@@ -247,7 +248,6 @@ async def _run_look(
     limits: Any,
 ) -> tuple[list[dict] | str, Resolved | str | None]:
     from knowledge_layer.view_image import View
-    from knowledge_layer.view_image import render_view
     from knowledge_layer.view_image import turn_sees
 
     resolved: Resolved | str | None = None
@@ -256,22 +256,7 @@ async def _run_look(
         if isinstance(resolved, str):
             result: list[dict] | str = resolved
         else:
-            render = render_view(
-                resolved.file_name,
-                page,
-                resolved.collection,
-                region,
-                limits=limits,
-                tool=TOOL,
-                document_id=resolved.document_id,
-            )
-            if _may_glow(resolved):
-                _, rendered = await asyncio.gather(
-                    show_reading(resolved.target.body(), resolved.target.document_id, resolved.signed, page, region),
-                    render,
-                )
-            else:
-                rendered = await render
+            rendered = await _rendered(resolved, page, region, limits)
             if isinstance(rendered, View):
                 place = place_facts(resolved, page, rendered.region)
                 licence = await licence_of(resolved)
@@ -293,6 +278,54 @@ async def _run_look(
         result = refused.message
     _observe(document, page, region, result, resolved, asked=bool((question or "").strip()))
     return result, resolved
+
+
+async def _rendered(resolved: Resolved, page: int, region: list[float] | None, limits: Any) -> Any:
+    from knowledge_layer.view_image import View
+    from knowledge_layer.view_image import render_view
+
+    roi = _roi(region)
+    render = render_view(
+        resolved.file_name,
+        page,
+        resolved.collection,
+        list(context_of(roi)) if roi else region,
+        limits=limits,
+        tool=TOOL,
+        document_id=resolved.document_id,
+        text_region=roi,
+    )
+    if _may_glow(resolved):
+        glow = show_reading(resolved.target.body(), resolved.target.document_id, resolved.signed, page, region)
+        _, rendered = await asyncio.gather(glow, render)
+    else:
+        rendered = await render
+    if isinstance(rendered, View) and roi is not None:
+        return await asyncio.to_thread(_marked, rendered, roi)
+    return rendered
+
+
+def _roi(region: Any) -> tuple[float, float, float, float] | None:
+    from knowledge_layer.view_image import parse_region
+
+    try:
+        return parse_region(region) if region is not None else None
+    except ValueError:
+        return None
+
+
+def _marked(rendered: Any, roi: tuple[float, float, float, float]) -> Any:
+    from agent.common.image_view_budget import remaining_views_text
+
+    from .place_look import framed_jpeg
+    from .place_look import rectangle
+    from .place_look import region_text
+
+    shown = rendered.region
+    left = remaining_views_text()
+    tail = f" {left}" if left and rendered.text.endswith(left) else ""
+    text = region_text(roi, shown, rendered.what, (rendered.width, rendered.height)) + tail
+    return replace(rendered, jpeg=framed_jpeg(rendered.jpeg, shown, rectangle(roi)), region=roi, text=text)
 
 
 async def run_place_look(document: str, frame: Any, *, limits: Any = None) -> list[dict] | str:

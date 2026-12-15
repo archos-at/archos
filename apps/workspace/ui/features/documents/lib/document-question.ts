@@ -70,6 +70,7 @@ export function fileItemFromStatus(body: {
   displayName?: string | null
   fileSize?: number | null
   contentType?: string | null
+  contentHash?: string | null
   status?: string | null
   createdAt?: string | Date
   errorMessage?: string | null
@@ -90,6 +91,7 @@ export function fileItemFromStatus(body: {
   displayName: string | null
   fileSize: number | null
   contentType: string | null
+  contentHash?: string | null
   status: string | null
   folderId: null
   createdAt: string
@@ -112,6 +114,7 @@ export function fileItemFromStatus(body: {
     displayName: body.displayName ?? null,
     fileSize: body.fileSize ?? null,
     contentType: body.contentType ?? null,
+    ...(body.contentHash !== undefined ? { contentHash: body.contentHash } : {}),
     status: body.status ?? null,
     folderId: null,
     createdAt:

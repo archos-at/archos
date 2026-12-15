@@ -74,6 +74,7 @@ export const sheetReview: typeof en = {
     noNumberHint: 'Das heißt nicht, dass es keine gibt. Versuchen Sie es gleich noch einmal, oder tippen Sie eines auf dem Blatt an.',
     notLookedAt: '{count, plural, one {# Stelle konnte nicht angesehen werden.} other {# Stellen konnten nicht angesehen werden.}}',
     leftOut: '{count, plural, one {# weiteres wurde nicht angesehen.} other {# weitere wurden nicht angesehen.}} Ziehen Sie einen kleineren Rahmen, um den Rest zu zählen.',
+    unreadAreas: '{count, plural, one {Ein Teil des Blatts wurde} other {# Teile des Blatts wurden}} nicht rechtzeitig angesehen, dort ist nichts gezählt. Das heißt nicht, dass dort keine sind.',
     exampleInLegend: 'Das gewählte ist das Muster der Legende und wird darum nicht mitgezählt.',
     toCheck: '{count, plural, one {# Stelle zu prüfen} other {# Stellen zu prüfen}}',
     checked: 'Alle Stellen geprüft.',

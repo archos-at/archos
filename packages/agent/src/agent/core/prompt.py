@@ -86,7 +86,7 @@ def _shown_place(region: Any) -> str:
         f"The `look` after the question already shows page {region.page} at this place: the place outlined with its "
         "surroundings and the outside dimmed, the printed text whose centre lies inside it, and the whole page with "
         "the place marked. Answer about what lies within the outline from that. Call `look` only to see more: a "
-        "sharper detail, something outside the place that the answer needs (say so), or the same place in an "
+        "sharper detail, something outside the place that the answer needs, or the same place in an "
         "earlier Fassung."
     )
 
