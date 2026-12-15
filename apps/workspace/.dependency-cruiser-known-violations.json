@@ -2482,23 +2482,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/knowledge/lib/resolve-corpus-file.ts",
-    "to": "ui/features/chat/lib/document-names.ts",
-    "unresolvedTo": "@/features/chat/lib/document-names",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/layout/components/chat-area/chat-area-helpers.ts",
     "to": "ui/features/chat/components/ChatThinking.tsx",
     "unresolvedTo": "@/features/chat/components/ChatThinking",
