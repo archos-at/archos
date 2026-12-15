@@ -33,6 +33,7 @@ vi.mock('./ifc-viewer-canvas', () => ({
     onBounds?: (bounds: { minMetres: number; maxMetres: number } | null) => void
     onSelect?: (element: BimViewerElement | null) => void
     onHover?: (hover: ViewerHover | null) => void
+    onContextTarget?: (target: { x: number; y: number; element: BimViewerElement | null; atMetres: number | null }) => void
   }) => {
     const { onStatus, onBounds } = props
     useEffect(() => {
@@ -48,6 +49,11 @@ vi.mock('./ifc-viewer-canvas', () => ({
         <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
         <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
         <button type="button" data-testid="click-wall" onClick={() => props.onSelect?.(WALL)} />
+        <button
+          type="button"
+          data-testid="right-click-wall"
+          onClick={() => props.onContextTarget?.({ x: 40, y: 30, element: WALL, atMetres: 1.2 })}
+        />
       </>
     )
   },
@@ -381,6 +387,19 @@ describe('ModelView — an element', () => {
     await user.click(within(offer).getByRole('button', { name: 'Ask' }))
 
     expect(ask).toHaveBeenCalledWith({ globalId: 'g-w1', name: 'AW 38', ifcClass: 'IfcWall', storey: 'Erdgeschoss' })
+  })
+
+  it('isolates every wall on the floor from the right-click menu, names it, and shows everything again', async () => {
+    const user = userEvent.setup()
+    state.elements = [WALL, { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }, { ...WALL, globalId: 'g-d1', expressId: 31, ifcType: 'IfcDoor', name: 'T1' }]
+    render(<Harness />)
+    await user.click(await screen.findByTestId('right-click-wall'))
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId('ifc-canvas') })
+    await user.click(await screen.findByRole('menuitem', { name: 'Isolate all walls (2)' }))
+
+    expect(screen.getByTestId('model-isolation')).toHaveTextContent('Only walls (2)')
+    await user.click(within(screen.getByTestId('model-isolation')).getByRole('button', { name: 'Show everything again' }))
+    expect(screen.queryByTestId('model-isolation')).not.toBeInTheDocument()
   })
 
   it('offers no Ask where no question may be asked', async () => {

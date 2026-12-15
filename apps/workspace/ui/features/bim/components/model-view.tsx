@@ -254,6 +254,20 @@ function ModelBar({ model }: { model: ModelViewController }): JSX.Element {
         data-testid="model-bar"
         className="flex max-w-full flex-wrap-reverse items-center justify-center gap-2"
       >
+        {model.isolation && (
+          <FloatingToolbar data-testid="model-isolation" className="pointer-events-auto pl-3">
+            <span className="text-sm">{model.isolation}</span>
+            <ViewerIconButton
+              label={t('stage.isolatedClear')}
+              icon={X}
+              data-attr="model-isolation-clear"
+              onClick={() => {
+                viewport.visibility.showEverything()
+                model.focusViewport()
+              }}
+            />
+          </FloatingToolbar>
+        )}
         <FloatingToolbar
           aria-label={t('view.place')}
           data-testid="model-place"

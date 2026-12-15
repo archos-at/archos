@@ -71,6 +71,9 @@ alone, and the cut moves with you: from **EG** at +1,00 to **1. OG** lands at
 +1,00 over the 1. OG floor. In 3D, a second click or **Alle Geschoße** shows the
 whole building again; a Grundriss always shows one storey.
 
+While something is isolated, a pill above the bar says what, such as **Nur
+Wände (12)** or **Nur AW 38**, and its × shows everything again.
+
 Under the building, in a pill of their own, sit **Letzte Änderung rückgängig machen**,
 **Alle Bauteile wieder einblenden** once something is hidden, **Einpassen**, and
 the view menu: Grundriss and the four elevations, Parallel, Durchsichtig,
@@ -92,7 +95,8 @@ the open tool, the properties, the selection.
 A right-click on a component selects it and opens a short menu, also by a long
 press on a tablet or the context-menu key on the selected component:
 **Eigenschaften**, **Fragen**, **Heranzoomen**, **Isolieren** (or **Rest wieder
-zeigen**), **Ausblenden** and **Auf dieser Höhe schneiden**, which puts the
+zeigen**), **Alle Wände isolieren (12)** for every component of its class on the
+storey in view, **Ausblenden** and **Auf dieser Höhe schneiden**, which puts the
 Schnitt at the height you clicked. Below them, and alone on empty space, sit
 what concerns the whole view: **Alle Bauteile wieder einblenden** and **Schnitt
 entfernen** when you changed them, and **Ganzes Modell einpassen**. While measuring, the menu
