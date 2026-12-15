@@ -163,6 +163,21 @@ describe('the bar of the one view (the default screen)', () => {
     expect(screen.getByTestId('plan-tool-armed')).toBe(hint)
   })
 
+  it('puts the taken tool’s own „?“ beside its word, and none while no tool is in hand', async () => {
+    render(view())
+    const annotate = await screen.findByTestId('inline-annotate')
+    expect(screen.queryByTestId('annotate-help')).toBeNull()
+    expect(screen.queryByTestId('measure-help')).toBeNull()
+
+    fireEvent.click(annotate)
+    expect(annotate.nextElementSibling).toBe(await screen.findByTestId('annotate-help'))
+    expect(screen.queryByTestId('measure-help')).toBeNull()
+
+    fireEvent.click(screen.getByTestId('plan-tool-measure'))
+    expect(screen.getByTestId('plan-tool-measure').nextElementSibling).toBe(await screen.findByTestId('measure-help'))
+    expect(screen.queryByTestId('annotate-help')).toBeNull()
+  })
+
   it('keeps the line a screen reader listens to in place while tools are taken and laid down, and changes only its words', async () => {
     render(view())
     const annotate = await screen.findByTestId('inline-annotate')

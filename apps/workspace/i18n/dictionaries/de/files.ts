@@ -2443,6 +2443,13 @@ export const files: typeof en.files = {
       remindFailed: 'Erinnern fehlgeschlagen. Bitte erneut versuchen.',
     },
     draftCard: 'Neue Anmerkung',
+    annotateHelp: {
+      title: 'So setzen Sie Anmerkungen',
+      pin: { name: 'Punkt', pointer: 'Auf die Stelle klicken.', touch: 'Auf die Stelle tippen.' },
+      frame: { name: 'Bereich', pointer: 'Einen Rahmen um das Detail ziehen.', touch: 'Mit einem Finger einen Rahmen um das Detail ziehen.' },
+      after: 'Danach schreiben Sie Ihre Anmerkung in die Karte, die sich daneben öffnet.',
+      keys: { cancel: { key: 'Esc', does: 'abbrechen' } },
+    },
     measure: {
       label: 'Messen',
       modesLabel: 'Was messen',
@@ -2475,7 +2482,6 @@ export const files: typeof en.files = {
         'Für diese Seite ist kein Maßstab bekannt. Legen Sie ihn mit einer bekannten Strecke fest, dann können Sie Räume messen.',
       sheetOnly: 'Ohne Maßstab: gemessen wird auf dem Blatt, in Millimetern',
       help: {
-        open: 'So messen Sie',
         title: 'So messen Sie',
         line: { name: 'Strecke', pointer: 'Punkte nacheinander anklicken. Doppelklick oder Enter beendet.', touch: 'Punkte nacheinander antippen. „Fertig“ beendet.' },
         area: { name: 'Fläche', pointer: 'Zum Schluss wieder auf den ersten Punkt klicken.', touch: '„Fläche schließen“ oder wieder den ersten Punkt antippen.' },

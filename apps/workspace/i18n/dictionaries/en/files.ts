@@ -2424,6 +2424,13 @@ export const files = {
       remindFailed: 'Could not remind. Try again.',
     },
     draftCard: 'New annotation',
+    annotateHelp: {
+      title: 'How to annotate',
+      pin: { name: 'Point', pointer: 'Click the place.', touch: 'Tap the place.' },
+      frame: { name: 'Area', pointer: 'Drag a frame around the detail.', touch: 'Drag a frame around the detail with one finger.' },
+      after: 'Then write your annotation in the card that opens beside it.',
+      keys: { cancel: { key: 'Esc', does: 'cancel' } },
+    },
     measure: {
       label: 'Measure',
       modesLabel: 'What to measure',
@@ -2456,7 +2463,6 @@ export const files = {
         'No scale is known for this page. Set it from a length you know, then you can measure rooms.',
       sheetOnly: 'No scale: measuring on the sheet, in millimetres',
       help: {
-        open: 'How to measure',
         title: 'How to measure',
         line: { name: 'Length', pointer: 'Click the points one after another. A double click or Enter ends.', touch: 'Tap the points one after another. "Done" ends.' },
         area: { name: 'Area', pointer: 'Finish with a click back on the first point.', touch: '"Close the area", or tap the first point again.' },

@@ -32,13 +32,13 @@ export function PlanTools({
   inHand,
   onArm,
   refused = {},
-  help = null,
+  help = {},
 }: {
   offered: ReadonlySet<PlanTool>
   inHand: PlanTool | null
   onArm: (tool: PlanTool) => void
   refused?: Partial<Record<BarTool, string>>
-  help?: ReactNode
+  help?: Partial<Record<BarTool, ReactNode>>
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const words = WORDS.filter(({ tool }) => offered.has(tool))
@@ -75,7 +75,7 @@ export function PlanTools({
                 {t(`preview.drawingTools.hint.${copy}`)}
               </TooltipContent>
             </Tooltip>
-            {tool === 'measure' && pressedBy(tool, inHand) && help}
+            {pressedBy(tool, inHand) && help[tool]}
           </Fragment>
         )
       })}

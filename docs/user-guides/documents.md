@@ -808,7 +808,8 @@ opened over it hide it, with what you were writing, until they close or you
 press its pin again). Opened from
 the keyboard, the thread takes the focus; closed, the focus goes back to the
 pin. The bar under the document carries two
-words. **Anmerkung** takes a pin in hand: press where it goes and write. The
+words. **Anmerkung** takes a pin in hand: press where it goes and write, or
+drag a frame around a detail; the „?“ beside it (or the key `?`) shows both. The
 draft is one field: the first @ names who has it next, the line under it says
 so („Sie → Anna Berger · einarbeiten“; with no @, you keep it: „Sie · einarbeiten“), and **Setzen** sets
 it. Where your office measures, **Messen** stands beside it on a computer and a
