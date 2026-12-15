@@ -148,7 +148,6 @@ from .text import _FOLD  # noqa: F401
 from .text import _coerce_int
 from .text import _pages_label  # noqa: F401
 from .text import _shorten  # noqa: F401
-from .versions import version_blocks
 from .text import _words  # noqa: F401
 from .text import fold  # noqa: F401
 from .tool_text import _LIST_FILES_DESCRIPTION
@@ -184,6 +183,7 @@ from .turn import personal_shelf_rows
 from .turn import restrict_rows_to_turn  # noqa: F401
 from .turn import shelf_restricted_message  # noqa: F401
 from .turn import turn_shelves
+from .versions import version_blocks
 
 logger = logging.getLogger(__name__)
 

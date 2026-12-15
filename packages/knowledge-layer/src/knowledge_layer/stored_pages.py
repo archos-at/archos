@@ -74,6 +74,8 @@ def _refused(file_name: str, version: VersionSelector | None, reason: str) -> St
         return StoredReadRefused(ambiguous_name_message(file_name))
     asked = f"{file_name}@{version.shown()}" if version is not None else file_name
     return StoredReadRefused(f"'{asked}' may not be read in this conversation ({reason}).")
+
+
 ChunkReader = Callable[[str, str, str | None], list[tuple[Any, str, dict[str, Any]]] | None]
 
 
@@ -172,8 +174,10 @@ async def read_stored(
 ) -> PageText | None:
     """None means "not stored yet, or the store is down": only then may the current version come from the index."""
     finder = locate or _locate
-    lookup = finder(collection, file_name, document_id) if version is None else finder(
-        collection, file_name, document_id, version=version
+    lookup = (
+        finder(collection, file_name, document_id)
+        if version is None
+        else finder(collection, file_name, document_id, version=version)
     )
     try:
         stored = await asyncio.wait_for(lookup, FETCH_TIMEOUT_SECONDS)

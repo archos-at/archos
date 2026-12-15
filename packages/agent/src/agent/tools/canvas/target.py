@@ -35,8 +35,6 @@ def is_uuid(value: str) -> bool:
     return bool(_UUID.match(value.strip()))
 
 
-
-
 def _attr(row: Any, name: str) -> Any:
     return row.get(name) if isinstance(row, dict) else getattr(row, name, None)
 
