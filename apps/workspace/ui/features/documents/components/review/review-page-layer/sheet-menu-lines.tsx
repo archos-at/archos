@@ -1,13 +1,12 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
   CalendarDays,
   Check,
   CornerDownLeft,
   Eye,
-  FileText,
   Hash,
   Link2,
   MessageSquarePlus,
@@ -20,7 +19,6 @@ import {
   User,
   X,
 } from 'lucide-react'
-import { DropdownMenuEntries, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import {
   DropdownMenuCheckboxItem,
@@ -44,6 +42,7 @@ import type { DocumentReview } from '../../../hooks/use-document-review'
 import type { PageSize } from '../../../hooks/use-sheet-tape'
 import type { MenuEntry, MenuHeading, MenuLine } from '../../../lib/file-view-menu'
 import { nextStepOf } from '../../../lib/review-balls'
+import { FileSubmenu } from '../../document-actions/file-submenu'
 import { measuredNote } from '../measure/measured-note'
 import { reviewToast } from '../review-toaster'
 import type { MeasureFrom, MenuSpot, SheetMenuHost, SpotFacts } from './sheet-menu'
@@ -188,21 +187,6 @@ export function SheetMenuLines(props: LinesProps): JSX.Element {
   )
 }
 
-export function FileSubmenu({ entries }: { entries: readonly ActionMenuEntry[] }): JSX.Element {
-  const t = useTranslations(filesCopy)
-  return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger data-testid="sheet-menu-file" data-attr="sheet-menu-file">
-        <FileText aria-hidden />
-        {t('review.menu.file')}
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="w-64">
-        <DropdownMenuEntries entries={entries} />
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
-  )
-}
-
 const dayAfter = (days: number): string => {
   const date = new Date()
   date.setDate(date.getDate() + days)
@@ -212,7 +196,14 @@ const dayAfter = (days: number): string => {
 function MarkSubmenu({ entry, annotation, review }: { entry: 'assignee' | 'due' | 'visibleTo'; annotation: AnnotationView; review: DocumentReview }): JSX.Element {
   const t = useTranslations(filesCopy)
   const failed = () => toast.error(t('review.actionFailed'), reviewToast())
-  const update = (changes: Parameters<DocumentReview['update']>[1]) => void review.update(annotation.id, changes).catch(failed)
+  const [saving, setSaving] = useState(false)
+  const update = (changes: Parameters<DocumentReview['update']>[1]) => {
+    setSaving(true)
+    void review
+      .update(annotation.id, changes)
+      .catch(failed)
+      .finally(() => setSaving(false))
+  }
   const [assignees] = useDocumentAssignees(review.documentId, entry === 'assignee')
   const [Icon, label, attr] = entry === 'assignee' ? [User, t('review.menu.assignee'), 'sheet-menu-assignee'] : entry === 'due' ? [CalendarDays, t('review.menu.due'), 'sheet-menu-due'] : [Eye, t('review.menu.visibleTo'), 'sheet-menu-visible']
   return (
@@ -233,7 +224,7 @@ function MarkSubmenu({ entry, annotation, review }: { entry: 'assignee' | 'due' 
           </DropdownMenuRadioGroup>
         </DropdownMenuSubContent>
       ) : (
-        <GuestChoice annotation={annotation} review={review} update={update} />
+        <GuestChoice annotation={annotation} review={review} update={update} saving={saving} />
       )}
     </DropdownMenuSub>
   )
@@ -257,7 +248,8 @@ function AssigneeChoice({ annotation, assignees, update }: { annotation: Annotat
   )
 }
 
-function GuestChoice({ annotation, review, update }: { annotation: AnnotationView; review: DocumentReview; update: Update }): JSX.Element {
+/** Each guest box writes the whole list, so the boxes wait for one write to land before the next starts from it. */
+function GuestChoice({ annotation, review, update, saving }: { annotation: AnnotationView; review: DocumentReview; update: Update; saving: boolean }): JSX.Element {
   const guests = (review.round.review?.people ?? []).filter((person) => person.external)
   const shared = annotation.sharedWith ?? []
   const current = shared.includes(SHARED_WITH_ALL) ? guests.map((each) => each.personId) : shared
@@ -267,6 +259,7 @@ function GuestChoice({ annotation, review, update }: { annotation: AnnotationVie
         <DropdownMenuCheckboxItem
           key={guest.personId}
           checked={shared.includes(SHARED_WITH_ALL) || shared.includes(guest.personId)}
+          disabled={saving}
           onSelect={(event) => event.preventDefault()}
           onCheckedChange={(checked) => update({ sharedWith: checked ? [...new Set([...current, guest.personId])] : current.filter((id) => id !== guest.personId) })}
         >

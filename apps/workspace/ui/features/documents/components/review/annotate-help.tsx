@@ -3,9 +3,9 @@
 import type { JSX } from 'react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { ToolHelp } from './tool-help'
+import { ToolHelp, type HelpPlace } from './tool-help'
 
-export function AnnotateHelp({ touch, side }: { touch: boolean; side?: 'top' | 'left' }): JSX.Element {
+export function AnnotateHelp({ touch, place }: { touch: boolean; place?: HelpPlace }): JSX.Element {
   const t = useTranslations(filesCopy)
   const device = touch ? 'touch' : 'pointer'
   return (
@@ -13,7 +13,7 @@ export function AnnotateHelp({ touch, side }: { touch: boolean; side?: 'top' | '
       id="annotate"
       title={t('review.annotateHelp.title')}
       touch={touch}
-      side={side}
+      place={place}
       gestures={(['pin', 'frame'] as const).map((gesture) => ({
         id: gesture,
         picture: gesture,

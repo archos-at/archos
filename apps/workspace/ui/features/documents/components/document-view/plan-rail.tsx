@@ -24,8 +24,8 @@ export function PlanRail({ state, footPx }: { state: DocumentViewState; footPx: 
           onArm={fileView.take}
           refused={state.refusedTools}
           help={{
-            measure: <MeasureHelp touch={touch} side="left" onSheet={review.tape.unscaled(review.tape.page ?? viewPage)} />,
-            point: <AnnotateHelp touch={touch} side="left" />,
+            measure: <MeasureHelp touch={touch} place="rail" onSheet={review.tape.unscaled(review.tape.page ?? viewPage)} />,
+            point: <AnnotateHelp touch={touch} place="rail" />,
           }}
         />
       </div>

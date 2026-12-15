@@ -106,4 +106,17 @@ describe('how to annotate', () => {
     expect(within(card).getByTestId('annotate-help-frame')).toHaveTextContent('Mit einem Finger')
     expect(card).not.toHaveTextContent('Esc')
   })
+
+  it('beside the rail is a small „?“ disc, not a glyph, and opens the same card', async () => {
+    render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <AnnotateHelp touch={false} place="rail" />
+      </I18nProvider>
+    )
+    const disc = screen.getByRole('button', { name: 'So setzen Sie Anmerkungen' })
+    expect(disc).toHaveTextContent('?')
+    expect(disc.querySelector('svg')).toBeNull()
+    await userEvent.click(disc)
+    expect(screen.getByTestId('annotate-help-card')).toHaveTextContent('Escabbrechen')
+  })
 })

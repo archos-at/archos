@@ -3,7 +3,8 @@
 # date: 2026-12-15
 features:
   - >
-    An open plan now shows Messen and Anmerkung in a column at its right edge,
-    and while one is in hand a short hint beside the pointer names the next step.
+    An open plan now shows Messen and Anmerkung as two square tools in a column at
+    its right edge, each named when the pointer rests on it, and while one is in
+    hand a short hint beside the pointer names the next step.
     A right-click on the page, an Anmerkung's pin, the space around the pages or
     selected text offers what fits there, with the file's own actions under „Datei“.

@@ -60,7 +60,7 @@ export function chipPlace(
   return { left, top }
 }
 
-/** With a mouse, the short hint follows the cursor over the stage and leaves with it, while it rests on a control, or while a right-click menu is open. */
+/** With a mouse, the short hint follows the cursor over the stage and leaves with it, while it rests on a control, or while a right-click menu is open; the cursor is followed while nothing waits too, so a tool taken up by its key finds it where it is. */
 export function HintChip({ waiting }: { waiting: ArmedWait | null }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const chip = useRef<HTMLSpanElement | null>(null)
@@ -69,7 +69,7 @@ export function HintChip({ waiting }: { waiting: ArmedWait | null }): JSX.Elemen
   wait.current = waiting
   useEffect(() => {
     const stage = chip.current?.parentElement?.parentElement
-    if (!stage || waiting === null) return
+    if (!stage) return
     const move = (event: PointerEvent) => {
       const node = chip.current
       const control = event.target instanceof Element ? event.target.closest(OVER_A_CONTROL) : null
@@ -94,7 +94,7 @@ export function HintChip({ waiting }: { waiting: ArmedWait | null }): JSX.Elemen
       stage.removeEventListener('pointerleave', leave)
       stage.removeEventListener('contextmenu', leave)
     }
-  }, [waiting])
+  }, [])
   return (
     <span className="pointer-events-none absolute inset-0 z-40 overflow-hidden" aria-hidden>
       <span

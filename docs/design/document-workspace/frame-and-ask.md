@@ -50,10 +50,10 @@ opened, or the person opens a document meanwhile, the first moves nothing.
 
 **The default screen** is the plan, its name, the
 [Index chip](aenderungen.md#the-index-chip) at the plan's top left, and two
-words on the plan: **Messen** and **Anmerkung**, one above the other in a
+tools on the plan: **Messen** and **Anmerkung**, one above the other in a
 rail at the stage's right edge, centred on what the sheets at its foot leave
-open. On touch the rail also carries **Fragen**; with a frame standing, it
-asks about that frame at once. A word in hand is filled dark, not tinted, with
+open. On touch the rail also carries **Fragen**, with the agent's sparkle; with a frame standing, it
+asks about that frame at once. A tool in hand is filled dark, not tinted, with
 its „?“ beside it, and says what it wants next in a few words: with a mouse a
 dark chip follows the cursor below and left of it, clear of the snap tag and
 the running length on its right, with „Esc“ beside it („Stelle anklicken“,
@@ -74,8 +74,10 @@ the press that fits the page again („Einpassen 125 %“, the percent in muted
 ink, between − and +) join that row, in the same place at every width and on
 every device. While a sheet
 covers the stage's foot the bar steps back under it, never peeking out. Finding text is
-in ⋯. From 280 px up the bar fits without scrolling. The rail keeps each
-word's glyph above its name at every width.
+in ⋯. From 280 px up the bar fits without scrolling. Each tool in the rail
+is a square of its glyph alone, 40 px (44 under touch), named in its tooltip
+with what it does and to a screen reader by its label: a glyph above its name
+made the rail 87 px wide, and „Anmerkung“ under its glyph did not fit a square.
 
 **The header.**
 

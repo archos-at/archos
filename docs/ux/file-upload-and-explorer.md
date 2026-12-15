@@ -447,15 +447,16 @@ already carried), with the MIME type in its tooltip; the date is on the Fassung.
   is decoded and kept lossless, at most 4096 × 4096 drawn. Nothing is converted
   or stored; `/api/documents/{id}/file` serves the picture as it is. GIF, BMP,
   SVG and TIFF keep the browser's `<img>`.
-- **Two words on the plan.** „Messen“ and „Anmerkung“ stand one above the
+- **Two tools on the plan.** „Messen“ and „Anmerkung“ stand one above the
   other in a rail at the stage's right edge, centred on what the sheets at its
-  foot leave open (`document-view/plan-rail.tsx`, the words in
+  foot leave open, each a square of its glyph named in its tooltip
+  (`document-view/plan-rail.tsx`, the tools in
   `document-view/plan-tools.tsx`); the viewer's pill at the foot keeps the pages
   and the zoom, and a meeting's bar takes its lead and the rail's place.
   „Anmerkung“ shows wherever the reader may set marks, „Messen“ above it on a
   drawing (`tape.available`) at every width but not on a phone, which has no
   measuring. Each takes its tool in hand on the page and a second press lays it
-  down, and its „?“ stands beside it while it is in hand; no word opens another
+  down, and its „?“ stands beside it while it is in hand; no tool opens another
   view. With „Messen“ in hand the points decide: two make a
   length, three or more an area (`closesShape` in `use-sheet-tape.ts`), and
   Enter, a double click, „Fertig“ at the value on touch or a click on the first

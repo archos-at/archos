@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type JSX } from 'react'
 import { Copy, MessageSquarePlus, MessageSquareText } from 'lucide-react'
+import { toast } from 'sonner'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import {
   DropdownMenu,
@@ -19,7 +20,7 @@ import type { FileViewState } from '../../lib/file-view-machine'
 import { entriesAt, type MenuEntry } from '../../lib/file-view-menu'
 import { focusBack } from '../../lib/menu-focus'
 import { selectedPassage, type SelectedPassage } from '../../lib/selected-passage'
-import { FileSubmenu } from '../review/review-page-layer/sheet-menu-lines'
+import { FileSubmenu } from '../document-actions/file-submenu'
 
 /** A right-click on selected words of a text: the passage pill's actions with Kopieren, then the file's own actions. */
 export function PassageMenu({
@@ -39,15 +40,16 @@ export function PassageMenu({
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const common = useTranslations(commonCopy)
-  const [menu, setMenu] = useState<{ x: number; y: number; passage: SelectedPassage; before: Element | null } | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; passage: SelectedPassage; text: string; before: Element | null } | null>(null)
   useEffect(() => {
     if (!container) return
     const open = (event: MouseEvent) => {
-      const passage = selectedPassage(document.getSelection())
+      const selection = document.getSelection()
+      const passage = selectedPassage(selection)
       if (!passage || passage.documentId !== documentId) return
       event.preventDefault()
       const box = container.getBoundingClientRect()
-      setMenu({ x: event.clientX - box.left, y: event.clientY - box.top, passage, before: document.activeElement })
+      setMenu({ x: event.clientX - box.left, y: event.clientY - box.top, passage, text: selection?.toString() ?? passage.text, before: document.activeElement })
     }
     container.addEventListener('contextmenu', open)
     return () => container.removeEventListener('contextmenu', open)
@@ -56,7 +58,7 @@ export function PassageMenu({
   const { passage } = menu
   const quote = passage.quote
   const acts: Partial<Record<MenuEntry, { icon: JSX.Element; label: string; onSelect: () => void }>> = {
-    copy: { icon: <Copy />, label: common('codeBlock.copy'), onSelect: () => void navigator.clipboard?.writeText(passage.text).catch(() => undefined) },
+    copy: { icon: <Copy />, label: common('codeBlock.copy'), onSelect: () => copy(menu.text, common('states.copyFailed')) },
     annotate: {
       icon: <MessageSquarePlus />,
       label: t('preview.frame.annotate'),
@@ -129,4 +131,12 @@ const NO_FACTS = {
   close: false,
   asNote: false,
   file: false,
+}
+
+function copy(text: string, failed: string): void {
+  try {
+    void navigator.clipboard.writeText(text).catch(() => toast.error(failed))
+  } catch {
+    toast.error(failed)
+  }
 }

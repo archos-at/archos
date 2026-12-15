@@ -78,6 +78,17 @@ describe('the hint by the cursor', () => {
     expect(chip).not.toBeVisible()
   })
 
+  it('does not come back where the cursor left it when a tool is taken up again by its key after the cursor went', () => {
+    const { rerender } = render(onStage('point'))
+    const chip = screen.getByTestId('plan-tool-chip')
+    fireEvent.pointerMove(screen.getByTestId('paper'), { clientX: 300, clientY: 200, pointerType: 'mouse' })
+    expect(chip).toBeVisible()
+    rerender(onStage(null))
+    fireEvent.pointerLeave(screen.getByTestId('stage'))
+    rerender(onStage('point'))
+    expect(chip).not.toBeVisible()
+  })
+
   it('shows nothing while nothing waits', () => {
     render(onStage(null))
     fireEvent.pointerMove(screen.getByTestId('paper'), { clientX: 300, clientY: 200, pointerType: 'mouse' })
@@ -140,7 +151,7 @@ describe('the rail', () => {
     )
     const rail = screen.getByTestId('plan-tools')
     expect(rail).toHaveAttribute('data-orientation', 'vertical')
-    expect(Array.from(rail.querySelectorAll('button[data-testid]'), (word) => word.textContent)).toEqual(expect.arrayContaining(['Measure', 'Annotation', 'Ask']))
+    expect(Array.from(rail.querySelectorAll('button[data-testid]'), (tool) => tool.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['Measure', 'Annotation', 'Ask']))
     expect(pressed()).toEqual(words)
     expect(['measure-help', 'annotate-help'].filter((id) => screen.queryByTestId(id))).toEqual(helps)
   })
