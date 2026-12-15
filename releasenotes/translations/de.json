@@ -128,6 +128,10 @@
     "de": "Wenn Sie als Viewer den Chat eines Projekts öffnen, sehen Sie jetzt, dass das Eingabefeld mit Begründung gesperrt ist, statt eine Frage einzugeben, die beim Senden fehlschlägt. Die Mitgliederliste zeigt die Rolle, die jede Person tatsächlich hat, statt engere Rollen auf „Viewer“ abzurunden."
   },
   {
+    "en": "A Word report ARCHOS writes now opens with its key figures set large on a light band and its one decision or finding marked in the accent colour, as its decks and PDFs do. An Excel sheet opens with a title and its key figures, which are formulas over the table, so they stay right when you change a value; a zero shows as a dash.",
+    "de": "Ein von ARCHOS erstellter Word-Bericht beginnt nun mit groß dargestellten Kennzahlen auf einem hellen Balken; eine Entscheidung oder Erkenntnis ist wie bei Präsentationen und PDFs in der Akzentfarbe hervorgehoben. Eine Excel-Tabelle beginnt mit einem Titel und Kennzahlen, die als Formeln auf der Tabelle basieren und bei Wertänderungen korrekt bleiben; eine Null wird als Strich angezeigt."
+  },
+  {
     "en": "A Word, Excel, PowerPoint, PDF or image file the agent makes in a chat now arrives as a file card with its first page, to open, download or file into the project as a draft for review. You see what you got before you keep it, and a rewrite shows the new version instead of a second card.",
     "de": "Eine Word-, Excel-, PowerPoint-, PDF- oder Bilddatei, die der Agent in einem Chat erstellt, wird jetzt als Dateikarte mit der ersten Seite angezeigt – zum Öffnen, Herunterladen oder Ablegen im Projekt als Entwurf zur Prüfung. Sie sehen, was Sie erhalten, bevor Sie die Datei übernehmen, und bei einer Überarbeitung wird die neue Version statt einer zweiten Karte angezeigt."
   },
@@ -170,6 +174,10 @@
   {
     "en": "A change label no longer moves by a pixel when its change opens, and with a mouse it takes only clicks on itself. A Brandschutz change's red label and the count on a „△“ are now as legible in dark mode as in light.",
     "de": "Das Änderungslabel verschiebt sich beim Öffnen einer Änderung nicht mehr um ein Pixel und reagiert bei Mausbedienung nur noch auf Klicks direkt darauf. Das rote Label einer Brandschutz-Änderung und die Zahl auf einem „△“-Symbol sind im Dunkelmodus jetzt genauso gut lesbar wie im Hellmodus."
+  },
+  {
+    "en": "A chart in a Word file or PDF no longer cuts a long label short.",
+    "de": "Ein Diagramm in einer Word-Datei oder PDF schneidet lange Beschriftungen nicht mehr ab."
   },
   {
     "en": "A chat answer no longer stays on “Thinking …” when the assistant gets stuck, and Stop response ends the answer.",
