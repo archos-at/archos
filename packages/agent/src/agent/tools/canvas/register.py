@@ -83,7 +83,7 @@ declare(
         ),
         members=(
             Member(
-                name="presence", status=None, step="annotations", writes_project_state=True, scripts=Scripts.IN_THE_RUN
+                name="presence", status=None, step="presence", writes_project_state=True, scripts=Scripts.IN_THE_RUN
             ),
             Member(
                 name="annotation_list",

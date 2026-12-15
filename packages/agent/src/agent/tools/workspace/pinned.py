@@ -98,11 +98,23 @@ def load_pinned(path: Path = PINNED_TOOLS_PATH) -> tuple[PinnedOperation, ...]:
 PINNED = load_pinned()
 
 
+_WORKSPACE_PHRASING = ("status.action.workspaceCall", "workspace")
+
+_PHRASING = {
+    "annotation-create": ("status.action.annotationsSet", "annotations"),
+    "bim-model-query": ("status.action.modelQuery", "model"),
+    "conversation-draft-file": ("status.action.draftFiled", "filing"),
+    "cross-project-brief": ("status.action.otherProjects", "otherProjects"),
+    "cross-project-search": ("status.action.otherProjects", "otherProjects"),
+}
+
+
 def _member(operation: PinnedOperation) -> Member:
+    status, step = _PHRASING.get(operation.name, _WORKSPACE_PHRASING)
     return Member(
         name=operation.tool,
-        status="status.action.workspaceCall",
-        step="workspace",
+        status=status,
+        step=step,
         writes_project_state=operation.writes_directly,
         scripts=Scripts.IN_THE_RUN,
         evidence=presenter_for(operation.name).evidence,

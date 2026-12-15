@@ -45,6 +45,19 @@ describe('a stored turn keeps its labels after a tool is renamed', () => {
   test.each(RECORDED_BEFORE_THE_RENAME)('%s still has a step name', (name) => {
     expect(stepNameLabel(name, t)).toMatch(/^thinking\.stepName\./)
   })
+
+  test('the pointer reads as presence in the document, as it did before it was renamed', () => {
+    for (const name of ['presence', 'room', 'point', 'highlight']) {
+      expect(stepNameLabel(name, t)).toBe('thinking.stepName.presence')
+    }
+    expect(stepNameLabel('annotation_list', t)).toBe('thinking.stepName.annotations')
+  })
+
+  test('a stored pinned write reads as what it wrote, not as the workspace', () => {
+    expect(stepNameLabel('annotation_update', t)).toBe('thinking.stepName.annotations')
+    expect(stepNameLabel('personal_memory_create', t)).toBe('thinking.stepName.note')
+    expect(stepNameLabel('cross_project_projects', t)).toBe('thinking.stepName.otherProjects')
+  })
 })
 
 describe('deriveExecutedSteps', () => {

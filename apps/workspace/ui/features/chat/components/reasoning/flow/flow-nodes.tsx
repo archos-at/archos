@@ -164,7 +164,7 @@ const FanSlotCard: FC<{
   ) : (
     <BareSourceCard
       name={fan.workspace ? fan.name : documentShortName(fan.name, fan.title)}
-      {...(fan.workspace ? { workspace: true } : {})}
+      {...(fan.workspace ? { workspace: true, ...(fan.title ? { title: fan.title } : {}) } : {})}
       {...(fan.loci ? { loci: fan.loci } : {})}
     />
   )

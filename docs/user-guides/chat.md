@@ -281,9 +281,12 @@ file, and with the pages actually read. What a search asked for stands whole on
 a muted line under its row, never as its heading: the row says where ARCHOS
 searched („Sucht im Basiswissen“, „Sucht im RIS: Arbeitsstättenverordnung“), the
 line under it „„Welche Bestimmungen …““. A search that found nothing says where
-it looked: „Sucht in OIB-RL 2 · kein Treffer“. A query of the building model or a
-call in the workspace says what it worked on („Fragt das Gebäudemodell ab“,
-„Arbeitet im Arbeitsbereich“), never the operation it ran. While the turn runs,
+it looked: „Sucht in OIB-RL 2 · kein Treffer“. A step in the workspace says what
+it does („Fragt das Gebäudemodell ab“, „Speichert eine Notiz“, „Legt eine Aufgabe
+an“, „Liest die Anmerkungen“), and a step of an operation the chat has no words for
+says „Arbeitet im Arbeitsbereich“, never the operation's name. A step whose rows
+are all of one such kind is named for it („Schritt 2 · Anmerkungen“), and its card
+says what was done („Anmerkungen gelesen“). While the turn runs,
 the line at the top says the same: „Sucht in den Dokumenten …“, „Liest
 OIB-Richtlinie 2, Ausgabe Mai 2023 …“. A status is a shape and a word (a ring for no
 hit, a triangle for a failed call with what that means for the answer on a line

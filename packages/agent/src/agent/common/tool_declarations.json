@@ -41,7 +41,7 @@
       {
         "name": "presence",
         "status": null,
-        "step": "annotations",
+        "step": "presence",
         "writes_project_state": true,
         "scripts": "in_the_run"
       },
@@ -307,8 +307,8 @@
     "members": [
       {
         "name": "cross_project_brief",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
+        "status": "status.action.otherProjects",
+        "step": "otherProjects",
         "writes_project_state": false,
         "scripts": "in_the_run",
         "evidence": {
@@ -318,8 +318,8 @@
       },
       {
         "name": "cross_project_search",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
+        "status": "status.action.otherProjects",
+        "step": "otherProjects",
         "writes_project_state": false,
         "scripts": "in_the_run",
         "evidence": {
@@ -329,22 +329,22 @@
       },
       {
         "name": "annotation_create",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
+        "status": "status.action.annotationsSet",
+        "step": "annotations",
         "writes_project_state": true,
         "scripts": "in_the_run"
       },
       {
         "name": "conversation_draft_file",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
+        "status": "status.action.draftFiled",
+        "step": "filing",
         "writes_project_state": true,
         "scripts": "in_the_run"
       },
       {
         "name": "bim_model_query",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
+        "status": "status.action.modelQuery",
+        "step": "model",
         "writes_project_state": false,
         "scripts": "in_the_run"
       }
