@@ -471,7 +471,7 @@ describe('ChatArea — the jump-to-latest button', () => {
     }
   })
 
-  test('stands in its own band from the composer’s top, the thread fading out under it, never on a line of text', () => {
+  test('stands in its own band down to the composer card’s top, the thread fading out under it, never on a line of text', () => {
     const restore = withGeometry()
     try {
       vi.mocked(useChatStore).mockImplementation(
@@ -486,7 +486,9 @@ describe('ChatArea — the jump-to-latest button', () => {
       expect(band).toContainElement(screen.getByRole('button', { name: 'Scroll to latest' }))
       expect(band.className).toMatch(/\bbg-gradient-to-t\b/)
       expect(band.className).toMatch(/\bfrom-background\b/)
-      expect(band.className).toContain('bottom-[var(--composer-h,11rem)]')
+      expect(band.className).toContain('bottom-[calc(var(--composer-h,11rem)_-_var(--composer-lead,0px))]')
+      expect(band).toHaveClass('pb-[calc(var(--composer-lead,0px)_+_1rem)]', 'z-10')
+      expect(screen.getByTestId('thread-status-dock')).toHaveClass('z-20')
     } finally {
       restore()
     }
