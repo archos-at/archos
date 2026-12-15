@@ -135,7 +135,9 @@ async def test_an_invalid_region_costs_no_view():
 
 @pytest.mark.usefixtures("_viewable")
 async def test_a_model_that_takes_no_images_is_told_so_instead_of_breaking_the_turn(monkeypatch):
-    monkeypatch.setattr(model_vision, "_fetch_catalog", lambda: {"some/text-model": False})
+    monkeypatch.setattr(
+        model_vision, "_fetch_catalog", lambda: {"some/text-model": model_vision.ModelFacts(accepts_images=False)}
+    )
     token = image_view_budget.begin_image_view_budget()
     try:
         with model_vision.chat_model_scope("some/text-model"):

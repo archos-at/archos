@@ -189,6 +189,28 @@ class TestTheBudget:
 
         result = await middleware.awrap_tool_call(_request("list_files"), handler)
         assert result.status == "error" and "list_files failed" in result.content
+        assert "RuntimeError: boom" in result.content, "the model sees why the call failed"
+
+    async def test_a_result_carries_the_clock_when_the_run_has_a_time_budget(self, read_log):
+        middleware = IntakeToolMiddleware(max_steps=5, finish_tool="finish_intake", max_seconds=1200)
+
+        async def handler(request):
+            return ToolMessage(content="ok", tool_call_id=request.tool_call["id"], name=request.tool_call["name"])
+
+        result = await middleware.awrap_tool_call(_request("list_files"), handler)
+        finished = await middleware.awrap_tool_call(_request("finish_intake"), handler)
+
+        assert result.content.startswith("ok\n\n[intake clock: ")
+        assert "s of 1200 s elapsed, 1 of 5 tool calls used]" in result.content
+        assert finished.content == "ok"
+
+    async def test_without_a_time_budget_a_result_is_unchanged(self, read_log):
+        middleware = IntakeToolMiddleware(max_steps=5, finish_tool="finish_intake")
+
+        async def handler(request):
+            return ToolMessage(content="ok", tool_call_id=request.tool_call["id"], name=request.tool_call["name"])
+
+        assert (await middleware.awrap_tool_call(_request("list_files"), handler)).content == "ok"
 
 
 class TestReadsThePagesFromTheVectorStore:
