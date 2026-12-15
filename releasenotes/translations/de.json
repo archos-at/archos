@@ -5872,6 +5872,10 @@
     "de": "Die Herleitung unter einer Antwort bleibt in ihrem Panel, wenn der Chat wieder in den sichtbaren Bereich kommt oder die gesamte Seite erfasst wird. Zuvor konnten ihre Frage, Quellenkarten und Grundlagen über den rechten Rand hinausragen, sodass die letzten Wörter abgeschnitten wurden."
   },
   {
+    "en": "The IFC viewer has a search: press Suchen, the slash key or ⌘F and type a name, a class such as „Tür“, a storey, a Kennzeichen or a GlobalId. Picking a hit selects the component and zooms to it, and with several hits the first row isolates them all.",
+    "de": "Der IFC-Viewer bietet eine Suche: Drücken Sie auf „Suchen“, die Schrägstrich-Taste oder ⌘F und geben Sie einen Namen, eine Klasse wie „Tür“, ein Geschoss, ein Kennzeichen oder eine GlobalId ein. Wenn Sie einen Treffer auswählen, wird die Komponente markiert und herangezoomt; bei mehreren Treffern isoliert die erste Zeile alle."
+  },
+  {
     "en": "The Inbox, the Archiv and the chat history now open as panels you can pull down to close, by dragging the handle at the top on your phone or with the mouse. Closing plays out smoothly instead of cutting away.",
     "de": "Die Inbox, das Archiv und der Chat-Verlauf öffnen sich jetzt als Panels, die Sie zum Schließen nach unten ziehen: am Griff oben, auf dem Telefon oder mit der Maus. Das Schließen läuft sanft ab, statt abrupt zu verschwinden."
   },
