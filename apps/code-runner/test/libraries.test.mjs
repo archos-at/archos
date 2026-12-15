@@ -4,7 +4,7 @@ import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { extractText, getDocumentProxy } from "unpdf";
 import manifest from "../libraries.json" with { type: "json" };
-import { returned, startRunner } from "./harness.mjs";
+import { b64, returned, startRunner } from "./harness.mjs";
 
 let runner;
 before(async () => {
@@ -288,6 +288,23 @@ for (const lib of manifest.libraries) {
     timings[lib.name] = `${result.wallMs} ms (run ${result.durationMs} ms)`;
   });
 }
+
+test("a skill's script the run imports reaches a library by its npm name, and does not come back", async () => {
+  const { body } = await runner.run({
+    source: `import { launch } from "/workspace/skills/docx/scripts/charts.js";
+      export default async () => launch();`,
+    files: [
+      {
+        path: "/workspace/skills/docx/scripts/charts.js",
+        base64: b64(`import puppeteer from "@cloudflare/puppeteer";
+          export const launch = () => puppeteer.launch(env.BROWSER).then(() => "launched", (error) => error.message);`),
+      },
+    ],
+  });
+  assert.equal(body.status, "ok", body.stderr);
+  assert.match(body.value, /no browser/, "this suite's runner has none: the import resolved and launch was reached");
+  assert.deepEqual(body.files, [], "the script sent in is not returned as changed");
+});
 
 test("house-style is gone: a file takes its look from /workspace/design/", async () => {
   const { body } = await runner.run({ source: `import { colors } from "house-style"; export default () => colors;` });

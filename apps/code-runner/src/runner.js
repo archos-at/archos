@@ -40,6 +40,13 @@ export function renameSpecifiers(source) {
   return renamed;
 }
 
+export function importable(file) {
+  if (!SCRIPT_FILE.test(file.path)) return file.bytes;
+  const text = decoder.decode(file.bytes);
+  const renamed = renameSpecifiers(text);
+  return renamed === text ? file.bytes : new TextEncoder().encode(renamed);
+}
+
 const BINARY_MODULE = "export default null;";
 
 export function withBinaryModules(loader, binaries) {
@@ -178,9 +185,10 @@ async function runIn(ws, run) {
   const sent = new Map();
   await ws.fs.mkdir(WORKSPACE_ROOT, { recursive: true });
   for (const file of run.files) {
+    const bytes = importable(file);
     await ws.fs.mkdir(file.path.slice(0, file.path.lastIndexOf("/")), { recursive: true });
-    await ws.fs.writeFile(file.path, file.bytes);
-    sent.set(file.path, await sha256(file.bytes));
+    await ws.fs.writeFile(file.path, bytes);
+    sent.set(file.path, await sha256(bytes));
   }
   const outcome = await execute(ws, run);
   const collected = await collectChanged(ws, sent);
