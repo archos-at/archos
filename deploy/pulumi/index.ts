@@ -115,7 +115,7 @@ if (filerNeedsPostgres) {
   );
 }
 
-installScheduledBackup(cfg, provider, namespace, [postgres.cluster, seaweed.bucketInitJob]);
+installScheduledBackup(cfg, provider, namespace, [...postgres.ready, seaweed.bucketInitJob]);
 
 installSeaweedFSBackup(
   cfg,
@@ -133,8 +133,8 @@ const rabbitmq = installRabbitmq(cfg, provider, [backgroundWorkNs, rabbitmqOpera
 installBackgroundWorkAlerts(provider, [backgroundWorkNs]);
 const hatchet = installHatchet(cfg, provider, namespace, backgroundWorkPg.ownerDsn, [
   backgroundWorkNs,
-  backgroundWorkPg.cluster,
-  rabbitmq.cluster,
+  ...backgroundWorkPg.ready,
+  ...rabbitmq.ready,
 ]);
 const hatchetGrants = backgroundWorkPg.grants([hatchet.release]);
 if (cfg.networkPolicies) {
@@ -182,9 +182,9 @@ const wiring: AppWiring = {
 
 const secrets = buildSecrets(wiring);
 
-const onlineIndexes = buildOnlineIndexes(wiring, cfg, secrets, [postgres.cluster, postgres.initJob]);
+const onlineIndexes = buildOnlineIndexes(wiring, cfg, secrets, [...postgres.ready, postgres.initJob]);
 const migratedSchema = runMigrations(wiring, cfg, secrets, [
-  postgres.cluster,
+  ...postgres.ready,
   postgres.initJob,
   postgres.pooler,
   onlineIndexes,

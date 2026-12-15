@@ -173,11 +173,12 @@ an object store. So:
   the configured size, is copied: the store stops (every Qdrant peer at once,
   so search is down for the copy, minutes for a few GB), each volume is copied
   to a new one with `cp -a --sparse=always`, the file counts are compared, the
-  new volume takes the old claim's name, and the store starts again. The old
+  new volume takes the old claim's name, with its labels, annotations and
+  owner, and the store starts again. The old
   volume is kept until the store is back, then released. A failed copy leaves
   the old volume in place and restarts the store; the deploy fails. A run that
   fails after deleting a claim, or while one is still being deleted, leaves the
-  store at 0 replicas rather than start
+  store stopped rather than start
   it on an empty volume: the copy is the PV annotated
   `volume-move/claim=<namespace>/<claim>` and the next run of the Job
   binds it; the old volume is the PV annotated `volume-move/replaced`.
@@ -189,9 +190,19 @@ an object store. So:
   SeaweedFS's bucket Job wait for the move. Its pods log unsampled to PostHog.
   The StatefulSet's `volumeClaimTemplates` keep the old class and size (they
   are immutable and `ignoreChanges`d), which matters only when a claim is
-  deleted by hand: the next move after it puts it right. CNPG refuses a smaller
-  `pgStorageSize` or `backgroundWorkPgStorageSize`, and Postgres and RabbitMQ
-  take a new class only on volumes created after it.
+  deleted by hand: the next move after it puts it right.
+- **Postgres and RabbitMQ move to a new class the same way, never to a smaller
+  size.** The three CNPG clusters (app, `background-work-pg`, `cms-pg`) stop
+  by hibernation (`cnpg.io/hibernation=on`), and their copy pods run as the
+  postgres user (uid 26), which `cms-pg`'s restricted namespace admits.
+  RabbitMQ stops with its operator paused (`rabbitmq.com/pauseReconciliation`);
+  afterwards the Job deletes the StatefulSet with `--cascade=orphan` and the
+  operator rebuilds it, so its template names the new class too. It does that
+  without stopping a node when only the template is stale. Everything that
+  reads a database (the init, rename and migration Jobs, Hatchet, the CMS)
+  waits for its move. CNPG refuses a smaller `pgStorageSize` or
+  `backgroundWorkPgStorageSize`, so a larger volume on the right class is left
+  as it is.
 - The **CSI driver / StorageClasses are provider-installed**; Pulumi only
   references a class by name. We do not install the driver.
 - **S3 is provided by SeaweedFS**, which runs on top of one of these PVCs (§4).
