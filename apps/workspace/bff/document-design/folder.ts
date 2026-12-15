@@ -6,11 +6,14 @@ import { z } from 'zod'
 
 export const MANIFEST_FILE = 'manifest.json'
 
+const FONTS_DIR = 'fonts/'
+
 const manifestSchema = z
   .object({
     name: z.string().min(1),
     scope: z.string().min(1),
     revision: z.string().regex(/^[0-9a-f]{64}$/),
+    fonts: z.array(z.object({ file: z.string(), embed: z.boolean().optional() }).passthrough()).default([]),
   })
   .passthrough()
 
@@ -43,7 +46,9 @@ export async function readDesignFolder(dir: string): Promise<DesignFolder> {
 export function servedWithLocale(folder: DesignFolder, locale: string): ServedDesignSystem {
   const revision = createHash('sha256').update(`${folder.manifest.revision}\n${locale}`).digest('hex')
   const manifest = Buffer.from(`${JSON.stringify({ ...folder.manifest, locale }, null, 2)}\n`)
+  const embedded = new Set(folder.manifest.fonts.filter((font) => font.embed === true).map((font) => font.file))
   const files = [...folder.files]
+    .filter(([path]) => !path.startsWith(FONTS_DIR) || embedded.has(path))
     .map(([path, bytes]) => ({ path, base64: Buffer.from(path === MANIFEST_FILE ? manifest : bytes).toString('base64') }))
     .sort((a, b) => (a.path < b.path ? -1 : 1))
   return { name: folder.manifest.name, scope: folder.manifest.scope, revision, files }

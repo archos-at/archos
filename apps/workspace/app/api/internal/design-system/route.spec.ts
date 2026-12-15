@@ -58,7 +58,7 @@ beforeEach(() => {
 })
 
 describe('GET /api/internal/design-system', () => {
-  it('serves every file of the platform default, with the office’s locale in the manifest', async () => {
+  it('serves the platform default with the office’s locale in the manifest, and only the faces it may embed', async () => {
     const response = await GET(request(CONVERSATION))
     const served = (await response.json()) as Served
 

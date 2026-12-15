@@ -2,6 +2,9 @@
   "name": "fixture default",
   "scope": "platform",
   "revision": "3f2a9c0d1e2b3a4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4",
-  "fonts": [{ "file": "fonts/Fixture-Regular.ttf", "family": "Fixture Sans", "weight": 400, "licence": "OFL-1.1" }],
+  "fonts": [
+    { "file": "fonts/Fixture-Regular.ttf", "family": "Fixture Sans", "weight": 400, "licence": "OFL-1.1", "embed": true },
+    { "file": "fonts/Office-Named.otf", "family": "Office Named", "weight": 400, "licence": "proprietary", "embed": false }
+  ],
   "lifted": []
 }
