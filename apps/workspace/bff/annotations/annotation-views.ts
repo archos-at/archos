@@ -29,7 +29,7 @@ import {
   type CarryTargetView,
   type FindingLinkView,
 } from './types'
-import { mayDeleteMark, deleteRefusalOf, annotatable } from './annotation-access'
+import { mayDeleteMark, deleteRefusalOf } from './annotation-access'
 import { sitePhotosOfMarks } from './site-photo-evidence'
 import type { MarkSitePhotoView } from './site-photo-verdicts'
 import { messagePhotos } from '@/lib/annotation-photos/attach'
@@ -258,7 +258,7 @@ export async function carryWayOf(
   })
   if (replacing === undefined) return null
   if (!replacing) return { to: { documentId: doc.id, documentName: documentDisplayName(doc) }, across: false }
-  if (!annotatable(replacing) || !(await canWriteDocument(session, replacing.id))) return null
+  if (!(await canWriteDocument(session, replacing.id))) return null
   return { to: { documentId: replacing.id, documentName: documentDisplayName(replacing) }, across: true }
 }
 

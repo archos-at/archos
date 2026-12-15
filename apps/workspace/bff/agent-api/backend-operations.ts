@@ -446,7 +446,7 @@ export async function callBackendOperation(
   try {
     envelope = await withTenant(tenant, async () => {
       if (projectId) await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
-      return signedEnvelopeHeaders(session, projectId, secret, options.kind)
+      return signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind })
     })
   } catch (error) {
     if (error instanceof TurnBudgetExhaustedError)

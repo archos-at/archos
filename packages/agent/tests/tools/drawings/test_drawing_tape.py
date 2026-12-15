@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import re
 from typing import Any
 
@@ -177,6 +178,84 @@ async def test_a_file_that_cannot_be_read_is_a_refusal_with_its_sentence(looked_
         answer = await tape.run_tape(request)
 
     assert "is no PDF" in answer["noNumber"]["reason"]
+
+
+def _photo(width: int, height: int, *, format: str, turned: bool = False) -> bytes:
+    from PIL import Image
+
+    image = Image.new("RGB", (width, height), "white")
+    exif = Image.Exif()
+    if turned:
+        exif[0x0112] = 6
+    buffer = io.BytesIO()
+    image.save(buffer, format=format, exif=exif.tobytes())
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("name", "format"), [("Ansicht Süd.webp", "WEBP"), ("Baustelle.JPG", "JPEG"), ("Skizze.png", "PNG")]
+)
+async def test_a_picture_is_one_page_of_a_scan_standing_as_it_is_shown(looked_up, monkeypatch, name, format) -> None:
+    stand_in_file_service(monkeypatch).hold(data=_photo(400, 300, format=format, turned=format == "JPEG"))
+
+    loaded = await sheet_source.load_resolved_sheet(Resolved(name, COLLECTION), 1)
+
+    assert not isinstance(loaded, str), loaded
+    assert loaded.sheet.scan
+    upright = (300, 400) if format == "JPEG" else (400, 300)
+    assert (round(loaded.sheet.width_pt), round(loaded.sheet.height_pt)) == upright
+
+
+async def test_a_picture_without_a_calibration_says_it_is_a_scan_rather_than_a_length(looked_up, monkeypatch) -> None:
+    stand_in_file_service(monkeypatch).hold(data=_photo(400, 300, format="PNG"))
+    request = TapeRequest(
+        file_name="Skizze.png", collection=COLLECTION, operation="distance", points=[[0.1, 0.1], [0.9, 0.1]]
+    )
+
+    with turn_file_kinds.stating(frozenset({"pdf"})):
+        answer = await tape.run_tape(request)
+
+    assert answer["noNumber"]["code"] == "scan"
+
+
+async def test_a_calibrated_picture_measures_a_length_on_the_persons_scale(monkeypatch) -> None:
+    sheet_source.clear_cache()
+
+    async def no_licence(_resolved: Any) -> None:
+        return None
+
+    calibration = {
+        "region": {"x": 0, "y": 0, "w": 1, "h": 1},
+        "from": {"x": 0.1, "y": 0.5},
+        "to": {"x": 0.6, "y": 0.5},
+        "lengthM": 5.0,
+    }
+    monkeypatch.setattr(sheet_source, "licence_of", no_licence)
+    monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
+    monkeypatch.setattr(
+        sheet_source.bff_http,
+        "get_json",
+        lambda _path, **_kwargs: {"fileId": FILE_ID, "documentId": "doc-1", "calibrations": [calibration]},
+    )
+    stand_in_file_service(monkeypatch).hold(data=_photo(400, 300, format="WEBP"))
+    request = TapeRequest(
+        file_name="Ansicht Süd.webp", collection=COLLECTION, operation="distance", points=[[0.1, 0.2], [0.9, 0.2]]
+    )
+
+    with turn_file_kinds.stating(frozenset({"pdf"})):
+        answer = await tape.run_tape(request)
+
+    assert answer["measurement"]["value"] == pytest.approx(8.0, rel=0.01)
+    assert answer["measurement"]["scaleState"] == "verified"
+    sheet_source.clear_cache()
+
+
+async def test_bytes_that_are_neither_a_pdf_nor_a_picture_are_refused_with_a_sentence(looked_up, monkeypatch) -> None:
+    stand_in_file_service(monkeypatch).hold(data=b"not a page")
+
+    loaded = await sheet_source.load_resolved_sheet(Resolved("Skizze.png", COLLECTION), 1)
+
+    assert loaded == "The stored file is neither a PDF nor a picture."
 
 
 @pytest.mark.parametrize("points", [[], [[1.2, 0.5]], [[0.5]], [[0.1, 0.1]] * 61])

@@ -16,7 +16,7 @@ import {
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
 import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
 import { type VerifiedRequestContext } from '@/lib/request-context'
-import { isPersonalShelfCollectionName } from '@/lib/personal-shelf/collection'
+import { isPersonalShelfCollectionName, personalShelfCollectionName } from '@/lib/personal-shelf/collection'
 import { admitPersonalShelf } from '@/lib/conversations/personal-shelf-use'
 
 type DocumentFileTarget = { readonly documentId: string } | { readonly filename: string }
@@ -69,6 +69,7 @@ async function requireReadable(
   if (!context.collectionScope.includes(collection)) throw new NotFoundError('Document not found')
   if (decision && !decidedFor(decision, context, collection, restricted)) throw new NotFoundError('Document not found')
   if (!restricted) return
+  if (!context.conversationId && collection === personalShelfCollectionName(context.organizationId, context.userId)) return
   if (!context.conversationId) throw new NotFoundError('Document not found')
   if (personal) {
     const request = {

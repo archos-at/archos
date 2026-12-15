@@ -52,10 +52,11 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
   })
 
   const asOwner = <T>(fn: () => PromiseLike<T>) => withTenant({ organizationId: ORG, userId: OWNER }, fn)
-  const chat = async (visibility: 'private' | 'organization' = 'private', subject = false) => {
+  const chat = async (visibility: 'private' | 'organization' = 'private', thread: 'none' | 'own file' | 'file elsewhere' = 'none') => {
     const id = `s_psu_${randomUUID()}`
-    const thread = subject ? { subjectResourceType: 'document' as const, subjectResourceId: randomUUID() } : {}
-    await asOwner(() => db.insert(conversations).values({ id, organizationId: ORG, createdBy: OWNER, visibility, ...thread }))
+    const subject = thread === 'none' ? {} : { subjectResourceType: 'document' as const, subjectResourceId: randomUUID() }
+    const startedInPersonal = thread !== 'file elsewhere'
+    await asOwner(() => db.insert(conversations).values({ id, organizationId: ORG, createdBy: OWNER, visibility, startedInPersonal, ...subject }))
     return id
   }
   const allowing = (conversationId: string, answer: string | null, userId = OWNER) => {
@@ -145,13 +146,15 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
     expect(await usedAt(conversationId)).toBeNull()
   })
 
-  it('refuses a document thread, whose answers reach the document’s readers as annotation replies', async () => {
-    const thread = await chat('private', true)
-    const admitted = await asOwner(() =>
-      use.admitPersonalShelf({ organizationId: ORG, conversationId: thread, userId: OWNER }, [own], allowing(thread, null)),
-    )
-    expect(admitted).toEqual([])
-    expect(await usedAt(thread)).toBeNull()
+  it('admits it in the thread of a file on that shelf, which its owner alone reads, and refuses the thread of a file elsewhere', async () => {
+    const admit = (thread: string) =>
+      asOwner(() => use.admitPersonalShelf({ organizationId: ORG, conversationId: thread, userId: OWNER }, [own], allowing(thread, null)))
+    const elsewhere = await chat('private', 'file elsewhere')
+    const ownFile = await chat('private', 'own file')
+
+    expect(await admit(elsewhere)).toEqual([])
+    expect(await usedAt(elsewhere)).toBeNull()
+    expect(await admit(ownFile)).toEqual([own])
   })
 
   it('refuses a chat that has no row yet, since there is nowhere to record the use', async () => {

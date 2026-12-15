@@ -11,7 +11,6 @@ vi.mock('@/lib/citations/style', () => ({ citationStylesFor: vi.fn(async () => n
 vi.mock('@/lib/documents/can-write', () => ({ canWriteDocument: vi.fn(async () => true) }))
 vi.mock('@/lib/documents/version-repository', () => ({ findDocumentVersion: vi.fn() }))
 vi.mock('./service', () => ({ createAnnotation: vi.fn(async () => ({ annotation: { id: 'a1', number: 4 } })) }))
-vi.mock('./annotation-access', () => ({ annotatable: (doc: { scope: string }) => doc.scope === 'project' }))
 vi.mock('./answer-annotation-repository', () => ({
   AnswerAlreadySetError: class AnswerAlreadySetError extends Error {},
   findAnswerAnnotation: vi.fn(async () => null),
