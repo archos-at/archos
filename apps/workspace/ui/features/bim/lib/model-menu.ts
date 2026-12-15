@@ -6,8 +6,21 @@ import type { BimViewerElement } from './model-index'
 import type { ModelViewState } from './model-view-state'
 import { humaniseIfcType } from './stage-model'
 
+const REVIT_NAME = /^([^:]+):(.+):\d+$/
+
+/** A name as a reader says it: Revit's `Family:Type:ElementId` loses its id and a family that repeats as its type. */
+export function readableElementName(name: string | null | undefined): string | null {
+  const trimmed = name?.trim()
+  if (!trimmed) return null
+  const revit = REVIT_NAME.exec(trimmed)
+  if (!revit) return trimmed
+  const family = revit[1].trim()
+  const type = revit[2].trim()
+  return family === type ? family : `${family}: ${type}`
+}
+
 export function elementName(element: Pick<BimViewerElement, 'name' | 'ifcType'>): string {
-  return element.name?.trim() || humaniseIfcType(element.ifcType)
+  return readableElementName(element.name) ?? humaniseIfcType(element.ifcType)
 }
 
 export interface ModelMenuState {
