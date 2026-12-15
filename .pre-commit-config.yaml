@@ -112,7 +112,7 @@ repos:
         files: ^(packages/agent/src/agent/common/provider_limiter\.py|scripts/generate_provider_limits\.py|deploy/pulumi/src/config/provider-limits\.generated\.ts)$
 
       - id: data-flow-register
-        priority: 10
+        priority: 15
         name: every outbound flow has a row in the data-flow register, and the pages generated from it are current
         entry: bash -c '.venv/bin/python scripts/check_data_flow_register.py && .venv/bin/python scripts/generate_subprocessor_pages.py'
         language: system
