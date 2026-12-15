@@ -304,6 +304,20 @@ describe('ModelView — Eigenschaften', () => {
   })
 })
 
+describe('ModelView — the view menu', () => {
+  it('names the view from above Top view, and greys See through with a short reason until something is chosen', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await user.click(screen.getByRole('button', { name: /^View/ }))
+
+    expect(await screen.findByRole('menuitemradio', { name: 'Top view' })).toBeInTheDocument()
+    const seeThrough = screen.getByRole('menuitemcheckbox', { name: /See through/ })
+    expect(seeThrough).toHaveAttribute('aria-disabled', 'true')
+    expect(seeThrough).toHaveTextContent('See throughSelect an element first')
+  })
+})
+
 describe('ModelView — the plan', () => {
   it('opens on the ground storey, cut a metre above its floor, and keeps Section on', async () => {
     render(<Harness />)

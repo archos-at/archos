@@ -379,7 +379,7 @@ export const bim = {
       'Arrow keys orbit, Shift with an arrow pans, plus and minus zoom, F fits the model, the context-menu key or Shift with F10 opens the actions for the selected element. While measuring, Enter places a point and Escape cancels. Every element is also listed as text under Details.',
     xray: 'See through',
     xrayHint: 'Select an element or open a highlighted answer first',
-    xrayNeedsTarget: 'See through — select an element or open a highlighted answer first',
+    xrayNeedsTarget: 'Select an element first',
     view: {
       iso: 'Free',
       top: 'Top view',

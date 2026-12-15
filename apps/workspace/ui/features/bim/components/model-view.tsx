@@ -309,7 +309,10 @@ function ModelBar({ model }: { model: ModelViewController }): JSX.Element {
                   onSelect={(event) => event.preventDefault()}
                 >
                   <Eye className="size-3.5" aria-hidden />
-                  {xrayNeedsTarget ? t('viewer.xrayNeedsTarget') : t('viewer.xray')}
+                  <span className="flex flex-col">
+                    {t('viewer.xray')}
+                    {xrayNeedsTarget && <span className="text-muted-foreground text-xs">{t('viewer.xrayNeedsTarget')}</span>}
+                  </span>
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuItem onSelect={viewport.capture} data-attr="model-capture">
                   <Camera className="size-3.5" aria-hidden />

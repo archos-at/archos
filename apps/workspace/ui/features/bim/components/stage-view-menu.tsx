@@ -92,7 +92,7 @@ export function StageViewMenu({
         side={side}
         sideOffset={10}
         align={side === 'top' ? 'start' : 'center'}
-        className="w-44"
+        className="w-max min-w-44 whitespace-nowrap"
         aria-label={t('stage.views')}
       >
         <DropdownMenuRadioGroup
