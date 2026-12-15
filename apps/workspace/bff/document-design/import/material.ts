@@ -4,7 +4,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { refuseLicensedFileForAgent } from '@/lib/base-knowledge/door-guard'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { deliveredFilename } from '@/lib/documents/agent-namespace'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { composeDocumentName, documentDisplayName } from '@/lib/documents/display-name'
 import { hasPassedScreening } from '@/lib/documents/document-reader'
 import { storedFileOf } from '@/lib/documents/stored-copy'
 import { recordDocumentAccess } from '@/lib/download-log/service'
@@ -27,7 +27,8 @@ export function sentFile(file: DesignSystemSentFile): Material {
 export async function storedDocument(session: AuthorizedSession, documentId: string): Promise<Material> {
   const document = await getAccessibleDocument(session, documentId)
   await refuseLicensedFileForAgent(session, document.id)
-  const name = documentDisplayName({ filename: deliveredFilename(document.filename), displayName: document.displayName })
+  const filename = deliveredFilename(document.filename)
+  const name = composeDocumentName(documentDisplayName({ filename, displayName: document.displayName }), filename)
   if (!hasPassedScreening(document)) {
     throw new UnprocessableError(`The upload screening has not released ${name}; import it once it has.`, {
       documentId,

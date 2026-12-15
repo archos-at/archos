@@ -389,7 +389,7 @@ describe('design-system-import proposes the office’s look from its own files',
   it('reads a letterhead the office keeps as a document, beside a sent PDF, and records its download', async () => {
     const face = new Uint8Array(await readFile(join(FONTS, 'SourceCodePro-Regular.ttf')))
     const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    const letterheadDocument = kept(await letterhead(), { filename: 'briefpapier_v3.docx', displayName: 'Briefpapier.docx', contentType: DOCX })
+    const letterheadDocument = kept(await letterhead(), { filename: 'briefpapier_v3.docx', displayName: 'Briefpapier', contentType: DOCX })
     const proposal = await imported([asFile('Studie.pdf', pastPdf(face)), letterheadDocument])
     expect(sourceOf(proposal, 'color.text')?.source).toBe('Briefpapier.docx › word/theme/theme1.xml › dk2')
     expect(proposal.design.color.accent.value).toBe('#1f4e8c')
