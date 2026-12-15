@@ -190,23 +190,29 @@ describe('two clicks make a length', () => {
     expect(t.tape().provisional).toBeNull()
   })
 
-  it('reads two clicks as a length wherever the pointer rests, the pointer never a third corner', async () => {
+  it('carries the line on to the resting pointer as its next leg, and back to the placed length once it leaves', async () => {
     const t = setup()
     await t.loadPage()
     t.click([0.1, 0.1])
     t.click([0.4, 0.1])
-    act(() => t.tape().pointer(1, [0.4, 0.1], SIZE))
-    expect(t.tape().provisional).toEqual({ value: expect.closeTo(3), unit: 'm' })
-    act(() => t.tape().pointer(1, [0.7, 0.6], SIZE))
+    act(() => t.tape().pointer(1, [0.4, 0.5], SIZE))
+    expect(t.tape().provisional).toEqual({ value: expect.closeTo(7), unit: 'm' })
+    act(() => t.tape().pointer(1, null, SIZE))
     expect(t.tape().provisional).toEqual({ value: expect.closeTo(3), unit: 'm' })
   })
 
-  it('has no provisional length when the page has no scale', async () => {
+  it('measures on the sheet in its millimetres when the page has no scale, never asking the engine', async () => {
     const t = setup({ targets: vi.fn<TapeTargets>(async () => ({ ...TARGETS, scales: [] })) })
     await t.loadPage()
     t.click([0.1, 0.1])
-    act(() => t.tape().pointer(1, [0.4, 0.1], SIZE))
-    expect(t.tape().provisional).toBeNull()
+    t.click([0.4, 0.1])
+    expect(t.tape().onSheet).toBe(true)
+    expect(t.tape().doubtful).toBe(false)
+    expect(t.tape().provisional).toEqual({ value: expect.closeTo(0.126), unit: 'm' })
+    t.finish()
+    expect(t.tape().phase).toBe('measured')
+    expect(t.tape().provisional?.value).toBeCloseTo(0.126)
+    expect(t.measure).not.toHaveBeenCalled()
   })
 
   it('keeps the engine refusal and no reading', async () => {
@@ -280,28 +286,46 @@ describe('two clicks make a length', () => {
   })
 })
 
-describe('three or more points make an area', () => {
-  it('reads a provisional area from the third point on, and measures an area when finished', async () => {
-    const measure = vi.fn<TapeMeasure>(async () => ({ measurement: reading({ unit: 'm2', value: 4.5 }) }))
+describe('more points make a longer line, and closing it makes an area', () => {
+  it('goes on as a line past the second point, with each leg, and measures its whole length when finished', async () => {
+    const measure = vi.fn<TapeMeasure>(async () => ({ measurement: reading({ value: 6 }) }))
     const t = setup({ measure })
     await t.loadPage()
     t.click([0.6, 0.1])
     t.click([0.9, 0.1])
-    act(() => t.tape().pointer(1, [0.9, 0.4], SIZE))
-    expect(t.tape().provisional?.unit).toBe('m')
     t.click([0.9, 0.4])
-    expect(t.tape().provisional).toEqual({ value: expect.closeTo(4.5), unit: 'm2' })
+    expect(t.tape().provisional).toEqual({ value: expect.closeTo(6), unit: 'm' })
+    expect(t.tape().legs).toEqual([expect.closeTo(3), expect.closeTo(3)])
+    expect(t.tape().closed).toBe(false)
     t.finish()
     await waitFor(() => expect(t.tape().phase).toBe('measured'))
     expect(measure.mock.calls[0][1]).toEqual<MeasureRequest>({
       page: 1,
-      operation: 'area',
+      operation: 'path',
       points: [
         [0.6, 0.1],
         [0.9, 0.1],
         [0.9, 0.4],
       ],
     })
+  })
+
+  it('shows the area while the pointer rests on the first point, and measures it when closed by hand', async () => {
+    const measure = vi.fn<TapeMeasure>(async () => ({ measurement: reading({ unit: 'm2', value: 4.5 }) }))
+    const t = setup({ measure })
+    await t.loadPage()
+    t.click([0.6, 0.1])
+    t.click([0.9, 0.1])
+    expect(t.tape().canClose).toBe(false)
+    t.click([0.9, 0.4])
+    act(() => t.tape().pointer(1, [0.603, 0.102], SIZE))
+    expect(t.tape().hover).toMatchObject({ at: [0.6, 0.1], closing: true })
+    expect(t.tape().provisional).toEqual({ value: expect.closeTo(4.5), unit: 'm2' })
+    expect(t.tape().canClose).toBe(true)
+    act(() => t.tape().close())
+    expect(t.tape().closed).toBe(true)
+    await waitFor(() => expect(t.tape().phase).toBe('measured'))
+    expect(measure.mock.calls[0][1]).toMatchObject({ operation: 'area' })
   })
 
   it('ends an area by clicking near its first point', async () => {
@@ -400,12 +424,16 @@ describe('taking points back', () => {
 })
 
 describe('the tape on a page without a scale, and measuring a kept shape again', () => {
-  it('places no point on a page that has no scale, and says so', async () => {
+  it('finds no room on a page that has no scale, and says so, while a line still measures there', async () => {
     const t = setup({ targets: vi.fn<TapeTargets>(async () => ({ ...TARGETS, scales: [] })) })
     await t.loadPage()
     expect(t.tape().unscaled(1)).toBe(true)
+    act(() => t.tape().setMode('room'))
     t.click([0.5, 0.5])
     expect(t.tape().points).toEqual([])
+    act(() => t.tape().setMode('drawn'))
+    t.click([0.5, 0.5])
+    expect(t.tape().points).toEqual([[0.5, 0.5]])
   })
 
   it('reads the page again once a scale is set, so measuring opens up without a reload', async () => {

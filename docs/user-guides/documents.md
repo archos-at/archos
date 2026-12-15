@@ -832,11 +832,14 @@ pressing one shows it on its page.
 A link to an Anmerkung, from Offene Punkte, the Postfach or a colleague, opens
 the document at that Anmerkung.
 
-**Messen works the moment a drawing opens.** Two clicks make a length; Enter or
-a double click ends it (on a tablet, „Fertig“ at the value). The pointer only
-draws a guide from the last point and never counts as one; until the second
-click the live length follows the pointer along it. Three or more points
-make an area, and so does a click back on the first point. The line and its
+**Messen works the moment a drawing opens.** Each click adds a point to one
+line, and the live length follows the pointer along the leg to it; from two
+legs on, each leg shows its own length. Enter or a double click ends the line
+(on a tablet, „Fertig“ at the value). A click back on the first point closes it
+into an area (on a tablet, „Fläche schließen“), and while the pointer rests
+there the value already shows the area. On a page without a scale Messen still
+measures, on the sheet in millimetres („126 mm auf dem Blatt“); set the scale
+under „Maßstab prüfen“ to get metres. The line and its
 value stand until the next measurement starts, the value beside the line: „Als Anmerkung“ beside it
 writes the value into an ordinary Anmerkung at that place, and ✕ drops it.
 Nothing else keeps a measurement. A „≈“ before the value, and the one line

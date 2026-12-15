@@ -1,0 +1,16 @@
+---
+# area: documents
+# date: 2026-12-15
+# One entry per user-visible change. This text is PUBLISHED, in English and in
+# German machine translation, to https://piloti.at/changelog — write it for the
+# architect using the product, not for the reviewer of your diff.
+improvements:
+  - >
+    Messen now measures a line of as many points as you like: each leg shows its
+    own length and the label the whole length. A third point no longer turns the
+    line into an area; click back on the first point (on a tablet, „Fläche
+    schließen“) to close it into one, and the area shows while the pointer rests
+    there.
+  - >
+    Messen also works on a page without a scale: it measures on the sheet in
+    millimetres until you set the scale under „Maßstab prüfen“.

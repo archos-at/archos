@@ -57,7 +57,7 @@ export function MeasureModeStrip({
             <TooltipTrigger asChild>
               <ToggleGroupItem
                 value={mode}
-                disabled={unscaled}
+                disabled={unscaled && mode === 'room'}
                 aria-keyshortcuts={MODE_KEYS[mode]}
                 data-testid={`measure-mode-${mode}`}
                 className="h-7 px-2 text-xs pointer-coarse:h-11 max-sm:px-1.5"

@@ -193,6 +193,14 @@ export const files: typeof en.files = {
       armed: {
         point: { pointer: 'Klicken Sie auf die Stelle.', touch: 'Tippen Sie auf die Stelle.' },
         measure: { pointer: 'Klicken Sie auf den ersten Punkt.', touch: 'Tippen Sie auf den ersten Punkt.' },
+        chain: {
+          pointer: 'Weiter anklicken. Doppelklick oder Enter beendet die Strecke, ein Klick auf den ersten Punkt schließt die Fläche.',
+          touch: 'Weiter antippen. „Fertig“ beendet die Strecke, „Fläche schließen“ ergibt die Fläche.',
+        },
+        sheet: {
+          pointer: 'Kein Maßstab: Sie messen auf dem Blatt in Millimetern. Klicken Sie auf den ersten Punkt.',
+          touch: 'Kein Maßstab: Sie messen auf dem Blatt in Millimetern. Tippen Sie auf den ersten Punkt.',
+        },
         room: { pointer: 'Klicken Sie in einen Raum.', touch: 'Tippen Sie in einen Raum.' },
         ask: { pointer: 'Ziehen Sie einen Rahmen um die Stelle.', touch: 'Ziehen Sie einen Rahmen um die Stelle.' },
         setScale: 'Kein Maßstab gefunden: Legen Sie ihn unter „Maßstab prüfen“ an einer bekannten Strecke fest.',
@@ -2440,14 +2448,14 @@ export const files: typeof en.files = {
       modesLabel: 'Was messen',
       modes: { drawn: 'Strecke · Fläche', room: 'Raum' },
       modeHelp: {
-        drawn: 'Zwei Punkte ergeben eine Strecke, drei oder mehr eine Fläche; Enter oder Doppelklick beendet',
+        drawn: 'Punkte der Reihe nach anklicken; Enter oder Doppelklick beendet die Strecke, ein Klick auf den ersten Punkt schließt die Fläche',
         room: 'Ein Klick in einen Raum ergibt seine Fläche, Türöffnungen werden geschlossen',
       },
       hint: {
         drawn: {
           start: 'Klicken Sie auf den ersten Punkt',
-          next: 'Enter oder Doppelklick beendet die Strecke, weitere Punkte ergeben eine Fläche',
-          close: 'Weitere Ecken anklicken; Enter, Doppelklick oder die erste Ecke beendet die Fläche',
+          next: 'Nächsten Punkt anklicken; Enter oder Doppelklick beendet die Strecke',
+          close: 'Weiter anklicken; Enter oder Doppelklick beendet die Strecke, der erste Punkt schließt die Fläche',
         },
         room: { start: 'Klicken Sie in den Raum, dessen Fläche Sie brauchen', next: 'Raum wird gesucht' },
         escape: 'Esc bricht ab',
@@ -2455,8 +2463,8 @@ export const files: typeof en.files = {
       hintTouch: {
         drawn: {
           start: 'Tippen Sie auf den ersten Punkt',
-          next: '„Fertig“ beendet die Strecke, weitere Punkte ergeben eine Fläche',
-          close: 'Weitere Ecken antippen, dann die erste Ecke oder „Fertig“',
+          next: 'Nächsten Punkt antippen; „Fertig“ beendet die Strecke',
+          close: 'Weiter antippen; „Fertig“ beendet die Strecke, „Fläche schließen“ ergibt die Fläche',
         },
         room: { start: 'Tippen Sie in den Raum, dessen Fläche Sie brauchen', next: 'Raum wird gesucht' },
         zoom: 'Zum genauen Messen mit zwei Fingern hineinzoomen',
@@ -2464,7 +2472,9 @@ export const files: typeof en.files = {
       closeArea: 'Fläche schließen',
       snapped: { vertex: 'Ecke · Strg/⌘ setzt frei', edge: 'auf Linie · Strg/⌘ setzt frei' },
       noScale:
-        'Für diese Seite ist kein Maßstab bekannt. Legen Sie ihn mit einer bekannten Strecke fest, dann können Sie messen.',
+        'Für diese Seite ist kein Maßstab bekannt. Legen Sie ihn mit einer bekannten Strecke fest, dann können Sie Räume messen.',
+      sheetOnly: 'Ohne Maßstab: gemessen wird auf dem Blatt, in Millimetern',
+      onSheet: '{value} auf dem Blatt',
       exit: 'Messen beenden',
       finish: 'Fertig',
       measured: 'Gemessen: {value}',

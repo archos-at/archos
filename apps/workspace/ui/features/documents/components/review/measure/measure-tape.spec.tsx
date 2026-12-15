@@ -201,7 +201,7 @@ describe('the measure stack', () => {
         touch={false}
       />
     )
-    expect(hint()).toHaveTextContent('Enter oder Doppelklick beendet die Strecke, weitere Punkte ergeben eine Fläche')
+    expect(hint()).toHaveTextContent('Nächsten Punkt anklicken; Enter oder Doppelklick beendet die Strecke')
     rerender(
       <MeasureStack
         scale={<span />}
@@ -214,7 +214,7 @@ describe('the measure stack', () => {
         touch={false}
       />
     )
-    expect(hint()).toHaveTextContent('Enter, Doppelklick oder die erste Ecke beendet die Fläche')
+    expect(hint()).toHaveTextContent('Enter oder Doppelklick beendet die Strecke, der erste Punkt schließt die Fläche')
     rerender(
       <MeasureStack
         scale={<span />}
@@ -228,8 +228,15 @@ describe('the measure stack', () => {
     )
   })
 
-  it('says before the first click that the page has no scale yet', () => {
-    stack(tapeWith({ unscaled: () => true }))
+  it('says on a page without a scale that a line measures on the sheet, and that a room needs the scale', () => {
+    const { rerender } = stack(tapeWith({ unscaled: () => true }))
+    expect(hint()).toHaveTextContent('Ohne Maßstab: gemessen wird auf dem Blatt, in Millimetern · Klicken Sie auf den ersten Punkt')
+    expect(hint()).toHaveAttribute('role', 'status')
+    expect(screen.getByTestId('measure-mode-drawn')).toBeEnabled()
+    expect(screen.getByTestId('measure-mode-room')).toBeDisabled()
+    rerender(
+      <MeasureStack scale={<span />} review={{ tool: 'measure', setTool: vi.fn(), tape: tapeWith({ unscaled: () => true, mode: 'room' }) }} page={1} touch={false} />
+    )
     expect(hint()).toHaveTextContent('Für diese Seite ist kein Maßstab bekannt.')
     expect(hint()).toHaveAttribute('role', 'alert')
   })
@@ -325,8 +332,38 @@ describe('the measure layer', () => {
 
   it('says the area closes when the pointer is back on the first corner', () => {
     const points: [number, number][] = [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5]]
-    layer(tapeWith({ active: true, page: 1, points, hover: { page: 1, at: [0.1, 0.1], kind: 'vertex' } }))
+    layer(tapeWith({ active: true, page: 1, points, hover: { page: 1, at: [0.1, 0.1], kind: 'vertex', closing: true } }))
     expect(screen.getByTestId('measure-snap-tag')).toHaveTextContent('Fläche schließen')
+  })
+
+  it('labels each leg of a line of three points or more while it is drawn', () => {
+    const points: [number, number][] = [[0.1, 0.1], [0.4, 0.1], [0.4, 0.5]]
+    layer(tapeWith({ page: 1, points, legs: [3, 4], provisional: { value: 7, unit: 'm' } }))
+    expect(screen.getAllByTestId('measure-leg').map((leg) => leg.textContent)).toEqual(['3,00 m', '4,00 m'])
+    expect(screen.getByTestId('measure-provisional')).toHaveTextContent('7,00 m')
+  })
+
+  it('shows a length on the sheet in millimetres, and keeps it once finished', () => {
+    const points: [number, number][] = [[0.1, 0.1], [0.4, 0.1]]
+    const { rerender, review } = layer(tapeWith({ page: 1, points, onSheet: true, provisional: { value: 0.126, unit: 'm' } }))
+    expect(screen.getByTestId('measure-provisional')).toHaveTextContent('126 mm auf dem Blatt')
+    rerender(
+      <MeasureLayer
+        review={{ ...review, tape: tapeWith({ page: 1, points, onSheet: true, phase: 'measured', provisional: { value: 0.126, unit: 'm' } }) }}
+        page={1}
+        focused
+        size={SIZE}
+      />
+    )
+    expect(screen.getByTestId('measure-value')).toHaveTextContent('126 mm auf dem Blatt')
+  })
+
+  it('offers on touch to close a line of three points into an area', async () => {
+    const close = vi.fn()
+    const points: [number, number][] = [[0.1, 0.1], [0.4, 0.1], [0.4, 0.5]]
+    layer(tapeWith({ page: 1, points, canFinish: true, canClose: true, close, provisional: { value: 7, unit: 'm' } }))
+    await userEvent.click(screen.getByTestId('measure-close-touch'))
+    expect(close).toHaveBeenCalled()
   })
 
   it('unselects a selected kept measure on a second click', async () => {

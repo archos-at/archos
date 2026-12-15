@@ -61,7 +61,8 @@ export function MeasureStack({
         where === 'start' ? t('review.measure.hintTouch.zoom') : null,
       ]
     : [t(`review.measure.hint.${mode}.${where}`), t('review.measure.hint.escape')]
-  const unscaled = tape.unscaled(shownPage)
+  const unscaled = tape.unscaled(shownPage) && mode === 'room'
+  const sheetOnly = tape.unscaled(shownPage) && mode === 'drawn'
   const note = unscaled
     ? t('review.measure.noScale')
     : tape.phase === 'measuring'
@@ -72,7 +73,7 @@ export function MeasureStack({
           ? t(`review.measure.refused.${tape.refusal?.code ?? 'other'}`)
           : tape.phase === 'measured'
             ? null
-            : guide.filter(Boolean).join(' · ')
+            : [sheetOnly ? t('review.measure.sheetOnly') : null, ...guide].filter(Boolean).join(' · ')
   return (
     <>
       <MeasureModeStrip
@@ -104,7 +105,7 @@ export function MeasureStack({
           }
         >
           {note}
-          {unscaled && onSetScale && (
+          {(unscaled || sheetOnly) && onSetScale && (
             <Button
               size="sm"
               variant="secondary"

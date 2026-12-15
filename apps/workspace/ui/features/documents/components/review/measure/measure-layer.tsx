@@ -17,9 +17,9 @@ import { isKeptMeasure, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
-import { closesShape, type PageSize } from '../../../hooks/use-sheet-tape'
+import type { PageSize } from '../../../hooks/use-sheet-tape'
 import { DetectedRoomsLayer } from './detected-rooms-layer'
-import { formatProvisional, formatRounded } from '../../../lib/tape-format'
+import { formatOnSheet, formatProvisional, formatRounded } from '../../../lib/tape-format'
 import { spreadLabels } from './label-spread'
 
 export type MeasureLayerReview = Pick<
@@ -235,29 +235,32 @@ export function MeasureLayer({
   const hover = active && tape.hover?.page === page ? tape.hover : null
   const placing = tape.phase === 'placing'
   const shape = here ? px(tape.points, size) : []
-  const closed = closesShape(tape.mode, shape.length)
+  const closed = tape.closed
   const guide = hover && placing && shape.length > 0 ? [shape[shape.length - 1], px([hover.at], size)[0]] : null
   const rooms = active && review.rooms?.page === page ? review.rooms : null
   const lead = shape.length === 1 && guide ? guide : shape
   const place = labelPlace(lead, closed)
   const [lx, ly] = place.at
-  const engineValue = here && tape.reading ? formatRounded(tape.reading, locale) : null
+  const sheetValue =
+    here && tape.onSheet && tape.provisional
+      ? t('review.measure.onSheet', { value: formatOnSheet(tape.provisional.value, tape.provisional.unit, locale) })
+      : null
+  const engineValue =
+    here && tape.reading
+      ? formatRounded(tape.reading, locale)
+      : here && tape.phase === 'measured'
+        ? sheetValue
+        : null
   const provisional =
     here && !engineValue && tape.provisional
-      ? formatProvisional(tape.provisional.value, tape.provisional.unit, locale)
+      ? (sheetValue ?? formatProvisional(tape.provisional.value, tape.provisional.unit, locale))
       : null
   const shownValue = engineValue ?? provisional
   const labelled = shownValue && tape.doubtful ? `${MEASURE_PROVISIONAL_SIGN} ${shownValue}` : shownValue
   const finishing = here && placing && tape.canFinish
 
-  const unscaled = tape.unscaled(page)
-  const [first] = tape.points
-  const closing =
-    hover !== null &&
-    placing &&
-    first !== undefined &&
-    closesShape(tape.mode, tape.points.length) &&
-    Math.hypot((hover.at[0] - first[0]) * size.width, (hover.at[1] - first[1]) * size.height) <= 10
+  const unscaled = tape.unscaled(page) && tape.mode === 'room'
+  const closing = hover !== null && placing && Boolean(hover.closing)
   const keptLabels = spreadLabels(
     labelled && lead.length >= 2
       ? [{ x: lx, y: ly, text: engineValue ? `${labelled} ${t('review.measure.asNote')} ×` : labelled }]
@@ -336,6 +339,28 @@ export function MeasureLayer({
           )}
         </svg>
       )}
+      {here && tape.mode === 'drawn' && tape.legs && !engineValue && (
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-20" data-testid="measure-legs">
+          {tape.legs.map((leg, index) => {
+            const [ax, ay] = shape[index]
+            const [bx, by] = shape[(index + 1) % shape.length]
+            return (
+              <span
+                key={index}
+                data-testid="measure-leg"
+                className={cn(
+                  MEASURE_LABEL_AT_CLASS,
+                  measureLabelClass('paper'),
+                  'text-meta px-1 py-0 font-normal opacity-85 tabular-nums'
+                )}
+                style={{ left: (ax + bx) / 2, top: (ay + by) / 2 }}
+              >
+                {tape.onSheet ? formatOnSheet(leg, 'm', locale) : formatProvisional(leg, 'm', locale)}
+              </span>
+            )
+          })}
+        </div>
+      )}
       {hover && placing && (closing || hover.kind !== 'free') && (
         <span
           aria-hidden
@@ -385,6 +410,17 @@ export function MeasureLayer({
               onClick={alone(tape.finish)}
             >
               {t('review.measure.finish')}
+            </button>
+          )}
+          {finishing && tape.canClose && (
+            <button
+              type="button"
+              data-attr="measure-close-touch"
+              data-testid="measure-close-touch"
+              className="pointer-fine:hidden min-h-11 font-semibold underline-offset-2 hover:underline"
+              onClick={alone(tape.close)}
+            >
+              {t('review.measure.closeArea')}
             </button>
           )}
         </MeasureLabel>

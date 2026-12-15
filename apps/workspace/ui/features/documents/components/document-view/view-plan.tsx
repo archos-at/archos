@@ -305,8 +305,11 @@ const waitingTool = (
   if (inHand === 'ask') return frame.offered === null && frame.held === null ? 'ask' : null
   if (inHand === null) return null
   const { tape } = review
-  if (tape.mode === 'count' || tape.points.length > 0 || tape.reading !== null) return null
-  if (tape.unscaled(tape.page ?? page)) return !calibration.shown ? null : calibration.canCalibrate ? 'setScale' : 'noScale'
+  if (tape.mode === 'count' || tape.reading !== null) return null
+  if (tape.points.length > 0) return tape.mode === 'drawn' && tape.phase === 'placing' ? 'chain' : null
+  const unscaled = tape.unscaled(tape.page ?? page)
+  if (unscaled && tape.mode === 'drawn') return 'sheet'
+  if (unscaled) return !calibration.shown ? null : calibration.canCalibrate ? 'setScale' : 'noScale'
   return tape.mode === 'room' ? 'room' : 'measure'
 }
 

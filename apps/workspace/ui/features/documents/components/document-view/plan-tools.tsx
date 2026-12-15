@@ -11,7 +11,7 @@ import type { PlanTool } from './use-plan-marks'
 
 type BarTool = Exclude<PlanTool, 'room'>
 /** What a tool in hand waits for: its first place, or on a page with no scale the scale, set by the reader or by someone who may. */
-export type ArmedWait = PlanTool | 'setScale' | 'noScale'
+export type ArmedWait = PlanTool | 'chain' | 'sheet' | 'setScale' | 'noScale'
 
 const WORDS: ReadonlyArray<{ tool: BarTool; copy: 'measure' | 'annotate' | 'ask'; icon: LucideIcon; testId: string; attr: string }> = [
   { tool: 'measure', copy: 'measure', icon: Ruler, testId: 'plan-tool-measure', attr: 'drawing-measure-open' },
