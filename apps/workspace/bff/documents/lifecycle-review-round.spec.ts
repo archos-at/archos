@@ -234,7 +234,7 @@ describe('transitionDocumentVersion — effects', () => {
     expect(compareAndSwapVersionState).toHaveBeenCalledWith(
       'ver_1',
       'org_1',
-      'draft',
+      { state: 'draft', round: 'none' },
       expect.objectContaining({ submittedBy: session.userId, submittedByActor: 'agent' }),
       expect.objectContaining({ kind: 'open', requestedBy: session.userId, requestedByActor: 'agent' }),
     )
