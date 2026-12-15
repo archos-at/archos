@@ -414,6 +414,10 @@ export const bim: typeof en.bim = {
       clear: 'Messungen löschen',
       count: '{count} Messungen',
       countOne: '1 Messung',
+      chip: {
+        first: 'Ersten Punkt anklicken',
+        second: 'Zweiten Punkt anklicken',
+      },
     },
     unavailable: {
       title: 'Die 3D-Ansicht konnte nicht geladen werden',

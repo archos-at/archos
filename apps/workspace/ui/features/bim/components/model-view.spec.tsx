@@ -253,7 +253,7 @@ describe('ModelView — the bar', () => {
 
     await user.click(measure)
     expect(measure).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Click the first point')).toBeInTheDocument()
+    expect(screen.getByTestId('model-tool-chip')).toHaveTextContent('Click the first point')
 
     stepBack()
     expect(measure).toHaveAttribute('aria-pressed', 'false')
