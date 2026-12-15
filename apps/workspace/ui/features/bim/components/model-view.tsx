@@ -187,7 +187,8 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
     place(hoverStore.last())
     return hoverStore.follow(place)
   }, [resting, hoverStore])
-  const offered = selected && !propertiesOpen && !marks.open && !toolTab ? selected : null
+  const picks = viewport.picks.ids
+  const offered = selected && picks.size === 0 && !propertiesOpen && !marks.open && !toolTab ? selected : null
   return (
     <>
       {stageWarning && (
@@ -220,6 +221,42 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
           {elementName(resting)}
           {!narrow && resting.storeyName ? ` · ${resting.storeyName}` : ''}
         </span>
+      )}
+      {picks.size > 1 && !marks.open && !toolTab && (
+        <div
+          role="group"
+          aria-label={t('stage.picks.count', { count: picks.size })}
+          data-testid="model-picks"
+          className="absolute bottom-16 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
+        >
+          <span className="min-w-0 truncate px-2.5 py-1.5 font-medium">{t('stage.picks.count', { count: picks.size })}</span>
+          <PillWord
+            label={t('stage.selection.isolate')}
+            data-attr="model-picks-isolate"
+            onClick={() => {
+              viewport.visibility.isolate([...picks])
+              viewport.fit()
+              model.handleSelect(null)
+            }}
+          />
+          <PillWord
+            label={t('stage.selection.hide')}
+            data-attr="model-picks-hide"
+            onClick={() => {
+              viewport.visibility.hideAll(picks)
+              model.handleSelect(null)
+            }}
+          />
+          <button
+            type="button"
+            aria-label={t('stage.picks.clear')}
+            data-attr="model-picks-clear"
+            className="hover:opacity-80 focus-visible:bg-background/15 border-background/25 grid place-items-center border-l px-2 outline-none"
+            onClick={() => model.handleSelect(null)}
+          >
+            <X className="size-3.5" aria-hidden />
+          </button>
+        </div>
       )}
       {offered && (
         <div

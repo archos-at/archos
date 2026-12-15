@@ -31,7 +31,7 @@ vi.mock('./ifc-viewer-canvas', () => ({
   IfcViewerCanvas: (props: {
     onStatus?: (status: unknown) => void
     onBounds?: (bounds: { minMetres: number; maxMetres: number } | null) => void
-    onSelect?: (element: BimViewerElement | null) => void
+    onSelect?: (element: BimViewerElement | null, how?: { add: boolean }) => void
     onHover?: (hover: ViewerHover | null) => void
     onContextTarget?: (target: { x: number; y: number; element: BimViewerElement | null; atMetres: number | null }) => void
     boxedExpressId?: number | null
@@ -50,6 +50,11 @@ vi.mock('./ifc-viewer-canvas', () => ({
         <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
         <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
         <button type="button" data-testid="click-wall" onClick={() => props.onSelect?.(WALL)} />
+        <button
+          type="button"
+          data-testid="shift-click-second-wall"
+          onClick={() => props.onSelect?.({ ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }, { add: true })}
+        />
         <button
           type="button"
           data-testid="right-click-wall"
@@ -352,6 +357,37 @@ describe('ModelView — search', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByTestId('model-search')).not.toBeInTheDocument()
     expect(controller.selectedGlobalId).toBe('g-w1')
+  })
+})
+
+describe('ModelView — several components at once', () => {
+  it('adds a shift-clicked component to the selected one and hides both in one step', async () => {
+    const user = userEvent.setup()
+    state.elements = [WALL, { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }]
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(screen.getByTestId('shift-click-second-wall'))
+
+    const picks = screen.getByTestId('model-picks')
+    expect(picks).toHaveAccessibleName('2 components')
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+    expect(controller.selectedGlobalId).toBe('g-w2')
+
+    await user.click(within(picks).getByRole('button', { name: 'Hide' }))
+    expect([...controller.viewport.visibility.hidden].sort()).toEqual([21, 22])
+    expect(screen.queryByTestId('model-picks')).not.toBeInTheDocument()
+  })
+
+  it('a plain click goes back to one component', async () => {
+    const user = userEvent.setup()
+    state.elements = [WALL, { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }]
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(screen.getByTestId('shift-click-second-wall'))
+    await user.click(screen.getByTestId('click-wall'))
+
+    expect(screen.queryByTestId('model-picks')).not.toBeInTheDocument()
+    expect(controller.viewport.picks.ids.size).toBe(0)
   })
 })
 

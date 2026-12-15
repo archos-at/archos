@@ -17,6 +17,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     boxedExpressId = null,
     selectedExpressId = null,
     xrayKeepIds = null,
+    pickedExpressIds = null,
     onSelect,
     onHover,
     onStatus,
@@ -57,6 +58,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   boxedRef.current = boxedExpressId
   const selectedRef = useRef(selectedExpressId)
   const xrayRef = useRef(xrayKeepIds)
+  const pickedRef = useRef(pickedExpressIds)
+  pickedRef.current = pickedExpressIds
   const sectionRef = useRef(section)
   const planarRef = useRef(planar)
   planarRef.current = planar
@@ -112,6 +115,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     boxedExpressId,
     selectedExpressId,
     xrayKeepIds,
+    pickedExpressIds,
     onSelect,
     onStatus,
     view,
@@ -149,6 +153,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     boxedRef,
     selectedRef,
     xrayRef,
+    pickedRef,
     sectionRef,
     planarRef,
     compactRef,
