@@ -1064,6 +1064,10 @@
     "de": "Ein Plan wird pro Version einmal gelesen: Die erste Zählung zeigt alle Arten auf der Seite mit ihrer Anzahl, jede weitere Zählung kommt sofort."
   },
   {
+    "en": "A plan no longer goes blank and redraws strip by strip after each zoom step: it stays on screen and sharpens in place once the new drawing is ready.",
+    "de": "Ein Plan bleibt nach jedem Zoom-Schritt sichtbar, statt kurz zu verschwinden und Streifen für Streifen neu gezeichnet zu werden; sobald die neue Zeichnung bereit ist, wird er an Ort und Stelle schärfer."
+  },
+  {
     "en": "A plan opened after another one no longer reads the rooms of the page the other one showed, and a link to a page reads that page's rooms first.",
     "de": "Wird ein Plan nach einem anderen geöffnet, lädt er nicht mehr die Räume der Seite, die der vorherige Plan angezeigt hat; ein Link zu einer Seite lädt zuerst die Räume dieser Seite."
   },
@@ -4964,6 +4968,10 @@
     "de": "In Piloti steht in den Arbeitsschritten jetzt „in der Büroablage“ statt „im Büroarchiv“."
   },
   {
+    "en": "Pinching on a trackpad now zooms a plan or PDF as far as your fingers move, instead of a fraction of it.",
+    "de": "Beim Zoomen mit zwei Fingern auf dem Trackpad wird ein Plan oder PDF jetzt entsprechend der Fingerbewegung vergrößert oder verkleinert, statt nur um einen Bruchteil davon."
+  },
+  {
     "en": "Pins and an answer's letters now stand clear of room stamps, dimensions, change labels and each other, on a short leader where they had to move, and a pin carries a paper halo so it reads on busy linework. While an answer's places or an open change show, the other pins step back, and the unexplained hollow rings are gone.",
     "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
   },
@@ -7846,6 +7854,10 @@
   {
     "en": "With a keyboard, one Escape closes the „Aufwand“ slider: it opens with the focus on the slider, not on its help.",
     "de": "Bei Tastaturbedienung schließt einmaliges Drücken der Escape-Taste den Schieberegler „Aufwand“: Beim Öffnen liegt der Fokus auf dem Schieberegler, nicht auf dessen Hilfe."
+  },
+  {
+    "en": "With a mouse, the bar under a plan or PDF now has − and + to zoom out and in, with „Einpassen“ between them once you have zoomed.",
+    "de": "Wenn Sie eine Maus verwenden, zeigt die Leiste unter einem Plan oder PDF jetzt − und + zum Heraus- und Hineinzoomen an; nach dem Zoomen erscheint dazwischen „Einpassen“."
   },
   {
     "en": "With no project yet, the projects page shows one button to create the first project instead of two.",
