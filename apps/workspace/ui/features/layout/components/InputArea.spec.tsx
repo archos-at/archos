@@ -281,6 +281,13 @@ describe('InputArea', () => {
     expect(screen.getByTestId('composer-root')).not.toHaveAttribute('data-arriving')
   })
 
+  test('marks its card, which the jump-to-latest band reaches down to (`--composer-lead`)', () => {
+    render(<InputArea isAuthenticated={true} />)
+    const root = screen.getByTestId('composer-root')
+    expect(root.querySelectorAll('[data-composer-card]')).toHaveLength(1)
+    expect(root.querySelector('[data-composer-card]')).toBe(root.querySelector('.\\@container'))
+  })
+
   test('a composer that mounts signed in, as after a switch, has nothing to land', () => {
     render(<InputArea isAuthenticated={true} />)
     expect(screen.getByTestId('composer-root')).not.toHaveAttribute('data-arriving')

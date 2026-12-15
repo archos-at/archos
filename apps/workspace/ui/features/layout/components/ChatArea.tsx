@@ -103,7 +103,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
             started or stopped typing) and the connection's state (the card it
             replaces collapsed out of the thread on reconnect). */}
         <div
-          className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pointer-events-none absolute inset-x-0 z-10 flex items-end')}
+          className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pointer-events-none absolute inset-x-0 z-20 flex items-end')}
           style={{ bottom: 'calc(var(--composer-h, 11rem) + 0.125rem)' }}
           data-testid="thread-status-dock"
         >
@@ -151,16 +151,16 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
         </div>
 
         {/* The jump-to-latest button stands in its own band: the thread fades out under it from the
-            composer's top (as under the toolbar), so the button never sits on a line of text. Above the
-            status dock while it speaks; on a phone at the trailing edge, where a right thumb rests. */}
+            composer card's top (as under the toolbar), so the button never sits on a line of text. Above
+            the status dock while it speaks; on a phone at the trailing edge, where a right thumb rests. */}
         <AnimatePresence>
           {controller.showScrollButton && (
             <motion.div
               className={cn(
-                'from-background pointer-events-none absolute inset-x-0 z-10 flex justify-center bg-gradient-to-t from-[length:calc(100%-0.75rem)] to-transparent pt-3 max-sm:justify-end max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]',
+                'from-background pointer-events-none absolute inset-x-0 bottom-[calc(var(--composer-h,11rem)_-_var(--composer-lead,0px))] z-10 flex justify-center bg-gradient-to-t from-[length:calc(100%-0.75rem)] to-transparent pt-3 max-sm:justify-end max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]',
                 connectionNote || (controller.shared && controller.typists.length > 0)
-                  ? 'bottom-[calc(var(--composer-h,11rem)+1.75rem)] pb-2'
-                  : 'bottom-[var(--composer-h,11rem)] pb-4 max-sm:pb-1'
+                  ? 'pb-[calc(var(--composer-lead,0px)_+_2.25rem)]'
+                  : 'pb-[calc(var(--composer-lead,0px)_+_1rem)] max-sm:pb-[calc(var(--composer-lead,0px)_+_0.25rem)]'
               )}
               data-testid="chat-scroll-to-latest-dock"
               initial={{ opacity: 0, y: 6 }}

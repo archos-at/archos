@@ -14,9 +14,9 @@ export const SPEC = /\.(spec|test)\.(tsx?|mjs)$/
 export function specFiles() {
   return globSync(
     [
-      '{app,bff,ui,i18n,shared,types,utils,tests}/**/*.{spec,test}.{ts,tsx}',
+      '{app,bff,ui,i18n,shared,types,utils,tests,config}/**/*.{spec,test}.{ts,tsx}',
       '*.{spec,test}.{ts,tsx}',
-      '{purger,observability,workers,scripts}/**/*.spec.mjs',
+      '{purger,observability,workers,scripts,config}/**/*.spec.mjs',
     ],
     { cwd: UI, exclude: (name) => name === 'node_modules' || name === 'mocks' },
   ).sort()

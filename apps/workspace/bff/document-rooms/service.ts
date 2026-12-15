@@ -84,7 +84,7 @@ async function open(session: AuthorizedSession, documentId: string, intent: 'rea
 
 async function openForRooms(session: AuthorizedSession, documentId: string, intent: 'read' | 'write'): Promise<Opened> {
   const opened = await open(session, documentId, intent)
-  if (!opened) throw new UnprocessableError('Only a PDF drawing with a version has rooms.', { field: 'document', reason: 'not-a-drawing' })
+  if (!opened) throw new UnprocessableError('Only a PDF drawing or a picture with a version has rooms.', { field: 'document', reason: 'not-a-drawing' })
   return opened
 }
 

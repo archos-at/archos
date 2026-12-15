@@ -2276,6 +2276,13 @@
       "when": 1797046700000,
       "tag": "0324_address_register_streets",
       "breakpoints": true
+    },
+    {
+      "idx": 325,
+      "version": "7",
+      "when": 1797046800000,
+      "tag": "0325_chat_moves_up_on_message",
+      "breakpoints": true
     }
   ]
 }

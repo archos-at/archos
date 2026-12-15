@@ -232,6 +232,10 @@
     "de": "Eine Quellenangabe, die Piloti nicht verifizieren konnte, wird nun an ihrer Stelle als „Beleg nicht verifiziert“ markiert, statt unbemerkt zu verschwinden. Piloti fügt einer Antwort keine Quelle mehr hinzu, die in der Antwort nicht zitiert wurde."
   },
   {
+    "en": "A citation now marks the quoted passage even when it sits far from the cited page, and „Ansehen“ on a regulation opens at the quoted sentence instead of on page 1.",
+    "de": "Eine Quellenangabe markiert nun die zitierte Passage auch dann, wenn sie weit von der zitierten Seite entfernt steht, und „Ansehen“ bei einer Vorschrift öffnet diese an der zitierten Satzstelle statt auf Seite 1."
+  },
+  {
     "en": "A click inside a room while measuring rooms no longer breaks the open document.",
     "de": "Ein Klick innerhalb eines Raums während der Raummessung bringt das geöffnete Dokument nicht mehr zum Absturz."
   },
@@ -1034,6 +1038,10 @@
   {
     "en": "A photo from the building site, filed in a project, can now be checked against the project's open marks: {productName} says which marks it shows and whether each looks fixed, is still there, or needs a look. The photo stays with the mark as evidence, and a mark that looks fixed is resolved with one click, never on its own.",
     "de": "Ein Foto von der Baustelle, das in einem Projekt abgelegt ist, kann jetzt mit den offenen Markierungen des Projekts abgeglichen werden: {productName} zeigt an, welche Markierungen darauf zu sehen sind und ob sie behoben wirken, noch vorhanden sind oder überprüft werden sollten. Das Foto bleibt als Nachweis bei der Markierung, und eine scheinbar behobene Markierung wird mit einem Klick erledigt – niemals automatisch."
+  },
+  {
+    "en": "A photo or a picture (JPG, PNG, WebP) now offers what a PDF plan does: frame a place to ask {productName} about it, and measure once you set its scale at a length you know under „Maßstab prüfen“.",
+    "de": "Ein Foto oder Bild (JPG, PNG, WebP) bietet jetzt dieselben Möglichkeiten wie ein PDF-Plan: Markieren Sie einen Bereich, um {productName} dazu Fragen zu stellen, und messen Sie, sobald Sie unter „Maßstab prüfen“ den Maßstab anhand einer bekannten Länge festgelegt haben."
   },
   {
     "en": "A photo you upload into a project is now compared with its open marks by itself, with no button to press. The photo's side panel then says how many open marks it shows fixed and names them.",
@@ -3648,6 +3656,10 @@
     "de": "Bilder in PDFs werden jetzt so gründlich gelesen wie ganze Zeichnungsseiten, sodass jede eingebettete gescannte Zeichnung für sich erfasst wird, mit ihrem eigenen Maßstab."
   },
   {
+    "en": "In Chrome and Edge, buttons, cards, dialogs and chat messages now have softer corners that curve gradually into the edge, at the same size as before. Safari and Firefox keep the round corners.",
+    "de": "In Chrome und Edge haben Buttons, Karten, Dialoge und Chatnachrichten jetzt weichere Ecken, die sanft in den Rand übergehen – bei gleicher Größe wie bisher. Safari und Firefox behalten die runden Ecken."
+  },
+  {
     "en": "In Dateien on a phone you can select several files and move them in one step, and moving a file opens a searchable list of folders.",
     "de": "In Dateien können Sie auf dem Smartphone mehrere Dateien auswählen und in einem Schritt verschieben; beim Verschieben einer Datei öffnet sich eine durchsuchbare Ordnerliste."
   },
@@ -4166,6 +4178,10 @@
   {
     "en": "Older and unpublished versions of a file now count towards the storage your office uses. They were kept but not counted, so the storage figure was lower than what was really in use.",
     "de": "Ältere und nicht veröffentlichte Fassungen einer Datei zählen jetzt zum Speicher Ihres Büros. Sie wurden bisher aufbewahrt, aber nicht mitgezählt, sodass die angezeigte Speichermenge kleiner war als das, was tatsächlich belegt war."
+  },
+  {
+    "en": "On Meine Ablage you can set Anmerkungen, measure, frame a place to ask, and ask {productName} in an Anmerkung, as in a project.",
+    "de": "In Meine Ablage können Sie wie in einem Projekt Anmerkungen hinzufügen, messen, einen Bereich für eine Frage markieren und {productName} in einer Anmerkung fragen."
   },
   {
     "en": "On Profil and Organisation the way back says „Zurück zum Chat“, since it now leads to the chat you last worked in rather than to the projects.",
@@ -5912,6 +5928,10 @@
     "de": "Der Chatverlauf wurde überarbeitet: Er sieht jetzt aus und funktioniert wie Inbox und Archiv, zeigt Ihre Deep-Research-Läufe neben Ihren Chats an und lässt Sie zwischen beiden filtern."
   },
   {
+    "en": "The chat history lists the chat you last wrote in at the top again, and it stays there after the page reloads.",
+    "de": "Im Chatverlauf steht der Chat, in dem Sie zuletzt geschrieben haben, wieder ganz oben – auch nach dem Neuladen der Seite."
+  },
+  {
     "en": "The chat history no longer claims your chats live only in this browser. They are saved to your workspace and available on any device you sign in from.",
     "de": "Der Chatverlauf gibt nicht mehr an, dass Ihre Chats nur in diesem Browser gespeichert sind. Sie werden in Ihrem Arbeitsbereich gespeichert und sind auf jedem Gerät verfügbar, auf dem Sie sich anmelden."
   },
@@ -7570,6 +7590,10 @@
   {
     "en": "When you review a document, clicking the active markup tool again puts it down. The Open and Done filters show a count only when there is something to count.",
     "de": "Wenn Sie ein Dokument prüfen, deaktivieren Sie das aktive Markup-Tool durch erneutes Anklicken. Die Filter „Open“ und „Done“ zeigen nur dann eine Anzahl an, wenn es etwas zu zählen gibt."
+  },
+  {
+    "en": "When you scroll up in a chat, a strip of the conversation no longer shows through between the button that jumps to the latest message and the input field.",
+    "de": "Wenn Sie in einem Chat nach oben scrollen, wird zwischen der Schaltfläche zum Springen zur neuesten Nachricht und dem Eingabefeld kein Gesprächsausschnitt mehr angezeigt."
   },
   {
     "en": "When you send a new question while Piloti is still answering the previous one, the earlier answer is now stopped completely before the new one starts, so the two can no longer mix in one conversation. In the rare case that the earlier answer does not stop within a few seconds, Piloti says it is still finishing and asks you to send the question again.",

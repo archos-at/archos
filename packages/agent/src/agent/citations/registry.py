@@ -340,7 +340,10 @@ class SourceRegistry:
     def entry_for_citation_key(self, key: str) -> SourceEntry | None:
         matches, target_page = self._entries_for_key(key)
         on_page = [entry for entry in matches if parse_citation_key(entry.citation_key)[1] == target_page]
-        candidates = on_page if target_page is not None and on_page else matches
+        if target_page is None:
+            candidates = matches
+        else:
+            candidates = on_page or sorted(matches, key=lambda entry: _page_distance(entry, target_page))
         documents = {entry.document_id for entry in candidates if entry.document_id}
         return candidates[0] if candidates and len(documents) <= 1 else None
 
@@ -357,3 +360,8 @@ class SourceRegistry:
         self._passages.clear()
         self._passage_keys.clear()
         self._last_passage = 0
+
+
+def _page_distance(entry: SourceEntry, target_page: int) -> tuple[bool, int]:
+    page = parse_citation_key(entry.citation_key)[1]
+    return (page is None, abs(page - target_page) if page is not None else 0)

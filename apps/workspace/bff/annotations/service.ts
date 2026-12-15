@@ -56,7 +56,6 @@ import {
   AGENT,
   mayDeleteMark,
   deleteRefusalOf,
-  annotatable,
   requireAssignable,
   resolveAssignee,
   requireWritableDocument,
@@ -94,20 +93,18 @@ import { snapshotFilesOf } from './viewpoint-repository'
 
 export async function listAnnotations(session: AuthorizedSession, documentId: string): Promise<AnnotationListResponse> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
-  if (!annotatable(doc)) return { annotations: [], canAnnotate: false, canMeasure: false, pilotiWakes: false, canMention: false }
   const [records, writable, names] = await Promise.all([
     listDocumentAnnotations(session.organizationId, doc.id),
     canWriteDocument(session, doc.id),
     directoryNames(session.organizationId),
   ])
   const annotations = (await documentAnnotationViews(session, doc, records, { writable, names })).sort(compareAnnotations)
-  const entitled = isDrawingMeasureEnabled(session)
-  const canMeasure = entitled && isTapeDocument(doc)
+  const measures = isDrawingMeasureEnabled(session)
   return {
     annotations,
     canAnnotate: writable,
-    canMeasure,
-    measureNeedsPdf: entitled && !canMeasure && isDrawingRenditionSource(doc),
+    canMeasure: measures && isTapeDocument(doc),
+    measureNeedsPdf: measures && isDrawingRenditionSource(doc),
     pilotiWakes: wakesEnabled(session),
     canInvite: writable && isReviewInvitesEnabled(session),
     canMeet: writable && isReviewMeetingsEnabled(session),
@@ -509,7 +506,7 @@ export async function readAnnotation(
   annotationId: string
 ): Promise<AnnotationView> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
-  const record = annotatable(doc) ? await findDocumentAnnotation(session.organizationId, doc.id, annotationId) : null
+  const record = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!record) throw new NotFoundError()
   const [writable, names, wakes, work, linked] = await Promise.all([
     canWriteDocument(session, doc.id),

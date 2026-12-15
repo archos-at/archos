@@ -141,12 +141,12 @@ describe('the drawing layer is the view', () => {
     expect(screen.queryByTestId('document-details-take-room')).toBeNull()
   })
 
-  it('carries only Anmerkung on a photo, with no word for Messen at all', async () => {
-    serve([])
+  it('carries the words of a PDF on a photo', async () => {
+    serve([], { canMeasure: true })
     nav.params = new URLSearchParams('doc=img-2')
     render(view({ file: { ...mockFile, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
     const bar = await screen.findByTestId('plan-tools')
-    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Annotation'])
+    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Measure', 'Annotation'])
   })
 
   it('closes the Details sheet first on Escape when it covers the plan, though the plan has the focus', async () => {

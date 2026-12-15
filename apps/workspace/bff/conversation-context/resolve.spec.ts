@@ -103,14 +103,27 @@ describe('resolveConversationContext', () => {
     expect(context.audience).toMatchObject({ solo: false, version: 5 })
   })
 
-  it('never draws on the personal shelf in a document thread, whose answers others read as annotation replies', async () => {
-    state.rows = [row({ subject: true })]
+  it('draws on the personal shelf in the thread of a file on it, which its owner alone reads, and in no other document thread', async () => {
+    state.rows = [row({ unplaced: true })]
+    const elsewhere = await resolveConversationContext(session, { conversationId: 's_thread', kind: 'chat' })
+    state.rows = [row()]
+    const own = await resolveConversationContext(session, { conversationId: 's_thread', kind: 'chat' })
 
-    const context = await resolveConversationContext(session, { conversationId: 's_thread', kind: 'chat' })
+    expect(elsewhere.may).toMatchObject({ personalMemory: true, personalShelf: false })
+    expect(elsewhere.may.shelves.map((entry) => entry.shelf)).not.toContain('personal')
+    expect(own.may).toMatchObject({ personalMemory: true, personalShelf: true })
+    expect(own.may.restrictedCollections).toEqual(['personal_org_1__user_owner'])
+  })
 
-    expect(context.may).toMatchObject({ personalMemory: true, personalShelf: false })
-    expect(context.may.shelves.map((entry) => entry.shelf)).not.toContain('personal')
-    expect(context.may.restrictedCollections).toEqual([])
+  it('scopes a call about one of the owner’s own files, which names no chat, to that file’s shelf, and no one else’s', async () => {
+    const mine = { collectionName: 'personal_org_1__user_owner' }
+    const shelvesOf = async (request: Parameters<typeof resolveConversationScope>[1]) =>
+      (await resolveConversationScope(session, request)).shelves.filter((entry) => entry.shelf === 'personal')
+
+    expect(await shelvesOf({ kind: 'chat', document: mine })).toEqual([{ collection: mine.collectionName, shelf: 'personal' }])
+    expect(await shelvesOf({ kind: 'chat', document: { collectionName: 'personal_org_1__user_ina' } })).toEqual([])
+    expect(await shelvesOf({ kind: 'chat', conversationId: 's_c', document: mine })).toEqual([])
+    expect(await shelvesOf({ kind: 'chat' })).toEqual([])
   })
 
   it('draws on the personal shelf in a solo chat, and not in the next turn once the chat is shared', async () => {
