@@ -430,11 +430,11 @@ def mounted_skill(name: str, files: dict[str, bytes]) -> dict[str, bytes]:
     return {f"{SKILLS_DIR}{name}/{path}": body for path, body in files.items()}
 
 
-async def _with_skills(sent: _Sent) -> _Sent:
+async def _with_skills(sent: _Sent, code: str) -> _Sent:
     runtime = current_skills()
     if runtime is None:
         return sent
-    folders, failed = await asyncio.to_thread(runtime.run_folders)
+    folders, failed = await asyncio.to_thread(runtime.run_folders, code)
     used = sum(len(body) for body in sent.files.values())
     for name, files in folders.items():
         size = sum(len(body) for body in files.values())
@@ -523,7 +523,7 @@ async def _execute(
         backend = await get_draft_backend(conversation_id)
         try:
             given = await _with_data(await _inputs(backend, documents), conversation_id, data)
-            sent = await _with_skills(await _with_design(given, conversation_id))
+            sent = await _with_skills(await _with_design(given, conversation_id), code)
         except _Refusal as refusal:
             facts.stop("refused", refusal.code)
             return f"Nothing was run. {refusal}"

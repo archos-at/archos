@@ -56,7 +56,9 @@ Start here; each row names the code and the page that owns its detail.
    A document past the tenth is named as not loaded; a document over 32 MiB, or one the remaining
    budget cannot take, is refused by name and size before anything runs.
    Each platform skill the turn read any file of, or pinned, goes in whole, read-only, at
-   `/workspace/skills/<name>/<path>` (ADR-0206), fetched
+   `/workspace/skills/<name>/<path>` (ADR-0206), and so does each platform skill the run's code
+   or a mounted skill's script names by that path, so one skill's script imports another's
+   (`document-design/scripts/apply-theme.js` serves every Office format). Each is fetched
    from `GET /api/internal/skills/files` through the `skillfiles:{id}:{revision}` cache. An office,
    person or project skill never goes in. A folder the 50 MB budget cannot take, or whose files
    could not be fetched, is named on a `skill not in the run:` line and the run goes ahead. A run
