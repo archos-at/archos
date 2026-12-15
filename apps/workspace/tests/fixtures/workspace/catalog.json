@@ -3127,8 +3127,8 @@
    "base-knowledge-edition-add",
    "project-record-get",
    "task-run-document-add",
-   "project-profile-patch",
-   "organization-member-list"
+   "organization-member-list",
+   "project-profile-patch"
   ],
   "Mitglied zu Projekt hinzufügen": [
    "project-person-add",
@@ -3139,8 +3139,8 @@
    "base-knowledge-edition-add",
    "project-record-get",
    "task-run-document-add",
-   "project-profile-patch",
-   "organization-member-list"
+   "organization-member-list",
+   "project-profile-patch"
   ],
   "list project members": [
    "project-member-list",
