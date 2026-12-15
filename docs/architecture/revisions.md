@@ -700,10 +700,18 @@ the hit's `Fassung: v2 (version_id …, content hash …)` line, both read-backs
 (`citations/extraction.py`, `citations/grounding_text.py`) put it on the
 `SourceEntry`, and the wire sends it as the citation line's `version`
 (`citations/wire.py`, `shared/citation-line.ts`), so the stored answer keeps it.
-A passage from the search index carries none: the index holds the current
-version as last indexed, not a version the read was served. The registry keeps
+A passage from the search index carries only the content hash of the file the
+indexer read (`content_hash` on each passage, written by `write()` in
+`apps/files/service/src/outside/index.rs`, never restamped by `place()`), read as
+`SourceVersion.indexed` and shown as `Fassung: as last indexed (content hash …)`;
+the peek finds the version with that `contentHash` in the listing it loads. A
+passage indexed before the hash was written, or a hash no version has, opens as
+before. Only a passage of an office document carries it: a shared-corpus hit has
+no stored versions to open, and an IFC model is indexed from its digest, whose
+hash no version of the model has. The registry keeps
 each version of a page as its own source and passage (`citations/registry.py`,
-the version is part of the `_by_document` key and of the passage key): a read of
+the version id, or the content hash of a hit that has none, is part of the
+`_by_document` key and of the passage key): a read of
 v2 and a read of v3 of the same page stay apart, and a versioned read never
 merges into an index hit's text or the other way round.
 

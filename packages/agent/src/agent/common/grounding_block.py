@@ -248,9 +248,14 @@ MAX_RENDERED_REGIONS = 3
 VERSION_HEADER = "Fassung"
 
 
+INDEXED_VERSION = "as last indexed"
+
+
 def version_header(version: SourceVersion) -> str:
-    hashed = f", content hash {_key(version.content_hash)}" if version.content_hash else ""
-    return f"{VERSION_HEADER}: v{version.number} (version_id {_key(version.id)}{hashed})"
+    hashed = f"content hash {_key(version.content_hash)}" if version.content_hash else ""
+    if version.id is None:
+        return f"{VERSION_HEADER}: {INDEXED_VERSION} ({hashed})"
+    return f"{VERSION_HEADER}: v{version.number} (version_id {_key(version.id)}{', ' + hashed if hashed else ''})"
 
 
 def _region_line(region: SourceRegion) -> str:

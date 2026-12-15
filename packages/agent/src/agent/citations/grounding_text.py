@@ -26,7 +26,9 @@ _KL_DOCUMENT_ID_RE = re.compile(r"^Document-ID:\s*(\S+)\s*$", re.MULTILINE)
 
 
 _KL_VERSION_RE = re.compile(
-    r"^Fassung:\s*v(\d+)\s+\(version_id\s+([^\s,)]+)(?:,\s*content hash\s+([^\s)]+))?\)\s*$", re.MULTILINE
+    r"^Fassung:\s*(?:v(\d+)\s+\(version_id\s+([^\s,)]+)(?:,\s*)?|as last indexed\s+\()"
+    r"(?:content hash\s+([^\s)]+))?\)\s*$",
+    re.MULTILINE,
 )
 
 
@@ -142,7 +144,7 @@ def _kl_entry(
     project: tuple[str, str, str] | None = None,
     project_federal_state_note: str | None = None,
     document_id: str | None = None,
-    version: tuple[str, int, str | None] | None = None,
+    version: tuple[str | None, int | None, str | None] | None = None,
 ) -> SourceEntry:
     parsed_shelf = parse_shelf(shelf)
     project_name, status_label, project_id = project if project else (None, None, None)
@@ -171,9 +173,12 @@ def _kl_entry(
     )
 
 
-def _parse_kl_version(header: str) -> tuple[str, int, str | None] | None:
+def _parse_kl_version(header: str) -> tuple[str | None, int | None, str | None] | None:
     match = _KL_VERSION_RE.search(header)
-    return (match.group(2), int(match.group(1)), match.group(3) or None) if match else None
+    if match is None or not (match.group(2) or match.group(3)):
+        return None
+    number = int(match.group(1)) if match.group(1) else None
+    return (match.group(2) or None, number, match.group(3) or None)
 
 
 _PROJECT_STATUS_BY_LABEL = {label: status for status, label in PROJECT_STATUS_LABELS.items()}

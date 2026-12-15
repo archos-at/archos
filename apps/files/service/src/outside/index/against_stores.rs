@@ -319,6 +319,7 @@ async fn index_replace_writes_what_the_readers_expect() -> Fallible<()> {
             "scope": file.scope.as_str(), "chunk_id": id, "text": passage.text, "text_stem": passage.text, "file_name": "Brandschutzkonzept.pdf",
             "file_size": 4711, "document_id": file.id.0.to_string(), "office_id": ORG, "reading_order": passage.page, "chunk_ordinal": ordinal,
             "folder_ancestors": ["brandschutz", "brandschutz/fluchtwege"], "chunk_doc_class": "", "paragraph_refs": [],
+            "content_hash": format!("sha256:{version}"),
         });
         for (field, value) in expected.as_object().into_iter().flatten() {
             assert_eq!(read(&point.payload, field), value, "{field}");
@@ -460,8 +461,10 @@ async fn index_a_declaration_alone_rewrites_what_a_person_decided() -> Fallible<
         assert_eq!(read(&payload, field), value, "{field}");
     }
 
-    world.index.place(file.entry(&Facts::default())).await?;
+    let newer = Digest(Sha256::digest(b"the next version").to_vec());
+    world.index.place(Entry { sha256: &newer, ..file.entry(&Facts::default()) }).await?;
     let placed = at(&world.written(&file).await?, 0)?.payload.clone();
+    assert_eq!(read(&placed, "content_hash"), read(&payload, "content_hash"), "a passage names the version it was read from, not the one filed since");
     assert_eq!(read(&placed, "superseded"), &json!(false));
     for cleared in ["tags", "topics", "licence_class"] {
         assert_eq!(placed.get(cleared), None, "a declaration that no longer says {cleared} clears it");
