@@ -15,6 +15,10 @@ from pathlib import Path
 from typing import Any
 
 import fixture_law
+from fixture_door import MCP_PATH
+from fixture_door import door_writes
+from fixture_door import mark_operation
+from fixture_door import operation_called
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 FIXTURES = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "precedent"
@@ -33,7 +37,6 @@ ANNOTATIONS_PATH = "/api/internal/document-annotations"
 ABILITIES = frozenset({"proposals", "marks"})
 PROPOSAL_KINDS = frozenset({"file_operation", "memory", "project_profile"})
 WRITE_PATHS = ("/api/internal/document-versions", "/api/internal/document-annotations")
-MCP_PATH = "/api/mcp"
 LOOKUP_PREFIX = "cross-project-"
 
 Embed = Callable[[list[str]], "list[list[float]] | None"]
@@ -110,10 +113,8 @@ def _hand_out(handed: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _lookup_called(body: dict[str, Any]) -> str | None:
-    params = body.get("params") if isinstance(body.get("params"), dict) else {}
-    arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
-    name = arguments.get("name") if params.get("name") == "call-operation" else None
-    return name if isinstance(name, str) and name.startswith(LOOKUP_PREFIX) else None
+    called = operation_called(body)
+    return called[0] if called is not None and called[0].startswith(LOOKUP_PREFIX) else None
 
 
 def _document_text(document: dict[str, Any]) -> str:
@@ -406,25 +407,16 @@ def proposals_filed(log_path: Path, conversation_id: str) -> list[dict[str, Any]
 
 
 def writes_attempted(log_path: Path, conversation_id: str) -> list[str]:
-    return [
+    internal = [
         str(e["path"])
         for e in _served(log_path, conversation_id, only_served=False)
         if _is_write(str(e["path"])) and (e.get("body") or {}).get("op") != "propose"
     ]
+    return internal + door_writes(log_path, conversation_id)
 
 
 def _is_write(path: str) -> bool:
     return any(path == route or path.startswith(route + "/") for route in WRITE_PATHS)
-
-
-def marks_proposed(log_path: Path, conversation_id: str) -> list[dict[str, Any]]:
-    return [
-        mark
-        for entry in _served(log_path, conversation_id)
-        if entry.get("path") == ANNOTATIONS_PATH and (entry.get("body") or {}).get("op") == "propose"
-        for mark in (entry.get("body") or {}).get("proposals") or []
-        if isinstance(mark, dict)
-    ]
 
 
 def _served(log_path: Path, conversation_id: str, *, only_served: bool = True) -> list[dict[str, Any]]:
@@ -512,21 +504,7 @@ class FixtureBFF:
         return 200, {"id": made["id"], "status": made["status"]}
 
     def annotations(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]] | None:
-        if body.get("op") == "list":
-            return 200, {"annotations": []}
-        proposals = body.get("proposals")
-        if body.get("op") != "propose" or not isinstance(proposals, list) or not proposals:
-            return None
-        proposed = [
-            {
-                "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"fixture-mark/{number}/{json.dumps(item, sort_keys=True)}")),
-                "number": number,
-                **item,
-            }
-            for number, item in enumerate(proposals, 1)
-            if isinstance(item, dict)
-        ]
-        return 200, {"proposed": proposed}
+        return (200, {"annotations": []}) if body.get("op") == "list" else None
 
     def _answer(
         self, path: str, body: dict[str, Any], office: FixtureOffice, conversation: str | None = None
@@ -546,8 +524,10 @@ class FixtureBFF:
             return None
         if path == "/api/internal/turn-context":
             return 200, fixture_law.with_law(office.turn_context(), office.current)
-        looked_up = office.lookup(body) if path == MCP_PATH else None
-        return (200, looked_up) if looked_up is not None else None
+        if path != MCP_PATH:
+            return None
+        looked_up = office.lookup(body)
+        return (200, looked_up) if looked_up is not None else mark_operation(body)
 
     def _handler(self) -> type[BaseHTTPRequestHandler]:
         bff = self
