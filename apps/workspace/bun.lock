@@ -18,7 +18,7 @@
         "@ifc-lite/data": "^7.2.0",
         "@ifc-lite/geometry": "^9.0.1",
         "@ifc-lite/parser": "^11.4.3",
-        "@ifc-lite/renderer": "^8.1.0",
+        "@ifc-lite/renderer": "^9.0.0",
         "@langfuse/client": "5.14.0",
         "@modelcontextprotocol/client": "2.4.0",
         "@modelcontextprotocol/ext-apps": "2.0.3",
@@ -185,7 +185,6 @@
     },
   },
   "patchedDependencies": {
-    "@ifc-lite/renderer@8.1.0": "patches/@ifc-lite%2Frenderer@8.1.0.patch",
     "@workos-inc/authkit-nextjs@4.6.4": "patches/@workos-inc%2Fauthkit-nextjs@4.6.4.patch",
     "@uiw/react-markdown-preview@5.2.1": "patches/@uiw%2Freact-markdown-preview@5.2.1.patch",
   },
@@ -390,7 +389,7 @@
 
     "@ifc-lite/regex-guard": ["@ifc-lite/regex-guard@0.3.0", "", {}, "sha512-YbnbFjWfLzorpSJ071uwpOidCjshiKzPmT5ATKI48tpxcOffiX0mUOTHOMx+EktIG3ELxGh7VD5qZJPpAFoiGQ=="],
 
-    "@ifc-lite/renderer": ["@ifc-lite/renderer@8.1.0", "", { "dependencies": { "@ifc-lite/data": "^7.2.0", "@ifc-lite/geometry": "^10.0.0", "@ifc-lite/load-trace": "^0.4.0", "@ifc-lite/spatial": "^1.16.2", "@luma.gl/core": "9.4.2", "@luma.gl/splats": "9.4.2", "@luma.gl/webgpu": "9.4.2" } }, "sha512-aC+5ni90L6suke+yyUspxC+qRNw4TCEYOmX+p0FFdXv38ch1Fw2ST9BfEI0mNBSzhYcjSgPyoKgSaGmUtkclGw=="],
+    "@ifc-lite/renderer": ["@ifc-lite/renderer@9.0.0", "", { "dependencies": { "@ifc-lite/data": "^7.2.0", "@ifc-lite/geometry": "^10.1.0", "@ifc-lite/load-trace": "^0.4.0", "@ifc-lite/spatial": "^1.16.2", "@luma.gl/core": "9.4.2", "@luma.gl/splats": "9.4.2", "@luma.gl/webgpu": "9.4.2" } }, "sha512-fF+328VEIxeO93GkYfdvGbuHrHyMg2bCaw81d2RSiBj1CML2A7vgmia2e4w2JC9dwvSj5haj6dXPK/qpFiVcZg=="],
 
     "@ifc-lite/spatial": ["@ifc-lite/spatial@1.16.2", "", { "dependencies": { "@ifc-lite/data": "^7.2.0", "@ifc-lite/geometry": "^10.0.0" } }, "sha512-TTyyusGlKPcTTkS08EXSKPQRVsz+vj8dq/4x4oEfI6T96aGM7wIvLsCmZOi0S5xqywyXMh1Gmgc6RGCmWi10yg=="],
 
