@@ -42,20 +42,6 @@
         "name": "room",
         "status": null,
         "step": "annotations",
-        "writes_project_state": false,
-        "scripts": "in_the_run"
-      },
-      {
-        "name": "point",
-        "status": null,
-        "step": "annotations",
-        "writes_project_state": true,
-        "scripts": "in_the_run"
-      },
-      {
-        "name": "highlight",
-        "status": null,
-        "step": "annotations",
         "writes_project_state": true,
         "scripts": "in_the_run"
       },
@@ -367,27 +353,6 @@
         "scripts": "in_the_run"
       },
       {
-        "name": "annotation_delete",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
-        "writes_project_state": true,
-        "scripts": "in_the_run"
-      },
-      {
-        "name": "annotation_reply_create",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
-        "writes_project_state": true,
-        "scripts": "in_the_run"
-      },
-      {
-        "name": "annotation_update",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
-        "writes_project_state": true,
-        "scripts": "in_the_run"
-      },
-      {
         "name": "conversation_draft_file",
         "status": "status.action.workspaceCall",
         "step": "workspace",
@@ -567,25 +532,6 @@
     "restricted": {
       "kind": "lists_nothing_restricted",
       "proof": "packages/agent/tests/cards/test_surface_documents.py::test_a_restricted_folders_collection_is_never_listed"
-    },
-    "members": []
-  },
-  {
-    "name": "view_guide",
-    "nat_type": "view_guide",
-    "chat": true,
-    "evidence": {
-      "not_a_source": "returns the fixed guide to drawing a view"
-    },
-    "corpus": null,
-    "status": "status.action.viewShown",
-    "step": "view",
-    "writes_project_state": false,
-    "needs": [],
-    "scripts": "in_the_run",
-    "restricted": {
-      "kind": "no_collection_content",
-      "proof": "returns a fixed text; reads no collection"
     },
     "members": []
   },

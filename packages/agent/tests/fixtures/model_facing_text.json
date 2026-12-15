@@ -12365,8 +12365,20 @@
       "type": "object"
     }
   },
-  "tool:chat:canvas__highlight": {
-    "description": "Shows the others who have the document open a frame `page`, `x`, `y`, `w`, `h` with `label`, e.g. „Hier: Fluchtweg 1,10 m“, while you answer; it disappears when your answer is finished. A spot you show the person who asked, „zeig mir die Stelle“ too, goes in the answer as `:place`, which stays on the plan with the answer. Look first with `look`. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
+  "tool:chat:canvas__marks": {
+    "description": "Reads a document's annotations with number, page, kind, status, text, basis, assignee, due date and replies. Read before a protocol and before `ops__annotation_create`, so nothing is marked twice, and before you act on one through `workspace__call` (`params.annotationId`: its id or number, `params.id`: the `document`, or leave it out): `annotation-reply-create` answers in its thread (`body.body` short, readable on its own, no source marks; asked whether marks of an earlier Fassung are fixed, one reply per mark beginning „In <Fassung> behoben:“ or „Weiterhin offen:“, the status unchanged); `annotation-update` makes only the change the person asked for, its `body.note` one sentence on what you did, posted as your reply; `annotation-delete`. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
+    "schema": {
+      "properties": {
+        "document": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "tool:chat:canvas__room": {
+    "description": "The document's live room. Without `page`: who has it open right now, each person's page and viewport, which annotation they selected, which frame they are drawing, and how many annotations are open; use it when „hier“, „das“ or „diese Stelle“ is not already settled by the focus region. With `page`, `x`, `y`: moves your pointer there for everyone in the document, with an optional short `label` (at most 80 characters). With `w`, `h` and a `label` as well, e.g. „Hier: Fluchtweg 1,10 m“: shows the others that frame; look first with `look`. Pointer and frame disappear when your answer is finished; a spot you show the person who asked, „zeig mir die Stelle“ too, goes in the answer as `:place`, which stays on the plan. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
     "schema": {
       "properties": {
         "document": {
@@ -12374,84 +12386,63 @@
           "type": "string"
         },
         "h": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "label": {
+          "default": "",
           "type": "string"
         },
         "page": {
-          "type": "integer"
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "w": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "x": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "y": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "page",
-        "x",
-        "y",
-        "w",
-        "h",
-        "label"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat:canvas__marks": {
-    "description": "Reads a document's annotations with number, page, kind, status, text, basis, assignee, due date and replies. Read before a protocol, before a reply in the thread and before `ops__annotation_create`, so nothing is marked twice. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
-    "schema": {
-      "properties": {
-        "document": {
-          "default": "",
-          "type": "string"
-        }
-      },
-      "type": "object"
-    }
-  },
-  "tool:chat:canvas__point": {
-    "description": "Moves your pointer, for everyone in the document, to `page`, `x`, `y`, with a short `label` (at most 80 characters). Disappears when your answer is finished; a spot your answer shows goes in it as `:place`. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
-    "schema": {
-      "properties": {
-        "document": {
-          "default": "",
-          "type": "string"
-        },
-        "label": {
-          "default": "",
-          "type": "string"
-        },
-        "page": {
-          "type": "integer"
-        },
-        "x": {
-          "type": "number"
-        },
-        "y": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "page",
-        "x",
-        "y"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat:canvas__room": {
-    "description": "Who has the document open right now: each person's page and viewport, which annotation they selected, which frame they are drawing, and how many annotations are open. Use it when „hier“, „das“ or „diese Stelle“ is not already settled by the focus region. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
-    "schema": {
-      "properties": {
-        "document": {
-          "default": "",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "type": "object"
@@ -12771,7 +12762,7 @@
     }
   },
   "tool:chat:execute": {
-    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and how data gets in and files get out. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path). `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. The look your files take is read-only at /workspace/design/: read its README.md. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the same arguments as a direct call; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. Write one program instead of calling tools one by one when the answer needs more than two calls, dependent or independent: several look-ups, the same question for several states or editions, a comparison, fan-out over many items. One look-up is a direct call. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their ids, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite. A write is only proposed, so a step needing an earlier write's effect is a direct call next turn. At most 50 calls per run. A run calls only the tools declared here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools, as TypeScript:\n```ts\ntype Result = { text: string; data: unknown };\ndeclare const tools: {\n  canvas__highlight(args: { page: number; x: number; y: number; w: number; h: number; label: string; document?: string }): Promise<Result>;\n  canvas__marks(args?: { document?: string }): Promise<Result>;\n  canvas__point(args: { page: number; x: number; y: number; label?: string; document?: string }): Promise<Result>;\n  canvas__room(args?: { document?: string }): Promise<Result>;\n  drawing_measure(args: { operation: string; document?: string; page?: number; region?: number[] | null; query?: string; kind?: \"dimension\" | \"level_mark\" | \"opening_size\" | \"scale_note\" | \"room_stamp\" | \"other\" | null; limit?: number; from?: number[] | null; to?: number[] | null; between?: number[] | null; points?: number[][]; what?: string | null; snap?: boolean; threshold_min?: number | null; threshold_max?: number | null }): Promise<Result>;\n  dxf_measure(args: { operation: string; document?: string; parcel?: string; parcels?: string[]; between?: string[]; setback_m?: number | null; setbacks?: Record<string, unknown>; coverage_limit?: number | null; density_limit?: number | null; query?: string; building_layers?: string[]; limit?: number }): Promise<Result>;\n  ifc_measure(args: { operation: string; global_id?: string | string[]; other_global_id?: string | string[]; relation?: string | null; measure?: string | null; mode?: \"min\" | \"centroid\" | \"horizontal\" | \"vertical\" | \"highlight\" | \"only\" | null; ifc_type?: string; name_contains?: string; storey?: string; kind?: string | null; room_kind?: \"habitable_room\" | \"ancillary_room\" | \"circulation\" | null; model_name?: string; limit?: number; angle_deg?: number | null; swivel_deg?: number | null; when?: string }): Promise<Result>;\n  knowledge_search(args: { query: string; doc_class?: string | null; title_contains?: string | null; group_by?: \"document\" | null; document_type?: string | null; refers_to?: string | null; conclusion?: string; path?: string | null }): Promise<Result>;\n  law_lookup(args: { question: string; conclusion?: string; jurisdiction?: string; instrument?: string; application?: string; as_of?: string }): Promise<Result>;\n  list_files(args?: { folder?: string | null; name_contains?: string | null; doc_class?: string | null; added_since?: string | null; shelf?: string | null; sort?: string | null; offset?: number | string | null; limit?: number | string | null; topic?: string | null; revisions_of?: string | null; compare_to?: string | null }): Promise<Result>;\n  look(args?: { document?: string; page?: number; region?: number[] | null; question?: string }): Promise<Result>;\n  ops__annotation_create(args: { body: { basis?: string | null; body: string; elements?: string[]; finding?: \"deviation\" | \"undecidable\" | \"met\" | \"not_read\" | null; h?: number | null; kind?: \"hint\" | \"question\" | \"defect\"; link?: string; page?: number; points?: unknown[][] | null; proposed?: boolean; shape?: \"point\" | \"region\" | \"line\" | \"path\" | \"polygon\"; subject?: string; w?: number | null; x?: number; y?: number }; params?: { id?: string } }): Promise<Result>;\n  ops__annotation_delete(args: { params: { annotationId: string; id?: string } }): Promise<Result>;\n  ops__annotation_reply_create(args: { body: { body: string }; params: { annotationId: string; id?: string } }): Promise<Result>;\n  ops__annotation_update(args: { body: { assignee?: string | null; body?: string; dueOn?: string | null; kind?: \"hint\" | \"question\" | \"defect\"; note: string; status?: \"open\" | \"resolved\" | \"dismissed\" }; params: { annotationId: string; id?: string } }): Promise<Result>;\n  ops__bim_model_query(args: { body: { baseModelId?: string; buildingClass?: number | null; byMaterial?: boolean; filter?: { classification?: string; globalIds?: string[]; ifcTypes?: string[]; material?: string; nameContains?: string; properties?: (Record<string, unknown>)[]; storeys?: string[] }; globalId?: string; groupBy?: \"ifcType\" | \"storey\" | \"predefinedType\" | \"typeName\" | \"material\" | \"property\"; groupProperty?: { name: string; set: string }; ifcType?: string; limit?: number; mainUse?: string | null; maxValues?: number; metric?: \"count\" | \"sum\" | \"avg\" | \"min\" | \"max\"; offset?: number; op: string; quantity?: string; quantitySet?: string }; params?: { modelId?: string } }): Promise<Result>;\n  ops__conversation_draft_file(args: { body: { as?: \"own\" | \"revision\"; changeNote?: string; folder?: string; folderId?: string | null; force?: boolean; name?: string; overChanges?: boolean; path: string; title?: string } }): Promise<Result>;\n  ops__cross_project_brief(args: { body: { projectId: string } }): Promise<Result>;\n  ops__cross_project_projects(args?: { body?: { from?: string; limit?: number; projectFacts?: { building_class?: number[]; construction_method?: (\"masonry_solid\" | \"reinforced_concrete\" | \"timber\" | \"steel\")[]; federal_state?: string[]; uses?: string[]; work_type?: string[] }; query?: string; status?: \"active\" | \"paused\" | \"closed\"; to?: string } }): Promise<Result>;\n  ops__cross_project_search(args: { body: { disciplines?: (\"Standsicherheit\" | \"Brandschutz\" | \"Hygiene/Gesundheit/Umweltschutz\" | \"Nutzungssicherheit/Barrierefreiheit\" | \"Schallschutz\" | \"Energieeinsparung/Wärmeschutz\")[]; documentTypes?: string[]; from?: string; limit?: number; offset?: number; openFoldersOnly?: boolean; projectFacts?: { building_class?: number[]; construction_method?: (\"masonry_solid\" | \"reinforced_concrete\" | \"timber\" | \"steel\")[]; federal_state?: string[]; uses?: string[]; work_type?: string[] }; projectIds?: string[]; query: string; scope?: \"similar\" | \"closed\" | \"all\" | \"named\"; to?: string } }): Promise<Result>;\n  ops__organization_memory_create(args: { body: { confidence?: \"low\" | \"medium\" | \"high\"; content: string; kind: \"decision\" | \"constraint\" | \"open_question\" | \"derived_fact\" | \"preference\"; supersedesContent?: string; topic?: string | null } }): Promise<Result>;\n  ops__personal_memory_create(args: { body: { content: string; kind: \"preference\" | \"profile\"; topic?: string | null } }): Promise<Result>;\n  ops__personal_memory_forget(args: { body: { content: string } }): Promise<Result>;\n  ops__project_memory_create(args: { body: { confidence?: \"low\" | \"medium\" | \"high\"; content: string; kind: \"decision\" | \"constraint\" | \"open_question\" | \"derived_fact\" | \"preference\"; supersedesContent?: string; topic?: string | null } }): Promise<Result>;\n  ops__task_delegate(args: { body: { cadence?: string; cadenceTimezone?: string; due?: string; goal: string; kind: \"compliance_check\" | \"submission_check\" | \"document\" | \"revision\" }; params: { id: string } }): Promise<Result>;\n  present_draft(args: { path: string; title?: string | null }): Promise<Result>;\n  propose_file_change(args: { operation: string; document?: string; target_folder?: string; new_name?: string; member?: string; reason?: string }): Promise<Result>;\n  show_view(args: { title: string; html: string; path?: string | null }): Promise<Result>;\n  surface_documents(args?: { query?: string; filename?: string | null; title?: string | null; mode?: string | null; shelf?: string | null }): Promise<Result>;\n  view_guide(args?: { form?: \"chart\" | \"drawing\" | \"control\" | \"3d\" | null }): Promise<Result>;\n  web_search_tool(args: { question: string }): Promise<Result>;\n  workspace__call(args: { name: string; input?: Record<string, unknown> | null }): Promise<Result>;\n  workspace__describe(args: { name: string }): Promise<Result>;\n  workspace__search(args: { query: string; domain?: string; limit?: number }): Promise<Result>;\n};\n```",
+    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and how data gets in and files get out. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path). `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. The look your files take is read-only at /workspace/design/: read its README.md. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the same arguments as a direct call; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. Write one program instead of calling tools one by one when the answer needs more than two calls, dependent or independent: several look-ups, the same question for several states or editions, a comparison, fan-out over many items. One look-up is a direct call. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their ids, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite. A write is only proposed, so a step needing an earlier write's effect is a direct call next turn. At most 50 calls per run. A run calls only the tools declared here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools, as TypeScript:\n```ts\ntype Result = { text: string; data: unknown };\ndeclare const tools: {\n  canvas__marks(args?: { document?: string }): Promise<Result>;\n  canvas__room(args?: { document?: string; page?: number | null; x?: number | null; y?: number | null; w?: number | null; h?: number | null; label?: string }): Promise<Result>;\n  drawing_measure(args: { operation: string; document?: string; page?: number; region?: number[] | null; query?: string; kind?: \"dimension\" | \"level_mark\" | \"opening_size\" | \"scale_note\" | \"room_stamp\" | \"other\" | null; limit?: number; from?: number[] | null; to?: number[] | null; between?: number[] | null; points?: number[][]; what?: string | null; snap?: boolean; threshold_min?: number | null; threshold_max?: number | null }): Promise<Result>;\n  dxf_measure(args: { operation: string; document?: string; parcel?: string; parcels?: string[]; between?: string[]; setback_m?: number | null; setbacks?: Record<string, unknown>; coverage_limit?: number | null; density_limit?: number | null; query?: string; building_layers?: string[]; limit?: number }): Promise<Result>;\n  ifc_measure(args: { operation: string; global_id?: string | string[]; other_global_id?: string | string[]; relation?: string | null; measure?: string | null; mode?: \"min\" | \"centroid\" | \"horizontal\" | \"vertical\" | \"highlight\" | \"only\" | null; ifc_type?: string; name_contains?: string; storey?: string; kind?: string | null; room_kind?: \"habitable_room\" | \"ancillary_room\" | \"circulation\" | null; model_name?: string; limit?: number; angle_deg?: number | null; swivel_deg?: number | null; when?: string }): Promise<Result>;\n  knowledge_search(args: { query: string; doc_class?: string | null; title_contains?: string | null; group_by?: \"document\" | null; document_type?: string | null; refers_to?: string | null; conclusion?: string; path?: string | null }): Promise<Result>;\n  law_lookup(args: { question: string; conclusion?: string; jurisdiction?: string; instrument?: string; application?: string; as_of?: string }): Promise<Result>;\n  list_files(args?: { folder?: string | null; name_contains?: string | null; doc_class?: string | null; added_since?: string | null; shelf?: string | null; sort?: string | null; offset?: number | string | null; limit?: number | string | null; topic?: string | null; revisions_of?: string | null; compare_to?: string | null }): Promise<Result>;\n  look(args?: { document?: string; page?: number; region?: number[] | null; question?: string }): Promise<Result>;\n  ops__annotation_create(args: { body: { basis?: string | null; body: string; elements?: string[]; finding?: \"deviation\" | \"undecidable\" | \"met\" | \"not_read\" | null; h?: number | null; kind?: \"hint\" | \"question\" | \"defect\"; link?: string; page?: number; points?: unknown[][] | null; proposed?: boolean; shape?: \"point\" | \"region\" | \"line\" | \"path\" | \"polygon\"; subject?: string; w?: number | null; x?: number; y?: number }; params?: { id?: string } }): Promise<Result>;\n  ops__bim_model_query(args: { body: { baseModelId?: string; buildingClass?: number | null; byMaterial?: boolean; filter?: { classification?: string; globalIds?: string[]; ifcTypes?: string[]; material?: string; nameContains?: string; properties?: (Record<string, unknown>)[]; storeys?: string[] }; globalId?: string; groupBy?: \"ifcType\" | \"storey\" | \"predefinedType\" | \"typeName\" | \"material\" | \"property\"; groupProperty?: { name: string; set: string }; ifcType?: string; limit?: number; mainUse?: string | null; maxValues?: number; metric?: \"count\" | \"sum\" | \"avg\" | \"min\" | \"max\"; offset?: number; op: string; quantity?: string; quantitySet?: string }; params?: { modelId?: string } }): Promise<Result>;\n  ops__conversation_draft_file(args: { body: { as?: \"own\" | \"revision\"; changeNote?: string; folder?: string; folderId?: string | null; force?: boolean; name?: string; overChanges?: boolean; path: string; title?: string } }): Promise<Result>;\n  ops__cross_project_brief(args: { body: { projectId: string } }): Promise<Result>;\n  ops__cross_project_projects(args?: { body?: { from?: string; limit?: number; projectFacts?: { building_class?: number[]; construction_method?: (\"masonry_solid\" | \"reinforced_concrete\" | \"timber\" | \"steel\")[]; federal_state?: string[]; uses?: string[]; work_type?: string[] }; query?: string; status?: \"active\" | \"paused\" | \"closed\"; to?: string } }): Promise<Result>;\n  ops__cross_project_search(args: { body: { disciplines?: (\"Standsicherheit\" | \"Brandschutz\" | \"Hygiene/Gesundheit/Umweltschutz\" | \"Nutzungssicherheit/Barrierefreiheit\" | \"Schallschutz\" | \"Energieeinsparung/Wärmeschutz\")[]; documentTypes?: string[]; from?: string; limit?: number; offset?: number; openFoldersOnly?: boolean; projectFacts?: { building_class?: number[]; construction_method?: (\"masonry_solid\" | \"reinforced_concrete\" | \"timber\" | \"steel\")[]; federal_state?: string[]; uses?: string[]; work_type?: string[] }; projectIds?: string[]; query: string; scope?: \"similar\" | \"closed\" | \"all\" | \"named\"; to?: string } }): Promise<Result>;\n  ops__organization_memory_create(args: { body: { confidence?: \"low\" | \"medium\" | \"high\"; content: string; kind: \"decision\" | \"constraint\" | \"open_question\" | \"derived_fact\" | \"preference\"; supersedesContent?: string; topic?: string | null } }): Promise<Result>;\n  ops__personal_memory_create(args: { body: { content: string; kind: \"preference\" | \"profile\"; topic?: string | null } }): Promise<Result>;\n  ops__personal_memory_forget(args: { body: { content: string } }): Promise<Result>;\n  ops__project_memory_create(args: { body: { confidence?: \"low\" | \"medium\" | \"high\"; content: string; kind: \"decision\" | \"constraint\" | \"open_question\" | \"derived_fact\" | \"preference\"; supersedesContent?: string; topic?: string | null } }): Promise<Result>;\n  ops__task_delegate(args: { body: { cadence?: string; cadenceTimezone?: string; due?: string; goal: string; kind: \"compliance_check\" | \"submission_check\" | \"document\" | \"revision\" }; params: { id: string } }): Promise<Result>;\n  present_draft(args: { path: string; title?: string | null }): Promise<Result>;\n  propose_file_change(args: { operation: string; document?: string; target_folder?: string; new_name?: string; member?: string; reason?: string }): Promise<Result>;\n  show_view(args?: { title?: string; html?: string; path?: string | null; guide?: \"all\" | \"chart\" | \"drawing\" | \"control\" | \"3d\" | null }): Promise<Result>;\n  surface_documents(args?: { query?: string; filename?: string | null; title?: string | null; mode?: string | null; shelf?: string | null }): Promise<Result>;\n  web_search_tool(args: { question: string }): Promise<Result>;\n  workspace__call(args: { name: string; input?: Record<string, unknown> | null }): Promise<Result>;\n  workspace__describe(args: { name: string }): Promise<Result>;\n  workspace__search(args: { query: string; domain?: string; limit?: number }): Promise<Result>;\n};\n```",
     "schema": {
       "properties": {
         "code": {
@@ -13524,164 +13515,6 @@
       },
       "required": [
         "body"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat:ops__annotation_delete": {
-    "description": "Deletes your own annotation for good; a discussed or carried one is refused (409): resolve it with annotation-update.",
-    "schema": {
-      "properties": {
-        "params": {
-          "properties": {
-            "annotationId": {
-              "description": "The annotation's id, or its number from `canvas__marks`.",
-              "type": "string"
-            },
-            "id": {
-              "description": "The file name from the overview, or the document id. Omit it for the document open on the canvas, otherwise this chat's document.",
-              "type": "string"
-            }
-          },
-          "required": [
-            "annotationId"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat:ops__annotation_reply_create": {
-    "description": "Replies in an annotation’s thread; the flag that addresses the agent, or a mention of it, asks it to answer.",
-    "schema": {
-      "properties": {
-        "body": {
-          "additionalProperties": false,
-          "properties": {
-            "body": {
-              "description": "Your reply in the mark's thread; everyone who opens the document reads it at once: short, understandable on its own, without source marks like [1]. Asked to check whether marks of an earlier revision are fixed in the current one: one reply per mark, beginning with „In <Fassung> behoben:“ or „Weiterhin offen:“ and saying what you see at the spot; look first with `look`. You do not change the status in doing so.",
-              "maxLength": 2000,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "body"
-          ],
-          "type": "object"
-        },
-        "params": {
-          "properties": {
-            "annotationId": {
-              "description": "The annotation's id, or its number from `canvas__marks`.",
-              "type": "string"
-            },
-            "id": {
-              "description": "The file name from the overview, or the document id. Omit it for the document open on the canvas, otherwise this chat's document.",
-              "type": "string"
-            }
-          },
-          "required": [
-            "annotationId"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "body",
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat:ops__annotation_update": {
-    "description": "Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. `expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision, and `undoCarry` takes back the move a new revision made on arrival.",
-    "schema": {
-      "properties": {
-        "body": {
-          "additionalProperties": false,
-          "properties": {
-            "assignee": {
-              "anyOf": [
-                {
-                  "maxLength": 200,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Sent only by the workspace’s own agent; refused from anyone else. The assignee by name or email, resolved among the people who may answer here; null clears it."
-            },
-            "body": {
-              "maxLength": 2000,
-              "minLength": 1,
-              "type": "string"
-            },
-            "dueOn": {
-              "anyOf": [
-                {
-                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "kind": {
-              "enum": [
-                "hint",
-                "question",
-                "defect"
-              ],
-              "type": "string"
-            },
-            "note": {
-              "description": "Required: one sentence on what you did, e.g. „Erledigt: Lichte Breite im Schnitt B-B mit 1,25 m kotiert.“; it appears as your reply in the thread. Change a mark only when the person asks for this change to this mark; if the office lets you only propose, the person changes it themselves. A request to check whether something is fixed asks for no change: answer it with `ops__annotation_reply_create`, and the person resolves it.",
-              "maxLength": 2000,
-              "minLength": 1,
-              "type": "string"
-            },
-            "status": {
-              "enum": [
-                "open",
-                "resolved",
-                "dismissed"
-              ],
-              "type": "string"
-            }
-          },
-          "required": [
-            "note"
-          ],
-          "type": "object"
-        },
-        "params": {
-          "properties": {
-            "annotationId": {
-              "description": "The annotation's id, or its number from `canvas__marks`.",
-              "type": "string"
-            },
-            "id": {
-              "description": "The file name from the overview, or the document id. Omit it for the document open on the canvas, otherwise this chat's document.",
-              "type": "string"
-            }
-          },
-          "required": [
-            "annotationId"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "body",
-        "params"
       ],
       "type": "object"
     }
@@ -14779,10 +14612,29 @@
     }
   },
   "tool:chat:show_view": {
-    "description": "Shows a small page you write as a live view in the answer. Before your first view in a conversation, read view_guide: when a view is right, how to place it, the theme, the layout classes and the libraries. `html`: one self-contained page, everything inline, nothing from another host; images data: or blob:; libraries only as the guide names them; at most 256 KB. Colours only as the theme's variables (var(--chart-1)), never a literal colour; the content sets the height, never vh. Never use a view to hand over a file. `path` (`/drafts/<name>.html`) defaults from `title`; the same path again updates the view.",
+    "description": "Shows a small page you write as a live view in the answer. Before your first view in a conversation, call it with only `guide` (`all`, or chart, drawing, control, 3d): it returns when a view is right, how to place it, the theme, the layout classes and the libraries. `html`: one self-contained page, everything inline, nothing from another host; images data: or blob:; libraries only as the guide names them; at most 256 KB. Colours only as the theme's variables (var(--chart-1)), never a literal colour; the content sets the height, never vh. Never use a view to hand over a file. `path` (`/drafts/<name>.html`) defaults from `title`; the same path again updates the view.",
     "schema": {
       "properties": {
+        "guide": {
+          "anyOf": [
+            {
+              "enum": [
+                "all",
+                "chart",
+                "drawing",
+                "control",
+                "3d"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "html": {
+          "default": "",
           "type": "string"
         },
         "path": {
@@ -14797,13 +14649,10 @@
           "default": null
         },
         "title": {
+          "default": "",
           "type": "string"
         }
       },
-      "required": [
-        "title",
-        "html"
-      ],
       "type": "object"
     }
   },
@@ -14851,31 +14700,6 @@
         "title": {
           "anyOf": [
             {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
-      "type": "object"
-    }
-  },
-  "tool:chat:view_guide": {
-    "description": "Returns the guide to show_view: when a view earns its place and when words, a table or a block are better, where to place it in the answer, the theme variables, layout classes and libraries, with worked examples. `form` (chart, drawing, control, 3d) keeps only that form's library notes; leave it out for all.",
-    "schema": {
-      "properties": {
-        "form": {
-          "anyOf": [
-            {
-              "enum": [
-                "chart",
-                "drawing",
-                "control",
-                "3d"
-              ],
               "type": "string"
             },
             {

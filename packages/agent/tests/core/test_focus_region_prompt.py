@@ -9,11 +9,9 @@ from agent.core.prompt import focus_region_block
 
 HEADING = "## Focus region"
 BOUNDARY_ANCHOR = "<turn_context>"
-CANVAS = (
-    [{"name": "look", "description": "x"}]
-    + [{"name": f"canvas__{tool}", "description": "x"} for tool in ("highlight", "point")]
-    + [{"name": f"ops__annotation_{tool}", "description": "x"} for tool in ("create", "reply_create")]
-)
+CANVAS = [
+    {"name": name, "description": "x"} for name in ("look", "canvas__room", "ops__annotation_create", "workspace__call")
+]
 CANVAS_NAMES = [tool["name"] for tool in CANVAS]
 WITHOUT_CANVAS = ["look"]
 REGION = FocusRegion(page=2, x=0.05, y=0.1, w=0.25, h=0.2)
@@ -71,11 +69,11 @@ class TestWhatItSays:
     def test_a_thread_question_asks_the_model_to_answer_there_itself(self):
         block = focus_region_block(_state(focus_region=IN_A_THREAD, reply_in_thread=True), CANVAS_NAMES)
 
-        assert "`ops__annotation_reply_create`" in block and IN_A_THREAD.annotation_id in block
+        assert "`workspace__call` `annotation-reply-create`" in block and IN_A_THREAD.annotation_id in block
         assert "bottom right" in block
 
     def test_a_box_alone_asks_for_no_reply(self):
-        assert "reply_create" not in focus_region_block(_state(focus_region=IN_A_THREAD), CANVAS_NAMES)
+        assert "reply-create" not in focus_region_block(_state(focus_region=IN_A_THREAD), CANVAS_NAMES)
 
     def test_it_says_how_the_answer_names_the_spots_it_points_to(self):
         block = focus_region_block(_state(focus_file_name="A.pdf", focus_region=REGION), CANVAS_NAMES)
@@ -88,7 +86,7 @@ class TestWhatItSays:
         block = focus_region_block(_state(focus_file_name="A.pdf", focus_region=REGION), CANVAS_NAMES)
 
         assert "A spot you show the person goes in the answer as `:place`" in block
-        assert "`canvas__highlight` and `canvas__point` only point the others" in block
+        assert "`canvas__room` only points the others" in block
 
     def test_it_claims_a_mark_on_the_plan_only_where_a_place_stands(self):
         for rendered in (

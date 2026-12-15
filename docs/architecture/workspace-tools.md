@@ -291,12 +291,12 @@ share is refused against the record), not ahead of time as the
 
 A mark, a change, a deletion, a reply, a highlight and a labelled `point` are read
 by everyone who opens the document. A conversation that drew on a restricted folder
-would otherwise leak it there. `highlight` and `point` call
+would otherwise leak it there. `canvas__room`'s frame and labelled pointer call
 `policy.shared_write_refusal()` first (`canvas/register.py`,
 `packages/agent/tests/tools/canvas/test_targets_and_policy.py`). The marks are the
-person's operations pinned as tools (`ops__annotation_create`, `ops__annotation_update`,
-`ops__annotation_delete`, `ops__annotation_reply_create`, and `annotation-batch-create`
-through `workspace__call`): the door's `write-gate.ts` refuses them once the
+person's operations (`annotation-create` pinned as `ops__annotation_create`;
+`annotation-update`, `annotation-delete`, `annotation-reply-create` and
+`annotation-batch-create` through `workspace__call`): the door's `write-gate.ts` refuses them once the
 conversation drew on a restricted folder, another project or the personal shelf
 (`apps/workspace/bff/agent-api/write-gate.spec.ts`). Their presenter,
 `canvas/writes.py` and `canvas/written.py`, resolves the document and a mark's number

@@ -671,7 +671,7 @@ the place outlined, which uses up no look. The turn note's „Fokusbereich“ se
 names the document, page and bounding box in words and says the place is shown, so
 the model calls `look` only to see more. With
 `reply_in_thread`, it is told it was asked in that mark's thread and to answer
-there with `ops__annotation_reply_create`: nothing is posted on the model's behalf. Such a
+there with `workspace__call` `annotation-reply-create`: nothing is posted on the model's behalf. Such a
 turn runs with no restricted folder in scope, because a thread is read by
 everyone who can open the document (`tools/canvas/policy.py`). The canvas also
 sends `focus_document_id`, which the canvas tools act on when the model names
@@ -702,8 +702,8 @@ turn, not into a new one (`common/steering.py`, the steering research of
   node sends `steer_applied{round}`.
 - **Writes chosen before the note are held.** When a note arrived after the
   model chose a round's calls, the tools node does not run that round's
-  writes (the pinned `ops__annotation_*` writes, `canvas__highlight`,
-  `canvas__point`, `file_draft`,
+  writes (`ops__annotation_create`, the canvas writes through `workspace__call`,
+  `canvas__room`, `file_draft`,
   `propose_file_change`): each is answered „Nicht ausgeführt: Die Person hat
   inzwischen etwas ergänzt …“, its reads run, and the model decides again with
   the note (`status:steered:N`). A call already in flight finishes first.
@@ -729,7 +729,7 @@ a server whose hello lists it (`user_message.trigger`, `user_message.if_idle`).
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `trigger` | `{kind: thread_mention \| thread_reply \| assigned \| agent_consult \| plan_check, event_id, annotation_id?}` | What woke the turn, the id of the reply or assignment, and the Anmerkung it happened on. `agent_consult` is a question a connected agent asked for the person (ADR-0124): `event_id` is the ask's id (also the turn id), and there is no Anmerkung, so the answer is the turn's reply. The prompt gains a „Woken by“ section: who acted (the turn's verified user), what happened, and to answer where it happened (`ops__annotation_reply_create` in that Anmerkung's thread). On the trace as `turn_trigger`, `trigger_event_id` and the tag `trigger:<kind>`. |
+| `trigger` | `{kind: thread_mention \| thread_reply \| assigned \| agent_consult \| plan_check, event_id, annotation_id?}` | What woke the turn, the id of the reply or assignment, and the Anmerkung it happened on. `agent_consult` is a question a connected agent asked for the person (ADR-0124): `event_id` is the ask's id (also the turn id), and there is no Anmerkung, so the answer is the turn's reply. The prompt gains a „Woken by“ section: who acted (the turn's verified user), what happened, and to answer where it happened (`annotation-reply-create` through `workspace__call` in that Anmerkung's thread). On the trace as `turn_trigger`, `trigger_event_id` and the tag `trigger:<kind>`. |
 | `if_idle` | `boolean` | Run only if the conversation has no running turn. Never supersedes: `rejected{busy}` instead, decided before the turn id is claimed (and, on a race lost after the claim, with the claim given back), so the job retries under the same id. |
 
 **The contract the wake job builds on.**

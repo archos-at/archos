@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 from typing import NoReturn
 
+from agent.common.steering import hold_for_steer
 from agent.common.turn_file_kinds import turn_states
 
 from .calls import Refused
@@ -25,6 +26,8 @@ UPDATE = "annotation-update"
 DELETE = "annotation-delete"
 REPLY = "annotation-reply-create"
 
+hold_for_steer(CREATE, CREATE_MANY, UPDATE, DELETE, REPLY)
+
 IFC_GLOBAL_ID = re.compile(r"^[0-9A-Za-z_$]{22}$")
 MAX_MARKED_ELEMENTS = 500
 CLEAR = "-"
@@ -35,7 +38,6 @@ DOCUMENT_PARAM = (
     "The file name from the overview, or the document id. Omit it for the document open on the canvas, otherwise "
     "this chat's document."
 )
-ANNOTATION_PARAM = "The annotation's id, or its number from `canvas__marks`."
 ELEMENTS = (
     "On a building model, instead of `page` and a place: the GlobalIds of the elements the mark sits on, as "
     "`ops__bim_model_query` or `ifc_measure` gave them this turn. No `finding` there."
@@ -47,24 +49,9 @@ MARK_GUIDE = (
     "measurement on a PDF drawing is a `line`, `path` or `polygon` with ordered `points`. The same finding on "
     "several documents: one call per document, one shared `link`. The file is called Dokument or Fassung, never Plan."
 )
-NOTE_GUIDE = (
-    "Required: one sentence on what you did, e.g. „Erledigt: Lichte Breite im Schnitt B-B mit 1,25 m kotiert.“; it "
-    "appears as your reply in the thread. Change a mark only when the person asks for this change to this mark; "
-    "if the office lets you only propose, the person changes it themselves. A request to check whether something "
-    "is fixed asks for no change: answer it with `ops__annotation_reply_create`, and the person resolves it."
-)
-REPLY_GUIDE = (
-    "Your reply in the mark's thread; everyone who opens the document reads it at once: short, understandable on "
-    "its own, without source marks like [1]. Asked to check whether marks of an earlier revision are fixed in the "
-    "current one: one reply per mark, beginning with „In <Fassung> behoben:“ or „Weiterhin offen:“ and saying "
-    "what you see at the spot; look first with `look`. You do not change the status in doing so."
-)
 MARK_FIELDS = frozenset(
     {"page", "shape", "x", "y", "w", "h", "points", "kind", "body", "basis", "finding", "subject", "proposed", "link"}
 )
-UPDATE_FIELDS = frozenset({"status", "assignee", "dueOn", "kind", "body", "note"})
-REPLY_FIELDS = frozenset({"body"})
-
 NEEDS_ANNOTATION = "Error: give `annotationId`: the id or the number from `canvas__marks`."
 NEEDS_NOTE = "Error: an update needs `note`: one sentence on what you did and why; it becomes your reply in the thread."
 NEEDS_CHANGE = "Error: an update needs at least one change: `status`, `assignee`, `dueOn`, `kind` or `body`."
@@ -103,14 +90,12 @@ def _required(schema: dict[str, Any], required: list[str]) -> dict[str, Any]:
     return shaped
 
 
-def _with_params(schema: dict[str, Any], *, on_mark: bool) -> dict[str, Any]:
+def _with_params(schema: dict[str, Any]) -> dict[str, Any]:
     properties = _dict(schema.get("properties"))
     params = _dict(properties.get("params"))
     fields = {**_dict(params.get("properties")), "id": {"type": "string", "description": DOCUMENT_PARAM}}
-    if on_mark:
-        fields["annotationId"] = {"type": "string", "description": ANNOTATION_PARAM}
-    properties["params"] = _required({**params, "properties": fields}, ["annotationId"] if on_mark else [])
-    required = [key for key in schema.get("required") or [] if key != "params" or on_mark]
+    properties["params"] = _required({**params, "properties": fields}, [])
+    required = [key for key in schema.get("required") or [] if key != "params"]
     return _required({**schema, "properties": properties}, required)
 
 
@@ -131,28 +116,8 @@ def _mark_fields(body: dict[str, Any]) -> dict[str, Any]:
     return _required({**body, "properties": fields}, ["body"])
 
 
-def _kept(names: frozenset[str], guide: tuple[str, str]) -> Any:
-    def shape(body: dict[str, Any]) -> dict[str, Any]:
-        fields = {key: value for key, value in _dict(body.get("properties")).items() if key in names}
-        return _required({**body, "properties": _guided(fields, *guide)}, [guide[0]])
-
-    return shape
-
-
 def create_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    return _with_body(_with_params(schema, on_mark=False), _mark_fields)
-
-
-def update_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    return _with_body(_with_params(schema, on_mark=True), _kept(UPDATE_FIELDS, ("note", NOTE_GUIDE)))
-
-
-def reply_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    return _with_body(_with_params(schema, on_mark=True), _kept(REPLY_FIELDS, ("body", REPLY_GUIDE)))
-
-
-def delete_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    return _with_params(schema, on_mark=True)
+    return _with_body(_with_params(schema), _mark_fields)
 
 
 def _elements(value: object, label: str) -> list[str]:

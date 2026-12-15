@@ -347,7 +347,7 @@ in the evidence ink on the place; with none free near, it stays on the place.
 Letters are laid out before pins, so a pin steps aside for a letter, and while
 an answer's places show every pin but the open one steps back to 40 %
 ([Anmerkungen](anmerkungen.md#the-list)). They stay with the message when the chat is reopened.
-The agent writes each place it shows the person into the answer as `:place`, and says a spot is marked on the plan only where one stands; `canvas__highlight` and `canvas__point` point the others in the document while it answers and go with the answer. An answer that wrote no `:place` keeps the page spots it showed as its letters, so „im Plan markiert“ never stands over an empty plan.
+The agent writes each place it shows the person into the answer as `:place`, and says a spot is marked on the plan only where one stands; `canvas__room`'s pointer and frame point the others in the document while it answers and go with the answer. An answer that wrote no `:place` keeps the page spots it showed as its letters, so „im Plan markiert“ never stands over an empty plan.
 The frame a question asked about stays on the plan with that answer's letters,
 dashed in neutral ink, on the Fassung it was drawn on, while the answer streams
 and after, until Escape, a new frame on any document or a new question. It never

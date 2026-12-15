@@ -208,7 +208,7 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   with the same file name never takes its place, else on the one document this turn looked at, and only with no document open on the one
   whose page an earlier turn looked at. Any other place lands nowhere, and the client shows
   its letter as plain text. A spot shown to the person who asked is named in the answer as
-  `:place`; `canvas__highlight` and `canvas__point` are for the others in the document, and an
+  `:place`; the pointer and frame of `canvas__room` are for the others in the document, and an
   answer that wrote no `:place` keeps the spots it highlighted as lettered places
   (`shownSpotLetters`), so „im Plan markiert“ is never empty.
 - **A question ends the turn.** `ask_user` calls `interrupt()`; the
