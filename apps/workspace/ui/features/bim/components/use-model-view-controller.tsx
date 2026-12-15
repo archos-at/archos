@@ -335,7 +335,7 @@ export function useModelViewController(options: ModelViewOptions) {
   )
 
   const showPlan = useCallback(() => {
-    const name = storey ?? groundLevel(levels)
+    const name = floorOf(storey) === null ? groundLevel(levels) : storey
     const floor = floorOf(name)
     const above = heightAboveFloor(viewport.camera.section, floorOf(storey)) ?? undefined
     const atMetres = floor === null ? viewport.defaultCut(null) : cutOverFloor(floor, above)
