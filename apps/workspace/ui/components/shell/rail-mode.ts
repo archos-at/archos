@@ -19,6 +19,10 @@ export function chatSideOf(pathname: string): string | null | undefined {
   return mode === 'project' ? projectIdFromPathname(pathname.split('?')[0]) : undefined
 }
 
+export function sideOfThisPage(): string | null | undefined {
+  return typeof window === 'undefined' ? undefined : chatSideOf(window.location.pathname)
+}
+
 export function personalChatHref(conversationId?: string): string {
   return conversationId ? `${PERSONAL_CHAT_PATH}?session=${encodeURIComponent(conversationId)}` : PERSONAL_CHAT_PATH
 }

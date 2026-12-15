@@ -22,6 +22,7 @@ export const initialMessagesState = {
   lastChatBySide: {} as Record<string, string>,
   composerPrefill: null as ComposerPrefill | null,
   composerSubject: null,
+  composerSubjectSide: undefined as string | null | undefined,
   composerTemporary: false,
   composerExcerpt: null as ComposerExcerpt | null,
   composerDrafts: {} as Record<string, string>,

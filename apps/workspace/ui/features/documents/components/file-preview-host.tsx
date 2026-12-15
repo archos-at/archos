@@ -346,7 +346,8 @@ function FilePreviewSplit({
   )
 }
 
-export function FilePreviewBridge({ children }: { children: ReactNode }): JSX.Element {
+export function FilePreviewBridge({ side, children }: { side: string | null; children: ReactNode }): JSX.Element {
+  useLayoutEffect(() => useFilePreviewStore.getState().showOn(side), [side])
   const split = useFilePeekBesideChat()
   return (
     <>

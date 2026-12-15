@@ -4,7 +4,7 @@ import { type ReactNode, Suspense, useCallback, useEffect, useEffectEvent, useRe
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/adapters/auth'
 import { MainLayout } from '@/features/layout'
-import { useChatStore } from '@/features/chat/store'
+import { composerSubjectFor, useChatStore } from '@/features/chat/store'
 import { useNewChatParam } from '@/features/chat/hooks/use-new-chat-param'
 import { ChatArrivalProvider, type ChatArrival } from '@/features/layout/hooks/use-thread-phase'
 import { conversationMatchesProject } from '@/features/chat/lib/project-scope'
@@ -203,7 +203,7 @@ const ProjectChatContent = ({
     }
   }, [askPrefill, docPrefill, filePrefill, reviewDoc, searchParams, pathname, router, setComposerPrefill])
 
-  const composerSubject = useChatStore((s) => s.composerSubject)
+  const composerSubject = useChatStore((s) => composerSubjectFor(s, projectId))
   const subjectId = composerSubject?.resourceId ?? docPrefill
 
   useCitationPeek({ projectId, projectName, canCollaborate })

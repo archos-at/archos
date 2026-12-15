@@ -11,6 +11,7 @@ import { createInteractionSlice } from './stores/interaction-store'
 import { chatIndexKey, createResilientStorage } from './stores/chat-storage'
 import { moveStoredChat } from './stores/chat-storage-rename'
 export { linkedSession, serverSideKey } from './stores/server-sides'
+export { composerSubjectFor } from './stores/composer-actions'
 import {
   logStoreHydration,
   logExternalStorageEvent,

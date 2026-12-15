@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useChatStore } from '@/features/chat/store'
+import { sideOfThisPage } from '@/components/shell/rail-mode'
 import { PHONE_ON_ITS_SIDE_QUERY } from '@/hooks/phone-on-its-side'
 import type { CanvasQuestion } from '../lib/canvas-turn-client'
 import type { DocumentScope } from '../components/document-actions'
@@ -113,6 +114,7 @@ interface FilePreviewState {
   viewerTarget: ViewerTarget | null
   setViewerTarget: (target: ViewerTarget | null) => void
   file: FileItem | null
+  side: string | null | undefined
   mode: FilePreviewMode
   hidden: boolean
   handoff: boolean
@@ -123,6 +125,7 @@ interface FilePreviewState {
   open: (file: FileItem, mode: FilePreviewMode, context?: FilePreviewContext) => void
   /** Shows a file in the Ablage; closing it there keeps what the chat asks about. */
   reveal: (file: FileItem, context: FilePreviewContext) => void
+  showOn: (side: string | null) => void
   peek: () => void
   expand: () => void
   hide: () => void
@@ -139,6 +142,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
   viewerTarget: null,
   setViewerTarget: (viewerTarget) => set({ viewerTarget }),
   file: null,
+  side: undefined,
   mode: 'modal',
   hidden: false,
   handoff: false,
@@ -150,6 +154,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
   open: (file, mode, context) =>
     set({
       file,
+      side: sideOfThisPage(),
       mode,
       hidden: false,
       keepsSubject: false,
@@ -163,12 +168,18 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
     const same = held?.id === file.id
     set({
       file: same ? held : file,
+      side: sideOfThisPage(),
       mode: 'modal',
       hidden: false,
       keepsSubject: true,
       viewerTarget: same ? viewerTarget : null,
       context: { ...get().context, ...context },
     })
+  },
+
+  showOn: (side) => {
+    const { file, side: openedOn } = get()
+    if (file && openedOn !== undefined && openedOn !== side) get().close()
   },
 
   beginHandoff: () => {
