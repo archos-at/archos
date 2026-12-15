@@ -32,6 +32,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     onHoverRef,
     onContextTargetRef,
     overlayRef,
+    planarRef,
     placeMeasurePoint,
     ready,
     rendererRef,
@@ -247,7 +248,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     drag.x = event.clientX
     drag.y = event.clientY
     if (drag.pointerType !== 'mouse' && !wasMoved) return
-    if (drag.button === 1 || drag.button === 2 || event.shiftKey) {
+    if (planarRef.current || drag.button === 1 || drag.button === 2 || event.shiftKey) {
       renderer.getCamera().pan(dx, dy, !prefersReducedMotion())
     } else {
       renderer.getCamera().orbit(dx, dy, !prefersReducedMotion())
@@ -446,7 +447,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     if (step.kind === 'zoom') {
       const rect = event.currentTarget.getBoundingClientRect()
       camera.zoom(step.amount, !prefersReducedMotion(), rect.width / 2, rect.height / 2, rect.width, rect.height)
-    } else if (event.shiftKey) {
+    } else if (planarRef.current || event.shiftKey) {
       camera.pan(step.x * KEY_PAN_PX, step.y * KEY_PAN_PX, !prefersReducedMotion())
     } else {
       camera.orbit(step.x * KEY_ORBIT_PX, step.y * KEY_ORBIT_PX, !prefersReducedMotion())

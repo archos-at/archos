@@ -395,6 +395,8 @@ export const bim = {
       toggle: 'Section',
       height: 'Cut at',
       metres: '{value} m',
+      aboveFloor: 'Cut {value}',
+      aboveFloorLong: 'Cut {value} m above the floor',
       down: 'Looking down',
       up: 'Looking up',
     },
@@ -485,6 +487,9 @@ export const bim = {
     annotate: 'Annotation',
     ask: 'Ask',
     properties: 'Properties',
+    mode: 'Floor plan or 3D',
+    plan: 'Floor plan',
+    model: '3D',
   },
   details: {
     structure: 'Structure',

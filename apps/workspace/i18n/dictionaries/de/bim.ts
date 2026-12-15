@@ -400,6 +400,8 @@ export const bim: typeof en.bim = {
       toggle: 'Schnitt',
       height: 'Schnitthöhe',
       metres: '{value} m',
+      aboveFloor: 'Schnitt {value}',
+      aboveFloorLong: 'Schnitt {value} m über Geschoß',
       down: 'Blick nach unten',
       up: 'Blick nach oben',
     },
@@ -490,6 +492,9 @@ export const bim: typeof en.bim = {
     annotate: 'Anmerkung',
     ask: 'Fragen',
     properties: 'Eigenschaften',
+    mode: 'Grundriss oder 3D',
+    plan: 'Grundriss',
+    model: '3D',
   },
   details: {
     structure: 'Struktur',

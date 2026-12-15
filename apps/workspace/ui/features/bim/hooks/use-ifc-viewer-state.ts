@@ -21,6 +21,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     onStatus,
     view = 'iso',
     orthographic = false,
+    planar = false,
     section = null,
     onBounds,
     viewNonce = 0,
@@ -54,6 +55,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   const selectedRef = useRef(selectedExpressId)
   const xrayRef = useRef(xrayKeepIds)
   const sectionRef = useRef(section)
+  const planarRef = useRef(planar)
+  planarRef.current = planar
   const compactRef = useRef(compact)
   sectionRef.current = section
   overridesRef.current = colorOverrides
@@ -142,6 +145,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     selectedRef,
     xrayRef,
     sectionRef,
+    planarRef,
     compactRef,
     elementsRef,
     onStatusRef,
