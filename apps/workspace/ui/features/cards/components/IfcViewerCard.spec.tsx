@@ -73,8 +73,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  if ('gpu' in navigator)
-    Reflect.deleteProperty(navigator as unknown as Record<string, unknown>, 'gpu')
+  if ('gpu' in navigator) Reflect.deleteProperty(navigator as unknown as Record<string, unknown>, 'gpu')
 })
 
 let nextProject = 0
@@ -102,9 +101,7 @@ describe('IfcViewerCard — which of three situations it is in', () => {
     stubFetch({ models: 'fail' })
     card()
     await waitFor(() =>
-      expect(
-        screen.getByText(/models for this project are temporarily unavailable/i)
-      ).toBeInTheDocument()
+      expect(screen.getByText(/models for this project are temporarily unavailable/i)).toBeInTheDocument()
     )
     expect(screen.queryByText(/not available in this project/i)).not.toBeInTheDocument()
   })
@@ -138,14 +135,18 @@ describe('IfcViewerCard — which of three situations it is in', () => {
       models: { models: [{ ...MODELS.models[0], status: 'extracting' }] },
     })
     card()
-    await waitFor(() => expect(screen.getByText(/still reading this model/i)).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByText(/still reading this model/i)).toBeInTheDocument()
+    )
     expect(screen.queryByText(/not available in this project/i)).not.toBeInTheDocument()
   })
 
   it('says a model could not be read, which is the one the reader can fix', async () => {
     stubFetch({ models: { models: [{ ...MODELS.models[0], status: 'failed' }] } })
     card()
-    await waitFor(() => expect(screen.getByText(/could not be read/i)).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByText(/could not be read/i)).toBeInTheDocument()
+    )
     expect(screen.queryByText(/not available in this project/i)).not.toBeInTheDocument()
   })
 
@@ -170,9 +171,7 @@ describe('IfcViewerCard — which of three situations it is in', () => {
 
   it('waits for a press before loading a large model, and fetches nothing until then', async () => {
     const large = {
-      models: [
-        { ...MODELS.models[0], elementCount: 42_000, summary: { fileSizeBytes: 180_000_000 } },
-      ],
+      models: [{ ...MODELS.models[0], elementCount: 42_000, summary: { fileSizeBytes: 180_000_000 } }],
     }
     stubFetch({ models: large, query: ELEMENTS, source: { url: 'https://example.test/m.ifc' } })
     card()
@@ -244,10 +243,7 @@ describe('IfcViewerCard — what it says about the answer it illustrates', () =>
     fireEvent.click(await screen.findByRole('link', { name: /open model/i }))
 
     expect(vi.mocked(openFilePeek)).toHaveBeenCalledWith(
-      expect.objectContaining({
-        file: expect.objectContaining({ id: 'doc-1', filename: 'haus-a.ifc' }),
-        source: 'project',
-      })
+      expect.objectContaining({ file: expect.objectContaining({ id: 'doc-1', filename: 'haus-a.ifc' }), source: 'project' })
     )
     expect(readModelView('doc-1')).toMatchObject({ storey: 'EG' })
   })

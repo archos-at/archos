@@ -46,9 +46,9 @@ export function ClampedText({ children, lines = 2, className, as: Tag = 'p' }: C
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
           className={cn(
-            'touch-target card-caption text-muted-foreground hover:text-foreground -ml-1 self-start rounded px-1 py-0.5 font-medium',
-            'duration-quick transition-colors ease-out',
-            'focus-visible:ring-ring/60 focus-visible:ring-2 focus-visible:outline-none'
+            'touch-target card-caption text-muted-foreground hover:text-foreground self-start rounded -ml-1 px-1 py-0.5 font-medium',
+            'transition-colors duration-quick ease-out',
+            'focus-visible:ring-ring/60 focus-visible:outline-none focus-visible:ring-2',
           )}
         >
           {open ? t('cards.clamp.less') : t('cards.clamp.more')}

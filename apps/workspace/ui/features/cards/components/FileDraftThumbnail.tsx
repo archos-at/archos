@@ -2,15 +2,7 @@
 
 import { useState, type FC } from 'react'
 import Image from 'next/image'
-import {
-  FileCode,
-  FileImage,
-  FileSpreadsheet,
-  FileText,
-  Presentation,
-  Sheet,
-  type LucideIcon,
-} from 'lucide-react'
+import { FileCode, FileImage, FileSpreadsheet, FileText, Presentation, Sheet, type LucideIcon } from 'lucide-react'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useFileThumbnailState } from '@/features/knowledge/file-preview'
 import { useSeenOnce } from '@/hooks/use-seen-once'
@@ -42,22 +34,12 @@ interface FileDraftThumbnailProps {
   className?: string
 }
 
-export const FileDraftThumbnail: FC<FileDraftThumbnailProps> = ({
-  type,
-  name,
-  urls,
-  onOpen,
-  className,
-}) => {
+export const FileDraftThumbnail: FC<FileDraftThumbnailProps> = ({ type, name, urls, onOpen, className }) => {
   const t = useTranslations(chatCopy)
   const [ref, seen] = useSeenOnce<HTMLButtonElement>()
   const [imageFailed, setImageFailed] = useState(false)
   const wantsPage = type.preview === 'office' || type.preview === 'pdf'
-  const page = useFileThumbnailState(
-    seen && wantsPage && urls ? urls.rendition : null,
-    'application/pdf',
-    PAGE_EDGE
-  )
+  const page = useFileThumbnailState(seen && wantsPage && urls ? urls.rendition : null, 'application/pdf', PAGE_EDGE)
   const imageSource = type.preview === 'image' && urls && !imageFailed ? urls.download : null
   const pageSource = page.state === 'drawn' ? page.source : null
   const Glyph = FORMAT_GLYPH[type.format]
@@ -74,10 +56,10 @@ export const FileDraftThumbnail: FC<FileDraftThumbnailProps> = ({
       data-state={wantsPage ? page.state : undefined}
       className={cn(
         'relative flex h-[124px] w-24 shrink-0 flex-col items-center justify-center gap-1.5 overflow-hidden',
-        'rounded-surface bg-sheet duration-quick hover:shadow-sheet-pointer shadow-sm transition-shadow ease-out',
+        'rounded-surface bg-sheet shadow-sm transition-shadow duration-quick ease-out hover:shadow-sheet-pointer',
         'motion-reduce:transition-none',
         FOCUS_RING,
-        className
+        className,
       )}
     >
       {pageSource ? (
@@ -101,8 +83,8 @@ export const FileDraftThumbnail: FC<FileDraftThumbnailProps> = ({
         />
       ) : (
         <>
-          <Glyph className="text-muted-foreground size-6" strokeWidth={1.5} aria-hidden />
-          <span className="text-muted-foreground text-[11px] leading-4 font-medium" aria-hidden>
+          <Glyph className="size-6 text-muted-foreground" strokeWidth={1.5} aria-hidden />
+          <span className="text-[11px] leading-4 font-medium text-muted-foreground" aria-hidden>
             {(type.extension || type.format).toUpperCase()}
           </span>
           {wantsPage && page.state === 'loading' && (

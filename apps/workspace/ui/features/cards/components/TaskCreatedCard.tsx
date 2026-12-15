@@ -25,7 +25,13 @@ interface TaskCreatedCardProps {
   conversationId?: string | null
 }
 
-export const TaskCreatedCard: FC<TaskCreatedCardProps> = ({ taskId, kind, title, goal, dueAt }) => {
+export const TaskCreatedCard: FC<TaskCreatedCardProps> = ({
+  taskId,
+  kind,
+  title,
+  goal,
+  dueAt,
+}) => {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
 
@@ -36,11 +42,7 @@ export const TaskCreatedCard: FC<TaskCreatedCardProps> = ({ taskId, kind, title,
       : null
 
   return (
-    <Card
-      data-testid="task-created-card"
-      data-task-id={taskId}
-      className={cn(CARD_SHELL, 'gap-2 p-5')}
-    >
+    <Card data-testid="task-created-card" data-task-id={taskId} className={cn(CARD_SHELL, 'gap-2 p-5')}>
       <SectionLabel>{t('cards.taskCreated.eyebrow')}</SectionLabel>
 
       <div className="flex min-w-0 flex-col">
@@ -48,27 +50,26 @@ export const TaskCreatedCard: FC<TaskCreatedCardProps> = ({ taskId, kind, title,
         {/* The requester's own sentence, under the title the engine gave it.
             Two lines rather than one because the title is what the task LIST
             will call it and the goal is what the person actually said. */}
-        <p className="card-caption text-muted-foreground">{goal}</p>
+        <p className="card-caption text-muted-foreground">
+          {goal}
+        </p>
       </div>
 
-      <p className="card-caption text-muted-foreground flex flex-wrap items-center gap-x-3">
+      <p className="card-caption flex flex-wrap items-center gap-x-3 text-muted-foreground">
         <span className="flex items-center gap-x-2">
           <span data-testid="task-created-kind">
-            {t(
-              `cards.taskCreated.kind.${KIND_LABEL[kind]}` as 'cards.taskCreated.kind.submissionCheck'
-            )}
+            {t(`cards.taskCreated.kind.${KIND_LABEL[kind]}` as 'cards.taskCreated.kind.submissionCheck')}
           </span>
           {dueLabel && (
             <>
               <span aria-hidden className="text-muted-foreground/40">
                 ·
               </span>
-              <span data-testid="task-created-due">
-                {t('cards.taskCreated.due', { date: dueLabel })}
-              </span>
+              <span data-testid="task-created-due">{t('cards.taskCreated.due', { date: dueLabel })}</span>
             </>
           )}
         </span>
+
       </p>
     </Card>
   )

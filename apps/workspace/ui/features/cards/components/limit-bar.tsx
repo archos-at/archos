@@ -30,10 +30,8 @@ export const LimitBar: FC<LimitBarProps> = ({ check, className }) => {
 
   const band = check.provenance === 'computed' ? fmtTolerance(check.tolerance, unit) : null
   const tolerance = band != null && check.tolerance != null ? check.tolerance : null
-  const bandLowPct =
-    value != null && tolerance != null ? Math.max(((value - tolerance) / max) * 100, 0) : null
-  const bandHighPct =
-    value != null && tolerance != null ? Math.min(((value + tolerance) / max) * 100, 100) : null
+  const bandLowPct = value != null && tolerance != null ? Math.max(((value - tolerance) / max) * 100, 0) : null
+  const bandHighPct = value != null && tolerance != null ? Math.min(((value + tolerance) / max) * 100, 100) : null
 
   const low = value != null && tolerance != null ? value - tolerance : null
   const high = value != null && tolerance != null ? value + tolerance : null
@@ -50,16 +48,16 @@ export const LimitBar: FC<LimitBarProps> = ({ check, className }) => {
     <div className={cn('flex flex-col gap-1.5', className)}>
       <div className="card-body flex items-baseline justify-between gap-3">
         <span className="text-muted-foreground">{label}</span>
-        <span className="text-foreground font-mono">
+        <span className="font-mono text-foreground">
           {value == null ? (
-            <span className="text-muted-foreground font-sans italic">{missingLabel(t)}</span>
+            <span className="font-sans italic text-muted-foreground">{missingLabel(t)}</span>
           ) : (
             fmtDim(value, unit, t)
           )}
-          {band && <span className="card-meta text-muted-foreground ml-1">{band}</span>}
+          {band && <span className="card-meta ml-1 text-muted-foreground">{band}</span>}
           {check.provenance && (
             <span
-              className="card-meta bg-muted text-muted-foreground ml-1.5 rounded px-1 py-px font-sans"
+              className="card-meta ml-1.5 rounded bg-muted px-1 py-px font-sans text-muted-foreground"
               title={provenanceTitle(check.provenance, t)}
             >
               {provenanceLabel(check.provenance, t)}
@@ -73,7 +71,7 @@ export const LimitBar: FC<LimitBarProps> = ({ check, className }) => {
           )}
         </span>
       </div>
-      <div className="bg-muted relative h-2 rounded-full">
+      <div className="relative h-2 rounded-full bg-muted">
         {value != null && (
           <div
             className="absolute inset-y-0 left-0 rounded-full"
@@ -82,26 +80,26 @@ export const LimitBar: FC<LimitBarProps> = ({ check, className }) => {
         )}
         {bandLowPct != null && bandHighPct != null && (
           <div
-            className="border-foreground/40 bg-foreground/15 absolute inset-y-0 border-x"
+            className="absolute inset-y-0 border-x border-foreground/40 bg-foreground/15"
             style={{ left: `${bandLowPct}%`, width: `${Math.max(bandHighPct - bandLowPct, 0.5)}%` }}
             aria-hidden="true"
           />
         )}
         {requiredPct != null && (
           <div
-            className="bg-foreground/70 absolute -top-1 h-4 w-0.5 -translate-x-1/2 rounded-full"
+            className="absolute -top-1 h-4 w-0.5 -translate-x-1/2 rounded-full bg-foreground/70"
             style={{ left: `${requiredPct}%` }}
             aria-hidden="true"
           />
         )}
       </div>
       {straddlesLimit && (
-        <p className="card-caption text-muted-foreground leading-snug">
+        <p className="card-caption leading-snug text-muted-foreground">
           {t('cards.kit.toleranceStraddlesLimit')}
         </p>
       )}
       {status === 'needs_input' && check.missing && (
-        <p className="card-caption text-muted-foreground leading-snug">{check.missing}</p>
+        <p className="card-caption leading-snug text-muted-foreground">{check.missing}</p>
       )}
     </div>
   )

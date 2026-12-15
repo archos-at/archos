@@ -29,7 +29,7 @@ const CHIP = cn(
   'transition-colors duration-quick ease-out motion-reduce:transition-none',
   'hover:bg-sheet-hover hover:text-foreground',
   'focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-2',
-  'pointer-coarse:min-h-11'
+  'pointer-coarse:min-h-11',
 )
 
 export const usableFollowUps = (items: StoredFollowUp[]): StoredFollowUp[] =>
@@ -66,7 +66,7 @@ export const FollowUpChips: FC<FollowUpChipsProps> = ({
             className={CHIP}
           >
             <CornerDownRight
-              className="text-subtle group-hover:text-foreground duration-quick size-3.5 shrink-0 transition-colors ease-out motion-reduce:transition-none"
+              className="text-subtle group-hover:text-foreground size-3.5 shrink-0 transition-colors duration-quick ease-out motion-reduce:transition-none"
               aria-hidden="true"
             />
             <span className="max-sm:text-left sm:truncate">{item.question}</span>
@@ -83,7 +83,7 @@ export const FollowUpChips: FC<FollowUpChipsProps> = ({
               className={CHIP}
             >
               <Icon
-                className="text-subtle group-hover:text-foreground duration-quick size-3.5 shrink-0 transition-colors ease-out motion-reduce:transition-none"
+                className="text-subtle group-hover:text-foreground size-3.5 shrink-0 transition-colors duration-quick ease-out motion-reduce:transition-none"
                 aria-hidden="true"
               />
               <span className="max-sm:text-left sm:truncate">{action.label}</span>

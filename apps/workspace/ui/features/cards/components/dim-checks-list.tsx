@@ -49,28 +49,28 @@ export const DimChecksList: FC<DimChecksListProps> = ({ checks, className }) => 
                 aria-label={statusLabel(check.status, t)}
               />
               <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="text-muted-foreground min-w-0 flex-1 basis-[8rem] [overflow-wrap:anywhere]">
+                <span className="min-w-0 flex-1 basis-[8rem] text-muted-foreground [overflow-wrap:anywhere]">
                   {check.label}
                 </span>
                 <span className="ml-auto flex flex-wrap items-baseline justify-end gap-x-2">
                   {check.value == null ? (
-                    <span className="text-muted-foreground italic">{missingLabel(t)}</span>
+                    <span className="italic text-muted-foreground">{missingLabel(t)}</span>
                   ) : (
-                    <span className="text-foreground font-mono">
+                    <span className="font-mono text-foreground">
                       {fmtDim(check.value, unit, t)}
-                      {band && <span className="card-meta text-muted-foreground ml-1">{band}</span>}
+                      {band && <span className="card-meta ml-1 text-muted-foreground">{band}</span>}
                     </span>
                   )}
                   {check.provenance && (
                     <span
-                      className="card-meta bg-muted text-muted-foreground shrink-0 rounded px-1 py-px"
+                      className="card-meta shrink-0 rounded bg-muted px-1 py-px text-muted-foreground"
                       title={provenanceTitle(check.provenance, t)}
                     >
                       {provenanceLabel(check.provenance, t)}
                     </span>
                   )}
                   {check.required != null && (
-                    <span className="text-muted-foreground font-mono">
+                    <span className="font-mono text-muted-foreground">
                       {fmtComparator(check.comparator)} {fmtDim(check.required, unit, t)}
                     </span>
                   )}
@@ -78,9 +78,7 @@ export const DimChecksList: FC<DimChecksListProps> = ({ checks, className }) => 
               </div>
             </div>
             {check.status === 'needs_input' && check.missing && (
-              <p className="card-caption text-muted-foreground pl-5.5 leading-snug">
-                {check.missing}
-              </p>
+              <p className="card-caption pl-5.5 leading-snug text-muted-foreground">{check.missing}</p>
             )}
             {/* The remedy is stated; the question about it is one click away.
                 Everything the sentence needs is already in this row, so the
@@ -88,7 +86,7 @@ export const DimChecksList: FC<DimChecksListProps> = ({ checks, className }) => 
                 and nothing is fetched. */}
             {check.status === 'needs_input' && (
               <AskAboutChip
-                className="mt-0.5 ml-5.5 self-start"
+                className="ml-5.5 mt-0.5 self-start"
                 subject={check.label}
                 missing={check.missing}
               />

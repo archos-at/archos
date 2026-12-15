@@ -8,11 +8,7 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { draftFileName } from '@/lib/conversations/draft-media'
 import { useDraftLife } from '../hooks/use-draft-life'
-import {
-  draftFileUrls,
-  fetchConversationDraft,
-  type DraftFileUrls,
-} from '../lib/document-draft-preview'
+import { draftFileUrls, fetchConversationDraft, type DraftFileUrls } from '../lib/document-draft-preview'
 
 export interface ViewDraftCardProps {
   title: string
@@ -22,13 +18,7 @@ export interface ViewDraftCardProps {
   urls?: DraftFileUrls
 }
 
-export const ViewDraftCard: FC<ViewDraftCardProps> = ({
-  title,
-  path,
-  version,
-  removed,
-  urls: given,
-}) => {
+export const ViewDraftCard: FC<ViewDraftCardProps> = ({ title, path, version, removed, urls: given }) => {
   const t = useTranslations(chatCopy)
   const conversationId = useChatStore((s) => s.currentConversation?.id ?? null)
   const life = useDraftLife({ path, version, removed })
@@ -36,15 +26,11 @@ export const ViewDraftCard: FC<ViewDraftCardProps> = ({
   const urls = given ?? (conversationId ? draftFileUrls(conversationId, path, version) : null)
   const loadSource = useCallback(
     () => fetchConversationDraft(conversationId ?? '', path).then((draft) => draft.content ?? ''),
-    [conversationId, path]
+    [conversationId, path],
   )
 
   if (life.removed || life.superseded || !urls) {
-    const note = life.removed
-      ? t('cards.viewDraft.removed')
-      : life.superseded
-        ? t('cards.viewDraft.revised')
-        : null
+    const note = life.removed ? t('cards.viewDraft.removed') : life.superseded ? t('cards.viewDraft.revised') : null
     return note ? (
       <p
         className="card-caption text-muted-foreground"
@@ -58,13 +44,7 @@ export const ViewDraftCard: FC<ViewDraftCardProps> = ({
   }
 
   return (
-    <figure
-      ref={ref}
-      aria-label={title}
-      className="m-0 min-h-20 min-w-0"
-      data-testid="view-draft"
-      data-state="live"
-    >
+    <figure ref={ref} aria-label={title} className="m-0 min-h-20 min-w-0" data-testid="view-draft" data-state="live">
       {seen && (
         <HtmlView
           title={title}

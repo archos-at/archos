@@ -43,23 +43,17 @@ describe('DocumentAnswerCard', () => {
     server.use(
       shelfPost('project', '/api/documents/by-name', () =>
         HttpResponse.json({
-          documents: [
-            row('p1', 'Fluchtwegplan.pdf', { summary: 'Fluchtwegplan EG mit zweitem Ausgang.' }),
-          ],
-        })
+          documents: [row('p1', 'Fluchtwegplan.pdf', { summary: 'Fluchtwegplan EG mit zweitem Ausgang.' })],
+        }),
       ),
       shelfPost('office_shelf', '/api/documents/by-name', () =>
         HttpResponse.json({
-          documents: [
-            row('a1', 'Referenzprojekt.pdf', {
-              summary: 'Vergleichbarer Grundriss aus dem Archiv.',
-            }),
-          ],
+          documents: [row('a1', 'Referenzprojekt.pdf', { summary: 'Vergleichbarer Grundriss aus dem Archiv.' })],
           collectionName: 'archiv_o',
           canManage: false,
-        })
+        }),
       ),
-      http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 }))
+      http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 })),
     )
 
     render(
@@ -75,19 +69,13 @@ describe('DocumentAnswerCard', () => {
             score: 0.83,
             source: 'project',
           },
-          {
-            file_name: 'Referenzprojekt.pdf',
-            snippet: 'Ähnlicher Grundriss…',
-            page: null,
-            score: 0.6,
-            source: 'office',
-          },
+          { file_name: 'Referenzprojekt.pdf', snippet: 'Ähnlicher Grundriss…', page: null, score: 0.6, source: 'office' },
         ]}
-      />
+      />,
     )
 
     await waitFor(() =>
-      expect(screen.getByText('Relevante Dokumente – Fluchtwege')).toBeInTheDocument()
+      expect(screen.getByText('Relevante Dokumente – Fluchtwege')).toBeInTheDocument(),
     )
     expect(screen.getByTestId('document-answer-card')).toHaveAttribute('data-layout', 'choice')
 
@@ -107,9 +95,7 @@ describe('DocumentAnswerCard', () => {
   it('degrades an unresolvable file to an honest, actionable card (not a dead tile)', async () => {
     server.use(
       shelfPost('project', '/api/documents/by-name', () => HttpResponse.json({ documents: [] })),
-      shelfPost('office_shelf', '/api/documents/by-name', () =>
-        HttpResponse.json({}, { status: 403 })
-      )
+      shelfPost('office_shelf', '/api/documents/by-name', () => HttpResponse.json({}, { status: 403 }))
     )
 
     render(
@@ -137,9 +123,7 @@ describe('DocumentAnswerCard', () => {
           ? HttpResponse.json({}, { status: 500 })
           : HttpResponse.json({ documents: [row('p1', 'Fluchtwegplan.pdf')] })
       }),
-      shelfPost('office_shelf', '/api/documents/by-name', () =>
-        HttpResponse.json({}, { status: 403 })
-      ),
+      shelfPost('office_shelf', '/api/documents/by-name', () => HttpResponse.json({}, { status: 403 })),
       http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 }))
     )
 
@@ -162,38 +146,26 @@ describe('DocumentAnswerCard', () => {
   })
 
   it('renders nothing when there are no documents', () => {
-    const { container } = render(
-      <DocumentAnswerCard title="Leer" documents={[]} projectId="proj-1" />
-    )
+    const { container } = render(<DocumentAnswerCard title="Leer" documents={[]} projectId="proj-1" />)
     expect(container).toBeEmptyDOMElement()
   })
 
   it('one file is a receipt that peeks; several files stay a choice', async () => {
     server.use(
       shelfPost('project', '/api/documents/by-name', () =>
-        HttpResponse.json({
-          documents: [row('p1', 'Plan.dwg', { contentType: 'application/acad' })],
-        })
+        HttpResponse.json({ documents: [row('p1', 'Plan.dwg', { contentType: 'application/acad' })] })
       ),
-      shelfPost('office_shelf', '/api/documents/by-name', () =>
-        HttpResponse.json({}, { status: 403 })
-      ),
+      shelfPost('office_shelf', '/api/documents/by-name', () => HttpResponse.json({}, { status: 403 })),
       http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 })),
       http.get('/api/documents/:id/preview', () => HttpResponse.json({ url: null })),
       http.get('/api/documents/:id/visual-details', () => HttpResponse.json({ details: [] }))
     )
 
     render(
-      <DocumentAnswerCard
-        title="CAD"
-        documents={[{ file_name: 'Plan.dwg', source: 'project' }]}
-        projectId="proj-1"
-      />
+      <DocumentAnswerCard title="CAD" documents={[{ file_name: 'Plan.dwg', source: 'project' }]} projectId="proj-1" />
     )
 
-    await waitFor(() =>
-      expect(screen.getByTestId('document-answer-card')).toHaveAttribute('data-layout', 'receipt')
-    )
+    await waitFor(() => expect(screen.getByTestId('document-answer-card')).toHaveAttribute('data-layout', 'receipt'))
     expect(screen.getByText(/Plan\.dwg/)).toBeInTheDocument()
     await waitFor(() => expect(useFilePreviewStore.getState().file?.filename).toBe('Plan.dwg'))
     await userEvent.click(screen.getByText(/Plan\.dwg/))
@@ -202,12 +174,8 @@ describe('DocumentAnswerCard', () => {
 
   it('does NOT cross corpora when the backend tagged a source (avoids opening a same-named file)', async () => {
     server.use(
-      shelfPost('project', '/api/documents/by-name', () =>
-        HttpResponse.json({ documents: [row('p1', 'Bericht.pdf')] })
-      ),
-      shelfPost('office_shelf', '/api/documents/by-name', () =>
-        HttpResponse.json({ documents: [] })
-      )
+      shelfPost('project', '/api/documents/by-name', () => HttpResponse.json({ documents: [row('p1', 'Bericht.pdf')] })),
+      shelfPost('office_shelf', '/api/documents/by-name', () => HttpResponse.json({ documents: [] }))
     )
 
     render(
@@ -220,23 +188,14 @@ describe('DocumentAnswerCard', () => {
 
     await waitFor(() => expect(screen.getByText('Bericht.pdf')).toBeInTheDocument())
     expect(screen.getByText('The assistant referenced this file.')).toBeInTheDocument()
-    expect(screen.getByTestId('document-answer-unresolved')).toHaveAttribute(
-      'href',
-      '/app/office-shelf'
-    )
+    expect(screen.getByTestId('document-answer-unresolved')).toHaveAttribute('href', '/app/office-shelf')
     expect(screen.getByText('Open in Office library')).toBeInTheDocument()
     expect(screen.queryByText('Project')).not.toBeInTheDocument()
   })
 
   describe('two project documents of one name, in different folders', () => {
-    const bestand = row('11111111-1111-4111-8111-111111111111', 'Bericht.pdf', {
-      summary: 'Bericht aus dem Bestand.',
-      folderId: 'f-bestand',
-    })
-    const draft = row('22222222-2222-4222-8222-222222222222', 'Bericht.pdf', {
-      summary: 'Bericht aus dem Entwurf.',
-      folderId: 'f-entwurf',
-    })
+    const bestand = row('11111111-1111-4111-8111-111111111111', 'Bericht.pdf', { summary: 'Bericht aus dem Bestand.', folderId: 'f-bestand' })
+    const draft = row('22222222-2222-4222-8222-222222222222', 'Bericht.pdf', { summary: 'Bericht aus dem Entwurf.', folderId: 'f-entwurf' })
 
     it('opens the one the card names by id, and asks nothing by name', async () => {
       const byName = vi.fn()
@@ -245,18 +204,14 @@ describe('DocumentAnswerCard', () => {
         shelfPost('project', '/api/documents/by-id', async ({ request }) => {
           const { ids } = (await request.json()) as { ids: string[] }
           asked.push(ids)
-          return HttpResponse.json({
-            documents: [bestand, draft].filter((each) => ids.includes(each.id)),
-          })
+          return HttpResponse.json({ documents: [bestand, draft].filter((each) => ids.includes(each.id)) })
         }),
-        shelfPost('office_shelf', '/api/documents/by-id', () =>
-          HttpResponse.json({ documents: [] })
-        ),
+        shelfPost('office_shelf', '/api/documents/by-id', () => HttpResponse.json({ documents: [] })),
         http.post('/api/documents/by-name', () => {
           byName()
           return HttpResponse.json({ documents: [bestand, draft] })
         }),
-        http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 }))
+        http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 })),
       )
 
       render(
@@ -264,7 +219,7 @@ describe('DocumentAnswerCard', () => {
           title="Test"
           documents={[{ file_name: 'Bericht.pdf', document_id: draft.id, source: 'project' }]}
           projectId="proj-1"
-        />
+        />,
       )
 
       await waitFor(() => expect(screen.getByText('Bericht aus dem Entwurf.')).toBeInTheDocument())
@@ -275,22 +230,14 @@ describe('DocumentAnswerCard', () => {
 
     it('treats an id that is no document id as absent, and finds the file by its name', async () => {
       server.use(
-        shelfPost('project', '/api/documents/by-name', () =>
-          HttpResponse.json({ documents: [draft] })
-        ),
-        shelfPost('office_shelf', '/api/documents/by-name', () =>
-          HttpResponse.json({ documents: [] })
-        ),
+        shelfPost('project', '/api/documents/by-name', () => HttpResponse.json({ documents: [draft] })),
+        shelfPost('office_shelf', '/api/documents/by-name', () => HttpResponse.json({ documents: [] })),
         http.post('/api/documents/by-id', () => HttpResponse.json({}, { status: 400 })),
-        http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 }))
+        http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 })),
       )
 
       render(
-        <DocumentAnswerCard
-          title="Test"
-          documents={[{ file_name: 'Bericht.pdf', document_id: 'Bericht.pdf' }]}
-          projectId="proj-1"
-        />
+        <DocumentAnswerCard title="Test" documents={[{ file_name: 'Bericht.pdf', document_id: 'Bericht.pdf' }]} projectId="proj-1" />,
       )
 
       await waitFor(() => expect(screen.getByText('Bericht aus dem Entwurf.')).toBeInTheDocument())
@@ -298,25 +245,13 @@ describe('DocumentAnswerCard', () => {
 
     it('without an id, links neither rather than the newest of the two', async () => {
       server.use(
-        shelfPost('project', '/api/documents/by-name', () =>
-          HttpResponse.json({ documents: [bestand, draft] })
-        ),
-        shelfPost('office_shelf', '/api/documents/by-name', () =>
-          HttpResponse.json({ documents: [] })
-        )
+        shelfPost('project', '/api/documents/by-name', () => HttpResponse.json({ documents: [bestand, draft] })),
+        shelfPost('office_shelf', '/api/documents/by-name', () => HttpResponse.json({ documents: [] })),
       )
 
-      render(
-        <DocumentAnswerCard
-          title="Test"
-          documents={[{ file_name: 'Bericht.pdf' }]}
-          projectId="proj-1"
-        />
-      )
+      render(<DocumentAnswerCard title="Test" documents={[{ file_name: 'Bericht.pdf' }]} projectId="proj-1" />)
 
-      await waitFor(() =>
-        expect(screen.getByText('The assistant referenced this file.')).toBeInTheDocument()
-      )
+      await waitFor(() => expect(screen.getByText('The assistant referenced this file.')).toBeInTheDocument())
       expect(screen.queryByText('Bericht aus dem Entwurf.')).not.toBeInTheDocument()
       expect(screen.queryByText('Bericht aus dem Bestand.')).not.toBeInTheDocument()
     })
@@ -325,14 +260,10 @@ describe('DocumentAnswerCard', () => {
   it('offers the workspace search with the same question when the files came from it', async () => {
     server.use(
       shelfPost('project', '/api/documents/by-name', () =>
-        HttpResponse.json({
-          documents: [row('p1', 'Grundriss EG.pdf'), row('p2', 'Grundriss OG.pdf')],
-        })
+        HttpResponse.json({ documents: [row('p1', 'Grundriss EG.pdf'), row('p2', 'Grundriss OG.pdf')] }),
       ),
-      shelfPost('office_shelf', '/api/documents/by-name', () =>
-        HttpResponse.json({}, { status: 403 })
-      ),
-      http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 }))
+      shelfPost('office_shelf', '/api/documents/by-name', () => HttpResponse.json({}, { status: 403 })),
+      http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 })),
     )
 
     render(
@@ -345,35 +276,22 @@ describe('DocumentAnswerCard', () => {
           { file_name: 'Grundriss OG.pdf', source: 'project' },
         ]}
         projectId="0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11"
-      />
+      />,
     )
 
     const link = await screen.findByTestId('document-answer-open-search')
     expect(link).toHaveTextContent('Open in search')
-    expect(link).toHaveAttribute(
-      'href',
-      '/app/search?q=Grundriss&project=0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11'
-    )
+    expect(link).toHaveAttribute('href', '/app/search?q=Grundriss&project=0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11')
   })
 
   it('offers no search when the files did not come from one', async () => {
     server.use(
-      shelfPost('project', '/api/documents/by-name', () =>
-        HttpResponse.json({ documents: [row('p1', 'Plan.pdf')] })
-      ),
-      shelfPost('office_shelf', '/api/documents/by-name', () =>
-        HttpResponse.json({}, { status: 403 })
-      ),
-      http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 }))
+      shelfPost('project', '/api/documents/by-name', () => HttpResponse.json({ documents: [row('p1', 'Plan.pdf')] })),
+      shelfPost('office_shelf', '/api/documents/by-name', () => HttpResponse.json({}, { status: 403 })),
+      http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 })),
     )
 
-    render(
-      <DocumentAnswerCard
-        title="Plan"
-        documents={[{ file_name: 'Plan.pdf', source: 'project' }]}
-        projectId="proj-1"
-      />
-    )
+    render(<DocumentAnswerCard title="Plan" documents={[{ file_name: 'Plan.pdf', source: 'project' }]} projectId="proj-1" />)
 
     await waitFor(() => expect(screen.getByText(/Plan\.pdf/)).toBeInTheDocument())
     expect(screen.queryByTestId('document-answer-open-search')).not.toBeInTheDocument()
@@ -382,17 +300,13 @@ describe('DocumentAnswerCard', () => {
 
 describe('documentAnswerSearchHref', () => {
   it('opens the scope the search ran in', () => {
-    expect(documentAnswerSearchHref({ text: 'Statik', scope: 'office' }, 'p1')).toBe(
-      '/app/search?q=Statik'
-    )
+    expect(documentAnswerSearchHref({ text: 'Statik', scope: 'office' }, 'p1')).toBe('/app/search?q=Statik')
     expect(documentAnswerSearchHref({ text: 'Statik', scope: 'office_shelf' }, null)).toBe(
-      '/app/office-shelf?q=Statik&mode=search'
+      '/app/office-shelf?q=Statik&mode=search',
     )
   })
 
   it('widens a project search to the office when the card knows no project', () => {
-    expect(documentAnswerSearchHref({ text: 'Statik', scope: 'project' }, null)).toBe(
-      '/app/search?q=Statik'
-    )
+    expect(documentAnswerSearchHref({ text: 'Statik', scope: 'project' }, null)).toBe('/app/search?q=Statik')
   })
 })

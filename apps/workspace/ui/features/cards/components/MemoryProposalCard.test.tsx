@@ -86,11 +86,7 @@ describe('MemoryProposalCard', () => {
 
     await waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0].url).toBe('/api/organization/memory')
-    expect(posts[0].body).toEqual({
-      kind: 'preference',
-      content: baseProps.content,
-      confidence: 'high',
-    })
+    expect(posts[0].body).toEqual({ kind: 'preference', content: baseProps.content, confidence: 'high' })
     expect(await screen.findByText(/Saved to organization memory/)).toBeInTheDocument()
   })
 
@@ -103,11 +99,7 @@ describe('MemoryProposalCard', () => {
 
     await waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0].url).toBe('/api/projects/proj-1/memory')
-    expect(posts[0].body).toEqual({
-      kind: 'preference',
-      content: baseProps.content,
-      confidence: 'high',
-    })
+    expect(posts[0].body).toEqual({ kind: 'preference', content: baseProps.content, confidence: 'high' })
     expect(await screen.findByText(/Saved to this project/)).toBeInTheDocument()
   })
 
@@ -158,9 +150,7 @@ describe('MemoryProposalCard', () => {
     mockProjectId = null
     stubFetch()
     render(<MemoryProposalCard {...baseProps} />)
-    expect(
-      screen.queryByRole('button', { name: 'Save to just this project' })
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save to just this project' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Yes, remember org-wide' })).toBeInTheDocument()
   })
 
@@ -218,9 +208,7 @@ describe('MemoryProposalCard', () => {
 
     expect(screen.getByText(/Saved to organization memory/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Yes, remember org-wide' })).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Save to just this project' })
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save to just this project' })).not.toBeInTheDocument()
   })
 
   it('stays dismissed across a remount when the message records a dismissal', () => {

@@ -56,17 +56,9 @@ afterEach(() => {
 
 describe('FileOperationProposalCard without a proposal_id — read-only', () => {
   it('offers nothing, says it could not be created as a proposal, and calls no route', () => {
-    render(
-      <FileOperationProposalCard
-        {...moveCard}
-        messageId="msg-1"
-        cardKey="file_operation_proposal-0"
-      />
-    )
+    render(<FileOperationProposalCard {...moveCard} messageId="msg-1" cardKey="file_operation_proposal-0" />)
 
-    expect(screen.getByTestId('file-operation-unavailable')).toHaveTextContent(
-      'Could not be created as a proposal'
-    )
+    expect(screen.getByTestId('file-operation-unavailable')).toHaveTextContent('Could not be created as a proposal')
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull()
     expect(fetchMock).not.toHaveBeenCalled()
@@ -79,13 +71,7 @@ describe('FileOperationProposalCard without a proposal_id — a decision recorde
     mockCardInteractions = {
       'file_operation_proposal-0': { decision: 'accepted', decidedAt: '2026-09-10T09:00:00Z' },
     }
-    render(
-      <FileOperationProposalCard
-        {...moveCard}
-        messageId="msg-1"
-        cardKey="file_operation_proposal-0"
-      />
-    )
+    render(<FileOperationProposalCard {...moveCard} messageId="msg-1" cardKey="file_operation_proposal-0" />)
 
     expect(screen.getByText('2 files moved.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
@@ -93,18 +79,9 @@ describe('FileOperationProposalCard without a proposal_id — a decision recorde
 
   it('says only what it still knows after a reload of a partial accept', () => {
     mockCardInteractions = {
-      'file_operation_proposal-0': {
-        decision: 'partiallyApplied',
-        decidedAt: '2026-09-10T09:00:00Z',
-      },
+      'file_operation_proposal-0': { decision: 'partiallyApplied', decidedAt: '2026-09-10T09:00:00Z' },
     }
-    render(
-      <FileOperationProposalCard
-        {...moveCard}
-        messageId="msg-1"
-        cardKey="file_operation_proposal-0"
-      />
-    )
+    render(<FileOperationProposalCard {...moveCard} messageId="msg-1" cardKey="file_operation_proposal-0" />)
 
     expect(screen.getByText(/Applied in part/)).toBeInTheDocument()
   })
@@ -113,13 +90,7 @@ describe('FileOperationProposalCard without a proposal_id — a decision recorde
     mockCardInteractions = {
       'file_operation_proposal-0': { decision: 'rejected', decidedAt: '2026-09-10T09:00:00Z' },
     }
-    render(
-      <FileOperationProposalCard
-        {...moveCard}
-        messageId="msg-1"
-        cardKey="file_operation_proposal-0"
-      />
-    )
+    render(<FileOperationProposalCard {...moveCard} messageId="msg-1" cardKey="file_operation_proposal-0" />)
 
     expect(screen.getByText('Discarded. Nothing was changed.')).toBeInTheDocument()
   })

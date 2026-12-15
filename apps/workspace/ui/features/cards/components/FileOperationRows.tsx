@@ -41,14 +41,13 @@ function OperationRow({
   const from = operation === 'move' ? folderText(item.current, root) : ''
 
   return (
-    <li
-      className="card-caption text-foreground flex flex-col gap-0.5"
-      data-testid="file-operation-row"
-    >
+    <li className="card-caption text-foreground flex flex-col gap-0.5" data-testid="file-operation-row">
       <div className="flex items-baseline gap-x-1.5">
         <RowStatus result={result} />
         <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-          <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{subject}</span>
+          <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+            {subject}
+          </span>
           {from ? (
             <span className="text-muted-foreground">
               {from} <span aria-hidden>→</span>{' '}
@@ -58,7 +57,9 @@ function OperationRow({
               →
             </span>
           )}
-          <span className="text-muted-foreground min-w-0 [overflow-wrap:anywhere]">{target}</span>
+          <span className="text-muted-foreground min-w-0 [overflow-wrap:anywhere]">
+            {target}
+          </span>
           {result && !result.ok && (
             <span className="text-destructive" data-testid="file-operation-row-error">
               {result.reason}
@@ -68,10 +69,7 @@ function OperationRow({
       </div>
       {/* Why this one, under its row and clear of the status slot (size-3.5 + gap-1.5). */}
       {item.reason && (
-        <p
-          className="text-muted-foreground ml-5 min-w-0 [overflow-wrap:anywhere]"
-          data-testid="file-operation-row-reason"
-        >
+        <p className="text-muted-foreground ml-5 min-w-0 [overflow-wrap:anywhere]" data-testid="file-operation-row-reason">
           {item.reason}
         </p>
       )}
@@ -82,23 +80,19 @@ function OperationRow({
 function NewFolderNote({ folder }: { folder: FileOperationNewFolder }) {
   const t = useTranslations(chatCopy)
   return (
-    <li
-      className="card-caption text-foreground flex flex-col gap-0.5"
-      data-testid="file-operation-new-folder"
-    >
+    <li className="card-caption text-foreground flex flex-col gap-0.5" data-testid="file-operation-new-folder">
       <div className="flex items-baseline gap-x-1.5">
         <span className="inline-flex size-3.5 shrink-0 self-center" aria-hidden />
         <Chip variant="muted" size="sm" className="self-center">
           <FolderPlus aria-hidden />
           {t('cards.fileOperationProposal.newFolder')}
         </Chip>
-        <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{folder.path}</span>
+        <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+          {folder.path}
+        </span>
       </div>
       {folder.description && (
-        <p
-          className="text-muted-foreground ml-5 min-w-0"
-          data-testid="file-operation-new-folder-description"
-        >
+        <p className="text-muted-foreground ml-5 min-w-0" data-testid="file-operation-new-folder-description">
           {folder.description}
         </p>
       )}

@@ -42,27 +42,20 @@ export const DESIGN_SYSTEM_MAX_BYTES = 24 * 1024 * 1024
 
 const README_MAX_CHARS = 64 * 1024
 
-const storedId = (from: string) =>
-  z.string().trim().guid('A stored design system’s id is a UUID.').describe(from)
+const storedId = (from: string) => z.string().trim().guid('A stored design system’s id is a UUID.').describe(from)
 
 const designField = z
   .record(z.string(), z.unknown())
   .describe('The whole design.json, as design-system-get answers `design`.')
 
-const readmeField = z
-  .string()
-  .min(1)
-  .max(README_MAX_CHARS)
-  .describe('README.md: the rules, as prose that names slots.')
+const readmeField = z.string().min(1).max(README_MAX_CHARS).describe('README.md: the rules, as prose that names slots.')
 
 const fromField = z
   .string()
   .trim()
   .min(1)
   .max(64)
-  .describe(
-    `The system whose files (fonts, assets, templates) to start from; default \`${PLATFORM_DEFAULT_ID}\`.`
-  )
+  .describe(`The system whose files (fonts, assets, templates) to start from; default \`${PLATFORM_DEFAULT_ID}\`.`)
 
 export const designSystemWriteParamsSchema = z.object({ id: storedId('From design-system-list.') })
 
@@ -72,17 +65,11 @@ export const designSystemFileParamsSchema = designSystemWriteParamsSchema.extend
     .trim()
     .min(1)
     .max(256)
-    .describe(
-      '`fonts/` (.ttf, .otf, a licence .txt), `assets/` (.svg) or `templates/` (.dotx, .potx, .xltx).'
-    ),
+    .describe('`fonts/` (.ttf, .otf, a licence .txt), `assets/` (.svg) or `templates/` (.dotx, .potx, .xltx).'),
 })
 
 export const projectDesignSystemParamsSchema = z.object({
-  id: z
-    .string()
-    .trim()
-    .guid('A project id must be a UUID.')
-    .describe('The project, from project-list.'),
+  id: z.string().trim().guid('A project id must be a UUID.').describe('The project, from project-list.'),
 })
 
 export const designSystemCheckSchema = z.object({
@@ -94,12 +81,7 @@ export type DesignSystemCheckInput = z.infer<typeof designSystemCheckSchema>
 
 export const designSystemCreateSchema = z.object({
   name: z.string().trim().min(1).max(120).optional().describe('Sets design.json `name`.'),
-  projectId: z
-    .string()
-    .trim()
-    .guid()
-    .optional()
-    .describe('For one project (from project-list); omit for the office’s.'),
+  projectId: z.string().trim().guid().optional().describe('For one project (from project-list); omit for the office’s.'),
   from: fromField.optional(),
   design: designField.optional().describe('design.json; omit to take the `from` system’s.'),
   readme: readmeField.optional(),
@@ -108,10 +90,7 @@ export type DesignSystemCreateInput = z.infer<typeof designSystemCreateSchema>
 
 export const designSystemUpdateSchema = z
   .object({ design: designField.optional(), readme: readmeField.optional() })
-  .refine(
-    (input) => input.design !== undefined || input.readme !== undefined,
-    'Send `design`, `readme` or both.'
-  )
+  .refine((input) => input.design !== undefined || input.readme !== undefined, 'Send `design`, `readme` or both.')
 export type DesignSystemUpdateInput = z.infer<typeof designSystemUpdateSchema>
 
 export const projectDesignSystemSetSchema = z.object({
@@ -128,35 +107,33 @@ export type ProjectDesignSystemSetInput = z.infer<typeof projectDesignSystemSetS
 export const designSystemListQuerySchema = z.object({ ...pageQueryShape })
 export type DesignSystemListQuery = z.infer<typeof designSystemListQuerySchema>
 
-export const designSystemPreviewSchema = z.object({
-  format: z
-    .enum(DESIGN_PREVIEW_FORMATS)
-    .describe('The sample to make: `pdf`, `docx`, `xlsx` or `pptx`.'),
-})
-export type DesignSystemPreviewInput = z.infer<typeof designSystemPreviewSchema>
-
 export const DESIGN_SYSTEM_IMPORT_MAX_FILES = 4
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
 
+const sentFileSchema = z
+  .object({
+    name: z.string().trim().min(1).max(255).describe('With its extension: .docx, .dotx, .pptx, .potx, .xlsx, .xltx or .pdf.'),
+    contentBase64: z
+      .string()
+      .min(1)
+      .max(Math.ceil(DESIGN_SYSTEM_MAX_BYTES / 3) * 4)
+      .regex(BASE64, 'contentBase64 must be standard base64'),
+  })
+  .strict()
+export type DesignSystemSentFile = z.infer<typeof sentFileSchema>
+
+const storedFileSchema = z.object({ documentId: z.guid().describe('From document-list.') }).strict()
+
 export const designSystemImportSchema = z.object({
   files: z
-    .array(
-      z.object({
-        name: z
-          .string()
-          .trim()
-          .min(1)
-          .max(255)
-          .describe('With its extension: .docx, .dotx, .pptx, .potx, .xlsx, .xltx or .pdf.'),
-        contentBase64: z
-          .string()
-          .min(1)
-          .max(Math.ceil(DESIGN_SYSTEM_MAX_BYTES / 3) * 4)
-          .regex(BASE64, 'contentBase64 must be standard base64'),
-      })
-    )
+    .array(z.union([sentFileSchema, storedFileSchema]))
     .min(1)
     .max(DESIGN_SYSTEM_IMPORT_MAX_FILES),
 })
 export type DesignSystemImportInput = z.infer<typeof designSystemImportSchema>
+
+export const designSystemPreviewSchema = z.object({
+  format: z.enum(DESIGN_PREVIEW_FORMATS).describe('The sample to make: `pdf`, `docx`, `xlsx` or `pptx`.'),
+})
+export type DesignSystemPreviewInput = z.infer<typeof designSystemPreviewSchema>

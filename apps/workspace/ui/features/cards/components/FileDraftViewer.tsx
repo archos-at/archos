@@ -25,16 +25,7 @@ interface FileDraftViewerProps {
   urls: DraftFileUrls
 }
 
-const TextViewer: FC<FileDraftViewerProps> = ({
-  open,
-  onClose,
-  type,
-  title,
-  path,
-  version,
-  bytes,
-  conversationId,
-}) => {
+const TextViewer: FC<FileDraftViewerProps> = ({ open, onClose, type, title, path, version, bytes, conversationId }) => {
   const [content, setContent] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -57,7 +48,7 @@ const TextViewer: FC<FileDraftViewerProps> = ({
         setContent(null)
         setFailed(true)
         setLoading(false)
-      }
+      },
     )
     return () => {
       cancelled = true
@@ -81,18 +72,10 @@ const TextViewer: FC<FileDraftViewerProps> = ({
   )
 }
 
-const HtmlViewer: FC<FileDraftViewerProps> = ({
-  open,
-  onClose,
-  name,
-  title,
-  path,
-  conversationId,
-  urls,
-}) => {
+const HtmlViewer: FC<FileDraftViewerProps> = ({ open, onClose, name, title, path, conversationId, urls }) => {
   const loadSource = useCallback(
     () => fetchConversationDraft(conversationId, path).then((draft) => draft.content ?? ''),
-    [conversationId, path]
+    [conversationId, path],
   )
   return (
     <HtmlViewDialog
@@ -116,9 +99,7 @@ export const FileDraftViewer: FC<FileDraftViewerProps> = (props) => {
   const isImage = type.preview === 'image'
   const description =
     type.preview === 'office'
-      ? t('cards.fileDraft.viewerOffice', {
-          format: t(`cards.fileDraft.format.${type.format}` as 'cards.fileDraft.format.word'),
-        })
+      ? t('cards.fileDraft.viewerOffice', { format: t(`cards.fileDraft.format.${type.format}` as 'cards.fileDraft.format.word') })
       : t('cards.fileDraft.viewerDraft')
 
   return (
@@ -133,11 +114,7 @@ export const FileDraftViewer: FC<FileDraftViewerProps> = (props) => {
       headerChip={<FileExtChip filename={name} size="sm" />}
       headerActions={
         <Button asChild variant="secondary" size="sm">
-          <a
-            href={urls.download}
-            download={name}
-            aria-label={t('cards.fileDraft.downloadName', { name })}
-          >
+          <a href={urls.download} download={name} aria-label={t('cards.fileDraft.downloadName', { name })}>
             <Download aria-hidden />
             {t('cards.fileDraft.download')}
           </a>

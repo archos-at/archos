@@ -98,7 +98,7 @@ function BrowserAppliedProfileCard({
   if (decision === 'accepted') {
     return (
       <ProposalShell tone="accepted">
-        <p className="text-foreground text-sm">{t('profilePatchCard.accepted')}</p>
+        <p className="text-sm text-foreground">{t('profilePatchCard.accepted')}</p>
       </ProposalShell>
     )
   }
@@ -106,19 +106,19 @@ function BrowserAppliedProfileCard({
   if (decision === 'rejected') {
     return (
       <ProposalShell tone="dismissed">
-        <p className="text-muted-foreground text-sm">{t('profilePatchCard.rejected')}</p>
+        <p className="text-sm text-muted-foreground">{t('profilePatchCard.rejected')}</p>
       </ProposalShell>
     )
   }
 
   return (
     <ProposalShell tone="pending">
-      <p className="text-foreground text-sm font-medium">{title}</p>
-      <p className="text-muted-foreground text-sm leading-relaxed">{rationale}</p>
+      <p className="text-sm font-medium text-foreground">{title}</p>
+      <p className="text-sm leading-relaxed text-muted-foreground">{rationale}</p>
 
       <ProfilePatchTable rows={rows} showBefore={profile !== null} />
 
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
 
       {/* NOTHING TO PRESS when the answer could not be kept (`canDecide`): the
           proposed before/after still reads, because that is the substance of the
@@ -128,9 +128,7 @@ function BrowserAppliedProfileCard({
       {canDecide && (
         <div className={DECISION_ROW}>
           {!projectId && (
-            <p className="text-muted-foreground text-xs sm:mr-auto sm:min-w-[16rem] sm:flex-1">
-              {t('profilePatchCard.noProject')}
-            </p>
+            <p className="text-xs text-muted-foreground sm:mr-auto sm:min-w-[16rem] sm:flex-1">{t('profilePatchCard.noProject')}</p>
           )}
           {/* Without a project there is nothing to apply to: that one IS
               disabled, and says why beside it. In flight it is only busy —

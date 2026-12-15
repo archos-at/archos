@@ -9,10 +9,7 @@ let mockCardInteractions: CardInteractions | undefined
 const setCardDecision = vi.fn()
 
 interface MockStoreState {
-  currentConversation: {
-    id: string
-    messages: Array<{ id: string; cardInteractions?: CardInteractions }>
-  } | null
+  currentConversation: { id: string; messages: Array<{ id: string; cardInteractions?: CardInteractions }> } | null
   conversations: []
   setCardDecision: typeof setCardDecision
 }
@@ -98,7 +95,9 @@ describe('ProjectProfilePatchCard', () => {
 
   it('derives the rows from the patch and the fetched profile, not a model preview', async () => {
     stubFetch()
-    render(<ProjectProfilePatchCard {...cardProps} />)
+    render(
+      <ProjectProfilePatchCard {...cardProps} />,
+    )
 
     expect(await screen.findByText('Geplante Wärmeversorgung')).toBeInTheDocument()
     expect(screen.getByText('Wärmepumpe')).toBeInTheDocument()
@@ -109,7 +108,9 @@ describe('ProjectProfilePatchCard', () => {
   it('POSTs exactly { patch } on accept and shows the accepted state', async () => {
     const { posts } = stubFetch()
     const user = userEvent.setup()
-    render(<ProjectProfilePatchCard {...cardProps} />)
+    render(
+      <ProjectProfilePatchCard {...cardProps} />,
+    )
 
     await user.click(screen.getByRole('button', { name: 'Accept' }))
 
@@ -146,7 +147,9 @@ describe('ProjectProfilePatchCard', () => {
   it('shows the rejected state without POSTing on reject', async () => {
     const { posts } = stubFetch()
     const user = userEvent.setup()
-    render(<ProjectProfilePatchCard {...cardProps} />)
+    render(
+      <ProjectProfilePatchCard {...cardProps} />,
+    )
 
     await user.click(screen.getByRole('button', { name: 'Reject' }))
 

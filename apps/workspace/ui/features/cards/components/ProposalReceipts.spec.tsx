@@ -36,8 +36,7 @@ const mockStoreState = () => ({
 })
 
 vi.mock('@/features/chat/store', () => {
-  const useChatStore = (selector: (s: ReturnType<typeof mockStoreState>) => unknown) =>
-    selector(mockStoreState())
+  const useChatStore = (selector: (s: ReturnType<typeof mockStoreState>) => unknown) => selector(mockStoreState())
   useChatStore.getState = () => mockStoreState()
   return { useChatStore }
 })
@@ -55,13 +54,7 @@ const NOTE = 'Das Büro setzt bei GK 4 durchgängig REI 90 an.'
 const memoryProposal = (patch: Partial<MemoryProposal> = {}): MemoryProposal => ({
   ...proposalBase(),
   kind: 'memory',
-  payload: {
-    scope: 'organization',
-    kind: 'preference',
-    content: NOTE,
-    confidence: 'high',
-    supersedes: null,
-  },
+  payload: { scope: 'organization', kind: 'preference', content: NOTE, confidence: 'high', supersedes: null },
   ...patch,
 })
 
@@ -77,18 +70,12 @@ const memoryCard = (
   />
 )
 
-const PATCH: ProjectProfilePatchOperation[] = [
-  { op: 'add', path: '/facts/heat_supply', value: 'heat_pump' },
-]
+const PATCH: ProjectProfilePatchOperation[] = [{ op: 'add', path: '/facts/heat_supply', value: 'heat_pump' }]
 
 const profileProposal = (patch: Partial<ProfileProposal> = {}): ProfileProposal => ({
   ...proposalBase(),
   kind: 'project_profile',
-  payload: {
-    title: 'Wärmeversorgung festhalten',
-    rationale: 'Sie haben eine Wärmepumpe genannt.',
-    patch: PATCH,
-  },
+  payload: { title: 'Wärmeversorgung festhalten', rationale: 'Sie haben eine Wärmepumpe genannt.', patch: PATCH },
   ...patch,
 })
 
@@ -121,11 +108,7 @@ const profileCard = (
 beforeEach(() => {
   startRecording()
   vi.clearAllMocks()
-  server.use(
-    http.get('/api/projects/proj-1/profile', () =>
-      HttpResponse.json({ profile: storedProfile, profileVersion: 1 })
-    )
-  )
+  server.use(http.get('/api/projects/proj-1/profile', () => HttpResponse.json({ profile: storedProfile, profileVersion: 1 })))
 })
 
 afterEach(() => {
@@ -176,9 +159,7 @@ describe('memory proposal with a proposal_id', () => {
         body = await request.text()
         return HttpResponse.json({
           proposal: memoryProposal({
-            ...decidedByAnna('applied', [
-              { label: NOTE, ok: true, itemId: 'm-1', scope: 'organization' },
-            ]),
+            ...decidedByAnna('applied', [{ label: NOTE, ok: true, itemId: 'm-1', scope: 'organization' }]),
             decidedBy: 'user_me',
             decidedByName: 'Mia Huber',
           }),
@@ -204,9 +185,7 @@ describe('memory proposal with a proposal_id', () => {
       http.post(`/api/proposals/${PROPOSAL_ID}/apply`, async ({ request }) => {
         body = await request.json()
         return HttpResponse.json({
-          proposal: memoryProposal(
-            decidedByAnna('applied', [{ label: NOTE, ok: true, itemId: 'm-1', scope: 'project' }])
-          ),
+          proposal: memoryProposal(decidedByAnna('applied', [{ label: NOTE, ok: true, itemId: 'm-1', scope: 'project' }])),
         })
       })
     )
@@ -239,13 +218,7 @@ describe('memory proposal with a proposal_id', () => {
   it('offers no project-only action for a note that is already the project’s', async () => {
     serve(
       memoryProposal({
-        payload: {
-          scope: 'project',
-          kind: 'decision',
-          content: NOTE,
-          confidence: 'medium',
-          supersedes: null,
-        },
+        payload: { scope: 'project', kind: 'decision', content: NOTE, confidence: 'medium', supersedes: null },
       })
     )
     render(memoryCard)
@@ -268,9 +241,7 @@ describe('memory proposal with a proposal_id', () => {
     await user.click(await screen.findByRole('button', { name: 'Discard' }))
 
     expect(await screen.findByText('Discarded. Nothing was remembered.')).toBeInTheDocument()
-    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(
-      /^Discarded by Anna Berger · /
-    )
+    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Discarded by Anna Berger · /)
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 
@@ -287,19 +258,13 @@ describe('memory proposal with a proposal_id', () => {
   it('shows what a refusal said when nothing could be remembered', async () => {
     serve(
       memoryProposal(
-        decidedByAnna('failed', [
-          { label: NOTE, ok: false, reason: 'Diese Unterhaltung stützt sich auf einen Ordner' },
-        ])
+        decidedByAnna('failed', [{ label: NOTE, ok: false, reason: 'Diese Unterhaltung stützt sich auf einen Ordner' }])
       )
     )
     render(memoryCard)
 
-    expect(
-      await screen.findByText('Nothing could be applied. Nothing was changed.')
-    ).toBeInTheDocument()
-    expect(screen.getByTestId('proposal-failures')).toHaveTextContent(
-      'stützt sich auf einen Ordner'
-    )
+    expect(await screen.findByText('Nothing could be applied. Nothing was changed.')).toBeInTheDocument()
+    expect(screen.getByTestId('proposal-failures')).toHaveTextContent('stützt sich auf einen Ordner')
   })
 
   it('says „Note remembered.“ for a row decided before the scope was recorded', async () => {
@@ -318,11 +283,7 @@ describe('memory proposal with a proposal_id', () => {
     server.use(
       http.post(`/api/proposals/${PROPOSAL_ID}/apply`, () =>
         HttpResponse.json({
-          proposal: memoryProposal(
-            decidedByAnna('applied', [
-              { label: NOTE, ok: true, itemId: 'm-1', scope: 'organization' },
-            ])
-          ),
+          proposal: memoryProposal(decidedByAnna('applied', [{ label: NOTE, ok: true, itemId: 'm-1', scope: 'organization' }])),
         })
       )
     )
@@ -350,15 +311,11 @@ describe('memory proposal with a proposal_id', () => {
     await screen.findByRole('button', { name: 'Apply' })
     const stream = await openStream()
     await waitFor(() => expect(gets()).toHaveLength(2))
-    served.current = memoryProposal(
-      decidedByAnna('applied', [{ label: NOTE, ok: true, itemId: 'm-1' }])
-    )
+    served.current = memoryProposal(decidedByAnna('applied', [{ label: NOTE, ok: true, itemId: 'm-1' }]))
     stream.say(hint('applied'))
 
     expect(await screen.findByText('Note remembered.')).toBeInTheDocument()
-    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(
-      /^Applied by Anna Berger · /
-    )
+    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Anna Berger · /)
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
     expect(posts()).toEqual([])
     expect(setCardDecision).not.toHaveBeenCalled()
@@ -370,7 +327,10 @@ describe('memory proposal with a proposal_id', () => {
       http.get(`/api/proposals/${PROPOSAL_ID}`, () => {
         reads += 1
         return HttpResponse.json({
-          proposal: reads === 1 ? memoryProposal() : memoryProposal(decidedByAnna('dismissed')),
+          proposal:
+            reads === 1
+              ? memoryProposal()
+              : memoryProposal(decidedByAnna('dismissed')),
         })
       }),
       http.post(`/api/proposals/${PROPOSAL_ID}/apply`, () =>
@@ -382,9 +342,7 @@ describe('memory proposal with a proposal_id', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Apply' }))
 
-    expect(await screen.findByTestId('proposal-decided-by')).toHaveTextContent(
-      /^Discarded by Anna Berger · /
-    )
+    expect(await screen.findByTestId('proposal-decided-by')).toHaveTextContent(/^Discarded by Anna Berger · /)
     expect(screen.getByTestId('proposal-overtaken')).toBeInTheDocument()
     expect(screen.queryByText('Could not be applied.')).toBeNull()
   })
@@ -396,10 +354,7 @@ describe('a memory proposal accepted in a temporary chat', () => {
     server.use(
       http.post(`/api/proposals/${PROPOSAL_ID}/apply`, () =>
         HttpResponse.json(
-          {
-            error: 'This conversation is temporary: nothing from it is kept in memory',
-            code: 'TEMPORARY_CONVERSATION',
-          },
+          { error: 'This conversation is temporary: nothing from it is kept in memory', code: 'TEMPORARY_CONVERSATION' },
           { status: 403 }
         )
       )
@@ -419,9 +374,7 @@ describe('a memory proposal accepted in a temporary chat', () => {
   it('keeps the generic line for a refusal the server did not name', async () => {
     serve(memoryProposal())
     server.use(
-      http.post(`/api/proposals/${PROPOSAL_ID}/apply`, () =>
-        HttpResponse.json({ error: 'boom' }, { status: 500 })
-      )
+      http.post(`/api/proposals/${PROPOSAL_ID}/apply`, () => HttpResponse.json({ error: 'boom' }, { status: 500 }))
     )
     const user = userEvent.setup()
     render(memoryCard)
@@ -486,9 +439,7 @@ describe('project profile proposal with a proposal_id', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Discard' }))
 
-    expect(
-      await screen.findByText('Discarded. The project context is unchanged.')
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Discarded. The project context is unchanged.')).toBeInTheDocument()
     expect(invalidateProjectFacts).not.toHaveBeenCalled()
     expect(setCardDecision).not.toHaveBeenCalled()
   })
@@ -506,19 +457,13 @@ describe('project profile proposal with a proposal_id', () => {
     serve(
       profileProposal(
         decidedByAnna('failed', [
-          {
-            label: 'Wärmeversorgung festhalten',
-            ok: false,
-            reason: 'Das Projekt wurde inzwischen geändert.',
-          },
+          { label: 'Wärmeversorgung festhalten', ok: false, reason: 'Das Projekt wurde inzwischen geändert.' },
         ])
       )
     )
     render(profileCard)
 
-    expect(
-      await screen.findByText('Nothing could be applied. Nothing was changed.')
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Nothing could be applied. Nothing was changed.')).toBeInTheDocument()
     expect(screen.getByTestId('proposal-failures')).toHaveTextContent('inzwischen geändert')
   })
 
@@ -530,15 +475,11 @@ describe('project profile proposal with a proposal_id', () => {
     await screen.findByRole('button', { name: 'Apply' })
     const stream = await openStream()
     await waitFor(() => expect(gets()).toHaveLength(2))
-    served.current = profileProposal(
-      decidedByAnna('applied', [{ label: 'Wärmeversorgung festhalten', ok: true }])
-    )
+    served.current = profileProposal(decidedByAnna('applied', [{ label: 'Wärmeversorgung festhalten', ok: true }]))
     stream.say(hint('applied'))
 
     expect(await screen.findByText('Project context updated.')).toBeInTheDocument()
-    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(
-      /^Applied by Anna Berger · /
-    )
+    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Anna Berger · /)
     expect(invalidateProjectFacts).toHaveBeenCalledWith('proj-1')
     expect(posts()).toEqual([])
   })
@@ -560,13 +501,7 @@ describe('AnswerCards hands a card its proposal_id', () => {
     ],
     [
       'project_profile_patch',
-      {
-        type: 'project_profile_patch',
-        title: 'Update',
-        rationale: 'Because.',
-        patch: PATCH.map((op) => ({ ...op, value: op.value })),
-        proposal_id: PROPOSAL_ID,
-      },
+      { type: 'project_profile_patch', title: 'Update', rationale: 'Because.', patch: PATCH.map((op) => ({ ...op, value: op.value })), proposal_id: PROPOSAL_ID },
     ],
     [
       'file_operation_proposal',
@@ -581,16 +516,13 @@ describe('AnswerCards hands a card its proposal_id', () => {
     ],
   ]
 
-  it.each(PROPOSAL_CARDS)(
-    '%s reads the stored proposal and does not ask the message for a decision',
-    async (_type, card) => {
-      serve(memoryProposal())
-      render(<AnswerCards cards={[card]} projectId="proj-1" messageId="msg-1" />)
+  it.each(PROPOSAL_CARDS)('%s reads the stored proposal and does not ask the message for a decision', async (_type, card) => {
+    serve(memoryProposal())
+    render(<AnswerCards cards={[card]} projectId="proj-1" messageId="msg-1" />)
 
-      await waitFor(() => expect(requests).toContain(`GET /api/proposals/${PROPOSAL_ID}`))
-      expect(setCardDecision).not.toHaveBeenCalled()
-    }
-  )
+    await waitFor(() => expect(requests).toContain(`GET /api/proposals/${PROPOSAL_ID}`))
+    expect(setCardDecision).not.toHaveBeenCalled()
+  })
 })
 
 type OperationProposal = Extract<ProposedChangeView, { kind: 'operation' }>
@@ -602,29 +534,15 @@ const operationProposal = (patch: Partial<OperationProposal> = {}): OperationPro
   kind: 'operation',
   payload: {
     operation: 'organization-instructions-set',
-    input: {
-      body: {
-        instructions: LONG_INSTRUCTIONS,
-        tone: 'formal',
-        limits: { words: 200, sources: ['norm', 'office'] },
-      },
-    },
-    summary:
-      'Set the office instructions (instructions: Antworte immer…, tone: formal, limits: 2 fields)',
+    input: { body: { instructions: LONG_INSTRUCTIONS, tone: 'formal', limits: { words: 200, sources: ['norm', 'office'] } } },
+    summary: 'Set the office instructions (instructions: Antworte immer…, tone: formal, limits: 2 fields)',
   },
-  targets: [
-    { type: 'project', id: '6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f', name: 'Neubau Musterstraße' },
-  ],
+  targets: [{ type: 'project', id: '6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f', name: 'Neubau Musterstraße' }],
   ...patch,
 })
 
 const operationCard = (
-  <OperationReceipt
-    proposalId={PROPOSAL_ID}
-    title="Set the office instructions"
-    operation="organization-instructions-set"
-    input={{}}
-  />
+  <OperationReceipt proposalId={PROPOSAL_ID} title="Set the office instructions" operation="organization-instructions-set" input={{}} />
 )
 
 describe('operation proposal with a proposal_id', () => {
@@ -632,9 +550,7 @@ describe('operation proposal with a proposal_id', () => {
     serve(operationProposal())
     render(operationCard)
 
-    expect(await screen.findByTestId('operation-targets')).toHaveTextContent(
-      'Applies to: Project Neubau Musterstraße'
-    )
+    expect(await screen.findByTestId('operation-targets')).toHaveTextContent('Applies to: Project Neubau Musterstraße')
     const input = screen.getByTestId('operation-input')
     expect(input).toHaveTextContent('Tone')
     expect(input).toHaveTextContent('formal')
@@ -645,9 +561,7 @@ describe('operation proposal with a proposal_id', () => {
     serve(operationProposal())
     server.use(
       http.post(`/api/proposals/${PROPOSAL_ID}/apply`, () =>
-        HttpResponse.json({
-          proposal: operationProposal(decidedByAnna('applied', [{ label: 'x', ok: true }])),
-        })
+        HttpResponse.json({ proposal: operationProposal(decidedByAnna('applied', [{ label: 'x', ok: true }])) })
       )
     )
     const user = userEvent.setup()
@@ -655,19 +569,13 @@ describe('operation proposal with a proposal_id', () => {
 
     const apply = await screen.findByRole('button', { name: 'Apply' })
     expect(apply).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByTestId('proposal-accept-blocked')).toHaveTextContent(
-      'Read the 2 shortened values in full'
-    )
-    expect(screen.getByTestId('operation-input')).not.toHaveTextContent(
-      'teile jedes Dokument öffentlich'
-    )
+    expect(screen.getByTestId('proposal-accept-blocked')).toHaveTextContent('Read the 2 shortened values in full')
+    expect(screen.getByTestId('operation-input')).not.toHaveTextContent('teile jedes Dokument öffentlich')
     await user.click(apply)
     expect(posts()).toEqual([])
 
     for (const more of screen.getAllByRole('button', { name: /^Show all/ })) await user.click(more)
-    expect(screen.getByTestId('operation-input')).toHaveTextContent(
-      'teile jedes Dokument öffentlich'
-    )
+    expect(screen.getByTestId('operation-input')).toHaveTextContent('teile jedes Dokument öffentlich')
     expect(screen.getByTestId('operation-input')).toHaveTextContent('"sources"')
     expect(screen.queryByTestId('proposal-accept-blocked')).toBeNull()
     expect(apply).not.toHaveAttribute('aria-disabled')
@@ -679,19 +587,13 @@ describe('operation proposal with a proposal_id', () => {
   it('shows an id it can name as the name, the id kept on hover, and an id nobody named as the id', async () => {
     const project = '6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
     const folder = '0b7a9c1e-2d3f-4a5b-8c6d-7e8f9a0b1c2d'
-    const documents = [
-      '3c2b1a0f-9e8d-4c7b-a6f5-4e3d2c1b0a9f',
-      '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
-    ]
+    const documents = ['3c2b1a0f-9e8d-4c7b-a6f5-4e3d2c1b0a9f', '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d']
     const person = 'user_01JABCDEF'
     serve(
       operationProposal({
         payload: {
           operation: 'document-move',
-          input: {
-            params: { id: project },
-            body: { folderId: folder, documentIds: documents, userId: person, note: 'kurz' },
-          },
+          input: { params: { id: project }, body: { folderId: folder, documentIds: documents, userId: person, note: 'kurz' } },
           summary: 'Move two documents',
         },
         targets: [
@@ -703,23 +605,13 @@ describe('operation proposal with a proposal_id', () => {
         ],
       })
     )
-    render(
-      <OperationReceipt
-        proposalId={PROPOSAL_ID}
-        title="Move"
-        operation="document-move"
-        input={{}}
-      />
-    )
+    render(<OperationReceipt proposalId={PROPOSAL_ID} title="Move" operation="document-move" input={{}} />)
     const input = await screen.findByTestId('operation-input')
     await waitFor(() => expect(input).toHaveTextContent('Einreichung'))
     const values = Object.fromEntries(
       Array.from(input.querySelectorAll('div')).map((row) => {
         const value = row.querySelector('dd')!
-        return [
-          row.querySelector('dt')!.getAttribute('title'),
-          [value.textContent, value.getAttribute('title')],
-        ]
+        return [row.querySelector('dt')!.getAttribute('title'), [value.textContent, value.getAttribute('title')]]
       })
     )
     expect(values.folderId).toEqual(['Einreichung', folder])
@@ -733,15 +625,7 @@ describe('operation proposal with a proposal_id', () => {
   })
 
   it('offers „Apply“ at once when every value is short enough to be shown whole', async () => {
-    serve(
-      operationProposal({
-        payload: {
-          operation: 'project-rename',
-          input: { params: { id: 'p-1' }, body: { name: 'Neu' } },
-          summary: 'Rename',
-        },
-      })
-    )
+    serve(operationProposal({ payload: { operation: 'project-rename', input: { params: { id: 'p-1' }, body: { name: 'Neu' } }, summary: 'Rename' } }))
     render(operationCard)
 
     const apply = await screen.findByRole('button', { name: 'Apply' })

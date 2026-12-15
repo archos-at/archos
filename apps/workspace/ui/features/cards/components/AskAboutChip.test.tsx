@@ -21,16 +21,13 @@ const renderDe = (ui: ReactElement) =>
   render(
     <I18nProvider initialLocale="de" fixedLocale>
       {ui}
-    </I18nProvider>
+    </I18nProvider>,
   )
 
 describe('AskAboutChip', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) }))
-    )
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) })))
   })
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -42,14 +39,14 @@ describe('AskAboutChip', () => {
       <AskAboutChip
         subject="Handlauf beidseitig"
         missing="Dieser Export enthält kein IfcRailing — Handläufe im CAD als IfcRailing modellieren."
-      />
+      />,
     )
 
     await user.click(screen.getByRole('button', { name: /Handlauf beidseitig/ }))
 
     expect(setComposerPrefill).toHaveBeenCalledWith(
       'Bei „Handlauf beidseitig“ fehlt eine Angabe: Dieser Export enthält kein IfcRailing — ' +
-        'Handläufe im CAD als IfcRailing modellieren. Wie kann ich das nachreichen, und was gilt bis dahin?'
+        'Handläufe im CAD als IfcRailing modellieren. Wie kann ich das nachreichen, und was gilt bis dahin?',
     )
   })
 
@@ -61,7 +58,7 @@ describe('AskAboutChip', () => {
 
     expect(setComposerPrefill).toHaveBeenCalledWith(
       'Bei „Brandmeldeanlage Kategorie 1“ fehlt eine Angabe. ' +
-        'Welche Angabe wird dafür benötigt, und woher bekomme ich sie?'
+        'Welche Angabe wird dafür benötigt, und woher bekomme ich sie?',
     )
   })
 
@@ -89,7 +86,7 @@ describe('AskAboutChip', () => {
     expect(screen.getByRole('button', { name: /Handlauf beidseitig/ })).toHaveAttribute(
       'title',
       'Bei „Handlauf beidseitig“ fehlt eine Angabe: kein IfcRailing im Export. ' +
-        'Wie kann ich das nachreichen, und was gilt bis dahin?'
+        'Wie kann ich das nachreichen, und was gilt bis dahin?',
     )
   })
 })
@@ -97,10 +94,7 @@ describe('AskAboutChip', () => {
 describe('a schematic legend offers the question next to the remedy', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) }))
-    )
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) })))
   })
   afterEach(() => {
     vi.unstubAllGlobals()

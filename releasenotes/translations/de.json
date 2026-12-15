@@ -5828,6 +5828,10 @@
     "de": "Der Agent kann auch eine BCF-Datei aus den Projektdateien in ein Modell importieren. Er schlägt den Import vor, der nach Ihrer Zustimmung ausgeführt wird."
   },
   {
+    "en": "The agent can now propose your office's look from a letterhead, template or past PDF already filed in ARCHOS, so you no longer have to upload it again; it reads only files you may open yourself.",
+    "de": "Der Agent kann jetzt das Erscheinungsbild Ihres Büros anhand von Briefpapier, einer Vorlage oder eines bereits in ARCHOS abgelegten PDFs vorschlagen, sodass Sie nichts erneut hochladen müssen; er liest nur Dateien, die Sie selbst öffnen dürfen."
+  },
+  {
     "en": "The agent can set a mark on a building model: it names the elements the mark is about, and opening the mark frames them in the 3D view. Like any mark the agent sets, it waits as a proposal until you take it over.",
     "de": "Der Agent kann eine Markierung am Gebäudemodell setzen: Sie benennt die betreffenden Elemente und stellt diese beim Öffnen in der 3D-Ansicht in den Fokus. Wie jede vom Agenten gesetzte Markierung bleibt sie ein Vorschlag, bis Sie sie übernehmen."
   },

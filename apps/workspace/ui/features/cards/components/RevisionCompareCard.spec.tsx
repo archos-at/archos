@@ -4,13 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { revisionCompareCardSchema } from '@/shared/cards/generated'
-import {
-  RevisionCompareCard,
-  changeRegions,
-  olderRegions,
-  rankedChanges,
-  sidePlace,
-} from './RevisionCompareCard'
+import { RevisionCompareCard, changeRegions, olderRegions, rankedChanges, sidePlace } from './RevisionCompareCard'
 
 const state = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(state))
@@ -37,49 +31,26 @@ beforeEach(() => {
 })
 afterEach(() => restore())
 
-const props = {
-  olderId: card.older_id,
-  newerId: card.newer_id,
-  page: card.page,
-  changes: card.changes,
-  summary: card.summary,
-}
+const props = { olderId: card.older_id, newerId: card.newer_id, page: card.page, changes: card.changes, summary: card.summary }
 
 describe('RevisionCompareCard', () => {
   test('leads with the change that matters and folds the minor ones into one quiet line', () => {
     const changes = [
-      {
-        region: [0.6, 0.1, 0.2, 0.1],
-        label: 'Plankopf: Index B statt A',
-        triage: { kind: 'sheet', sure: 0.9, matters: 0.1 },
-      },
-      {
-        region: [0.1, 0.5, 0.3, 0.2],
-        label: 'Laufbreite 1,10 m statt 1,00 m',
-        triage: { kind: 'dimension', sure: 0.9, matters: 0.9 },
-      },
+      { region: [0.6, 0.1, 0.2, 0.1], label: 'Plankopf: Index B statt A', triage: { kind: 'sheet', sure: 0.9, matters: 0.1 } },
+      { region: [0.1, 0.5, 0.3, 0.2], label: 'Laufbreite 1,10 m statt 1,00 m', triage: { kind: 'dimension', sure: 0.9, matters: 0.9 } },
       { region: [0.1, 0.1, 0.1, 0.1], label: 'Neue Tür' },
     ] as const
     const parsed = revisionCompareCardSchema.parse({ ...card, changes }).changes
     render(<RevisionCompareCard {...props} changes={parsed} />)
     const lines = within(screen.getByTestId('revision-compare-summary')).getAllByRole('listitem')
-    expect(lines.map((line) => line.textContent)).toEqual([
-      'Neue Tür',
-      'Laufbreite 1,10 m statt 1,00 m',
-    ])
+    expect(lines.map((line) => line.textContent)).toEqual(['Neue Tür', 'Laufbreite 1,10 m statt 1,00 m'])
     expect(screen.getByTestId('revision-compare-minor')).toHaveTextContent('and 1 minor change')
   })
 
   test('lists minor changes rather than fold them all away', () => {
     const minor = revisionCompareCardSchema.parse({
       ...card,
-      changes: [
-        {
-          region: [0.6, 0.1, 0.2, 0.1],
-          label: 'Plankopf',
-          triage: { kind: 'sheet', sure: 0.9, matters: 0.1 },
-        },
-      ],
+      changes: [{ region: [0.6, 0.1, 0.2, 0.1], label: 'Plankopf', triage: { kind: 'sheet', sure: 0.9, matters: 0.1 } }],
     }).changes
     expect(rankedChanges(minor)).toEqual({ shown: minor, folded: 0 })
   })
@@ -87,15 +58,11 @@ describe('RevisionCompareCard', () => {
   test('the whole card opens both Fassungen in the comparison, at its page, with its changes', async () => {
     const user = userEvent.setup()
     compare.open.mockReset()
-    render(
-      <RevisionCompareCard {...props} olderName="Grundriss_A.pdf" newerName="Grundriss_B.pdf" />
-    )
+    render(<RevisionCompareCard {...props} olderName="Grundriss_A.pdf" newerName="Grundriss_B.pdf" />)
     expect(screen.getByTestId('revision-compare-title')).toHaveTextContent('Grundriss, page 2')
     expect(screen.queryByTestId('page-place-button')).toBeNull()
 
-    await user.click(
-      screen.getByRole('button', { name: 'Grundriss, page 2: open in the comparison' })
-    )
+    await user.click(screen.getByRole('button', { name: 'Grundriss, page 2: open in the comparison' }))
 
     expect(compare.open).toHaveBeenCalledWith({
       older: { id: OLDER, filename: 'Grundriss_A.pdf' },
@@ -146,15 +113,11 @@ describe('RevisionCompareCard', () => {
     render(<RevisionCompareCard {...props} changes={[]} summary={['keine sichtbare Änderung']} />)
     expect(screen.getAllByTestId('revision-compare-side')).toHaveLength(2)
     expect(screen.queryByTestId('region-mark')).toBeNull()
-    expect(screen.getByTestId('revision-compare-summary')).toHaveTextContent(
-      'keine sichtbare Änderung'
-    )
+    expect(screen.getByTestId('revision-compare-summary')).toHaveTextContent('keine sichtbare Änderung')
   })
 
   test('the schema refuses image bytes', () => {
-    expect(() =>
-      revisionCompareCardSchema.parse({ ...card, summary: ['data:image/png;base64,AAAA'] })
-    ).toThrow()
+    expect(() => revisionCompareCardSchema.parse({ ...card, summary: ['data:image/png;base64,AAAA'] })).toThrow()
   })
 })
 

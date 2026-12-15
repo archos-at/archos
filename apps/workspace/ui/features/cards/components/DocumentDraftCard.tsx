@@ -1,13 +1,7 @@
 'use client'
 
 import { useState, type FC, type MouseEvent } from 'react'
-import {
-  AnimatePresence,
-  motion,
-  motionInstant,
-  motionQuick,
-  motionSnapExit,
-} from '@/components/motion'
+import { AnimatePresence, motion, motionInstant, motionQuick, motionSnapExit } from '@/components/motion'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
 import { StackedLabel } from '@/components/ui/stacked-label'
@@ -50,8 +44,7 @@ interface DocumentDraftCardProps {
   decisionsMustPersist?: boolean
 }
 
-const CARD_CONTROLS =
-  'a, button, input, textarea, [role="menu"], [role="menuitem"], [role="dialog"], [role="alertdialog"]'
+const CARD_CONTROLS = 'a, button, input, textarea, [role="menu"], [role="menuitem"], [role="dialog"], [role="alertdialog"]'
 
 export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
   const { title, path, bytes, version } = props
@@ -61,9 +54,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
   const filing = useDraftFiling(props)
   const life = useDraftLife(props)
   const { conversationId, projectId, shownFiled, shownDocumentId, href, isFiling } = filing
-  const openLabel = filing.personal
-    ? t('cards.documentDraft.personal.open')
-    : t('cards.documentDraft.open')
+  const openLabel = filing.personal ? t('cards.documentDraft.personal.open') : t('cards.documentDraft.open')
   const [previewOpen, setPreviewOpen] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
   const [previewContent, setPreviewContent] = useState<string | null>(null)
@@ -105,11 +96,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
 
   if (life.removed) {
     return (
-      <Card
-        data-testid="document-draft-card"
-        data-removed="true"
-        className={cn(CARD_SHELL, 'gap-1 p-5')}
-      >
+      <Card data-testid="document-draft-card" data-removed="true" className={cn(CARD_SHELL, 'gap-1 p-5')}>
         <SectionLabel>{t('cards.fileDraft.removed')}</SectionLabel>
         <ClampedText className="card-title text-muted-foreground">{title}</ClampedText>
         <p className="card-caption text-muted-foreground">
@@ -126,27 +113,17 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
   }
 
   return (
-    <Card
-      data-testid="document-draft-card"
-      onClick={openFromCard}
-      className={cn(CARD_SHELL, 'relative cursor-pointer gap-2 p-5')}
-    >
-      <DraftMenu
-        life={life}
-        name={title}
-        filed={shownFiled}
-        onRemoved={() => {}}
-        className="absolute top-2 right-2"
-      />
+    <Card data-testid="document-draft-card" onClick={openFromCard} className={cn(CARD_SHELL, 'relative cursor-pointer gap-2 p-5')}>
+      <DraftMenu life={life} name={title} filed={shownFiled} onRemoved={() => {}} className="absolute right-2 top-2" />
       <SectionLabel>{t('cards.documentDraft.eyebrow')}</SectionLabel>
 
       <div className="flex min-w-0 flex-col">
         <ClampedText className="card-title text-foreground">{title}</ClampedText>
-        <ClampedText className="card-caption text-muted-foreground font-mono">{path}</ClampedText>
+        <ClampedText className="card-caption font-mono text-muted-foreground">{path}</ClampedText>
         <AuthorshipLine authoredBy="agent" className="mt-0.5" />
       </div>
 
-      <p className="card-caption text-muted-foreground flex flex-wrap items-center gap-x-3">
+      <p className="card-caption flex flex-wrap items-center gap-x-3 text-muted-foreground">
         <AnimatePresence mode="wait" initial={false}>
           <motion.span
             key={filing.stateLabel}
@@ -176,13 +153,8 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
           >
             <StackedLabel
               busy={isFiling}
-              idle={
-                filing.personal
-                  ? t('cards.documentDraft.personal.file')
-                  : t('cards.documentDraft.file')
-              }
-              working={t('cards.documentDraft.filing')}
-            />
+              idle={filing.personal ? t('cards.documentDraft.personal.file') : t('cards.documentDraft.file')}
+              working={t('cards.documentDraft.filing')} />
           </button>
         )}
 
@@ -192,8 +164,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
             className={DRAFT_ACTION}
             data-testid="document-draft-open"
             onClick={(event) =>
-              projectId &&
-              openFiledInPlace(event, { documentId: shownDocumentId, projectId, href, isMobile })
+              projectId && openFiledInPlace(event, { documentId: shownDocumentId, projectId, href, isMobile })
             }
           >
             {openLabel}
@@ -211,11 +182,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
           >
             <StackedLabel
               busy={isFiling}
-              idle={
-                filing.personal
-                  ? t('cards.documentDraft.personal.update')
-                  : t('cards.fileDraft.updateInProject')
-              }
+              idle={filing.personal ? t('cards.documentDraft.personal.update') : t('cards.fileDraft.updateInProject')}
               working={t('cards.fileDraft.updating')}
             />
           </button>

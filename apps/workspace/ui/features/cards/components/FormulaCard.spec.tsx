@@ -36,32 +36,18 @@ afterEach(() => vi.unstubAllGlobals())
 type Coverage = 'settled' | 'unsettled' | 'site_unknown' | 'unavailable'
 const siteWhere = (coverage: Coverage, editions: Record<string, string>) => ({
   coverage,
-  editions: Object.entries(editions).map(([designation, edition_label]) => ({
-    designation,
-    edition_label,
-  })),
+  editions: Object.entries(editions).map(([designation, edition_label]) => ({ designation, edition_label })),
 })
 const GUIDELINES = ['2', '3', '4', '6'].map((number) => `OIB-Richtlinie ${number}`)
-const BINDS_2023 = siteWhere(
-  'settled',
-  Object.fromEntries(GUIDELINES.map((work) => [work, 'Ausgabe Mai 2023']))
-)
+const BINDS_2023 = siteWhere('settled', Object.fromEntries(GUIDELINES.map((work) => [work, 'Ausgabe Mai 2023'])))
 const BINDS_RL6_2025 = siteWhere('settled', {
   ...Object.fromEntries(GUIDELINES.map((work) => [work, 'Ausgabe Mai 2023'])),
   'OIB-Richtlinie 6': 'Ausgabe September 2025',
 })
 
-const fixtureCard = (
-  id: string,
-  patch?: (card: Record<string, unknown>) => void
-): FormulaCardData => {
-  const entry = (cases.cases as Array<{ id: string; card?: unknown }>).find(
-    (item) => item.id === id
-  )
-  const card = {
-    site_binding: BINDS_2023,
-    ...(structuredClone(entry?.card) as Record<string, unknown>),
-  }
+const fixtureCard = (id: string, patch?: (card: Record<string, unknown>) => void): FormulaCardData => {
+  const entry = (cases.cases as Array<{ id: string; card?: unknown }>).find((item) => item.id === id)
+  const card = { site_binding: BINDS_2023, ...(structuredClone(entry?.card) as Record<string, unknown>) }
   patch?.(card)
   return answerCardSchema.parse(card) as FormulaCardData
 }
@@ -72,27 +58,14 @@ const stair = (going: number | null = 29) =>
   })
 
 const mount = (card: FormulaCardData) =>
-  render(
-    <FormulaCard
-      title={card.title}
-      formula={card.formula}
-      note={card.note}
-      site_binding={card.site_binding}
-    />
-  )
+  render(<FormulaCard title={card.title} formula={card.formula} note={card.note} site_binding={card.site_binding} />)
 
 const riserField = () => screen.getByRole('spinbutton', { name: 'Stufenhöhe s' })
 const checks = () => within(screen.getByRole('region', { name: 'Beurteilung' }))
-const derived = (text: string) =>
-  within(screen.getByRole('region', { name: 'Rechenweg' })).getByText(text)
-const resetButton = () =>
-  screen.getByRole('button', { name: 'Alle Werte auf die Angaben der Quelle zurücksetzen' })
+const derived = (text: string) => within(screen.getByRole('region', { name: 'Rechenweg' })).getByText(text)
+const resetButton = () => screen.getByRole('button', { name: 'Alle Werte auf die Angaben der Quelle zurücksetzen' })
 
-const enter = async (
-  user: ReturnType<typeof userEvent.setup>,
-  field: HTMLElement,
-  text: string
-) => {
+const enter = async (user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string) => {
   await user.clear(field)
   await user.type(field, text)
   await user.tab()
@@ -103,11 +76,7 @@ describe('FormulaCard', () => {
     mount(stair())
     expect(derived('63')).toBeInTheDocument()
     expect(checks().getAllByText('erfüllt')).toHaveLength(3)
-    expect(
-      checks().getAllByText(
-        /OIB-Richtlinie 4 · Pkt\. 3\.2\.1, Tabelle 3: Haupttreppen, ausgenommen Wohnungstreppen/
-      )
-    ).toHaveLength(2)
+    expect(checks().getAllByText(/OIB-Richtlinie 4 · Pkt\. 3\.2\.1, Tabelle 3: Haupttreppen, ausgenommen Wohnungstreppen/)).toHaveLength(2)
     expect(screen.getByText('Haupttreppe')).toBeInTheDocument()
     expect(screen.queryByText('Ihre Annahme')).toBeNull()
     expect(resetButton()).toBeDisabled()
@@ -121,9 +90,7 @@ describe('FormulaCard', () => {
     expect(derived('67')).toBeInTheDocument()
     expect(checks().getAllByText('nicht erfüllt')).toHaveLength(2)
     expect(screen.getByText('Quelle: 17 cm')).toBeInTheDocument()
-    expect(
-      screen.getByText('Gerechnet mit Ihren Annahmen, nicht mit den Werten der Quelle.')
-    ).toBeInTheDocument()
+    expect(screen.getByText('Gerechnet mit Ihren Annahmen, nicht mit den Werten der Quelle.')).toBeInTheDocument()
     expect(screen.getAllByText('Ihre Annahme')).toHaveLength(3)
     expect(checks().getAllByText('Ihre Annahme')).toHaveLength(2)
     expect(screen.getByText('mit Ihren Annahmen')).toBeInTheDocument()
@@ -148,14 +115,8 @@ describe('FormulaCard', () => {
     await enter(user, riserField(), '40')
     expect(riserField()).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText('Zulässig sind 10 bis 25 cm.')).toBeInTheDocument()
-    expect(
-      checks().getAllByText(
-        'Ein eingegebener Wert ist nicht zulässig: Mit ihm kann die Karte nicht beurteilen.'
-      )
-    ).toHaveLength(2)
-    expect(
-      screen.queryByText('Ein Wert fehlt: Ohne ihn kann die Karte nicht beurteilen.')
-    ).toBeNull()
+    expect(checks().getAllByText('Ein eingegebener Wert ist nicht zulässig: Mit ihm kann die Karte nicht beurteilen.')).toHaveLength(2)
+    expect(screen.queryByText('Ein Wert fehlt: Ohne ihn kann die Karte nicht beurteilen.')).toBeNull()
 
     await enter(user, riserField(), '1x')
     expect(screen.getByText('Keine Zahl.')).toBeInTheDocument()
@@ -192,9 +153,7 @@ describe('FormulaCard', () => {
   it('says it cannot judge without an input, and judges once the reader enters one', async () => {
     const user = userEvent.setup()
     mount(stair(null))
-    expect(
-      checks().getAllByText('Ein Wert fehlt: Ohne ihn kann die Karte nicht beurteilen.')
-    ).toHaveLength(2)
+    expect(checks().getAllByText('Ein Wert fehlt: Ohne ihn kann die Karte nicht beurteilen.')).toHaveLength(2)
     await enter(user, screen.getByRole('spinbutton', { name: 'Stufenauftritt a' }), '29')
     expect(derived('63')).toBeInTheDocument()
     expect(screen.getByText('Quelle: kein Wert')).toBeInTheDocument()
@@ -211,19 +170,13 @@ describe('FormulaCard', () => {
   it('refuses λ = 0 in the field, in the rule’s own words', async () => {
     const user = userEvent.setup()
     mount(fixtureCard('u-value-roof'))
-    await enter(
-      user,
-      screen.getByRole('spinbutton', { name: 'Mineralwolle, Wärmeleitfähigkeit λ' }),
-      '0'
-    )
+    await enter(user, screen.getByRole('spinbutton', { name: 'Mineralwolle, Wärmeleitfähigkeit λ' }), '0')
     expect(screen.getByText('λ = 0 ist nicht möglich.')).toBeInTheDocument()
   })
 
   it('states the Neubau row and Pkt. 4.5 on a U-value, and prints R_T at one precision', () => {
     mount(fixtureCard('u-value-external-wall'))
-    expect(
-      screen.getByText(/Zeile 1\)\. Bei der Renovierung mittels Einzelmaßnahmen gilt Pkt\. 4\.5\./)
-    ).toBeInTheDocument()
+    expect(screen.getByText(/Zeile 1\)\. Bei der Renovierung mittels Einzelmaßnahmen gilt Pkt\. 4\.5\./)).toBeInTheDocument()
     const rechenweg = within(screen.getByRole('region', { name: 'Rechenweg' }))
     expect(rechenweg.getAllByText('5,9911')).toHaveLength(2)
     expect(rechenweg.getAllByText('5,7143')).toHaveLength(2)
@@ -256,11 +209,7 @@ describe('FormulaCard', () => {
 
   it('cannot judge a U-value when neither new build nor renovation is stated, and says why', () => {
     mount(fixtureCard('u-value-measure-unknown'))
-    expect(
-      checks().getByText(
-        'Neubau oder Renovierung ist nicht angegeben: Ohne das kann die Karte nicht beurteilen.'
-      )
-    ).toBeInTheDocument()
+    expect(checks().getByText('Neubau oder Renovierung ist nicht angegeben: Ohne das kann die Karte nicht beurteilen.')).toBeInTheDocument()
     expect(checks().getByText('Angabe fehlt')).toBeInTheDocument()
   })
 
@@ -268,9 +217,7 @@ describe('FormulaCard', () => {
     mount(fixtureCard('u-value-major-renovation'))
     expect(screen.getByText('Außenwand gegen Außenluft · Größere Renovierung')).toBeInTheDocument()
     expect(checks().getByText(/Energiekennzahlen gemessen \(Pkt\. 4\.3\)/)).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('region', { name: 'Rechenweg' })).getByText('0,270')
-    ).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Rechenweg' })).getByText('0,270')).toBeInTheDocument()
   })
 
   it('tells a screen reader each verdict with its quantity and bound once it is recomputed', async () => {
@@ -279,20 +226,14 @@ describe('FormulaCard', () => {
     const live = container.querySelector('[aria-live="polite"].sr-only') as HTMLElement
     expect(live).toHaveTextContent('')
     await enter(user, riserField(), '19')
-    expect(live).toHaveTextContent(
-      'Schrittmaßregel 62 ± 3 cm: 67 cm, Grenzwert 59–65 cm, nicht erfüllt.'
-    )
+    expect(live).toHaveTextContent('Schrittmaßregel 62 ± 3 cm: 67 cm, Grenzwert 59–65 cm, nicht erfüllt.')
     expect(live).toHaveTextContent('Stufenhöhe: 19 cm, Grenzwert ≤ 18 cm, nicht erfüllt.')
   })
 
   it('takes an input without `editable` as editable, as the wire’s default says', () => {
     const raw = {
       title: 'Fluchtweg',
-      formula: {
-        name: 'escape_route_length',
-        start: 'room',
-        segments: [{ label: 'Gang', length: { value: 18.5 } }],
-      },
+      formula: { name: 'escape_route_length', start: 'room', segments: [{ label: 'Gang', length: { value: 18.5 } }] },
     } as unknown as FormulaCardData
     mount(raw)
     expect(screen.getByRole('spinbutton', { name: 'Gang, Länge' })).toHaveValue('18,5')
@@ -327,9 +268,7 @@ describe('the binding edition at the site', () => {
     expect(checks().queryByText('erfüllt')).toBeNull()
     expect(checks().queryByText('nicht erfüllt')).toBeNull()
     expect(
-      checks().getByText(
-        'Werte aus Ausgabe Mai 2023; am Standort gilt Ausgabe September 2025. Darum keine Beurteilung.'
-      )
+      checks().getByText('Werte aus Ausgabe Mai 2023; am Standort gilt Ausgabe September 2025. Darum keine Beurteilung.')
     ).toBeInTheDocument()
     expect(checks().getByText('≤ 0,35 W/(m²K)')).toBeInTheDocument()
     expect(screen.queryAllByText('erfüllt')).toHaveLength(0)
@@ -367,43 +306,25 @@ describe('the binding edition at the site', () => {
   })
 
   it('says not known, not “does not bind”, where the work is missing from a stamp that was cut', () => {
-    mount(
-      uValue({
-        ...siteWhere('settled', { 'OIB-Richtlinie 2': 'Ausgabe Mai 2023' }),
-        truncated: true,
-      })
-    )
+    mount(uValue({ ...siteWhere('settled', { 'OIB-Richtlinie 2': 'Ausgabe Mai 2023' }), truncated: true }))
     expect(checks().getByText(/ist nicht bekannt\. Darum keine Beurteilung\./)).toBeInTheDocument()
   })
 
   it('shows a binding edition whose own scope is open as not yet reviewed, not as not binding', () => {
     const site = siteWhere('settled', { 'OIB-Richtlinie 6': 'Ausgabe Mai 2023' })
-    mount(
-      uValue({
-        ...site,
-        editions: site.editions.map((entry) => ({ ...entry, scope_unsettled: true })),
-      })
-    )
-    expect(
-      checks().getByText(/ist noch nicht geprüft\. Darum keine Beurteilung\./)
-    ).toBeInTheDocument()
+    mount(uValue({ ...site, editions: site.editions.map((entry) => ({ ...entry, scope_unsettled: true })) }))
+    expect(checks().getByText(/ist noch nicht geprüft\. Darum keine Beurteilung\./)).toBeInTheDocument()
     expect(checks().queryByText(/nicht verbindlich/)).toBeNull()
   })
 
   it('holds where two editions of the work bind, so no edition is named', () => {
-    mount(
-      uValue({
-        coverage: 'settled',
-        editions: [{ designation: 'OIB-Richtlinie 6', edition_label: null }],
-      })
-    )
+    mount(uValue({ coverage: 'settled', editions: [{ designation: 'OIB-Richtlinie 6', edition_label: null }] }))
     expect(hint()).toBeInTheDocument()
     expect(checks().queryByText('erfüllt')).toBeNull()
   })
 
   it('tints the Rechenweg’s result by its verdict, and not where the check is held', () => {
-    const rechenwegResult = () =>
-      screen.getByRole('region', { name: 'Rechenweg' }).querySelector('.card-figure-24')
+    const rechenwegResult = () => screen.getByRole('region', { name: 'Rechenweg' }).querySelector('.card-figure-24')
     const { unmount } = mount(uValue(BINDS_2023))
     expect(rechenwegResult()).toHaveAttribute('style')
     unmount()
@@ -426,11 +347,9 @@ describe('the binding edition at the site', () => {
   })
 
   it('holds back only the checks whose work’s edition differs', () => {
-    mount(
-      fixtureCard('stair-main-within', (card) => {
-        card.site_binding = BINDS_RL6_2025
-      })
-    )
+    mount(fixtureCard('stair-main-within', (card) => {
+      card.site_binding = BINDS_RL6_2025
+    }))
     expect(checks().getAllByText('erfüllt')).toHaveLength(3)
   })
 })
@@ -462,9 +381,7 @@ describe('reader inputs in the A2UI data model', () => {
       <A2uiCard
         card={variants}
         surfaceKey="m1:formula"
-        render={(leaf, leafId) => (
-          <AnswerCardView card={leaf} index={0} messageId="m1" leafId={leafId} />
-        )}
+        render={(leaf, leafId) => <AnswerCardView card={leaf} index={0} messageId="m1" leafId={leafId} />}
       />
     )
     const field = await screen.findByRole('spinbutton', { name: 'Stufenhöhe s' })
@@ -474,9 +391,7 @@ describe('reader inputs in the A2UI data model', () => {
     await user.click(screen.getByRole('tab', { name: 'Variante B' }))
     await waitFor(() => expect(derived('64')).toBeInTheDocument()) // 2 × 17 + 30, B untouched
     await user.click(screen.getByRole('tab', { name: 'Variante A' }))
-    await waitFor(() =>
-      expect(screen.getByRole('spinbutton', { name: 'Stufenhöhe s' })).toHaveValue('19')
-    )
+    await waitFor(() => expect(screen.getByRole('spinbutton', { name: 'Stufenhöhe s' })).toHaveValue('19'))
     expect(derived('67')).toBeInTheDocument()
   })
   it('carries the site’s stamp through a surface to the leaf: a hint where another edition binds, else the verdict', async () => {
@@ -487,14 +402,7 @@ describe('reader inputs in the A2UI data model', () => {
     const surface = {
       type: 'surface',
       components: [
-        {
-          id: 'root',
-          component: 'Tabs',
-          tabs: [
-            { title: 'Neu', child: 'a' },
-            { title: 'Bestand', child: 'b' },
-          ],
-        },
+        { id: 'root', component: 'Tabs', tabs: [{ title: 'Neu', child: 'a' }, { title: 'Bestand', child: 'b' }] },
         asLeaf('a', wall(BINDS_RL6_2025)),
         asLeaf('b', wall(BINDS_2023)),
       ],
@@ -504,9 +412,7 @@ describe('reader inputs in the A2UI data model', () => {
       <A2uiCard
         card={surface}
         surfaceKey="m1:wall"
-        render={(leaf, leafId) => (
-          <AnswerCardView card={leaf} index={0} messageId="m1" leafId={leafId} />
-        )}
+        render={(leaf, leafId) => <AnswerCardView card={leaf} index={0} messageId="m1" leafId={leafId} />}
       />
     )
     expect(await screen.findByText(/am Standort gilt Ausgabe September 2025\./)).toBeInTheDocument()
@@ -524,12 +430,7 @@ describe('the copy', () => {
         ? Object.entries(node).flatMap(([key, value]) => keys(value, `${prefix}${key}.`))
         : [prefix.slice(0, -1)]
     const formulaOf = (chat: unknown) => (chat as { cards: { formula: unknown } }).cards.formula
-    expect(keys(formulaOf(chatCopy.messages.en)).sort()).toEqual(
-      keys(formulaOf(chatCopy.messages.de)).sort()
-    )
-    expect(
-      (chatCopy.messages.de as unknown as { cards: { formula: { eyebrow: string } } }).cards.formula
-        .eyebrow
-    ).toBe('Was wäre, wenn')
+    expect(keys(formulaOf(chatCopy.messages.en)).sort()).toEqual(keys(formulaOf(chatCopy.messages.de)).sort())
+    expect((chatCopy.messages.de as unknown as { cards: { formula: { eyebrow: string } } }).cards.formula.eyebrow).toBe('Was wäre, wenn')
   })
 })

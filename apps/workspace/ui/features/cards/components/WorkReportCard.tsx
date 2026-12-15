@@ -22,27 +22,21 @@ const WorkLine: FC<{ item: AnswerMetaWorkItem }> = ({ item }) => {
     item.due ? t('cards.workReport.due', { due: item.due }) : null,
   ].filter((part): part is string => Boolean(part))
   return (
-    <li className="card-body text-foreground text-pretty">
+    <li className="card-body text-pretty text-foreground">
       {item.text}
-      {meta.length > 0 && (
-        <span className="card-caption text-muted-foreground"> · {meta.join(' · ')}</span>
-      )}
+      {meta.length > 0 && <span className="card-caption text-muted-foreground"> · {meta.join(' · ')}</span>}
     </li>
   )
 }
 
 export const WorkReportCard: FC<WorkReportCardProps> = (props) => {
   const t = useTranslations(chatCopy)
-  const sections = ORDER.map((section) => ({
-    section,
-    items: (props[section] ?? []).filter((item) => item?.text),
-  })).filter(({ items }) => items.length > 0)
+  const sections = ORDER.map((section) => ({ section, items: (props[section] ?? []).filter((item) => item?.text) })).filter(
+    ({ items }) => items.length > 0
+  )
   if (sections.length === 0) return null
   return (
-    <section
-      className="rounded-surface bg-muted/40 flex flex-col gap-3 px-4 py-3"
-      aria-label={t('cards.workReport.eyebrow')}
-    >
+    <section className="flex flex-col gap-3 rounded-surface bg-muted/40 px-4 py-3" aria-label={t('cards.workReport.eyebrow')}>
       <SectionLabel as="h3">{t('cards.workReport.eyebrow')}</SectionLabel>
       {sections.map(({ section, items }) => (
         <div key={section} className="flex flex-col gap-1" data-testid={`work-report-${section}`}>

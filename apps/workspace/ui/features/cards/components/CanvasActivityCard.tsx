@@ -50,8 +50,7 @@ const decidedBy = (mark: LiveMark | 'gone' | undefined): string | null => {
   return mark.status === 'open' ? mark.acceptedByName : mark.closedByName
 }
 
-const storedDecision = (value: string | undefined): CardDecision | null =>
-  isCardDecision(value) ? value : null
+const storedDecision = (value: string | undefined): CardDecision | null => (isCardDecision(value) ? value : null)
 
 export function CanvasActivityCard({
   document,
@@ -73,15 +72,8 @@ export function CanvasActivityCard({
   const counts = activityCounts(items)
   const setCount = counts.proposed + counts.created
   const hasMarks = setCount + counts.changed > 0
-  const markIds = useMemo(
-    () => items.map(annotationIdOf).filter((id): id is string => id !== null),
-    [items]
-  )
-  const live = useLiveMarks(document.id, {
-    seen: seen && hasMarks,
-    onScreen: onScreen && hasMarks,
-    watch: markIds,
-  })
+  const markIds = useMemo(() => items.map(annotationIdOf).filter((id): id is string => id !== null), [items])
+  const live = useLiveMarks(document.id, { seen: seen && hasMarks, onScreen: onScreen && hasMarks, watch: markIds })
   const conversationId = useChatStore((state) => selectCardConversationId(state, messageId))
   const changes = useTurnChanges(conversationId, messageId, { enabled: seen, token: live.touched })
   const changeOf = useMemo(() => matchChanges(items, changes.changes), [items, changes.changes])
@@ -92,10 +84,7 @@ export function CanvasActivityCard({
   const proposedItems = items.filter(isProposed)
   const storedAnswers = useChatStore((state) =>
     proposedItems
-      .map(
-        (item) =>
-          selectCardDecision(state, messageId, itemDecisionKey(cardKey, item.annotation_id)) ?? ''
-      )
+      .map((item) => selectCardDecision(state, messageId, itemDecisionKey(cardKey, item.annotation_id)) ?? '')
       .join('|')
   ).split('|')
 
@@ -107,12 +96,12 @@ export function CanvasActivityCard({
   const proposedStates = proposedItems.map((item, index) =>
     markState(storedDecision(storedAnswers[index]), live.lookup(item.annotation_id))
   )
-  const tone = proposedStates.some((state) => state === 'proposed')
-    ? 'pending'
-    : proposedStates.length === items.length &&
-        proposedStates.every((state) => state === 'dismissed' || state === 'gone')
-      ? 'dismissed'
-      : 'accepted'
+  const tone =
+    proposedStates.some((state) => state === 'proposed')
+      ? 'pending'
+      : proposedStates.length === items.length && proposedStates.every((state) => state === 'dismissed' || state === 'gone')
+        ? 'dismissed'
+        : 'accepted'
 
   const firstId = items.map(annotationIdOf).find((id) => id !== null) ?? null
 
@@ -130,10 +119,7 @@ export function CanvasActivityCard({
     })
     .map((item) => item.annotation_id)
   const [batch, setBatch] = useState<'open' | 'dismissed' | null>(null)
-  const [confirmDiscard, setConfirmDiscard] = useState<{ open: boolean; count: number }>({
-    open: false,
-    count: 0,
-  })
+  const [confirmDiscard, setConfirmDiscard] = useState<{ open: boolean; count: number }>({ open: false, count: 0 })
   const [batchError, setBatchError] = useState<string | null>(null)
   const [skipped, setSkipped] = useState<ReadonlyMap<string, string | null>>(new Map())
   const showBatch = mayAct && (pendingIds.length >= 2 || batch !== null)
@@ -215,9 +201,7 @@ export function CanvasActivityCard({
               type="button"
               variant="secondary"
               size="sm"
-              onClick={() =>
-                batch === null && setConfirmDiscard({ open: true, count: pendingIds.length })
-              }
+              onClick={() => batch === null && setConfirmDiscard({ open: true, count: pendingIds.length })}
               aria-disabled={batch !== null || undefined}
               aria-busy={batch === 'dismissed' || undefined}
               className="aria-disabled:cursor-default aria-disabled:opacity-50"

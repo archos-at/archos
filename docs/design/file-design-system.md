@@ -310,7 +310,12 @@ The only new things are storage, an editor and an import.
   The person applies it there; the settings page shows the result.
 - **Import** (slice 7, built). `design-system-import` reads the office's own files,
   at most four: a letterhead .docx, a .dotx, .potx or .xltx (or their documents) and
-  past PDFs. It takes only what the formats state. From an Office file: the theme
+  past PDFs, each sent as bytes or named by `documentId` where the office keeps it.
+  A stored document is read as its download is: `getAccessibleDocument` decides (a
+  document the person may not see answers as one that does not exist), the office's
+  licensed copy of a standard is not read for an agent, one the upload screening has
+  not released is refused, and the download log records a download, since the file
+  can come back as the template. It takes only what the formats state. From an Office file: the theme
   part (`lt1` paper, `dk1` ink, `dk2` text, `lt2` band, `accent1` accent, `accent2`
   onward the series, the major and minor fonts), the inverse of the compiler's
   mapping; Word's `styles.xml` (Title, Heading 1 and 2, Normal, Caption and Footer by
@@ -366,7 +371,7 @@ every write there does.
 | `design-system-preview` | `POST /api/design-systems/{id}/preview` | Makes one sample file in `format` (`pdf`, `docx`, `xlsx`, `pptx`) the way the agent makes files, with that format skill's own example script, and answers the file; call it once per format | 6 |
 | `project-design-system-set` | `PUT /api/projects/{id}/design-system` | Gives a project a copy of a system as its own, or none (the office's); the anonymous one waits for open decision 2 | 6 |
 | `design-system-delete` | `DELETE /api/design-systems/{id}` | Deletes a stored system; a project's own falls back to the office's, the office's to the brand default | 6 |
-| `design-system-import` | `POST /api/design-systems/import` | Reads a letterhead, template or past PDFs (the website is a later slice) and answers a proposed `design.json` and README, where each slot came from, the lifted colours and the files found; `design-system-create` saves the proposal unchanged | 7 |
+| `design-system-import` | `POST /api/design-systems/import` | Reads a letterhead, template or past PDFs, sent or stored as documents (the website is a later slice) and answers a proposed `design.json` and README, where each slot came from, the lifted colours and the files found; `design-system-create` saves the proposal unchanged | 7 |
 
 The brand default's id is `platform-default`; a stored system's id is a UUID, so the two
 never collide. Both reads resolve through `bff/document-design/resolve.ts`, the same
@@ -528,7 +533,7 @@ under the folder, `build/` and `manifest.json` included. The agent caches it by 
 | 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | built: PDF, Word, Excel, PowerPoint, PNG and JPEG drafts; HTML and SVG refused with the screenshot route |
 | 5 | Folded into slices 1 and 3: the font files land with the compiler that needs them, Word embedding with the `docx` skill | | | folded |
 | 6 | Office design systems: tables, resolution, permission, and their operations before the editor, which is wired to them | `apps/workspace` | 6 days | 6a built: `design_systems` and `design_system_files` (migration 0327), resolution project, office, brand default, `org:design-systems:manage`, and every operation of the table above but `design-system-preview`; 6b: the editor „Erscheinungsbild“ built on these operations (office settings and project settings, read-only without the permission, each refusal at its slot); 6b: `design-system-preview` built, one file per call because the door cuts a JSON answer at 40,000 characters; the BFF cannot reach the runner, so the chat tier makes the sample (`POST /v1/internal/design-preview`, [agent-code-execution.md](agent-code-execution.md#the-runner)), and the editor shows the four samples of the saved state |
-| 7 | Import from the office's own files, as `design-system-import` | `apps/workspace` | 4 days | built: letterhead, Office templates and past PDFs; no platform skill; the website not read |
+| 7 | Import from the office's own files, as `design-system-import` | `apps/workspace` | 4 days | built: letterhead, Office templates and past PDFs, sent or stored as documents; no platform skill; the website not read |
 | 8 | Embedding the face in PowerPoint | `pptx` skill | open | not started |
 
 The estimates are rough. Slices 1 to 5 change every file the agent makes, before any

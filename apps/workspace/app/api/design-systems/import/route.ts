@@ -6,7 +6,9 @@ export const POST = apiRoute(
   async ({ session, request }) => importDesignSystem(session, await parseJsonBody(request, designSystemImportSchema)),
   {
     authz: {
-      enforcedBy: 'importDesignSystem (org member; reads only the files the request carries and the brand default; saves nothing)',
+      enforcedBy:
+        'importDesignSystem (org member; saves nothing) -> storedDocument -> getAccessibleDocument for each stored document ' +
+        '(project:view and folder permits for project documents), as its download',
     },
   },
 )

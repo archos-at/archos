@@ -21,14 +21,9 @@ function useSourceLabel(): (source: ConfidentialSource) => string {
 }
 
 export const ConfidentialReleaseNotice: FC<{ filing: DraftFiling }> = ({ filing }) =>
-  filing.releaseSources ? (
-    <ReleaseRequest key={filing.releaseRequest} filing={filing} sources={filing.releaseSources} />
-  ) : null
+  filing.releaseSources ? <ReleaseRequest key={filing.releaseRequest} filing={filing} sources={filing.releaseSources} /> : null
 
-const ReleaseRequest: FC<{ filing: DraftFiling; sources: ConfidentialSource[] }> = ({
-  filing,
-  sources,
-}) => {
+const ReleaseRequest: FC<{ filing: DraftFiling; sources: ConfidentialSource[] }> = ({ filing, sources }) => {
   const t = useTranslations(chatCopy)
   const label = useSourceLabel()
   const [checked, setChecked] = useState(false)
@@ -46,7 +41,7 @@ const ReleaseRequest: FC<{ filing: DraftFiling; sources: ConfidentialSource[] }>
             <li key={`${source.kind}:${source.project ?? ''}:${source.name}`}>{label(source)}</li>
           ))}
         </ul>
-        <label htmlFor={confirmId} className="text-foreground flex items-start gap-2">
+        <label htmlFor={confirmId} className="flex items-start gap-2 text-foreground">
           <Checkbox
             id={confirmId}
             checked={checked}
@@ -68,18 +63,9 @@ const ReleaseRequest: FC<{ filing: DraftFiling; sources: ConfidentialSource[] }>
             }}
             data-testid="draft-confidential-file"
           >
-            <StackedLabel
-              busy={isFiling}
-              idle={t('cards.documentDraft.release.file')}
-              working={t('cards.documentDraft.filing')}
-            />
+            <StackedLabel busy={isFiling} idle={t('cards.documentDraft.release.file')} working={t('cards.documentDraft.filing')} />
           </button>
-          <button
-            type="button"
-            className={DRAFT_ACTION}
-            onClick={filing.keepConfidential}
-            disabled={isFiling}
-          >
+          <button type="button" className={DRAFT_ACTION} onClick={filing.keepConfidential} disabled={isFiling}>
             {t('cards.documentDraft.release.keep')}
           </button>
         </p>

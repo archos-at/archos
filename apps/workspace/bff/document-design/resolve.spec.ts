@@ -23,19 +23,12 @@ const SCOPE = { organizationId: 'org_1', projectId: 'project_1' }
 
 function office(name: string, scope: string): DesignFolder {
   const manifest = { name, scope, revision: 'a'.repeat(64), fonts: [] }
-  return {
-    id: `${scope}-1`,
-    manifest,
-    files: new Map([['manifest.json', Buffer.from(JSON.stringify(manifest))]]),
-  }
+  return { id: `${scope}-1`, manifest, files: new Map([['manifest.json', Buffer.from(JSON.stringify(manifest))]]) }
 }
 
 describe('resolveDesignSystem', () => {
   it('answers the platform default when no narrower scope has one', async () => {
-    expect(await resolveDesignSystem(SCOPE)).toMatchObject({
-      name: 'fixture default',
-      scope: 'platform',
-    })
+    expect(await resolveDesignSystem(SCOPE)).toMatchObject({ name: 'fixture default', scope: 'platform' })
   })
 
   it('takes the narrowest scope that has one, whole, and asks no wider scope', async () => {
@@ -51,10 +44,7 @@ describe('resolveDesignSystem', () => {
   })
 
   it('passes a scope without one on to the next', async () => {
-    const served = await resolveDesignSystem(SCOPE, [
-      async () => null,
-      async () => office('office', 'organization'),
-    ])
+    const served = await resolveDesignSystem(SCOPE, [async () => null, async () => office('office', 'organization')])
     expect(served).toMatchObject({ name: 'office', scope: 'organization' })
   })
 })

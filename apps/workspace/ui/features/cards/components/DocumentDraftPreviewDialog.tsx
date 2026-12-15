@@ -50,9 +50,11 @@ export const DocumentDraftPreviewDialog: FC<DocumentDraftPreviewDialogProps> = (
             wrap rather than truncate: a `title` attribute is never shown on a
             phone, so a clipped name would be unreadable there. */}
         <div className="min-w-0 shrink-0">
-          <DialogTitle className="pr-8 leading-snug break-words">{title}</DialogTitle>
+          <DialogTitle className="pr-8 leading-snug break-words">
+            {title}
+          </DialogTitle>
           <p
-            className="card-caption text-muted-foreground font-mono break-words"
+            className="card-caption font-mono break-words text-muted-foreground"
             data-testid="document-draft-preview-meta"
           >
             {path}
@@ -65,25 +67,20 @@ export const DocumentDraftPreviewDialog: FC<DocumentDraftPreviewDialogProps> = (
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {loading ? (
-            <p
-              className="text-muted-foreground py-8 text-center text-sm"
-              data-testid="document-draft-preview-loading"
-            >
+            <p className="py-8 text-center text-sm text-muted-foreground" data-testid="document-draft-preview-loading">
               {t('cards.documentDraft.previewLoading')}
             </p>
           ) : failed || content === null ? (
             <div
-              className="rounded-control bg-muted/30 flex flex-col items-center gap-3 border border-dashed px-4 py-8 text-center"
+              className="flex flex-col items-center gap-3 rounded-control border border-dashed bg-muted/30 px-4 py-8 text-center"
               data-testid="document-draft-preview-error"
             >
-              <p className="text-muted-foreground text-sm">
-                {t('cards.documentDraft.previewError')}
-              </p>
+              <p className="text-sm text-muted-foreground">{t('cards.documentDraft.previewError')}</p>
               <button
                 type="button"
                 onClick={onRetry}
                 data-testid="document-draft-preview-retry"
-                className="rounded-control bg-background hover:bg-desk focus-visible:ring-ring/50 inline-flex min-h-11 items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-control border bg-background px-3 py-1.5 text-xs font-medium transition-colors hover:bg-desk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               >
                 <RotateCcw className="size-3.5" aria-hidden />
                 {t('cards.documentDraft.previewRetry')}

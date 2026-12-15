@@ -47,11 +47,7 @@ const picker = (props: Partial<React.ComponentProps<typeof IfcModelPickerCard>> 
 describe('IfcModelPickerCard', () => {
   it('offers only models that can actually be opened', async () => {
     stubFetch({
-      models: [
-        model('ready.ifc', 'ready'),
-        model('busy.ifc', 'extracting'),
-        model('broken.ifc', 'failed'),
-      ],
+      models: [model('ready.ifc', 'ready'), model('busy.ifc', 'extracting'), model('broken.ifc', 'failed')],
     })
     picker()
 
@@ -70,6 +66,8 @@ describe('IfcModelPickerCard', () => {
   it('says the list could not be read, rather than silently rendering nothing', async () => {
     stubFetch('fail')
     picker()
-    await waitFor(() => expect(screen.getByText(/could not be loaded/i)).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByText(/could not be loaded/i)).toBeInTheDocument()
+    )
   })
 })

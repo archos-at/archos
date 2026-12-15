@@ -29,12 +29,7 @@ describe('getDesignSystem', () => {
   it('lists only the faces the manifest lets a file embed, and inlines only small compiled files', async () => {
     const { designSystem } = await getDesignSystem(SESSION, 'platform-default')
 
-    expect(designSystem).toMatchObject({
-      id: 'platform-default',
-      scope: 'platform',
-      locale: 'de-AT',
-      readme: expect.any(String),
-    })
+    expect(designSystem).toMatchObject({ id: 'platform-default', scope: 'platform', locale: 'de-AT', readme: expect.any(String) })
     expect(designSystem.files.map((file) => file.path)).toEqual([
       'README.md',
       'build/typst.typ',
@@ -42,9 +37,7 @@ describe('getDesignSystem', () => {
       'fonts/Fixture-Regular.ttf',
       'manifest.json',
     ])
-    expect(
-      designSystem.files.filter((file) => file.text !== undefined).map((file) => file.path)
-    ).toEqual(['build/typst.typ'])
+    expect(designSystem.files.filter((file) => file.text !== undefined).map((file) => file.path)).toEqual(['build/typst.typ'])
     expect(designSystem.files.every((file) => /^[0-9a-f]{64}$/.test(file.sha256))).toBe(true)
   })
 })
@@ -53,21 +46,13 @@ describe('designSystemFile', () => {
   it('answers an embeddable face’s bytes and refuses a face its licence keeps out of files', async () => {
     const font = await designSystemFile(SESSION, 'platform-default', 'fonts/Fixture-Regular.ttf')
     expect(font.headers.get('Content-Type')).toBe('application/octet-stream')
-    expect(font.headers.get('Content-Disposition')).toBe(
-      'attachment; filename="Fixture-Regular.ttf"'
-    )
+    expect(font.headers.get('Content-Disposition')).toBe('attachment; filename="Fixture-Regular.ttf"')
 
-    await expect(
-      designSystemFile(SESSION, 'platform-default', 'fonts/Office-Named.otf')
-    ).rejects.toThrow(/embed/)
-    await expect(
-      designSystemFile(SESSION, 'platform-default', 'fonts/Unlisted.ttf')
-    ).rejects.toThrow(/embed/)
+    await expect(designSystemFile(SESSION, 'platform-default', 'fonts/Office-Named.otf')).rejects.toThrow(/embed/)
+    await expect(designSystemFile(SESSION, 'platform-default', 'fonts/Unlisted.ttf')).rejects.toThrow(/embed/)
   })
 
   it('answers no system for an id this office has none of', async () => {
-    await expect(getDesignSystem(SESSION, 'b2c3d4e5-0000-4000-8000-000000000000')).rejects.toThrow(
-      /design-system-resolve/
-    )
+    await expect(getDesignSystem(SESSION, 'b2c3d4e5-0000-4000-8000-000000000000')).rejects.toThrow(/design-system-resolve/)
   })
 })

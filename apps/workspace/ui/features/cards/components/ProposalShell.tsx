@@ -56,22 +56,14 @@ function ProposalBody({
       tabIndex={-1}
       data-proposal-body={tone}
       aria-hidden={present ? undefined : true}
-      className={cn(
-        'flex flex-col outline-none',
-        TONE_GAP[tone],
-        !present && 'pointer-events-none'
-      )}
+      className={cn('flex flex-col outline-none', TONE_GAP[tone], !present && 'pointer-events-none')}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: enter }}
       exit={{ opacity: 0, transition: exit }}
     >
       {Glyph ? (
         <div className="flex items-start gap-2">
-          <Glyph
-            data-outcome={tone}
-            className={cn('mt-0.5 size-4 shrink-0', OUTCOME_INK[tone])}
-            aria-hidden
-          />
+          <Glyph data-outcome={tone} className={cn('mt-0.5 size-4 shrink-0', OUTCOME_INK[tone])} aria-hidden />
           <div className="min-w-0 flex-1">{children}</div>
         </div>
       ) : (
@@ -107,7 +99,9 @@ export function ProposalShell({
   }, [tone])
 
   return (
-    <Card className={cn(CARD_SHELL, 'p-5', className)}>
+    <Card
+      className={cn(CARD_SHELL, 'p-5', className)}
+    >
       {/* The frame the height glides on. `relative` is for `popLayout`,
           which positions the outgoing body absolutely against it. */}
       <div ref={frameRef} className="relative">

@@ -26,8 +26,7 @@ const mockStoreState = () => ({
 })
 
 vi.mock('@/features/chat/store', () => {
-  const useChatStore = (selector: (s: ReturnType<typeof mockStoreState>) => unknown) =>
-    selector(mockStoreState())
+  const useChatStore = (selector: (s: ReturnType<typeof mockStoreState>) => unknown) => selector(mockStoreState())
   useChatStore.getState = () => mockStoreState()
   return { useChatStore }
 })
@@ -39,13 +38,7 @@ const NOTE = 'Das Büro setzt bei GK 4 durchgängig REI 90 an.'
 const memoryProposal = (patch: Partial<MemoryProposal> = {}): MemoryProposal => ({
   ...proposalBase(),
   kind: 'memory',
-  payload: {
-    scope: 'organization',
-    kind: 'preference',
-    content: NOTE,
-    confidence: 'high',
-    supersedes: null,
-  },
+  payload: { scope: 'organization', kind: 'preference', content: NOTE, confidence: 'high', supersedes: null },
   ...patch,
 })
 
@@ -103,9 +96,7 @@ describe('a receipt card whose first read failed', () => {
   it('reads again when the reader comes back to the tab, where there is no channel', async () => {
     serveReads('down', 'down', memoryProposal())
     render(
-      <ProposalTransportProvider value={{ ...HTTP_PROPOSAL_TRANSPORT, live: false }}>
-        {memoryCard}
-      </ProposalTransportProvider>
+      <ProposalTransportProvider value={{ ...HTTP_PROPOSAL_TRANSPORT, live: false }}>{memoryCard}</ProposalTransportProvider>
     )
     expect(await screen.findByText(LOAD_ERROR)).toBeInTheDocument()
 
@@ -122,16 +113,12 @@ describe('a receipt card whose first read failed', () => {
   it('stops asking once the proposal is read', async () => {
     serveReads('down', memoryProposal(decidedByAnna('dismissed')))
     render(
-      <ProposalTransportProvider value={{ ...HTTP_PROPOSAL_TRANSPORT, live: false }}>
-        {memoryCard}
-      </ProposalTransportProvider>
+      <ProposalTransportProvider value={{ ...HTTP_PROPOSAL_TRANSPORT, live: false }}>{memoryCard}</ProposalTransportProvider>
     )
     expect(await screen.findByText(LOAD_ERROR)).toBeInTheDocument()
 
     comeBackToTheTab()
-    expect(await screen.findByTestId('proposal-decided-by')).toHaveTextContent(
-      /^Discarded by Anna Berger · /
-    )
+    expect(await screen.findByTestId('proposal-decided-by')).toHaveTextContent(/^Discarded by Anna Berger · /)
     comeBackToTheTab()
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
@@ -160,9 +147,7 @@ describe('a click that came second, whose re-read failed', () => {
 
     comeBackToTheTab()
 
-    expect(await screen.findByTestId('proposal-decided-by')).toHaveTextContent(
-      /^Discarded by Anna Berger · /
-    )
+    expect(await screen.findByTestId('proposal-decided-by')).toHaveTextContent(/^Discarded by Anna Berger · /)
     expect(screen.getByTestId('proposal-overtaken')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText(LOAD_ERROR)).toBeNull())
   })

@@ -4,9 +4,10 @@
  *
  * design-system-import through the door (docs/design/file-design-system.md, slice 7):
  * an outside agent sends the office's own letterhead, template and a past PDF, built
- * here, and gets a proposal that design-system-check accepts as it is and
- * design-system-create saves unchanged. The table is an in-memory stand-in for the
- * repository; everything above it runs as built.
+ * here, or names the documents the office keeps them as, and gets a proposal that
+ * design-system-check accepts as it is and design-system-create saves unchanged. The
+ * tables, the file service, project membership and folder permits are in-memory
+ * stand-ins; everything above them, getAccessibleDocument included, runs as built.
  */
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -14,7 +15,13 @@ import { join } from 'node:path'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const tables = vi.hoisted(() => ({ rows: new Map<string, Record<string, unknown>>() }))
+const tables = vi.hoisted(() => ({
+  rows: new Map<string, Record<string, unknown>>(),
+  documents: new Map<string, { organizationId: string }>(),
+  stored: new Map<string, Uint8Array>(),
+}))
+const OWN_PROJECT = 'proj-1'
+const HR_FOLDER = 'folder-hr'
 
 vi.mock('@/lib/document-design/repository', () => ({
   insertDesignSystem: async (organizationId: string, values: Record<string, unknown>) => {
@@ -24,12 +31,47 @@ vi.mock('@/lib/document-design/repository', () => ({
   },
 }))
 vi.mock('@/lib/organizations/repository', () => ({ findOrganization: vi.fn() }))
+vi.mock('@/lib/documents/repository', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/documents/repository')>()),
+  findDocumentInOrg: async (documentId: string, organizationId: string) => {
+    const row = tables.documents.get(documentId)
+    return row?.organizationId === organizationId ? row : null
+  },
+  folderIsInBin: async () => false,
+}))
+vi.mock('@/lib/authz/projects', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/authz/projects')>()),
+  requireProjectAccess: async (_session: unknown, projectId: string) => {
+    if (projectId !== OWN_PROJECT) throw new (await import('@/lib/api/errors')).NotFoundError()
+    return { role: 'project-viewer', closed: false, readsBecauseClosed: false }
+  },
+}))
+vi.mock('@/lib/authz/folder-access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/authz/folder-access')>()),
+  isFolderVisibleTo: async (_session: unknown, _projectId: string, folderId: string | null) => folderId !== HR_FOLDER,
+}))
+vi.mock('@/lib/files/client', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/lib/files/client')>()
+  return { ...original, files: { ...original.files, bytes: vi.fn(async (_organizationId: string, fileId: string) => new Response(tables.stored.get(fileId) as BodyInit)) } }
+})
+vi.mock('@/lib/base-knowledge/text-guard', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/base-knowledge/text-guard')>()),
+  licenceOfDocument: async () => null,
+}))
+vi.mock('@/lib/download-log/service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/download-log/service')>()),
+  recordDocumentAccess: vi.fn(async () => undefined),
+}))
 
 import { findOperation } from '@/lib/agent-api/catalog'
 import { callOperation } from '@/lib/agent-api/dispatch'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import type { Document } from '@/lib/db/schema/documents'
 import type { Organization } from '@/lib/db/schema/organizations'
+import { recordDocumentAccess } from '@/lib/download-log/service'
+import { files } from '@/lib/files/client'
 import { findOrganization } from '@/lib/organizations/repository'
+import { makeDocument } from '@/test-utils/db-fixtures'
 
 const FONTS = join(process.cwd(), 'shared', 'document-design', 'default', 'fonts')
 const FONT_KEY = '{6C3F2A1B-9D4E-4F5A-8B7C-0E1D2C3B4A59}'
@@ -67,6 +109,21 @@ async function call(name: string, input: Record<string, unknown>, session: Autho
 }
 
 const asFile = (name: string, bytes: Uint8Array) => ({ name, contentBase64: Buffer.from(bytes).toString('base64') })
+
+function kept(bytes: Uint8Array, overrides: Partial<Document>): { documentId: string } {
+  const document = makeDocument({
+    id: randomUUID(),
+    organizationId: member.organizationId,
+    projectId: OWN_PROJECT,
+    fileId: randomUUID(),
+    fileSize: bytes.byteLength,
+    screeningOutcome: 'clean',
+    ...overrides,
+  })
+  tables.documents.set(document.id, document)
+  tables.stored.set(document.fileId as string, bytes)
+  return { documentId: document.id }
+}
 
 function theme(name: string, colors: Record<string, string>, fonts: { major: string; minor: string; scheme: string }): string {
   const slot = (key: string) => `<a:${key}><a:srgbClr val="${colors[key]}"/></a:${key}>`
@@ -207,8 +264,8 @@ function pastPdf(face: Uint8Array): Uint8Array {
   return new Uint8Array(Buffer.concat(parts))
 }
 
-async function imported(files: { name: string; contentBase64: string }[]): Promise<Imported> {
-  const response = await call('design-system-import', { body: { files } }, member)
+async function imported(entries: ({ name: string; contentBase64: string } | { documentId: string })[]): Promise<Imported> {
+  const response = await call('design-system-import', { body: { files: entries } }, member)
   expect(response.status).toBe(200)
   return response.body as Imported
 }
@@ -228,6 +285,10 @@ const sourceOf = (proposal: Imported, slot: string) => proposal.sources.find((en
 
 beforeEach(() => {
   tables.rows.clear()
+  tables.documents.clear()
+  tables.stored.clear()
+  vi.mocked(recordDocumentAccess).mockClear()
+  vi.mocked(files.bytes).mockClear()
   vi.mocked(findOrganization).mockResolvedValue({ workosOrganizationId: 'org-1', homeCountry: 'DE' } as Organization)
 })
 
@@ -323,6 +384,42 @@ describe('design-system-import proposes the office’s look from its own files',
     expect(proposal.lifted).toContainEqual({ slot: 'color.accent', from: '#ffd54f', to: accent?.value })
     expect(proposal.lifted).toContainEqual(expect.objectContaining({ slot: 'color.series.0', from: '#a0e0ff' }))
     await savedUnchanged(proposal)
+  })
+
+  it('reads a letterhead the office keeps as a document, beside a sent PDF, and records its download', async () => {
+    const face = new Uint8Array(await readFile(join(FONTS, 'SourceCodePro-Regular.ttf')))
+    const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    const letterheadDocument = kept(await letterhead(), { filename: 'briefpapier_v3.docx', displayName: 'Briefpapier', contentType: DOCX })
+    const proposal = await imported([asFile('Studie.pdf', pastPdf(face)), letterheadDocument])
+    expect(sourceOf(proposal, 'color.text')?.source).toBe('Briefpapier.docx › word/theme/theme1.xml › dk2')
+    expect(proposal.design.color.accent.value).toBe('#1f4e8c')
+    expect(proposal.files.find((file) => file.kind === 'template')).toMatchObject({ path: 'templates/report.dotx', slot: 'templates.docx' })
+    expect(recordDocumentAccess).toHaveBeenCalledTimes(1)
+    expect(recordDocumentAccess).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: member.userId, organizationId: member.organizationId }),
+      expect.objectContaining({ id: letterheadDocument.documentId }),
+      'download',
+    )
+    await savedUnchanged(proposal)
+  })
+
+  it('answers a document the caller may not see as one that does not exist, and reads and records nothing', async () => {
+    const pdf = asFile('Studie.pdf', pastPdf(new Uint8Array(await readFile(join(FONTS, 'SourceCodePro-Regular.ttf')))))
+    const answered = async (entry: { documentId: string }) => {
+      const response = await call('design-system-import', { body: { files: [pdf, entry] } }, member)
+      const { requestId: _requestId, ...body } = response.body as Record<string, unknown>
+      return { status: response.status, body }
+    }
+    const nowhere = await answered({ documentId: randomUUID() })
+    expect(nowhere.status).toBe(404)
+    const unseen = [
+      kept(await letterhead(), { filename: 'Briefpapier.docx', projectId: 'proj-other' }),
+      kept(await letterhead(), { filename: 'Briefpapier.docx', folderId: HR_FOLDER }),
+      kept(await letterhead(), { filename: 'Briefpapier.docx', organizationId: 'org-2' }),
+    ]
+    for (const document of unseen) expect(await answered(document)).toEqual(nowhere)
+    expect(files.bytes).not.toHaveBeenCalled()
+    expect(recordDocumentAccess).not.toHaveBeenCalled()
   })
 
   it('refuses a file it does not read, and saves nothing for a member', async () => {

@@ -25,10 +25,7 @@ const render = (ui: ReactElement) =>
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) }))
-  )
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) })))
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -71,22 +68,12 @@ describe('CalculationCard', () => {
 
   it('derives the verdict from its own result, not from a supplied status', () => {
     const { unmount } = render(
-      <CalculationCard
-        title="Schrittmaß"
-        steps={SCHRITTMASS}
-        limit={{ comparator: 'between', value: 59, upper: 65 }}
-      />
+      <CalculationCard title="Schrittmaß" steps={SCHRITTMASS} limit={{ comparator: 'between', value: 59, upper: 65 }} />
     )
     expect(screen.getByText('erfüllt')).toBeInTheDocument()
     unmount()
 
-    render(
-      <CalculationCard
-        title="Schrittmaß"
-        steps={SCHRITTMASS}
-        limit={{ comparator: '<=', value: 60 }}
-      />
-    )
+    render(<CalculationCard title="Schrittmaß" steps={SCHRITTMASS} limit={{ comparator: '<=', value: 60 }} />)
     expect(screen.getByText('nicht erfüllt')).toBeInTheDocument()
   })
 

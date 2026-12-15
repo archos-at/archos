@@ -32,9 +32,9 @@ export function IfcModelPickerCard({
 
   if (models === null && isLoading) {
     return (
-      <section className="rounded-surface bg-card border p-5" aria-label={title}>
+      <section className="rounded-surface border bg-card p-5" aria-label={title}>
         <PickerHeader title={title} />
-        <div className="rounded-control flex items-center justify-center border border-dashed p-6">
+        <div className="flex items-center justify-center rounded-control border border-dashed p-6">
           <Spinner size="sm" />
         </div>
       </section>
@@ -43,7 +43,7 @@ export function IfcModelPickerCard({
 
   if (error !== null) {
     return (
-      <section className="rounded-surface bg-card border p-5" aria-label={title}>
+      <section className="rounded-surface border bg-card p-5" aria-label={title}>
         <PickerHeader title={title} />
         <EmptyState title={t('modelPicker.failed')} />
       </section>
@@ -53,7 +53,7 @@ export function IfcModelPickerCard({
   if (!projectId || ready.length === 0) return null
 
   return (
-    <section className="rounded-surface bg-card border p-5" aria-label={title}>
+    <section className="rounded-surface border bg-card p-5" aria-label={title}>
       <PickerHeader title={title} />
       <ul className="grid gap-2 sm:grid-cols-2">
         {ready.map((model) => {
@@ -65,19 +65,19 @@ export function IfcModelPickerCard({
                 projectId={projectId}
                 view={{}}
                 aria-label={t('modelPicker.openAria', { name: label })}
-                className="group rounded-control bg-background hover:border-primary/60 hover:bg-desk flex items-center gap-3 border p-3 transition-colors"
+                className="group flex items-center gap-3 rounded-control border bg-background p-3 transition-colors hover:border-primary/60 hover:bg-desk"
               >
-                <Boxes className="text-muted-foreground size-5 shrink-0" aria-hidden="true" />
+                <Boxes className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{label}</span>
                   {model.schemaVersion && (
-                    <span className="text-muted-foreground block truncate text-xs">
+                    <span className="block truncate text-xs text-muted-foreground">
                       {model.schemaVersion}
                     </span>
                   )}
                 </span>
                 <ArrowRight
-                  className="text-muted-foreground duration-quick group-hover:text-foreground size-4 shrink-0 transition-colors ease-out"
+                  className="size-4 shrink-0 text-muted-foreground transition-colors duration-quick ease-out group-hover:text-foreground"
                   aria-hidden="true"
                 />
               </ModelOpenLink>
@@ -85,7 +85,7 @@ export function IfcModelPickerCard({
           )
         })}
       </ul>
-      {note && <p className="text-muted-foreground mt-3 text-sm">{note}</p>}
+      {note && <p className="mt-3 text-sm text-muted-foreground">{note}</p>}
     </section>
   )
 }
@@ -93,7 +93,7 @@ export function IfcModelPickerCard({
 function PickerHeader({ title }: { title: string }): JSX.Element {
   return (
     <header className="mb-3 flex items-center gap-2">
-      <Boxes className="text-muted-foreground size-4" aria-hidden="true" />
+      <Boxes className="size-4 text-muted-foreground" aria-hidden="true" />
       <h3 className="text-sm font-medium">{title}</h3>
     </header>
   )

@@ -20,10 +20,7 @@ interface FileOperationProposalCardProps {
   proposalId?: string | null
 }
 
-export function FileOperationProposalCard({
-  proposalId,
-  ...props
-}: FileOperationProposalCardProps) {
+export function FileOperationProposalCard({ proposalId, ...props }: FileOperationProposalCardProps) {
   return proposalId ? (
     <FileOperationReceipt
       proposalId={proposalId}
@@ -64,9 +61,7 @@ function UnstoredProposalCard({
   if (decision === 'rejected') {
     return (
       <ProposalShell tone="dismissed">
-        <p className="text-muted-foreground text-sm">
-          {t('cards.fileOperationProposal.dismissed')}
-        </p>
+        <p className="text-muted-foreground text-sm">{t('cards.fileOperationProposal.dismissed')}</p>
       </ProposalShell>
     )
   }
