@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('./version-repository', () => ({ findDocumentVersion: vi.fn() }))
+vi.mock('./version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findDocumentVersion: vi.fn() }))
 vi.mock('./restore-version', () => ({ olderRestoredTitleBlock: vi.fn() }))
 vi.mock('./older-revision', () => ({
   OlderTitleBlockError: class OlderTitleBlockError extends Error {

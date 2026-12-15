@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./lifecycle', () => ({ forkDraftVersion: vi.fn() }))
-vi.mock('./version-repository', () => ({ findOpenVersion: vi.fn(), listDocumentVersions: vi.fn() }))
+vi.mock('./version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findOpenVersion: vi.fn(), listDocumentVersions: vi.fn() }))
 
 import { ConflictError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'

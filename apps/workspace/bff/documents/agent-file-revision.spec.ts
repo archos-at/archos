@@ -8,6 +8,9 @@ vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./lifecycle', () => ({ replaceVersionFile: vi.fn(), transitionDocumentVersion: vi.fn() }))
 vi.mock('./revision', () => ({ openDraftForRevision: vi.fn() }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findOpenVersion: vi.fn(),
   findPublishedVersion: vi.fn(),
   MAX_CHANGE_NOTE_CHARS: 500,

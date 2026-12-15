@@ -9,6 +9,9 @@ import { makeDocument } from '@/test-utils/db-fixtures'
 
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findDocumentVersion: vi.fn(),
   findOpenVersion: vi.fn(),
   findPreviousVersion: vi.fn().mockResolvedValue(null),
