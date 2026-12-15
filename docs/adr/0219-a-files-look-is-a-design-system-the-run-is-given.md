@@ -55,6 +55,10 @@ for the same reason.
 
 ### Consequences
 
+* Good, because every part of a design system is a catalog operation offered on the
+  door (ADR-0122): an outside agent reads, checks, previews, saves and imports one
+  with the same operations the editor calls, and can set its own files in the
+  office's look from `design-system-get`.
 * Good, because an office's design system later needs storage, an editor and an
   import, and nothing in the skills, the runner or the mount.
 * Good, because the Office theme part carries the design system into the file. A

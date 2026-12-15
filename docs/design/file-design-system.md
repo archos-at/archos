@@ -283,6 +283,37 @@ The only new things are storage, an editor and an import.
   proposes `design.json` and the README, and the person accepts them in the editor.
 - **Who may change it** is a permission of its own, checked through
   `bff/authz/decide.ts`.
+- **The door.** Storage, editor and import are each a route and an operation first;
+  the next section lists them.
+
+## Every part is an operation
+
+Whatever a person can do with a design system, an agent can do through the door, with
+the same operation ([headless-first.md](../contributing/headless-first.md), ADR-0122).
+The editor is one client of these operations, the agent in the chat another, and an
+outside agent a third. A design system is the office's own work, like its skills, so
+every operation is offered on the door, and each write waits for the person's yes as
+every write there does.
+
+| Operation | Route | What it does | Slice |
+|---|---|---|---|
+| `design-system-resolve` | `GET /api/design-systems/resolved?project_id=` | Which system a project's files get and from which scope, with its revision | 2 |
+| `design-system-get` | `GET /api/design-systems/{id}` | The slots with their usage lines, the README, the manifest (fonts, `lifted`) and the compiled files, so an outside agent can set its own files in the office's look | 2 |
+| `design-system-list` | `GET /api/design-systems` | The office's systems and the brand default, each with the projects that use it | 6 |
+| `design-system-check` | `POST /api/design-systems/check` | Compiles a proposed `design.json` without saving and answers what the compiler refuses or lifts | 6 |
+| `design-system-create` | `POST /api/design-systems` | Saves a new system for the office or a project; refused with the check's reasons | 6 |
+| `design-system-update` | `PATCH /api/design-systems/{id}` | Changes slots, the README or a face's licence confirmation; compiles and checks again | 6 |
+| `design-system-file-put` | `PUT /api/design-systems/{id}/files/{path}` | Adds or replaces a logo, letterhead, font or template | 6 |
+| `design-system-file-delete` | `DELETE /api/design-systems/{id}/files/{path}` | Removes one of them | 6 |
+| `design-system-preview` | `POST /api/design-systems/{id}/preview` | Makes one sample per format the way the agent makes files and answers them as drafts to look at | 6 |
+| `project-design-system-set` | `PUT /api/projects/{id}/design-system` | Gives a project a system of its own, the anonymous one or none (the office's) | 6 |
+| `design-system-delete` | `DELETE /api/design-systems/{id}` | Deletes an office's system; its projects fall back to the office's | 6 |
+| `design-system-import` | `POST /api/design-systems/import` | Reads a letterhead, template, past PDFs or the website and answers a proposed `design.json` and README, which `design-system-create` saves | 7 |
+
+The internal route a run reads (below) is transport, not a capability, and needs no
+operation. The test of this section is the door alone: an outside agent with no
+screen creates a system, checks it, previews it, gives it to a project and imports
+another from a letterhead.
 
 ## The contract
 
@@ -399,12 +430,12 @@ under the folder, `build/` and `manifest.json` included. The agent caches it by 
 | # | Slice | Lands in | Estimate | State |
 |---|---|---|---|---|
 | 1 | The contract and the compiler; the brand default's `design.json` from `packages/brand`; the static General Sans and Source Code Pro files with their licences (ADR-0220); snapshot tests | `packages/document-design`, `packages/brand` | 4 days | in progress |
-| 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | in progress |
+| 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts; `design-system-resolve` and `design-system-get` on the door | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | in progress |
 | 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; Word embeds the face; the `office-*` skills retired; `house-style` deleted; golden files before and after. Lands after slice 4: the brief's completion criterion looks at a draft | a migration, `apps/code-runner` | 4 days | not started |
 | 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | in progress |
 | 5 | Folded into slices 1 and 3: the font files land with the compiler that needs them, Word embedding with the `docx` skill | | | folded |
-| 6 | Office design systems: tables, resolution, editor, preview, permission | `apps/workspace` | 6 days | not started |
-| 7 | Import from the office's own files | `apps/workspace`, platform skill | 4 days | not started |
+| 6 | Office design systems: tables, resolution, permission, and their operations before the editor, which is wired to them | `apps/workspace` | 6 days | not started |
+| 7 | Import from the office's own files, as `design-system-import` | `apps/workspace`, platform skill | 4 days | not started |
 | 8 | Embedding the face in PowerPoint | `pptx` skill | open | not started |
 
 The estimates are rough. Slices 1 to 5 change every file the agent makes, before any
