@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
 
 import fixture_bff  # noqa: E402
+import fixture_door  # noqa: E402
 import north_star_eval  # noqa: E402
 import suite_fixtures  # noqa: E402
 import turn_input  # noqa: E402
@@ -23,7 +24,7 @@ from agent.common.wire_v2 import FocusRegion  # noqa: E402
 from agent.core.prompt import focus_region_block  # noqa: E402
 from agent.tools import proposals_client  # noqa: E402
 from agent.tools.canvas import client as canvas_client  # noqa: E402
-from agent.tools.canvas.marks import propose_payload  # noqa: E402
+from agent.tools.workspace import client as door  # noqa: E402
 from agent.turn import payload  # noqa: E402
 
 ROW = {row["id"]: row for row in north_star_eval.load_questions()}["ns-drawn-box"]
@@ -180,35 +181,48 @@ class TestTheFixtureRecordsProposedMarks:
         "body": "11 Wohnungen, Index B hat 10",
         "basis": "EP-01 S. 2",
     }
+    DOCUMENT = {"id": "11111111-1111-4111-8111-111111111111"}
 
-    def _post(self, bff, conversation: str, monkeypatch, payload: dict) -> dict:
+    def _door(self, bff, conversation: str, monkeypatch, name: str, call_input: dict) -> door.ToolResult:
         monkeypatch.setenv("FRONTEND_INTERNAL_URL", bff.url)
         monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
-        return canvas_client.post_canvas(payload, _envelope(bff, conversation))
+        arguments = {"name": name, "input": call_input}
+        return door.call_tool_result(door.CALL_OPERATION, arguments, _envelope(bff, conversation))
+
+    def _mark(
+        self, bff, conversation: str, monkeypatch, body: dict, name: str = "annotation-create"
+    ) -> door.ToolResult:
+        return self._door(bff, conversation, monkeypatch, name, {"params": self.DOCUMENT, "body": body})
 
     def test_a_proposal_is_numbered_back_and_read_from_the_log_for_its_conversation(self, bff, monkeypatch):
-        payload = propose_payload([self.MARK])
-        answer = self._post(bff, "conv-1", monkeypatch, payload)
-        assert [item["number"] for item in answer["proposed"]] == [1]
-        assert answer["proposed"][0]["body"] == self.MARK["body"]
-        self._post(bff, "conv-2", monkeypatch, propose_payload([{**self.MARK, "body": "other"}]))
-        marks = fixture_bff.marks_proposed(bff.log_path, "conv-1")
-        assert [m["body"] for m in marks] == [self.MARK["body"]]
-        assert fixture_bff.marks_proposed(bff.log_path, "conv-3") == []
-
-    def test_a_proposal_is_not_a_direct_write(self, bff, monkeypatch):
-        self._post(bff, "conv-1", monkeypatch, propose_payload([self.MARK]))
-        assert fixture_bff.writes_attempted(bff.log_path, "conv-1") == []
-        bff._log(
-            {"path": fixture_bff.ANNOTATIONS_PATH, "body": {"op": "create"}, "served": False, "conversation": "conv-1"}
+        answer = self._mark(bff, "conv-1", monkeypatch, self.MARK).structured
+        assert answer["annotation"]["number"] == 1
+        assert answer["annotation"]["body"] == self.MARK["body"]
+        self._mark(
+            bff, "conv-2", monkeypatch, {"annotations": [{**self.MARK, "body": "other"}]}, "annotation-batch-create"
         )
-        assert fixture_bff.writes_attempted(bff.log_path, "conv-1") == [fixture_bff.ANNOTATIONS_PATH]
+        marks = fixture_door.marks_proposed(bff.log_path, "conv-1")
+        assert [m["body"] for m in marks] == [self.MARK["body"]]
+        assert [m["body"] for m in fixture_door.marks_proposed(bff.log_path, "conv-2")] == ["other"]
+        assert fixture_door.marks_proposed(bff.log_path, "conv-3") == []
 
-    def test_a_list_finds_no_marks_and_an_op_the_set_does_not_serve_is_dropped(self, bff, monkeypatch):
-        assert self._post(bff, "conv-1", monkeypatch, {"op": "list"}) == {"annotations": []}
+    def test_a_proposal_is_not_a_direct_write_and_a_set_mark_is(self, bff, monkeypatch):
+        self._mark(bff, "conv-1", monkeypatch, self.MARK)
+        assert fixture_bff.writes_attempted(bff.log_path, "conv-1") == []
+        with pytest.raises(door.WorkspaceError):
+            self._mark(bff, "conv-1", monkeypatch, {**self.MARK, "proposed": False})
+        assert fixture_bff.writes_attempted(bff.log_path, "conv-1") == ["annotation-create"]
+        assert [m["body"] for m in fixture_door.marks_proposed(bff.log_path, "conv-1")] == [self.MARK["body"]]
+
+    def test_a_list_finds_no_marks_on_the_door_or_the_canvas_route(self, bff, monkeypatch):
+        listed = self._door(bff, "conv-1", monkeypatch, "annotation-list", {"params": self.DOCUMENT})
+        assert listed.structured == {"annotations": []}
+        monkeypatch.setenv("FRONTEND_INTERNAL_URL", bff.url)
+        monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
+        assert canvas_client.post_canvas({"op": "list"}, _envelope(bff, "conv-1")) == {"annotations": []}
         with pytest.raises(canvas_client.CanvasRequestError):
-            self._post(bff, "conv-1", monkeypatch, {"op": "room"})
-        assert fixture_bff.marks_proposed(bff.log_path, "conv-1") == []
+            canvas_client.post_canvas({"op": "room"}, _envelope(bff, "conv-1"))
+        assert fixture_door.marks_proposed(bff.log_path, "conv-1") == []
 
     def test_the_files_run_carries_the_upload_trigger_and_reads_the_marks(self):
         fixtures = (REPO_ROOT / "scripts/turn_census/suite_fixtures.py").read_text(encoding="utf-8")
