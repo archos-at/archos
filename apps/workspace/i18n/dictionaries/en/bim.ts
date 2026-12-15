@@ -395,6 +395,8 @@ export const bim = {
       toggle: 'Section',
       height: 'Cut at',
       metres: '{value} m',
+      aboveFloor: 'Cut {value}',
+      aboveFloorLong: 'Cut {value} m above the floor',
       down: 'Looking down',
       up: 'Looking up',
     },
@@ -409,6 +411,10 @@ export const bim = {
       clear: 'Clear measurements',
       count: '{count} measurements',
       countOne: '1 measurement',
+      chip: {
+        first: 'Click the first point',
+        second: 'Click the second point',
+      },
     },
     unavailable: {
       title: 'The 3D view could not be loaded',
@@ -481,6 +487,9 @@ export const bim = {
     annotate: 'Annotation',
     ask: 'Ask',
     properties: 'Properties',
+    mode: 'Floor plan or 3D',
+    plan: 'Floor plan',
+    model: '3D',
   },
   details: {
     structure: 'Structure',

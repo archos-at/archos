@@ -187,6 +187,7 @@ packages:
     - 'js:@citation-js/plugin-ris'
     - 'js:@dagrejs/dagre'
     - 'js:@ifc-lite/data'
+    - 'js:@ifc-lite/drawing-2d'
     - 'js:@ifc-lite/geometry'
     - 'js:@ifc-lite/parser'
     - 'js:@ifc-lite/renderer'

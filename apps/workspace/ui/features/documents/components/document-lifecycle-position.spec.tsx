@@ -44,13 +44,13 @@ describe('DocumentLifecyclePosition — the sentence', () => {
 describe('DocumentLifecyclePosition — the track', () => {
   it('fills one segment per stage the document has walked', () => {
     render(
-      <DocumentLifecyclePosition version={version('approved')} lifecycle="active" />,
+      <DocumentLifecyclePosition version={version('in_review')} lifecycle="active" />,
     )
 
     const track = screen.getByTestId('document-lifecycle-track')
-    expect(track).toHaveAttribute('data-reached', '3')
-    expect(track.querySelectorAll('[data-done]')).toHaveLength(3)
-    expect(track.children).toHaveLength(4)
+    expect(track).toHaveAttribute('data-reached', '2')
+    expect(track.querySelectorAll('[data-done]')).toHaveLength(2)
+    expect(track.children).toHaveLength(3)
   })
 
   it('marks a sent-back version as stopped rather than as still walking', () => {

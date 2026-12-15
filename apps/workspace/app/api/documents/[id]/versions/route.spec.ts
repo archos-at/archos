@@ -20,7 +20,7 @@ vi.mock('@/lib/documents/lifecycle', () => ({
   forkDraftVersion: vi.fn(),
   replaceVersionContent: vi.fn(),
   transitionDocumentVersion: vi.fn(),
-  toDocumentVersionView: (value: unknown) => value,
+  toDocumentVersionView: async (_organizationId: string, value: unknown) => value,
 }))
 vi.mock('@/lib/documents/version-content', () => ({
   archiveDocument: vi.fn(),

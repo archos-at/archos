@@ -12,7 +12,8 @@ import { getAccessibleDocument } from './access'
 import { hasPassedScreening } from './document-reader'
 import { maySeeHeld, shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { quarantineVerdictOf } from '@/lib/upload-screening/quarantine'
-import { findOpenVersion, listDocumentVersionSummaries } from './version-repository'
+import { findOpenVersion, latestRoundOf, listDocumentVersionSummaries } from './version-repository'
+import { versionStanding } from './version-standing'
 import { listIssuedRevisionStates } from './sheet-revisions-repository'
 import { currentRevisionOf } from './sheet-revision-facts'
 import { withMappedDrawings } from './dossier'
@@ -81,6 +82,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     listIssuedRevisionStates(session.organizationId, reconciled.id),
   ])
   const revision = links.get(reconciled.id) ?? null
+  const openRound = openVersion ? await latestRoundOf(openVersion.id, session.organizationId) : null
 
   return {
     id: reconciled.id,
@@ -110,7 +112,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     revision,
     inFlight: reconciled.inFlight ?? null,
     authoredBy: reconciled.authoredBy,
-    openVersion: openVersion ? { id: openVersion.id, state: openVersion.state } : null,
+    openVersion: openVersion ? { id: openVersion.id, state: versionStanding(openVersion, openRound) } : null,
     versionCount: versionSummary?.versionCount ?? null,
     currentRevisionId: currentRevisionOf(reconciled.publishedVersionId, issued)?.id ?? null,
   }

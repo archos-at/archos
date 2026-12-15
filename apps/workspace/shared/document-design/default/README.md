@@ -6,9 +6,10 @@ no design system of its own. The slots are in `design.json`, each with its `usag
 or a look the person hands you in the conversation wins over all of them.
 
 Architects judge a document by its look before they read it. A file that looks like a
-template from 2005 (blue title bars, clip art, a colour per bar, centred text, bold
-everywhere) gets redone by hand, whatever its content. Make it look like the office's
-own drawings: white paper, black ink, one grey, exact alignment, generous white space.
+template from 2005 (blue title bars, clip art, a colour per bar that means nothing,
+centred text, bold everywhere) gets redone by hand, whatever its content. Make it look
+like the office's own drawings: white paper, black ink, one grey, exact alignment,
+generous white space.
 
 ## Colour
 
@@ -21,6 +22,11 @@ own drawings: white paper, black ink, one grey, exact alignment, generous white 
   deadline, and nothing else: always beside a word that says what it is, once per
   finding, on `paper` or on `accentSoft`. Never a heading, a title, a series or
   decoration.
+- **A colour that carries a convention keeps it.** Where the reader already reads
+  colour as meaning (existing, demolished and new work as plans draw them, energy
+  classes, a zoning plan's uses, on track, at risk and late), take the convention's
+  colours and name each in a legend or a label. `series` is for colour that only tells
+  series apart. A light colour gets a `lineStrong` edge.
 - **Lines only where they work.** `lineStrong` is the one rule under a table head,
   `line` the hairline between rows, `ink` the rule over a total. Text stands without a
   frame, titles without an underline, tables without vertical lines.
@@ -45,9 +51,9 @@ own drawings: white paper, black ink, one grey, exact alignment, generous white 
   „The cost estimate is 9 % over budget“, not „Costs“.
 - **A slide says one thing,** and its title is that thing as a sentence. At most five
   bullets; cut words before you shrink type below `type.slide.body`.
-- **One graphic per page.** A chart has one series in `series.0` unless it compares;
-  at most three series, in the order of `color.series`, a fourth goes to „Other“ or a
-  second chart. Bars start at zero, values are labelled directly, flat (2D) only, a
+- **One graphic per page.** A chart has one series in `series.0` unless it compares or
+  its colour carries a convention; at most three series told apart by `color.series`,
+  in its order, a fourth goes to „Other“ or a second chart. Bars start at zero, values are labelled directly, flat (2D) only, a
   pie for three parts at most.
 - **A source line closes the page** in `faint`: where every number comes from.
 - **The page** is `page.size` with `page.margin`; leave the margins empty but for the

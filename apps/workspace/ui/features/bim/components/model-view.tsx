@@ -7,23 +7,20 @@ import {
   Home,
   Layers,
   Link2,
-  MessageSquarePlus,
-  Ruler,
-  Scissors,
   TriangleAlert,
   Undo2,
   X,
-  type LucideIcon,
 } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { FloatingToolbar, TOOLBAR_WORD, ToolbarTextButton } from '@/components/ui/floating-toolbar'
+import { FloatingToolbar } from '@/components/ui/floating-toolbar'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 
-import { formatMetresIn } from '../lib/format-value'
 import { measurementText } from '../lib/measure-overlay'
 import { elementName } from '../lib/model-menu'
+import { formatLevelElevation } from '../lib/stage-model'
 import type { BimModelTab } from '../lib/model-link'
 
 import { ModelAdvancedSheet } from './model-advanced-sheet'
@@ -33,7 +30,10 @@ import { StageCanvas } from './stage-canvas'
 import { StageViewMenu } from './stage-view-menu'
 import { visibilityActions } from './model-stage-helpers'
 import type { ModelViewController } from './use-model-view-controller'
-import { ViewerIconButton, ViewerLegend, ViewerSlider, ViewerSurface } from './viewer'
+import { ViewerIconButton, ViewerLegend, ViewerSurface } from './viewer'
+import { ModelHintChip } from './model-hint'
+import { ModelRail } from './model-rail'
+import { ModelStoreys } from './model-storeys'
 
 export function ModelView({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element {
   return (
@@ -46,7 +46,62 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
       <ModelCanvasLayer model={model} />
       <ModelPointLayer model={model} narrow={narrow} />
       <ModelBar model={model} />
+      {!model.toolTab && <ModelModeSwitch model={model} />}
+      {!narrow && !model.toolTab && (
+        <div className="pointer-events-none absolute top-14 bottom-16 left-3 z-20 flex items-center">
+          <ModelStoreys
+            levels={model.levels}
+            storey={model.storey}
+            onSelect={model.showStorey}
+            label={model.t('overview.storeys')}
+            allLabel={model.t('tree.allStoreys')}
+            disabled={model.viewport.status.phase !== 'ready'}
+            locale={model.locale}
+            plan={model.mode === 'plan'}
+            cut={
+              model.cutAboveFloor === null
+                ? null
+                : model.t('viewer.section.aboveFloor', { value: formatLevelElevation(model.cutAboveFloor, model.locale) })
+            }
+          />
+        </div>
+      )}
       <ModelPanels model={model} narrow={narrow} />
+      <p role="status" className="sr-only" data-testid="model-tool-armed">
+        {model.state.wait ? model.t(`viewer.measure.${model.state.wait}${model.touch ? 'Touch' : ''}`) : null}
+      </p>
+      <ModelHintChip
+        stageRef={model.stageRef}
+        text={!model.touch && model.state.wait ? model.t(`viewer.measure.chip.${model.state.wait}`) : null}
+      />
+    </div>
+  )
+}
+
+function ModelModeSwitch({ model }: { model: ModelViewController }): JSX.Element {
+  const { mode, t, viewport } = model
+  return (
+    <div className="absolute top-3 left-3 z-20">
+      <ToggleGroup
+        type="single"
+        segmented
+        aria-label={t('view.mode')}
+        data-testid="model-mode"
+        className="ring-border shadow-sm ring-1"
+        value={mode}
+        disabled={viewport.status.phase !== 'ready'}
+        onValueChange={(next) => {
+          if (next === 'plan' && mode !== 'plan') model.showPlan()
+          if (next === 'model' && mode !== 'model') model.showModel()
+        }}
+      >
+        <ToggleGroupItem value="plan" size="sm" className="px-3 text-xs" data-attr="model-mode-plan">
+          {t('view.plan')}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="model" size="sm" className="px-3 text-xs" data-attr="model-mode-model">
+          {t('view.model')}
+        </ToggleGroupItem>
+      </ToggleGroup>
     </div>
   )
 }
@@ -189,140 +244,16 @@ function PillWord({
   )
 }
 
-function BarWord({
-  label,
-  icon: Icon,
-  pressed,
-  disabled,
-  'data-attr': attr,
-  'data-testid': testId,
-  onClick,
-}: {
-  label: string
-  icon: LucideIcon
-  pressed?: boolean
-  disabled?: boolean
-  'data-attr': string
-  'data-testid': string
-  onClick: () => void
-}): JSX.Element {
-  return (
-    <ToolbarTextButton
-      aria-pressed={pressed}
-      disabled={disabled}
-      className={cn('text-foreground', TOOLBAR_WORD, pressed && 'bg-accent')}
-      data-attr={attr}
-      data-testid={testId}
-      onClick={onClick}
-    >
-      <Icon aria-hidden />
-      {label}
-    </ToolbarTextButton>
-  )
-}
-
 function ModelBar({ model }: { model: ModelViewController }): JSX.Element {
-  const { captureFailed, copied, copyFailed, history, locale, marks, measures, section, t, view, viewport, xrayNeedsTarget } = model
+  const { captureFailed, copied, copyFailed, history, t, view, viewport, xrayNeedsTarget } = model
   const ready = viewport.status.phase === 'ready'
-  const measuring = viewport.measure.active || viewport.measure.measurements.length > 0
   return (
     <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col items-center gap-2">
       <ViewerLegend className="pointer-events-auto self-start" entries={model.legendEntries} />
-      {measuring && (
-        <ViewerSurface className="pointer-events-auto flex items-center gap-2 px-3 py-1.5" data-testid="model-measure-strip">
-          {model.state.wait && <span className="text-muted-foreground text-xs">{t(`viewer.measure.${model.state.wait}`)}</span>}
-          {viewport.measure.measurements.length > 0 && (
-            <>
-              <span className="sr-only">
-                {viewport.measure.measurements.map((measurement) => measurementText(measurement, model.measureLabels)).join('; ')}
-              </span>
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {viewport.measure.measurements.length === 1
-                  ? t('viewer.measure.countOne')
-                  : t('viewer.measure.count', { count: viewport.measure.measurements.length })}
-              </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-7 px-2 text-xs"
-                data-attr="model-measure-clear"
-                onClick={() => {
-                  viewport.measure.clear()
-                  model.focusViewport()
-                }}
-              >
-                {t('viewer.measure.clear')}
-              </Button>
-            </>
-          )}
-        </ViewerSurface>
-      )}
-      {section && viewport.bounds && (
-        <ViewerSlider
-          label={t('viewer.section.height')}
-          min={viewport.bounds.minMetres}
-          max={viewport.bounds.maxMetres}
-          value={section.atMetres}
-          display={t('viewer.section.metres', { value: formatMetresIn(section.atMetres, locale) })}
-          onChange={viewport.previewCut}
-          onCommit={(atMetres) => viewport.setSection({ ...section, atMetres })}
-          action={
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-7 px-2 text-xs"
-              aria-pressed={section.flipped}
-              data-attr="model-section-flip"
-              onClick={() => viewport.setSection({ ...section, flipped: !section.flipped })}
-            >
-              {t(section.flipped ? 'viewer.section.up' : 'viewer.section.down')}
-            </Button>
-          }
-        />
-      )}
       <div
         data-testid="model-bar"
         className="flex max-w-full flex-wrap-reverse items-center justify-center gap-2"
       >
-        <FloatingToolbar
-          aria-label={t('view.tools')}
-          data-testid="model-tools"
-          className="pointer-events-auto max-w-full flex-wrap justify-center"
-        >
-          {measures && (
-            <BarWord
-              label={t('view.measure')}
-              icon={Ruler}
-              pressed={viewport.measure.active}
-              disabled={!ready}
-              data-attr="model-measure"
-              data-testid="model-tool-measure"
-              onClick={model.toggleMeasure}
-            />
-          )}
-          <BarWord
-            label={t('view.section')}
-            icon={Scissors}
-            pressed={section !== null}
-            disabled={!ready}
-            data-attr="model-section"
-            data-testid="model-tool-section"
-            onClick={model.toggleSection}
-          />
-          {marks.available && marks.review.canAnnotate && (
-            <BarWord
-              label={t('view.annotate')}
-              icon={MessageSquarePlus}
-              pressed={marks.capturing || marks.draft !== null}
-              disabled={!marks.canCapture}
-              data-attr="model-annotate"
-              data-testid="model-tool-annotate"
-              onClick={marks.startMark}
-            />
-          )}
-        </FloatingToolbar>
         <FloatingToolbar
           aria-label={t('view.place')}
           data-testid="model-place"
@@ -389,7 +320,7 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
   const { detail, marks, model: shown, modelId, propertiesOpen, selectedGlobalId, t, toolTab, viewport } = model
   const placement = narrow ? 'bottom' : 'side'
   const [snap, setSnap] = useState<'peek' | 'full'>('peek')
-  const side = 'absolute top-3 right-3 bottom-3 z-30 flex items-start'
+  const side = 'pointer-events-none absolute top-3 right-3 bottom-3 z-30 flex flex-row-reverse items-start gap-2'
   const bottom = 'absolute inset-x-0 bottom-0 z-30 flex flex-col'
   if (toolTab && modelId && shown) {
     return (
@@ -416,16 +347,9 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
       />
     )
   }
-  if (marks.open) {
-    return (
-      <div className={narrow ? bottom : side}>
-        <ModelMarksPanel marks={marks} placement={placement} />
-      </div>
-    )
-  }
-  if (propertiesOpen && selectedGlobalId) {
-    return (
-      <div className={narrow ? bottom : side}>
+  const panel = marks.open ? (
+    <ModelMarksPanel marks={marks} placement={placement} />
+  ) : propertiesOpen && selectedGlobalId ? (
         <ModelInspector
           element={detail.data}
           isLoading={detail.isLoading}
@@ -444,8 +368,23 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
           onClose={model.closeProperties}
           {...visibilityActions(viewport, () => model.setView({ element: undefined }), model.focusViewport, model.asOneStep)}
         />
+  ) : null
+  if (narrow) {
+    if (panel) return <div className={bottom}>{panel}</div>
+    return (
+      <div className={cn(RAIL_COLUMN, 'right-3')}>
+        <ModelRail model={model} touch={model.touch} />
       </div>
     )
   }
-  return null
+  return (
+    <div className={side}>
+      {panel && <div className="pointer-events-auto flex h-full items-start">{panel}</div>}
+      <div className="flex h-full items-center pb-13">
+        <ModelRail model={model} touch={model.touch} />
+      </div>
+    </div>
+  )
 }
+
+const RAIL_COLUMN = 'pointer-events-none absolute top-3 bottom-16 z-20 flex items-center'

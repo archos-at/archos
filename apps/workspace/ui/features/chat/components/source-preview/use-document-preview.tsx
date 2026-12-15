@@ -50,10 +50,11 @@ export const useDocumentPreview = (target: DocumentTarget, citation?: CitationRe
       return 'opened'
     }
     setIsResolving(true)
-    const cited = citation && !rendition ? citedVersionOf(citation.document) : null
-    const pinned = cited && cited.documentId === target.document.id
-      ? (await loadCitedVersionStanding(cited, generation)).openVersionId
-      : null
+    const cited = citation && !rendition ? citedVersionOf(citation, shown ?? citation.locus) : null
+    const pinned =
+      cited && cited.documentId === target.document.id
+        ? (await loadCitedVersionStanding(cited, generation, target.document.contentType)).openVersionId
+        : null
     if (pinned) {
       setSrc(documentVersionFileUrl(target.document.id, pinned))
       setIsOpen(true)

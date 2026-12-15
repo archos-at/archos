@@ -1,0 +1,11 @@
+---
+# area: documents
+# date: 2026-12-15
+features:
+  - >
+    A draft can now be taken back out of review, discarded, or started from an older version.
+    The version list says when a draft rests on a version that a newer one has replaced.
+fixes:
+  - >
+    A draft begun before someone uploaded a newer version no longer replaces that version silently when it is filed or approved.
+    You now see both versions and decide whether the draft goes over the newer one.
