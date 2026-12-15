@@ -84,6 +84,7 @@ export async function runBackendOperation(
 }
 
 export function nativeToolRefusal(name: string, tool: string): string {
+  if (tool.includes('-')) return `${name} is not offered to you: call ${tool} through call_operation instead.`
   return `${name} is not offered to you: you do this with your own tool ${tool}. Call that instead.`
 }
 

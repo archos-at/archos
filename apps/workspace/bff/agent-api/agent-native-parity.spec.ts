@@ -7,7 +7,7 @@ import { pinnedToolName } from './exposure'
 type Category = 'agent-mechanics' | 'external-service' | 'owed'
 
 const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }>> = {
-  call: {
+  call_operation: {
     category: 'agent-mechanics',
     reason: 'the door itself: call_operation runs an operation a person reaches',
   },
@@ -24,11 +24,11 @@ const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }
   present_draft: { category: 'agent-mechanics', reason: 'shows a draft as a card in the answer' },
   show_view: { category: 'agent-mechanics', reason: 'shows an HTML view in the answer' },
   surface_documents: { category: 'agent-mechanics', reason: 'shows files as cards in the answer' },
-  room: {
+  presence: {
     category: 'agent-mechanics',
     reason: "reads who is on the review canvas with the agent, and points or frames a place on the others' open page",
   },
-  marks: {
+  annotation_list: {
     category: 'agent-mechanics',
     reason: 'reads the marks of the open document; annotation-list is its operation',
   },

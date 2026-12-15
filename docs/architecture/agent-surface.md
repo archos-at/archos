@@ -602,7 +602,10 @@ audiences), `PLATFORM_PUBLIC` and `tenantContent` (in `exposure/platform.ts`), `
 the agent), `DECISION` (a proposal's own decision, never the agent) and `ASK` (the
 recursion lock). A `native:<tool>` is the name the model binds: a function of
 `shallow_research_agent.tools` in `configs/config_oib_openrouter.yml`, or a
-group's function as `<group>__<function>` (`annotation_list`).
+group's function by its own name (`annotation_list`). It may also name an
+operation the agent reaches through `call_operation` (`native:memory-note-create`
+for the three single-scope memory writes): the door then tells the agent to call
+that operation instead.
 
 **What it decides, and what it does not.** Visibility only: what `tools/list`,
 `search-operations`, `describe-operation`, `call-operation`, the A2A door, the
@@ -623,7 +626,7 @@ ceiling.
    `packages/agent/src/agent/tools/workspace/pinned_tools.json` (the `'tool'` entries) and the
    workspace eval's catalog (what the agent sees).
 3. `.venv/bin/pytest packages/agent/tests/tools/test_exposure_config.py` checks that
-   every `native:<tool>` is a tool the agent has.
+   every `native:<tool>` is a tool the agent has or an operation on its door.
 4. A change to a `piloti` entry changes what the agent does: run the workspace set
    of the answer suite before and after
    ([testing-and-verification.md](../contributing/testing-and-verification.md#the-workspace-set));

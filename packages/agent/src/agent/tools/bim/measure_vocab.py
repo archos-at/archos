@@ -108,7 +108,7 @@ MEASURES: dict[str, str] = {
         "behind this door', and finds rooms with no way out at all — itself a finding"
     ),
     "clearWidth": (
-        "the lichte Breite and Höhe of an opening, measured on the aperture itself. This is what a "
+        "the clear width and height of an opening, measured on the aperture itself. This is what a "
         "door-width or escape-route-width check needs"
     ),
     "orientedExtent": (
@@ -120,7 +120,7 @@ MEASURES: dict[str, str] = {
         "to the clear height. Names which facade it chose and, for a corner room, the runner-up"
     ),
     "stairGeometry": (
-        "riser height, tread depth, riser count and the Nutzbreite of a stair flight, plus the spread "
+        "riser height, tread depth, riser count and the clear usable width of a stair flight, plus the spread "
         "of the risers. Declared values are checked against the geometry and a contradiction reported"
     ),
     "rampSlope": "a ramp's slope as a percentage and as a ratio, with run, rise and clear width",
@@ -150,10 +150,10 @@ DISTANCE_MODES = {
     "centroid": "centre to centre in 3D (Achsabstand). Not a clear dimension",
     "horizontal": (
         "centre to centre in plan, Z ignored (Achsabstand) — what a plan drawing scales off. Not a "
-        "lichte Breite: for a clear width use measure/clearWidth on the opening"
+        "clear width: for that use measure/clearWidth on the opening"
     ),
     "vertical": (
-        "difference in centre height — what a section scales off. Not a lichte Höhe: for that use "
+        "difference in centre height — what a section scales off. Not a clear height: for that use "
         "measure/clearHeight on the room"
     ),
 }

@@ -22,7 +22,7 @@ import { externalOnly, HELD_MAIL, SENSITIVE } from './exposure-presets'
 const IN_PRODUCT_ACTOR = 'piloti' as const
 
 const FIXTURE = join(process.cwd(), 'tests/fixtures/exposure.json')
-const NATIVE = /^native:[a-z][a-z0-9_]*$/
+const NATIVE = /^native:(?:[a-z][a-z0-9_]*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)$/
 
 const entries = EXPOSURE as Readonly<Record<string, Exposure>>
 const entry = (name: string): Exposure => entries[name] as Exposure
@@ -129,7 +129,7 @@ describe('the exposure config', () => {
     }
   })
 
-  it('names a native tool by its bound name, and gives each read tool its own', () => {
+  it('names a native tool by its bound name or an operation by its own, and gives each read tool its own', () => {
     for (const [name, exposure] of Object.entries(entries)) {
       if (typeof exposure.agent === 'string' && exposure.agent !== 'tool') expect(exposure.agent, name).toMatch(NATIVE)
     }

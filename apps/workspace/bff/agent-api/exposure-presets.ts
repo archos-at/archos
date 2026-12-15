@@ -40,6 +40,7 @@ export const NATIVE_READ = 'The agent reads with this native tool itself; the do
 export const MEMORY =
   'The agent keeps a note directly, as the person and with their permission: the person asked it to remember, or the turn established it, ' +
   'and a proposal would lose it; the route records the conversation it came from and keeps a restricted one in its project'
+export const MEMORY_NOTE_OPERATION = 'native:memory-note-create'
 export const MEMORY_BY_SCOPE =
   'Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with ' +
   '`memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three'

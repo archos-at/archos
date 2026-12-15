@@ -89,8 +89,8 @@ class TestBuildCall:
 
         for name, text in DISTANCE_MODES.items():
             assert "what a lichte Breite check needs" not in text, name
-        assert "Not a lichte Breite" in DISTANCE_MODES["horizontal"]
-        assert "Not a lichte Höhe" in DISTANCE_MODES["vertical"]
+        assert "Not a clear width" in DISTANCE_MODES["horizontal"]
+        assert "Not a clear height" in DISTANCE_MODES["vertical"]
         assert "clearWidth" in DISTANCE_MODES["horizontal"]
         assert "clearHeight" in DISTANCE_MODES["vertical"]
         assert "bounding boxes" in DISTANCE_MODES["min"]

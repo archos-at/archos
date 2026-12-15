@@ -113,7 +113,7 @@ let catalog = CATALOG
 vi.mock('./exposure.config', async (importOriginal) => {
   const real = await importOriginal<typeof import('./exposure.config')>()
   const offered = { external: true, agent: true }
-  return { ...real, EXPOSURE: { ...real.EXPOSURE, 'folder-rename': offered, 'folder-list': offered, 'folder-search': offered } }
+  return { ...real, EXPOSURE: { ...real.EXPOSURE, 'folder-rename': offered, 'folder-list': offered, 'folder-search': offered, 'organization-memory-create': offered } }
 })
 vi.mock('./catalog', () => ({
   AGENT_OPERATIONS: [],

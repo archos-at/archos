@@ -207,10 +207,10 @@ describe('describe-operation', () => {
   })
 
   it('sends the in-product agent to its own named tool for a pinned operation, and describes it to anyone else', () => {
-    const pinned = describeOperation(ctx(inProduct), { name: 'annotation-create' })
+    const pinned = describeOperation(ctx(inProduct), { name: 'task-delegate' })
     expect(pinned.isError).toBe(true)
-    expect(text(pinned)).toBe(nativeToolRefusal('annotation-create', 'annotation_create'))
-    expect(structured(describeOperation(ctx(person), { name: 'annotation-create' }))).toMatchObject({ name: 'annotation-create' })
+    expect(text(pinned)).toBe(nativeToolRefusal('task-delegate', 'task_delegate'))
+    expect(structured(describeOperation(ctx(person), { name: 'task-delegate' }))).toMatchObject({ name: 'task-delegate' })
   })
 })
 
