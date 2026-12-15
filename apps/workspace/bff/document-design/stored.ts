@@ -37,14 +37,24 @@ async function folderOf(row: DesignSystemRow | null): Promise<DesignFolder | nul
   return row ? folderOfStored(await storedSystem(row)) : null
 }
 
-export async function projectDesignSystem(scope: { organizationId: string; projectId: string | null }): Promise<DesignFolder | null> {
-  return scope.projectId ? folderOf(await findScopedDesignSystemRow(scope.organizationId, scope.projectId)) : null
+export async function projectDesignSystem(scope: {
+  organizationId: string
+  projectId: string | null
+}): Promise<DesignFolder | null> {
+  return scope.projectId
+    ? folderOf(await findScopedDesignSystemRow(scope.organizationId, scope.projectId))
+    : null
 }
 
-export async function officeDesignSystem(scope: { organizationId: string }): Promise<DesignFolder | null> {
+export async function officeDesignSystem(scope: {
+  organizationId: string
+}): Promise<DesignFolder | null> {
   return folderOf(await findScopedDesignSystemRow(scope.organizationId, null))
 }
 
-export async function storedDesignSystemById(organizationId: string, id: string): Promise<DesignFolder | null> {
+export async function storedDesignSystemById(
+  organizationId: string,
+  id: string
+): Promise<DesignFolder | null> {
   return isStoredId(id) ? folderOf(await findDesignSystemRow(organizationId, id)) : null
 }

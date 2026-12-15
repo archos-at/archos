@@ -36,7 +36,7 @@ import { SimilarProjectsTile } from '@/features/projects/components/overview/sim
 import { answerProjectRecord, useDevProjectRecord } from '../../_fixtures/project-record'
 import { ADDRESS_VARIANTS, fixtureAddressClient } from '../../inbound-mail/fixtures'
 import { answerDesignSystem } from '../../_fixtures/design-system'
-import { DesignSystemEditor } from '@/features/design-systems/components/design-system-editor'
+import { DesignSystemEditor } from '@/features/design-systems'
 
 const ADDRESS_CLIENT = fixtureAddressClient(ADDRESS_VARIANTS.manager)
 

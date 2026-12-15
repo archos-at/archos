@@ -20,12 +20,12 @@ describe('VerdictHeaderCard', () => {
 
   it('leaves the gauge out entirely when the answer carries no confidence', () => {
     const { container } = render(
-      <VerdictHeaderCard verdict="Nicht geregelt" subject="Wartungsleiter" confidence={null} />,
+      <VerdictHeaderCard verdict="Nicht geregelt" subject="Wartungsleiter" confidence={null} />
     )
 
     expect(
       container.querySelectorAll('span[aria-hidden="true"] > span'),
-      'an empty gauge would read as "lowest confidence", which is a claim the card was not given',
+      'an empty gauge would read as "lowest confidence", which is a claim the card was not given'
     ).toHaveLength(0)
   })
 })
@@ -34,5 +34,5 @@ const render = (ui: ReactElement) =>
   rtlRender(
     <I18nProvider initialLocale="de" fixedLocale>
       {ui}
-    </I18nProvider>,
+    </I18nProvider>
   )

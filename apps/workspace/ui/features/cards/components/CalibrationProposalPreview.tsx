@@ -15,7 +15,11 @@ import { formatMetres } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { drawCalibrationClip, type ClipPoint, type DrawnClip } from '../lib/calibration-clip'
-import { CLIP_ASPECT, proposedCalibrationOf, type ProposedCalibration } from '../lib/calibration-proposal'
+import {
+  CLIP_ASPECT,
+  proposedCalibrationOf,
+  type ProposedCalibration,
+} from '../lib/calibration-proposal'
 import { ProposalReceipt } from './ProposalReceipt'
 import { FailureReasons } from './ProposalReceipts'
 
@@ -138,7 +142,9 @@ export function CalibrationReceipt({
 function PlaceCaption({ place }: { place: Place }) {
   const t = useTranslations(chatCopy)
   const pageText = t(
-    place.document ? 'cards.calibrationProposal.captionTail' : 'cards.calibrationProposal.captionPage',
+    place.document
+      ? 'cards.calibrationProposal.captionTail'
+      : 'cards.calibrationProposal.captionPage',
     { page: place.page }
   )
   return (
@@ -316,7 +322,12 @@ function SpanMark({ drawn, length }: { drawn: Drawn; length: string }) {
   return (
     <>
       <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible">
-        <line {...line} stroke="var(--paper-ink-foreground)" strokeWidth={4} strokeLinecap="round" />
+        <line
+          {...line}
+          stroke="var(--paper-ink-foreground)"
+          strokeWidth={4}
+          strokeLinecap="round"
+        />
         <line
           {...line}
           stroke="var(--paper-ink)"

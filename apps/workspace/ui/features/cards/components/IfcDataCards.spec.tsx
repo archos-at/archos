@@ -1,11 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import {
-  IfcComplianceCard,
-  IfcDiffCard,
-  IfcElementCard,
-  IfcScheduleCard,
-} from './IfcDataCards'
+import { IfcComplianceCard, IfcDiffCard, IfcElementCard, IfcScheduleCard } from './IfcDataCards'
 
 const MODELS = {
   models: [
@@ -363,7 +358,9 @@ describe('IfcDiffCard', () => {
         projectId="p1"
       />
     )
-    await waitFor(() => expect(screen.getByText(/not available in this project/)).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByText(/not available in this project/)).toBeInTheDocument()
+    )
     expect(queriedOps(fetchMock)).toEqual([])
   })
 
@@ -440,10 +437,19 @@ describe('IfcComplianceCard', () => {
   })
 
   it('says a hint as the records word it, in place of counts that would read as missing data', async () => {
-    const hint = 'Hinweis: Schwellwerte aus Ausgabe Mai 2023; am Standort gilt Ausgabe April 2019 über StBTV'
+    const hint =
+      'Hinweis: Schwellwerte aus Ausgabe Mai 2023; am Standort gilt Ausgabe April 2019 über StBTV'
     const [fire, room] = COMPLIANCE.compliance
     stubFetch({ models: MODELS, query: { compliance: [{ ...fire, hint }, room] } })
-    render(<IfcComplianceCard title="Anforderungen" modelFile="haus-a_v2.ifc" ruleIds={[]} note={null} projectId="p1" />)
+    render(
+      <IfcComplianceCard
+        title="Anforderungen"
+        modelFile="haus-a_v2.ifc"
+        ruleIds={[]}
+        note={null}
+        projectId="p1"
+      />
+    )
     expect(await screen.findByText(hint)).toBeInTheDocument()
     expect(screen.queryByText(/34 not decidable/)).not.toBeInTheDocument()
   })
@@ -490,7 +496,9 @@ describe('IfcComplianceCard', () => {
         projectId="p1"
       />
     )
-    expect(await screen.findByText(/no legal advice and no formal proof of compliance/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/no legal advice and no formal proof of compliance/)
+    ).toBeInTheDocument()
   })
 
   it('runs the catalogue with the project’s Gebäudeklasse, like the model page does', async () => {

@@ -17,7 +17,10 @@ const render = (ui: ReactElement) =>
   )
 
 const WORK = JSON.parse(
-  readFileSync(resolve(__dirname, '../../../../../../tests/fixtures/answer_meta/work_payload.json'), 'utf-8')
+  readFileSync(
+    resolve(__dirname, '../../../../../../tests/fixtures/answer_meta/work_payload.json'),
+    'utf-8'
+  )
 ) as unknown
 
 describe('WorkReportCard', () => {
@@ -29,9 +32,16 @@ describe('WorkReportCard', () => {
     const order = [...container.querySelectorAll('[data-testid^="work-report-"]')].map((node) =>
       node.getAttribute('data-testid')
     )
-    expect(order).toEqual(['work-report-proposed', 'work-report-blocked', 'work-report-next', 'work-report-done'])
+    expect(order).toEqual([
+      'work-report-proposed',
+      'work-report-blocked',
+      'work-report-next',
+      'work-report-done',
+    ])
     expect(screen.getByText('Vorgeschlagen, wartet auf Sie')).toBeInTheDocument()
-    expect(screen.getByText('Thomas Wagner als Bearbeiter ins Projekt aufnehmen')).toBeInTheDocument()
+    expect(
+      screen.getByText('Thomas Wagner als Bearbeiter ins Projekt aufnehmen')
+    ).toBeInTheDocument()
     expect(screen.getByText(/Wer: Fachplaner Brandschutz/)).toBeInTheDocument()
     expect(screen.getByText(/bis heute/)).toBeInTheDocument()
   })

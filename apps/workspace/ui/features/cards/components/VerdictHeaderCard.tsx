@@ -54,8 +54,8 @@ export const VerdictHeaderCard: FC<VerdictHeaderCardProps> = ({
           break is the guarantee that nothing ever overflows the card. */}
       <p
         className={cn(
-          'hyphens-auto break-words text-balance text-foreground',
-          text.length > LONG_VERDICT ? 'card-figure-24' : 'card-figure-30',
+          'text-foreground text-balance break-words hyphens-auto',
+          text.length > LONG_VERDICT ? 'card-figure-24' : 'card-figure-30'
         )}
       >
         {text}
@@ -82,7 +82,7 @@ export const VerdictHeaderCard: FC<VerdictHeaderCardProps> = ({
                 key={segment}
                 className={cn(
                   'size-[5px] rounded-full',
-                  segment <= conf.level ? 'bg-foreground' : 'bg-foreground/20',
+                  segment <= conf.level ? 'bg-foreground' : 'bg-foreground/20'
                 )}
               />
             ))}
@@ -92,7 +92,7 @@ export const VerdictHeaderCard: FC<VerdictHeaderCardProps> = ({
       )}
 
       {confidence_reason && (
-        <p className="card-caption max-w-prose text-muted-foreground">{confidence_reason}</p>
+        <p className="card-caption text-muted-foreground max-w-prose">{confidence_reason}</p>
       )}
 
       <NormRefFooter reference={reference} bare={flat} />

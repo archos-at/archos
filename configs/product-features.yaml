@@ -428,6 +428,14 @@ features:
       - /app/organization/storage
     clicks: [office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save]
 
+  - id: office.appearance
+    capability: The office
+    label: Erscheinungsbild der Dateien
+    visits:
+      - /app/organization/design
+      - '/app/projects/[id]/settings/design'
+    clicks: [appearance-font-change, appearance-samples-make, appearance-proposal-details]
+
   - id: person.profile
     capability: The person
     label: Profil und Einstellungen

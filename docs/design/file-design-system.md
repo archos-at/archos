@@ -298,6 +298,16 @@ The only new things are storage, an editor and an import.
   sample per format, made the way the agent makes files. Saving compiles and
   validates the system: every slot present, contrast, and a licence confirmation for
   each embedded face.
+  As built (6b): the basics come first (the logo, a highlight colour from swatches
+  that also tints `accentSoft`, the title and body text colours, the two faces as
+  samples), every other slot under „Weitere Einstellungen“, folded until a refusal
+  names something inside; a page drawn from the draft shows each pick before saving,
+  and the sample files sit beside it.
+- **In the chat.** The agent sets the look up with the person through the same
+  operations: it reads, imports and checks, and its `design-system-create` or
+  `design-system-update` is a proposal whose card is the proposed look and what
+  changes, not its JSON ([proposed-changes.md](../architecture/proposed-changes.md)).
+  The person applies it there; the settings page shows the result.
 - **Import** (slice 7, built). `design-system-import` reads the office's own files,
   at most four: a letterhead .docx, a .dotx, .potx or .xltx (or their documents) and
   past PDFs. It takes only what the formats state. From an Office file: the theme

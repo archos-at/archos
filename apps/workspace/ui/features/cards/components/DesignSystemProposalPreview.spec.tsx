@@ -1,0 +1,156 @@
+import { render, screen, waitFor, within } from '@/test-utils'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import brandDesign from '@/shared/document-design/default/design.json'
+import { server } from '@/mocks/server'
+import { PRODUCT_NAME } from '@/lib/brand'
+import type { DesignJson } from '@/adapters/api/design-systems-client'
+import type { ProposedChangeView } from '@/lib/proposals/types'
+import { DesignSystemProposalReceipt } from './DesignSystemProposalPreview'
+import {
+  PROPOSAL_ID,
+  proposalBase,
+  requests,
+  resetKit,
+  serve,
+  startRecording,
+} from './proposal-test-kit'
+
+vi.mock('@/features/chat/store', () => {
+  const state = {
+    projectId: null,
+    currentConversation: null,
+    conversations: [],
+    setCardDecision: vi.fn(),
+  }
+  const useChatStore = (selector: (s: typeof state) => unknown) => selector(state)
+  useChatStore.getState = () => state
+  return { useChatStore }
+})
+vi.mock('@/features/chat/hooks/use-project-facts', () => ({
+  invalidateProjectFacts: vi.fn(),
+  useProjectFacts: () => null,
+}))
+
+type OperationProposal = Extract<ProposedChangeView, { kind: 'operation' }>
+
+const SYSTEM_ID = '7c1d6f0e-4b52-4c1e-9a0b-3f5e2d8a1c44'
+const saved = (): DesignJson => ({
+  ...(structuredClone(brandDesign) as unknown as DesignJson),
+  name: 'Büro Berger',
+})
+const README = '# Regeln\n'
+
+function proposedDesign(edit: (design: DesignJson) => void): DesignJson {
+  const design = saved()
+  edit(design)
+  return design
+}
+
+const proposal = (
+  input: Record<string, unknown>,
+  operation = 'design-system-update'
+): OperationProposal => ({
+  ...proposalBase(),
+  kind: 'operation',
+  payload: { operation, input, summary: 'Change a design system’s slots or rules' },
+  targets: [],
+})
+
+function serveSaved() {
+  server.use(
+    http.get(`/api/design-systems/${SYSTEM_ID}`, () =>
+      HttpResponse.json({
+        designSystem: {
+          id: SYSTEM_ID,
+          name: 'Büro Berger',
+          scope: 'organization',
+          revision: 'r',
+          design: saved(),
+          readme: README,
+          manifest: {},
+          files: [],
+        },
+      })
+    )
+  )
+}
+
+const renderCard = (input: Record<string, unknown>, operation = 'design-system-update') =>
+  render(
+    <DesignSystemProposalReceipt
+      proposalId={PROPOSAL_ID}
+      title="Change a design system’s slots or rules"
+      operation={operation}
+      input={input}
+    />
+  )
+
+beforeEach(() => startRecording())
+afterEach(() => resetKit())
+
+describe('a proposed change to the office’s appearance, in the chat', () => {
+  it('shows the look it makes and each changed colour as before and after, with no JSON in sight, and applies on one press', async () => {
+    const design = proposedDesign((next) => {
+      ;(next.color.accent as { value: string }).value = '#1d4ed8'
+    })
+    const input = { params: { id: SYSTEM_ID }, body: { design, readme: README } }
+    serve(proposal(input))
+    serveSaved()
+    let applied = 0
+    server.use(
+      http.post(`/api/proposals/${PROPOSAL_ID}/apply`, () => {
+        applied += 1
+        return HttpResponse.json({
+          proposal: { ...proposal(input), status: 'applied', results: [] },
+        })
+      })
+    )
+    const user = userEvent.setup()
+    const { container } = renderCard(input)
+
+    const changes = await screen.findByTestId('design-system-proposal')
+    await waitFor(() => expect(within(changes).getByText('Accent')).toBeInTheDocument())
+    expect(within(changes).getByText('from #c42b1c to #1d4ed8')).toBeInTheDocument()
+    expect(screen.getByTestId('design-system-sample-page').innerHTML).toContain('#1d4ed8')
+    expect(container).not.toHaveTextContent('"color"')
+    expect(container).not.toHaveTextContent('design-system-update')
+
+    const apply = screen.getByRole('button', { name: 'Apply' })
+    expect(apply).not.toHaveAttribute('aria-disabled')
+    await user.click(apply)
+    await waitFor(() => expect(applied).toBe(1))
+    expect(requests).toContain(`GET /api/design-systems/${SYSTEM_ID}`)
+  })
+
+  it('keeps „Apply“ waiting until the person has opened what the picture cannot show: new guidance', async () => {
+    const input = { params: { id: SYSTEM_ID }, body: { readme: '# Regeln\n\nNie Rot auf Blau.\n' } }
+    serve(proposal(input))
+    serveSaved()
+    const user = userEvent.setup()
+    renderCard(input)
+
+    expect(await screen.findByText(`The guidance for ${PRODUCT_NAME} changes.`)).toBeInTheDocument()
+    expect(screen.getByText('Colours, fonts and the name stay as they are.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Apply' })).toHaveAttribute('aria-disabled', 'true')
+    await user.click(screen.getByRole('button', { name: 'Show every detail' }))
+    expect(screen.getByTestId('design-system-proposal-details')).toHaveTextContent(
+      'Nie Rot auf Blau.'
+    )
+    expect(screen.getByRole('button', { name: 'Apply' })).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('compares a new system with the one it starts from', async () => {
+    const design = proposedDesign((next) => {
+      next.name = 'Atelier Nord'
+    })
+    const input = { body: { from: SYSTEM_ID, design } }
+    serve(proposal(input, 'design-system-create'))
+    serveSaved()
+    renderCard(input, 'design-system-create')
+
+    expect(await screen.findByText('Compared with the look in use now')).toBeInTheDocument()
+    expect(await screen.findByText('Name: Atelier Nord')).toBeInTheDocument()
+  })
+})

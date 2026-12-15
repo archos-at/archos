@@ -51,9 +51,8 @@ const RESOLVED_FILE = {
 }
 
 vi.mock('@/features/documents/hooks/use-surfaced-documents', async (importOriginal) => {
-  const actual = await importOriginal<
-    typeof import('@/features/documents/hooks/use-surfaced-documents')
-  >()
+  const actual =
+    await importOriginal<typeof import('@/features/documents/hooks/use-surfaced-documents')>()
   return {
     ...actual,
     useSurfacedDocuments: (documents: { file_name: string }[]) => ({
@@ -97,7 +96,10 @@ const REQUIRED_FIELDS: Record<string, string[]> = Object.fromEntries(
 beforeEach(() => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }))
+    vi.fn(
+      async () =>
+        new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })
+    )
   )
 })
 

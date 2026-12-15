@@ -14,13 +14,17 @@ const setCardDecision = vi.fn()
 
 const mockStoreState = () => ({
   projectId: 'proj-1',
-  currentConversation: { id: 'conv-1', messages: [{ id: 'msg-1', cardInteractions: mockCardInteractions }] },
+  currentConversation: {
+    id: 'conv-1',
+    messages: [{ id: 'msg-1', cardInteractions: mockCardInteractions }],
+  },
   conversations: [],
   setCardDecision,
 })
 
 vi.mock('@/features/chat/store', () => {
-  const useChatStore = (selector: (s: ReturnType<typeof mockStoreState>) => unknown) => selector(mockStoreState())
+  const useChatStore = (selector: (s: ReturnType<typeof mockStoreState>) => unknown) =>
+    selector(mockStoreState())
   useChatStore.getState = () => mockStoreState()
   return { useChatStore }
 })
@@ -86,7 +90,10 @@ const REPLY: CanvasActivityItem = {
   excerpt: 'Im Türenbuch als EI2 30-C geführt.',
 }
 
-const SET: CanvasActivityItem = { ...(STAIR as Extract<CanvasActivityItem, { action: 'proposed' }>), action: 'created' }
+const SET: CanvasActivityItem = {
+  ...(STAIR as Extract<CanvasActivityItem, { action: 'proposed' }>),
+  action: 'created',
+}
 
 const RESOLVED: CanvasActivityItem = {
   action: 'changed',
@@ -192,14 +199,24 @@ function stubRoutes({
 class SeenObserver {
   constructor(private readonly callback: IntersectionObserverCallback) {}
   observe() {
-    this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver)
+    this.callback(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      this as unknown as IntersectionObserver
+    )
   }
   unobserve() {}
   disconnect() {}
 }
 
 const renderCard = (items: CanvasActivityItem[], messageId: string | undefined = 'msg-1') =>
-  render(<CanvasActivityCard document={DOC} items={items} messageId={messageId} cardKey="canvas_activity-0" />)
+  render(
+    <CanvasActivityCard
+      document={DOC}
+      items={items}
+      messageId={messageId}
+      cardKey="canvas_activity-0"
+    />
+  )
 
 beforeEach(() => {
   calls = []
@@ -240,7 +257,9 @@ describe('CanvasActivityCard — what it says', () => {
   it('names every act the card holds in one line', () => {
     renderCard([SET, RESOLVED, DELETED, REPLY])
     expect(
-      screen.getByText('1 annotation set, 1 annotation changed, 1 annotation deleted, replied in one thread')
+      screen.getByText(
+        '1 annotation set, 1 annotation changed, 1 annotation deleted, replied in one thread'
+      )
     ).toBeInTheDocument()
   })
 
@@ -262,7 +281,10 @@ describe('CanvasActivityCard — the answer per mark', () => {
     await user.click(screen.getByRole('button', { name: 'Take over annotation 7' }))
 
     await waitFor(() => expect(screen.getAllByTestId('canvas-activity-state')).toHaveLength(1))
-    expect(screen.getAllByTestId('canvas-activity-proposed')[0]).toHaveAttribute('data-state', 'open')
+    expect(screen.getAllByTestId('canvas-activity-proposed')[0]).toHaveAttribute(
+      'data-state',
+      'open'
+    )
     const patch = calls.find((call) => call.method === 'PATCH')
     expect(patch?.url).toBe(`/api/documents/${DOC.id}/annotations/ann-7`)
     expect(patch?.body).toEqual({ status: 'open', expectedStatus: 'proposed' })
@@ -276,8 +298,13 @@ describe('CanvasActivityCard — the answer per mark', () => {
 
     await user.click(screen.getByRole('button', { name: 'Discard annotation 7' }))
 
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Discarded'))
-    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ status: 'dismissed', expectedStatus: 'proposed' })
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Discarded')
+    )
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+      status: 'dismissed',
+      expectedStatus: 'proposed',
+    })
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 
@@ -287,12 +314,21 @@ describe('CanvasActivityCard — the answer per mark', () => {
 
     await user.click(screen.getByRole('button', { name: 'Take over annotation 7' }))
 
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Taken over'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Taken over')
+    )
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 
   it('offers no answer on a read-only surface where nothing owns the card', () => {
-    render(<CanvasActivityCard document={DOC} items={[STAIR, DOOR]} cardKey="canvas_activity-0" decisionsMustPersist />)
+    render(
+      <CanvasActivityCard
+        document={DOC}
+        items={[STAIR, DOOR]}
+        cardKey="canvas_activity-0"
+        decisionsMustPersist
+      />
+    )
 
     expect(screen.queryByRole('button', { name: /Take over/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Discard/ })).toBeNull()
@@ -300,11 +336,11 @@ describe('CanvasActivityCard — the answer per mark', () => {
 
   it('answers only the proposal it shows: one a colleague discarded meanwhile is not reopened', async () => {
     stubRoutes({
-      list: [
-        [view('ann-7', 7)],
-        [view('ann-7', 7, { status: 'dismissed', closedByName: 'Ben' })],
-      ],
-      patch: () => ({ status: 409, body: { error: 'Somebody changed this Anmerkung a moment ago.', code: 'CONFLICT' } }),
+      list: [[view('ann-7', 7)], [view('ann-7', 7, { status: 'dismissed', closedByName: 'Ben' })]],
+      patch: () => ({
+        status: 409,
+        body: { error: 'Somebody changed this Anmerkung a moment ago.', code: 'CONFLICT' },
+      }),
     })
     const user = userEvent.setup()
     renderCard([STAIR])
@@ -312,23 +348,33 @@ describe('CanvasActivityCard — the answer per mark', () => {
 
     await user.click(screen.getByRole('button', { name: 'Take over annotation 7' }))
 
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Discarded'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Discarded')
+    )
     expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Ben')
-    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ status: 'open', expectedStatus: 'proposed' })
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+      status: 'open',
+      expectedStatus: 'proposed',
+    })
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 
   it('shows what happened on a 409 and records nothing', async () => {
     stubRoutes({
       list: [[view('ann-7', 7)], [view('ann-7', 7, { status: 'open', acceptedByName: 'Ben' })]],
-      patch: () => ({ status: 409, body: { error: 'Somebody changed this Anmerkung a moment ago.', code: 'CONFLICT' } }),
+      patch: () => ({
+        status: 409,
+        body: { error: 'Somebody changed this Anmerkung a moment ago.', code: 'CONFLICT' },
+      }),
     })
     const user = userEvent.setup()
     renderCard([STAIR])
 
     await user.click(screen.getByRole('button', { name: 'Discard annotation 7' }))
 
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Taken over'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Taken over')
+    )
     expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Ben')
     expect(setCardDecision).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'Discard annotation 7' })).toBeNull()
@@ -338,11 +384,14 @@ describe('CanvasActivityCard — the answer per mark', () => {
     mockCardInteractions = {
       'canvas_activity-0#ann-7': { decision: 'accepted', decidedAt: '2026-10-13T08:00:00.000Z' },
     }
-    vi.stubGlobal('IntersectionObserver', class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    })
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    )
     renderCard([STAIR])
 
     expect(screen.getByTestId('canvas-activity-proposed')).toHaveAttribute('data-state', 'open')
@@ -354,7 +403,9 @@ describe('CanvasActivityCard — the answer per mark', () => {
     stubRoutes({ list: [[view('ann-7', 7, { status: 'resolved', closedByName: 'Ben' })]] })
     renderCard([STAIR])
 
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Resolved'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Resolved')
+    )
     expect(screen.queryByRole('button', { name: 'Take over annotation 7' })).toBeNull()
   })
 
@@ -362,15 +413,21 @@ describe('CanvasActivityCard — the answer per mark', () => {
     stubRoutes({ list: [[view('ann-7', 7, { canEdit: false })]] })
     renderCard([STAIR])
 
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Take over annotation 7' })).toBeNull())
-    expect(screen.getByRole('button', { name: 'Show annotation 7 in the document' })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Take over annotation 7' })).toBeNull()
+    )
+    expect(
+      screen.getByRole('button', { name: 'Show annotation 7 in the document' })
+    ).toBeInTheDocument()
   })
 
   it('says a deleted mark is gone and offers neither answer nor the way to it', async () => {
     stubRoutes({ list: [[]] })
     renderCard([STAIR])
 
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('No longer there'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('No longer there')
+    )
     expect(screen.queryByRole('button', { name: 'Show annotation 7 in the document' })).toBeNull()
   })
 })
@@ -391,15 +448,29 @@ describe('CanvasActivityCard — what the person asked for', () => {
 
   it('undoes a change through the reader’s PATCH, guarded by the status the agent left, and keeps nothing on the message', async () => {
     stubRoutes({
-      list: [[view('ann-4', 4, { status: 'resolved', authorKind: 'person', closedBy: 'user_1', closedByName: 'Anna' })]],
-      patch: (id) => ({ status: 200, body: { annotation: view(id, 4, { status: 'open', authorKind: 'person' }) } }),
+      list: [
+        [
+          view('ann-4', 4, {
+            status: 'resolved',
+            authorKind: 'person',
+            closedBy: 'user_1',
+            closedByName: 'Anna',
+          }),
+        ],
+      ],
+      patch: (id) => ({
+        status: 200,
+        body: { annotation: view(id, 4, { status: 'open', authorKind: 'person' }) },
+      }),
     })
     const user = userEvent.setup()
     renderCard([RESOLVED])
 
     await user.click(await screen.findByRole('button', { name: 'Undo the change to annotation 4' }))
 
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-changed')).toHaveAttribute('data-undone', 'true'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-changed')).toHaveAttribute('data-undone', 'true')
+    )
     const patch = calls.find((call) => call.method === 'PATCH')
     expect(patch?.url).toBe(`/api/documents/${DOC.id}/annotations/ann-4`)
     expect(patch?.body).toEqual({ status: 'open', expectedStatus: 'resolved' })
@@ -408,8 +479,13 @@ describe('CanvasActivityCard — what the person asked for', () => {
 
   it('puts an assignee back as it was: none', async () => {
     stubRoutes({
-      list: [[view('ann-4', 4, { status: 'open', authorKind: 'person', assigneeUserId: 'user_anna' })]],
-      patch: (id) => ({ status: 200, body: { annotation: view(id, 4, { status: 'open', authorKind: 'person' }) } }),
+      list: [
+        [view('ann-4', 4, { status: 'open', authorKind: 'person', assigneeUserId: 'user_anna' })],
+      ],
+      patch: (id) => ({
+        status: 200,
+        body: { annotation: view(id, 4, { status: 'open', authorKind: 'person' }) },
+      }),
     })
     const user = userEvent.setup()
     renderCard([ASSIGNED])
@@ -417,7 +493,10 @@ describe('CanvasActivityCard — what the person asked for', () => {
     await user.click(await screen.findByRole('button', { name: 'Undo the change to annotation 4' }))
 
     await waitFor(() => expect(calls.some((call) => call.method === 'PATCH')).toBe(true))
-    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ assigneeUserId: null, expectedStatus: 'open' })
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+      assigneeUserId: null,
+      expectedStatus: 'open',
+    })
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 
@@ -425,7 +504,11 @@ describe('CanvasActivityCard — what the person asked for', () => {
     stubRoutes({ list: [[view('ann-4', 4, { status: 'open', authorKind: 'person' })]] })
     renderCard([RESOLVED])
 
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Changed since, now open'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent(
+        'Changed since, now open'
+      )
+    )
     expect(screen.queryByRole('button', { name: 'Undo the change to annotation 4' })).toBeNull()
   })
 
@@ -436,20 +519,32 @@ describe('CanvasActivityCard — what the person asked for', () => {
         [view('ann-4', 4, { status: 'resolved', authorKind: 'person', closedBy: 'user_1' })],
         [view('ann-4', 4, { status: 'open', authorKind: 'person' })],
       ],
-      patch: () => ({ status: 409, body: { error: 'Somebody changed this Anmerkung a moment ago.', code: 'CONFLICT' } }),
+      patch: () => ({
+        status: 409,
+        body: { error: 'Somebody changed this Anmerkung a moment ago.', code: 'CONFLICT' },
+      }),
     })
     const user = userEvent.setup()
     renderCard([RESOLVED])
 
     await user.click(await screen.findByRole('button', { name: 'Undo the change to annotation 4' }))
 
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Changed since, now open'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent(
+        'Changed since, now open'
+      )
+    )
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 
   it('offers no undo where a person’s PATCH has no way back: a proposal the agent took over', () => {
     renderCard([
-      { ...RESOLVED, status: 'open', changes: [{ field: 'status', before: 'proposed', after: 'open' }], note: 'Übernommen.' },
+      {
+        ...RESOLVED,
+        status: 'open',
+        changes: [{ field: 'status', before: 'proposed', after: 'open' }],
+        note: 'Übernommen.',
+      },
     ])
     expect(screen.getByText('taken over')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Undo the change to annotation 4' })).toBeNull()
@@ -486,7 +581,10 @@ describe('CanvasActivityCard — into the document', () => {
 
     await user.click(screen.getByTestId('canvas-activity-show'))
 
-    expect(openReviewAt).toHaveBeenCalledWith({ documentId: DOC.id, annotationId: 'ann-4' }, expect.anything())
+    expect(openReviewAt).toHaveBeenCalledWith(
+      { documentId: DOC.id, annotationId: 'ann-4' },
+      expect.anything()
+    )
   })
 
   it('says so when the document could not be opened', async () => {
@@ -522,7 +620,10 @@ const change = (patch: Partial<AgentChangeView> = {}): AgentChangeView => ({
   ...patch,
 })
 
-const RECORDED: CanvasActivityItem = { ...(RESOLVED as Extract<CanvasActivityItem, { action: 'changed' }>), annotation_id: ANN4 }
+const RECORDED: CanvasActivityItem = {
+  ...(RESOLVED as Extract<CanvasActivityItem, { action: 'changed' }>),
+  annotation_id: ANN4,
+}
 
 const RECORDED_MARK = view(ANN4, 4, { status: 'resolved', authorKind: 'person' })
 
@@ -557,11 +658,20 @@ describe('CanvasActivityCard — the server’s record wins', () => {
 
   it('says who undid a change, from the record, and offers it no more', async () => {
     turnChanges.mockResolvedValue({
-      changes: [change({ undoneAt: '2026-10-13T09:00:00.000Z', undoneBy: 'user_anna', undoneByName: 'Anna', canUndo: false })],
+      changes: [
+        change({
+          undoneAt: '2026-10-13T09:00:00.000Z',
+          undoneBy: 'user_anna',
+          undoneByName: 'Anna',
+          canUndo: false,
+        }),
+      ],
     })
     renderCard([RECORDED])
 
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Undone'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Undone')
+    )
     expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Anna')
     expect(screen.getByTestId('canvas-activity-changed')).toHaveAttribute('data-undone', 'true')
     expect(screen.queryByRole('button', { name: UNDO_BUTTON })).toBeNull()
@@ -569,7 +679,10 @@ describe('CanvasActivityCard — the server’s record wins', () => {
 
   it('lets the record beat a decision this browser stored', async () => {
     mockCardInteractions = {
-      [`canvas_activity-0#${ANN4}@0`]: { decision: 'rejected', decidedAt: '2026-10-13T08:00:00.000Z' },
+      [`canvas_activity-0#${ANN4}@0`]: {
+        decision: 'rejected',
+        decidedAt: '2026-10-13T08:00:00.000Z',
+      },
     }
     turnChanges.mockResolvedValue({ changes: [change({ undoneAt: null, canUndo: true })] })
     renderCard([RECORDED])
@@ -579,9 +692,23 @@ describe('CanvasActivityCard — the server’s record wins', () => {
   })
 
   it('shows whom a mark set on request was for, and undoes it through the record', async () => {
-    const created = change({ id: '00000000-0000-4000-8000-0000000000b2', annotationId: 'ann-7', objectId: 'ann-7', op: 'create', before: null, after: { status: 'open' } })
+    const created = change({
+      id: '00000000-0000-4000-8000-0000000000b2',
+      annotationId: 'ann-7',
+      objectId: 'ann-7',
+      op: 'create',
+      before: null,
+      after: { status: 'open' },
+    })
     turnChanges.mockResolvedValue({ changes: [created] })
-    undo.mockResolvedValue({ change: { ...created, undoneAt: '2026-10-13T09:00:00.000Z', undoneByName: 'Miriam', canUndo: false } })
+    undo.mockResolvedValue({
+      change: {
+        ...created,
+        undoneAt: '2026-10-13T09:00:00.000Z',
+        undoneByName: 'Miriam',
+        canUndo: false,
+      },
+    })
     stubRoutes({ list: [[view('ann-7', 7, { status: 'open' })], []] })
     const user = userEvent.setup()
     renderCard([SET])
@@ -589,19 +716,29 @@ describe('CanvasActivityCard — the server’s record wins', () => {
     await user.click(await screen.findByRole('button', { name: 'Undo the change to annotation 7' }))
 
     expect(undo).toHaveBeenCalledWith(created.id)
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Undone'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Undone')
+    )
     expect(screen.getByTestId('canvas-activity-for')).toHaveTextContent('for Miriam')
   })
 
   it('offers a proposal no undo: its two answers are the way back', async () => {
-    const proposed = change({ annotationId: 'ann-7', objectId: 'ann-7', op: 'create', before: null, after: { status: 'proposed' } })
+    const proposed = change({
+      annotationId: 'ann-7',
+      objectId: 'ann-7',
+      op: 'create',
+      before: null,
+      after: { status: 'proposed' },
+    })
     turnChanges.mockResolvedValue({ changes: [proposed] })
     stubRoutes({ list: [[view('ann-7', 7)]] })
     renderCard([STAIR])
 
     await screen.findByText('for Miriam')
     expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull()
-    expect(await screen.findByRole('button', { name: 'Take over annotation 7' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Take over annotation 7' })
+    ).toBeInTheDocument()
   })
 
   it('pairs two changes to one mark in the order the turn made them', async () => {
@@ -609,7 +746,12 @@ describe('CanvasActivityCard — the server’s record wins', () => {
     turnChanges.mockResolvedValue({
       changes: [
         change({ id: '00000000-0000-4000-8000-0000000000b3', onBehalfOfName: 'Miriam' }),
-        change({ id: '00000000-0000-4000-8000-0000000000b4', onBehalfOfName: 'Ben', before: null, after: { assigneeUserId: 'user_anna' } }),
+        change({
+          id: '00000000-0000-4000-8000-0000000000b4',
+          onBehalfOfName: 'Ben',
+          before: null,
+          after: { assigneeUserId: 'user_anna' },
+        }),
       ],
     })
     renderCard([RECORDED, second])
@@ -620,8 +762,21 @@ describe('CanvasActivityCard — the server’s record wins', () => {
   })
 
   it('undoes a thread reply and a deletion through the record too', async () => {
-    const reply = change({ id: '00000000-0000-4000-8000-0000000000b5', objectKind: 'annotation_reply', op: 'create', before: null, after: { body: 'x' } })
-    const removal = change({ id: '00000000-0000-4000-8000-0000000000b6', annotationId: '00000000-0000-4000-8000-0000000000a9', annotationNumber: null, op: 'delete', before: { body: 'Doppelt gesetzt.' }, after: null })
+    const reply = change({
+      id: '00000000-0000-4000-8000-0000000000b5',
+      objectKind: 'annotation_reply',
+      op: 'create',
+      before: null,
+      after: { body: 'x' },
+    })
+    const removal = change({
+      id: '00000000-0000-4000-8000-0000000000b6',
+      annotationId: '00000000-0000-4000-8000-0000000000a9',
+      annotationNumber: null,
+      op: 'delete',
+      before: { body: 'Doppelt gesetzt.' },
+      after: null,
+    })
     turnChanges.mockResolvedValue({ changes: [reply, removal] })
     renderCard([{ ...REPLY, annotation_id: ANN4 } as CanvasActivityItem, DELETED])
 
@@ -634,22 +789,43 @@ describe('CanvasActivityCard — the card’s own copy is the fallback', () => {
     turnChanges.mockRejectedValue(new ChangeRequestError('down', 500, null))
     stubRoutes({
       list: [[view('ann-4', 4, { status: 'resolved', authorKind: 'person', closedBy: 'user_1' })]],
-      patch: (id) => ({ status: 200, body: { annotation: view(id, 4, { status: 'open', authorKind: 'person' }) } }),
+      patch: (id) => ({
+        status: 200,
+        body: { annotation: view(id, 4, { status: 'open', authorKind: 'person' }) },
+      }),
     })
     const user = userEvent.setup()
     renderCard([RESOLVED])
 
     await user.click(await screen.findByRole('button', { name: UNDO_BUTTON }))
 
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-changed')).toHaveAttribute('data-undone', 'true'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-changed')).toHaveAttribute('data-undone', 'true')
+    )
     expect(setCardDecision).not.toHaveBeenCalled()
     expect(undo).not.toHaveBeenCalled()
     expect(screen.queryByTestId('canvas-activity-for')).toBeNull()
   })
 
   it('keeps it for a row the record does not hold, while another row has its change', async () => {
-    turnChanges.mockResolvedValue({ changes: [change({ annotationId: 'ann-7', objectId: 'ann-7', op: 'create', after: { status: 'open' } })] })
-    stubRoutes({ list: [[view('ann-7', 7, { status: 'open' }), view('ann-4', 4, { status: 'resolved', authorKind: 'person' })]] })
+    turnChanges.mockResolvedValue({
+      changes: [
+        change({
+          annotationId: 'ann-7',
+          objectId: 'ann-7',
+          op: 'create',
+          after: { status: 'open' },
+        }),
+      ],
+    })
+    stubRoutes({
+      list: [
+        [
+          view('ann-7', 7, { status: 'open' }),
+          view('ann-4', 4, { status: 'resolved', authorKind: 'person' }),
+        ],
+      ],
+    })
     renderCard([SET, RESOLVED])
 
     await screen.findByText('for Miriam')
@@ -665,7 +841,13 @@ describe('CanvasActivityCard — undo through the record', () => {
     const original = change({ id: '00000000-0000-4000-8000-0000000000b7' })
     turnChanges.mockResolvedValue({ changes: [original] })
     undo.mockResolvedValue({
-      change: { ...original, undoneAt: '2026-10-13T09:00:00.000Z', undoneBy: 'user_miriam', undoneByName: 'Miriam', canUndo: false },
+      change: {
+        ...original,
+        undoneAt: '2026-10-13T09:00:00.000Z',
+        undoneBy: 'user_miriam',
+        undoneByName: 'Miriam',
+        canUndo: false,
+      },
     })
     const user = userEvent.setup()
     renderCard([RECORDED])
@@ -673,7 +855,9 @@ describe('CanvasActivityCard — undo through the record', () => {
     await user.click(await screen.findByRole('button', { name: UNDO_BUTTON }))
 
     expect(undo).toHaveBeenCalledWith(original.id)
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Undone'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Undone')
+    )
     expect(calls.some((call) => call.method === 'PATCH')).toBe(false)
     expect(setCardDecision).not.toHaveBeenCalled()
   })
@@ -698,23 +882,33 @@ describe('CanvasActivityCard — undo through the record', () => {
 
   it('shows who undid it after a refetch on already-undone', async () => {
     const original = change()
-    turnChanges
-      .mockResolvedValueOnce({ changes: [original] })
-      .mockResolvedValue({
-        changes: [{ ...original, undoneAt: '2026-10-13T09:00:00.000Z', undoneBy: 'user_anna', undoneByName: 'Anna', canUndo: false }],
-      })
+    turnChanges.mockResolvedValueOnce({ changes: [original] }).mockResolvedValue({
+      changes: [
+        {
+          ...original,
+          undoneAt: '2026-10-13T09:00:00.000Z',
+          undoneBy: 'user_anna',
+          undoneByName: 'Anna',
+          canUndo: false,
+        },
+      ],
+    })
     undo.mockRejectedValue(new ChangeRequestError('done', 409, 'already-undone'))
     const user = userEvent.setup()
     renderCard([RECORDED])
 
     await user.click(await screen.findByRole('button', { name: UNDO_BUTTON }))
 
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Anna'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Anna')
+    )
     expect(screen.queryByTestId('canvas-activity-notice')).toBeNull()
   })
 
   it('says it plainly when it cannot show who undid it', async () => {
-    turnChanges.mockResolvedValueOnce({ changes: [change()] }).mockRejectedValue(new ChangeRequestError('down', 500, null))
+    turnChanges
+      .mockResolvedValueOnce({ changes: [change()] })
+      .mockRejectedValue(new ChangeRequestError('down', 500, null))
     undo.mockRejectedValue(new ChangeRequestError('done', 409, 'already-undone'))
     const user = userEvent.setup()
     renderCard([RECORDED])
@@ -746,13 +940,29 @@ describe('CanvasActivityCard — live', () => {
     await screen.findByText('for Miriam')
 
     turnChanges.mockResolvedValue({
-      changes: [change({ undoneAt: '2026-10-13T09:00:00.000Z', undoneBy: 'user_anna', undoneByName: 'Anna', canUndo: false })],
+      changes: [
+        change({
+          undoneAt: '2026-10-13T09:00:00.000Z',
+          undoneBy: 'user_anna',
+          undoneByName: 'Anna',
+          canUndo: false,
+        }),
+      ],
     })
     mockTouched = 1
-    rerender(<CanvasActivityCard document={DOC} items={[RECORDED]} messageId="msg-1" cardKey="canvas_activity-0" />)
+    rerender(
+      <CanvasActivityCard
+        document={DOC}
+        items={[RECORDED]}
+        messageId="msg-1"
+        cardKey="canvas_activity-0"
+      />
+    )
 
     await waitFor(() => expect(turnChanges).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Anna'))
+    await waitFor(() =>
+      expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Anna')
+    )
   })
 })
 
@@ -836,12 +1046,21 @@ describe('CanvasActivityCard — several proposals at once', () => {
     stubRoutes({
       list: [
         [view('ann-7', 7), view('ann-8', 8)],
-        [view('ann-7', 7, { status: 'open', acceptedByName: 'Anna' }), view('ann-8', 8, { status: 'open', acceptedByName: 'Reader' })],
+        [
+          view('ann-7', 7, { status: 'open', acceptedByName: 'Anna' }),
+          view('ann-8', 8, { status: 'open', acceptedByName: 'Reader' }),
+        ],
       ],
       patch: (id) =>
         id === 'ann-7'
-          ? { status: 409, body: { error: 'Somebody changed this Anmerkung a moment ago.', code: 'CONFLICT' } }
-          : { status: 200, body: { annotation: view(id, 8, { status: 'open', acceptedByName: 'Reader' }) } },
+          ? {
+              status: 409,
+              body: { error: 'Somebody changed this Anmerkung a moment ago.', code: 'CONFLICT' },
+            }
+          : {
+              status: 200,
+              body: { annotation: view(id, 8, { status: 'open', acceptedByName: 'Reader' }) },
+            },
     })
     const user = userEvent.setup()
     renderCard([STAIR, DOOR])
@@ -852,7 +1071,9 @@ describe('CanvasActivityCard — several proposals at once', () => {
     expect(skipped).toHaveTextContent('already handled by Anna')
     expect(screen.getAllByTestId('canvas-activity-skipped')).toHaveLength(1)
     expect(skipped.closest('li')).toHaveAttribute('data-testid', 'canvas-activity-proposed')
-    expect(within(skipped.closest('li') as HTMLElement).getByTestId('canvas-activity-state')).toHaveTextContent('Anna')
+    expect(
+      within(skipped.closest('li') as HTMLElement).getByTestId('canvas-activity-state')
+    ).toHaveTextContent('Anna')
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 
@@ -911,14 +1132,20 @@ describe('CanvasActivityCard — the thread at a glance', () => {
 
     const glance = await screen.findByTestId('canvas-activity-thread')
     expect(glance).toHaveTextContent('2 replies')
-    expect(glance).toHaveTextContent(`latest ${PRODUCT_NAME}: “Die Breite beträgt 1,10 m und liegt damit unter dem…”`)
+    expect(glance).toHaveTextContent(
+      `latest ${PRODUCT_NAME}: “Die Breite beträgt 1,10 m und liegt damit unter dem…”`
+    )
   })
 
   it('names a person by the directory name, and counts one reply in the singular', async () => {
-    stubRoutes({ list: [[view('ann-7', 7, { replies: [reply('r1', { body: 'Bitte prüfen.' })] })]] })
+    stubRoutes({
+      list: [[view('ann-7', 7, { replies: [reply('r1', { body: 'Bitte prüfen.' })] })]],
+    })
     renderCard([STAIR])
 
-    expect(await screen.findByTestId('canvas-activity-thread')).toHaveTextContent('1 reply · latest Anna: “Bitte prüfen.”')
+    expect(await screen.findByTestId('canvas-activity-thread')).toHaveTextContent(
+      '1 reply · latest Anna: “Bitte prüfen.”'
+    )
   })
 
   it('takes the newest reply by its time, not by its place in the list', async () => {
@@ -927,7 +1154,11 @@ describe('CanvasActivityCard — the thread at a glance', () => {
         [
           view('ann-7', 7, {
             replies: [
-              reply('r2', { createdAt: '2026-10-13T09:00:00.000Z', body: 'Neuere', createdByName: 'Ben' }),
+              reply('r2', {
+                createdAt: '2026-10-13T09:00:00.000Z',
+                body: 'Neuere',
+                createdByName: 'Ben',
+              }),
               reply('r1', { createdAt: '2026-10-13T08:00:00.000Z', body: 'Ältere' }),
             ],
           }),
@@ -936,7 +1167,9 @@ describe('CanvasActivityCard — the thread at a glance', () => {
     })
     renderCard([STAIR])
 
-    expect(await screen.findByTestId('canvas-activity-thread')).toHaveTextContent('latest Ben: “Neuere”')
+    expect(await screen.findByTestId('canvas-activity-thread')).toHaveTextContent(
+      'latest Ben: “Neuere”'
+    )
   })
 
   it('shows nothing for a thread without replies', async () => {
@@ -947,7 +1180,15 @@ describe('CanvasActivityCard — the thread at a glance', () => {
 
   it('shows it on a changed row and on a replied row too', async () => {
     stubRoutes({
-      list: [[view('ann-4', 4, { status: 'open', authorKind: 'person', replies: [reply('r1', { body: 'Danke' })] })]],
+      list: [
+        [
+          view('ann-4', 4, {
+            status: 'open',
+            authorKind: 'person',
+            replies: [reply('r1', { body: 'Danke' })],
+          }),
+        ],
+      ],
     })
     renderCard([ASSIGNED, REPLY])
 

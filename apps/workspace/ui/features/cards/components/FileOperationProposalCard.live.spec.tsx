@@ -32,14 +32,25 @@ const mockStoreState = () => ({
 })
 
 vi.mock('@/features/chat/store', () => {
-  const useChatStore = (selector: (s: ReturnType<typeof mockStoreState>) => unknown) => selector(mockStoreState())
+  const useChatStore = (selector: (s: ReturnType<typeof mockStoreState>) => unknown) =>
+    selector(mockStoreState())
   useChatStore.getState = () => mockStoreState()
   return { useChatStore }
 })
 
 const OPERATIONS = [
-  { document: 'Grundriss EG.pdf', source: 'project' as const, current: 'Nachweise', target_folder: 'Einreichung' },
-  { document: 'Grundriss OG.pdf', source: 'project' as const, current: '', target_folder: 'Einreichung' },
+  {
+    document: 'Grundriss EG.pdf',
+    source: 'project' as const,
+    current: 'Nachweise',
+    target_folder: 'Einreichung',
+  },
+  {
+    document: 'Grundriss OG.pdf',
+    source: 'project' as const,
+    current: '',
+    target_folder: 'Einreichung',
+  },
 ]
 
 type FileProposal = Extract<ProposedChangeView, { kind: 'file_operation' }>
@@ -89,7 +100,11 @@ describe('FileOperationProposalCard with a proposal_id — what it shows', () =>
         decidedAt: '2026-10-13T09:30:00.000Z',
         results: [
           { label: 'Grundriss EG.pdf', ok: true },
-          { label: 'Grundriss OG.pdf', ok: false, reason: '„Grundriss OG.pdf“ wurde nicht gefunden' },
+          {
+            label: 'Grundriss OG.pdf',
+            ok: false,
+            reason: '„Grundriss OG.pdf“ wurde nicht gefunden',
+          },
         ],
         canDecide: false,
       })
@@ -99,7 +114,9 @@ describe('FileOperationProposalCard with a proposal_id — what it shows', () =>
     expect(await screen.findByText('1 of 2 applied.')).toBeInTheDocument()
     expect(screen.getAllByTestId('file-operation-row-ok')).toHaveLength(1)
     expect(screen.getByTestId('file-operation-row-error')).toHaveTextContent('wurde nicht gefunden')
-    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Anna Berger · /)
+    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(
+      /^Applied by Anna Berger · /
+    )
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
   })
 
@@ -109,7 +126,12 @@ describe('FileOperationProposalCard with a proposal_id — what it shows', () =>
         payload: {
           operation: 'move',
           operations: [
-            { document: 'Brief.pdf', source: 'project', target_folder: 'Korrespondenz', reason: 'Ein Brief an die Behörde.' },
+            {
+              document: 'Brief.pdf',
+              source: 'project',
+              target_folder: 'Korrespondenz',
+              reason: 'Ein Brief an die Behörde.',
+            },
             { document: 'Mail.pdf', source: 'project', target_folder: 'Korrespondenz' },
           ],
           new_folder: { path: 'Korrespondenz', description: 'Briefe und Mails mit Behörden' },
@@ -121,9 +143,13 @@ describe('FileOperationProposalCard with a proposal_id — what it shows', () =>
     const newFolder = await screen.findByTestId('file-operation-new-folder')
     expect(newFolder).toHaveTextContent('New folder')
     expect(newFolder).toHaveTextContent('Korrespondenz')
-    expect(screen.getByTestId('file-operation-new-folder-description')).toHaveTextContent('Briefe und Mails mit Behörden')
+    expect(screen.getByTestId('file-operation-new-folder-description')).toHaveTextContent(
+      'Briefe und Mails mit Behörden'
+    )
     expect(screen.getAllByTestId('file-operation-row-reason')).toHaveLength(1)
-    expect(screen.getByTestId('file-operation-row-reason')).toHaveTextContent('Ein Brief an die Behörde.')
+    expect(screen.getByTestId('file-operation-row-reason')).toHaveTextContent(
+      'Ein Brief an die Behörde.'
+    )
     expect(screen.getAllByTestId('file-operation-row')).toHaveLength(2)
   })
 
@@ -146,14 +172,23 @@ describe('FileOperationProposalCard with a proposal_id — what it shows', () =>
         results: [{ label: 'Brief.pdf', ok: true }],
         payload: {
           operation: 'move',
-          operations: [{ document: 'Brief.pdf', source: 'project', target_folder: 'Korrespondenz', reason: 'Ein Brief.' }],
+          operations: [
+            {
+              document: 'Brief.pdf',
+              source: 'project',
+              target_folder: 'Korrespondenz',
+              reason: 'Ein Brief.',
+            },
+          ],
           new_folder: { path: 'Korrespondenz' },
         },
       })
     )
     render(card)
 
-    expect(await screen.findByTestId('file-operation-new-folder')).toHaveTextContent('Korrespondenz')
+    expect(await screen.findByTestId('file-operation-new-folder')).toHaveTextContent(
+      'Korrespondenz'
+    )
     expect(screen.queryByTestId('file-operation-new-folder-description')).toBeNull()
     expect(screen.getByTestId('file-operation-row-reason')).toHaveTextContent('Ein Brief.')
   })
@@ -198,7 +233,10 @@ describe('FileOperationProposalCard with a proposal_id — deciding', () => {
     expect(await screen.findByText('2 files moved.')).toBeInTheDocument()
     expect(screen.getAllByTestId('file-operation-row-ok')).toHaveLength(2)
     expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Mia Huber · /)
-    expect(requests).toEqual([`GET /api/proposals/${PROPOSAL_ID}`, `POST /api/proposals/${PROPOSAL_ID}/apply`])
+    expect(requests).toEqual([
+      `GET /api/proposals/${PROPOSAL_ID}`,
+      `POST /api/proposals/${PROPOSAL_ID}/apply`,
+    ])
     expect(changed).toHaveBeenCalledTimes(1)
     expect(setCardDecision).not.toHaveBeenCalled()
     unsubscribe()
@@ -235,7 +273,12 @@ describe('FileOperationProposalCard with a proposal_id — deciding', () => {
       http.post(`/api/proposals/${PROPOSAL_ID}/apply`, async () => {
         await new Promise((resolve) => setTimeout(resolve, 60))
         return HttpResponse.json({
-          proposal: proposal(decidedByAnna('applied', [{ label: 'a', ok: true }, { label: 'b', ok: true }])),
+          proposal: proposal(
+            decidedByAnna('applied', [
+              { label: 'a', ok: true },
+              { label: 'b', ok: true },
+            ])
+          ),
         })
       })
     )
@@ -285,7 +328,9 @@ describe('FileOperationProposalCard with a proposal_id — deciding', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Apply' }))
 
-    expect(await screen.findByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Anna Berger · /)
+    expect(await screen.findByTestId('proposal-decided-by')).toHaveTextContent(
+      /^Applied by Anna Berger · /
+    )
     expect(screen.getByTestId('proposal-overtaken')).toBeInTheDocument()
     expect(screen.queryByText('Could not be applied.')).toBeNull()
     expect(gets()).toHaveLength(2)
@@ -295,7 +340,9 @@ describe('FileOperationProposalCard with a proposal_id — deciding', () => {
   it('keeps the question open and says so when apply fails for another reason', async () => {
     serve(proposal())
     server.use(
-      http.post(`/api/proposals/${PROPOSAL_ID}/apply`, () => HttpResponse.json({ error: 'boom' }, { status: 500 }))
+      http.post(`/api/proposals/${PROPOSAL_ID}/apply`, () =>
+        HttpResponse.json({ error: 'boom' }, { status: 500 })
+      )
     )
     const user = userEvent.setup()
     render(card)
@@ -303,7 +350,9 @@ describe('FileOperationProposalCard with a proposal_id — deciding', () => {
     await user.click(await screen.findByRole('button', { name: 'Apply' }))
 
     expect(await screen.findByText('Could not be applied.')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).not.toHaveAttribute('aria-disabled'))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Apply' })).not.toHaveAttribute('aria-disabled')
+    )
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 })
@@ -331,7 +380,9 @@ describe('FileOperationProposalCard with a proposal_id — live', () => {
     stream.say(hint('applied'))
 
     expect(await screen.findByText('2 files moved.')).toBeInTheDocument()
-    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Anna Berger · /)
+    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(
+      /^Applied by Anna Berger · /
+    )
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
     expect(screen.queryByTestId('proposal-overtaken')).toBeNull()
     expect(gets()).toHaveLength(3)
@@ -352,7 +403,9 @@ describe('FileOperationProposalCard with a proposal_id — live', () => {
     stream.say(hint('dismissed'))
 
     expect(await screen.findByText('Discarded. Nothing was changed.')).toBeInTheDocument()
-    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Discarded by Anna Berger · /)
+    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(
+      /^Discarded by Anna Berger · /
+    )
   })
 
   it('reads again when the stream comes back, because a decision may have fallen in the gap', async () => {
@@ -407,7 +460,11 @@ describe('FileOperationProposalCard with a proposal_id — live', () => {
     await screen.findByRole('button', { name: 'Apply' })
     const stream = await openStream()
     await waitFor(() => expect(requests).toHaveLength(2))
-    server.use(http.get(`/api/proposals/${PROPOSAL_ID}`, () => HttpResponse.json({ error: 'boom' }, { status: 500 })))
+    server.use(
+      http.get(`/api/proposals/${PROPOSAL_ID}`, () =>
+        HttpResponse.json({ error: 'boom' }, { status: 500 })
+      )
+    )
     stream.say(hint('applied'))
     await waitFor(() => expect(requests).toHaveLength(3))
 

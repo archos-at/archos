@@ -13,7 +13,7 @@ import {
   projectDesignSystemParamsSchema,
   projectDesignSystemSetSchema,
 } from '@/lib/document-design/design-system-wire'
-import { DESIGN_SAMPLE_MEDIA_TYPES } from '@/lib/document-design/preview-media'
+import { DESIGN_SAMPLE_MEDIA_TYPES } from '@/shared/design-systems/preview'
 import type { AgentOperation } from '../operation'
 import { rawBodySchema } from '../upload-wire'
 
@@ -160,7 +160,7 @@ export const designSystemOperations = [
     params: designSystemParamsSchema,
     body: designSystemPreviewSchema,
     readOnly: true,
-    binaryResponse: [...DESIGN_SAMPLE_MEDIA_TYPES],
+    binaryResponse: Object.values(DESIGN_SAMPLE_MEDIA_TYPES),
     load: () => import('@/app/api/design-systems/[id]/preview/route'),
   },
   {

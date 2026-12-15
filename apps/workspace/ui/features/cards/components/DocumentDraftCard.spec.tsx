@@ -50,7 +50,10 @@ const FILED = {
 describe('DocumentDraftCard — the draft, before it is filed', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) }))
+    )
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -64,12 +67,17 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
 
   it('files the draft into the project on one press, and remembers that it did', async () => {
     stubFetch(() =>
-        Promise.resolve({
-          ok: true,
-          status: 201,
-          json: async () => ({ documentId: 'doc-1', versionId: 'ver-1', state: 'draft', alreadyFiled: false }),
+      Promise.resolve({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          documentId: 'doc-1',
+          versionId: 'ver-1',
+          state: 'draft',
+          alreadyFiled: false,
         }),
-      )
+      })
+    )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
 
@@ -77,7 +85,7 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
 
     expect(fetch).toHaveBeenCalledWith(
       '/api/conversations/conv-1/draft/file',
-      expect.objectContaining({ method: 'POST' }),
+      expect.objectContaining({ method: 'POST' })
     )
     expect(filingBody()).toEqual({
       path: DRAFT.path,
@@ -88,14 +96,21 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
     })
     expect(await screen.findByRole('link', { name: 'Open in the project' })).toHaveAttribute(
       'href',
-      expect.stringContaining('doc-1'),
+      expect.stringContaining('doc-1')
     )
-    await waitFor(() => expect(setCardDecision).toHaveBeenCalledWith('msg-1', 'document_draft-0', 'filed'))
+    await waitFor(() =>
+      expect(setCardDecision).toHaveBeenCalledWith('msg-1', 'document_draft-0', 'filed')
+    )
   })
 
   it('says it is filing while the request is in flight', async () => {
     let resolveFile!: (response: Response) => void
-    stubFetch(() => new Promise<Response>((resolve) => { resolveFile = resolve }))
+    stubFetch(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFile = resolve
+        })
+    )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
 
@@ -103,7 +118,9 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
     fileButton.focus()
     await user.keyboard('{Enter}')
     await screen.findByTestId('save-to-project')
-    await waitFor(() => expect(screen.getByTestId('save-to-project-submit')).not.toHaveAttribute('aria-disabled'))
+    await waitFor(() =>
+      expect(screen.getByTestId('save-to-project-submit')).not.toHaveAttribute('aria-disabled')
+    )
     await user.keyboard('{Enter}')
 
     const busy = screen.getByTestId('save-to-project-submit')
@@ -115,69 +132,87 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
     resolveFile({
       ok: true,
       status: 201,
-      json: async () => ({ documentId: 'doc-1', versionId: 'ver-1', state: 'draft', alreadyFiled: false }),
+      json: async () => ({
+        documentId: 'doc-1',
+        versionId: 'ver-1',
+        state: 'draft',
+        alreadyFiled: false,
+      }),
     } as Response)
     expect(await screen.findByRole('link', { name: 'Open in the project' })).toBeInTheDocument()
   })
 
   it('parks a same-name collision for an explicit confirmation, never a silent copy', async () => {
     stubFetch(() =>
-        Promise.resolve({
-          ok: false,
-          status: 409,
-          json: async () => ({
-            error: 'A document with this title is already in the project.',
-            code: 'CONFLICT',
-            details: { reason: 'same-name', documentId: 'doc-9', displayName: 'Bestehender Bericht' },
-          }),
+      Promise.resolve({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          error: 'A document with this title is already in the project.',
+          code: 'CONFLICT',
+          details: { reason: 'same-name', documentId: 'doc-9', displayName: 'Bestehender Bericht' },
         }),
-      )
+      })
+    )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
 
     await fileThroughDialog(user)
 
     expect(await screen.findByTestId('document-draft-conflict')).toBeInTheDocument()
-    expect(screen.getByText('A document with this name is already in the project.')).toBeInTheDocument()
-    expect(screen.getByTestId('document-draft-conflict-open')).toHaveTextContent('Bestehender Bericht')
+    expect(
+      screen.getByText('A document with this name is already in the project.')
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('document-draft-conflict-open')).toHaveTextContent(
+      'Bestehender Bericht'
+    )
     expect(setCardDecision).not.toHaveBeenCalled()
 
     stubFetch(() =>
-        Promise.resolve({
-          ok: true,
-          status: 201,
-          json: async () => ({ documentId: 'doc-2', versionId: 'ver-2', state: 'draft', alreadyFiled: false }),
+      Promise.resolve({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          documentId: 'doc-2',
+          versionId: 'ver-2',
+          state: 'draft',
+          alreadyFiled: false,
         }),
-      )
+      })
+    )
     await user.click(screen.getByRole('button', { name: 'File anyway' }))
 
     expect(filingBody()).toMatchObject({ force: true, folderId: null, name: `${DRAFT.title}.md` })
     expect(await screen.findByRole('link', { name: 'Open in the project' })).toHaveAttribute(
       'href',
-      expect.stringContaining('doc-2'),
+      expect.stringContaining('doc-2')
     )
-    await waitFor(() => expect(setCardDecision).toHaveBeenCalledWith('msg-1', 'document_draft-0', 'filed'))
+    await waitFor(() =>
+      expect(setCardDecision).toHaveBeenCalledWith('msg-1', 'document_draft-0', 'filed')
+    )
   })
 
   it('names the Files pane when the reference filed and moved on', async () => {
     stubFetch(() =>
-        Promise.resolve({
-          ok: false,
-          status: 409,
-          json: async () => ({
-            error: 'This draft has already been filed and is no longer a draft',
-            code: 'CONFLICT',
-            details: { reason: 'already-submitted' },
-          }),
+      Promise.resolve({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          error: 'This draft has already been filed and is no longer a draft',
+          code: 'CONFLICT',
+          details: { reason: 'already-submitted' },
         }),
-      )
+      })
+    )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
 
     await fileThroughDialog(user)
 
     await waitFor(() => expect(screen.getByTestId('save-to-project-error')).toBeInTheDocument())
-    expect(screen.getByText('This draft has already been filed. Continue in Files.')).toBeInTheDocument()
+    expect(
+      screen.getByText('This draft has already been filed. Continue in Files.')
+    ).toBeInTheDocument()
     expect(screen.queryByTestId('document-draft-conflict')).not.toBeInTheDocument()
     expect(setCardDecision).not.toHaveBeenCalled()
   })
@@ -186,12 +221,16 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
     const refusal =
       'This conversation draws on a folder with restricted access, so nothing from it can be filed there.'
     stubFetch(() =>
-        Promise.resolve({
-          ok: false,
-          status: 403,
-          json: async () => ({ error: refusal, code: 'CONVERSATION_CONFINED', details: { action: 'filing' } }),
+      Promise.resolve({
+        ok: false,
+        status: 403,
+        json: async () => ({
+          error: refusal,
+          code: 'CONVERSATION_CONFINED',
+          details: { action: 'filing' },
         }),
-      )
+      })
+    )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
 
@@ -205,12 +244,12 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
 
   it('keeps the card pending when filing fails, with the retry still offered', async () => {
     stubFetch(() =>
-        Promise.resolve({
-          ok: false,
-          status: 502,
-          json: async () => ({ error: 'Upstream service error', code: 'UPSTREAM_ERROR' }),
-        }),
-      )
+      Promise.resolve({
+        ok: false,
+        status: 502,
+        json: async () => ({ error: 'Upstream service error', code: 'UPSTREAM_ERROR' }),
+      })
+    )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
 
@@ -222,16 +261,23 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
     expect(screen.getByTestId('save-to-project-submit')).toBeInTheDocument()
 
     stubFetch(() =>
-        Promise.resolve({
-          ok: true,
-          status: 201,
-          json: async () => ({ documentId: 'doc-1', versionId: 'ver-1', state: 'draft', alreadyFiled: false }),
+      Promise.resolve({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          documentId: 'doc-1',
+          versionId: 'ver-1',
+          state: 'draft',
+          alreadyFiled: false,
         }),
-      )
+      })
+    )
     await user.click(screen.getByTestId('save-to-project-submit'))
 
     expect(await screen.findByRole('link', { name: 'Open in the project' })).toBeInTheDocument()
-    await waitFor(() => expect(setCardDecision).toHaveBeenCalledWith('msg-1', 'document_draft-0', 'filed'))
+    await waitFor(() =>
+      expect(setCardDecision).toHaveBeenCalledWith('msg-1', 'document_draft-0', 'filed')
+    )
   })
 
   it('takes no filing it could not keep', () => {
@@ -262,8 +308,8 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
             version: 3,
             bytes: 30,
           }),
-        }),
-      ),
+        })
+      )
     )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
@@ -277,7 +323,7 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
     expect(screen.getByTestId('document-draft-preview-content')).toHaveTextContent('Der Text.')
     expect(fetch).toHaveBeenCalledWith(
       '/api/conversations/conv-1/draft?path=%2Fentwuerfe%2Faktenvermerk-fluchtweg.md',
-      expect.objectContaining({ method: 'GET' }),
+      expect.objectContaining({ method: 'GET' })
     )
   })
 
@@ -289,8 +335,8 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
           ok: false,
           status: 500,
           json: async () => ({ error: 'Upstream service error', code: 'UPSTREAM_ERROR' }),
-        }),
-      ),
+        })
+      )
     )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
@@ -312,13 +358,13 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
             version: 3,
             bytes: 30,
           }),
-        }),
-      ),
+        })
+      )
     )
     await user.click(screen.getByRole('button', { name: 'Try again' }))
 
     expect(await screen.findByTestId('document-draft-preview-content')).toHaveTextContent(
-      'Der Text.',
+      'Der Text.'
     )
   })
 })
@@ -335,9 +381,14 @@ describe('DocumentDraftCard — filed by the reader, after a reload', () => {
         Promise.resolve({
           ok: true,
           status: 201,
-          json: async () => ({ documentId: 'doc-1', versionId: 'ver-1', state: 'published', alreadyFiled: true }),
-        }),
-      ),
+          json: async () => ({
+            documentId: 'doc-1',
+            versionId: 'ver-1',
+            state: 'published',
+            alreadyFiled: true,
+          }),
+        })
+      )
     )
   })
   afterEach(() => {
@@ -350,7 +401,7 @@ describe('DocumentDraftCard — filed by the reader, after a reload', () => {
 
     expect(fetch).toHaveBeenCalledWith(
       '/api/conversations/conv-1/draft/file',
-      expect.objectContaining({ method: 'POST' }),
+      expect.objectContaining({ method: 'POST' })
     )
     const [, init] = vi.mocked(fetch).mock.calls[0]
     expect(JSON.parse((init as RequestInit).body as string)).toEqual({
@@ -361,7 +412,7 @@ describe('DocumentDraftCard — filed by the reader, after a reload', () => {
     expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in the project')
     expect(await screen.findByRole('link', { name: 'Open in the project' })).toHaveAttribute(
       'href',
-      expect.stringContaining('doc-1'),
+      expect.stringContaining('doc-1')
     )
     expect(setCardDecision).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
@@ -379,13 +430,15 @@ describe('DocumentDraftCard — filed by the reader, after a reload', () => {
             code: 'CONFLICT',
             details: { reason: 'already-submitted' },
           }),
-        }),
-      ),
+        })
+      )
     )
     render(<DocumentDraftCard {...DRAFT} />)
 
     await waitFor(() => expect(screen.getByTestId('document-draft-error')).toBeInTheDocument())
-    expect(screen.getByText('This draft has already been filed. Continue in Files.')).toBeInTheDocument()
+    expect(
+      screen.getByText('This draft has already been filed. Continue in Files.')
+    ).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Open in the project' })).not.toBeInTheDocument()
     expect(setCardDecision).not.toHaveBeenCalled()
   })
@@ -398,8 +451,8 @@ describe('DocumentDraftCard — filed by the reader, after a reload', () => {
           ok: false,
           status: 502,
           json: async () => ({ error: 'Upstream service error', code: 'UPSTREAM_ERROR' }),
-        }),
-      ),
+        })
+      )
     )
     render(<DocumentDraftCard {...DRAFT} />)
 
@@ -436,7 +489,9 @@ describe('DocumentDraftCard — filed, and so signed off by the person who filed
     useFilePreviewStore.setState({ file: { id: 'doc-1' } as FileItem, mode: 'peek', hidden: false })
     render(<DocumentDraftCard {...FILED} />)
     const open = screen.getByRole('link', { name: 'Open in the project' })
-    const navigates = open.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+    const navigates = open.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+    )
     expect(navigates).toBe(true)
     expect(openFiledDocument).not.toHaveBeenCalled()
     useFilePreviewStore.setState({ file: null, hidden: false, mode: 'modal' })
@@ -452,7 +507,14 @@ describe('DocumentDraftCard — filed, and so signed off by the person who filed
     expect(assign).toHaveBeenCalledWith(expect.stringContaining('doc-1'))
   })
 
-  for (const versionState of ['draft', 'in_review', 'changes_requested', 'approved', 'published', 'superseded'] as const) {
+  for (const versionState of [
+    'draft',
+    'in_review',
+    'changes_requested',
+    'approved',
+    'published',
+    'superseded',
+  ] as const) {
     it(`offers no submit and names no review state for a filing that is ${versionState}`, () => {
       render(<DocumentDraftCard {...FILED} versionState={versionState} />)
 

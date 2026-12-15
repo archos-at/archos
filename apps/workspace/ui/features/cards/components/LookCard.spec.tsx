@@ -13,8 +13,13 @@ import { PRODUCT_NAME } from '@/lib/brand'
 const state = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(state))
 
-const DOCUMENT = { id: '00000000-0000-4000-8000-0000000000c1', name: 'Grundriss EG.pdf', shelf: 'stored' as const }
-const parsed = (items: Record<string, unknown>[]) => lookCardSchema.parse({ document: DOCUMENT, items }).items
+const DOCUMENT = {
+  id: '00000000-0000-4000-8000-0000000000c1',
+  name: 'Grundriss EG.pdf',
+  shelf: 'stored' as const,
+}
+const parsed = (items: Record<string, unknown>[]) =>
+  lookCardSchema.parse({ document: DOCUMENT, items }).items
 const ITEMS = parsed([
   {
     origin: 'look' as const,
@@ -104,7 +109,10 @@ describe('LookCard', () => {
     expect(panel).toHaveTextContent('p. 2 · oben rechts')
     expect(panel).toHaveTextContent('Maßstab im Plankopf?')
     expect(within(panel).getByTestId('look-reading')).toHaveTextContent('Read: M 1:100')
-    expect(within(panel).getByTestId('look-reading')).toHaveAttribute('title', `Read off the page by ${PRODUCT_NAME}, not measured.`)
+    expect(within(panel).getByTestId('look-reading')).toHaveAttribute(
+      'title',
+      `Read off the page by ${PRODUCT_NAME}, not measured.`
+    )
     expect(within(panel).getByTestId('look-reading-note')).toHaveTextContent('not measured')
     expect(panel).not.toHaveTextContent('Laufbreite')
   })
@@ -124,7 +132,10 @@ describe('LookCard', () => {
   })
 
   test('a card that holds only counts shows nothing in the chat: no crop to show, its rings are on the plan', () => {
-    const rings = [{ region: [0.1, 0.2, 0.01, 0.01] }, { region: [0.5, 0.6, 0.01, 0.01], unsure: true }]
+    const rings = [
+      { region: [0.1, 0.2, 0.01, 0.01] },
+      { region: [0.5, 0.6, 0.01, 0.01], unsure: true },
+    ]
     const counted = {
       ...lookCardSchema.parse({
         document: DOCUMENT,
@@ -135,7 +146,12 @@ describe('LookCard', () => {
     }
     expect(counted.counts?.[0]?.rings.map((ring) => ring.unsure)).toEqual([false, true])
     expect(looksAtNothing(counted)).toBe(true)
-    expect(looksAtNothing({ ...lookCardSchema.parse({ document: DOCUMENT, items: [ITEMS[0]!] }), type: 'look' })).toBe(false)
+    expect(
+      looksAtNothing({
+        ...lookCardSchema.parse({ document: DOCUMENT, items: [ITEMS[0]!] }),
+        type: 'look',
+      })
+    ).toBe(false)
     const { container } = render(<AnswerCards cards={[counted]} />)
     expect(container).toBeEmptyDOMElement()
     expect(screen.queryByTestId('look-card')).toBeNull()
@@ -143,9 +159,13 @@ describe('LookCard', () => {
 
   test('an item that names its Fassung is drawn from that Fassung, not the current one', () => {
     const [item] = parsed([{ page: 1, scope: 'overview', revision_id: 'version-7' }])
-    expect(placeFileUrl(lookItemPlace(DOCUMENT, item!))).toBe(`/api/documents/${DOCUMENT.id}/file?versionId=version-7`)
+    expect(placeFileUrl(lookItemPlace(DOCUMENT, item!))).toBe(
+      `/api/documents/${DOCUMENT.id}/file?versionId=version-7`
+    )
     const [current] = parsed([{ page: 1, scope: 'overview' }])
-    expect(placeFileUrl(lookItemPlace(DOCUMENT, current!))).toBe(`/api/documents/${DOCUMENT.id}/file`)
+    expect(placeFileUrl(lookItemPlace(DOCUMENT, current!))).toBe(
+      `/api/documents/${DOCUMENT.id}/file`
+    )
   })
 
   test('draws each place on screen and opens the document at it, with the box, by keyboard', async () => {
@@ -159,6 +179,8 @@ describe('LookCard', () => {
     await user.keyboard('{Enter}')
     const dialog = await screen.findByTestId('pdf-viewer-dialog')
     expect(within(dialog).getByText('Grundriss EG.pdf')).toBeInTheDocument()
-    await waitFor(() => expect(within(dialog).getAllByTestId('region-mark').length).toBeGreaterThan(0))
+    await waitFor(() =>
+      expect(within(dialog).getAllByTestId('region-mark').length).toBeGreaterThan(0)
+    )
   })
 })

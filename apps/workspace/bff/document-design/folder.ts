@@ -13,7 +13,9 @@ const manifestSchema = z
     name: z.string().min(1),
     scope: z.string().min(1),
     revision: z.string().regex(/^[0-9a-f]{64}$/),
-    fonts: z.array(z.object({ file: z.string(), embed: z.boolean().optional() }).passthrough()).default([]),
+    fonts: z
+      .array(z.object({ file: z.string(), embed: z.boolean().optional() }).passthrough())
+      .default([]),
   })
   .passthrough()
 
@@ -54,10 +56,19 @@ export async function readDesignFolder(dir: string, id: string): Promise<DesignF
   return designFolder(id, files, null)
 }
 
-export function designFolder(id: string, files: ReadonlyMap<string, Uint8Array>, projectId: string | null): DesignFolder {
+export function designFolder(
+  id: string,
+  files: ReadonlyMap<string, Uint8Array>,
+  projectId: string | null
+): DesignFolder {
   const manifest = files.get(MANIFEST_FILE)
   if (!manifest) throw new Error(`The design system ${id} has no ${MANIFEST_FILE}.`)
-  return { id, manifest: manifestSchema.parse(JSON.parse(Buffer.from(manifest).toString('utf8'))), files, projectId }
+  return {
+    id,
+    manifest: manifestSchema.parse(JSON.parse(Buffer.from(manifest).toString('utf8'))),
+    files,
+    projectId,
+  }
 }
 
 export function localRevision(revision: string, scope: string, locale: string): string {
@@ -68,7 +79,9 @@ export function localised(folder: DesignFolder, locale: string): LocalisedDesign
   const { name, scope } = folder.manifest
   const revision = localRevision(folder.manifest.revision, scope, locale)
   const manifest = { ...folder.manifest, locale }
-  const embedded = new Set(folder.manifest.fonts.filter((font) => font.embed === true).map((font) => font.file))
+  const embedded = new Set(
+    folder.manifest.fonts.filter((font) => font.embed === true).map((font) => font.file)
+  )
   const files = new Map(
     [...folder.files]
       .filter(([path]) => !path.startsWith(FONTS_DIR) || embedded.has(path))
@@ -76,12 +89,24 @@ export function localised(folder: DesignFolder, locale: string): LocalisedDesign
         path,
         path === MANIFEST_FILE ? Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) : bytes,
       ])
-      .sort(([a], [b]) => (a < b ? -1 : 1)),
+      .sort(([a], [b]) => (a < b ? -1 : 1))
   )
-  return { id: folder.id, projectId: folder.projectId ?? null, name, scope, revision, locale, manifest, files }
+  return {
+    id: folder.id,
+    projectId: folder.projectId ?? null,
+    name,
+    scope,
+    revision,
+    locale,
+    manifest,
+    files,
+  }
 }
 
 export function served(system: LocalisedDesignSystem): ServedDesignSystem {
-  const files = [...system.files].map(([path, bytes]) => ({ path, base64: Buffer.from(bytes).toString('base64') }))
+  const files = [...system.files].map(([path, bytes]) => ({
+    path,
+    base64: Buffer.from(bytes).toString('base64'),
+  }))
   return { name: system.name, scope: system.scope, revision: system.revision, files }
 }

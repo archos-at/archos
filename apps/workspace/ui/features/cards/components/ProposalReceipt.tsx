@@ -6,7 +6,11 @@ import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { formatAbsoluteTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import type { ApplyProposalRequest, ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
+import type {
+  ApplyProposalRequest,
+  ProposedChangeKind,
+  ProposedChangeStatus,
+} from '@/lib/proposals/types'
 import type { ProposalOfKind, ServerProposal } from '../hooks/use-server-proposal'
 import { DECISION_BUTTON, DECISION_ROW } from './card-chrome'
 import { ProposalShell } from './ProposalShell'
@@ -111,13 +115,20 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
       {/* A refusal the server named is said in its own words, in ink: it is a
           rule holding (a temporary chat keeps nothing), not something that broke. */}
       {problem === 'apply' && refusalCode === 'TEMPORARY_CONVERSATION' ? (
-        <p className="text-foreground text-sm" role="status" data-testid="proposal-refused" data-code={refusalCode}>
+        <p
+          className="text-foreground text-sm"
+          role="status"
+          data-testid="proposal-refused"
+          data-code={refusalCode}
+        >
           {t('cards.proposalReceipt.temporaryConversation')}
         </p>
       ) : (
         (problem === 'apply' || problem === 'dismiss') && (
           <p className="text-destructive text-sm">
-            {problem === 'apply' ? t('cards.proposalReceipt.applyError') : t('cards.proposalReceipt.dismissError')}
+            {problem === 'apply'
+              ? t('cards.proposalReceipt.applyError')
+              : t('cards.proposalReceipt.dismissError')}
           </p>
         )
       )}
@@ -144,7 +155,9 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
       {proposal?.canDecide && (
         <div className={DECISION_ROW}>
           {prompt !== null && (
-            <p className="text-muted-foreground text-sm sm:mr-auto">{prompt ?? t('cards.proposalReceipt.prompt')}</p>
+            <p className="text-muted-foreground text-sm sm:mr-auto">
+              {prompt ?? t('cards.proposalReceipt.prompt')}
+            </p>
           )}
           {accept !== null && (
             <Button
@@ -155,7 +168,11 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
               }}
               aria-disabled={applyWaits || undefined}
               aria-busy={(busy?.action === 'apply' && !busy.withBody) || undefined}
-              className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default', acceptBlocked && 'aria-disabled:opacity-50')}
+              className={cn(
+                DECISION_BUTTON,
+                'aria-disabled:cursor-default',
+                acceptBlocked && 'aria-disabled:opacity-50'
+              )}
             >
               <StackedLabel
                 busy={busy?.action === 'apply' && !busy.withBody}
@@ -197,7 +214,10 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
         </div>
       )}
       {proposal?.canDecide && footnote && (
-        <p className="card-caption text-muted-foreground sm:text-right" data-testid="proposal-footnote">
+        <p
+          className="card-caption text-muted-foreground sm:text-right"
+          data-testid="proposal-footnote"
+        >
           {footnote}
         </p>
       )}

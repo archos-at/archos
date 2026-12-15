@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'react'
 import { Download } from 'lucide-react'
-import { AnimatePresence, motion, motionInstant, motionQuick, motionSnapExit } from '@/components/motion'
+import {
+  AnimatePresence,
+  motion,
+  motionInstant,
+  motionQuick,
+  motionSnapExit,
+} from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FittedName } from '@/components/ui/fitted-name'
@@ -22,7 +28,11 @@ import { formatBytes } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useDraftFiling, type DraftFiling } from '../hooks/use-draft-filing'
 import { useDraftLife } from '../hooks/use-draft-life'
-import { draftFileUrls, fetchConversationDraft, type DraftFileUrls } from '../lib/document-draft-preview'
+import {
+  draftFileUrls,
+  fetchConversationDraft,
+  type DraftFileUrls,
+} from '../lib/document-draft-preview'
 import { CARD_SHELL, DECISION_BUTTON, DECISION_ROW } from './card-chrome'
 import {
   DraftConflictNotice,
@@ -64,12 +74,12 @@ const FILE_BUTTON = 'max-sm:h-11 max-sm:w-full'
 
 const FILE_WIDE_BUTTON = cn(FILE_BUTTON, 'max-sm:col-span-2')
 
-const InlineDraftView: FC<{ title: string; name: string; urls: DraftFileUrls; loadSource: () => Promise<string> }> = ({
-  title,
-  name,
-  urls,
-  loadSource,
-}) => {
+const InlineDraftView: FC<{
+  title: string
+  name: string
+  urls: DraftFileUrls
+  loadSource: () => Promise<string>
+}> = ({ title, name, urls, loadSource }) => {
   const [ref, seen] = useSeenOnce<HTMLDivElement>()
   return (
     <div ref={ref} className="-mx-2 min-h-20" data-testid="file-draft-view">
@@ -97,10 +107,13 @@ const FiledActions: FC<{ filing: DraftFiling }> = ({ filing }) => {
             href={href}
             data-testid="document-draft-open"
             onClick={(event) =>
-              projectId && openFiledInPlace(event, { documentId: shownDocumentId, projectId, href, isMobile })
+              projectId &&
+              openFiledInPlace(event, { documentId: shownDocumentId, projectId, href, isMobile })
             }
           >
-            {filing.personal ? t('cards.documentDraft.personal.open') : t('cards.documentDraft.open')}
+            {filing.personal
+              ? t('cards.documentDraft.personal.open')
+              : t('cards.documentDraft.open')}
           </a>
         </Button>
       )}
@@ -115,7 +128,11 @@ const FiledActions: FC<{ filing: DraftFiling }> = ({ filing }) => {
         >
           <StackedLabel
             busy={isFiling}
-            idle={filing.personal ? t('cards.documentDraft.personal.update') : t('cards.fileDraft.updateInProject')}
+            idle={
+              filing.personal
+                ? t('cards.documentDraft.personal.update')
+                : t('cards.fileDraft.updateInProject')
+            }
             working={t('cards.fileDraft.updating')}
           />
         </Button>
@@ -160,10 +177,13 @@ const RemovedDraft: FC<{ name: string; format: string; filing: DraftFiling; focu
               href={href}
               data-testid="document-draft-open"
               onClick={(event) =>
-                projectId && openFiledInPlace(event, { documentId: shownDocumentId, projectId, href, isMobile })
+                projectId &&
+                openFiledInPlace(event, { documentId: shownDocumentId, projectId, href, isMobile })
               }
             >
-              {filing.personal ? t('cards.documentDraft.personal.open') : t('cards.documentDraft.open')}
+              {filing.personal
+                ? t('cards.documentDraft.personal.open')
+                : t('cards.documentDraft.open')}
             </a>
           </Button>
         </div>
@@ -191,7 +211,10 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
   const refused = type.filing === 'refused'
   const format = t(`cards.fileDraft.format.${type.format}` as 'cards.fileDraft.format.word')
   const stateLabel = filing.stateLabel
-  const facts = type.preview === 'html' ? [format] : [type.extension.toUpperCase() || format, formatBytes(bytes, locale)]
+  const facts =
+    type.preview === 'html'
+      ? [format]
+      : [type.extension.toUpperCase() || format, formatBytes(bytes, locale)]
   if (version > 1) facts.push(t('cards.documentDraft.version', { version }))
   const source =
     props.derivedFromDocumentId && props.derivedFromName
@@ -200,10 +223,11 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
 
   const loadDraftSource = useCallback(
     () => fetchConversationDraft(conversationId ?? '', path).then((draft) => draft.content ?? ''),
-    [conversationId, path],
+    [conversationId, path]
   )
 
-  if (life.removed) return <RemovedDraft name={name} format={format} filing={filing} focus={justRemoved} />
+  if (life.removed)
+    return <RemovedDraft name={name} format={format} filing={filing} focus={justRemoved} />
 
   const openSave = (own: boolean) => {
     setSavingOwn(own)
@@ -214,7 +238,12 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
     if (life.superseded) return
     if (shownFiled) {
       if (filing.href && filing.shownDocumentId && filing.projectId) {
-        openFiled({ documentId: filing.shownDocumentId, projectId: filing.projectId, href: filing.href, isMobile })
+        openFiled({
+          documentId: filing.shownDocumentId,
+          projectId: filing.projectId,
+          href: filing.href,
+          isMobile,
+        })
       } else if (filing.href) {
         window.location.assign(filing.href)
       }
@@ -236,7 +265,7 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
         name={name}
         filed={shownFiled}
         onRemoved={() => setJustRemoved(true)}
-        className="absolute right-2 top-2"
+        className="absolute top-2 right-2"
       />
       <div className="flex min-w-0 gap-4 pr-8">
         {type.preview !== 'html' && (
@@ -248,13 +277,18 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <SectionLabel>{shownFiled
+          <SectionLabel>
+            {shownFiled
               ? filing.personal
                 ? t('cards.documentDraft.personal.eyebrowFiled')
                 : t('cards.fileDraft.eyebrowFiled')
-              : t('cards.fileDraft.eyebrow')}</SectionLabel>
+              : t('cards.fileDraft.eyebrow')}
+          </SectionLabel>
           <FittedName text={title} lines={2} className="card-title text-foreground" />
-          <p className="card-caption tabular-nums text-muted-foreground" data-testid="file-draft-facts">
+          <p
+            className="card-caption text-muted-foreground tabular-nums"
+            data-testid="file-draft-facts"
+          >
             <span className="sr-only">{format}, </span>
             {facts.join(' · ')}
           </p>
@@ -276,7 +310,9 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
                 </motion.span>
               ) : refused && type.preview !== 'html' ? (
                 <span data-testid="file-draft-refusal">
-                  {type.format === 'csv' ? t('cards.fileDraft.csvNotFileable') : t('cards.fileDraft.notFileable')}
+                  {type.format === 'csv'
+                    ? t('cards.fileDraft.csvNotFileable')
+                    : t('cards.fileDraft.notFileable')}
                 </span>
               ) : null}
             </AnimatePresence>
@@ -293,11 +329,20 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
       ) : (
         urls && (
           <div className={FILE_ROW}>
-            <Button variant="secondary" size="sm" className={FILE_BUTTON} onClick={() => setViewerOpen(true)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              className={FILE_BUTTON}
+              onClick={() => setViewerOpen(true)}
+            >
               {t('cards.fileDraft.open')}
             </Button>
             <Button asChild variant="secondary" size="sm" className={FILE_BUTTON}>
-              <a href={urls.download} download={name} aria-label={t('cards.fileDraft.downloadName', { name })}>
+              <a
+                href={urls.download}
+                download={name}
+                aria-label={t('cards.fileDraft.downloadName', { name })}
+              >
                 <Download aria-hidden />
                 {t('cards.fileDraft.download')}
               </a>
@@ -308,7 +353,9 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
                 size="sm"
                 className={FILE_WIDE_BUTTON}
                 onClick={() =>
-                  askForExcel(t('cards.fileDraft.askForExcelPrompt', { name: name.replace(/\.[^.]+$/, '') }))
+                  askForExcel(
+                    t('cards.fileDraft.askForExcelPrompt', { name: name.replace(/\.[^.]+$/, '') })
+                  )
                 }
               >
                 {t('cards.fileDraft.askForExcel')}
@@ -325,7 +372,11 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
               >
                 <StackedLabel
                   busy={isFiling}
-                  idle={filing.personal ? t('cards.documentDraft.personal.file') : t('cards.documentDraft.file')}
+                  idle={
+                    filing.personal
+                      ? t('cards.documentDraft.personal.file')
+                      : t('cards.documentDraft.file')
+                  }
                   working={t('cards.documentDraft.filing')}
                 />
               </Button>
@@ -334,9 +385,12 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
         )
       )}
 
-
       {filing.error && !saveOpen && (
-        <p className="card-caption text-destructive" role="alert" data-testid="document-draft-error">
+        <p
+          className="card-caption text-destructive"
+          role="alert"
+          data-testid="document-draft-error"
+        >
           {filing.error}
         </p>
       )}

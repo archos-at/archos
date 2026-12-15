@@ -61,16 +61,29 @@ const inputLabel = (key: InputLabel, t: Translator): string => t(INPUT_KEYS[key]
 const zeroQuantity = (key: InputLabel, t: Translator): string =>
   t(key === 'floorArea' ? ZERO_QUANTITY_KEYS.floorArea : ZERO_QUANTITY_KEYS.conductivity)
 
-const termText = (key: TermKey, params: { group?: string | null; metres?: number } | undefined, t: Translator): string => {
-  const values = { layer: params?.group ?? '', metres: params?.metres == null ? '' : String(params.metres) }
+const termText = (
+  key: TermKey,
+  params: { group?: string | null; metres?: number } | undefined,
+  t: Translator
+): string => {
+  const values = {
+    layer: params?.group ?? '',
+    metres: params?.metres == null ? '' : String(params.metres),
+  }
   const withMetres = params?.metres != null && key in TERM_METRES_KEYS
-  return t(withMetres ? TERM_METRES_KEYS[key as keyof typeof TERM_METRES_KEYS] : TERM_KEYS[key], values)
+  return t(
+    withMetres ? TERM_METRES_KEYS[key as keyof typeof TERM_METRES_KEYS] : TERM_KEYS[key],
+    values
+  )
 }
 
 const caseText = (formula: FormulaCardData['formula'], t: Translator): string | null => {
   switch (formula.name) {
     case 'u_value':
-      return [t(COMPONENT_KEYS[formula.component]), formula.measure ? t(MEASURE_KEYS[formula.measure]) : null]
+      return [
+        t(COMPONENT_KEYS[formula.component]),
+        formula.measure ? t(MEASURE_KEYS[formula.measure]) : null,
+      ]
         .filter(Boolean)
         .join(' · ')
     case 'stair_step_rule':
@@ -88,7 +101,8 @@ const wordsFor = (t: Translator): FormulaWords => ({
 const sourceText = (slot: InputSlot): string =>
   [
     slot.input.source,
-    slot.input.reference && [slot.input.reference.document, slot.input.reference.section].filter(Boolean).join(' '),
+    slot.input.reference &&
+      [slot.input.reference.document, slot.input.reference.section].filter(Boolean).join(' '),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -102,14 +116,19 @@ const RowSources: FC<{ slots: InputSlot[]; id: string; t: Translator }> = ({ slo
     distinct.size <= 1
       ? [...distinct][0]
       : slots
-          .map((slot, index) => (texts[index] ? `${inputLabel(slot.labelKey, t)}: ${texts[index]}` : null))
+          .map((slot, index) =>
+            texts[index] ? `${inputLabel(slot.labelKey, t)}: ${texts[index]}` : null
+          )
           .filter(Boolean)
           .join(' · ')
   return (
-    <span id={id} className="card-meta flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground">
+    <span
+      id={id}
+      className="card-meta text-muted-foreground flex flex-wrap items-baseline gap-x-1.5"
+    >
       {line && <span className="[overflow-wrap:anywhere]">{line}</span>}
       {provenance && (
-        <span className="rounded bg-muted px-1 py-px" title={provenanceTitle(provenance, t)}>
+        <span className="bg-muted rounded px-1 py-px" title={provenanceTitle(provenance, t)}>
           {provenanceLabel(provenance, t)}
         </span>
       )}
@@ -172,13 +191,15 @@ const InputField: FC<{
           invalidMessage={issueText}
         />
       ) : (
-        <span className="card-body flex h-9 items-baseline gap-1.5 pt-1.5 font-mono tabular-nums text-foreground">
+        <span className="card-body text-foreground flex h-9 items-baseline gap-1.5 pt-1.5 font-mono tabular-nums">
           {value == null ? (
-            <span className="font-sans italic text-muted-foreground">{missingLabel(t)}</span>
+            <span className="text-muted-foreground font-sans italic">{missingLabel(t)}</span>
           ) : (
             withUnit(formatInput(value), slot.unit)
           )}
-          <span className="card-meta font-sans text-muted-foreground">{t('cards.formula.fixed')}</span>
+          <span className="card-meta text-muted-foreground font-sans">
+            {t('cards.formula.fixed')}
+          </span>
         </span>
       )}
       {changed && (
@@ -190,7 +211,9 @@ const InputField: FC<{
           <span className="text-muted-foreground">
             {sourceValue == null
               ? t('cards.formula.sourceMissing')
-              : t('cards.formula.sourceValue', { value: withUnit(formatInput(sourceValue), slot.unit) })}
+              : t('cards.formula.sourceValue', {
+                  value: withUnit(formatInput(sourceValue), slot.unit),
+                })}
           </span>
         </span>
       )}
@@ -272,14 +295,21 @@ const quantityText = (check: LimitCheck, judged: JudgedFormula, t: Translator): 
   if (value == null) return missingLabel(t)
   if (check.spec.quantity.kind === 'input') return withUnit(formatInput(value), unit)
   const display = judged.display[check.spec.quantity.index]
-  return withUnit(formatResult(value, Math.max(display.decimals, check.decimals), display.fixed), unit)
+  return withUnit(
+    formatResult(value, Math.max(display.decimals, check.decimals), display.fixed),
+    unit
+  )
 }
 
 const boundText = (check: LimitCheck, t: Translator): string => {
   const { limit, spec } = check
-  if (limit == null) return `${fmtComparator(spec.limit.comparator === 'between' ? '>=' : spec.limit.comparator)} ${missingLabel(t)}`
+  if (limit == null)
+    return `${fmtComparator(spec.limit.comparator === 'between' ? '>=' : spec.limit.comparator)} ${missingLabel(t)}`
   if (limit.comparator === 'between') {
-    return withUnit(`${formatInput(limit.value)}–${formatInput(limit.upper ?? limit.value)}`, spec.unit)
+    return withUnit(
+      `${formatInput(limit.value)}–${formatInput(limit.upper ?? limit.value)}`,
+      spec.unit
+    )
   }
   return `${fmtComparator(limit.comparator)} ${withUnit(formatInput(limit.value), spec.unit)}`
 }
@@ -292,7 +322,8 @@ const undecidedText = (
 ): string => {
   if (check.spec.dependsOn.some((key) => issues[key])) return t('cards.formula.inputRejected')
   if (check.spec.unknownCase === 'measure') return t('cards.formula.measureUnknown')
-  if (check.spec.unknownCase === 'majorRenovation') return t('cards.formula.majorRenovationUndecided')
+  if (check.spec.unknownCase === 'majorRenovation')
+    return t('cards.formula.majorRenovationUndecided')
   if (check.quantity.undecidable === 'undefined') {
     return compiled.zeroInput
       ? t('cards.formula.zeroNotPossible', { quantity: zeroQuantity(compiled.zeroInput, t) })
@@ -305,7 +336,11 @@ const holdText = (hold: EditionHold, t: Translator): string =>
   t(HOLD_KEYS[hold.reason], { edition: hold.edition, binding: hold.binding ?? '' })
 
 const spokenCheck = (check: LimitCheck, judged: JudgedFormula, t: Translator): string => {
-  const said = { name: t(CHECK_KEYS[check.spec.id]), value: quantityText(check, judged, t), bound: boundText(check, t) }
+  const said = {
+    name: t(CHECK_KEYS[check.spec.id]),
+    value: quantityText(check, judged, t),
+    bound: boundText(check, t),
+  }
   return check.hold
     ? t('cards.formula.checkHeldSpoken', { ...said, reason: holdText(check.hold, t) })
     : t('cards.formula.checkSpoken', { ...said, verdict: statusLabel(check.status, t) })
@@ -332,26 +367,33 @@ const CheckRow: FC<{
           <StatusBadge status={check.status} />
         )}
         <span className="card-body text-foreground">{t(CHECK_KEYS[check.spec.id])}</span>
-        <span className="card-body font-mono tabular-nums text-foreground">{quantityText(check, judged, t)}</span>
-        <span className="card-body font-mono text-muted-foreground">{boundText(check, t)}</span>
+        <span className="card-body text-foreground font-mono tabular-nums">
+          {quantityText(check, judged, t)}
+        </span>
+        <span className="card-body text-muted-foreground font-mono">{boundText(check, t)}</span>
         {assumed && <AssumptionChip label={t('cards.formula.yourAssumption')} />}
       </div>
       <span className="card-meta text-muted-foreground">
         {[reference.document, reference.section, reference.edition].filter(Boolean).join(' · ')}
       </span>
       {check.hold && (
-        <p className="card-caption max-w-prose text-muted-foreground">
-          {holdText(check.hold, t)}
-        </p>
+        <p className="card-caption text-muted-foreground max-w-prose">{holdText(check.hold, t)}</p>
       )}
       {check.status === 'needs_input' && (
-        <p className="card-caption max-w-prose text-muted-foreground">{undecidedText(check, compiled, issues, t)}</p>
+        <p className="card-caption text-muted-foreground max-w-prose">
+          {undecidedText(check, compiled, issues, t)}
+        </p>
       )}
     </li>
   )
 }
 
-export const FormulaCard: FC<FormulaCardProps> = ({ title, formula, note, site_binding: siteBinding }) => {
+export const FormulaCard: FC<FormulaCardProps> = ({
+  title,
+  formula,
+  note,
+  site_binding: siteBinding,
+}) => {
   const t = useTranslations(chatCopy)
   const { overrides, change, reset } = useReaderOverrides()
   const [issues, setIssues] = useState<Record<string, QuantityIssue>>({})
@@ -365,10 +407,14 @@ export const FormulaCard: FC<FormulaCardProps> = ({ title, formula, note, site_b
   const compiled = compileFormula(formula, values, words)
   const judged = judgeFormula(compiled, values, siteBinding)
   const changed = changedInputs(source, values)
-  const verdict = worstStatus(judged.checks.filter((check) => !check.hold).map((check) => check.status))
+  const verdict = worstStatus(
+    judged.checks.filter((check) => !check.hold).map((check) => check.status)
+  )
   const editable = slots.some((slot) => slot.editable)
   const assumedChecks = new Set(
-    judged.checks.filter((check) => check.spec.dependsOn.some((key) => changed.has(key))).map((check) => check.spec.id)
+    judged.checks
+      .filter((check) => check.spec.dependsOn.some((key) => changed.has(key)))
+      .map((check) => check.spec.id)
   )
   const tinted = judged.checks.find((check) => check.spec.id === compiled.tint)
   const tint = tinted && !tinted.hold ? tinted.status : null
@@ -399,11 +445,17 @@ export const FormulaCard: FC<FormulaCardProps> = ({ title, formula, note, site_b
       eyebrow={t('cards.formula.eyebrow')}
       title={title}
       verdict={verdict}
-      verdictNote={changed.size > 0 ? <AssumptionChip label={t('cards.formula.withYourAssumptions')} /> : undefined}
+      verdictNote={
+        changed.size > 0 ? (
+          <AssumptionChip label={t('cards.formula.withYourAssumptions')} />
+        ) : undefined
+      }
       note={note}
       reference={FORMULA_SOURCES[formula.name]}
     >
-      {editable && <p className="card-caption max-w-prose text-muted-foreground">{t('cards.formula.hint')}</p>}
+      {editable && (
+        <p className="card-caption text-muted-foreground max-w-prose">{t('cards.formula.hint')}</p>
+      )}
 
       <section className="flex flex-col gap-2" aria-label={t('cards.formula.inputsLabel')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -424,7 +476,14 @@ export const FormulaCard: FC<FormulaCardProps> = ({ title, formula, note, site_b
           )}
         </div>
         {caseLine && <span className="card-meta text-muted-foreground">{caseLine}</span>}
-        <InputRows key={resetCount} slots={slots} values={values} changed={changed} onChange={onChange} t={t} />
+        <InputRows
+          key={resetCount}
+          slots={slots}
+          values={values}
+          changed={changed}
+          onChange={onChange}
+          t={t}
+        />
       </section>
 
       <section className="flex flex-col gap-2" aria-label={t('cards.formula.derivationLabel')}>
@@ -437,12 +496,18 @@ export const FormulaCard: FC<FormulaCardProps> = ({ title, formula, note, site_b
           stepReference="label"
           undefinedText={() =>
             compiled.zeroInput
-              ? t('cards.formula.zeroNotPossible', { quantity: zeroQuantity(compiled.zeroInput, t) })
+              ? t('cards.formula.zeroNotPossible', {
+                  quantity: zeroQuantity(compiled.zeroInput, t),
+                })
               : undefined
           }
           t={t}
         />
-        {changed.size > 0 && <p className="card-caption font-medium text-warning">{t('cards.formula.withAssumptions')}</p>}
+        {changed.size > 0 && (
+          <p className="card-caption text-warning font-medium">
+            {t('cards.formula.withAssumptions')}
+          </p>
+        )}
       </section>
 
       <section className="flex flex-col gap-2" aria-label={t('cards.formula.checksLabel')}>
@@ -466,7 +531,7 @@ export const FormulaCard: FC<FormulaCardProps> = ({ title, formula, note, site_b
         <section className="flex flex-col gap-1" aria-label={t('cards.formula.notesLabel')}>
           <ul className="flex flex-col gap-1">
             {compiled.caveats.map((caveat) => (
-              <li key={caveat.key} className="card-caption max-w-prose text-muted-foreground">
+              <li key={caveat.key} className="card-caption text-muted-foreground max-w-prose">
                 {t(CAVEAT_KEYS[caveat.key], caveat.params ?? {})}
               </li>
             ))}

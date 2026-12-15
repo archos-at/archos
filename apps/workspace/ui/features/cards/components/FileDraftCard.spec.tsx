@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { FileDraftCard } from './FileDraftCard'
-import { filingBody, filingCalls, fileThroughDialog, openSaveDialog, stubFetch } from './draft-filing.fixtures'
+import {
+  filingBody,
+  filingCalls,
+  fileThroughDialog,
+  openSaveDialog,
+  stubFetch,
+} from './draft-filing.fixtures'
 
 const setCardDecision = vi.fn()
 const setComposerPrefill = vi.fn()
@@ -28,13 +34,28 @@ vi.mock('@/features/documents/lib/open-filed-document', () => ({ openFiledDocume
 
 vi.mock('@/hooks/use-seen-once', () => ({ useSeenOnce: () => [() => {}, true] }))
 
-const thumbnail = vi.hoisted(() => ({ calls: [] as Array<string | null>, source: null as string | null }))
+const thumbnail = vi.hoisted(() => ({
+  calls: [] as Array<string | null>,
+  source: null as string | null,
+}))
 vi.mock('@/features/knowledge/file-preview', () => ({
   useFileThumbnailState: (url: string | null) => {
     thumbnail.calls.push(url)
-    return url && thumbnail.source ? { source: thumbnail.source, state: 'drawn' } : { source: null, state: url ? 'loading' : 'idle' }
+    return url && thumbnail.source
+      ? { source: thumbnail.source, state: 'drawn' }
+      : { source: null, state: url ? 'loading' : 'idle' }
   },
-  PdfViewerDialog: ({ open, src, title, description }: { open: boolean; src: string; title: string; description: string }) =>
+  PdfViewerDialog: ({
+    open,
+    src,
+    title,
+    description,
+  }: {
+    open: boolean
+    src: string
+    title: string
+    description: string
+  }) =>
     open ? (
       <div role="dialog" aria-label={title} data-src={src}>
         {description}
@@ -51,19 +72,30 @@ const XLSX = {
   messageId: 'msg-1',
 }
 
-const filedResponse = (folderName: string | null = 'Berichte') => () =>
-  Promise.resolve({
-    ok: true,
-    status: 201,
-    json: async () => ({ documentId: 'doc-1', versionId: 'ver-1', state: 'draft', alreadyFiled: false, folderName }),
-  })
+const filedResponse =
+  (folderName: string | null = 'Berichte') =>
+  () =>
+    Promise.resolve({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        documentId: 'doc-1',
+        versionId: 'ver-1',
+        state: 'draft',
+        alreadyFiled: false,
+        folderName,
+      }),
+    })
 
 describe('FileDraftCard — a file a script made', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     thumbnail.calls = []
     thumbnail.source = null
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) }))
+    )
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -74,13 +106,17 @@ describe('FileDraftCard — a file a script made', () => {
     ['pdf', 'pdf', 'PDF document'],
     ['png', 'image', 'Image'],
   ])('names a .%s by its kind, its name and its size', (extension, format, kind) => {
-    render(<FileDraftCard {...XLSX} title={`Datei.${extension}`} path={`/drafts/Datei.${extension}`} />)
+    render(
+      <FileDraftCard {...XLSX} title={`Datei.${extension}`} path={`/drafts/Datei.${extension}`} />
+    )
 
     const card = screen.getByTestId('file-draft-card')
     expect(card).toHaveAttribute('data-format', format)
     expect(card).toHaveAccessibleName(`${kind}: Datei.${extension}`)
     expect(screen.getByText(`Datei.${extension}`)).toBeInTheDocument()
-    expect(screen.getByTestId('file-draft-facts')).toHaveTextContent(`${extension.toUpperCase()} · 9 kB`)
+    expect(screen.getByTestId('file-draft-facts')).toHaveTextContent(
+      `${extension.toUpperCase()} · 9 kB`
+    )
     expect(screen.getByText('Draft in this chat')).toBeInTheDocument()
     expect(screen.queryByTestId('document-draft-state')).not.toBeInTheDocument()
   })
@@ -91,7 +127,7 @@ describe('FileDraftCard — a file a script made', () => {
     const link = screen.getByRole('link', { name: 'Download Flächenaufstellung Top 4.xlsx' })
     expect(link).toHaveAttribute(
       'href',
-      '/api/conversations/conv-1/draft/download?path=%2Fdrafts%2FFl%C3%A4chenaufstellung%20Top%204.xlsx&v=1',
+      '/api/conversations/conv-1/draft/download?path=%2Fdrafts%2FFl%C3%A4chenaufstellung%20Top%204.xlsx&v=1'
     )
     expect(link).toHaveAttribute('download', 'Flächenaufstellung Top 4.xlsx')
   })
@@ -100,7 +136,9 @@ describe('FileDraftCard — a file a script made', () => {
     thumbnail.source = 'data:image/png;base64,AAAA'
     render(<FileDraftCard {...XLSX} />)
 
-    await waitFor(() => expect(screen.getByTestId('file-draft-thumbnail')).toHaveAttribute('data-drawn', 'true'))
+    await waitFor(() =>
+      expect(screen.getByTestId('file-draft-thumbnail')).toHaveAttribute('data-drawn', 'true')
+    )
     expect(thumbnail.calls.filter(Boolean).at(-1)).toContain('/draft/rendition?path=')
     expect(screen.getByAltText('First page of Flächenaufstellung Top 4.xlsx')).toBeInTheDocument()
   })
@@ -134,12 +172,21 @@ describe('FileDraftCard — filing', () => {
     await user.click(await screen.findByRole('button', { name: 'Open folder “Planung”' }))
     await user.click(screen.getByTestId('save-to-project-submit'))
 
-    await waitFor(() => expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Saved in My files'))
-    expect(filingBody()).toEqual(expect.objectContaining({ path: XLSX.path, title: XLSX.title, force: false, folderId: 'f-plan' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Saved in My files')
+    )
+    expect(filingBody()).toEqual(
+      expect.objectContaining({
+        path: XLSX.path,
+        title: XLSX.title,
+        force: false,
+        folderId: 'f-plan',
+      })
+    )
     expect(screen.getByText('In My files')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open in My files' })).toHaveAttribute(
       'href',
-      '/app/personal-shelf?doc=doc-1',
+      '/app/personal-shelf?doc=doc-1'
     )
     expect(screen.queryByText(/project/i)).not.toBeInTheDocument()
   })
@@ -173,8 +220,12 @@ describe('FileDraftCard — filing', () => {
     await fileThroughDialog(user)
 
     const notice = await screen.findByTestId('draft-confidential-release')
-    expect(within(notice).getByTestId('draft-confidential-sources')).toHaveTextContent('Folder “Verträge”')
-    expect(within(notice).getByTestId('draft-confidential-sources')).toHaveTextContent('Project “Wohnbau Nord”')
+    expect(within(notice).getByTestId('draft-confidential-sources')).toHaveTextContent(
+      'Folder “Verträge”'
+    )
+    expect(within(notice).getByTestId('draft-confidential-sources')).toHaveTextContent(
+      'Project “Wohnbau Nord”'
+    )
     expect(filingBody(0)).not.toHaveProperty('release')
 
     await user.click(within(notice).getByTestId('draft-confidential-file'))
@@ -183,7 +234,9 @@ describe('FileDraftCard — filing', () => {
     await user.click(within(notice).getByTestId('draft-confidential-confirm'))
     await user.click(within(notice).getByTestId('draft-confidential-file'))
 
-    await waitFor(() => expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in “Planung”'))
+    await waitFor(() =>
+      expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in “Planung”')
+    )
     expect(filingBody(1)).toEqual(expect.objectContaining({ release: true }))
     expect(screen.queryByTestId('draft-confidential-release')).not.toBeInTheDocument()
   })
@@ -195,13 +248,20 @@ describe('FileDraftCard — filing', () => {
       json: async () => ({
         error: 'release',
         code: 'CONFIDENTIAL_RELEASE_REQUIRED',
-        details: { reason: 'confidential-release', sources: [{ kind: 'folder', name: 'Verträge' }] },
+        details: {
+          reason: 'confidential-release',
+          sources: [{ kind: 'folder', name: 'Verträge' }],
+        },
       }),
     }
     const sameName = {
       ok: false,
       status: 409,
-      json: async () => ({ error: 'taken', code: 'CONFLICT', details: { reason: 'same-name', documentId: 'doc-old', displayName: 'Raumbuch.xlsx' } }),
+      json: async () => ({
+        error: 'taken',
+        code: 'CONFLICT',
+        details: { reason: 'same-name', documentId: 'doc-old', displayName: 'Raumbuch.xlsx' },
+      }),
     }
     const answers = [sameName, release, release, release]
     stubFetch(() => Promise.resolve(answers.shift() ?? filedResponse('Planung')()))
@@ -215,7 +275,9 @@ describe('FileDraftCard — filing', () => {
 
     await user.click(within(notice).getByTestId('draft-confidential-confirm'))
     await user.click(within(notice).getByTestId('draft-confidential-file'))
-    await waitFor(() => expect(filingBody(2)).toEqual(expect.objectContaining({ force: true, release: true })))
+    await waitFor(() =>
+      expect(filingBody(2)).toEqual(expect.objectContaining({ force: true, release: true }))
+    )
 
     const again = await screen.findByTestId('draft-confidential-release')
     expect(within(again).getByTestId('draft-confidential-confirm')).not.toBeChecked()
@@ -229,9 +291,12 @@ describe('FileDraftCard — filing', () => {
         json: async () => ({
           error: 'release',
           code: 'CONFIDENTIAL_RELEASE_REQUIRED',
-          details: { reason: 'confidential-release', sources: [{ kind: 'project', name: 'Schule Nord' }] },
+          details: {
+            reason: 'confidential-release',
+            sources: [{ kind: 'project', name: 'Schule Nord' }],
+          },
         }),
-      }),
+      })
     )
     const user = userEvent.setup()
     render(
@@ -242,7 +307,7 @@ describe('FileDraftCard — filing', () => {
         documentId="00000000-0000-4000-8000-000000000001"
         versionId="00000000-0000-4000-8000-0000000000a1"
         versionState="published"
-      />,
+      />
     )
 
     await user.click(await screen.findByRole('button', { name: 'Update in the project' }))
@@ -257,9 +322,15 @@ describe('FileDraftCard — filing', () => {
         ? Promise.resolve({
             ok: true,
             status: 200,
-            json: async () => ({ path: XLSX.path, encoding: 'base64', bytes: 9412, version: 3, filedAtVersion: 3 }),
+            json: async () => ({
+              path: XLSX.path,
+              encoding: 'base64',
+              bytes: 9412,
+              version: 3,
+              filedAtVersion: 3,
+            }),
           })
-        : Promise.reject(new Error(`unexpected ${String(url)}`)),
+        : Promise.reject(new Error(`unexpected ${String(url)}`))
     )
     render(
       <FileDraftCard
@@ -269,10 +340,12 @@ describe('FileDraftCard — filing', () => {
         documentId="00000000-0000-4000-8000-000000000001"
         versionId="00000000-0000-4000-8000-0000000000a1"
         versionState="published"
-      />,
+      />
     )
 
-    await waitFor(() => expect(screen.queryByText('Changed since it was filed')).not.toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.queryByText('Changed since it was filed')).not.toBeInTheDocument()
+    )
     expect(screen.queryByRole('button', { name: 'Update in the project' })).not.toBeInTheDocument()
     expect(filingCalls()).toHaveLength(0)
   })
@@ -283,9 +356,15 @@ describe('FileDraftCard — filing', () => {
         ? Promise.resolve({
             ok: true,
             status: 200,
-            json: async () => ({ path: XLSX.path, encoding: 'base64', bytes: 9412, version: 3, filedAtVersion: 2 }),
+            json: async () => ({
+              path: XLSX.path,
+              encoding: 'base64',
+              bytes: 9412,
+              version: 3,
+              filedAtVersion: 2,
+            }),
           })
-        : Promise.reject(new Error(`unexpected ${String(url)}`)),
+        : Promise.reject(new Error(`unexpected ${String(url)}`))
     )
     render(
       <FileDraftCard
@@ -295,11 +374,13 @@ describe('FileDraftCard — filing', () => {
         documentId="00000000-0000-4000-8000-000000000001"
         versionId="00000000-0000-4000-8000-0000000000a1"
         versionState="published"
-      />,
+      />
     )
 
     await waitFor(() =>
-      expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/draft?path='))).toBe(true),
+      expect(
+        vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/draft?path='))
+      ).toBe(true)
     )
     expect(await screen.findByRole('button', { name: 'Update in the project' })).toBeInTheDocument()
   })
@@ -311,8 +392,13 @@ describe('FileDraftCard — filing', () => {
 
     await fileThroughDialog(user)
 
-    await waitFor(() => expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in “Berichte”'))
-    expect(fetch).toHaveBeenCalledWith('/api/conversations/conv-1/draft/file', expect.objectContaining({ method: 'POST' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in “Berichte”')
+    )
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/conversations/conv-1/draft/file',
+      expect.objectContaining({ method: 'POST' })
+    )
     expect(filingBody()).toEqual({
       path: XLSX.path,
       title: XLSX.title,
@@ -322,29 +408,47 @@ describe('FileDraftCard — filing', () => {
     })
     expect(setCardDecision).toHaveBeenCalled()
     expect(screen.getByText('In the project')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open in the project' })).toHaveAttribute('href', expect.stringContaining('doc-1'))
+    expect(screen.getByRole('link', { name: 'Open in the project' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('doc-1')
+    )
     expect(screen.queryByRole('link', { name: /^Download/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
   })
 
-  for (const versionState of ['draft', 'in_review', 'changes_requested', 'approved', 'published'] as const) {
+  for (const versionState of [
+    'draft',
+    'in_review',
+    'changes_requested',
+    'approved',
+    'published',
+  ] as const) {
     it(`shows a filed file as in the project, with no submit and no review state (${versionState})`, () => {
-      render(<FileDraftCard {...XLSX} documentId="doc-1" versionId="ver-1" versionState={versionState} />)
+      render(
+        <FileDraftCard {...XLSX} documentId="doc-1" versionId="ver-1" versionState={versionState} />
+      )
 
       expect(screen.getByTestId('document-draft-state')).toHaveTextContent(/^Filed in the project$/)
       expect(screen.queryByRole('button', { name: /approval/i })).not.toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Open in the project' })).toHaveAttribute('href', expect.stringContaining('doc-1'))
+      expect(screen.getByRole('link', { name: 'Open in the project' })).toHaveAttribute(
+        'href',
+        expect.stringContaining('doc-1')
+      )
     })
   }
 
   it('says honestly when filing failed, in the dialog that is still open', async () => {
-    stubFetch(() => Promise.resolve({ ok: false, status: 502, json: async () => ({ error: 'upstream' }) }))
+    stubFetch(() =>
+      Promise.resolve({ ok: false, status: 502, json: async () => ({ error: 'upstream' }) })
+    )
     const user = userEvent.setup()
     render(<FileDraftCard {...XLSX} />)
 
     await fileThroughDialog(user)
 
-    expect(await screen.findByTestId('save-to-project-error')).toHaveTextContent('Filing failed. Please try again.')
+    expect(await screen.findByTestId('save-to-project-error')).toHaveTextContent(
+      'Filing failed. Please try again.'
+    )
     expect(screen.getByTestId('save-to-project')).toBeInTheDocument()
   })
 
@@ -362,7 +466,7 @@ describe('FileDraftCard — filing', () => {
     await user.type(screen.getByTestId('save-to-project-name'), 'Flächen EG{Enter}')
 
     await waitFor(() =>
-      expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in “Protokolle”'),
+      expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in “Protokolle”')
     )
     expect(filingBody()).toMatchObject({ folderId: 'f-prot', name: 'Flächen EG.xlsx' })
     expect(screen.queryByTestId('save-to-project')).not.toBeInTheDocument()
@@ -374,11 +478,15 @@ describe('FileDraftCard — filing', () => {
     render(<FileDraftCard {...XLSX} title="Raumliste.csv" path="/drafts/Raumliste.csv" />)
 
     expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
-    expect(screen.getByTestId('file-draft-refusal')).toHaveTextContent('A CSV cannot be filed into the project')
+    expect(screen.getByTestId('file-draft-refusal')).toHaveTextContent(
+      'A CSV cannot be filed into the project'
+    )
     expect(screen.getByRole('link', { name: 'Download Raumliste.csv' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Ask for Excel' }))
 
-    expect(setComposerPrefill).toHaveBeenCalledWith(expect.stringContaining('Raumliste as an Excel workbook'))
+    expect(setComposerPrefill).toHaveBeenCalledWith(
+      expect.stringContaining('Raumliste as an Excel workbook')
+    )
   })
 })

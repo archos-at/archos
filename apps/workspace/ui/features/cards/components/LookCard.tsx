@@ -27,7 +27,11 @@ interface LookCardProps {
 
 const THUMBNAIL_MAX_HEIGHT = 180
 
-export const lookItemPlace = (document: LookCardData['document'], item: LookItem, shownLetter: string | null = null): PagePlace => ({
+export const lookItemPlace = (
+  document: LookCardData['document'],
+  item: LookItem,
+  shownLetter: string | null = null
+): PagePlace => ({
   document: { id: document.id ?? null, name: document.name, shelf: document.shelf ?? 'stored' },
   page: item.page,
   frame: item.frame ?? 'page',
@@ -35,15 +39,22 @@ export const lookItemPlace = (document: LookCardData['document'], item: LookItem
   point: item.point ?? null,
   imageIndex: item.image_index ?? null,
   revisionId: item.revision_id ?? null,
-  label: item.origin === 'answer' ? (item.letter ?? null) : item.origin === 'reference' ? (shownLetter ?? item.label ?? null) : null,
+  label:
+    item.origin === 'answer'
+      ? (item.letter ?? null)
+      : item.origin === 'reference'
+        ? (shownLetter ?? item.label ?? null)
+        : null,
 })
 
 const placeWords = (t: Translator, item: LookItem): string | null => {
-  if (item.frame === 'image' && item.image_index != null) return t('cards.look.embeddedImage', { index: item.image_index + 1 })
+  if (item.frame === 'image' && item.image_index != null)
+    return t('cards.look.embeddedImage', { index: item.image_index + 1 })
   return item.where ?? (item.scope === 'overview' ? t('cards.look.wholePage') : null)
 }
 
-const hasExplanation = (item: LookItem): boolean => !shown(item.origin) && Boolean(item.question || item.reading)
+const hasExplanation = (item: LookItem): boolean =>
+  !shown(item.origin) && Boolean(item.question || item.reading)
 
 const addressLine = (t: Translator, item: LookItem): string => {
   const place = placeWords(t, item)
@@ -69,7 +80,12 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
           const reference = item.origin === 'reference'
           const letter = item.letter ?? shownLetters[index]
           return (
-            <li key={index} data-testid="look-item" data-origin={item.origin ?? 'look'} className="min-w-0">
+            <li
+              key={index}
+              data-testid="look-item"
+              data-origin={item.origin ?? 'look'}
+              className="min-w-0"
+            >
               <PagePlaceButton
                 place={lookItemPlace(document, item, shownLetters[index])}
                 color={EVIDENCE_INK}
@@ -95,7 +111,7 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
               type="button"
               data-testid="look-explanation-trigger"
               className={cn(
-                'card-caption text-muted-foreground hover:text-foreground touch-target flex origin-left items-center gap-1 rounded-control outline-none',
+                'card-caption text-muted-foreground hover:text-foreground touch-target rounded-control flex origin-left items-center gap-1 outline-none',
                 PRESSABLE,
                 FOCUS_RING
               )}
@@ -103,7 +119,7 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
               {t('cards.look.explanation')}
               <ChevronDown
                 className={cn(
-                  'size-3.5 shrink-0 transition-transform duration-quick ease-out motion-reduce:transition-none',
+                  'duration-quick size-3.5 shrink-0 transition-transform ease-out motion-reduce:transition-none',
                   open && 'rotate-180'
                 )}
                 aria-hidden
@@ -115,7 +131,9 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
               {explained.map((item, index) => (
                 <li key={index} className="flex flex-col gap-0.5">
                   {/* With one place the thumbnail above is the address; with more, each line says which. */}
-                  {items.length > 1 && <span className="text-muted-foreground">{addressLine(t, item)}</span>}
+                  {items.length > 1 && (
+                    <span className="text-muted-foreground">{addressLine(t, item)}</span>
+                  )}
                   {item.question && <span className="text-foreground">{item.question}</span>}
                   {item.reading && (
                     <Quote
@@ -131,7 +149,10 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
               ))}
             </ul>
             {hasReading && (
-              <p data-testid="look-reading-note" className="card-caption text-muted-foreground pt-2">
+              <p
+                data-testid="look-reading-note"
+                className="card-caption text-muted-foreground pt-2"
+              >
                 {t('cards.look.readingNote')}
               </p>
             )}

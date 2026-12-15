@@ -43,10 +43,18 @@ export function IfcViewerCard({
   projectId,
 }: IfcViewerCardProps): JSX.Element {
   const t = useTranslations(bimCopy)
-  const { data: models, isLoading: modelsLoading, error: modelsError } = useProjectBimModels(projectId)
+  const {
+    data: models,
+    isLoading: modelsLoading,
+    error: modelsError,
+  } = useProjectBimModels(projectId)
 
   const { model, ambiguous } = useMemo(
-    () => resolveModelByFilename((models ?? []).filter((c) => c.status === 'ready'), modelFile),
+    () =>
+      resolveModelByFilename(
+        (models ?? []).filter((c) => c.status === 'ready'),
+        modelFile
+      ),
     [models, modelFile]
   )
   const notReady = useMemo(
@@ -79,7 +87,10 @@ export function IfcViewerCard({
     () =>
       !elementsReady || elements === null
         ? 0
-        : resolveHighlights(resolved, elements).reduce((total, group) => total + group.unresolved.length, 0),
+        : resolveHighlights(resolved, elements).reduce(
+            (total, group) => total + group.unresolved.length,
+            0
+          ),
     [resolved, elements, elementsReady]
   )
 
@@ -113,9 +124,7 @@ export function IfcViewerCard({
           <Spinner size="sm" />
         </div>
       ) : modelsError !== null ? (
-        <p className="text-muted-foreground py-6 text-center text-sm">
-          {t('preview.loadFailed')}
-        </p>
+        <p className="text-muted-foreground py-6 text-center text-sm">{t('preview.loadFailed')}</p>
       ) : !model ? (
         <p className="text-muted-foreground py-6 text-center text-sm">
           {/*
@@ -166,14 +175,18 @@ export function IfcViewerCard({
         <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
           <TriangleAlert className="text-warning size-3.5 shrink-0" aria-hidden="true" />
           {t('stage.elementsFailed')}
-          <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={reloadElements}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-6 px-2 text-xs"
+            onClick={reloadElements}
+          >
             {t('loadFailed.action')}
           </Button>
         </p>
       )}
-      {groupsError !== null && (
-        <CardWarning>{t('card.highlightsFailed')}</CardWarning>
-      )}
+      {groupsError !== null && <CardWarning>{t('card.highlightsFailed')}</CardWarning>}
       {unresolvedCount > 0 && (
         <CardWarning>
           {unresolvedCount === 1

@@ -19,7 +19,11 @@ import {
   startRecording,
 } from './proposal-test-kit'
 
-const pdf = vi.hoisted(() => ({ opened: [] as string[], status: null as number | null, hang: false }))
+const pdf = vi.hoisted(() => ({
+  opened: [] as string[],
+  status: null as number | null,
+  hang: false,
+}))
 
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => ({
   documentParameters: (url: string) => ({ url }),
@@ -259,7 +263,12 @@ describe('a proposed calibration, clip not drawn', () => {
   })
 
   it.each([
-    ['denied', 'a reader who may not open the document', 404, 'Ask someone with access to confirm it.'],
+    [
+      'denied',
+      'a reader who may not open the document',
+      404,
+      'Ask someone with access to confirm it.',
+    ],
     ['unavailable', 'a file that does not load', 500, 'The drawing cannot be shown right now'],
   ])(
     'refuses confirming (%s) for %s: the reason, no generic receipt, no „Confirm“',
@@ -283,7 +292,10 @@ describe('a proposed calibration, clip not drawn', () => {
     serve(calibration({ targets: [{ type: 'document', id: DOCUMENT_ID, name: null }] }))
     render(card)
 
-    expect(await screen.findByTestId('calibration-refusal')).toHaveAttribute('data-reason', 'denied')
+    expect(await screen.findByTestId('calibration-refusal')).toHaveAttribute(
+      'data-reason',
+      'denied'
+    )
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
     expect(screen.queryByTestId('proposal-footnote')).toBeNull()
     expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument()

@@ -54,7 +54,7 @@ const Operand: FC<{
 
   return (
     <span className="flex shrink-0 flex-col items-center">
-      <span className="text-foreground font-mono card-body whitespace-nowrap tabular-nums">
+      <span className="text-foreground card-body font-mono whitespace-nowrap tabular-nums">
         {/* The rule's own multiplier reads as part of the term („2 × 17 cm"),
             because that is what it is — not a quantity anybody measured. */}
         {factor != null && <span className="text-muted-foreground">{formatInput(factor)} × </span>}
@@ -70,7 +70,7 @@ const Operand: FC<{
       {/* Wraps instead of clipping: the label names what the figure above is,
           and a `title` attribute is not shown on a phone. */}
       {label && (
-        <span className="card-meta max-w-[11rem] text-center font-normal text-pretty text-muted-foreground [overflow-wrap:anywhere]">
+        <span className="card-meta text-muted-foreground max-w-[11rem] text-center font-normal text-pretty [overflow-wrap:anywhere]">
           {label}
         </span>
       )}
@@ -115,10 +115,7 @@ const StepRow: FC<{
         {step.operands.map((operand, position) => (
           <span key={`${operand.label}-${position}`} className="flex items-start gap-2">
             {position > 0 && (
-              <span
-                aria-hidden="true"
-                className="text-muted-foreground pt-0.5 font-mono card-body"
-              >
+              <span aria-hidden="true" className="text-muted-foreground card-body pt-0.5 font-mono">
                 {operatorFor(step.operation, operand)}
               </span>
             )}
@@ -141,14 +138,11 @@ const StepRow: FC<{
             the end of a line with its result on the next. */}
         <span className="flex items-start gap-2">
           {PERCENT_FACTOR[step.operation] && (
-            <span
-              aria-hidden="true"
-              className="text-muted-foreground pt-0.5 font-mono card-body"
-            >
+            <span aria-hidden="true" className="text-muted-foreground card-body pt-0.5 font-mono">
               {PERCENT_FACTOR[step.operation]}
             </span>
           )}
-          <span aria-hidden="true" className="text-muted-foreground pt-0.5 font-mono card-body">
+          <span aria-hidden="true" className="text-muted-foreground card-body pt-0.5 font-mono">
             =
           </span>
 
@@ -156,7 +150,7 @@ const StepRow: FC<{
             <span
               className={cn(
                 'font-mono whitespace-nowrap',
-                emphasis ? 'card-figure-24' : 'pt-0.5 card-body',
+                emphasis ? 'card-figure-24' : 'card-body pt-0.5',
                 color ? undefined : 'text-foreground'
               )}
               style={color ? { color } : undefined}

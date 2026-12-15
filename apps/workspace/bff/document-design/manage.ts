@@ -1,5 +1,10 @@
 import 'server-only'
-import { BadRequestError, NotFoundError, PayloadTooLargeError, UnprocessableError } from '@/lib/api/errors'
+import {
+  BadRequestError,
+  NotFoundError,
+  PayloadTooLargeError,
+  UnprocessableError,
+} from '@/lib/api/errors'
 import { offsetPageOf, pageOfList } from '@/lib/api/offset-page'
 import { declaredContentLength, readBoundedBody } from '@/lib/api/bounded-body'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -61,14 +66,16 @@ function isProjectRow(row: DesignSystemRow): row is DesignSystemRow & { projectI
 }
 
 async function requireManage(session: AuthorizedSession, projectId: string | null): Promise<void> {
-  if (projectId) await authorize(session, PROJECT_PERMISSIONS.manage, { type: 'project', id: projectId })
+  if (projectId)
+    await authorize(session, PROJECT_PERMISSIONS.manage, { type: 'project', id: projectId })
   else await authorize(session, ORG_PERMISSIONS.designSystemsManage)
 }
 
 async function readableRow(session: AuthorizedSession, id: string): Promise<DesignSystemRow> {
   const row = isStoredId(id) ? await findDesignSystemRow(session.organizationId, id) : null
   if (!row) throw new NotFoundError(NOT_FOUND)
-  if (isProjectRow(row)) await authorize(session, PROJECT_PERMISSIONS.view, { type: 'project', id: row.projectId })
+  if (isProjectRow(row))
+    await authorize(session, PROJECT_PERMISSIONS.view, { type: 'project', id: row.projectId })
   return row
 }
 
@@ -85,15 +92,25 @@ function totalBytes(source: DesignSource): number {
 
 async function compiled(source: DesignSource, scope: CompiledScope): Promise<CompileOutcome> {
   if (totalBytes(source) > DESIGN_SYSTEM_MAX_BYTES) {
-    return { ok: false, problems: [`the design system holds more than ${DESIGN_SYSTEM_MAX_BYTES} bytes; remove a file`] }
+    return {
+      ok: false,
+      problems: [
+        `the design system holds more than ${DESIGN_SYSTEM_MAX_BYTES} bytes; remove a file`,
+      ],
+    }
   }
   return compileDesignSystem(source, scope, await platformDesignSystem())
 }
 
-async function accepted(source: DesignSource, scope: CompiledScope): Promise<Extract<CompileOutcome, { ok: true }>> {
+async function accepted(
+  source: DesignSource,
+  scope: CompiledScope
+): Promise<Extract<CompileOutcome, { ok: true }>> {
   const outcome = await compiled(source, scope)
   if (!outcome.ok) {
-    throw new UnprocessableError('The compiler refuses this design system; nothing was saved.', { problems: outcome.problems })
+    throw new UnprocessableError('The compiler refuses this design system; nothing was saved.', {
+      problems: outcome.problems,
+    })
   }
   return outcome
 }
@@ -101,7 +118,8 @@ async function accepted(source: DesignSource, scope: CompiledScope): Promise<Ext
 async function baseSource(session: AuthorizedSession, from: string): Promise<DesignSource> {
   if (from === PLATFORM_DEFAULT_ID) {
     const folder = await platformDesignSystem()
-    const text = (path: string) => Buffer.from(folder.files.get(path) ?? new Uint8Array()).toString('utf8')
+    const text = (path: string) =>
+      Buffer.from(folder.files.get(path) ?? new Uint8Array()).toString('utf8')
     const files = new Map([...folder.files].filter(([path]) => isSourcePath(path)))
     return { design: JSON.parse(text(DESIGN_FILE)) as DesignJson, readme: text(README_FILE), files }
   }
@@ -114,7 +132,11 @@ function unusedFiles(source: DesignSource): string[] {
   return [...source.files.keys()].filter((path) => !used.has(path))
 }
 
-async function savedView(row: DesignSystemRow, source: DesignSource, lifted: unknown[]): Promise<{ designSystem: SavedDesignSystem }> {
+async function savedView(
+  row: DesignSystemRow,
+  source: DesignSource,
+  lifted: unknown[]
+): Promise<{ designSystem: SavedDesignSystem }> {
   const entry = listEntry(row, await organizationLocale(row.organizationId))
   return { designSystem: { ...entry, lifted, unusedFiles: unusedFiles(source) } }
 }
@@ -131,23 +153,33 @@ function listEntry(row: DesignSystemRow, locale: string): DesignSystemListEntry 
 }
 
 function nameOf(design: DesignJson): string {
-  return typeof design.name === 'string' && design.name.trim() !== '' ? design.name.trim().slice(0, 120) : 'Design system'
+  return typeof design.name === 'string' && design.name.trim() !== ''
+    ? design.name.trim().slice(0, 120)
+    : 'Design system'
 }
 
-function writeOf(source: DesignSource, outcome: Extract<CompileOutcome, { ok: true }>, removed: string[] = []): DesignSystemWrite {
+function writeOf(
+  source: DesignSource,
+  outcome: Extract<CompileOutcome, { ok: true }>,
+  removed: string[] = []
+): DesignSystemWrite {
   return { source: source.files, removedSource: removed, compiled: outcome.compiled.files }
 }
 
 export async function listDesignSystems(
   session: AuthorizedSession,
-  query: DesignSystemListQuery,
+  query: DesignSystemListQuery
 ): Promise<{ designSystems: DesignSystemListEntry[]; nextCursor: string | null }> {
   const locale = await organizationLocale(session.organizationId)
   const brand = await platformDesignSystem()
   const rows = await listDesignSystemRows(session.organizationId)
   const visible: DesignSystemRow[] = []
   for (const row of rows) {
-    if (!isProjectRow(row) || (await can(session, PROJECT_PERMISSIONS.view, { type: 'project', id: row.projectId }))) visible.push(row)
+    if (
+      !isProjectRow(row) ||
+      (await can(session, PROJECT_PERMISSIONS.view, { type: 'project', id: row.projectId }))
+    )
+      visible.push(row)
   }
   const platform: DesignSystemListEntry = {
     id: PLATFORM_DEFAULT_ID,
@@ -157,22 +189,30 @@ export async function listDesignSystems(
     revision: localRevision(brand.manifest.revision, 'platform', locale),
     updatedAt: null,
   }
-  const { rows: page, nextCursor } = pageOfList([...visible.map((row) => listEntry(row, locale)), platform], offsetPageOf(query))
+  const { rows: page, nextCursor } = pageOfList(
+    [...visible.map((row) => listEntry(row, locale)), platform],
+    offsetPageOf(query)
+  )
   return { designSystems: page, nextCursor }
 }
 
 export async function checkDesignSystem(
   session: AuthorizedSession,
-  input: DesignSystemCheckInput,
+  input: DesignSystemCheckInput
 ): Promise<{ accepted: boolean; problems: string[]; lifted: unknown[] }> {
   const base = await baseSource(session, input.from ?? PLATFORM_DEFAULT_ID)
-  const outcome = await compiled({ design: input.design, readme: input.readme ?? base.readme, files: base.files }, 'organization')
-  return outcome.ok ? { accepted: true, problems: [], lifted: outcome.lifted } : { accepted: false, problems: outcome.problems, lifted: [] }
+  const outcome = await compiled(
+    { design: input.design, readme: input.readme ?? base.readme, files: base.files },
+    'organization'
+  )
+  return outcome.ok
+    ? { accepted: true, problems: [], lifted: outcome.lifted }
+    : { accepted: false, problems: outcome.problems, lifted: [] }
 }
 
 export async function createDesignSystem(
   session: AuthorizedSession,
-  input: DesignSystemCreateInput,
+  input: DesignSystemCreateInput
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const projectId = input.projectId ?? null
   await requireManage(session, projectId)
@@ -183,8 +223,17 @@ export async function createDesignSystem(
   const outcome = await accepted(source, scope)
   const row = await insertDesignSystem(
     session.organizationId,
-    { scope, projectId, name: nameOf(design), revision: outcome.compiled.revision, design, readme: source.readme, createdBy: session.userId, updatedBy: session.userId },
-    writeOf(source, outcome),
+    {
+      scope,
+      projectId,
+      name: nameOf(design),
+      revision: outcome.compiled.revision,
+      design,
+      readme: source.readme,
+      createdBy: session.userId,
+      updatedBy: session.userId,
+    },
+    writeOf(source, outcome)
   )
   return savedView(row, source, outcome.lifted)
 }
@@ -193,15 +242,21 @@ async function recompile(
   session: AuthorizedSession,
   row: DesignSystemRow,
   source: DesignSource,
-  write: (outcome: Extract<CompileOutcome, { ok: true }>) => DesignSystemWrite,
+  write: (outcome: Extract<CompileOutcome, { ok: true }>) => DesignSystemWrite
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const outcome = await accepted(source, row.scope)
   const saved = await updateDesignSystem(
     session.organizationId,
     row.id,
     row.revision,
-    { name: nameOf(source.design), revision: outcome.compiled.revision, design: source.design, readme: source.readme, updatedBy: session.userId },
-    write(outcome),
+    {
+      name: nameOf(source.design),
+      revision: outcome.compiled.revision,
+      design: source.design,
+      readme: source.readme,
+      updatedBy: session.userId,
+    },
+    write(outcome)
   )
   return savedView(saved, source, outcome.lifted)
 }
@@ -209,16 +264,25 @@ async function recompile(
 export async function updateDesignSystemById(
   session: AuthorizedSession,
   id: string,
-  input: DesignSystemUpdateInput,
+  input: DesignSystemUpdateInput
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const { row, source } = await storedSystem(await managedRow(session, id))
-  const next = { design: input.design ?? (row.design as DesignJson), readme: input.readme ?? row.readme, files: source }
-  return recompile(session, row, next, (outcome) => ({ source: new Map(), compiled: outcome.compiled.files }))
+  const next = {
+    design: input.design ?? (row.design as DesignJson),
+    readme: input.readme ?? row.readme,
+    files: source,
+  }
+  return recompile(session, row, next, (outcome) => ({
+    source: new Map(),
+    compiled: outcome.compiled.files,
+  }))
 }
 
 function sourcePathOf(path: string): string {
   if (!isSourcePath(path)) {
-    throw new BadRequestError('A file goes under fonts/ (.ttf, .otf, .txt, .md), assets/ (.svg) or templates/ (.dotx, .potx, .xltx).')
+    throw new BadRequestError(
+      'A file goes under fonts/ (.ttf, .otf, .txt, .md), assets/ (.svg) or templates/ (.dotx, .potx, .xltx).'
+    )
   }
   return path
 }
@@ -227,41 +291,59 @@ export async function putDesignSystemFile(
   session: AuthorizedSession,
   id: string,
   path: string,
-  request: Request,
+  request: Request
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const filePath = sourcePathOf(path)
   const { row, source } = await storedSystem(await managedRow(session, id))
   const length = declaredContentLength(request)
-  if (length > DESIGN_SYSTEM_FILE_MAX_BYTES) throw new PayloadTooLargeError(DESIGN_SYSTEM_FILE_MAX_BYTES)
-  const bytes = await readBoundedBody(request, { expectedLength: length, maxBytes: DESIGN_SYSTEM_FILE_MAX_BYTES })
+  if (length > DESIGN_SYSTEM_FILE_MAX_BYTES)
+    throw new PayloadTooLargeError(DESIGN_SYSTEM_FILE_MAX_BYTES)
+  const bytes = await readBoundedBody(request, {
+    expectedLength: length,
+    maxBytes: DESIGN_SYSTEM_FILE_MAX_BYTES,
+  })
   const files = new Map([...source, [filePath, bytes]])
   const next = { design: row.design as DesignJson, readme: row.readme, files }
-  return recompile(session, row, next, (outcome) => ({ source: new Map([[filePath, bytes]]), compiled: outcome.compiled.files }))
+  return recompile(session, row, next, (outcome) => ({
+    source: new Map([[filePath, bytes]]),
+    compiled: outcome.compiled.files,
+  }))
 }
 
 export async function deleteDesignSystemFile(
   session: AuthorizedSession,
   id: string,
-  path: string,
+  path: string
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const filePath = sourcePathOf(path)
   const { row, source } = await storedSystem(await managedRow(session, id))
-  if (!source.has(filePath)) throw new NotFoundError('This design system holds no file at that path; design-system-get lists them.')
+  if (!source.has(filePath))
+    throw new NotFoundError(
+      'This design system holds no file at that path; design-system-get lists them.'
+    )
   const files = new Map([...source].filter(([held]) => held !== filePath))
   const next = { design: row.design as DesignJson, readme: row.readme, files }
-  return recompile(session, row, next, (outcome) => ({ source: new Map(), removedSource: [filePath], compiled: outcome.compiled.files }))
+  return recompile(session, row, next, (outcome) => ({
+    source: new Map(),
+    removedSource: [filePath],
+    compiled: outcome.compiled.files,
+  }))
 }
 
-export async function deleteDesignSystem(session: AuthorizedSession, id: string): Promise<{ deleted: true }> {
+export async function deleteDesignSystem(
+  session: AuthorizedSession,
+  id: string
+): Promise<{ deleted: true }> {
   const row = await managedRow(session, id)
-  if (!(await deleteDesignSystemRow(session.organizationId, row.id))) throw new NotFoundError(NOT_FOUND)
+  if (!(await deleteDesignSystemRow(session.organizationId, row.id)))
+    throw new NotFoundError(NOT_FOUND)
   return { deleted: true }
 }
 
 export async function setProjectDesignSystem(
   session: AuthorizedSession,
   projectId: string,
-  input: ProjectDesignSystemSetInput,
+  input: ProjectDesignSystemSetInput
 ): Promise<{ designSystem: SavedDesignSystem | null }> {
   await requireManage(session, projectId)
   const own = await findScopedDesignSystemRow(session.organizationId, projectId)
@@ -271,7 +353,11 @@ export async function setProjectDesignSystem(
   }
   if (own && own.id === input.designSystemId) {
     const { source } = await storedSystem(own)
-    return savedView(own, { design: own.design as DesignJson, readme: own.readme, files: source }, [])
+    return savedView(
+      own,
+      { design: own.design as DesignJson, readme: own.readme, files: source },
+      []
+    )
   }
   const source = await baseSource(session, input.designSystemId)
   const outcome = await accepted(source, 'project')
@@ -288,7 +374,7 @@ export async function setProjectDesignSystem(
       updatedBy: session.userId,
     },
     writeOf(source, outcome),
-    own?.id ?? null,
+    own?.id ?? null
   )
   return savedView(row, source, outcome.lifted)
 }

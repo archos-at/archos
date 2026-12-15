@@ -34,6 +34,9 @@ describe('ClampedText', () => {
     await user.click(toggle)
 
     expect(text).not.toHaveClass('line-clamp-2')
-    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    )
   })
 })

@@ -10,11 +10,26 @@ import { useMemoryKindLabels } from '@/components/memory/memory-kinds'
 import { invalidateProjectFacts } from '@/features/chat/hooks/use-project-facts'
 import { buildPatchPreviewRows } from '@/lib/project-profile/patch-preview'
 import type { ProjectProfilePatchOperation } from '@/lib/project-profile/types'
-import type { MemoryPayload, OperationTargetView, ProposedChangeResult } from '@/lib/proposals/types'
+import type {
+  MemoryPayload,
+  OperationTargetView,
+  ProposedChangeResult,
+} from '@/lib/proposals/types'
 import { useCurrentProfile } from '../hooks/use-current-profile'
 import { useServerProposal } from '../hooks/use-server-proposal'
-import { notifyIfAnyApplied, type FileOperationItem, type FileOperationKind } from '../lib/file-operations'
-import { humanizeKey, isNamedInputKey, operationInputRows, previewOf, rowKey, type OperationInputRow } from '../lib/operation-input'
+import {
+  notifyIfAnyApplied,
+  type FileOperationItem,
+  type FileOperationKind,
+} from '../lib/file-operations'
+import {
+  humanizeKey,
+  isNamedInputKey,
+  operationInputRows,
+  previewOf,
+  rowKey,
+  type OperationInputRow,
+} from '../lib/operation-input'
 import { OperationList } from './FileOperationRows'
 import { useProposalGroup } from './OperationProposalGroup'
 import { ProfilePatchTable } from './ProfilePatchTable'
@@ -48,7 +63,9 @@ export function FileOperationReceipt({
   note?: string | null
 }) {
   const t = useTranslations(chatCopy)
-  const server = useServerProposal(proposalId, 'file_operation', (next) => notifyIfAnyApplied(next.results))
+  const server = useServerProposal(proposalId, 'file_operation', (next) =>
+    notifyIfAnyApplied(next.results)
+  )
   const { proposal } = server
   const verb = proposal?.payload.operation ?? operation
   const items: readonly FileOperationItem[] = proposal?.payload.operations ?? operations
@@ -102,7 +119,11 @@ function OperationTargets({ targets }: { targets: readonly OperationTargetView[]
   return (
     <p className="card-caption text-muted-foreground" data-testid="operation-targets">
       <span className="font-medium">{t('cards.operationProposal.targetsLabel')}:</span>{' '}
-      {targets.map((target) => t(`cards.operationProposal.target.${target.type}`, { name: target.name ?? target.id })).join(', ')}
+      {targets
+        .map((target) =>
+          t(`cards.operationProposal.target.${target.type}`, { name: target.name ?? target.id })
+        )
+        .join(', ')}
     </p>
   )
 }
@@ -122,9 +143,14 @@ function OperationInput({
   if (rows.length === 0) return null
   const labelOf = (row: OperationInputRow): string => {
     const id = row.ids ?? row.value
-    const target = row.source === 'params' && row.key === 'id' ? targets.find((candidate) => candidate.id === id) : undefined
+    const target =
+      row.source === 'params' && row.key === 'id'
+        ? targets.find((candidate) => candidate.id === id)
+        : undefined
     if (target) return t(`cards.operationProposal.targetType.${target.type}`)
-    return isNamedInputKey(row.key) ? t(`cards.operationProposal.inputKeys.${row.key}`) : humanizeKey(row.key)
+    return isNamedInputKey(row.key)
+      ? t(`cards.operationProposal.inputKeys.${row.key}`)
+      : humanizeKey(row.key)
   }
   return (
     <dl
@@ -184,7 +210,9 @@ export function OperationReceipt({
   const shownInput = proposal?.payload.input ?? input
   const targets = proposal?.targets
   const rows = useMemo(() => {
-    const names = new Map((targets ?? []).flatMap((target) => (target.name ? [[target.id, target.name] as const] : [])))
+    const names = new Map(
+      (targets ?? []).flatMap((target) => (target.name ? [[target.id, target.name] as const] : []))
+    )
     return operationInputRows(shownInput, (id) => names.get(id))
   }, [shownInput, targets])
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set())
@@ -222,10 +250,17 @@ export function OperationReceipt({
             {t('cards.operationProposal.operation', { operation: shownOperation })}
           </p>
           <OperationTargets targets={targets ?? []} />
-          <OperationInput rows={rows} targets={targets ?? []} unfolded={unfolded} onToggle={toggle} />
+          <OperationInput
+            rows={rows}
+            targets={targets ?? []}
+            unfolded={unfolded}
+            onToggle={toggle}
+          />
         </>
       }
-      acceptBlocked={unread > 0 ? t('cards.operationProposal.readAllFirst', { count: unread }) : undefined}
+      acceptBlocked={
+        unread > 0 ? t('cards.operationProposal.readAllFirst', { count: unread }) : undefined
+      }
       headline={(decided) => {
         switch (decided.status) {
           case 'applied':
@@ -297,7 +332,9 @@ export function MemoryReceipt({
           case 'applied':
           case 'partially_applied': {
             const scope = decided.results?.find((result) => result.ok)?.scope
-            return scope ? t(`cards.proposalReceipt.memory.savedIn.${scope}`) : t('cards.proposalReceipt.memory.saved')
+            return scope
+              ? t(`cards.proposalReceipt.memory.savedIn.${scope}`)
+              : t('cards.proposalReceipt.memory.saved')
           }
           case 'failed':
             return t('cards.proposalReceipt.failed')
@@ -334,7 +371,8 @@ export function ProfilePatchReceipt({
 }) {
   const t = useTranslations(chatCopy)
   const server = useServerProposal(proposalId, 'project_profile', (next) => {
-    if (next.status === 'applied' || next.status === 'partially_applied') invalidateProjectFacts(next.projectId)
+    if (next.status === 'applied' || next.status === 'partially_applied')
+      invalidateProjectFacts(next.projectId)
   })
   const { proposal } = server
   const shownPatch = proposal?.payload.patch ?? patch

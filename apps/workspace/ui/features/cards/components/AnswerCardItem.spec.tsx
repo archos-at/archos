@@ -16,7 +16,9 @@ describe('AnswerCardItem', () => {
       </>
     )
     await waitFor(() => expect(document.querySelectorAll('[data-a2ui-surface]')).toHaveLength(2))
-    const ids = [...document.querySelectorAll('[data-a2ui-surface]')].map((node) => node.getAttribute('data-a2ui-surface'))
+    const ids = [...document.querySelectorAll('[data-a2ui-surface]')].map((node) =>
+      node.getAttribute('data-a2ui-surface')
+    )
     expect(new Set(ids).size).toBe(2)
   })
 
@@ -45,7 +47,11 @@ describe('AnswerCardItem', () => {
     render(
       <>
         <AnswerCardItem
-          card={{ ...draft, path: '/drafts/a.docx', media_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }}
+          card={{
+            ...draft,
+            path: '/drafts/a.docx',
+            media_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          }}
           index={0}
         />
         <AnswerCardItem card={{ ...draft, path: '/drafts/b.md' }} index={1} />
@@ -70,7 +76,9 @@ describe('AnswerCardItem', () => {
       derived_from_name: null,
       removed: null,
     }
-    useChatStore.setState({ currentConversation: { id: 'conv-1', messages: [] } as unknown as Conversation })
+    useChatStore.setState({
+      currentConversation: { id: 'conv-1', messages: [] } as unknown as Conversation,
+    })
     render(
       <>
         <AnswerCardItem card={{ ...draft, path: '/drafts/flaechen.html', view: true }} index={0} />

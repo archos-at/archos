@@ -59,16 +59,16 @@ export const AskAboutChip: FC<AskAboutChipProps> = ({ subject, missing, classNam
       onClick={() => setComposerPrefill(question)}
       className={cn(
         'group inline-flex h-6 max-w-full shrink-0 items-center gap-1 rounded-full px-2',
-        'bg-card text-muted-foreground shadow-xs text-[11px] font-medium',
-        'transition-colors duration-quick ease-out motion-reduce:transition-none',
+        'bg-card text-muted-foreground text-[11px] font-medium shadow-xs',
+        'duration-quick transition-colors ease-out motion-reduce:transition-none',
         'hover:bg-sheet-hover hover:text-foreground',
-        'focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-2',
+        'focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-none',
         'pointer-coarse:h-11 pointer-coarse:px-3',
         className
       )}
     >
       <MessageCircleQuestion
-        className="size-3 shrink-0 transition-colors duration-quick ease-out motion-reduce:transition-none"
+        className="duration-quick size-3 shrink-0 transition-colors ease-out motion-reduce:transition-none"
         aria-hidden="true"
       />
       <span className="truncate">{t('cards.askAbout.chip')}</span>

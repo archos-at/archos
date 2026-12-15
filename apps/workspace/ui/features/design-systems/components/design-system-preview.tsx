@@ -2,11 +2,8 @@
 
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { FileText, FileSpreadsheet, Presentation, FileType2 } from 'lucide-react'
-import {
-  DESIGN_PREVIEW_FORMATS,
-  previewDesignSystem,
-  type DesignPreviewFormat,
-} from '@/adapters/api/design-systems-client'
+import { previewDesignSystem } from '@/adapters/api/design-systems-client'
+import { DESIGN_PREVIEW_FORMATS, type DesignPreviewFormat } from '@/shared/design-systems/preview'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -43,8 +40,9 @@ export function DesignSystemPreview({
 
   useEffect(() => {
     setTiles({})
+    const made = urls.current
     return () => {
-      for (const url of urls.current.splice(0)) URL.revokeObjectURL(url)
+      for (const url of made.splice(0)) URL.revokeObjectURL(url)
     }
   }, [id, revision])
 
@@ -74,6 +72,7 @@ export function DesignSystemPreview({
           </CardDescription>
         </div>
         <BusyButton
+          data-attr="appearance-samples-make"
           variant="secondary"
           busy={busy}
           busyLabel={t('preview.making')}

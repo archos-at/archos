@@ -22,7 +22,11 @@ vi.mock('@/features/knowledge/file-preview', () => ({
   PdfViewerDialog: () => null,
 }))
 
-type Shown = { source?: unknown; download: { href: string; name: string }; loadSource: () => Promise<string> }
+type Shown = {
+  source?: unknown
+  download: { href: string; name: string }
+  loadSource: () => Promise<string>
+}
 const view = vi.hoisted(() => ({ props: null as null | Shown, dialog: null as null | Shown }))
 vi.mock('@/features/html-views/lazy', () => ({
   LazyHtmlView: (props: Record<string, unknown>) => {
@@ -65,7 +69,16 @@ describe('an HTML draft', () => {
     view.dialog = null
     life.superseded = false
     vi.stubGlobal('fetch', fetchMock)
-    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ path: '/drafts/x.html', content: '<p>quelle</p>', version: 2, bytes: 13 }) })
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        path: '/drafts/x.html',
+        content: '<p>quelle</p>',
+        version: 2,
+        bytes: 13,
+      }),
+    })
   })
 
   it('shows inline from the view route of the conversation, with the download beside it', () => {
@@ -101,13 +114,19 @@ describe('a page show_view made', () => {
     view.props = null
     life.superseded = false
     vi.stubGlobal('fetch', fetchMock)
-    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ path: VIEW.path, content: '<p>quelle</p>', version: 2, bytes: 13 }) })
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ path: VIEW.path, content: '<p>quelle</p>', version: 2, bytes: 13 }),
+    })
   })
 
   it('keeps source and download behind the view, on the view route of the conversation', async () => {
     render(<ViewDraftCard {...VIEW} />)
 
-    expect(view.props?.source).toEqual({ src: '/api/conversations/conv-1/draft/view?path=%2Fdrafts%2Fflaechenvergleich.html&v=2' })
+    expect(view.props?.source).toEqual({
+      src: '/api/conversations/conv-1/draft/view?path=%2Fdrafts%2Fflaechenvergleich.html&v=2',
+    })
     expect(view.props?.download).toMatchObject({ name: 'flaechenvergleich.html' })
     await expect(view.props?.loadSource()).resolves.toBe('<p>quelle</p>')
   })

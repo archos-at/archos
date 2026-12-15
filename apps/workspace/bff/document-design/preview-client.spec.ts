@@ -29,7 +29,12 @@ describe('makeDesignSample', () => {
     vi.stubEnv('BACKEND_URL', 'http://api:8000')
     vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
     const fetchMock = vi.fn(async () =>
-      Response.json({ format: 'pdf', name: 'File-note.pdf', mediaType: 'application/pdf', base64: 'JVBERi0=' }),
+      Response.json({
+        format: 'pdf',
+        name: 'File-note.pdf',
+        mediaType: 'application/pdf',
+        base64: 'JVBERi0=',
+      })
     )
     vi.stubGlobal('fetch', fetchMock)
 
@@ -51,11 +56,21 @@ describe('makeDesignSample', () => {
     expect(await statusOf(makeDesignSample(REQUEST))).toEqual([503, 'SERVICE_UNAVAILABLE'])
 
     vi.stubEnv('BACKEND_CHAT_URL', 'http://chat:8000')
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ detail: { error: 'busy' } }, { status: 503 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ detail: { error: 'busy' } }, { status: 503 }))
+    )
     expect(await statusOf(makeDesignSample(REQUEST))).toEqual([503, 'SERVICE_UNAVAILABLE'])
 
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ detail: { error: 'TypeError: x' } }, { status: 422 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ detail: { error: 'TypeError: x' } }, { status: 422 }))
+    )
     const failed = (await makeDesignSample(REQUEST).catch((caught: unknown) => caught)) as ApiError
-    expect([failed.status, failed.code, failed.details]).toEqual([502, 'PREVIEW_FAILED', { reason: 'TypeError: x' }])
+    expect([failed.status, failed.code, failed.details]).toEqual([
+      502,
+      'PREVIEW_FAILED',
+      { reason: 'TypeError: x' },
+    ])
   })
 })

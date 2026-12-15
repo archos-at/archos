@@ -3,7 +3,7 @@ import { type Metadata } from 'next'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { PageHeader } from '@/components/ui/page-header'
-import { DesignSystemEditor } from '@/features/design-systems/components/design-system-editor'
+import { DesignSystemEditor } from '@/features/design-systems'
 import { getTranslations } from '@/i18n/server'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
 
@@ -18,7 +18,9 @@ export default async function OrganizationDesignPage(): Promise<JSX.Element> {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title={t('title')} subtitle={t('subtitle.office')} />
-        <DesignSystemEditor canManage={hasPermission(session, ORG_PERMISSIONS.designSystemsManage)} />
+        <DesignSystemEditor
+          canManage={hasPermission(session, ORG_PERMISSIONS.designSystemsManage)}
+        />
       </div>
     )
   })

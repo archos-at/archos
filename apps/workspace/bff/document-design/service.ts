@@ -50,11 +50,14 @@ export interface DesignSystemDetail extends DesignSystemSummary {
 }
 
 function mediaTypeOf(path: string): string {
-  return MEDIA_TYPES[path.slice(path.lastIndexOf('.') + 1).toLowerCase()] ?? 'application/octet-stream'
+  return (
+    MEDIA_TYPES[path.slice(path.lastIndexOf('.') + 1).toLowerCase()] ?? 'application/octet-stream'
+  )
 }
 
 function isInlineText(path: string, bytes: Uint8Array, mediaType: string): boolean {
-  const textual = mediaType.startsWith('text/') || mediaType.endsWith('json') || mediaType.endsWith('xml')
+  const textual =
+    mediaType.startsWith('text/') || mediaType.endsWith('json') || mediaType.endsWith('xml')
   return path.startsWith(BUILD_DIR) && textual && bytes.byteLength <= INLINE_TEXT_MAX_BYTES
 }
 
@@ -71,8 +74,15 @@ function detailOf(system: LocalisedDesignSystem): DesignSystemDetail {
   const design = utf8(system.files.get(DESIGN_FILE))
   const files = [...system.files].map(([path, bytes]): DesignSystemFileEntry => {
     const mediaType = mediaTypeOf(path)
-    const entry = { path, bytes: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'), mediaType }
-    return isInlineText(path, bytes, mediaType) ? { ...entry, text: Buffer.from(bytes).toString('utf8') } : entry
+    const entry = {
+      path,
+      bytes: bytes.byteLength,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      mediaType,
+    }
+    return isInlineText(path, bytes, mediaType)
+      ? { ...entry, text: Buffer.from(bytes).toString('utf8') }
+      : entry
   })
   return {
     ...summaryOf(system),
@@ -85,33 +95,50 @@ function detailOf(system: LocalisedDesignSystem): DesignSystemDetail {
 
 export async function resolveProjectDesignSystem(
   session: AuthorizedSession,
-  query: DesignSystemResolveQuery,
+  query: DesignSystemResolveQuery
 ): Promise<{ designSystem: DesignSystemSummary & { projectId: string | null } }> {
   const projectId = query.projectId ?? null
   if (projectId) await authorize(session, 'project:view', { type: 'project', id: projectId })
-  const system = await resolveLocalisedDesignSystem({ organizationId: session.organizationId, projectId })
+  const system = await resolveLocalisedDesignSystem({
+    organizationId: session.organizationId,
+    projectId,
+  })
   return { designSystem: { ...summaryOf(system), projectId } }
 }
 
-export async function readableDesignSystem(session: AuthorizedSession, id: string): Promise<LocalisedDesignSystem> {
+export async function readableDesignSystem(
+  session: AuthorizedSession,
+  id: string
+): Promise<LocalisedDesignSystem> {
   const system = await findDesignSystem(session.organizationId, id)
-  if (!system) throw new NotFoundError('No design system of this office has this id. design-system-resolve names the one in use.')
-  if (system.projectId) await authorize(session, 'project:view', { type: 'project', id: system.projectId })
+  if (!system)
+    throw new NotFoundError(
+      'No design system of this office has this id. design-system-resolve names the one in use.'
+    )
+  if (system.projectId)
+    await authorize(session, 'project:view', { type: 'project', id: system.projectId })
   return system
 }
 
-export async function getDesignSystem(session: AuthorizedSession, id: string): Promise<{ designSystem: DesignSystemDetail }> {
+export async function getDesignSystem(
+  session: AuthorizedSession,
+  id: string
+): Promise<{ designSystem: DesignSystemDetail }> {
   return { designSystem: detailOf(await readableDesignSystem(session, id)) }
 }
 
-export async function designSystemFile(session: AuthorizedSession, id: string, path: string): Promise<Response> {
+export async function designSystemFile(
+  session: AuthorizedSession,
+  id: string,
+  path: string
+): Promise<Response> {
   const system = await readableDesignSystem(session, id)
   const bytes = system.files.get(path)
   if (!bytes) {
     throw new NotFoundError(
       path.startsWith(FONTS_DIR)
         ? 'This design system serves no such face: a font is served only where its licence lets a file embed it.'
-        : 'This design system has no file at that path; design-system-get without `path` lists them.',
+        : 'This design system has no file at that path; design-system-get without `path` lists them.'
     )
   }
   const filename = path.slice(path.lastIndexOf('/') + 1)

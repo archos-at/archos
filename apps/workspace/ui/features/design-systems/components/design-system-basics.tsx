@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
+import { mix } from '@/shared/document-design/compiler/color.mjs'
 import { FACE_SLOTS } from '@/shared/document-design/compiler/slots.mjs'
 import { ColorRow, FileSlotRow, isHex, type DesignProps } from './design-system-sections'
 
@@ -23,17 +24,8 @@ export const ACCENT_PRESETS = [
   '#374151',
 ] as const
 
-/** The light ground under a highlight: the highlight mixed into the paper, as `accentSoft` stands to `accent`. */
-export function tintOf(color: string, paper: string, share = 0.12): string {
-  const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16)
-  return `#${[1, 3, 5]
-    .map((at) =>
-      Math.round(channel(paper, at) + (channel(color, at) - channel(paper, at)) * share)
-        .toString(16)
-        .padStart(2, '0')
-    )
-    .join('')}`
-}
+/** How much of the highlight colours its light ground (`accentSoft`), mixed into the paper. */
+const ACCENT_GROUND_SHARE = 0.12
 
 /** The colour slots the basics show; the rest wait under „More settings“. */
 export const BASIC_COLOR_SLOTS = ['accent', 'ink', 'text'] as const
@@ -101,7 +93,11 @@ export function DesignSystemBasics({
                 ;(next.color.accent as ColorSlot).value = value
                 const paper = (next.color.paper as ColorSlot).value
                 if (isHex(value) && isHex(paper))
-                  (next.color.accentSoft as ColorSlot).value = tintOf(value, paper)
+                  (next.color.accentSoft as ColorSlot).value = mix(
+                    paper,
+                    value,
+                    ACCENT_GROUND_SHARE
+                  )
               })
             }
             presets={ACCENT_PRESETS}
@@ -152,7 +148,12 @@ export function DesignSystemBasics({
           </ul>
           {editable ? (
             <div>
-              <Button size="sm" variant="secondary" onClick={onChangeFont}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={onChangeFont}
+                data-attr="appearance-font-change"
+              >
                 {t('basics.fonts.change')}
               </Button>
             </div>

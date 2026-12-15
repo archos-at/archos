@@ -30,14 +30,23 @@ interface DocumentAnswerCardProps {
   projectId?: string | null
 }
 
-export function documentAnswerSearchHref(search: DocumentAnswerSearch, projectId: string | null): string {
+export function documentAnswerSearchHref(
+  search: DocumentAnswerSearch,
+  projectId: string | null
+): string {
   let scope: SearchScopeQuery = {}
   if (search.scope === 'office_shelf') scope = { scope: 'office_shelf' }
   else if (search.scope === 'project' && projectId) scope = { scope: 'project', projectId }
   return searchHref(scope, { text: search.text })
 }
 
-export const DocumentAnswerCard: FC<DocumentAnswerCardProps> = ({ title, query: _query, documents, search, projectId }) => {
+export const DocumentAnswerCard: FC<DocumentAnswerCardProps> = ({
+  title,
+  query: _query,
+  documents,
+  search,
+  projectId,
+}) => {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
   const { resolved, isLoading, error, retry } = useSurfacedDocuments(documents, projectId ?? null)
@@ -56,7 +65,7 @@ export const DocumentAnswerCard: FC<DocumentAnswerCardProps> = ({ title, query: 
             }
           : null,
       })),
-    [resolved],
+    [resolved]
   )
 
   const ready = cells.filter((cell) => cell.file)
@@ -102,18 +111,26 @@ export const DocumentAnswerCard: FC<DocumentAnswerCardProps> = ({ title, query: 
                   locale={locale}
                   onSelect={() => peekFile(file, entry.docSource, projectId)}
                   source={entry.docSource}
-                  sourceLabel={entry.docSource ? t(`documentAnswer.source.${entry.docSource}`) : undefined}
+                  sourceLabel={
+                    entry.docSource ? t(`documentAnswer.source.${entry.docSource}`) : undefined
+                  }
                   hideFooter
                   ariaLabel={t('documentAnswer.openAria', { label: file.filename })}
                 />
               ) : (
                 <UnresolvedCard key={entry.key} entry={entry} projectId={projectId} />
-              ),
+              )
             )}
           </FileGrid>
           {search && (
             <Button asChild size="sm" variant="ghost" className="mt-2">
-              <Link href={withSearchOrigin(documentAnswerSearchHref(search, projectId ?? null), { pathname, search: query ? `?${query}` : '' })} data-testid="document-answer-open-search">
+              <Link
+                href={withSearchOrigin(documentAnswerSearchHref(search, projectId ?? null), {
+                  pathname,
+                  search: query ? `?${query}` : '',
+                })}
+                data-testid="document-answer-open-search"
+              >
                 <Search className="size-3.5" aria-hidden="true" />
                 {t('documentAnswer.openInSearch')}
               </Link>

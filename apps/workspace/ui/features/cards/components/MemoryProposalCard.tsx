@@ -107,8 +107,10 @@ function BrowserWrittenMemoryCard({
   if (decision === 'savedOrg' || decision === 'savedProject') {
     return (
       <ProposalShell tone="accepted">
-        <p className="text-sm text-foreground">
-          {decision === 'savedOrg' ? t('memoryProposal.savedOrg') : t('memoryProposal.savedProject')}
+        <p className="text-foreground text-sm">
+          {decision === 'savedOrg'
+            ? t('memoryProposal.savedOrg')
+            : t('memoryProposal.savedProject')}
         </p>
       </ProposalShell>
     )
@@ -117,7 +119,7 @@ function BrowserWrittenMemoryCard({
   if (decision === 'dismissed') {
     return (
       <ProposalShell tone="dismissed">
-        <p className="text-sm text-muted-foreground">{t('memoryProposal.dismissed')}</p>
+        <p className="text-muted-foreground text-sm">{t('memoryProposal.dismissed')}</p>
       </ProposalShell>
     )
   }
@@ -125,15 +127,15 @@ function BrowserWrittenMemoryCard({
   return (
     <ProposalShell tone="pending">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="text-foreground text-sm font-medium">{title}</p>
         <Chip variant="muted" size="sm">
           {kindLabels.kind(kind)}
         </Chip>
       </div>
 
-      <p className="text-sm leading-relaxed text-foreground">{content}</p>
+      <p className="text-foreground text-sm leading-relaxed">{content}</p>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p className="text-destructive text-sm">{error}</p>}
 
       {/* NOTHING TO PRESS when the answer could not be kept (`canDecide`): the
           proposal still reads — this is what the run wants remembered — but a
@@ -155,7 +157,7 @@ function BrowserWrittenMemoryCard({
               first, then the project-only way in when a project is in scope,
               then No. */}
           <div className={DECISION_ROW}>
-            <p className="text-sm text-muted-foreground sm:mr-auto">{t('memoryProposal.prompt')}</p>
+            <p className="text-muted-foreground text-sm sm:mr-auto">{t('memoryProposal.prompt')}</p>
             <Button
               type="button"
               size="sm"
@@ -193,7 +195,10 @@ function BrowserWrittenMemoryCard({
               size="sm"
               onClick={handleDismiss}
               aria-disabled={isSubmitting || undefined}
-              className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default aria-disabled:opacity-50')}
+              className={cn(
+                DECISION_BUTTON,
+                'aria-disabled:cursor-default aria-disabled:opacity-50'
+              )}
             >
               {t('memoryProposal.no')}
             </Button>

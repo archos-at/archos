@@ -9,12 +9,23 @@ const RULES: readonly Rule[] = [
   [
     /^color\.(\w+) #\w+ reaches ([\d.]+):1 against (\w+) #\w+; text needs ([\d.]+):1/,
     (t, [, slot, ratio, ground, needed]) =>
-      t('refused.contrast', { slot: colourName(t, slot), ratio, ground: colourName(t, ground), needed }),
+      t('refused.contrast', {
+        slot: colourName(t, slot),
+        ratio,
+        ground: colourName(t, ground),
+        needed,
+      }),
   ],
   [/ is not a six-digit hex colour$/, (t) => t('refused.hex')],
   [/\.usage is empty$/, (t) => t('refused.usage')],
-  [/^\S+ (\S+) is the face "(.*)", not "(.*)"$/, (t, [, path, found, wanted]) => t('refused.wrongFace', { path, found, wanted })],
-  [/^\S+ (\S+) has the weight (\d+), not (\d+)$/, (t, [, path, found, wanted]) => t('refused.wrongWeight', { path, found, wanted })],
+  [
+    /^\S+ (\S+) is the face "(.*)", not "(.*)"$/,
+    (t, [, path, found, wanted]) => t('refused.wrongFace', { path, found, wanted }),
+  ],
+  [
+    /^\S+ (\S+) has the weight (\d+), not (\d+)$/,
+    (t, [, path, found, wanted]) => t('refused.wrongWeight', { path, found, wanted }),
+  ],
   [/^\S+ (\S+) is not in the design system$/, (t, [, path]) => t('refused.missingFile', { path })],
   [/^\S+ (\S+) is not an SVG$/, (t, [, path]) => t('refused.notSvg', { path })],
   [/^\S+ (\S+) is not an Office file$/, (t, [, path]) => t('refused.notOffice', { path })],

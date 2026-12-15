@@ -7,7 +7,11 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { GENERATED_DOCUMENT_FOLDER_NAME } from '@/lib/documents/generated-folder'
 import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
-import { documentFilesHref, isDocumentShown, openFiledDocument } from '@/features/documents/chat-card-parts'
+import {
+  documentFilesHref,
+  isDocumentShown,
+  openFiledDocument,
+} from '@/features/documents/chat-card-parts'
 import { SaveToProjectDialog } from '@/features/documents/save-to-project'
 import { draftFileType, filedExtension } from '@/lib/conversations/draft-media'
 import { StackedLabel } from '@/components/ui/stacked-label'
@@ -21,7 +25,7 @@ export const DRAFT_ACTION = cn(
   'inline-flex min-h-11 items-center rounded-control font-medium text-primary',
   'transition-colors duration-quick ease-out motion-reduce:transition-none',
   'hover:text-primary/80 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-2',
-  'aria-disabled:cursor-default aria-disabled:opacity-60',
+  'aria-disabled:cursor-default aria-disabled:opacity-60'
 )
 
 interface FiledTarget {
@@ -36,13 +40,16 @@ export function openFiled(target: FiledTarget): void {
     window.location.assign(target.href)
     return
   }
-  void openFiledDocument({ documentId: target.documentId, projectId: target.projectId }).then((opened) => {
-    if (!opened) window.location.assign(target.href)
-  })
+  void openFiledDocument({ documentId: target.documentId, projectId: target.projectId }).then(
+    (opened) => {
+      if (!opened) window.location.assign(target.href)
+    }
+  )
 }
 
 export function openFiledInPlace(event: MouseEvent<HTMLAnchorElement>, target: FiledTarget): void {
-  if (target.isMobile || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+  if (target.isMobile || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)
+    return
   if (isDocumentShown(target.documentId)) return
   event.preventDefault()
   openFiled(target)
@@ -58,9 +65,11 @@ export const DraftConflictNotice: FC<{ filing: DraftFiling }> = ({ filing }) => 
   return (
     <div className="flex flex-col gap-1" data-testid="document-draft-conflict">
       <p className="card-caption text-muted-foreground">
-        {personal ? t('cards.documentDraft.personal.fileConflict') : t('cards.documentDraft.fileConflict')}
+        {personal
+          ? t('cards.documentDraft.personal.fileConflict')
+          : t('cards.documentDraft.fileConflict')}
       </p>
-      <p className="card-caption flex flex-wrap items-center gap-x-3 text-muted-foreground">
+      <p className="card-caption text-muted-foreground flex flex-wrap items-center gap-x-3">
         <a href={conflictHref} className={DRAFT_ACTION} data-testid="document-draft-conflict-open">
           {conflict.displayName}
         </a>
@@ -73,7 +82,11 @@ export const DraftConflictNotice: FC<{ filing: DraftFiling }> = ({ filing }) => 
         >
           <StackedLabel
             busy={isFiling}
-            idle={personal ? t('cards.documentDraft.personal.fileAnyway') : t('cards.documentDraft.fileAnyway')}
+            idle={
+              personal
+                ? t('cards.documentDraft.personal.fileAnyway')
+                : t('cards.documentDraft.fileAnyway')
+            }
             working={t('cards.documentDraft.filing')}
           />
         </button>
@@ -94,7 +107,10 @@ interface SourceFolder {
 
 function useSourceFolder(source: DraftSource | null | undefined): SourceFolder {
   const documentId = source?.documentId
-  const [found, setFound] = useState<{ documentId: string; folderId: string | null | undefined } | null>(null)
+  const [found, setFound] = useState<{
+    documentId: string
+    folderId: string | null | undefined
+  } | null>(null)
   useEffect(() => {
     if (!documentId) return
     let cancelled = false
@@ -132,7 +148,9 @@ export const DraftSaveDialog: FC<{
     <SaveToProjectDialog
       open={open}
       onOpenChange={onOpenChange}
-      shelf={filing.projectId ? { kind: 'project', projectId: filing.projectId } : { kind: 'personal' }}
+      shelf={
+        filing.projectId ? { kind: 'project', projectId: filing.projectId } : { kind: 'personal' }
+      }
       fileName={title}
       extension={filedExtension(draftFileType(path))}
       initialFolderId={sourceFolder.folderId ?? null}
@@ -144,7 +162,9 @@ export const DraftSaveDialog: FC<{
       onSave={async ({ folderId, name, as, changeNote }) => {
         const outcome = await filing.file(
           false,
-          as === 'revision' ? { as, changeNote } : { folderId, name, ...(as || asOwn ? { as: 'own' as const } : {}) },
+          as === 'revision'
+            ? { as, changeNote }
+            : { folderId, name, ...(as || asOwn ? { as: 'own' as const } : {}) }
         )
         if (outcome !== 'failed') onOpenChange(false)
       }}
@@ -152,11 +172,11 @@ export const DraftSaveDialog: FC<{
   )
 }
 
-export const ProjectChangeNotice: FC<{ filing: DraftFiling; name: string; onFileAsOwn: () => void }> = ({
-  filing,
-  name,
-  onFileAsOwn,
-}) => {
+export const ProjectChangeNotice: FC<{
+  filing: DraftFiling
+  name: string
+  onFileAsOwn: () => void
+}> = ({ filing, name, onFileAsOwn }) => {
   const t = useTranslations(chatCopy)
   const { projectChange, isFiling } = filing
   if (!projectChange) return null
@@ -165,7 +185,10 @@ export const ProjectChangeNotice: FC<{ filing: DraftFiling; name: string; onFile
       <p className="card-caption text-foreground">
         {projectChange.versionNumber === null
           ? t('cards.fileDraft.changedInProject', { name })
-          : t('cards.fileDraft.changedInProjectNumbered', { name, number: String(projectChange.versionNumber) })}
+          : t('cards.fileDraft.changedInProjectNumbered', {
+              name,
+              number: String(projectChange.versionNumber),
+            })}
       </p>
       <p className="card-caption flex flex-wrap items-center gap-x-3">
         <button
@@ -176,7 +199,11 @@ export const ProjectChangeNotice: FC<{ filing: DraftFiling; name: string; onFile
           onClick={() => void filing.fileOverChanges()}
           data-testid="draft-over-changes"
         >
-          <StackedLabel busy={isFiling} idle={t('cards.fileDraft.overChanges')} working={t('cards.documentDraft.filing')} />
+          <StackedLabel
+            busy={isFiling}
+            idle={t('cards.fileDraft.overChanges')}
+            working={t('cards.documentDraft.filing')}
+          />
         </button>
         <button
           type="button"

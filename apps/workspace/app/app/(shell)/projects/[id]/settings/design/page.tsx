@@ -4,7 +4,7 @@ import { withPageSession } from '@/lib/auth/require-auth'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { resolveProjectSettingsAccess } from '@/lib/projects/settings-access'
 import { PageHeader } from '@/components/ui/page-header'
-import { DesignSystemEditor } from '@/features/design-systems/components/design-system-editor'
+import { DesignSystemEditor } from '@/features/design-systems'
 import { getTranslations } from '@/i18n/server'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
 

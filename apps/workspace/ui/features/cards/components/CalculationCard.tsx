@@ -16,7 +16,11 @@ import {
 } from '../schematics/kit'
 import { evaluate, formatInput, resultDecimals, verdictFor } from '../lib/calculate'
 import { cn } from '@/lib/utils'
-import type { CalculationLimitData, CalculationStepData, NormReferenceData } from '@/shared/cards/schemas'
+import type {
+  CalculationLimitData,
+  CalculationStepData,
+  NormReferenceData,
+} from '@/shared/cards/schemas'
 import { DerivationSteps } from './Derivation'
 
 interface CalculationCardProps {
@@ -27,7 +31,11 @@ interface CalculationCardProps {
   note?: string | null
 }
 
-const LimitLine: FC<{ limit: CalculationLimitData; unit: string; t: Translator }> = ({ limit, unit, t }) => {
+const LimitLine: FC<{ limit: CalculationLimitData; unit: string; t: Translator }> = ({
+  limit,
+  unit,
+  t,
+}) => {
   const suffix = unit ? ` ${unit}` : ''
   const text =
     limit.comparator === 'between'
@@ -41,19 +49,27 @@ const LimitLine: FC<{ limit: CalculationLimitData; unit: string; t: Translator }
   return (
     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs">
       <SectionLabel>{t('cards.calculation.limitLabel')}</SectionLabel>
-      <span className="font-mono text-foreground">{text}</span>
+      <span className="text-foreground font-mono">{text}</span>
       {limit.label && <span className="text-muted-foreground">{limit.label}</span>}
       {limit.reference && (
         <span className="text-muted-foreground">
           {limit.reference.document}
-          {limit.reference.section && <span className="ml-1 font-mono">{limit.reference.section}</span>}
+          {limit.reference.section && (
+            <span className="ml-1 font-mono">{limit.reference.section}</span>
+          )}
         </span>
       )}
     </div>
   )
 }
 
-export const CalculationCard: FC<CalculationCardProps> = ({ title, steps, limit, reference, note }) => {
+export const CalculationCard: FC<CalculationCardProps> = ({
+  title,
+  steps,
+  limit,
+  reference,
+  note,
+}) => {
   const t = useTranslations(chatCopy)
   const [open, setOpen] = useState(false)
 
@@ -63,7 +79,10 @@ export const CalculationCard: FC<CalculationCardProps> = ({ title, steps, limit,
   const decimals = final ? resultDecimals(final, limit) : 2
 
   const documented = steps.flatMap((step) =>
-    step.operands.filter((operand) => operand.step == null && (operand.provenance || operand.tolerance || operand.source))
+    step.operands.filter(
+      (operand) =>
+        operand.step == null && (operand.provenance || operand.tolerance || operand.source)
+    )
   )
 
   return (
@@ -89,7 +108,7 @@ export const CalculationCard: FC<CalculationCardProps> = ({ title, steps, limit,
           on both sides of the line, and the same sentence the schematics use
           for a straddling measurement says so here. */}
       {verdict === 'warning' && (
-        <p className="max-w-prose text-xs leading-relaxed text-muted-foreground">
+        <p className="text-muted-foreground max-w-prose text-xs leading-relaxed">
           {t('cards.kit.toleranceStraddlesLimit')}
         </p>
       )}
@@ -98,17 +117,17 @@ export const CalculationCard: FC<CalculationCardProps> = ({ title, steps, limit,
         <Collapsible open={open} onOpenChange={setOpen}>
           <CollapsibleTrigger
             className={cn(
-              '-ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 touch-target',
-              'text-xs font-medium text-muted-foreground',
-              'transition-colors duration-quick ease-out hover:text-foreground',
-              'focus-visible:ring-ring/60 focus-visible:outline-none focus-visible:ring-2'
+              'touch-target -ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5',
+              'text-muted-foreground text-xs font-medium',
+              'duration-quick hover:text-foreground transition-colors ease-out',
+              'focus-visible:ring-ring/60 focus-visible:ring-2 focus-visible:outline-none'
             )}
           >
             {open ? t('cards.calculation.sourcesLess') : t('cards.calculation.sourcesMore')}
             <ChevronDown
               className={cn(
                 'size-3.5',
-                'transition-transform duration-quick ease-out motion-reduce:transition-none',
+                'duration-quick transition-transform ease-out motion-reduce:transition-none',
                 open && 'rotate-180'
               )}
               aria-hidden="true"
@@ -119,13 +138,14 @@ export const CalculationCard: FC<CalculationCardProps> = ({ title, steps, limit,
             <div className="mt-1.5 flex flex-col gap-1.5 pl-3">
               {documented.map((operand, index) => {
                 const unit = operand.unit ?? ''
-                const band = operand.provenance === 'computed' ? fmtTolerance(operand.tolerance, unit) : null
+                const band =
+                  operand.provenance === 'computed' ? fmtTolerance(operand.tolerance, unit) : null
                 return (
                   <div key={`${operand.label}-${index}`} className="flex flex-col gap-0.5 text-xs">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <span className="text-muted-foreground">{operand.label}</span>
                       {operand.value != null && (
-                        <span className="font-mono text-foreground">
+                        <span className="text-foreground font-mono">
                           {formatInput(operand.value)}
                           {unit && ` ${unit}`}
                         </span>
@@ -133,7 +153,7 @@ export const CalculationCard: FC<CalculationCardProps> = ({ title, steps, limit,
                       {band && <span className="text-muted-foreground">{band}</span>}
                       {operand.provenance && (
                         <span
-                          className="rounded bg-muted px-1 py-px text-[0.9em] text-muted-foreground"
+                          className="bg-muted text-muted-foreground rounded px-1 py-px text-[0.9em]"
                           title={provenanceTitle(operand.provenance, t)}
                         >
                           {provenanceLabel(operand.provenance, t)}
@@ -141,12 +161,14 @@ export const CalculationCard: FC<CalculationCardProps> = ({ title, steps, limit,
                       )}
                     </div>
                     {operand.source && (
-                      <span className="text-[0.92em] leading-snug text-muted-foreground">{operand.source}</span>
+                      <span className="text-muted-foreground text-[0.92em] leading-snug">
+                        {operand.source}
+                      </span>
                     )}
                   </div>
                 )
               })}
-              <p className="mt-0.5 max-w-prose text-[0.92em] leading-relaxed text-muted-foreground">
+              <p className="text-muted-foreground mt-0.5 max-w-prose text-[0.92em] leading-relaxed">
                 {t('cards.calculation.computedNote')}
               </p>
             </div>
