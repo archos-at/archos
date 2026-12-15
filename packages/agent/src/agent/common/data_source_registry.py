@@ -145,7 +145,7 @@ async def data_source_registry_fn(config: DataSourceRegistryConfig, builder: Any
 
 def get_all_tool_refs() -> list[str]:
     refs: set[str] = set()
-    refs.update(_tool_source_map.keys())
+    refs.update(qualified_tool_name(name) for name in _tool_source_map)
     refs.update(_group_source_map.keys())
     return sorted(refs)
 
