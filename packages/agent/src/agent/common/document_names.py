@@ -3,7 +3,6 @@ from __future__ import annotations
 import unicodedata
 from collections.abc import Sequence
 from typing import Protocol
-from typing import TypeVar
 
 
 class NamedDocument(Protocol):
@@ -17,9 +16,6 @@ class NamedDocument(Protocol):
     def paths(self) -> frozenset[str]: ...
 
 
-Row = TypeVar("Row", bound=NamedDocument)
-
-
 def nfc(value: str | None) -> str:
     return unicodedata.normalize("NFC", value or "").strip()
 
@@ -28,7 +24,7 @@ def name_key(value: str | None) -> str:
     return nfc(value).casefold()
 
 
-def documents_named(name: str, rows: Sequence[Row]) -> list[Row]:
+def documents_named[Row: NamedDocument](name: str, rows: Sequence[Row]) -> list[Row]:
     """The first rule naming any document wins; several rows back mean ambiguous: ask, never pick."""
     wanted = name_key(name)
     if not wanted:

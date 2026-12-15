@@ -59,8 +59,8 @@ describe('selectServedVersion', () => {
     expect(selectServedVersion(document(), HISTORY, { id: 'v-3' })).toMatchObject({ served: { versionNumber: 3, versionState: 'draft' } })
   })
 
-  it('serves the newest open draft when nothing is published yet', () => {
-    const answer = selectServedVersion(document({ versionId: null }), [version(1, 'draft')])
+  it('serves the newest open draft when nothing is published and the document holds no file of its own', () => {
+    const answer = selectServedVersion(document({ versionId: null, fileId: null }), [version(1, 'draft')])
     expect(answer).toMatchObject({ served: { versionId: 'v-1', isCurrent: false, current: null } })
   })
 

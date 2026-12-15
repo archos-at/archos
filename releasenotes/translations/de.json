@@ -2096,6 +2096,14 @@
     "de": "Eine geöffnete Datei zeigt ihre Zusammenfassung, Seitenzahl und Schlagwörter, sobald Piloti sie fertig gelesen hat, ohne dass Sie sie schließen und neu öffnen müssen."
   },
   {
+    "en": "An open plan now shows Messen and Anmerkung as two square tools in a column at its right edge, each named when the pointer rests on it, and while one is in hand a short hint beside the pointer names the next step. A right-click on the page, an Anmerkung's pin, the space around the pages or selected text offers what fits there, with the file's own actions under „Datei“.",
+    "de": "Ein geöffneter Plan zeigt jetzt am rechten Rand Messen und Anmerkung als zwei quadratische Werkzeuge untereinander. Wenn Sie mit dem Zeiger darauf verweilen, wird jeweils der Name angezeigt; ist eines der Werkzeuge aktiv, weist ein kurzer Hinweis neben dem Zeiger auf den nächsten Schritt hin. Ein Rechtsklick auf die Seite, die Stecknadel einer Anmerkung, den Bereich um die Seiten oder markierten Text zeigt die jeweils passenden Optionen. Dateispezifische Aktionen finden Sie unter „Datei“."
+  },
+  {
+    "en": "An open plan now shows Messen and Anmerkung in a column at its right edge, and while one is in hand a short hint beside the pointer names the next step. A right-click on the page, an Anmerkung's pin, the space around the pages or selected text offers what fits there, followed by the file's own actions.",
+    "de": "Ein geöffneter Plan zeigt Messen und Anmerkung jetzt in einer Spalte am rechten Rand, und solange eines davon aktiv ist, nennt ein kurzer Hinweis neben dem Mauszeiger den nächsten Schritt. Ein Rechtsklick auf die Seite, den Pin einer Anmerkung, den Bereich um die Seiten oder markierten Text bietet an, was dort passt, gefolgt von den Aktionen der Datei."
+  },
+  {
     "en": "An opened mail no longer stays on \"Being checked for malware\" or \"still reading\" until reloaded, and a mail reloaded after someone else's change keeps the folders you had chosen.",
     "de": "Eine geöffnete E-Mail bleibt nicht mehr bis zum Neuladen bei „Wird auf Malware geprüft“ oder „Wird noch gelesen“ hängen, und eine nach einer Änderung durch eine andere Person neu geladene E-Mail behält die von Ihnen ausgewählten Ordner."
   },
@@ -5892,6 +5900,10 @@
     "de": "Der Agent kann eine Markierung am Gebäudemodell setzen: Sie benennt die betreffenden Elemente und stellt diese beim Öffnen in der 3D-Ansicht in den Fokus. Wie jede vom Agenten gesetzte Markierung bleibt sie ein Vorschlag, bis Sie sie übernehmen."
   },
   {
+    "en": "The agent now reads every file you can open, including tables and documents it created and filed itself. Before, it could not open its own files and fell back to text of the previous Fassung, so an export could be built on the old state.",
+    "de": "Der Agent liest jetzt jede Datei, die Sie öffnen können, einschließlich Tabellen und Dokumenten, die er selbst erstellt und abgelegt hat. Bislang kann er seine eigenen Dateien nicht öffnen und greift stattdessen auf den Text der vorherigen Fassung zurück, wodurch ein Export auf dem alten Stand basieren kann."
+  },
+  {
     "en": "The agent's working methods for Word, Excel, PowerPoint and PDF files, calculations, sketches and the building model were rewritten: shorter, and with working example code the agent can run as it is.",
     "de": "Die Arbeitsweisen des Agenten für Word-, Excel-, PowerPoint- und PDF-Dateien, Berechnungen, Skizzen und das Gebäudemodell sind neu formuliert: kürzer und mit funktionierendem Beispielcode, den der Agent direkt ausführen kann."
   },
@@ -7986,6 +7998,10 @@
   {
     "en": "You can annotate a building model on the view you are looking at: the camera, the section and the selected elements stay with the annotation, which works like one on a drawing, with its inbox row, Frist and thread. \"Go to view\" brings that view back.",
     "de": "Sie können ein Gebäudemodell in der aktuellen Ansicht annotieren: Kamera, Schnitt und ausgewählte Elemente bleiben mit der Annotation verknüpft. Diese funktioniert wie eine Annotation auf einer Zeichnung – mit Eintrag im Posteingang, Frist und Thread. „Zur Ansicht wechseln“ öffnet die Ansicht erneut."
+  },
+  {
+    "en": "You can ask the agent about a specific version of a file, for example \"Plan.pdf@v2\". Each time it reads a file, it says which version it read and whether a newer version or an open draft exists.",
+    "de": "Sie können den Agenten nach einer bestimmten Version einer Datei fragen, zum Beispiel „Plan.pdf@v2“. Jedes Mal, wenn er eine Datei liest, gibt er an, welche Version er gelesen hat und ob eine neuere Version oder ein offener Entwurf vorhanden ist."
   },
   {
     "en": "You can cancel a running task from its block. The research so far stays; only the report is not written.",

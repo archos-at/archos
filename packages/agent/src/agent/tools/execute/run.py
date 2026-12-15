@@ -18,8 +18,8 @@ from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
 from agent.common.stored_file import version_refusal_message
-from agent.common.version_ref import version_tag
 from agent.common.tool_errors import ReportedFailure
+from agent.common.version_ref import version_tag
 from agent.knowledge.restricted_use import note_collections_read
 from agent.skills import RUN_SKILLS_ROOT
 from agent.skills import current_skills

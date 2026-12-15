@@ -289,6 +289,7 @@ def _documents(monkeypatch: pytest.MonkeyPatch, named: dict[str, tuple[str, str,
     by_key = {f"{collection}/{file_name}": data for collection, file_name, data in named.values()}
     monkeypatch.setattr(run, "resolve_document", resolve)
     monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
+
     def locate(collection, name, headers, document_id=None, version=None):
         return StoredFile(ORGANISATION, f"{collection}/{name}")
 

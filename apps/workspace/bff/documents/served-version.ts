@@ -93,10 +93,6 @@ export function currentVersionOf<Version extends ServableVersion>(
   return [...ordered].reverse().find((version) => version.state === 'published') ?? null
 }
 
-function itemIsSignedOff(document: ServableDocument, ordered: readonly ServableVersion[]): boolean {
-  return document.fileId !== null && !ordered.some((version) => version.fileId === document.fileId)
-}
-
 function chosen(
   ordered: readonly ListedVersion[],
   current: ListedVersion | null,
@@ -132,8 +128,8 @@ export function selectServedVersion(
 ): ServedVersionAnswer {
   const ordered = [...versions].sort((a, b) => a.versionNumber - b.versionNumber)
   const currentVersion = currentVersionOf(document, ordered)
-  if (!selector && !currentVersion && itemIsSignedOff(document, ordered)) {
-    return { kind: 'served', served: servedItem(document, ordered, document.fileId as string) }
+  if (!selector && !currentVersion && document.fileId) {
+    return { kind: 'served', served: servedItem(document, ordered, document.fileId) }
   }
   if (ordered.length === 0 && !selector) return { kind: 'refused', reason: 'no_bytes' }
   const version = chosen(ordered, currentVersion, selector)
