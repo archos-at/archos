@@ -381,7 +381,7 @@ export const bim = {
   viewer: {
     canvasLabel: '3D view of the IFC model',
     keyboardHint:
-      'Arrow keys orbit, Shift with an arrow pans, plus and minus zoom, F fits the model, the context-menu key or Shift with F10 opens the actions for the selected element. While measuring, Enter places a point and Escape cancels. Every element is also listed as text under Details.',
+      'Arrow keys orbit, Shift with an arrow pans, plus and minus zoom, F fits the model, the context-menu key or Shift with F10 opens the actions for the selected element. While measuring, Enter places a point and Escape cancels. With a mouse, Shift-click selects more elements, and dragging with Command or Ctrl held selects everything inside a box. Every element is also listed as text under Details.',
     xray: 'See through',
     xrayHint: 'Select an element or open a highlighted answer first',
     xrayNeedsTarget: 'Select an element first',
