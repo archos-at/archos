@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-15
+# For the architect, in English, at most two sentences, by the house rules for release notes.
+# Delete every section you do not need: an empty one fails the lint.
+fixes:
+  - >
+    When you scroll up in a chat, a strip of the conversation no longer shows
+    through between the button that jumps to the latest message and the input field.
