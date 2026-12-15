@@ -5900,6 +5900,10 @@
     "de": "Der Agent kann eine Markierung am Gebäudemodell setzen: Sie benennt die betreffenden Elemente und stellt diese beim Öffnen in der 3D-Ansicht in den Fokus. Wie jede vom Agenten gesetzte Markierung bleibt sie ein Vorschlag, bis Sie sie übernehmen."
   },
   {
+    "en": "The agent now reads every file you can open, including tables and documents it created and filed itself. Before, it could not open its own files and fell back to text of the previous Fassung, so an export could be built on the old state.",
+    "de": "Der Agent liest jetzt jede Datei, die Sie öffnen können, einschließlich Tabellen und Dokumenten, die er selbst erstellt und abgelegt hat. Bislang kann er seine eigenen Dateien nicht öffnen und greift stattdessen auf den Text der vorherigen Fassung zurück, wodurch ein Export auf dem alten Stand basieren kann."
+  },
+  {
     "en": "The agent's working methods for Word, Excel, PowerPoint and PDF files, calculations, sketches and the building model were rewritten: shorter, and with working example code the agent can run as it is.",
     "de": "Die Arbeitsweisen des Agenten für Word-, Excel-, PowerPoint- und PDF-Dateien, Berechnungen, Skizzen und das Gebäudemodell sind neu formuliert: kürzer und mit funktionierendem Beispielcode, den der Agent direkt ausführen kann."
   },
@@ -7994,6 +7998,10 @@
   {
     "en": "You can annotate a building model on the view you are looking at: the camera, the section and the selected elements stay with the annotation, which works like one on a drawing, with its inbox row, Frist and thread. \"Go to view\" brings that view back.",
     "de": "Sie können ein Gebäudemodell in der aktuellen Ansicht annotieren: Kamera, Schnitt und ausgewählte Elemente bleiben mit der Annotation verknüpft. Diese funktioniert wie eine Annotation auf einer Zeichnung – mit Eintrag im Posteingang, Frist und Thread. „Zur Ansicht wechseln“ öffnet die Ansicht erneut."
+  },
+  {
+    "en": "You can ask the agent about a specific version of a file, for example \"Plan.pdf@v2\". Each time it reads a file, it says which version it read and whether a newer version or an open draft exists.",
+    "de": "Sie können den Agenten nach einer bestimmten Version einer Datei fragen, zum Beispiel „Plan.pdf@v2“. Jedes Mal, wenn er eine Datei liest, gibt er an, welche Version er gelesen hat und ob eine neuere Version oder ein offener Entwurf vorhanden ist."
   },
   {
     "en": "You can cancel a running task from its block. The research so far stays; only the report is not written.",
