@@ -263,7 +263,7 @@ def _filing_stubs(backend):
         shown = await backend.apresent(path, title or "")
         return f"Shown to the person: `{path}`." if shown is not None else f"Error: There is no file at `{path}`."
 
-    return [stand_in("conversation_draft_file", conversation_draft_file), stand_in("present_draft", present_draft)]
+    return [stand_in("ops__conversation_draft_file", conversation_draft_file), stand_in("present_draft", present_draft)]
 
 
 @pytest.fixture
