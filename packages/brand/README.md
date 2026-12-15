@@ -8,19 +8,19 @@ or a brand string changes here and reaches every surface on the next sync.
 
 | Path | What it is |
 |---|---|
-| `tokens.json` | **Source of truth** for colours, type, spacing, radii, strokes, layout, motion. Every token carries its `usage` in German; a token with `"scope": "app"` belongs to the workspace only (see [Two layers](#two-layers-website-and-app)). |
+| `tokens.json` | **Source of truth** for colours, type, spacing, radii, strokes, layout, motion, and (group `document`) the slots of the design system the agent's files take their look from ([file-design-system.md](../../docs/design/file-design-system.md)). Every token carries its `usage` in German; a token with `"scope": "app"` belongs to the workspace only (see [Two layers](#two-layers-website-and-app)). |
 | `identity.json` | Every brand string: name, claim, legal entity, address, e-mail, domain, hosting city. |
 | `css/components.css` | Hand-maintained component classes (prefix `ui-`). Values come from the tokens. |
 | `css/motion.css` | Arrival on load and on scroll: the hero's entrance, the one unveiled drawing, the timeline's line, and text arriving (`data-reveal`). Values come from the tokens; the website's `src/scripts/reveal.ts` decides when a block goes. |
 | `css/covers.css` | The blog covers' pens and fills (`ui-cover`), from the tokens: [docs/blog-covers.md](docs/blog-covers.md). |
 | `css/status.css` | The website's 404, 410 and 500 pages (`ui-status`): the layout, and the motion of their drawings, which use the covers' pens. The workspace draws the same scenes on its own tokens (`apps/workspace/ui/styles/status-drawing.css`). |
 | `css/blocks.css` | The content blocks of a blog post (`ui-chart`, `ui-figures`, `ui-compare`, `ui-annotated`, `ui-legal`, `ui-qa`, `ui-takeaways`): the website's `src/components/blocks/`, one sheet each in `docs/components/`. Chart series are steps of the one ink, validated as an ordinal ramp ([Chart.md](docs/components/Chart.md#farbe)). |
-| `fonts/` | The two WOFF2 files (General Sans variable, Switzer Semibold). |
+| `fonts/` | The two WOFF2 files (General Sans variable, Switzer Semibold). The static TTFs the agent's files embed are in `packages/document-design/default/fonts/`. |
 | `assets/logos/` | Client logos in grey (Pilotbüros, funding logo). The brand video is not here; it lives with the website. |
 | `docs/components/` | One Markdown rules sheet per component, plus `ColorUsage.md`. |
 | `docs/blog-covers.md` | The blog's cover format: canvas, frame, pens, composition, and how to draw the next one. |
 | `docs/brand-basis.md` | What the brand says and stands for (Markenbasis): positioning, mission, values, antonyms, tonality, Belegpflicht, image families, logo clear space and minimum size, and which source wins when the Markenbasis and the design system disagree. |
-| `build-tokens.mjs` | Builds `dist/document-colors.json` (the light colours for printed and Office documents) and `dist/tokens.css` (the website layer: shared tokens only) and `dist/tokens.vars.css` (the app layer: every token, app-scoped ones included, as variables prefixed `--ds-`, dark under `.dark` too) from `tokens.json`, and copies `css/` and `fonts/` into `dist/`. The workspace imports `tokens.vars.css` and maps its own names onto it rather than typing a value. |
+| `build-tokens.mjs` | Builds `dist/document-colors.json` (the light colours for printed and Office documents) and `dist/tokens.css` (the website layer: shared tokens only) and `dist/tokens.vars.css` (the app layer: every token, app-scoped ones included, as variables prefixed `--ds-`, dark under `.dark` too) from `tokens.json`, and copies `css/` and `fonts/` into `dist/`. It also writes the brand default's design system, `packages/document-design/default/design.json`, from the `document` group, aliases resolved to their light value, with the name from `identity.json`. The workspace imports `tokens.vars.css` and maps its own names onto it rather than typing a value. |
 | `sync.mjs` | Copies each app the files of its layer (`TARGETS`) and deletes any it no longer receives; copies `identity.json` alone into the agent's package (a `shared` target: nothing else there is touched); writes the product's name into the files listed in `name-copies.mjs`. `--check` writes nothing and fails on a stale, missing or unexpected file. |
 | `name-copies.mjs` | The files that must spell the product's name as a literal (the service worker's fallback title, the icons' SVG `<title>`). `sync.mjs` fills them from `identity.json`, so a rename is still one edit (ADR-0149). |
 | `dist/` | Built output, committed on purpose (see the root `.gitignore` negation). |
@@ -37,6 +37,7 @@ Apps receive copies, not imports: neither Docker build sees `packages/`.
 | `packages/agent/src/agent/common/` | `identity.json` only: `agent.common.brand` reads the name from it |
 | `apps/agent-host/src/agent_host/drawings/brand/` | `fonts/`, `identity.json`: the title block of the sheet a DXF is drawn on, and its „Erstellt mit …“ line (ADR-0152) |
 | `apps/code-runner/src/house-style/brand/` | `document-colors.json`: the light colours, aliases resolved, which the runner's `house-style` module builds the agent's decks, PDFs, Word and Excel files from |
+| `apps/workspace/shared/document-design/` | `default/`: the brand default's design system as the run mounts it (`design.json`, `README.md`, `fonts/`, `manifest.json`, `build/`), compiled by `compiler/`: a copy of `packages/document-design/src/`, which the BFF compiles office design systems with |
 
 ## Two layers: website and app
 
@@ -154,6 +155,7 @@ is review.
 | Rule | Held by |
 |---|---|
 | App copies match the package; each app carries only its layer | `node packages/brand/sync.mjs --check` (website `bun run check`, CI) |
+| The brand default's design system compiles, passes every check of the contract and matches its snapshots; its theme opens in real Office files and its Typst preamble compiles | `task pkg:test:document-design` (CI's packages job); its `print.css` loading General Sans in Chromium: `task website:verify` |
 | No colour literal (hex, `rgb()`, `hsl()`) in the website's CSS, its `.astro` styles or the design system's stylesheets (`css/*.css`) | `scripts/check_brand_rules.mjs` |
 | No shadow on the website except `--focus-ring` | same |
 | No app-only token on the website; every `var(--radius-*)`, `--space-*`, `--shadow-*` … the website reads exists in its token copy | same |

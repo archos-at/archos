@@ -123,13 +123,13 @@ theme part (`theme1.xml`). Once the design system is written into it, the person
 who edits the file later finds the design system's colours and heading and body
 fonts in Office's own pickers. Claude's pptx skill does the same with `applyTheme`
 after writing. `dk1` is `ink`, `lt1` is `paper`, `dk2` is `text`, `lt2` is
-`band`, `accent1` is `accent`, `accent2` to `accent4` are the series, and the major
+`band`, `accent1` is `accent`, `accent2` onward are the series, and the major
 and minor fonts are heading and body.
 
 ### Who compiles
 
-`packages/document-design/compile.mjs` (new; brand-free like every identifier,
-ADR-0149) turns `design.json` plus the files into `build/`. It is the one place that
+`compile()` in `packages/document-design/src/index.mjs` (brand-free like every
+identifier, ADR-0149) turns `design.json` plus the files into `build/`. It is the one place that
 knows Office theme XML, docx styles, CSS and Typst.
 
 - **The default** is compiled at build time. `packages/brand/build-tokens.mjs` writes
@@ -197,9 +197,11 @@ it. A PDF sets that text in the brand face; an Office file names the office's fa
 which shows where it is installed.
 
 **Files.** Typst reads TTF and OTF, and Word embeds TTF. The repository holds General
-Sans only as a variable WOFF2, so slice 1 adds the static weights 400, 500 and 600 from
-the official Fontshare download: the compiler refuses a font file it cannot find, so
-the default cannot compile without them.
+Sans only as a variable WOFF2, so slice 1 added the static weights 400, 500, 600 and
+the italic 400 from the official Fontshare download, unmodified, beside their licence
+text (`packages/document-design/default/fonts/`). A static file names its weight in
+its Office family name („General Sans Medium“), so the compiler reads that name from
+the file and writes it wherever Office names a face (`office` in `manifest.json`).
 
 ## The skills
 
@@ -344,9 +346,12 @@ its snapshot tests and every reader in the same pull request.
     ]
   },
   "type": {
-    "heading": { "family": "General Sans", "files": { "500": "fonts/GeneralSans-Medium.ttf", "600": "fonts/GeneralSans-Semibold.ttf" }, "weight": 500, "officeFallback": "Arial", "usage": "Titles and headings." },
-    "body":    { "family": "General Sans", "files": { "400": "fonts/GeneralSans-Regular.ttf", "500": "fonts/GeneralSans-Medium.ttf" }, "weight": 400, "officeFallback": "Arial", "usage": "Running text, tables, labels." },
-    "mono":    { "family": "Source Code Pro", "files": { "400": "fonts/SourceCodePro-Regular.ttf" }, "weight": 400, "officeFallback": "Consolas", "usage": "Codes and identifiers." },
+    "heading": { "family": "General Sans", "files": { "500": "fonts/GeneralSans-Medium.ttf", "600": "fonts/GeneralSans-Semibold.ttf" }, "weight": 500, "officeFallback": "Arial",
+                 "licence": { "name": "ITF FFL 2.0", "text": "fonts/FFL.txt", "embed": true }, "usage": "Titles and headings." },
+    "body":    { "family": "General Sans", "files": { "400": "fonts/GeneralSans-Regular.ttf", "400italic": "fonts/GeneralSans-Italic.ttf", "500": "fonts/GeneralSans-Medium.ttf" }, "weight": 400, "officeFallback": "Arial",
+                 "licence": { "name": "ITF FFL 2.0", "text": "fonts/FFL.txt", "embed": true }, "usage": "Running text, tables, labels." },
+    "mono":    { "family": "Source Code Pro", "files": { "400": "fonts/SourceCodePro-Regular.ttf" }, "weight": 400, "officeFallback": "Consolas",
+                 "licence": { "name": "OFL-1.1", "text": "fonts/OFL.txt", "embed": true }, "usage": "Codes and identifiers." },
     "print": {
       "title":      { "size": 22,   "leading": 1.2 },
       "heading":    { "size": 13,   "leading": 1.3 },
@@ -365,27 +370,48 @@ its snapshot tests and every reader in the same pull request.
 ```
 
 Sizes are points, margins millimetres, colours six-digit hex. `series` holds 3 to 5
-entries: `accent1` of the Office theme holds the accent, which leaves room for five. A path in `files`, `assets` or `templates` is relative to the folder.
+entries: `accent1` of the Office theme holds the accent, which leaves room for five.
+A path in `files`, `assets` or `templates` is relative to the folder. A key in
+`files` is a weight, with `italic` after it for an italic file (`400italic`).
+`licence` names the face's licence, the path of its text or `null`, and whether a
+file may embed the face. `page.size` is `A3`, `A4`, `A5` or `Letter`.
+
+The brand default's `design.json` is written from the `document` group of
+`packages/brand/tokens.json`, its name from `identity.json`.
 
 ### Checks the compiler makes
 
 - Every slot is present and well-formed; an unknown key is refused.
-- `text`, `ink`, `muted` and `faint` reach 4.5:1 against `paper` and `band`. A
-  system that fails is refused.
+- `text`, `ink`, `muted` and `faint` reach 4.5:1 against `paper` and `band`. A system
+  that fails is refused.
 - `accent` and every `series` colour reach 3:1 against `paper`, the contrast a line
   or a bar needs. A colour that falls short is moved toward `ink` until it does,
   as T3 Code's `graphicColorOn` does for its HTML renders, and `manifest.json` lists
   the change under `lifted`.
-- Every font file exists and carries a licence entry that says whether it may be
-  embedded.
+- Every font file exists, is a TrueType or OpenType file of the slot's family, of the
+  weight and style its key names, and carries a licence entry that says whether it
+  may be embedded. A file two slots name carries the same entry in both, and every
+  font under `fonts/` is named by a slot. A licence text that is named exists.
+- A face that may not be embedded is still named in the Office theme and the Word
+  styles. For PDF (`print.css`, `typst.typ`, `vega.json`) the brand default's face of
+  the same slot stands in: its files are copied to `build/fonts/` and listed in
+  `manifest.json`, so the compiler needs the brand default (`fallback`) for such a
+  system.
+- Every asset and template that is named exists; an asset is SVG, a template an
+  Office (ZIP) file. `README.md` is not empty.
 
+`compile({ design, readme, files, scope, fallback })` takes the design system as data,
+`files` a `Map` of path to bytes, and reads no file system. It throws
+`DesignSystemRefused` with every problem in `problems`, or returns `{ files, manifest }`:
+`files` maps `manifest.json`, each `build/` file (paths in `BUILD`) and any
+`build/fonts/` file to its content.
 ### `manifest.json`
 
 ```json
 {
   "name": "…", "scope": "platform", "revision": "sha256 of design.json, README.md and every file, hex",
   "locale": "de-AT",
-  "fonts": [{ "file": "fonts/GeneralSans-Regular.ttf", "family": "General Sans", "weight": 400, "licence": "ITF FFL 2.0", "embed": true }],
+  "fonts": [{ "file": "fonts/GeneralSans-Regular.ttf", "family": "General Sans", "weight": 400, "style": "normal", "office": "General Sans", "licence": "ITF FFL 2.0", "embed": true }],
   "lifted": [{ "slot": "series.2", "from": "#…", "to": "#…" }]
 }
 ```
@@ -393,16 +419,21 @@ entries: `accent1` of the Office theme holds the accent, which leaves room for f
 The compiler writes it without `locale`. The BFF adds the office's locale when it
 serves the folder, and answers a `revision` that hashes the compiled revision with the
 locale, so two offices on one system with different locales never share a cache entry.
+`office` is the face's family name in Office, which names a static
+weight („General Sans Semibold“). Typst and Word load every font marked `embed`; the
+Word `fonts` option takes one entry per `office` name. The revision is the sha256 over
+each file's path, length and bytes, sorted by path, with `design.json` in canonical
+form (keys sorted), so a database's key order does not change it.
 
 ### Compiled files in `build/`
 
 | File | What it holds | Read by |
 |---|---|---|
 | `office-theme.xml` | A complete `a:theme` part: `clrScheme` (`dk1` ink, `lt1` paper, `dk2` text, `lt2` band, `accent1` accent, `accent2` to `accent6` the series and then `muted`, `hlink` ink, `folHlink` muted) and `fontScheme` (major heading, minor body, Latin only) | `docx`, `xlsx`, `pptx` through `apply-theme.js` |
-| `word-styles.json` | The `styles` option of the `docx` library: `default.document`, Title, Heading1 to Heading3, Normal, Caption, a table style; sizes in half-points, colours without `#` | `docx` |
+| `word-styles.json` | The `styles` option of the `docx` library: `default.document`, Title, Heading1 to Heading3, Normal, Caption, and the paragraph styles `TableHead`, `TableText` and `TableTotal` for text in a table (the library's `styles` takes no table style; a table's rules come from `line`, `lineStrong` and `ink`); sizes in half-points, colours without `#` | `docx` |
 | `xlsx-styles.json` | ExcelJS cell styles `header`, `cell`, `number`, `total`, `note`: font, fill, border, alignment, `numFmt` left out (the locale sets it) | `xlsx` |
-| `print.css` | `:root` custom properties named `--paper`, `--ink`, `--text`, `--muted`, `--faint`, `--line`, `--line-strong`, `--band`, `--accent`, `--accent-soft`, `--series-1` to `--series-5`, `--font-heading`, `--font-body`, `--font-mono`; `@font-face` for every font file as a data: URL; `@page` with size and margins; base rules for body, h1 to h3, table, caption | `pdf` through the browser |
-| `typst.typ` | `#set page`, `#set text`, `#show heading`, and `#let` bindings `paper`, `ink`, `text-color`, `muted`, `faint`, `line`, `line-strong`, `band`, `accent`, `accent-soft`, `series` | `pdf` through Typst |
+| `print.css` | `:root` custom properties named `--paper`, `--ink`, `--text`, `--muted`, `--faint`, `--line`, `--line-strong`, `--band`, `--accent`, `--accent-soft`, `--series-1` to `--series-5`, `--font-heading`, `--font-body`, `--font-mono`; `@font-face` for every font file that may be embedded, as a data: URL; `@page` with size and margins; base rules for body, h1 to h3, table, caption | `pdf` through the browser |
+| `typst.typ` | `#set page`, `#set text`, `#show heading`, the table's rules, and `#let` bindings `paper`, `ink`, `text-color`, `muted`, `faint`, `line-color`, `line-strong`, `band`, `accent`, `accent-soft`, `series`, and the dictionaries `font` (heading, body, mono) and `size` (the print sizes). `text-color` and `line-color` keep Typst's own `text` and `line` callable | `pdf` through Typst |
 | `vega.json` | A Vega-Lite `config`: fonts, the series as `range.category`, axis and legend colours | charts in every format |
 
 ### Where the brand default lives
@@ -429,8 +460,8 @@ under the folder, `build/` and `manifest.json` included. The agent caches it by 
 
 | # | Slice | Lands in | Estimate | State |
 |---|---|---|---|---|
-| 1 | The contract and the compiler; the brand default's `design.json` from `packages/brand`; the static General Sans and Source Code Pro files with their licences (ADR-0220); snapshot tests | `packages/document-design`, `packages/brand` | 4 days | in progress |
-| 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts; `design-system-resolve` and `design-system-get` on the door | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | in progress |
+| 1 | The contract and the compiler; the brand default's `design.json` from `packages/brand`; the static General Sans and Source Code Pro files with their licences (ADR-0220); snapshot tests | `packages/document-design`, `packages/brand` | 4 days | built |
+| 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts; `design-system-resolve` and `design-system-get` on the door | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | mount built; the door's two operations not started |
 | 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; Word embeds the face; the `office-*` skills retired; `house-style` deleted; golden files before and after. Lands after slice 4: the brief's completion criterion looks at a draft | a migration, `apps/code-runner` | 4 days | not started |
 | 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | in progress |
 | 5 | Folded into slices 1 and 3: the font files land with the compiler that needs them, Word embedding with the `docx` skill | | | folded |

@@ -78,6 +78,9 @@ backend:
   - 'apps/workspace/bff/geocoding/types.ts'
   - 'apps/workspace/bff/projects/month.ts'
   - 'apps/workspace/shared/lifecycle/define-lifecycle.ts'
+  # tests/test_product_name_parity.py's rename drill runs packages/brand/sync.mjs,
+  # which compiles the brand default's design system with this package.
+  - 'packages/document-design/**'
   # Read as source by this tier's tests (scripts/check_ci_filter_reads.py --fix writes it):
   - '.github/filters.yml'
   - 'apps/files/openapi.json'
@@ -134,6 +137,8 @@ backend:
   - 'apps/workspace/shared/brand/identity.json'
   - 'apps/workspace/shared/cards/generated.ts'
   - 'apps/workspace/shared/components/MarkdownRenderer/status-marks.ts'
+  - 'apps/workspace/shared/document-design/default/design.json'
+  - 'apps/workspace/shared/document-design/default/manifest.json'
   - 'apps/workspace/tests/fixtures/backend-tools.schema.json'
   - 'apps/workspace/tests/fixtures/base-knowledge.schema.json'
   - 'apps/workspace/tests/fixtures/conversation-decision.schema.json'
@@ -314,6 +319,10 @@ site:
   # email signatures to it, and art:check holds the app's riso art to its source; packages/mail likewise.
   - 'packages/brand/**'
   - 'packages/mail/**'
+  # sync.mjs compiles the brand default with packages/document-design and holds its
+  # copies in apps/workspace/shared/document-design; website:verify renders print.css.
+  - 'packages/document-design/**'
+  - 'apps/workspace/shared/document-design/**'
   # src/i18n/public-site.test.ts holds the route table to the pages text outside the site links to.
   - 'contracts/public-site.json'
   # The brand rules the website's `bun run check` and `task website:verify` run.
@@ -379,9 +388,12 @@ infra:
 # pay for a Next.js build. The `packages` job is ~4 minutes, essentially all of
 # it packages/ifc-spatial-py, which is why it is filtered at all.
 packages:
-  # The IFC engine only: packages/brand has no suite of its own and is
-  # checked by the site and workspace tiers (ADR-0145).
+  # packages/brand has no suite of its own and is checked by the site and
+  # workspace tiers (ADR-0145).
   - 'packages/ifc-spatial-py/**'
+  # The file design system's compiler, run against the code runner's libraries
+  # and Typst (task pkg:test:document-design).
+  - 'packages/document-design/**'
   # The guide for it, beside it.
   - 'packages/*.md'
   - 'ci/hatchet_engine.sh'

@@ -761,6 +761,8 @@ jobs:
         run: task browser:test
       - name: code-runner (workerd isolate suite)
         run: task runner:test
+      - name: document-design (the compiler against the runner's libraries and Typst)
+        run: task pkg:test:document-design
 
   files:
     name: Files (rustfmt, clippy, tests, index on real stores)
