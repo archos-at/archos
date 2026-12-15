@@ -65,9 +65,9 @@ export function ViewCube({
           disabled={face === 'bottom'}
           onClick={face === 'bottom' ? undefined : () => onView(face)}
           className={cn(
-            'border-foreground/15 text-foreground/70 absolute flex items-center justify-center border text-[10px] font-medium tracking-wide uppercase transition-colors select-none',
+            'border-foreground/15 text-foreground/70 absolute flex items-center justify-center border text-[10px] font-medium transition-colors select-none',
             face === 'top' ? 'bg-background' : 'bg-[color-mix(in_oklab,var(--background),var(--foreground)_7%)]',
-            face !== 'bottom' && 'hover:bg-[color-mix(in_oklab,var(--background),var(--foreground)_16%)] hover:text-foreground pointer-events-auto cursor-pointer'
+            face !== 'bottom' && 'hover:bg-pressed hover:text-foreground pointer-events-auto cursor-pointer'
           )}
           style={{ left: INSET, top: INSET, width: SIZE, height: SIZE, visibility: 'hidden' }}
         >
