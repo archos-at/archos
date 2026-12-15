@@ -7788,6 +7788,10 @@
     "de": "Wenn Sie eine E-Mail im E-Mail-Eingang ablegen, werden Ihnen zuerst die Ordner vorgeschlagen, in denen frühere Anhänge desselben Absenders in diesem Projekt abgelegt wurden, jeweils mit der Anzahl der Anhänge. Das funktioniert auch bei Absendern, deren Domain nicht bestätigt werden kann."
   },
   {
+    "en": "When you have all documents of a project read again in the project settings, the ones the agent wrote and you filed are now read again too. A source the agent finds in them afterwards opens in the version it was found in.",
+    "de": "Wenn Sie in den Projekteinstellungen alle Dokumente eines Projekts erneut einlesen lassen, werden jetzt auch die vom Agenten verfassten und von Ihnen abgelegten Dokumente erneut eingelesen. Eine Quelle, die der Agent anschließend darin findet, wird in der Version geöffnet, in der er sie gefunden hat."
+  },
+  {
     "en": "When you have selected several files, dragging one of them now moves all of them into the folder you drop them on, and a right-click on the selection offers to move them all or clear the selection, instead of acting on the one file under the pointer.",
     "de": "Wenn Sie mehrere Dateien ausgewählt haben, verschiebt das Ziehen einer davon nun alle in den Ordner, auf dem Sie sie ablegen. Ein Rechtsklick auf die Auswahl bietet nun an, alle Dateien zu verschieben oder die Auswahl aufzuheben, statt nur die Datei unter dem Mauszeiger zu bearbeiten."
   },
