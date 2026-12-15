@@ -51,11 +51,13 @@ def describe(law: LawSource) -> str:
         "string. "
         f'`instrument`: a law\'s name ("{work}"), with a {sign} ("{sign} 63 {work}"; up to six, '
         f'"{plural} 75 {conjunction} 81 {work}", and past six it names those it did not read), a {name} document '
-        f"number or a {_document_host(law)} URL; a route address from the project's legal basis goes in verbatim. "
+        f"number or a {_document_host(law)} URL; a {sign} named is cut out by its number; a route address from "
+        "the project's legal basis goes in verbatim. "
         f"`jurisdiction`: the {word} ({examples}, …); omitted, it comes from `instrument`, the question, then the "
         "project's site, and the answer says which. "
-        f"`as_of`: YYYY-MM-DD, a filing day; a past day is read only from {name} version documents of that day, a "
-        "miss rather than today's text; which law binds that day is the project's legal basis (project-base-get "
+        f"`as_of`: YYYY-MM-DD, the version in force that day (a filing day); today or later reads today's text and "
+        f"says so; a past day is read only from {name} version documents of that day, a miss rather than today's "
+        "text; which law binds that day is the project's legal basis (project-base-get "
         f"with asOf). `application`: only for {_collections_line(law)}.\n"
         "Returns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, "
         f"Citation and the provision's text. A miss says what was searched, which {word} was assumed and where "

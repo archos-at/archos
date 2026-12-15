@@ -222,15 +222,16 @@ const ENTRIES = [
     domain: 'knowledge',
     summary: 'Look up a law at its official source and read the provision',
     description:
-      'Answers a legal question from the official legal database of the site’s country with the provisions themselves, ' +
-      'quotable and citable: building codes and other statutes, court decisions, and a technical ' +
+      'Answers a legal question from the official law database of the site’s country with the provisions themselves, ' +
+      'citable: building codes and other statutes, court decisions, and a technical ' +
       'guideline a law makes binding, for its binding force. A guideline’s content and the office’s documents are ' +
       'knowledge-search’s. One call reads the address out of the question, finds the law, reads at most two documents and ' +
       'cuts out the provisions. `question`: as the person means it, in the law’s language, not search terms. ' +
-      '`jurisdiction`: the region, when named. `instrument`: a law’s name or a section citation, a ' +
-      'document number or a URL of the source; up to six sections in one call. `application`: only for case law, the ' +
-      'gazettes or drafts. Returns passages headed by an id `[S…]` to cite, with source, document type, clause and text; ' +
-      'a miss says what was searched and one concrete retry.',
+      '`jurisdiction`: the region if named. `instrument`: a law’s name or a section citation, a ' +
+      'document number or a source URL; up to six sections a call. `application`: only for case law, the ' +
+      'gazettes or drafts. `as_of`: YYYY-MM-DD, the version in force that day; a past day without one is a miss. ' +
+      'Returns passages headed by an id `[S…]` to cite, with source, type, clause and text; ' +
+      'a miss says what was searched and how to retry.',
     needsProject: false,
     openWorld: true,
   },

@@ -13,6 +13,7 @@ from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
 from agent.common.estate_paths import ESTATE_MOUNTS
 from agent.common.estate_paths import MOUNT_ROOTS
+from agent.common.estate_paths import MOUNT_SHELVES
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
@@ -193,12 +194,17 @@ logger = logging.getLogger(__name__)
 _EQUIVALENT.update({"ae": _EQUIVALENT["ä"], "oe": _EQUIVALENT["ö"], "ue": _EQUIVALENT["ü"], "ss": _EQUIVALENT["ß"]})
 
 
-def folder_without_mount(folder: str | None) -> str | None:
+def shelf_and_folder(folder: str | None) -> tuple[str | None, str | None]:
     given = (folder or "").strip()
-    path = f"/{given.strip('/')}/"
-    mounts = ESTATE_MOUNTS if given.startswith("/") else ()
-    root = next((MOUNT_ROOTS[mount] for mount in mounts if path.startswith(MOUNT_ROOTS[mount])), "/")
-    return path[len(root) :].strip("/") or None
+    segments = [part for part in given.split("/") if part]
+    if not given.startswith("/") or not segments:
+        return None, "/".join(segments) or None
+    mount = next((mount for mount in ESTATE_MOUNTS if MOUNT_ROOTS[mount].strip("/").split("/")[0] == segments[0]), None)
+    if mount is None:
+        return None, "/".join(segments)
+    depth = len(MOUNT_ROOTS[mount].strip("/").split("/"))
+    rest = segments[depth:] if segments[:depth] == MOUNT_ROOTS[mount].strip("/").split("/") else segments[1:]
+    return MOUNT_SHELVES[mount], "/".join(rest) or None
 
 
 async def _turn_rows(search_config: Any) -> list[FileRow]:
@@ -317,6 +323,10 @@ async def _list_body(
     shelf, refusal = _check_shelf(shelf)
     if refusal:
         return refusal
+    mount_shelf, folder = shelf_and_folder(folder)
+    if mount_shelf and shelf and shelf != mount_shelf:
+        return f"`folder` lies on the {mount_shelf} shelf and `shelf` names {shelf}: give one of them."
+    shelf = shelf or mount_shelf
     if (revisions_of or "").strip():
         return await _revisions_answer(search_config, outcome, shelf, revisions_of, compare_to, folder)
     sort = (sort or "folder").strip().lower()
@@ -341,7 +351,7 @@ async def _list_body(
         rows,
         default_shelves=turn.own_shelves,
         shelf=shelf,
-        folder=folder_without_mount(folder),
+        folder=folder,
         name_contains=(name_contains or "").strip() or None,
         doc_class=doc_class,
         added_since=added_since,
