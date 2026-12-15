@@ -5,18 +5,25 @@ from typing import Literal
 
 MAX_IMAGE_VIEWS_PER_TURN = 6
 MAX_OVERVIEW_VIEWS_PER_TURN = 2
+MAX_CONTACT_SHEETS_PER_TURN = 3
+PAGES_PER_CONTACT_SHEET = 16
 
-ViewKind = Literal["overview", "region"]
+ViewKind = Literal["overview", "region", "contact_sheet"]
 
 
 class ImageViewBudget:
     def __init__(
-        self, limit: int = MAX_IMAGE_VIEWS_PER_TURN, overview_limit: int = MAX_OVERVIEW_VIEWS_PER_TURN
+        self,
+        limit: int = MAX_IMAGE_VIEWS_PER_TURN,
+        overview_limit: int = MAX_OVERVIEW_VIEWS_PER_TURN,
+        sheet_limit: int = MAX_CONTACT_SHEETS_PER_TURN,
     ) -> None:
         self.limit = limit
         self.overview_limit = overview_limit
+        self.sheet_limit = sheet_limit
         self.used = 0
         self.overviews_used = 0
+        self.sheets_used = 0
         self.regions_viewed = 0
 
     @property
@@ -27,6 +34,10 @@ class ImageViewBudget:
     def overviews_remaining(self) -> int:
         return min(self.remaining, max(0, self.overview_limit - self.overviews_used))
 
+    @property
+    def sheets_remaining(self) -> int:
+        return min(self.remaining, max(0, self.sheet_limit - self.sheets_used))
+
     def try_consume(self, kind: ViewKind = "region") -> bool:
         if self.used >= self.limit:
             return False
@@ -34,12 +45,20 @@ class ImageViewBudget:
             if self.overviews_used >= self.overview_limit:
                 return False
             self.overviews_used += 1
+        if kind == "contact_sheet":
+            if self.sheets_used >= self.sheet_limit:
+                return False
+            self.sheets_used += 1
         self.used += 1
         return True
 
     def remaining_text(self) -> str:
         looks = "look" if self.remaining == 1 else "looks"
-        return f"{self.remaining} {looks} left this turn ({self.overviews_remaining} of them whole pages)."
+        sheets = "contact sheet" if self.sheets_remaining == 1 else "contact sheets"
+        return (
+            f"{self.remaining} {looks} left this turn ({self.overviews_remaining} of them whole pages, "
+            f"{self.sheets_remaining} {sheets})."
+        )
 
 
 _budget_var: contextvars.ContextVar[ImageViewBudget | None] = contextvars.ContextVar("_image_view_budget", default=None)

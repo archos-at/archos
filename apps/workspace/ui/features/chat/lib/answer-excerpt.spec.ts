@@ -5,8 +5,8 @@ import {
   excerptFor,
   EXCERPT_SOURCE_ATTRIBUTE,
   MAX_ANSWER_EXCERPT_CHARS,
-  selectedExcerpt,
 } from './answer-excerpt'
+import { selectedExcerpt } from './selected-excerpt'
 
 const answer = (messageId: string, text: string): HTMLElement => {
   const element = document.createElement('div')

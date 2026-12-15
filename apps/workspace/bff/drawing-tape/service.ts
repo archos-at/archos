@@ -6,7 +6,8 @@ import { FEATURE_FLAGS, isDrawingMeasureEnabled } from '@/lib/authz/feature-flag
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { askTapeEngine } from './engine'
-import { isTapeDocument, measureRequestSchema, measureResponseSchema, type MeasureRequest, type MeasureResponse } from './wire'
+import { hasPages } from '@/lib/documents/file-surface'
+import { measureRequestSchema, measureResponseSchema, type MeasureRequest, type MeasureResponse } from './wire'
 
 const BACKEND_TAPE_PATH = '/v1/internal/drawing-tape'
 
@@ -16,8 +17,8 @@ export async function measureOnReadDocument(
   request: MeasureRequest
 ): Promise<MeasureResponse> {
   if (!isDrawingMeasureEnabled(session)) throw new FeatureDisabledError(FEATURE_FLAGS.drawingMeasure)
-  if (!isTapeDocument(document)) {
-    throw new UnprocessableError('Only a PDF drawing or a picture is measured.', { field: 'document', reason: 'not-a-pdf' })
+  if (!hasPages(document)) {
+    throw new UnprocessableError('Only a file with pages is measured.', { field: 'document', reason: 'no-pages' })
   }
   const answer = await askTapeEngine(
     session,

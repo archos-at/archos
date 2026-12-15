@@ -48,6 +48,7 @@ from .routes.cleanup_proposal import add_cleanup_proposal_routes
 from .routes.collections import add_collection_routes
 from .routes.config_info import add_config_info_routes
 from .routes.consistency_check import add_consistency_check_routes
+from .routes.design_preview import add_design_preview_routes
 from .routes.dictation import add_dictation_routes
 from .routes.document_search import add_document_search_routes
 from .routes.documents import add_document_routes
@@ -196,7 +197,7 @@ def _create_shutdown_signal_handler(
     return handler
 
 
-CHAT_ROUTERS: tuple[Callable[[APIRouter], None], ...] = (add_chat_occupancy_routes,)
+CHAT_ROUTERS: tuple[Callable[[APIRouter], None], ...] = (add_chat_occupancy_routes, add_design_preview_routes)
 
 API_APP_REGISTRARS = (register_job_routes,)
 

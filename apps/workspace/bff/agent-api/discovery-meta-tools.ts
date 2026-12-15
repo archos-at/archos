@@ -41,15 +41,19 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'actor' | 'door'>):
   const flatTools =
     piloti || door !== 'office' ? '' : '; the agent read tools such as knowledge-search take their own arguments flat in `input` instead'
   const writes = piloti
-    ? 'A write is never run: the result says "Proposed" and nothing changed, because the person decides on a card. Say in one ' +
-      'sentence what is proposed, and never claim it is done.'
+    ? 'A write is a proposal: the result says "Proposed" and nothing changed, because the person decides on a card. Say in one ' +
+      'sentence what is proposed, and never claim it is done. The few writes that run directly (personal-memory-forget) say what changed. ' +
+      'Two more steps run through call-operation too: name describe-operation with input { name } reads an operation\'s ' +
+      'schema that search did not hand over; name report-missing-operation with input { description, category } counts a ' +
+      'gap after two phrasings found nothing, or friction with an operation, without names or document contents.'
     : 'Destructive operations are marked in search and describe results; confirm those with the person first.'
   return {
     'search-operations': {
       title: 'Search operations',
       description:
         `Find what can be done in ${scope.area} by plain words, ranked over each operation's name, summary and description. Start here. Answers ` +
-        'operation names with one line each and whether each reads, writes or destroys. Then call-operation.',
+        'operation names with one line each and whether each reads, writes or destroys; when one clearly matches, its ' +
+        'description and input schema come with it as `match`. Then call-operation.',
       inputSchema: {
         type: 'object',
         properties: {

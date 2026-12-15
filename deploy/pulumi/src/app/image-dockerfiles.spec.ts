@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
-import { Cmd, DockerfileParser, Env, From, Healthcheck, type Instruction, ModifiableInstruction } from "dockerfile-ast";
+import { Cmd, Copy, DockerfileParser, Env, From, Healthcheck, type Instruction, ModifiableInstruction } from "dockerfile-ast";
+import { load } from "js-yaml";
 import ts from "typescript";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
@@ -19,6 +20,8 @@ type Container = {
 const repoRoot = join(__dirname, "..", "..", "..", "..");
 const WEBSITE = join(repoRoot, "apps", "website");
 const WORKSPACE = join(repoRoot, "apps", "workspace");
+const CONVERTER = join(repoRoot, "deploy", "gotenberg", "Dockerfile");
+const BRAND_FONTS = join(repoRoot, "packages", "document-design", "default", "fonts");
 
 let web: Container;
 let carry: Container;
@@ -82,6 +85,17 @@ function bundledNames(file: string): string[] {
   };
   visit(source);
   return names;
+}
+
+function brandFaceFiles(): string[] {
+  const design = JSON.parse(readFileSync(join(BRAND_FONTS, "..", "design.json"), "utf8")) as {
+    type: Record<string, { files?: Record<string, string>; licence?: { text: string } }>;
+  };
+  const files = Object.values(design.type).flatMap((slot) => [
+    ...Object.values(slot.files ?? {}),
+    ...(slot.licence ? [slot.licence.text] : []),
+  ]);
+  return [...new Set(files.map((file) => basename(file)))].sort();
 }
 
 describe("the images the deploy runs", () => {
@@ -156,6 +170,49 @@ describe("the images the deploy runs", () => {
       const releases = relative(WORKSPACE, knowledgeReleasesDir);
       expect(existsSync(join(knowledgeReleasesDir, "manifest.json"))).toBe(true);
       expect(copiesFromBuilder(runner)).toContain(`/app/${releases} ./${releases}`);
+    });
+  });
+
+  describe("the converter image, the stock Gotenberg with the brand default's faces", () => {
+    const instructions = DockerfileParser.parse(readFileSync(CONVERTER, "utf8")).getInstructions();
+
+    it("starts from a concrete 8.x LibreOffice-only tag, pinned by digest", () => {
+      const froms = instructions.filter((instruction): instruction is From => instruction instanceof From);
+      expect(froms).toHaveLength(1);
+      expect(froms[0].getImage()).toMatch(/^gotenberg\/gotenberg:8\.\d+\.\d+-libreoffice@sha256:[0-9a-f]{64}$/);
+    });
+
+    it("installs every face the brand default names, with its licence, from the one copy in the design system", () => {
+      const copies = instructions.filter((instruction): instruction is Copy => instruction instanceof Copy);
+      expect(copies).toHaveLength(1);
+      const args = copies[0].getArguments().map((argument) => argument.getValue());
+      const sources = args.slice(0, -1).sort();
+      expect(sources).toEqual(brandFaceFiles());
+      expect(sources).toEqual(
+        expect.arrayContaining([
+          "GeneralSans-Regular.ttf",
+          "GeneralSans-Medium.ttf",
+          "GeneralSans-Semibold.ttf",
+          "GeneralSans-Italic.ttf",
+          "SourceCodePro-Regular.ttf",
+          "FFL.txt",
+          "OFL.txt",
+        ]),
+      );
+      for (const source of sources) expect(existsSync(join(BRAND_FONTS, source)), source).toBe(true);
+      expect(args.at(-1)).toMatch(/^\/usr\/(local\/)?share\/fonts\/.+\/$/);
+      const runs = instructions.filter((instruction) => instruction.getKeyword() === "RUN");
+      expect(runs.some((run) => /\bfc-cache -f\b/.test(run.getArgumentsContent() ?? ""))).toBe(true);
+    });
+
+    it("is what Compose builds, from the fonts folder as its context", () => {
+      const compose = join(repoRoot, "deploy", "compose");
+      const doc = load(readFileSync(join(compose, "docker-compose.yaml"), "utf8")) as {
+        services: Record<string, { build: { context: string; dockerfile: string } }>;
+      };
+      const { build } = doc.services.gotenberg;
+      expect(join(compose, build.context)).toBe(BRAND_FONTS);
+      expect(join(compose, build.context, build.dockerfile)).toBe(CONVERTER);
     });
   });
 });

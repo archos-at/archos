@@ -27,7 +27,7 @@ vi.mock('@/lib/limits', async (importOriginal) => ({
 
 import { TooManyRequestsError } from '@/lib/api/errors'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
-import { MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
+import { AGENT_MCP_REQUEST_LIMIT, MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
 import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 import { DELETE, GET, POST } from './route'
 
@@ -131,13 +131,23 @@ describe('origin', () => {
 })
 
 describe('rate limit (M6)', () => {
-  it('charges the mcp-request rule once per HTTP request, to the member, after the caller is known', async () => {
+  it('charges the agent’s own rule once per HTTP request, to the member, after the caller is known', async () => {
     const response = await POST(
       rpc('tools/call', { name: 'search-operations', arguments: { query: 'project' } }, signedMcpHeaders()),
     )
     expect(response.status).toBe(200)
     expect(enforceLimit).toHaveBeenCalledTimes(1)
-    expect(enforceLimit).toHaveBeenCalledWith(MCP_REQUEST_LIMIT, memberSubject(session))
+    expect(enforceLimit).toHaveBeenCalledWith(AGENT_MCP_REQUEST_LIMIT, memberSubject(session))
+  })
+
+  it('keeps the agent’s turn running when the member’s outside clients spent theirs (ADR-0221)', async () => {
+    vi.mocked(enforceLimit).mockImplementation(async (rule) => {
+      const decision = { allowed: rule.name !== MCP_REQUEST_LIMIT.name, rule: rule.name, remaining: 0, limit: rule.limit, retryAfterSeconds: 60, degraded: false }
+      if (!decision.allowed) throw new TooManyRequestsError(decision)
+      return decision
+    })
+    const response = await POST(rpc('tools/list', {}, signedMcpHeaders()))
+    expect(response.status).toBe(200)
   })
 
   it('charges nothing for a caller it turned away', async () => {
@@ -148,9 +158,9 @@ describe('rate limit (M6)', () => {
   it('answers 429 with Retry-After once the budget is spent, and runs nothing', async () => {
     const decision = {
       allowed: false,
-      rule: MCP_REQUEST_LIMIT.name,
+      rule: AGENT_MCP_REQUEST_LIMIT.name,
       remaining: 0,
-      limit: MCP_REQUEST_LIMIT.limit,
+      limit: AGENT_MCP_REQUEST_LIMIT.limit,
       retryAfterSeconds: 7,
       degraded: false,
     }
@@ -158,13 +168,16 @@ describe('rate limit (M6)', () => {
     const response = await POST(rpc('tools/list', {}, signedMcpHeaders()))
     expect(response.status).toBe(429)
     expect(response.headers.get('retry-after')).toBe('7')
-    expect(response.headers.get('x-ratelimit-policy')).toBe('mcp-request')
+    expect(response.headers.get('x-ratelimit-policy')).toBe('agent-mcp-request')
   })
 
-  it('names a budget and documents it', () => {
+  it('names a budget and documents it, the agent’s above the outside clients’', () => {
     expect(MCP_REQUEST_LIMIT).toMatchObject({ name: 'mcp-request' })
     expect(MCP_REQUEST_LIMIT.limit).toBeGreaterThan(0)
     expect(MCP_REQUEST_LIMIT.burst?.limit).toBeLessThan(MCP_REQUEST_LIMIT.limit)
+    expect(AGENT_MCP_REQUEST_LIMIT).toMatchObject({ name: 'agent-mcp-request' })
+    expect(AGENT_MCP_REQUEST_LIMIT.limit).toBeGreaterThan(MCP_REQUEST_LIMIT.limit)
+    expect(AGENT_MCP_REQUEST_LIMIT.burst?.limit).toBeGreaterThan(MCP_REQUEST_LIMIT.burst?.limit ?? 0)
   })
 })
 

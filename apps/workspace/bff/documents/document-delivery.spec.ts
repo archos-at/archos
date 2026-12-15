@@ -243,6 +243,13 @@ describe('getDocumentTextPreview', () => {
     })
   })
 
+  it('reads a text type with a charset as that text type', async () => {
+    holds(text('text/csv; charset=utf-8'))
+    bytesOf('a;b\n')
+
+    await expect(getDocumentTextPreview(session, 'doc-text')).resolves.toMatchObject({ text: 'a;b\n' })
+  })
+
   it('refuses a content type it is not for, without asking for the file', async () => {
     holds(text('application/pdf'))
 

@@ -50,6 +50,7 @@ const SYSTEM_LOG_TTL_XML = `<clickhouse>
 export interface ClickHouse {
   statefulSet: k8s.apps.v1.StatefulSet;
   service: k8s.core.v1.Service;
+  move: k8s.batch.v1.Job;
   secret: k8s.core.v1.Secret;
   config: k8s.core.v1.ConfigMap;
   httpUrl: pulumi.Output<string>;
@@ -196,9 +197,9 @@ export function installClickHouse(
     },
   );
 
-  moveVolumesToConfigured(cfg, provider, {
+  const move = moveVolumesToConfigured(cfg, provider, {
     namespace,
-    statefulSet,
+    workload: statefulSet,
     name,
     replicas: 1,
     size: cfg.langfuse.clickhouseStorageSize,
@@ -238,6 +239,7 @@ export function installClickHouse(
   return {
     statefulSet,
     service,
+    move,
     secret,
     config: configD,
     httpUrl: pulumi.output(`http://${name}:${PORT.clickhouseHttp}`),

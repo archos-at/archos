@@ -13,6 +13,7 @@ from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.common import bff_http
 from agent.tools.workspace import cards
+from agent.tools.workspace import presenters
 from agent.tools.workspace import register as workspace
 
 from .test_workspace_client import SECRET
@@ -144,7 +145,7 @@ async def test_anything_but_a_proposal_emits_no_card(server, registry, answer) -
 async def test_only_call_emits_cards(server, registry) -> None:
     server.append(structured_answer(proposed()))
 
-    await workspace.run_describe("folder-rename")
+    await workspace.run_search("folder-rename")
 
     assert registry.snapshot() == []
 
@@ -214,7 +215,7 @@ async def test_a_read_lands_in_the_retrieval_ledger_and_a_proposal_or_refusal_do
     finally:
         end_lane_capture(token)
 
-    assert [(hit["name"], hit.get("shelf")) for hit in hits] == [("project-list", workspace.WORKSPACE_SHELF)]
+    assert [(hit["name"], hit.get("shelf")) for hit in hits] == [("project-list", presenters.WORKSPACE_SHELF)]
 
 
 NEWER_ID = str(uuid.uuid4())

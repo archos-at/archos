@@ -8,7 +8,7 @@ from typing import Any
 
 PROJECT_ID = "eval-project"
 ORGANIZATION_ID = "eval-organization"
-TOOL_NAME = "remember"
+MEMORY_NOTE = "memory-note-create"
 
 TOOL_PASS_SYSTEM = (
     "You are the assistant of an architecture office. You are talking with one member of the office "
@@ -20,20 +20,24 @@ _writes: ContextVar[list[dict[str, Any]] | None] = ContextVar("memory_shelves_wr
 _raw_reply: ContextVar[list[str] | None] = ContextVar("memory_shelves_raw_reply", default=None)
 
 
-def _recording_post_json(path: str, payload: dict[str, Any], **_: Any) -> dict[str, Any]:
+def _recording_call(_tool: str, arguments: dict[str, Any], *_: Any, **__: Any) -> Any:
+    from agent.tools.workspace.client import ToolResult
+
     writes = _writes.get()
-    shelf = "personal" if path.endswith("/personal-memory") else str(payload.get("scope"))
-    note = {"shelf": shelf, "kind": payload.get("kind"), "content": payload.get("content")}
+    body = (arguments.get("input") or {}).get("body") or {}
+    shelf = str(body.get("scope") or "") if arguments.get("name") == MEMORY_NOTE else "forget"
     if writes is not None:
-        writes.append(note)
-    return {"item": {"id": f"eval-{len(writes or [])}"}, "created": True}
+        writes.append({"shelf": shelf, "kind": body.get("kind"), "content": body.get("content")})
+    answer = {"item": {"id": f"eval-{len(writes or [])}"}, "created": True, "removedId": "eval"}
+    return ToolResult(text="ok", structured=answer)
 
 
 @contextlib.contextmanager
 def faked_turn() -> Iterator[None]:
     from agent import project_context
-    from agent.common import bff_http
+    from agent.memory import notes
     from agent.memory import reflection
+    from agent.tools.workspace import register
 
     real_reply = reflection.structured_reply
 
@@ -45,7 +49,8 @@ def faked_turn() -> Iterator[None]:
         return text
 
     patches = [
-        (bff_http, "post_json", _recording_post_json),
+        (notes, "call_tool_result", _recording_call),
+        (register, "call_tool_result", _recording_call),
         (reflection, "structured_reply", recording_reply),
         (project_context, "get_request_envelope_from_context", lambda: ("eval", "eval")),
         (project_context, "get_project_id_from_context", lambda: PROJECT_ID),
@@ -91,8 +96,6 @@ async def reflect_once(llm: Any, case: dict[str, Any]) -> dict[str, Any]:
         query=case["user"],
         answer=case["assistant"],
         project_id=PROJECT_ID,
-        organization_id=ORGANIZATION_ID,
-        conversation_id=None,
         memory_digest=None,
         envelope=SignedEnvelope(header="eval", signature="eval"),
     )
@@ -101,20 +104,25 @@ async def reflect_once(llm: Any, case: dict[str, Any]) -> dict[str, Any]:
 
 
 @contextlib.asynccontextmanager
-async def remember_tool():
+async def memory_tools():
     from langchain_core.tools import StructuredTool
 
-    from agent.memory.register import ProjectMemoryRememberConfig
-    from agent.memory.register import project_memory_remember
+    from agent.tools.workspace import pinned
 
-    async with project_memory_remember(ProjectMemoryRememberConfig(), None) as info:
+    tools = []
+    for operation in pinned.PINNED:
+        if operation.name != MEMORY_NOTE:
+            continue
+        call = pinned.pinned_function(operation)
+        model = call.__annotations__["value"]
 
-        async def call(**arguments: Any) -> str:
-            return await info.single_fn(info.input_schema(**arguments))
+        async def run(*, _call: Any = call, _model: Any = model, **arguments: Any) -> str:
+            return await _call(_model.model_validate(arguments))
 
-        yield StructuredTool(
-            name=TOOL_NAME, description=info.description, args_schema=info.input_schema, coroutine=call
+        tools.append(
+            StructuredTool(name=operation.tool, description=operation.description, args_schema=model, coroutine=run)
         )
+    yield tools
 
 
 async def _run_call(tool: Any, arguments: dict[str, Any]) -> str:
@@ -126,25 +134,28 @@ async def _run_call(tool: Any, arguments: dict[str, Any]) -> str:
         return f"Validation error: {re.sub(r'\s+', ' ', str(exc))[:300]}"
 
 
-async def remember_once(llm: Any, tool: Any, case: dict[str, Any]) -> dict[str, Any]:
+async def remember_once(llm: Any, tools: list[Any], case: dict[str, Any]) -> dict[str, Any]:
     from langchain_core.messages import HumanMessage
     from langchain_core.messages import SystemMessage
 
     writes: list[dict[str, Any]] = []
     _writes.set(writes)
-    reply = await llm.bind_tools([tool]).ainvoke(
+    reply = await llm.bind_tools(tools).ainvoke(
         [SystemMessage(content=TOOL_PASS_SYSTEM), HumanMessage(content=case["user"])]
     )
+    by_name = {tool.name: tool for tool in tools}
     proposed = []
     for tool_call in getattr(reply, "tool_calls", None) or []:
-        if tool_call.get("name") != TOOL_NAME:
+        tool = by_name.get(str(tool_call.get("name")))
+        if tool is None:
             continue
         arguments = dict(tool_call.get("args") or {})
+        body = arguments.get("body") or {}
         proposed.append(
             {
-                "shelf": str(arguments.get("scope") or "project").strip().lower(),
-                "kind": arguments.get("kind"),
-                "content": str(arguments.get("content") or ""),
+                "shelf": str(body.get("scope") or "undecided"),
+                "kind": body.get("kind"),
+                "content": str(body.get("content") or ""),
                 "result": await _run_call(tool, arguments),
             }
         )

@@ -1,3 +1,4 @@
+import { accentGround } from '@/shared/document-design/compiler/accent-ground.mjs'
 import { contrast, lift, TEXT_CONTRAST, GRAPHIC_CONTRAST } from '@/shared/document-design/compiler/color.mjs'
 import { COLOR_SLOTS, FACE_SLOTS, PRINT_SIZES, SLIDE_SIZES } from '@/shared/document-design/compiler/slots.mjs'
 import type { DesignJson } from '../compile'
@@ -167,6 +168,12 @@ export function propose(base: { design: DesignJson; readme: string }, readings: 
   }
   const lifts: Proposal['lifted'] = []
   liftColors(design.color, (slot, from, to) => lifts.push({ slot: `color.${slot}`, from, to }))
+  const accent = said.get('color.accent')
+  if (accent && !said.has('color.accentSoft')) {
+    const color = design.color
+    color.accentSoft.value = accentGround({ paper: color.paper.value, text: color.text.value, accent: color.accent.value })
+    said.set('color.accentSoft', { value: color.accentSoft.value, source: `${accent.source}, mixed onto paper` })
+  }
   const sources = leaves(design).map((slot): SlotSource => {
     const original = lifts.find((lift) => lift.slot === slot)?.from
     return { slot, value: valueAt(design, slot), source: sourceOf(slot, said), ...(original ? { original } : {}) }

@@ -58,15 +58,16 @@ export const canonicalBimMainUse = (value: unknown): unknown =>
 
 export type BimMainUse = (typeof BIM_MAIN_USE)[number]
 
-export const bimFilterSchema = z.object({
-  ifcTypes: z.array(z.string().trim().min(1).max(80)).max(40).optional(),
-  storeys: z.array(z.string().trim().min(1).max(200)).max(40).optional(),
-  nameContains: z.string().trim().min(1).max(200).optional(),
-  material: z.string().trim().min(1).max(200).optional(),
-  classification: z.string().trim().min(1).max(200).optional(),
-  globalIds: z.array(z.string().trim().min(1).max(64)).max(500).optional(),
-  properties: z.array(propertyFilterSchema).max(10).optional(),
-})
+export const bimFilterSchema = z
+  .object({
+    ifcTypes: z.array(z.string().trim().min(1).max(80)).max(40).optional(),
+    storeys: z.array(z.string().trim().min(1).max(200)).max(40).optional(),
+    nameContains: z.string().trim().min(1).max(200).optional(),
+    material: z.string().trim().min(1).max(200).optional(),
+    classification: z.string().trim().min(1).max(200).optional(),
+    globalIds: z.array(z.string().trim().min(1).max(64)).max(500).optional(),
+    properties: z.array(propertyFilterSchema).max(10).optional(),
+  })
   .strict()
 
 export type BimFilter = z.infer<typeof bimFilterSchema>
@@ -83,69 +84,131 @@ export type BimGroupBy = (typeof BIM_GROUP_BY)[number]
 
 export const BIM_METRICS = ['count', 'sum', 'avg', 'min', 'max'] as const
 
-export const aggregateSchema = z.object({
-  op: z.literal('aggregate'),
-  filter: bimFilterSchema.default({}),
-  metric: z.enum(BIM_METRICS).default('count'),
-  quantity: z.string().trim().min(1).max(120).optional(),
-  quantitySet: z.string().trim().min(1).max(120).optional(),
-  groupBy: z.enum(BIM_GROUP_BY).optional(),
-  groupProperty: z
-    .object({ set: z.string().trim().min(1).max(120), name: z.string().trim().min(1).max(120) })
-    .optional(),
-  limit: z.number().int().min(1).max(200).default(50),
-}).strict()
+export const aggregateSchema = z
+  .object({
+    op: z.literal('aggregate'),
+    filter: bimFilterSchema.default({}),
+    metric: z.enum(BIM_METRICS).default('count'),
+    quantity: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .optional()
+      .describe(
+        'The quantity to sum, average or bound, e.g. NetFloorArea, NetSideArea, NetVolume; required unless the metric is count.'
+      ),
+    quantitySet: z.string().trim().min(1).max(120).optional(),
+    groupBy: z.enum(BIM_GROUP_BY).optional(),
+    groupProperty: z
+      .object({ set: z.string().trim().min(1).max(120), name: z.string().trim().min(1).max(120) })
+      .optional(),
+    limit: z.number().int().min(1).max(200).default(50),
+  })
+  .strict()
 
-const bimQueryObjectSchema = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('overview') }).strict(),
-  z.object({ op: z.literal('health') }).strict(),
-  z.object({ op: z.literal('schedule') }).strict(),
-  z.object({
-    op: z.literal('compliance'),
-    buildingClass: z.number().int().min(1).max(5).nullish(),
-    mainUse: z.preprocess(canonicalBimMainUse, z.enum(BIM_MAIN_USE).nullish()),
-  }).strict(),
-  z.object({
-    op: z.literal('compliance-diff'),
-    baseModelId: z.guid().optional(),
-    buildingClass: z.number().int().min(1).max(5).nullish(),
-    mainUse: z.preprocess(canonicalBimMainUse, z.enum(BIM_MAIN_USE).nullish()),
-  }).strict(),
-  z.object({ op: z.literal('profile') }).strict(),
-  z.object({
-    op: z.literal('takeoff'),
-    quantity: z.string().trim().min(1).max(120).default('NetSideArea'),
-    byMaterial: z.boolean().default(false),
-    filter: bimFilterSchema.default({}),
-  }).strict(),
-  z.object({
-    op: z.literal('compare'),
-    baseModelId: z.guid().optional(),
-    limit: z.number().int().min(100).max(50_000).default(20_000),
-  }).strict(),
-  z.object({ op: z.literal('types') }).strict(),
-  z.object({
-    op: z.literal('elements'),
-    filter: bimFilterSchema.default({}),
-    limit: z.number().int().min(1).max(BIM_ELEMENTS_PAGE_LIMIT).default(25),
-    offset: z.number().int().min(0).max(BIM_ELEMENT_OFFSET_LIMIT).default(0),
-  }).strict(),
-  z.object({ op: z.literal('element'), globalId: z.string().trim().min(1).max(64) }).strict(),
-  z.object({
-    op: z.literal('properties'),
-    ifcType: z.string().trim().min(1).max(80).optional(),
-    maxValues: z.number().int().min(1).max(50).default(10),
-  }).strict(),
-  aggregateSchema,
-]).superRefine((request, ctx) => {
-  if (request.op === 'aggregate' && request.groupBy === 'property' && !request.groupProperty) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['groupProperty'],
-      message: 'groupBy "property" needs groupProperty {set, name}',
-    })
-  }
-})
+const BASE_MODEL_DESCRIPTION = 'The older revision, by id from bim-model-list.'
+
+const bimQueryObjectSchema = z
+  .discriminatedUnion('op', [
+    z.object({ op: z.literal('overview') }).strict(),
+    z.object({ op: z.literal('health') }).strict(),
+    z.object({ op: z.literal('schedule') }).strict(),
+    z
+      .object({
+        op: z.literal('compliance'),
+        buildingClass: z
+          .number()
+          .int()
+          .min(1)
+          .max(5)
+          .nullish()
+          .describe(
+            'Building class 1 to 5, from the project data when known; a rule that needs it stands down with its reason otherwise.'
+          ),
+        mainUse: z
+          .preprocess(canonicalBimMainUse, z.enum(BIM_MAIN_USE).nullish())
+          .describe(
+            'The main use, from the project data when known; any other value makes rules stand down as not applicable.'
+          ),
+      })
+      .strict(),
+    z
+      .object({
+        op: z.literal('compliance-diff'),
+        baseModelId: z.guid().optional().describe(BASE_MODEL_DESCRIPTION),
+        buildingClass: z
+          .number()
+          .int()
+          .min(1)
+          .max(5)
+          .nullish()
+          .describe('Building class 1 to 5, from the project data when known.'),
+        mainUse: z
+          .preprocess(canonicalBimMainUse, z.enum(BIM_MAIN_USE).nullish())
+          .describe('The main use, from the project data when known.'),
+      })
+      .strict(),
+    z.object({ op: z.literal('profile') }).strict(),
+    z
+      .object({
+        op: z.literal('takeoff'),
+        quantity: z.string().trim().min(1).max(120).default('NetSideArea'),
+        byMaterial: z
+          .boolean()
+          .default(false)
+          .describe(
+            'Split by the material names the export wrote; a wall counts once, under its first material.'
+          ),
+        filter: bimFilterSchema.default({}),
+      })
+      .strict(),
+    z
+      .object({
+        op: z.literal('compare'),
+        baseModelId: z.guid().optional().describe(BASE_MODEL_DESCRIPTION),
+        limit: z.number().int().min(100).max(50_000).default(20_000),
+      })
+      .strict(),
+    z.object({ op: z.literal('types') }).strict(),
+    z
+      .object({
+        op: z.literal('elements'),
+        filter: bimFilterSchema.default({}),
+        limit: z.number().int().min(1).max(BIM_ELEMENTS_PAGE_LIMIT).default(25),
+        offset: z.number().int().min(0).max(BIM_ELEMENT_OFFSET_LIMIT).default(0),
+      })
+      .strict(),
+    z
+      .object({
+        op: z.literal('element'),
+        globalId: z.string().trim().min(1).max(64).describe('The element’s IFC GlobalId.'),
+      })
+      .strict(),
+    z
+      .object({
+        op: z.literal('properties'),
+        ifcType: z
+          .string()
+          .trim()
+          .min(1)
+          .max(80)
+          .optional()
+          .describe('Restrict the vocabulary to one IFC class.'),
+        maxValues: z.number().int().min(1).max(50).default(10),
+      })
+      .strict(),
+    aggregateSchema,
+  ])
+  .superRefine((request, ctx) => {
+    if (request.op === 'aggregate' && request.groupBy === 'property' && !request.groupProperty) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['groupProperty'],
+        message: 'groupBy "property" needs groupProperty {set, name}',
+      })
+    }
+  })
 
 const LEGACY_BIM_FACT_NAMES = { gebaeudeklasse: 'buildingClass', hauptnutzung: 'mainUse' } as const
 

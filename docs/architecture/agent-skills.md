@@ -932,9 +932,9 @@ priority, the run is recorded `queued`, and the worker's first flush moves it to
 
 Inside the run the worker places the job's project, organization and user
 identity into its request context, the way the WebSocket upgrade does for a
-chat turn, so every project-scoped tool (`remember` included) resolves the
-same project a chat turn would; before this a deep-research run's `remember`
-answered "no project in scope" every time. The reflection pass at the end of
+chat turn, so every project-scoped tool (a project memory note included)
+resolves the same project a chat turn would; before this a deep-research run's
+memory note answered "no project in scope" every time. The reflection pass at the end of
 a deep run compares the report against the live memory digest, and resolves
 the reflection model from the worker's own config — the BFF evaluates the
 flag, the worker knows the model.

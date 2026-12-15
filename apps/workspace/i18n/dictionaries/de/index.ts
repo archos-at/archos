@@ -9,6 +9,7 @@ import { collaboration } from './collaboration'
 import { files } from './files'
 import { dossier } from './dossier'
 import { officeShelf } from './office-shelf'
+import { designSystems } from './design-systems'
 import { baseKnowledge } from './base-knowledge'
 import { lawMap } from './law-map'
 import { bim } from './bim'
@@ -71,6 +72,7 @@ export const de: Dictionary = {
   files,
   dossier,
   officeShelf,
+  designSystems,
   baseKnowledge,
   lawMap,
   bim,

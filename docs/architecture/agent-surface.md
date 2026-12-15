@@ -11,6 +11,8 @@ WorkOS. The rule for contributors, in short, is
 
 Code: `apps/workspace/bff/agent-api/`. The route is `/api/mcp`.
 
+The product's own agent uses the same door: it reaches the workspace only through these operations. An internal route under `app/api/internal/` is runtime plumbing (`runtime`, `ingest`, `ops`, `ingress`), registered with its kind in `app/api/internal/internal-routes.json`; there is no capability kind. A runtime route that reads a person's documents for the turn (the engines' byte locators, the canvas presence, the subject loaded at turn start) is an entry with the reason it is not a door operation, and `internal-routes.spec.ts` checks it verifies the signed request context. `packages/agent/tests/architecture/test_one_door.py` fails on an internal path the agent calls that the registry does not list. The runtime's own reads go through the door too (`read_operation` in `agent/tools/workspace/register.py`): the proposals (`proposal-create`), the marks a canvas tool reads (`annotation-list`, `document-get`), the folder descriptions `ls` shows (`project-folder-list`, `office-shelf-folder-list`) and the code runner's version status (`document-version-list`). The door keeps the whole structured answer for the in-product agent past the text cap, since its own helpers read it. The turn's focus (document, version, region) rides the signed turn decision once, defaulting to the conversation's subject document; the door reads it as `actingTurn().focus`.
+
 ## How it works
 
 ```mermaid
@@ -42,8 +44,11 @@ flowchart LR
    membership, role and permissions are resolved on every call with
    `resolvePinnedRequesterSession` (ADR-0108). Then the request is charged one
    unit of `mcp-request` (`lib/limits/rules.js`: 600 per ten minutes, 30 per five
-   seconds, per member, shared by every client of that person); a spent budget
-   answers 429 with `Retry-After` before any tool runs. One POST carries one
+   seconds, per member, shared by every outside client of that person), or, for
+   the agent in-product, of its own `agent-mcp-request` (1,500 per ten minutes,
+   60 per five seconds, per member), so an outside client cannot spend a turn's
+   budget (ADR-0221); a spent budget answers 429 with `Retry-After` before any
+   tool runs. One POST carries one
    JSON-RPC message: a batch (a body that is an array, dropped from MCP in its
    2025-06-18 revision) is refused with 400 before the caller is resolved, so
    one charge cannot cover a hundred calls. When WorkOS cannot answer who is
@@ -53,8 +58,9 @@ flowchart LR
    this door is an unknown name (`isOnDoor`), and one it does not offer this
    caller is hidden from it (`canSee`). The organization needs the `agent-mcp` flag
    for an external agent. The agent in-product has no
-   such flag, but its writes never run directly, and its reads are held to the
-   conversation's audience (see below).
+   such flag, but its writes are proposals unless the exposure config says
+   `agentWrites: 'direct'`, and its reads are held to the conversation's
+   audience (see below).
 4. **Dispatch.** `dispatch.ts` builds a `Request` from the operation's method and
    path and calls the route's exported handler in-process, inside
    `runAsActingSession`. The handler's factory then resolves the session (now the
@@ -79,7 +85,10 @@ leak its person into the next one.
 The binding also says how the call reached the route. `actingReaderIsAgent()`
 is true for a call whose answer a model reads, and `actingProposalId()` names
 the agent's proposal whose acceptance the call applies (set by the proposal
-applier through `callOperation`'s `origin`). A route that records how a person
+applier through `callOperation`'s `origin`). `actingTurn()` names the turn an
+agent call belongs to: its conversation, the answer it writes and the turn's
+focus (the document, version and region the person has open, signed in the turn
+decision, ADR-0221). A route that records how a person
 decided reads them: an E-Mail-Eingang decision's `via` is `agent_proposal`,
 `agent` or `app` from these, never from the body an agent writes
 (`decisionActor`, `lib/inbound-mail/service.ts`), and a card may then carry no
@@ -103,7 +112,7 @@ is how old the answers about the person may be:
 | Client | A read | A write |
 |---|---|---|
 | External agent | Runs | The client asks its user, driven by the tool annotations. On a 2026-07-28 request from a client that declares form elicitation, the door asks the person itself before a destructive write, and before deciding a proposal (`proposal-apply`, `proposal-dismiss`: `personDecides`), whatever the proposal changes (below). An operation marked `requiresPersonConfirmation` runs only on that yes, and is refused with a link for every client that cannot give it (below) |
-| The agent in-product, in a conversation that is the person's alone | Runs if what it names lies in a project the person may chat in, after what it may carry is recorded on the conversation (below) | Becomes an `operation` proposal. The person accepts it (it runs as them) or dismisses it (ADR-0105). |
+| The agent in-product, in a conversation that is the person's alone | Runs if what it names lies in a project the person may chat in, after what it may carry is recorded on the conversation (below) | Becomes an `operation` proposal. The person accepts it (it runs as them) or dismisses it (ADR-0105). A write marked `agentWrites: 'direct'` runs, past the write gate (below) |
 | The agent in-product, in a shared conversation | Runs only a document's content or a project's facts (`AUDIENCE_READS`), of the conversation's own project or one every reader may open, never of a restricted folder, recorded first; every other read is refused with a sentence the model relays | As above, refused when it names a project outside the audience's reach |
 
 #### The person confirms in their own chat
@@ -202,7 +211,7 @@ the door prompts' `project` argument already completes by name
 A read runs as the requester, and its answer lands in a transcript everyone the
 conversation is shared with reads. There is one rule for what the agent may hand
 out there, [ADR-0094](../adr/0094-the-agent-searches-other-projects-as-the-conversations-audience.md)'s,
-and the door follows it with the code `project_lookup` uses
+and the door follows it with the code the `cross-project-*` lookups use
 (`read-gate.ts` asks, `conversation-audience.ts` decides and records, once per
 read, with the audience read once per MCP request):
 
@@ -254,7 +263,11 @@ read, with the audience read once per MCP request):
   without a `projectId`) and is refused in a project's conversation: it is the
   requester's view of every project, not one the reach can be checked against.
   `read-gate.spec.ts` lists every other agent read that names no place, each
-  with the reason it carries no project's content. A read naming something the
+  with the reason it carries no project's content. The three `cross-project-*`
+  lookups span projects too, but judge their own reach and record their own
+  hand-out in the route (`selfJudged` in `operation.ts`), so the gate lets them
+  through in every conversation; `read-gate.spec.ts` pins that exactly these
+  three carry the mark. A read naming something the
   lookup does not find (a held upload a reviewer could open, a mistyped id, a
   `resourceType` it cannot place) is refused, except the conversation's own id
   before its row exists. A read of another conversation that drew on other
@@ -270,13 +283,27 @@ A write is a proposal wherever it is made. In a shared conversation it is
 refused when it names a project outside the audience's reach
 (`proposalReachRefusal`): its card, and what the change returns, sit where every
 reader reads them. In a solo conversation the confused-deputy check (the
-requester may read every target) is the whole check.
+requester may read every target) is the whole check. A write the agent makes
+directly (`agentWrites: 'direct'`) passes the same two checks in `write-gate.ts`
+instead of the read gate, and a canvas write everyone who opens the document
+sees (`SHARED_WRITES`) is refused once the conversation recorded a restricted
+folder, another project or the owner's shelf. A direct write is the person's
+own call, so it needs the person's permission: since its memory notes moved
+onto the door (ADR-0221 step 4), an agent can no longer write a project note
+for a member who lacks `project:memory:write`, which the internal memory route
+it used before never asked. The agent writes every note through
+`memory-note-create` (`/api/memory/notes`), whose `scope` hands it to the
+project, organization or personal path with that path's own check
+(`bff/memory-notes/service.ts`). A memory route takes the fields only the agent may
+send (the restriction, the judge's verdict, the salience, the provenance) only
+when `actingReaderIsAgent()`, and the conversation from `actingTurn()`
+(`bff/projects/agent-memory.ts`).
 
 `read-gate.spec.ts` walks the real catalog and every backend operation with the
 real judge, and fails if any read outside `AUDIENCE_READS` reaches
 `callOperation`, or any read reaches `callBackendOperation`, in a shared
 conversation. `read-gate.integration.spec.ts` proves the reach, the record, the
-refusals, a share racing a read and the same record as `project_lookup` for one
+refusals, a share racing a read and the same record as `cross-project-search` for one
 document against Postgres.
 
 `annotationsOf` in `operation.ts` states every hint: `readOnlyHint`,
@@ -290,7 +317,7 @@ a client that lists 300 tools pays for them in every conversation.
 
 | Mode | The client sees | Use it when |
 |---|---|---|
-| `search` (default) | `search-operations`, `describe-operation`, `call-operation`, `report-missing-operation`; to an outside agent also `proposal-get`, the tool the agent's proposal card is drawn from, and the card's two app-only buttons a host keeps from its model ([MCP Apps](#mcp-apps-cards-in-the-persons-own-assistant)) | Almost always. The agent searches, reads one schema, calls |
+| `search` (default) | `search-operations`, `describe-operation`, `call-operation`, `report-missing-operation`; to an outside agent also `proposal-get`, the tool the agent's proposal card is drawn from, and the card's two app-only buttons a host keeps from its model ([MCP Apps](#mcp-apps-cards-in-the-persons-own-assistant)) | Almost always. The agent searches, reads one schema, calls. A search that clearly matches one operation (its exact name, the only hit, or twice the next hit's score) carries that operation's description and input schema as `match`, so describing it costs no round (`clearMatch`, `discovery-search.ts`). The agent in-product binds only `search-operations` and `call-operation` as `workspace__search` and `workspace__call`, and reaches the other two by name through `workspace__call` |
 | `tools` | One MCP tool per operation, each with its annotations | A client or model that copes with a long list |
 
 `report-missing-operation` is how an agent says "I wanted to do X and found
@@ -563,7 +590,8 @@ is no operation, or an operation without an entry, does not compile (the object
 | Field | Audience | Values |
 |---|---|---|
 | `external` | an outside agent on an office door (`/api/mcp`, `/api/a2a`), and the OpenAPI document | `true` / `false` |
-| `agent` | the in-product agent on its workspace door | `true`; `false`; `'native:<tool>'`: the agent does it with that native tool, so the door hides the operation from it |
+| `agent` | the in-product agent on its workspace door | `true`; `false`; `'tool'`: served to it as a named tool (`pinned_tools.json`, written by `pinned-tools.spec.ts`), so its search and describe hide it and `call-operation` still runs it; `'native:<tool>'`: the agent does it with that native tool, so the door hides the operation from it |
+| `agentWrites` | how a write by the in-product agent runs | `'propose'` (the default) or `'direct'`, with the `reason`; seeded with the writes its native tools already make directly (the canvas marks and replies) and its memory notes (ADR-0221) |
 | `platform` | platform staff on the platform door (ADR-0126) | `true` for the `platform` domain, absent elsewhere |
 | `app` | an MCP Apps view in an outside agent's host (ADR-0142) | `true` on an app-only tool (`catalog/app-views.ts`) only, with `external` and `piloti` false: a card's button, listed with `_meta.ui.visibility: ["app"]` |
 | `withheld` | nobody | `{ category, reason }`: `external-service`, `product-config`, `model-compute`, `ui-state`, `evidence`, `tenant-content` (a console operation that reads what offices wrote, ADR-0160) |
@@ -574,7 +602,7 @@ audiences), `PLATFORM_PUBLIC` and `tenantContent` (in `exposure/platform.ts`), `
 the agent), `DECISION` (a proposal's own decision, never the agent) and `ASK` (the
 recursion lock). A `native:<tool>` is the name the model binds: a function of
 `shallow_research_agent.tools` in `configs/config_oib_openrouter.yml`, or a
-group's function as `<group>__<function>` (`canvas__mark`).
+group's function as `<group>__<function>` (`canvas__marks`).
 
 **What it decides, and what it does not.** Visibility only: what `tools/list`,
 `search-operations`, `describe-operation`, `call-operation`, the A2A door, the
@@ -591,7 +619,8 @@ ceiling.
 **Changing an entry.**
 
 1. Edit the entry, with a `reason` unless it becomes `OFFERED`.
-2. `task generate` rewrites `tests/fixtures/exposure.json` (the docs' and Python's copy) and the
+2. `task generate` rewrites `tests/fixtures/exposure.json` (the docs' and Python's copy),
+   `packages/agent/src/agent/tools/workspace/pinned_tools.json` (the `'tool'` entries) and the
    workspace eval's catalog (what the agent sees).
 3. `.venv/bin/pytest packages/agent/tests/tools/test_exposure_config.py` checks that
    every `native:<tool>` is a tool the agent has.
@@ -600,44 +629,43 @@ ceiling.
    ([testing-and-verification.md](../contributing/testing-and-verification.md#the-workspace-set));
    its `uses` rows check the job got done with the native tool.
 
-**What it holds today** (371 entries: 364 operations, 7 read tools; regenerate from `apps/workspace/tests/fixtures/exposure.json`):
+**What it holds today** (551 entries: 543 operations, 8 read tools; counted from `apps/workspace/tests/fixtures/exposure.json` on 2026-12-15, which is the source when the two differ):
 
 | Column | Count |
 |---|---|
-| `external: true` | 261 |
-| `agent: true` | 217 |
-| `agent: 'native:…'` | 16 |
-| `agent: false` | 138 (75 withheld, 35 platform, 14 sensitive, 3 asks, 3 decisions, 3 Outlook archive bytes, 2 held mail text and bytes, 2 skill reads, 1 standing decision: `mail-thread-unfollow`) |
-| `platform: true` | 35 (of the 55 console operations; the other 20 are `tenant-content`) |
-| `withheld` | 75 (29 `product-config`, 20 `tenant-content`, 17 `ui-state`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
+| `external: true` | 384 |
+| `agent: true` | 335 |
+| `agent: 'tool'` | 7 (served as a named `ops__…` tool, `pinned_tools.json`) |
+| `agent: 'native:…'` | 12 |
+| `agent: false` | 197 |
+| `agentWrites: 'direct'` | 11 |
+| `platform: true` | 78 |
+| `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
 
 | The agent uses | Instead of |
 |---|---|
-| `remember` | `project-memory-create`, `organization-memory-create` |
 | `knowledge_search` | `knowledge-search` |
-| `create_task` | `task-create` |
-| `canvas__mark`, `canvas__update`, `canvas__delete`, `canvas__reply` | `annotation-create`, `annotation-update`, `annotation-delete`, `annotation-reply-create` |
-| `ifc_query`, `ifc_measure` | `bim-model-query`, `ifc-measure` |
+| `ifc_measure` | `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |
+| `ops__memory_note_create` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
 | `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
 | `drawing_measure` | `drawing-measure`, `document-measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
 Both paths stay open for the file operations the agent also has `propose_file_change`
 for (move, rename, folders, assignments: the native tool refuses a chat in no
 project, where the door is the only path) and for the version operations beside
-`file_draft`. A `file_draft` submit goes straight to review rather than becoming a
-proposal: the reviewer's approval is the person's yes, and the tool submits only
-when the person asked for it in the turn (ADR-0122, amendment of 2026-10-21).
+`conversation_draft_file`. A `document-version-submit` by the agent is a proposal the
+person confirms: the agent never submitted for review before the door, so the door
+does not hand it that power unasked.
 
 Some native tools have no operation, so the exposure config has no entry for them:
 `execute` runs the agent's own JavaScript in the code runner and keeps the files in
 the conversation's working directory
 ([agent-code-execution.md](../design/agent-code-execution.md)). It is how the agent
 works, not a capability of the office's workspace, and a calling agent has its own
-code execution. The files reach the project only through `file_draft`
-(`create_file`, `update_file` on `/api/internal/document-versions`, an internal
-route the reachability spec does not count as person-facing).
+code execution. The files reach the project only through `conversation_draft_file`
+(the catalog operation `conversation-draft-file`, pinned as a tool).
 
 ## Surface parity: canvas and chat
 
@@ -1308,8 +1336,13 @@ And two PostHog events, sent through the collector (ADR-0119):
 The agent reaches the workspace through the same server, as one more client. In a
 turn it echoes the turn's signed request-context envelope; the BFF resolves the
 person it names and builds the pinned session. Python never signs an envelope. A
-read runs when what it names lies in the conversation audience's reach ([above](#reads-in-a-conversation)). A
-write never runs: it becomes an `operation` proposal, shown as a card,
+read runs when what it names lies in the conversation audience's reach ([above](#reads-in-a-conversation)).
+A read of an engine in the agent host (`callBackendOperation`) of the turn's own
+project carries the turn's own envelope and decision, unchanged, so it keeps the
+conversation's shelves; any other is signed afresh for its project, without the
+conversation. Its text reaches the agent as the tool wrote it; only an outside
+agent's is renamed and fitted (`withDoorText`). A
+write runs only when its entry says `agentWrites: 'direct'`; any other becomes an `operation` proposal, shown as a card,
 that the person accepts or dismisses (ADR-0105). The accepting person's session is
 the one the operation runs in. A turn in no project files the proposal on the
 organization, and the same call repeated for the same person while its proposal
@@ -1338,8 +1371,9 @@ What the agent knows before its first call, and how it reports
   counted from its projects and stated as "usually" (ADR-0129, behind
   the `office-conventions` flag).
 - **The prompt's `<workspace>` facts** (`chat_static_deep.md`): queries in English,
-  in the catalog's words; search and describe in one round, call in the next;
-  a record is named, never cited; files and memory have their own native doors.
+  in the catalog's words; search (which carries the schema of a clear match),
+  then call; a record is named, never cited; files and memory have their own
+  native doors.
 - **Native tools first.** What the agent does with a tool of its own (memory,
   searching documents, querying the model, tasks, canvas marks, the read tools)
   is hidden from its door by the exposure config (`native:<tool>`), so the model
@@ -1389,7 +1423,13 @@ with 409 a document the conversation cannot read: another project's, an own
 document outside the personal side, another conversation's attachment. The turn
 gets the document as its focus and the place as `focus_region`, so it sees the
 place cropped in its first call as a question framed in the app does; a server
-that would drop the region is refused, never asked without it.
+that would drop the region is refused, never asked without it. On an IFC model
+the focus may name an `element` by its `globalId` instead, as „Fragen“ on a
+clicked element does in the app: the turn gets it as `focus_element` and reads it
+from the model first. On a text file (Markdown, CSV, plain text) it may name a
+`passage` by its words, as „Fragen“ on a selection does: the turn gets it as
+`focus_passage`. An element on a document that is no model, or a passage on one
+that is no text, is refused with 422, and a focus naming two places with 400.
 A completed answer carries `answer.sources` (`documentId`, `name`, `page`, and a
 `url` that opens the cited page in the agent for the asker) and `answer.confidence`,
 both as the answer's message stored them and absent where it stored none: an

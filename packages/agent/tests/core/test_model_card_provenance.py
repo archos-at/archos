@@ -37,7 +37,7 @@ def registry():
 
 
 def _query_result(text: str, *, status: str = "success") -> ToolMessage:
-    return ToolMessage(content=text, tool_call_id="call-1", name="ifc_query", status=status)
+    return ToolMessage(content=text, tool_call_id="call-1", name="bim_model_query", status=status)
 
 
 async def _registered(card: dict[str, Any], turn: list[Any], registry: CardRegistry) -> list[str]:

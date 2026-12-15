@@ -36,6 +36,10 @@ const ROUTES: Record<string, RouteDisposition> = {
   'design-systems/[id]/route.ts': {
     exempt: 'a file of a design system (compiled styles, an embeddable face); the office’s look, never a stored document.',
   },
+  'design-systems/import/route.ts': {
+    exempt:
+      'answers a proposed look; each stored document it reads goes through storedDocument, which asks getAccessibleDocument and records it as a download before the proposal leaves.',
+  },
   'internal/design-system/route.ts': {
     exempt: 'a run’s design-system folder for the code runner, and a 304 to a cached revision; no stored document.',
   },

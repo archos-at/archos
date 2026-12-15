@@ -14,6 +14,7 @@ from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import get_grounding_block
 from agent.common.licensed_text import quotable
 from agent.common.source_kinds import TOOL_RESULT_SOURCE_TYPE
+from agent.common.turn_budget import without_turn_budget
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ def extract_sources_from_tool_result(
     block = get_grounding_block(content)
     if block is not None:
         return [_entry_from_hit(hit, tool_name) for hit in block.hits]
+    content = without_turn_budget(content)
 
     if _is_non_citable_status_output(content):
         return []

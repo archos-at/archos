@@ -74,7 +74,7 @@ def _directory_message(path: str) -> str:
 def _model_message(file: EstateFile) -> str:
     return (
         f"{file.path} is a building model (IFC), not a text: its numbers are measured, not read. "
-        f'`ifc_query` and `ifc_measure` answer from it (document="{file.row.file_name}").'
+        f'`ops__bim_model_query` and `ifc_measure` answer from it (document="{file.row.file_name}").'
     )
 
 

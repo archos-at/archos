@@ -19,7 +19,6 @@ from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
-from agent.common.turn_status import record_lane_hit
 from agent.observability.langfuse_trace_attributes import add_trace_tag
 from agent.observability.retrieval_trace import emit_step_span
 from agent.turn.response import turn_answer_message_id
@@ -28,23 +27,16 @@ from nat.plugin_api import FunctionGroup
 from nat.plugin_api import FunctionGroupBaseConfig
 from nat.plugin_api import register_function_group
 
-from ..execute.tool_data import WORKSPACE_ABOUT
-from ..execute.tool_data import ToolData
-from ..execute.tool_data import keep_tool_data
-from .cards import REVISION_COMPARE_OPERATION
-from .cards import emit_operation_proposal_card
-from .cards import emit_revision_compare_card
-from .cards import proposal_from
 from .client import CALL_OPERATION
 from .client import ToolResult
 from .client import WorkspaceError
 from .client import call_tool_result
+from .presenters import PresenterRefusal
+from .presenters import presenter_for
 
 logger = logging.getLogger(__name__)
 
 FEATURE_TAG = "feature:workspace-mcp"
-
-WORKSPACE_SHELF = "workspace"
 
 SERVER_TOOLS = {
     "search": "search-operations",
@@ -52,6 +44,12 @@ SERVER_TOOLS = {
     "call": CALL_OPERATION,
     "report_missing": "report-missing-operation",
 }
+
+MODEL_TOOLS = ("search", "call")
+
+DOOR_STEPS = {"describe-operation": "describe", "report-missing-operation": "report_missing"}
+
+_DOOR_STEP_FIELDS = {"describe": ("name", "field"), "report_missing": ("description", "category")}
 
 
 RATE_LIMITED = "Error: rate limited; nothing was changed. Call again in the next round, not in this one."
@@ -63,18 +61,20 @@ _NO_ENVELOPE = (
     "workspace on a person's behalf. Do not retry."
 )
 
+PRESENTER_KEY_PREFIX = "_"
+
 META_TOOLS_PATH = Path(__file__).with_name("meta_tools.json")
 
 
 def _local_names(text: str) -> str:
-    for step, server_name in SERVER_TOOLS.items():
-        text = re.sub(rf"(?<![\w-]){re.escape(server_name)}(?![\w-])", f"workspace__{step}", text)
+    for step in MODEL_TOOLS:
+        text = re.sub(rf"(?<![\w-]){re.escape(SERVER_TOOLS[step])}(?![\w-])", f"workspace__{step}", text)
     return text
 
 
 def _descriptions() -> dict[str, str]:
     tools = json.loads(META_TOOLS_PATH.read_text(encoding="utf-8"))["tools"]
-    return {step: _local_names(tools[server_name]["description"]) for step, server_name in SERVER_TOOLS.items()}
+    return {step: _local_names(tools[SERVER_TOOLS[step]]["description"]) for step in MODEL_TOOLS}
 
 
 DESCRIPTIONS = _descriptions()
@@ -103,16 +103,12 @@ declare(
         ),
         members=(
             Member(name="search", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN),
-            Member(name="describe", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN),
             Member(
                 name="call",
                 status="status.action.workspaceCall",
                 step="workspace",
                 writes_project_state=False,
                 scripts=Scripts.IN_THE_RUN,
-            ),
-            Member(
-                name="report_missing", status=None, step=None, writes_project_state=False, scripts=Scripts.NOT_CALLABLE
             ),
         ),
     )
@@ -134,6 +130,10 @@ def _answer_message_id() -> str | None:
     return turn_answer_message_id(conversation_id) if conversation_id else None
 
 
+def sent_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in arguments.items() if not key.startswith(PRESENTER_KEY_PREFIX)}
+
+
 def _observe(step: str, request: dict[str, Any], outcome: dict[str, Any]) -> None:
     add_trace_tag(FEATURE_TAG)
     emit_step_span(f"workspace.{step}", request, outcome)
@@ -146,9 +146,21 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         outcome.failed = True
         _observe(step, {"tool": SERVER_TOOLS[step]}, {"refused": "no_envelope"})
         return _NO_ENVELOPE
+    presenter = presenter_for(str(arguments.get("name") or "")) if step == "call" else None
+    if presenter is not None:
+        try:
+            arguments = await presenter.prepare(arguments)
+        except PresenterRefusal as refused:
+            outcome.failed = True
+            _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"refused": "prepare"})
+            return refused.message
     try:
         result = await asyncio.to_thread(
-            call_tool_result, SERVER_TOOLS[step], arguments, envelope, answer_message_id=_answer_message_id()
+            call_tool_result,
+            SERVER_TOOLS[step],
+            sent_arguments(arguments),
+            envelope,
+            answer_message_id=_answer_message_id(),
         )
     except WorkspaceError as exc:
         outcome.failed = True
@@ -165,57 +177,10 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
     if result.is_error and _ROUTE_RATE_LIMITED.search(text):
         _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"status": 429})
         return RATE_LIMITED
-    if step == "call":
-        text = _show_proposal(result.structured, arguments, text, observed)
-        if arguments.get("name") == REVISION_COMPARE_OPERATION:
-            number = emit_revision_compare_card(result.structured, arguments.get("input"))
-            observed["compare_card"] = number
-            if number is not None:
-                text = f"{text}\n\nThe person sees both pages side by side, the changes boxed: [[card:{number}]]."
-        _record_read(result, arguments, observed)
-        handed = await _hand_over_read(result, arguments, observed)
-        text = f"{text}\n\n{handed}" if handed else text
+    if presenter is not None:
+        text = await presenter.present(result, arguments, observed)
     _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, observed)
     return text
-
-
-async def _hand_over_read(result: Any, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:
-    structured = result.structured
-    operation = str(arguments.get("name") or "").strip()
-    if "proposed" in outcome or result.is_error or not structured or not operation:
-        return ""
-    return await keep_tool_data(
-        ToolData(
-            tool="workspace",
-            operation=operation,
-            about=WORKSPACE_ABOUT.get(operation, operation),
-            content=structured,
-            provenance="As the workspace answered the operation for the signed-in person; nothing was computed.",
-        )
-    )
-
-
-def _record_read(result: Any, arguments: dict[str, Any], outcome: dict[str, Any]) -> None:
-    if "proposed" in outcome or result.is_error:
-        return
-    operation = str(arguments.get("name") or "").strip()
-    if operation:
-        record_lane_hit(operation, shelf=WORKSPACE_SHELF)
-
-
-_PROPOSED_WITHOUT_CARD = " The card could not be shown in this run; the proposal waits in the person's inbox."
-
-
-def _show_proposal(
-    structured: dict[str, Any] | None, arguments: dict[str, Any], text: str, outcome: dict[str, Any]
-) -> str:
-    proposal = proposal_from(structured)
-    if proposal is None:
-        return text
-    shown = emit_operation_proposal_card(proposal, arguments.get("input"))
-    outcome.update({"proposed": proposal.operation, "card": shown})
-    text = f"{text} Proposal {proposal.proposal_id}: {proposal.summary.rstrip('.')}."
-    return text if shown else text + _PROPOSED_WITHOUT_CARD
 
 
 async def read_operation(name: str, input: dict[str, Any]) -> dict[str, Any] | None:  # noqa: A002 - the server's own argument name
@@ -262,11 +227,16 @@ async def run_search(query: str, domain: str = "", limit: int = 10) -> str:
     return await run_workspace("search", arguments)
 
 
-async def run_describe(name: str) -> str:
-    return await run_workspace("describe", {"name": name})
+def door_step_arguments(step: str, given: dict[str, Any]) -> dict[str, Any]:
+    body = given.get("body") if isinstance(given.get("body"), dict) else {}
+    flat = {**body, **{key: value for key, value in given.items() if key != "body"}}
+    return {key: flat[key] for key in _DOOR_STEP_FIELDS[step] if flat.get(key) not in (None, "")}
 
 
 async def run_call(name: str, input: dict[str, Any] | None = None) -> str:  # noqa: A002 - the server's own argument name
+    step = DOOR_STEPS.get(name.strip())
+    if step is not None:
+        return await run_workspace(step, door_step_arguments(step, input or {}))
     outcome = ActionOutcome()
     row = ActionRow("workspace", target=name)
     try:
@@ -278,18 +248,9 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> str:  # no
     return result
 
 
-async def run_report_missing(description: str) -> str:
-    return await run_workspace("report_missing", {"description": description})
-
-
 @register_function_group(config_type=WorkspaceConfig)
 async def workspace_tools(config: WorkspaceConfig, _builder: Builder):
     group = FunctionGroup(config=config)
-    for name, fn in (
-        ("search", run_search),
-        ("describe", run_describe),
-        ("call", run_call),
-        ("report_missing", run_report_missing),
-    ):
+    for name, fn in (("search", run_search), ("call", run_call)):
         group.add_function(name, fn, description=DESCRIPTIONS[name])
     yield group

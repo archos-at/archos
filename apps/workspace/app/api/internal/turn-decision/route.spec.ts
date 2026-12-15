@@ -49,8 +49,22 @@ describe('POST /api/internal/turn-decision', () => {
 
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({ decision: 'd', signature: 's'.repeat(64) })
-    expect(decideTurn).toHaveBeenCalledWith(session, expect.objectContaining({ conversationId: 's_c', userId: 'user_1' }), ANSWER)
+    expect(decideTurn).toHaveBeenCalledWith(
+      session,
+      expect.objectContaining({ conversationId: 's_c', userId: 'user_1' }),
+      ANSWER,
+      expect.any(Number),
+      undefined,
+    )
     expect(response.headers.get('Server-Timing')).toContain('decide')
+  })
+
+  it('passes the focus the agent names on to the decision, which checks it', async () => {
+    const focus = { documentId: '5a5a5a5a-0000-4000-8000-0000000000d1', region: { page: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.4 } }
+
+    expect((await call(envelope(), { answerMessageId: ANSWER, focus })).status).toBe(200)
+    expect(decideTurn).toHaveBeenCalledWith(session, expect.anything(), ANSWER, expect.any(Number), focus)
+    expect((await call(envelope(), { answerMessageId: ANSWER, focus: { documentId: 'not-a-uuid' } })).status).toBe(400)
   })
 
   it('refuses a call without a signed envelope, and an answer id that is not a uuid', async () => {

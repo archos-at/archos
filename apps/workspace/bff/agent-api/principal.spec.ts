@@ -294,7 +294,8 @@ describe('The in-product agent (internal token and envelope)', () => {
     new Request(RESOURCE, { method: 'POST', headers: { 'x-internal-token': SECRET, ...headers } })
 
   it('resolves a verified envelope to the in-product agent, with its conversation and project', async () => {
-    const result = await resolvePrincipal(inProduct(envelope()), { jwks })
+    const headers = envelope()
+    const result = await resolvePrincipal(inProduct(headers), { jwks })
     expect(result).toEqual({
       actor: 'agent',
       session,
@@ -304,6 +305,13 @@ describe('The in-product agent (internal token and envelope)', () => {
       projectId: 'proj_1',
       answerMessageId: null,
       decision: null,
+      signedTurn: {
+        envelope: {
+          header: headers[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT],
+          signature: headers[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG],
+        },
+        decision: null,
+      },
     })
     expect(isOrgFeatureEnabled).not.toHaveBeenCalled()
   })
@@ -322,7 +330,11 @@ describe('The in-product agent (internal token and envelope)', () => {
       inProduct({ ...envelope(), 'x-turn-decision': decided.header, 'x-turn-decision-signature': decided.signature }),
       { jwks },
     )
-    expect(carried).toMatchObject({ actor: 'agent', decision: { conversationId: 'conv_1', kind: 'chat' } })
+    expect(carried).toMatchObject({
+      actor: 'agent',
+      decision: { conversationId: 'conv_1', kind: 'chat' },
+      signedTurn: { decision: { header: decided.header, signature: decided.signature } },
+    })
 
     const forged = signDecision(decisionOf(closedContext('chat', 'conv_1'), { organizationId: 'org_1', userId: 'user_1' }, null, Date.now()), 'forged')
     const { response } = challengeOf(

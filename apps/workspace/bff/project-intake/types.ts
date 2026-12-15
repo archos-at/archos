@@ -407,22 +407,26 @@ export const recordValueSchema = z
   .strict()
 export type RecordValue = z.infer<typeof recordValueSchema>
 
+export const intakeReadingNeedsQuerySchema = z.object({ jobId }).strict()
+export type IntakeReadingNeedsQuery = z.infer<typeof intakeReadingNeedsQuerySchema>
+
+export const intakeReadingRecordRequestSchema = z
+  .object({
+    jobId,
+    values: z.array(recordValueSchema).min(1).max(MAX_RECORD_VALUES),
+  })
+  .strict()
+export type IntakeReadingRecordRequest = z.infer<typeof intakeReadingRecordRequestSchema>
+
+export const intakeReadingWithdrawRequestSchema = z
+  .object({
+    jobId,
+    keys: z.array(key).min(1).max(MAX_RECORD_VALUES),
+  })
+  .strict()
+export type IntakeReadingWithdrawRequest = z.infer<typeof intakeReadingWithdrawRequestSchema>
+
 export const internalIntakeRequestSchema = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('needs'), jobId }).strict(),
-  z
-    .object({
-      op: z.literal('record'),
-      jobId,
-      values: z.array(recordValueSchema).min(1).max(MAX_RECORD_VALUES),
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('withdraw'),
-      jobId,
-      keys: z.array(key).min(1).max(MAX_RECORD_VALUES),
-    })
-    .strict(),
   z
     .object({
       op: z.literal('progress'),
@@ -493,9 +497,6 @@ export const internalIntakeFinishResponseSchema = z.object({
 export type InternalIntakeFinishResponse = z.infer<typeof internalIntakeFinishResponseSchema>
 
 export const INTERNAL_INTAKE_RESPONSE_SCHEMAS = {
-  needs: internalIntakeNeedsResponseSchema,
-  record: internalIntakeRecordResponseSchema,
-  withdraw: internalIntakeWithdrawResponseSchema,
   progress: internalIntakeProgressResponseSchema,
   finish: internalIntakeFinishResponseSchema,
 } as const satisfies Record<InternalIntakeOp, z.ZodType>

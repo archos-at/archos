@@ -376,7 +376,7 @@ export const bim: typeof en.bim = {
   viewer: {
     canvasLabel: '3D-Ansicht des IFC-Modells',
     keyboardHint:
-      'Pfeiltasten drehen, Umschalt mit Pfeiltaste verschiebt, Plus und Minus zoomen, F passt das Modell ein. Beim Messen setzt Eingabe einen Punkt, Esc bricht ab. Alle Bauteile stehen zusätzlich als Liste unter „Details“.',
+      'Pfeiltasten drehen, Umschalt mit Pfeiltaste verschiebt, Plus und Minus zoomen, F passt das Modell ein, die Kontextmenütaste oder Umschalt mit F10 öffnet die Aktionen für das gewählte Bauteil. Beim Messen setzt Eingabe einen Punkt, Esc bricht ab. Alle Bauteile stehen zusätzlich als Liste unter „Details“.',
     xray: 'Durchsichtig',
     xrayHint: 'Zuerst ein Bauteil auswählen oder eine markierte Antwort öffnen',
     xrayNeedsTarget:
@@ -471,12 +471,20 @@ export const bim: typeof en.bim = {
     failed: 'Die Modelle dieses Projekts konnten nicht geladen werden.',
     openAria: 'Modell {name} öffnen',
   },
+  menu: {
+    focus: 'Heranzoomen',
+    unisolate: 'Rest wieder zeigen',
+    cutHere: 'Auf dieser Höhe schneiden',
+    removeSection: 'Schnitt entfernen',
+    stopMeasuring: 'Messen beenden',
+  },
   view: {
     tools: 'Messen, schneiden und anmerken',
     place: 'Blick auf das Modell',
     measure: 'Messen',
     section: 'Schnitt',
     annotate: 'Anmerkung',
+    ask: 'Fragen',
     properties: 'Eigenschaften',
   },
   details: {

@@ -160,7 +160,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Send a draft version to review',
     description:
-      'Submits a draft for review. `reviewerUserIds` (from document-version-reviewer-list; empty asks the assignees), `orderMessage` the one-sentence order, `dueAt` optional. ' +
+      'Submits a draft for review. `reviewerUserIds` (from document-version-reviewer-list; empty asks the assignees) or `reviewer`, one colleague by name or email; `orderMessage` the one-sentence order, `dueAt` optional. ' +
       'Reviewers then approve, reject or request changes.',
     method: 'POST',
     path: '/api/documents/[id]/versions/[versionId]/submit',
@@ -344,7 +344,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Reply in an annotation’s thread',
     description:
-      'Replies in an annotation’s thread; `addressesPiloti` or a mention of ' + PRODUCT_NAME + ' asks it to answer.',
+      'Replies in an annotation’s thread; the flag that addresses the agent, or a mention of it, asks it to answer.',
     method: 'POST',
     path: '/api/documents/[id]/annotations/[annotationId]/replies',
     params: annotationParams,

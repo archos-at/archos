@@ -19,9 +19,10 @@ export function interactiveFrameOptions(): Pick<RenderOptions, 'contributionCull
 
 export function captureFrameOptions(): Pick<
   RenderOptions,
-  'contributionCull' | 'lod' | 'restoreEvictedForCapture' | 'isInteracting' | 'isStreaming'
+  'contributionCull' | 'lod' | 'restoreEvictedForCapture' | 'isInteracting' | 'isStreaming' | 'hoverOutline'
 > {
   return {
+    hoverOutline: null,
     contributionCull: undefined,
     lod: undefined,
     restoreEvictedForCapture: true,

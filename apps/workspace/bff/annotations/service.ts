@@ -18,8 +18,7 @@ import {
 import { answerSetOnce } from './answer-annotation-repository'
 import { findingChanges, toMark } from './mark-values'
 import { keptReadingFor } from '@/lib/drawing-tape/kept-reading'
-import { isTapeDocument } from '@/lib/drawing-tape/wire'
-import { isDrawingRenditionSource } from '@/lib/documents/preview-types'
+import { hasPages } from '@/lib/documents/file-surface'
 import { isCollaborationEnabled, isDrawingMeasureEnabled, isReviewInvitesEnabled, isReviewMeetingsEnabled } from '@/lib/authz/feature-flags'
 import { onMarkDeleted } from './attention'
 import { keepMentions, newlyMentioned, noLongerMentioned } from './mentions'
@@ -30,26 +29,19 @@ import { latestWakesFor } from './agent-work'
 import { wakeSpansFor } from './wake-attribution'
 import { auditDeletedWithMark, readTakeBack, settleTakenBack, type TakeBack } from './take-back'
 import {
-  annotationProposalSchema,
   compareAnnotations,
   createAnnotationRequestSchema,
-  createReplyRequestSchema,
-  MAX_PROPOSALS_PER_CALL,
   MAX_REPLIES_PER_ANNOTATION,
   updateAnnotationRequestSchema,
   type AnnotationListResponse,
-  type AnnotationProposal,
   type AnnotationStatus,
   type AnnotationView,
   type CreateAnnotationRequest,
-  type InternalAnnotation,
-  type PersonKind,
   type UpdateAnnotationRequest,
   type WakeOutcome,
 } from './types'
-import { annotationBox } from './region'
 import { createAnnotationBatchRequestSchema, type CreateAnnotationBatchRequest } from './batch-wire'
-import { AGENT_KIND, isAgentKind } from '@/lib/agent-kind'
+import { isAgentKind } from '@/lib/agent-kind'
 import {
   type AnnotationActor,
   PERSON,
@@ -89,6 +81,7 @@ import { attachOwnDraftPhotos, discardPhotoFiles, requireOwnDraftPhotos } from '
 import { forgetBlobs } from '@/lib/files/blobs'
 import { SET_ASIDE_REFUSALS, type NotRaisedView } from './set-aside-wire'
 import { insertMarkViews, placeMarkViews } from './view-place'
+import { placeMarkPassages } from './passage-place'
 import { snapshotFilesOf } from './viewpoint-repository'
 
 export async function listAnnotations(session: AuthorizedSession, documentId: string): Promise<AnnotationListResponse> {
@@ -103,13 +96,17 @@ export async function listAnnotations(session: AuthorizedSession, documentId: st
   return {
     annotations,
     canAnnotate: writable,
-    canMeasure: measures && isTapeDocument(doc),
-    measureNeedsPdf: measures && isDrawingRenditionSource(doc),
+    canMeasure: measures && hasPages(doc),
     pilotiWakes: wakesEnabled(session),
     canInvite: writable && isReviewInvitesEnabled(session),
     canMeet: writable && isReviewMeetingsEnabled(session),
     canMention: isCollaborationEnabled(session),
   }
+}
+
+interface MarkAuthor {
+  readonly actor: AnnotationActor
+  readonly acceptedBy: string | null
 }
 
 export async function createAnnotation(
@@ -119,6 +116,30 @@ export async function createAnnotation(
   actor: AnnotationActor = PERSON,
   from?: { answerMessageId: string; versionId: string | null }
 ): Promise<{ annotation: AnnotationView }> {
+  return placeMark(session, documentId, input, { actor: { ...actor, kind: 'person' }, acceptedBy: null }, from)
+}
+
+export async function createAgentAnnotation(
+  session: AuthorizedSession,
+  documentId: string,
+  input: CreateAnnotationRequest,
+  acceptedBy: string | null
+): Promise<{ annotation: AnnotationView }> {
+  return placeMark(session, documentId, input, { actor: AGENT, acceptedBy })
+}
+
+const setBy = (author: MarkAuthor) => (author.actor.kind === 'person' ? 'created' : 'created_piloti')
+
+const isProposal = (author: MarkAuthor) => author.actor.kind !== 'person' && !author.acceptedBy
+
+async function placeMark(
+  session: AuthorizedSession,
+  documentId: string,
+  input: CreateAnnotationRequest,
+  author: MarkAuthor,
+  from?: { answerMessageId: string; versionId: string | null }
+): Promise<{ annotation: AnnotationView }> {
+  const { actor } = author
   const parsed = createAnnotationRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
   const held = await holdBackSetAside(session, doc, [parsed])
@@ -128,6 +149,7 @@ export async function createAnnotation(
   const photoIds = await requireOwnDraftPhotos({ organizationId: session.organizationId, documentId: doc.id, addedBy: session.userId }, parsed.photoIds)
   const mentions = await keepMentions(session, doc, parsed.body, parsed.mentions ?? [], { agent: false, sharedWith: parsed.sharedWith })
   const [view] = await placeMarkViews(session, doc, [parsed.viewpoint])
+  const [quoted] = placeMarkPassages(doc, [parsed.passage])
   const reading = await keptReadingFor(session, doc, parsed)
   const versionId = await versionNamed(session, doc, parsed.versionId)
   const mentioned = await spendMentions(session, newlyMentioned(mentions, [], session.userId), false)
@@ -135,13 +157,15 @@ export async function createAnnotation(
     organizationId: session.organizationId,
     documentId: doc.id,
     versionId,
-    authorKind: 'person' as const,
+    authorKind: actor.kind,
     createdBy: session.userId,
+    ...(isAgentKind(actor.kind) && { acceptedBy: author.acceptedBy }),
     ...(from && { checkedVersionId: from.versionId }),
     marks: [
       {
         ...toMark({ ...parsed, mentions, reading }),
         ...(parsed.viewpoint ? { anchor: 'view' as const } : {}),
+        ...quoted,
         ...(from && { answerMessageId: from.answerMessageId }),
       },
     ],
@@ -169,12 +193,14 @@ export async function createAnnotation(
   const [row] = await (needsTx ? insertDocumentAnnotations(values, afterInsert) : insertDocumentAnnotations(values))
     .catch(answerSetOnce)
     .catch(limitReached)
-  announce(session, doc.id, [row.id], 'created', { ...actor, kind: 'person' })
-  const facts = { author_kind: 'person', kind: row.kind, status: row.status, anchor: row.anchor, ...(from && { from: 'answer' }) }
+  announce(session, doc.id, [row.id], 'created', actor)
+  const facts = { author_kind: actor.kind, kind: row.kind, status: row.status, anchor: row.anchor, ...(from && { from: 'answer' }) }
   markEvent(session, 'annotation_created', doc.id, facts)
-  if (row.assigneeUserId) traceAssigned(session, doc, row, null, PERSON)
+  if (row.assigneeUserId) traceAssigned(session, doc, row, null, actor)
   traceMentioned(session, doc, row, mentioned, row.body, mentions, row.assigneeUserId)
-  traceSet(session, doc, 'created', [{ ...row, toldOtherwise: [row.assigneeUserId, ...mentioned] }])
+  if (!isProposal(author)) {
+    traceSet(session, doc, setBy(author), [{ ...row, toldOtherwise: [row.assigneeUserId, ...mentioned] }])
+  }
   return (await carryWhenSuperseded(session, doc, row, actor)) ?? { annotation: await viewOf(session, doc, row.id) }
 }
 
@@ -184,9 +210,29 @@ export async function createAnnotationBatch(
   input: CreateAnnotationBatchRequest,
   actor: AnnotationActor = PERSON
 ): Promise<{ annotations: AnnotationView[]; notRaised: NotRaisedView[] }> {
+  return placeMarks(session, documentId, input, { actor: { ...actor, kind: 'person' }, acceptedBy: null })
+}
+
+export async function createAgentAnnotationBatch(
+  session: AuthorizedSession,
+  documentId: string,
+  input: CreateAnnotationBatchRequest,
+  acceptedBy: string | null
+): Promise<{ annotations: AnnotationView[]; notRaised: NotRaisedView[] }> {
+  return placeMarks(session, documentId, input, { actor: AGENT, acceptedBy })
+}
+
+async function placeMarks(
+  session: AuthorizedSession,
+  documentId: string,
+  input: CreateAnnotationBatchRequest,
+  author: MarkAuthor
+): Promise<{ annotations: AnnotationView[]; notRaised: NotRaisedView[] }> {
+  const { actor } = author
   const parsed = createAnnotationBatchRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
   await placeMarkViews(session, doc, parsed.annotations.map(() => undefined))
+  placeMarkPassages(doc, parsed.annotations.map(() => undefined))
   const held = await holdBackSetAside(
     session,
     doc,
@@ -198,95 +244,23 @@ export async function createAnnotationBatch(
     organizationId: session.organizationId,
     documentId: doc.id,
     versionId: doc.publishedVersionId ?? null,
-    authorKind: 'person',
+    authorKind: actor.kind,
     createdBy: session.userId,
+    ...(isAgentKind(actor.kind) && { acceptedBy: author.acceptedBy }),
     marks: marks.map((mark) => toMark(mark)),
   }).catch(limitReached)
   const ids = rows.map((row) => row.id)
-  announce(session, doc.id, ids, 'created', { ...actor, kind: 'person' })
+  announce(session, doc.id, ids, 'created', actor)
   for (const row of rows) {
-    markEvent(session, 'annotation_created', doc.id, { author_kind: 'person', kind: row.kind, status: row.status })
-    if (row.assigneeUserId) traceAssigned(session, doc, row, null, PERSON)
+    markEvent(session, 'annotation_created', doc.id, { author_kind: actor.kind, kind: row.kind, status: row.status })
+    if (row.assigneeUserId) traceAssigned(session, doc, row, null, actor)
   }
-  traceSet(session, doc, 'created', rows.map((row) => ({ ...row, toldOtherwise: [row.assigneeUserId] })))
+  if (!isProposal(author)) {
+    traceSet(session, doc, setBy(author), rows.map((row) => ({ ...row, toldOtherwise: [row.assigneeUserId] })))
+  }
   const records = (await listDocumentAnnotations(session.organizationId, doc.id)).filter((record) => ids.includes(record.id))
   const annotations = await documentAnnotationViews(session, doc, records, { writable: true })
   return { annotations: annotations.sort(compareAnnotations), notRaised: held.notRaised }
-}
-
-export async function proposeAnnotations(
-  session: AuthorizedSession,
-  documentId: string,
-  proposals: readonly AnnotationProposal[]
-): Promise<{ annotations: AnnotationView[]; notRaised: NotRaisedView[] }> {
-  return insertAgentMarks(session, documentId, proposals, null)
-}
-
-export async function setAnnotationsForAsker(
-  session: AuthorizedSession,
-  documentId: string,
-  marks: readonly AnnotationProposal[]
-): Promise<{ annotations: AnnotationView[]; notRaised: NotRaisedView[] }> {
-  return insertAgentMarks(session, documentId, marks, session.userId)
-}
-
-async function insertAgentMarks(
-  session: AuthorizedSession,
-  documentId: string,
-  proposals: readonly AnnotationProposal[],
-  acceptedBy: string | null
-): Promise<{ annotations: AnnotationView[]; notRaised: NotRaisedView[] }> {
-  if (proposals.length === 0 || proposals.length > MAX_PROPOSALS_PER_CALL) {
-    throw new BadRequestError(`Between 1 and ${MAX_PROPOSALS_PER_CALL} marks per call.`)
-  }
-  const doc = await requireWritableDocument(session, documentId)
-  const held = await holdBackSetAside(session, doc, proposals.map((proposal) => annotationProposalSchema.parse(proposal)))
-  const parsed = held.kept
-  if (parsed.length === 0) return { annotations: [], notRaised: held.notRaised }
-  const views = await placeMarkViews(session, doc, parsed.map((mark) => mark.viewpoint))
-  const readings = await Promise.all(parsed.map((mark) => keptReadingFor(session, doc, mark)))
-  const versionId = doc.publishedVersionId ?? null
-  const rows = await insertDocumentAnnotations(
-    {
-      organizationId: session.organizationId,
-      documentId: doc.id,
-      versionId,
-      authorKind: AGENT_KIND,
-      createdBy: session.userId,
-      acceptedBy,
-      marks: parsed.map((mark, index) => ({
-        ...toMark({ ...mark, reading: readings[index] }),
-        ...(mark.viewpoint ? { anchor: 'view' as const } : {}),
-      })),
-    },
-    (tx, created) =>
-      insertMarkViews(tx, created, views, {
-        organizationId: session.organizationId,
-        documentId: doc.id,
-        versionId,
-        createdBy: session.userId,
-        origin: 'captured',
-      })
-  ).catch(limitReached)
-  const ids = rows.map((row) => row.id)
-  announce(session, doc.id, ids, 'created', AGENT)
-  for (const row of rows) {
-    markEvent(session, 'annotation_created', doc.id, { author_kind: AGENT_KIND, kind: row.kind, status: row.status, anchor: row.anchor })
-  }
-  if (acceptedBy) {
-    traceSet(
-      session,
-      doc,
-      'created_piloti',
-      rows.map((row) => ({ ...row, toldOtherwise: row.kind === 'question' ? [row.assigneeUserId] : [] }))
-    )
-  }
-  const names = await directoryNames(session.organizationId)
-  const records = await listDocumentAnnotations(session.organizationId, doc.id)
-  const annotations = records
-    .filter((record) => ids.includes(record.id))
-    .map((record) => toView(record, doc, session, true, names))
-  return { annotations, notRaised: held.notRaised }
 }
 
 export function transition(
@@ -519,17 +493,10 @@ export async function readAnnotation(
   return withItsSitePhotos(session, doc, toView(record, doc, session, writable, names, wakes, work, linked, carryWay))
 }
 
-export interface AskedChange {
-  status?: 'open' | 'resolved' | 'dismissed'
-  assignee?: string | null
-  dueOn?: string | null
-  kind?: PersonKind
-  body?: string
-  expectedStatus?: AnnotationStatus
-}
-
 const CHANGEABLE = ['status', 'assigneeUserId', 'dueOn', 'kind', 'body'] as const
 export type ChangeableField = (typeof CHANGEABLE)[number]
+
+export const AGENT_CHANGES: ReadonlySet<string> = new Set([...CHANGEABLE, 'assignee', 'note', 'expectedStatus'])
 
 export const changedFields = (before: AnnotationView, after: AnnotationView): ChangeableField[] =>
   CHANGEABLE.filter((field) => before[field] !== after[field])
@@ -538,74 +505,30 @@ export async function updateAnnotationForAsker(
   session: AuthorizedSession,
   documentId: string,
   annotationId: string,
-  change: AskedChange,
-  note: string
+  input: UpdateAnnotationRequest
 ): Promise<{ before: AnnotationView; after: AnnotationView; changed: ChangeableField[] }> {
-  const { body: noteBody } = createReplyRequestSchema.parse({ body: note })
+  const { assignee, note, ...change } = updateAnnotationRequestSchema.parse(input)
+  const beyond = Object.keys(input).filter((field) => !AGENT_CHANGES.has(field))
+  if (beyond.length > 0) {
+    throw new UnprocessableError(`Not changed by the agent: ${beyond.join(', ')}. The person changes these themselves.`, { fields: beyond })
+  }
+  if (!note) throw new UnprocessableError('Say in `note` what you changed: it is posted as your reply in the thread.', { field: 'note' })
+  if (CHANGEABLE.every((field) => change[field] === undefined) && assignee === undefined) {
+    throw new BadRequestError('Name at least one change: status, assignee, dueOn, kind or body.')
+  }
   const doc = await requireWritableDocument(session, documentId)
   const before = await viewOf(session, doc, annotationId)
   if (change.expectedStatus && change.expectedStatus !== before.status) throw conflict()
   if (before.replies.length >= MAX_REPLIES_PER_ANNOTATION) {
     throw new UnprocessableError(`A thread carries at most ${MAX_REPLIES_PER_ANNOTATION} replies.`)
   }
-  const assigneeUserId =
-    change.assignee === undefined || change.assignee === null
-      ? change.assignee
-      : await resolveAssignee(session, doc, change.assignee)
-  const { annotation: after } = await updateAnnotation(
-    session,
-    doc.id,
-    annotationId,
-    {
-      ...(change.status !== undefined && { status: change.status }),
-      ...(assigneeUserId !== undefined && { assigneeUserId }),
-      ...(change.dueOn !== undefined && { dueOn: change.dueOn }),
-      ...(change.kind !== undefined && { kind: change.kind }),
-      ...(change.body !== undefined && { body: change.body }),
-      expectedStatus: change.expectedStatus ?? before.status,
-    },
-    AGENT
-  )
+  const assigneeUserId = assignee ? await resolveAssignee(session, doc, assignee) : assignee
+  const asked = { ...change, ...(assigneeUserId !== undefined && { assigneeUserId }), expectedStatus: change.expectedStatus ?? before.status }
+  const { annotation: after } = await updateAnnotation(session, doc.id, annotationId, asked, AGENT)
   const changed = changedFields(before, after)
   if (changed.length === 0) return { before, after, changed }
-  await postReply(session, doc.id, annotationId, { body: noteBody }, AGENT)
+  await postReply(session, doc.id, annotationId, { body: note }, AGENT)
   return { before, after: await viewOf(session, doc, annotationId), changed }
-}
-
-export async function listAnnotationsForAgent(
-  session: AuthorizedSession,
-  documentId: string
-): Promise<{ documentId: string; annotations: InternalAnnotation[] }> {
-  const { annotations } = await listAnnotations(session, documentId)
-  return {
-    documentId,
-    annotations: annotations.map((annotation) => ({
-      id: annotation.id,
-      number: annotation.number,
-      page: annotation.page,
-      shape: annotation.shape,
-      box: annotationBox(annotation),
-      points: annotation.points ?? null,
-      reading: annotation.reading ?? null,
-      kind: annotation.kind,
-      status: annotation.status,
-      authorKind: annotation.authorKind,
-      body: annotation.body,
-      basis: annotation.basis,
-      finding: annotation.finding,
-      alsoIn: (annotation.alsoIn ?? []).map(({ documentName, number, page }) => ({ documentName, number, page })),
-      assigneeName: annotation.assigneeName,
-      dueOn: annotation.dueOn,
-      onCurrentRevision: annotation.onCurrentRevision,
-      createdByName: annotation.createdByName,
-      createdAt: annotation.createdAt,
-      replies: annotation.replies.map((reply) => ({
-        authorKind: reply.authorKind,
-        body: reply.body,
-        createdByName: reply.createdByName,
-      })),
-    })),
-  }
 }
 
 export type { AnnotationActor } from './annotation-access'

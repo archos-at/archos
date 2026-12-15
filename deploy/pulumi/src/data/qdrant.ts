@@ -22,6 +22,7 @@ type EnvVar = k8s.types.input.core.v1.EnvVar;
 export interface Qdrant {
   statefulSet: k8s.apps.v1.StatefulSet;
   service: k8s.core.v1.Service;
+  ready: pulumi.Resource[];
   snapshotCronJob: k8s.batch.v1.CronJob;
   alertRules: k8s.core.v1.ConfigMap;
   url: pulumi.Output<string>;
@@ -129,9 +130,9 @@ export function installQdrant(
     installPdb(QDRANT.name, namespace, provider, labels, [statefulSet]);
   }
 
-  moveVolumesToConfigured(cfg, provider, {
+  const move = moveVolumesToConfigured(cfg, provider, {
     namespace,
-    statefulSet,
+    workload: statefulSet,
     name: QDRANT.name,
     replicas: cfg.qdrant.replicas,
     size: cfg.qdrant.storageSize,
@@ -155,6 +156,7 @@ export function installQdrant(
   return {
     statefulSet,
     service,
+    ready: [service, move],
     snapshotCronJob,
     alertRules,
     url: pulumi.interpolate`http://${QDRANT.name}.${ns}.svc.cluster.local:${PORT.qdrantHttp}`,

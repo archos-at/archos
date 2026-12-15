@@ -39,9 +39,26 @@ HELD_FOR_STEER = (
 )
 
 
+DOOR_CALL = "call"
+
+_HELD_OPERATIONS: set[str] = set()
+
+
+def hold_for_steer(*operations: str) -> None:
+    _HELD_OPERATIONS.update(operations)
+
+
+def _door_operation(call: Any) -> str:
+    args = call.get("args") if isinstance(call, dict) else getattr(call, "args", None)
+    return str(args.get("name") or "") if isinstance(args, dict) else ""
+
+
 def is_write_call(call: Any) -> bool:
     name = call.get("name") if isinstance(call, dict) else getattr(call, "name", None)
-    return bool(name) and tool_basename(str(name)) in write_tool_basenames()
+    if not name:
+        return False
+    base = tool_basename(str(name))
+    return base in write_tool_basenames() or (base == DOOR_CALL and _door_operation(call) in _HELD_OPERATIONS)
 
 
 @dataclass(frozen=True)

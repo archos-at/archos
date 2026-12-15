@@ -51,9 +51,17 @@ def _post(bff: FixtureBFF, path: str, body: dict, token: str = TOKEN) -> tuple[i
         return exc.code, json.loads(exc.read().decode("utf-8") or "{}")
 
 
+def _lookup(bff: FixtureBFF, operation: str, body: dict, token: str = TOKEN) -> tuple[int, dict]:
+    call = {"name": "call-operation", "arguments": {"name": f"cross-project-{operation}", "input": {"body": body}}}
+    status, answer = _post(bff, "/api/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": call}, token)
+    result = answer.get("result") or {}
+    structured = result.get("structuredContent") or {}
+    return (structured["problem"]["status"], structured) if result.get("isError") else (status, structured)
+
+
 class TestTheFixtureBff:
     def test_the_search_answers_in_the_routes_own_wire_shape(self, bff):
-        status, body = _post(bff, "/api/internal/cross-project/search", {"query": "Traufe Holzbau"})
+        status, body = _lookup(bff, "search", {"query": "Traufe Holzbau"})
 
         assert status == 200
         _validator("CrossProjectSearchResponse").validate(body)
@@ -66,7 +74,7 @@ class TestTheFixtureBff:
         }
 
     def test_a_search_walks_the_projects_in_the_similar_order_production_ranks(self, bff):
-        _, body = _post(bff, "/api/internal/cross-project/search", {"query": "Bescheid Auflagen"})
+        _, body = _lookup(bff, "search", {"query": "Bescheid Auflagen"})
 
         assert body["projectsInScope"] == len(FixtureOffice().projects) > 20
         assert body["projectsSearched"] == 8
@@ -76,7 +84,7 @@ class TestTheFixtureBff:
         }
 
     def test_a_projects_recorded_decision_answers_beside_its_passages(self, bff):
-        _, body = _post(bff, "/api/internal/cross-project/search", {"query": "Kapselung Gipsfaserplatten"})
+        _, body = _lookup(bff, "search", {"query": "Kapselung Gipsfaserplatten"})
 
         _validator("CrossProjectSearchResponse").validate(body)
         assert body["decisions"][0]["project"]["name"] == "Holzwohnbau Baden, Wiener Straße"
@@ -85,7 +93,7 @@ class TestTheFixtureBff:
     def test_a_projects_permit_record_answers_in_the_routes_wire_shape_with_only_the_requirements_that_matched(
         self, bff
     ):
-        _, body = _post(bff, "/api/internal/cross-project/search", {"query": "Druckbelüftung Prüfbericht"})
+        _, body = _lookup(bff, "search", {"query": "Druckbelüftung Prüfbericht"})
 
         _validator("CrossProjectSearchResponse").validate(body)
         permit = body["permits"][0]
@@ -102,23 +110,23 @@ class TestTheFixtureBff:
         assert all(0 < len(found["requirements"]) <= 6 for found in body["permits"])
 
     def test_a_question_nothing_answers_still_gets_the_nearest_passages_as_in_production(self, bff):
-        _, body = _post(bff, "/api/internal/cross-project/search", {"query": "Feuerwehraufzug Hochhaus", "limit": 5})
+        _, body = _lookup(bff, "search", {"query": "Feuerwehraufzug Hochhaus", "limit": 5})
 
         assert 0 < len(body["hits"]) <= 5
         assert body["decisions"] == []
 
     def test_the_listing_and_the_brief_answer_in_their_wire_shapes(self, bff):
-        status, listing = _post(bff, "/api/internal/cross-project/projects", {"query": "Mödling"})
+        status, listing = _lookup(bff, "projects", {"query": "Mödling"})
         assert status == 200
         _validator("CrossProjectListResponse").validate(listing)
         assert [project["name"] for project in listing["projects"]] == ["Wohnhausanlage Mödling, Brunner Gasse"]
 
-        status, brief = _post(bff, "/api/internal/cross-project/brief", {"projectId": listing["projects"][0]["id"]})
+        status, brief = _lookup(bff, "brief", {"projectId": listing["projects"][0]["id"]})
         assert status == 200
         _validator("CrossProjectBriefResponse").validate(brief)
         assert "federal_state=lower_austria" in brief["facts"]
 
-        assert _post(bff, "/api/internal/cross-project/brief", {"projectId": "nope"})[0] == 404
+        assert _lookup(bff, "brief", {"projectId": "nope"})[0] == 404
 
     def test_the_turn_context_carries_the_catalog_the_production_renderer_wrote(self, bff):
         _, body = _post(bff, "/api/internal/turn-context", {})
@@ -134,14 +142,24 @@ class TestTheFixtureBff:
 
     def test_a_wrong_token_is_not_answered(self, bff):
         with pytest.raises((urllib.error.URLError, ConnectionError, OSError)):
-            _post(bff, "/api/internal/cross-project/search", {"query": "Traufe"}, token="wrong")
+            _lookup(bff, "search", {"query": "Traufe"}, token="wrong")
 
     def test_every_request_is_logged_for_the_checks(self, bff, tmp_path):
-        _post(bff, "/api/internal/cross-project/search", {"query": "Traufe"})
+        _lookup(bff, "search", {"query": "Traufe"})
 
         logged = [json.loads(line) for line in (tmp_path / "requests.jsonl").read_text().splitlines()]
-        assert logged[0]["path"] == "/api/internal/cross-project/search"
-        assert logged[0]["body"] == {"query": "Traufe"}
+        assert logged[0]["path"] == "/api/mcp"
+        assert logged[0]["body"]["params"]["arguments"] == {
+            "name": "cross-project-search",
+            "input": {"body": {"query": "Traufe"}},
+        }
+
+    def test_a_lookup_names_what_it_handed_out_as_the_route_does(self, bff):
+        _, body = _lookup(bff, "search", {"query": "Traufe Holzbau"})
+
+        assert body["handOut"]["collections"] == list(
+            dict.fromkeys(item["collection"] for item in (*body["decisions"], *body["permits"], *body["hits"]))
+        )
 
 
 def test_the_fixture_permit_records_are_of_documents_the_office_holds_and_the_ingest_typed_permit_decision():
@@ -304,7 +322,7 @@ class TestTheChecks:
 
     def test_a_required_lookup_and_its_citations_hold(self):
         expect = {"lookup": "required", "cites": [["Baden"]], "not_cites": ["Linz"]}
-        run = self._run(["knowledge_search", "project_lookup"], "Beim Holzwohnbau Baden (2021) …")
+        run = self._run(["knowledge_search", "ops__cross_project_search"], "Beim Holzwohnbau Baden (2021) …")
 
         assert answer_checks.precedent_checks(expect, run, answer_checks._normal(run.answer)) == {
             "looked_up": True,
@@ -313,7 +331,7 @@ class TestTheChecks:
         }
 
     def test_a_lookup_on_a_norm_question_fails(self):
-        run = self._run(["project_lookup"], "Das Fluchtniveau ist …")
+        run = self._run(["ops__cross_project_search"], "Das Fluchtniveau ist …")
 
         assert answer_checks.precedent_checks({"lookup": "forbidden"}, run, answer_checks._normal(run.answer)) == {
             "no_lookup": False
@@ -326,7 +344,7 @@ class TestTheChecks:
             asked.append((kind, question, answer))
             return kind == "says_none"
 
-        run = self._run(["project_lookup"], "Ein Hallenbad hatten wir **noch nie**.")
+        run = self._run(["ops__cross_project_search"], "Ein Hallenbad hatten wir **noch nie**.")
         checks = answer_checks.precedent_checks(
             {"says_none": True, "caveat": True},
             run,
@@ -408,9 +426,13 @@ def test_a_lookup_counts_for_the_run_it_served_however_it_was_asked_for(tmp_path
     try:
         for conversation in ("suite-1-a-1", "suite-1-b-1"):
             header, signature = suite_fixtures.precedent_envelope(office, conversation, TOKEN)
+            call = {
+                "name": "call-operation",
+                "arguments": {"name": "cross-project-search", "input": {"body": {"query": "Traufe"}}},
+            }
             request = urllib.request.Request(
-                f"{server.url}/api/internal/cross-project/search",
-                data=json.dumps({"query": "Traufe"}).encode("utf-8"),
+                f"{server.url}/api/mcp",
+                data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": call}).encode("utf-8"),
                 headers={
                     "Content-Type": "application/json",
                     "X-Internal-Token": TOKEN,

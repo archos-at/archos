@@ -23,7 +23,7 @@ export default async function OrganizationLayout({
   return withPageSession(async (session) => {
     const t = await getTranslations(organizationCopy)
 
-    const sections: OrganizationSectionKey[] = ['overview', 'budgets', 'storage', 'screening', 'quarantine']
+    const sections: OrganizationSectionKey[] = ['overview', 'budgets', 'storage', 'screening', 'design', 'quarantine']
     if (canManageMembers(session)) sections.push('access')
     if (canManageModels(session)) sections.push('models')
     if (canViewAuditLogs(session)) sections.push('compliance')

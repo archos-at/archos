@@ -59,7 +59,7 @@ describe("gotenberg", () => {
     cfgImage = cfg.gotenberg.image;
     defaults = cfg;
     const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
-    const g = installGotenberg(cfg, provider, "grid", []);
+    const g = installGotenberg(cfg, provider, "grid", [], [{ name: "registry-pull" }]);
     installNetworkPolicies(cfg, provider, "grid");
     const wiring = {
       cfg,
@@ -77,8 +77,8 @@ describe("gotenberg", () => {
     await new Promise((done) => g.service.id.apply(done));
   });
 
-  it("defaults on, pinned to a concrete 8.x LibreOffice-only tag", () => {
-    expect(cfgImage).toMatch(/^gotenberg\/gotenberg:8\.\d+\.\d+-libreoffice$/);
+  it("defaults on, to the repository's own image of the commit, which the deploy pins by digest", () => {
+    expect(cfgImage).toBe(`${defaults.images.registry}/gotenberg:${defaults.images.tag}`);
   });
 
   it("runs only the LibreOffice route, with every URL-fetching feature off", async () => {
@@ -101,6 +101,7 @@ describe("gotenberg", () => {
     expect(c.readinessProbe.httpGet).toEqual({ path: "/health", port: 3000 });
     expect(c.livenessProbe.httpGet).toEqual({ path: "/health", port: 3000 });
     expect(pod.automountServiceAccountToken).toBe(false);
+    expect(pod.imagePullSecrets).toEqual([{ name: "registry-pull" }]);
     expect(pod.securityContext).toMatchObject({ runAsNonRoot: true, runAsUser: 1001 });
   });
 
@@ -185,7 +186,7 @@ describe("gotenberg", () => {
       const { GOTENBERG_SLOTS_PER_REPLICA } = await import("../config");
       const { FILES_CONVERTING_AT_ONCE } = await import("../config/files");
 
-      const { gotenberg } = loadWorkers(new pulumi.Config("grid-oib"), { replicas: 5, bulkMaxReplicas: 0 });
+      const { gotenberg } = loadWorkers(new pulumi.Config("grid-oib"), { replicas: 5, bulkMaxReplicas: 0 }, defaults.images);
       expect(gotenberg.replicas).toBe(Math.ceil((5 * FILES_CONVERTING_AT_ONCE) / GOTENBERG_SLOTS_PER_REPLICA));
     });
   });
@@ -194,7 +195,6 @@ describe("gotenberg", () => {
     const { GOTENBERG } = await import("../constants");
     for (const file of ["docker-compose.yaml"]) {
       const svc = composeService(file);
-      expect(svc.image, file).toBe(cfgImage);
       expect(svc.command, file).toEqual([...GOTENBERG.args]);
       expect(svc.ports, file).toBeUndefined();
     }

@@ -1,5 +1,8 @@
 import * as pulumi from "@pulumi/pulumi";
-import { BACKFILL_POD, QDRANT } from "../constants";
+import { BACKFILL_POD, LANGFUSE, QDRANT, RABBITMQ_CLUSTER, SEAWEED, VOLUME_COPY_POD, volumeMoveJob } from "../constants";
+import { objectName } from "../names";
+import { BACKGROUND_WORK } from "./background-work";
+import { CMS } from "./cms";
 
 export interface ObservabilityConfig {
   enabled: boolean;
@@ -55,7 +58,20 @@ export const LOG_SHIPPER = {
   podLogDir: "/var/log/pods",
   maxLineBytes: 16 * 1024,
   infoSamplePercent: 10,
-  unsampledPodPrefixes: [BACKFILL_POD, QDRANT.snapshotJob],
+  unsampledPodPrefixes: [
+    BACKFILL_POD,
+    QDRANT.snapshotJob,
+    ...[
+      QDRANT.name,
+      SEAWEED.filer,
+      LANGFUSE.clickhouse,
+      objectName("pgCluster"),
+      BACKGROUND_WORK.cluster,
+      CMS.cluster,
+      RABBITMQ_CLUSTER,
+    ].map(volumeMoveJob),
+    VOLUME_COPY_POD,
+  ],
   otlpInstrumentedContainers: [
     "agent-worker",
     "api",

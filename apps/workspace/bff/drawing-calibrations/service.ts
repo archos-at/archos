@@ -7,7 +7,7 @@ import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 import { FEATURE_FLAGS, isDrawingMeasureEnabled } from '@/lib/authz/feature-flags'
 import type { DrawingCalibrationRow } from '@/lib/db/schema/drawing-calibrations'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { isTapeDocument } from '@/lib/drawing-tape/wire'
+import { hasPages } from '@/lib/documents/file-surface'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { isUuid } from '@/lib/ids'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
@@ -67,7 +67,7 @@ export async function listCalibrations(
   const window = offsetPageOf(query)
   const doc = await getAccessibleDocument(session, documentId, 'read')
   const versionId = doc.publishedVersionId ?? null
-  if (!versionId || !isTapeDocument(doc)) return { calibrations: [], nextCursor: null, versionId, canCalibrate: false }
+  if (!versionId || !hasPages(doc)) return { calibrations: [], nextCursor: null, versionId, canCalibrate: false }
   const [rows, writable] = await Promise.all([
     listDrawingCalibrations(
       {
@@ -97,7 +97,7 @@ export async function setCalibration(
 ): Promise<{ calibration: CalibrationView }> {
   requireEntitlement(session)
   const doc = await getAccessibleDocument(session, documentId, 'write')
-  if (!isTapeDocument(doc)) throw new UnprocessableError('Only a PDF drawing or a picture can be calibrated.')
+  if (!hasPages(doc)) throw new UnprocessableError('Only a file with pages can be calibrated.')
   const versionId = doc.publishedVersionId ?? null
   if (!versionId) throw new ConflictError('This document has no version yet, so it cannot be calibrated.')
   try {

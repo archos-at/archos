@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { DOCUMENT_LIFECYCLES, DOCUMENT_VERSION_ORIGINS, DOCUMENT_VERSION_STATES, type DocumentVersionState } from './lifecycle-vocabulary'
 import { mailOriginViewSchema } from './mail-origin-schema'
-import { AGENT_FILE_CONTENT_TYPES, AGENT_FILE_MAX_BASE64_LENGTH, AGENT_FILE_MAX_BYTES } from './agent-file-types'
 
 export { mailOriginViewSchema } from './mail-origin-schema'
 export {
@@ -275,6 +274,13 @@ export const submitDueAtSchema = z
 export const submitRequestSchema = z
   .object({
     reviewerUserIds: z.array(z.string().min(1)).max(20).default([]),
+    reviewer: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('One colleague by name or email, instead of `reviewerUserIds`; an unknown or ambiguous name is refused.'),
     orderMessage: submitOrderMessageSchema.optional(),
     dueAt: submitDueAtSchema.optional(),
   })
@@ -296,93 +302,6 @@ export const refuseRequestSchema = z
   .strict()
 
 export const archiveRequestSchema = z.object({}).strict()
-
-export const internalDocumentVersionOpSchema = z.enum(['create', 'update', 'submit'])
-
-const agentFileContentTypeSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(255)
-  .describe(`One of: ${AGENT_FILE_CONTENT_TYPES.join(', ')}. text/csv is refused: file tables as .xlsx.`)
-
-const agentFileBase64Schema = z
-  .base64()
-  .min(1)
-  .max(AGENT_FILE_MAX_BASE64_LENGTH, { message: `The file exceeds ${AGENT_FILE_MAX_BYTES / 1_000_000} MB` })
-
-export const internalDocumentVersionRequestSchema = z.discriminatedUnion('op', [
-  z
-    .object({
-      op: z.literal('create'),
-      projectId: z.guid(),
-      ref: z.string().min(1).max(200),
-      title: z.string().trim().min(1).max(200),
-      content: z.string().max(2_000_000),
-      folder: z.string().trim().min(1).max(500).optional(),
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('update'),
-      documentId: z.guid(),
-      versionId: z.guid(),
-      content: z.string().max(2_000_000),
-      ifMatch: z.string().min(1),
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('create_file'),
-      projectId: z.guid(),
-      ref: z.string().min(1).max(200),
-      title: z.string().trim().min(1).max(200),
-      filename: z.string().trim().min(1).max(255).optional(),
-      folder: z.string().trim().min(1).max(500).optional(),
-      sourceDocumentId: z.guid().optional(),
-      contentType: agentFileContentTypeSchema,
-      contentBase64: agentFileBase64Schema,
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('update_file'),
-      documentId: z.guid(),
-      versionId: z.guid(),
-      contentType: agentFileContentTypeSchema,
-      contentBase64: agentFileBase64Schema,
-      ifMatch: z.string().min(1),
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('status'),
-      documentId: z.guid(),
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('revise_file'),
-      documentId: z.guid(),
-      versionId: z.guid().optional(),
-      ifMatch: z.string().min(1).max(128).optional(),
-      contentType: agentFileContentTypeSchema,
-      contentBase64: agentFileBase64Schema,
-      changeNote: z.string().trim().max(500).optional(),
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('submit'),
-      documentId: z.guid(),
-      versionId: z.guid(),
-      reviewerUserIds: z.array(z.string().min(1)).max(20).default([]),
-      reviewer: z.string().trim().min(1).max(200).optional(),
-    })
-    .strict(),
-])
-
-export type InternalDocumentVersionRequest = z.infer<typeof internalDocumentVersionRequestSchema>
 
 export const documentVersionViewSchema = z.object({
   id: z.string(),
@@ -442,7 +361,6 @@ export const documentArchiveResponseSchema = z.object({
 export type DocumentArchiveResponse = z.infer<typeof documentArchiveResponseSchema>
 
 export const DOCUMENT_LIFECYCLE_WIRE_SCHEMAS = {
-  internalDocumentVersionRequest: internalDocumentVersionRequestSchema,
   replaceContentRequest: replaceContentRequestSchema,
   submitRequest: submitRequestSchema,
   documentVersionView: documentVersionViewSchema,

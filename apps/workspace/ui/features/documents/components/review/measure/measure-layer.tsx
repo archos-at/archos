@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { useRef, type JSX, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { X } from 'lucide-react'
 import { MeasureEnd, MeasureLabel, MeasureLine } from '@/components/ui/measure-mark'
 import {
@@ -11,15 +11,16 @@ import {
   measureLabelClass,
   type MeasureMarkPoint,
 } from '@/components/ui/measure-mark-recipe'
+import { useModifierLabel } from '@/components/shell/shortcut-keys'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isKeptMeasure, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
-import { closesShape, type PageSize } from '../../../hooks/use-sheet-tape'
+import type { PageSize } from '../../../hooks/use-sheet-tape'
 import { DetectedRoomsLayer } from './detected-rooms-layer'
-import { formatProvisional, formatRounded } from '../../../lib/tape-format'
+import { formatOnSheet, formatProvisional, formatRounded } from '../../../lib/tape-format'
 import { spreadLabels } from './label-spread'
 
 export type MeasureLayerReview = Pick<
@@ -48,6 +49,17 @@ const px = (points: readonly PagePoint[], size: PageSize): MeasureMarkPoint[] =>
   points.map(([x, y]) => [x * size.width, y * size.height] as const)
 
 const LABEL_GAP_PX = 8
+const DRAG_PX = 6
+const END_GAP_PX = 14
+const ROOM_AT_RIGHT_PX = 160
+const SHORTEST_LABELLED_LEG_PX = 56
+
+interface Press {
+  from: PagePoint
+  x: number
+  y: number
+  stretching: boolean
+}
 
 interface LabelPlace {
   at: MeasureMarkPoint
@@ -62,6 +74,12 @@ function labelPlace(points: readonly MeasureMarkPoint[], closed: boolean): Label
   return Math.abs(x1 - x0) >= Math.abs(y1 - y0)
     ? { at: [at[0], at[1] - LABEL_GAP_PX], className: '-translate-y-full' }
     : { at: [at[0] + LABEL_GAP_PX, at[1]], className: 'translate-x-0' }
+}
+
+function endPlace([x, y]: MeasureMarkPoint, width: number): LabelPlace {
+  return x + END_GAP_PX + ROOM_AT_RIGHT_PX <= width
+    ? { at: [x + END_GAP_PX, y - END_GAP_PX], className: 'translate-x-0 -translate-y-full' }
+    : { at: [x - END_GAP_PX, y - END_GAP_PX], className: '-translate-x-full -translate-y-full' }
 }
 
 function keptValue(
@@ -220,7 +238,10 @@ export function MeasureLayer({
   blocked?: boolean
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
+  const mod = useModifierLabel()
   const { locale } = useLocale()
+  const press = useRef<Press | null>(null)
+  const stretched = useRef(false)
   const { annotations, selectedId, select, tape } = review
   const kept = annotations.filter(
     (annotation) =>
@@ -235,29 +256,38 @@ export function MeasureLayer({
   const hover = active && tape.hover?.page === page ? tape.hover : null
   const placing = tape.phase === 'placing'
   const shape = here ? px(tape.points, size) : []
-  const closed = closesShape(tape.mode, shape.length)
+  const closed = tape.closed
   const guide = hover && placing && shape.length > 0 ? [shape[shape.length - 1], px([hover.at], size)[0]] : null
   const rooms = active && review.rooms?.page === page ? review.rooms : null
   const lead = shape.length === 1 && guide ? guide : shape
-  const place = labelPlace(lead, closed)
+  const closing = hover !== null && placing && Boolean(hover.closing)
+  const end = guide && !closing ? guide[1] : shape[shape.length - 1]
+  const place =
+    placing && !closed && !closing && lead.length >= 2 && end
+      ? endPlace(end, size.width)
+      : closing
+        ? { at: labelAnchor(shape, true) }
+        : labelPlace(lead, closed)
   const [lx, ly] = place.at
-  const engineValue = here && tape.reading ? formatRounded(tape.reading, locale) : null
+  const sheetValue =
+    here && tape.onSheet && tape.provisional
+      ? t('review.measure.onSheet', { value: formatOnSheet(tape.provisional.value, tape.provisional.unit, locale) })
+      : null
+  const engineValue =
+    here && tape.reading
+      ? formatRounded(tape.reading, locale)
+      : here && tape.phase === 'measured'
+        ? sheetValue
+        : null
   const provisional =
     here && !engineValue && tape.provisional
-      ? formatProvisional(tape.provisional.value, tape.provisional.unit, locale)
+      ? (sheetValue ?? formatProvisional(tape.provisional.value, tape.provisional.unit, locale))
       : null
   const shownValue = engineValue ?? provisional
   const labelled = shownValue && tape.doubtful ? `${MEASURE_PROVISIONAL_SIGN} ${shownValue}` : shownValue
   const finishing = here && placing && tape.canFinish
 
-  const unscaled = tape.unscaled(page)
-  const [first] = tape.points
-  const closing =
-    hover !== null &&
-    placing &&
-    first !== undefined &&
-    closesShape(tape.mode, tape.points.length) &&
-    Math.hypot((hover.at[0] - first[0]) * size.width, (hover.at[1] - first[1]) * size.height) <= 10
+  const unscaled = tape.unscaled(page) && tape.mode === 'room'
   const keptLabels = spreadLabels(
     labelled && lead.length >= 2
       ? [{ x: lx, y: ly, text: engineValue ? `${labelled} ${t('review.measure.asNote')} ×` : labelled }]
@@ -269,8 +299,38 @@ export function MeasureLayer({
     }),
     size.width
   )
-  const onMove = (event: ReactPointerEvent<HTMLDivElement>) =>
-    tape.pointer(page, share(event.currentTarget, event), size, override(event))
+  const onDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const at = share(event.currentTarget, event)
+    const fresh = tape.points.length === 0 || tape.phase !== 'placing'
+    press.current =
+      at && event.button === 0 && event.pointerType !== 'touch' && tape.mode === 'drawn' && fresh
+        ? { from: at, x: event.clientX, y: event.clientY, stretching: false }
+        : null
+  }
+  const onMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const held = press.current
+    const at = share(event.currentTarget, event)
+    if (held && at && (event.buttons & 1) === 1) {
+      if (!held.stretching && Math.hypot(event.clientX - held.x, event.clientY - held.y) > DRAG_PX) {
+        held.stretching = true
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+      }
+      if (held.stretching) {
+        select(null)
+        tape.stretch(page, held.from, at, size, override(event), false)
+        return
+      }
+    }
+    tape.pointer(page, at, size, override(event))
+  }
+  const onUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const held = press.current
+    press.current = null
+    const at = share(event.currentTarget, event)
+    if (!held?.stretching || !at) return
+    stretched.current = true
+    tape.stretch(page, held.from, at, size, override(event), true)
+  }
   return (
     <div className="pointer-events-none absolute inset-0" data-testid={`measure-layer-${page}`}>
       {active && !blocked && (
@@ -282,9 +342,15 @@ export function MeasureLayer({
             'pointer-events-auto absolute inset-0 z-10',
             unscaled ? 'cursor-not-allowed' : 'cursor-crosshair'
           )}
+          onPointerDown={onDown}
           onPointerMove={onMove}
+          onPointerUp={onUp}
           onPointerLeave={() => tape.pointer(page, null, size)}
           onClick={(event) => {
+            if (stretched.current) {
+              stretched.current = false
+              return
+            }
             const at = share(event.currentTarget, event)
             if (!at) return
             select(null)
@@ -336,17 +402,40 @@ export function MeasureLayer({
           )}
         </svg>
       )}
+      {here && tape.mode === 'drawn' && tape.legs && !engineValue && (
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-20" data-testid="measure-legs">
+          {tape.legs.map((leg, index) => {
+            const [ax, ay] = shape[index]
+            const [bx, by] = shape[(index + 1) % shape.length]
+            if (Math.hypot(bx - ax, by - ay) < SHORTEST_LABELLED_LEG_PX) return null
+            return (
+              <span
+                key={index}
+                data-testid="measure-leg"
+                className={cn(
+                  MEASURE_LABEL_AT_CLASS,
+                  measureLabelClass('paper'),
+                  'text-meta px-1 py-0 font-normal opacity-85 tabular-nums'
+                )}
+                style={{ left: (ax + bx) / 2, top: (ay + by) / 2 }}
+              >
+                {tape.onSheet ? formatOnSheet(leg, 'm', locale) : formatProvisional(leg, 'm', locale)}
+              </span>
+            )
+          })}
+        </div>
+      )}
       {hover && placing && (closing || hover.kind !== 'free') && (
         <span
           aria-hidden
           data-testid="measure-snap-tag"
           className={cn(
             measureLabelClass('paper'),
-            'text-meta pointer-events-none absolute z-30 -translate-y-full px-1.5 py-0'
+            'text-meta pointer-events-none absolute z-30 px-1.5 py-0'
           )}
-          style={{ left: hover.at[0] * size.width + 10, top: hover.at[1] * size.height - 8 }}
+          style={{ left: hover.at[0] * size.width + END_GAP_PX, top: hover.at[1] * size.height + END_GAP_PX }}
         >
-          {closing ? t('review.measure.closeArea') : t(`review.measure.snapped.${hover.kind === 'free' ? 'vertex' : hover.kind}`)}
+          {closing ? t('review.measure.closeArea') : t(`review.measure.snapped.${hover.kind === 'free' ? 'vertex' : hover.kind}`, { key: mod })}
         </span>
       )}
       {engineValue && labelled && shape.length >= 2 && (
@@ -385,6 +474,17 @@ export function MeasureLayer({
               onClick={alone(tape.finish)}
             >
               {t('review.measure.finish')}
+            </button>
+          )}
+          {finishing && tape.canClose && (
+            <button
+              type="button"
+              data-attr="measure-close-touch"
+              data-testid="measure-close-touch"
+              className="pointer-fine:hidden min-h-11 font-semibold underline-offset-2 hover:underline"
+              onClick={alone(tape.close)}
+            >
+              {t('review.measure.closeArea')}
             </button>
           )}
         </MeasureLabel>

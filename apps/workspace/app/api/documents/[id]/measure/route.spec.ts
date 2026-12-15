@@ -158,8 +158,8 @@ describe('POST /api/documents/{id}/measure', () => {
     expect(backend).not.toHaveBeenCalled()
   })
 
-  it('refuses a file that is no PDF', async () => {
-    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'site.dxf' })
+  it('refuses a file without pages', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'Haus.ifc', contentType: 'application/octet-stream' })
 
     expect((await refusal(measureOnSheet('doc_1', DISTANCE, run))).status).toBe(422)
     expect(backend).not.toHaveBeenCalled()

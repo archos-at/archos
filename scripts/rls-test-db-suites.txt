@@ -93,7 +93,6 @@ batch              bff/projects/cleanup.integration.spec.ts
 batch              bff/feedback/repository.integration.spec.ts
 batch              bff/filing/root-sort-run-repository.integration.spec.ts
 batch              bff/folder-cards/repository.integration.spec.ts
-batch              bff/estate-tree/repository.integration.spec.ts
 batch              bff/mail-import/repository.integration.spec.ts
 batch              bff/search/providers.integration.spec.ts
 batch              bff/search/document-repository.integration.spec.ts

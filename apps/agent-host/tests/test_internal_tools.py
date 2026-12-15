@@ -313,3 +313,94 @@ def test_a_tool_run_through_the_door_may_not_write(
     assert response.status_code == 200
     assert refused == [True]
     assert writes_refused() is False
+
+
+def _decided(**overrides: Any) -> dict[str, str]:
+    from agent_testing.turn_decision import decision_payload
+    from agent_testing.turn_decision import sign_payload
+
+    header, signature = sign_payload(decision_payload(**overrides), TOKEN)
+    return {"x-turn-decision": header, "x-turn-decision-signature": signature}
+
+
+@pytest.fixture
+def seen_decisions(fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+    from agent.common import bff_http
+    from agent.common.turn_decision import current_turn_decision
+    from agent.common.turn_decision import decision_missing
+    from agent.knowledge.restricted_use import current_restricted_use
+
+    seen: list[Any] = []
+
+    async def read(value: _SearchInput) -> Any:
+        decision = current_turn_decision()
+        seen.append(
+            {
+                "decision": decision,
+                "missing": decision_missing(),
+                "sent": dict(bff_http._current_turn_headers()),
+                "use": current_restricted_use(),
+            }
+        )
+        return "gelesen"
+
+    monkeypatch.setattr(fake_function, "ainvoke", read)
+    return seen
+
+
+def test_a_call_that_forwards_the_turns_decision_runs_with_it(client: TestClient, seen_decisions: list[Any]):
+    decided = _decided(conversationId=None, may={"restrictedCollections": ["r_folder"]})
+
+    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}}, {**_headers(), **decided})
+
+    assert response.status_code == 200
+    [seen] = seen_decisions
+    assert seen["decision"].header == decided["x-turn-decision"]
+    assert seen["sent"] == decided
+    assert seen["use"].drawable == {"r_folder"}
+
+
+def test_the_decision_does_not_outlive_the_call(client: TestClient, seen_decisions: list[Any]):
+    from agent.common.turn_decision import current_turn_decision
+    from agent.knowledge.restricted_use import current_restricted_use
+
+    _post(client, "knowledge_search", {"arguments": {"query": "x"}}, {**_headers(), **_decided(conversationId=None)})
+
+    assert current_turn_decision() is None
+    assert current_restricted_use() is None
+
+
+def test_a_call_without_a_decision_runs_as_before(client: TestClient, seen_decisions: list[Any]):
+    _post(client, "knowledge_search", {"arguments": {"query": "x"}}, _headers())
+
+    assert seen_decisions == [{"decision": None, "missing": False, "sent": {}, "use": None}]
+
+
+@pytest.mark.parametrize(
+    "decided",
+    [
+        {"x-turn-decision": _decided(conversationId=None)["x-turn-decision"]},
+        {**_decided(conversationId=None), "x-turn-decision-signature": "0" * 64},
+        _decided(conversationId=None, userId="user_2"),
+        _decided(conversationId=None, organizationId="org_2"),
+        _decided(conversationId=None, issuedAt=1),
+    ],
+    ids=["unsigned", "forged", "another-asker", "another-organization", "stale"],
+)
+def test_it_refuses_a_decision_that_is_not_this_envelopes(
+    client: TestClient, seen_decisions: list[Any], decided: dict[str, str]
+):
+    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}}, {**_headers(), **decided})
+
+    assert response.status_code == 403
+    assert response.json()["detail"]["error"] == "turn_decision_invalid"
+    assert seen_decisions == []
+
+
+def test_it_refuses_a_decision_for_another_conversation(client: TestClient, seen_decisions: list[Any]):
+    other = {**_headers(conversationId="s_conv_1"), **_decided(conversationId="s_conv_2")}
+    same = {**_headers(conversationId="s_conv_1"), **_decided(conversationId="s_conv_1")}
+
+    assert _post(client, "knowledge_search", {"arguments": {"query": "x"}}, other).status_code == 403
+    assert _post(client, "knowledge_search", {"arguments": {"query": "x"}}, same).status_code == 200
+    assert len(seen_decisions) == 1

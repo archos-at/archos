@@ -83,7 +83,7 @@ Departures, each with its reason:
 9. **`mount` has a sixth value, `estate`**, for a call over every estate mount (`grep`
    without a path); absent still means the drafts.
 10. **Deferred:** txt/md/csv are read from their chunks, not their original bytes (the
-    window is still in lines); an IFC model answers with the way to `ifc_query` and
+    window is still in lines); an IFC model answers with the way to `ops__bim_model_query` and
     `ifc_measure`, not the `bim_models` summary; the door (`backend_tools.py`) does not
     serve the new names yet.
 
@@ -202,7 +202,7 @@ The UI's words are `chat.thinking.work.place*`; the `/dev/derivation` variants `
 | `/law/oib/` | the platform's OIB corpus, flat, file names as oib.or.at publishes them | the base collection | no |
 | `/drafts/` | this conversation's drafts | today's `StoreBackend` (`tools/documents/draft_store.py`) | `write_file`, `edit_file` |
 
-Not mounted: other projects (`project_lookup`, ADR-0094, because the BFF records a
+Not mounted: other projects (`ops__cross_project_*`, ADR-0094, because the BFF records a
 cross-project hand-out first), RIS (a live API with no tree; `law_lookup`), the web.
 If the MCP door later serves this projection to outside agents, which span
 projects, it uses `/projects/<project id>/…`, and `/project/` is the agent's alias for
@@ -262,7 +262,7 @@ the turn's one.
 | Drawing page | `<name>.pdf.md` | the vision model's reading, `Content Type: drawing`, under a header line: a reading of the sheet, not its printed text; read off, not measured; `look` shows it | `pages` | yes, as today; a number quoted from it is `observed` only when it comes from `look` |
 | txt, md, csv | own name | the original bytes, real lines, one block per window (`page: None`) | `offset`, `limit` in lines | yes |
 | Image, photo | `<name>.jpg.md` | the caption and `capture.captured_at`, never coordinates | none | yes, the caption |
-| IFC model | `<name>.ifc.md` | a summary from `bim_models` (storeys, type counts, totals) and the way to `ifc_query` and `ifc_measure` | none | **no**: a measurement is not a source |
+| IFC model | `<name>.ifc.md` | a summary from `bim_models` (storeys, type counts, totals) and the way to `ops__bim_model_query` and `ifc_measure` | none | **no**: a measurement is not a source |
 | Folder card | `README.md` in each folder | the tier-1 abstract and key facts with the tier-0 counts ([ADR-0127](../adr/0127-search-finds-list-orients-read-reads.md)) | none | **no**: an index; a key fact is read back from its document |
 | Draft | `/drafts/<name>.md` | the stock rendering, lines, because it is edited | `offset`, `limit` | no: a draft is never evidence |
 
@@ -495,21 +495,16 @@ signed scope does not exist; it never answers "permission denied", because that 
 confirm the file.
 
 The tree comes from inventory rows (`without_restricted`), as `list_files` builds it
-today. Empty folders and folder descriptions need the BFF's tree, and a folder name is
-itself a name, so the BFF serves it filtered for the conversation's whole audience
-(slice 7, **built**): `POST /api/internal/estate-tree`, one shelf (`project`,
-`office_shelf`, `session`) per call, the shelf taken from the signed envelope and its
-signed scope, never from the body. It lists every living folder, empty ones included,
-with its description and whether it has a card, and a keyset page of documents with
-the search projection's Dokumentart, pages, Plankopf and superseded mark and the
-published Fassung. Who may list what is the search's listing reach (`reachForAudience`
-with `listing` and `includeOwnProject`, `lib/search/reach.ts`), so a
-restricted folder is absent in every audience, a solo chat's included; held uploads,
-binned folders and archived documents are absent too. The contract is
-[`docs/api/bff-routes.md`](../api/bff-routes.md) (`/api/internal/estate-tree`); the
-agent's client is `agent/knowledge/estate_tree_client.py`, which the estate backend
-of slices 2–3 calls. A missing, binned and restricted folder all answer the same 404,
-so `ls` renders each as the same "No file".
+today. The office's folder descriptions beside `/project/` and `/office/` come through
+the door (ADR-0221): the estate backend (`_described` in
+`knowledge_layer/estate/backend.py`) reads `project-folder-list` or
+`office-shelf-folder-list` as the asker, and the BFF screens each description for the
+agent (`foldersForReader`, `maskChatText`) as it screens chat text. The door's read gate
+applies: a shared conversation gets no descriptions (the listing answers with what the
+person may see, not every reader), and in a conversation that is the person's alone the
+read is recorded like any read of the own project, its restricted folders with it. A
+description is a line beside the counts, so a refused or failed read lists without one.
+Empty folders are not listed: the tree is the inventory's.
 
 ## 6. Herleitung and wire
 
@@ -589,7 +584,7 @@ our own caching stays), the general-purpose subagent, `write_todos`.
 | `knowledge_search(match="exact"\|"regex")` | `grep` |
 | draft `ls`, `read_file`, `write_file`, `edit_file` | the same tools, on `/drafts/` |
 | `knowledge_search` (meaning) | stays, with `path` |
-| `look`, `law_lookup`, `web_search_tool`, `ifc_query`, `ifc_measure`, `project_lookup`, `workspace__*`, `canvas__*` and the write tools | stay |
+| `look`, `law_lookup`, `web_search_tool`, `ops__bim_model_query`, `ifc_measure`, `ops__cross_project_*`, `workspace__*`, `canvas__*` and the write tools | stay |
 
 Since slice 6 `read_passage` and the literal `knowledge_search` are off the agent's chat binding
 where the estate is read. A `read_passage` call is answered by the tool node's own error, which

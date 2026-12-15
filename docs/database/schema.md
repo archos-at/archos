@@ -415,7 +415,7 @@ threw the previous bytes away. That was versioning without the history. Now:
 |---|---|
 | a person uploads a file | version 1, `published`, `origin = 'upload'`, `published_by = created_by` and **no approver** (migration `0137`) — the person who uploaded it IS the assertion, and no review round is invented. Rows written before 0137 carried the uploader in `approved_by`; the migration cleared it |
 | a person re-uploads the same name into the same folder (or chooses „Ersetzen“) | version N+1, `published`; version N becomes `superseded` and **keeps its object**, under the `v<n>/` storage prefix it was written to |
-| a person files a file the agent made (its card, or `file_draft` at their request) | version 1, `published`, `origin = 'filing'`, `published_by` = the filer and **no approver** (migration `0249`, ADR-0054 update of 2026-11-18): the person who files it signs it off. Filing it again publishes the next Fassung the same way |
+| a person files a file the agent made (its card, or `conversation_draft_file` at their request) | version 1, `published`, `origin = 'filing'`, `published_by` = the filer and **no approver** (migration `0249`, ADR-0054 update of 2026-11-18): the person who files it signs it off. Filing it again publishes the next Fassung the same way |
 | a background run files its result (a task's report; a deep-research report in the past) | version 1, `draft`, `origin = 'draft'`, which walks `draft → in_review → published` (approving publishes in one step, ADR-0104 rule 5) and can be sent back with `changes_requested` or `rejected`. A version still `approved` from before 0137 is published by `publish` |
 
 `documents.published_version_id` points at the live version and the item's
@@ -1500,7 +1500,7 @@ Its CHECKs and the audience-version triggers are exercised in `scripts/rls-test-
 
 Another project whose content a chat drew on through a cross-project lookup:
 written by the BFF BEFORE a lookup answers (`recordCrossProjectHandOut`, called
-by `POST /api/internal/cross-project/*`), under the same per-conversation lock
+by `POST /api/cross-project/*`), under the same per-conversation lock
 as `conversation_restricted_folders` and every widening of the audience, with
 the check that the audience is still at the `audience_version` the lookup
 searched under (migration 0261). A restricted
@@ -1797,6 +1797,22 @@ row, so no row can break them. The down is a hand-run rollback only: it unlinks 
 (`carried_from_id` null, losing their link to the source), restores the unique
 index over every link, and drops the four columns and their checks; a carried
 mark stays where it went.
+
+## document_annotations: a passage of a text (migration 0328)
+
+A mark on a Markdown, CSV or plain text file sits on its words
+([`document-annotations.md`](../architecture/document-annotations.md#marks-on-a-passage-of-a-text)).
+`anchor` now takes `passage` beside `page` and `view` (`document_annotations_anchor_known`).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `passage_exact` | `text` | 1 to 2000 characters; set exactly when `anchor` is `passage` (`document_annotations_passage_quoted`) | the words the mark is about, as they read on screen |
+| `passage_prefix` | `text` | at most 64 characters; only beside `passage_exact` | what stands just before them, to tell apart words that occur twice |
+| `passage_suffix` | `text` | at most 64 characters; only beside `passage_exact` | what stands just after them |
+
+A passage mark is a point on page 1 and no finding
+(`document_annotations_passage_is_a_pin`). The down deletes every passage mark
+with its thread.
 
 ## document_annotations: the answer it was set from (migration 0321)
 

@@ -78,6 +78,7 @@ class Member:
     step: str | None
     writes_project_state: bool
     scripts: Scripts
+    evidence: Source | None = None
 
     def __post_init__(self) -> None:
         _check_names(self.name, self.status, self.step)
@@ -155,17 +156,28 @@ def to_record(declaration: ToolDeclaration) -> dict[str, Any]:
         "needs": sorted(declaration.needs),
         "scripts": str(declaration.scripts),
         "restricted": {"kind": str(declaration.restricted.kind), "proof": declaration.restricted.proof},
-        "members": [
-            {
-                "name": member.name,
-                "status": member.status,
-                "step": member.step,
-                "writes_project_state": member.writes_project_state,
-                "scripts": str(member.scripts),
-            }
-            for member in declaration.members
-        ],
+        "members": [_member_record(member) for member in declaration.members],
     }
+
+
+def _member_record(member: Member) -> dict[str, Any]:
+    record: dict[str, Any] = {
+        "name": member.name,
+        "status": member.status,
+        "step": member.step,
+        "writes_project_state": member.writes_project_state,
+        "scripts": str(member.scripts),
+    }
+    if member.evidence is not None:
+        record["evidence"] = _evidence_record(member.evidence)
+    return record
+
+
+def _member(record: dict[str, Any]) -> Member:
+    evidence = _evidence(record["evidence"]) if "evidence" in record else None
+    if evidence is not None and not isinstance(evidence, Source):
+        raise ValueError(f"{record['name']}: a member is evidence of a source or of nothing of its own")
+    return Member(**{**record, "scripts": Scripts(record["scripts"]), "evidence": evidence})
 
 
 def _evidence_record(evidence: Evidence) -> dict[str, Any]:
@@ -197,7 +209,7 @@ def from_record(record: dict[str, Any]) -> ToolDeclaration:
         needs=frozenset(Needs(need) for need in record["needs"]),
         scripts=Scripts(record["scripts"]),
         restricted=Restricted(RestrictedKind(record["restricted"]["kind"]), record["restricted"]["proof"]),
-        members=tuple(Member(**{**member, "scripts": Scripts(member["scripts"])}) for member in record["members"]),
+        members=tuple(_member(member) for member in record["members"]),
     )
 
 

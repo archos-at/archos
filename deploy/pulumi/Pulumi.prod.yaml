@@ -54,6 +54,7 @@ config:
   # Every CPU request x0.25, as on dev: prod reserved 36.5 vCPU and used about 1 (7 days to 2026-12-15), and the reservations kept ten nodes up.
   grid-oib:cpuRequestScale: "0.25"
   grid-oib:qdrantMemory: 8Gi # request = limit; a peer peaked at 6.4 GB in the 14 days to 2026-12-15
+  grid-oib:qdrantStorageSize: 20Gi # each peer held 3 GB on 2026-12-15; the deploy moves every peer onto a 20Gi volume, as it moved dev on 2026-12-15
   grid-oib:backendRequestsCpu: "1400m"
   grid-oib:backendRequestsMemory: 2Gi
   grid-oib:backendLimitsCpu: "4"

@@ -27,6 +27,16 @@ function part(schema: Parameters<typeof toJsonSchema>[0]): { node: JsonSchemaNod
 export function inputSchemaOf(op: AgentOperation): JsonSchemaNode {
   const cached = schemaCache.get(op.name)
   if (cached) return cached
+  const schema = schemaOf(op)
+  schemaCache.set(op.name, schema)
+  return schema
+}
+
+export function agentInputSchemaOf(op: AgentOperation): JsonSchemaNode {
+  return op.agentBody ? schemaOf({ ...op, body: op.agentBody }) : inputSchemaOf(op)
+}
+
+function schemaOf(op: AgentOperation): JsonSchemaNode {
   const properties: Record<string, JsonSchemaNode> = {}
   const required: string[] = []
   for (const key of ['params', 'query', 'body'] as const) {
@@ -41,6 +51,5 @@ export function inputSchemaOf(op: AgentOperation): JsonSchemaNode {
   const schema: JsonSchemaNode = { type: 'object', properties, additionalProperties: false }
   if (required.length > 0) schema.required = required
   if (op.examples && op.examples.length > 0) schema.examples = op.examples as unknown as JsonSchemaNode
-  schemaCache.set(op.name, schema)
   return schema
 }

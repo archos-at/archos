@@ -177,8 +177,8 @@ where the actual defect was.
 - **Importance is elicited at write time.** The reflection stage's structured
   output now rates each finding 1–10 (Generative Agents' poignancy move, in
   the same LLM call, so it costs nothing) and stores it as `salience`; the
-  recall scorer has been reading it since the first cut. The in-turn
-  `remember` tool still writes the neutral 0.5 — its findings are the ones
+  recall scorer has been reading it since the first cut. An in-turn
+  memory note still gets the neutral 0.5 — its findings are the ones
   the model chose to record mid-answer, which is already a signal.
 - **The turn never waits on measurement.** The query embed gets ~1s of the
   digest's 2.5s budget and fails open; the Python side falls back to the

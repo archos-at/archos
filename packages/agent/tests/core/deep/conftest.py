@@ -23,8 +23,12 @@ def _offline_turn(monkeypatch):
     async def no_drafts():
         return None
 
+    async def unknown_window(provider):
+        return None
+
     monkeypatch.setattr(deep_prompt, "prompt_store", lambda: PromptStore(enabled=False))
     monkeypatch.setattr(harness_mod, "turn_drafts", no_drafts)
+    monkeypatch.setattr(harness_mod, "turn_context_window", unknown_window)
 
 
 @pytest.fixture

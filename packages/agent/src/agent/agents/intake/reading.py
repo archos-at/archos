@@ -4,6 +4,7 @@ import asyncio
 import difflib
 import logging
 import re
+import time
 from collections.abc import Awaitable
 from collections.abc import Callable
 from collections.abc import Iterable
@@ -23,6 +24,7 @@ from agent.common.grounding_block import strip_trace_lanes
 from agent.common.message_utils import content_to_text
 from agent.common.source_kinds import SHELF_QUALIFIERS
 from agent.common.source_kinds import Shelf
+from agent.common.tool_errors import render_error_detail
 from agent.knowledge.restricted_collections import is_restricted_collection
 
 from .read_log import IntakeReadLog
@@ -323,13 +325,16 @@ class IntakeToolMiddleware(AgentMiddleware):
         finish_tool: str,
         finished: Callable[[], bool] = lambda: False,
         after_call: Callable[[], Awaitable[None]] | None = None,
+        max_seconds: float | None = None,
     ) -> None:
         super().__init__()
         self.max_steps = max_steps
         self.finish_tool = finish_tool
         self.finished = finished
         self.after_call = after_call
+        self.max_seconds = max_seconds
         self.steps = 0
+        self.started = time.monotonic()
 
     @property
     def budget_spent(self) -> bool:
@@ -353,7 +358,8 @@ class IntakeToolMiddleware(AgentMiddleware):
         except Exception as exc:  # noqa: BLE001 — a failed tool is a message, not the end of the run
             logger.warning("Intake tool %s failed", name, exc_info=True)
             return ToolMessage(
-                content=f"{name} failed ({type(exc).__name__}). Try another way, or finish.",
+                content=f"{name} failed: {render_error_detail(exc)}. Fix the call, try another way, or finish."
+                + self._clock_text(),
                 tool_call_id=call["id"],
                 name=name,
                 status="error",
@@ -364,8 +370,19 @@ class IntakeToolMiddleware(AgentMiddleware):
                 stripped = strip_trace_lanes(result.content)
                 if stripped != result.content:
                     result = result.model_copy(update={"content": stripped})
+        if isinstance(result, ToolMessage) and isinstance(result.content, str) and name != self.finish_tool:
+            result = result.model_copy(update={"content": result.content + self._clock_text()})
         await self._after_call()
         return result
+
+    def _clock_text(self) -> str:
+        if self.max_seconds is None:
+            return ""
+        elapsed = round(time.monotonic() - self.started)
+        return (
+            f"\n\n[intake clock: {elapsed} s of {round(self.max_seconds)} s elapsed, "
+            f"{self.steps} of {self.max_steps} tool calls used]"
+        )
 
     async def _after_call(self) -> None:
         if self.after_call is None:

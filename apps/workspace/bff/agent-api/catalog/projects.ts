@@ -5,7 +5,11 @@ import {
   patchProfileSchema,
 } from '@/lib/project-profile/profile-wire'
 import { ProjectProfileSchema } from '@/lib/project-profile/types'
-import { intakeBuildingRequestSchema, intakeDecisionsRequestSchema, startIntakeRequestSchema } from '@/lib/project-intake/types'
+import {
+  intakeBuildingRequestSchema,
+  intakeDecisionsRequestSchema,
+  startIntakeRequestSchema,
+} from '@/lib/project-intake/types'
 import { confirmCleanupSchema, proposeCleanupSchema } from '@/lib/projects/cleanup-wire'
 import { createProjectSchema } from '@/lib/projects/create-project-schema'
 import { projectSiteSetBodySchema } from '@/lib/site-resolution/wire'
@@ -16,6 +20,7 @@ import {
   patchMemorySchema,
 } from '@/lib/projects/project-memory-wire'
 import { memoryTopicRenameSchema } from '@/lib/memory-topics/wire'
+import { agentProjectMemoryBodySchema } from '@/lib/projects/agent-memory-wire'
 import { projectPeriodSchema, projectPersonSchema } from '@/lib/projects/project-record-types'
 import {
   deleteProjectSchema,
@@ -241,12 +246,15 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Add a memory item',
     description:
-      'Writes one memory item: `kind`, `content` (max 2000 characters), optional `confidence`, `pinned`, `topic`. ' +
-      'Answers `{ item }` with its id. Needs project:memory:write. Check project-memory-list first so you do not repeat an item.',
+      'Writes one memory item about the project, which its members read: `kind`, `content` (one self-contained sentence, max 2000 characters), optional `confidence`, `pinned`, `topic`. ' +
+      'Answers `{ item }` with its id. Needs project:memory:write. Check project-memory-list first so you do not repeat an item. ' +
+      'A note about the person asking goes to personal-memory-create, a convention for every project to organization-memory-create. ' +
+      'Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.',
     method: 'POST',
     path: '/api/projects/[id]/memory',
     params: projectParams,
     body: createMemorySchema,
+    agentBody: agentProjectMemoryBodySchema,
     load: () => import('@/app/api/projects/[id]/memory/route'),
   },
   {

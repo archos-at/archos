@@ -112,6 +112,14 @@
     "de": "Ein Postfach-Eintrag wie „Anna hat 15 Anmerkungen gesetzt“ zeigt in der Prüfansicht nicht mehr nur bei der neuesten dieser Anmerkungen einen Ungelesen-Punkt. Er gilt als gelesen, sobald Sie die Prüfansicht des Dokuments öffnen."
   },
   {
+    "en": "A PowerPoint deck ARCHOS makes for you now carries one idea per slide, titled with a sentence and given room, shown as key figures, cards, a diagram, a timeline or a chart in your office's colours rather than rows of bullet points. Before handing it over, ARCHOS looks at every slide and fixes what it sees.",
+    "de": "Eine von ARCHOS für Sie erstellte PowerPoint-Präsentation enthält jetzt pro Folie eine Idee, hat einen Satz als Titel und bietet ausreichend Platz. Die Inhalte werden in den Farben Ihres Büros als Kennzahlen, Karten, Schaubild, Zeitachse oder Diagramm statt als Aufzählungspunkte dargestellt. Vor der Übergabe prüft ARCHOS jede Folie und behebt erkannte Probleme."
+  },
+  {
+    "en": "A PowerPoint deck ARCHOS makes now carries its typeface inside the file, so it looks the same on a computer that does not have the typeface installed. A source on a slide now has its own line at the foot of the slide and no longer runs into the footer.",
+    "de": "Eine von ARCHOS erstellte PowerPoint-Präsentation enthält die Schriftart jetzt direkt in der Datei und sieht daher auch auf Computern gleich aus, auf denen die Schriftart nicht installiert ist. Eine Quelle auf einer Folie erhält jetzt eine eigene Zeile am unteren Rand der Folie und läuft nicht mehr in die Fußzeile hinein."
+  },
+  {
     "en": "A U-value, the Schrittmaßregel, an escape route's length or a room's glazing share now comes as a „Was wäre, wenn“ card, held to the Richtlinie's limit for your stair type, component or room. Change an input and the result and the verdict are recomputed on the spot; your value is marked „Ihre Annahme“ beside the source's figure, and nothing is saved.",
     "de": "Ein U-Wert, die Schrittmaßregel, die Länge eines Fluchtwegs oder der Verglasungsanteil eines Raums wird jetzt als „Was wäre, wenn“-Karte angezeigt und mit dem Grenzwert der Richtlinie für Ihren Treppentyp, Ihr Bauteil oder Ihren Raum abgeglichen. Ändern Sie eine Eingabe, werden Ergebnis und Bewertung sofort neu berechnet; Ihr Wert ist neben dem Quellenwert als „Ihre Annahme“ gekennzeichnet, und nichts wird gespeichert."
   },
@@ -338,6 +346,10 @@
   {
     "en": "A deleted document, or one you can no longer open, now says so in the preview instead of offering a retry that cannot work. One click stops the question about it.",
     "de": "Ein gelöschtes Dokument oder eines, auf das Sie keinen Zugriff mehr haben, sagt das jetzt in der Vorschau, statt einen aussichtslosen neuen Versuch anzubieten. Ein Klick beendet die Frage dazu."
+  },
+  {
+    "en": "A design system proposed from your letterhead no longer puts a pale red ground under your highlights when your colour is another: the ground is now a pale tint of your own accent.",
+    "de": "Ein anhand Ihres Briefpapiers vorgeschlagenes Designsystem legt keinen hellroten Hintergrund mehr unter Ihre Hervorhebungen, wenn Sie eine andere Akzentfarbe verwenden: Der Hintergrund ist jetzt ein heller Farbton Ihrer Akzentfarbe."
   },
   {
     "en": "A diagram filed into a project now records in the file itself that Piloti drew it. A drawing that leaves the office can no longer pass for one a person drew.",
@@ -1368,6 +1380,10 @@
     "de": "Eine freigegebene, aber noch nicht veröffentlichte Revision weist jetzt darauf hin, dass {productName} erst nach ihrer Veröffentlichung daraus antwortet, nicht schon nach der Freigabe."
   },
   {
+    "en": "A right-click on a building component opens what you can do with it: its properties, asking about it, zooming to it, isolating or hiding it, and cutting the model at the height you clicked.",
+    "de": "Ein Rechtsklick auf ein Bauteil öffnet die verfügbaren Aktionen: Eigenschaften anzeigen, Fragen dazu stellen, heranzoomen, isolieren oder ausblenden sowie das Modell auf Höhe des Klicks schneiden."
+  },
+  {
     "en": "A room named on two legend lines, such as German and English, now gets both, and every room pointing to the same entry gets the same name.",
     "de": "Ein Raum, der in zwei Legendenzeilen aufgeführt ist, etwa auf Deutsch und Englisch, erhält jetzt beide Bezeichnungen. Alle Räume, die auf denselben Eintrag verweisen, erhalten denselben Namen."
   },
@@ -2324,6 +2340,10 @@
     "de": "Lassen Sie den Assistenten beliebige zwei Dateien Ihrer Wahl mit # im Chat vergleichen, nicht nur zwei Versionen desselben Dokuments. Zwei Listen, etwa Raumlisten in Excel, CSV oder als Tabelle in einem PDF, werden zeilenweise verglichen: Welche Zeilen sich unterscheiden und in welcher Spalte, welche Zeilen nur in einer Datei vorkommen und an welcher Stelle sie in beiden Dateien stehen."
   },
   {
+    "en": "Ask {productName} in the chat to set up your office's look, or open Settings › Appearance: pick your logo, a highlight colour and text colours, see a page in that look as you choose, and get sample PDF, Word, Excel and PowerPoint files. When {productName} suggests a change, the chat shows the look itself and what changes, and you apply it with one press.",
+    "de": "Bitten Sie {productName} im Chat, das Erscheinungsbild Ihres Büros einzurichten, oder öffnen Sie Einstellungen › Erscheinungsbild: Wählen Sie Ihr Logo, eine Akzentfarbe und Textfarben aus, sehen Sie sich während der Auswahl eine Seite in diesem Erscheinungsbild an und erhalten Sie Beispieldateien für PDF, Word, Excel und PowerPoint. Wenn {productName} eine Änderung vorschlägt, zeigt der Chat das Erscheinungsbild selbst und die Änderungen, die Sie mit einem Klick übernehmen."
+  },
+  {
     "en": "Asked for an Excalidraw diagram or a sketch, Piloti now draws it, and you can open the drawing as a sketch to rework it, instead of being told it cannot. Asked about itself, such as whether it works inside your own assistant, Piloti now answers instead of searching your files.",
     "de": "Wenn Sie Piloti um ein Excalidraw-Diagramm oder eine Skizze bitten, erstellt es diese jetzt. Sie können die Zeichnung als Skizze öffnen und weiterbearbeiten, statt die Meldung zu erhalten, dass dies nicht möglich ist. Fragen Sie Piloti nach sich selbst, etwa ob es in Ihrem eigenen Assistenten funktioniert, antwortet es jetzt, statt Ihre Dateien zu durchsuchen."
   },
@@ -2424,6 +2444,10 @@
     "de": "„Bereits abgerufen“ steht jetzt nur dort, wo eine Stelle tatsächlich noch einmal geholt wurde."
   },
   {
+    "en": "Beside Anmerkung, a „?“ now shows how to set one: click the place for a point, or drag a frame around a detail. The ? key opens it too, as beside Messen.",
+    "de": "Neben Anmerkung zeigt ein „?“ jetzt, wie Sie eine setzen: Klicken Sie auf die Stelle, um einen Punkt zu setzen, oder ziehen Sie einen Rahmen um ein Detail. Auch mit der ?-Taste lässt sie sich öffnen, wie bei Messen."
+  },
+  {
     "en": "Beside a conversation only one sheet shows at a time: a draft or a thread closes Details, and opening Details hides the thread, with what you were writing, until they close or its pin is pressed. A thread opened from the keyboard takes the focus, and on closing the focus returns to its pin.",
     "de": "Neben einer Unterhaltung wird jeweils nur ein Panel angezeigt: Beim Öffnen eines Entwurfs oder Threads werden Details geschlossen. Beim Öffnen von Details wird der Thread samt Ihrem bisherigen Text ausgeblendet, bis Sie Details schließen oder auf die Stecknadel des Threads klicken. Ein per Tastatur geöffneter Thread erhält den Fokus; beim Schließen kehrt der Fokus zu seiner Stecknadel zurück."
   },
@@ -2500,6 +2524,10 @@
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
   },
   {
+    "en": "Changing your office's highlight colour in the chat no longer leaves a pale red ground under it: wherever you change it, the ground becomes the same pale tint of your own colour.",
+    "de": "Wenn Sie die Hervorhebungsfarbe Ihres Büros im Chat ändern, ist der Hintergrund darunter nicht mehr blassrot: Wo immer Sie die Farbe ändern, erhält der Hintergrund denselben blassen Farbton wie Ihre eigene Farbe."
+  },
+  {
     "en": "Charts and other views in an answer now switch to the new theme at once when you change between light and dark; axis labels no longer keep the old colour until you reload the page.",
     "de": "Diagramme und andere Ansichten in einer Antwort wechseln jetzt sofort zum neuen Design, wenn Sie zwischen hellem und dunklem Modus wechseln; Achsenbeschriftungen behalten ihre alte Farbe nicht mehr bis zum Neuladen der Seite."
   },
@@ -2570,6 +2598,10 @@
   {
     "en": "Claude, Cursor and other assistants now show Piloti with its own name and icon, and its search and lookup results come back in a structured form they can read reliably.",
     "de": "Claude, Cursor und andere Assistenten zeigen Piloti jetzt mit eigenem Namen und Icon an und erhalten Such- und Abfrageergebnisse in einem strukturierten Format, das sie zuverlässig auslesen können."
+  },
+  {
+    "en": "Click a component in an IFC model and choose „Fragen“: your next question is about exactly that wall, door or window, and ARCHOS reads it from the model by its GlobalId before it answers.",
+    "de": "Klicken Sie auf eine Komponente in einem IFC-Modell und wählen Sie „Fragen“: Ihre nächste Frage bezieht sich genau auf diese Wand, Tür oder dieses Fenster, und ARCHOS liest das Bauteil anhand seiner GlobalId aus dem Modell aus, bevor es antwortet."
   },
   {
     "en": "Click a passage to open its document at that spot; only documents you may open are listed.",
@@ -4092,6 +4124,22 @@
     "de": "Menüs und Auswahllisten haben jetzt denselben Eckenradius wie die sie umgebenden Karten und wirken dadurch nicht mehr runder als der Rest der Seite."
   },
   {
+    "en": "Messen also works on a page without a scale: it measures on the sheet in millimetres until you set the scale under „Maßstab prüfen“.",
+    "de": "Messen funktioniert also auch auf einer Seite ohne Maßstab: Bis Sie den Maßstab unter „Maßstab prüfen“ festlegen, misst es auf dem Blatt in Millimetern."
+  },
+  {
+    "en": "Messen measures an area when you click back on the first point (on a tablet, „Fläche schließen“) or drag a rectangle with the mouse, and shows the area while you do.",
+    "de": "Messen misst eine Fläche, wenn Sie erneut auf den ersten Punkt klicken (auf einem Tablet: „Fläche schließen“) oder mit der Maus ein Rechteck aufziehen, und zeigt die Fläche dabei an."
+  },
+  {
+    "en": "Messen now measures a line of as many points as you like, each leg showing its own length and the label the whole length; a third point no longer turns the line into an area.",
+    "de": "Messen misst jetzt eine Linie mit beliebig vielen Punkten: Jeder Abschnitt zeigt seine eigene Länge, die Beschriftung die Gesamtlänge. Ein dritter Punkt macht aus der Linie nicht mehr automatisch eine Fläche."
+  },
+  {
+    "en": "Messen now works on Word, Excel and PowerPoint files and on DXF drawings, on the pages the preview shows: set the scale once at a length you know under „Maßstab prüfen“, on a DXF the scale bar in its frame, and lengths and areas follow.",
+    "de": "Messen funktioniert jetzt bei Word-, Excel- und PowerPoint-Dateien sowie bei DXF-Zeichnungen auf den von der Vorschau angezeigten Seiten: Stellen Sie unter „Maßstab prüfen“ einmal anhand einer bekannten Länge den Maßstab ein – bei DXF-Zeichnungen anhand des Maßstabsbalkens in seinem Rahmen. Danach werden Längen und Flächen ermittelt."
+  },
+  {
     "en": "Messen works the moment a drawing opens: two clicks make a length, three or more points an area, and Enter or a double click ends it. The value stands at the line, „Als Anmerkung“ beside it writes it into an annotation, and „≈“ with „Maßstab prüfen“ shows only when the scale is in doubt.",
     "de": "Messen geht, sobald ein Plan offen ist: Zwei Klicks ergeben eine Strecke, drei oder mehr Punkte eine Fläche, Enter oder ein Doppelklick beendet. Der Wert steht an der Linie, „Als Anmerkung“ daneben schreibt ihn in eine Anmerkung, und „≈“ mit „Maßstab prüfen“ erscheint nur, wenn der Maßstab unsicher ist."
   },
@@ -4984,6 +5032,10 @@
     "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
   },
   {
+    "en": "Previews of Word, Excel and PowerPoint files ARCHOS makes for you now show the typeface they are set in, so a deck or workbook looks in the preview as it will look when you open it.",
+    "de": "Vorschauen der von ARCHOS für Sie erstellten Word-, Excel- und PowerPoint-Dateien zeigen jetzt die verwendete Schriftart, damit eine Präsentation oder Arbeitsmappe in der Vorschau so aussieht wie nach dem Öffnen."
+  },
+  {
     "en": "Previews of spreadsheets and text files saved on Windows show euro signs, dashes and curly quotes again instead of leaving them blank.",
     "de": "Vorschauen von unter Windows gespeicherten Tabellen und Textdateien zeigen Eurozeichen, Gedankenstriche und typografische Anführungszeichen wieder an, statt sie leer zu lassen."
   },
@@ -5292,6 +5344,14 @@
     "de": "Sehen Sie, was eine neue Fassung geändert hat: Filtern Sie nach Dokumenten, deren Angaben von der ersetzten Fassung abweichen, etwa eine neue Gebäudeklasse oder ein Geschoss mehr, und jeder Treffer nennt die Änderung mit altem und neuem Wert. Die Filterleiste sagt außerdem, wie viele Dokumente Piloti noch nicht gelesen hat, damit eine Zahl nie den Eindruck erweckt, ihnen fehle ein Wert."
   },
   {
+    "en": "Select a passage in a Markdown, CSV or text file and choose „Anmerkung“: the Anmerkung sits on exactly those words, which stay shaded with its pin, and it finds them again in a new Fassung.",
+    "de": "Wählen Sie eine Passage in einer Markdown-, CSV- oder Textdatei aus und wählen Sie „Anmerkung“: Die Anmerkung bezieht sich genau auf diese Wörter, die mit ihrem Pin schattiert bleiben und in einer neuen Fassung wiedergefunden werden."
+  },
+  {
+    "en": "Select a passage in a Markdown, CSV or text file and choose „Fragen“: your next question is about exactly those words, and ARCHOS answers about that passage rather than the whole file.",
+    "de": "Wählen Sie eine Passage in einer Markdown-, CSV- oder Textdatei aus und wählen Sie „Fragen“: Ihre nächste Frage bezieht sich genau auf diese Wörter, und ARCHOS antwortet anhand dieser Passage statt anhand der gesamten Datei."
+  },
+  {
     "en": "Select several files as in Finder or Explorer: Shift-click selects a range, Ctrl- or Cmd-click adds one file, and dragging over empty space draws a box that selects every file it touches.",
     "de": "Wählen Sie mehrere Dateien wie im Finder oder Explorer aus: Mit Umschalt-Klick wählen Sie einen Bereich aus, mit Strg- oder Cmd-Klick fügen Sie eine Datei hinzu. Ziehen Sie über eine freie Fläche, um einen Rahmen aufzuziehen, der alle berührten Dateien auswählt."
   },
@@ -5550,6 +5610,10 @@
   {
     "en": "The \"Unterhaltung öffnen\" link on a task card now opens the conversation the task is running in. Before, it led nowhere, so the one control on the card did nothing.",
     "de": "Der Link „Unterhaltung öffnen“ auf einer Aufgabenkarte öffnet jetzt die Unterhaltung, in der die Aufgabe läuft. Bisher führte er ins Leere, sodass das einzige Bedienelement auf der Karte nichts tat."
+  },
+  {
+    "en": "The 3D model no longer flickers when a panel opens or the window is resized, and parts that used to appear only once you moved the model are now drawn as soon as they are ready.",
+    "de": "Das 3D-Modell flackert nicht mehr, wenn ein Panel geöffnet oder das Fenster in der Größe geändert wird. Teile, die früher erst nach dem Verschieben des Modells sichtbar waren, werden jetzt dargestellt, sobald sie bereit sind."
   },
   {
     "en": "The @ list shows your colleagues again as soon as the sign-in connection is restored. Before this, one failed lookup could leave it empty for several minutes.",
@@ -5820,6 +5884,10 @@
     "de": "Der Agent kann auch eine BCF-Datei aus den Projektdateien in ein Modell importieren. Er schlägt den Import vor, der nach Ihrer Zustimmung ausgeführt wird."
   },
   {
+    "en": "The agent can now propose your office's look from a letterhead, template or past PDF already filed in ARCHOS, so you no longer have to upload it again; it reads only files you may open yourself.",
+    "de": "Der Agent kann jetzt das Erscheinungsbild Ihres Büros anhand von Briefpapier, einer Vorlage oder eines bereits in ARCHOS abgelegten PDFs vorschlagen, sodass Sie nichts erneut hochladen müssen; er liest nur Dateien, die Sie selbst öffnen dürfen."
+  },
+  {
     "en": "The agent can set a mark on a building model: it names the elements the mark is about, and opening the mark frames them in the 3D view. Like any mark the agent sets, it waits as a proposal until you take it over.",
     "de": "Der Agent kann eine Markierung am Gebäudemodell setzen: Sie benennt die betreffenden Elemente und stellt diese beim Öffnen in der 3D-Ansicht in den Fokus. Wie jede vom Agenten gesetzte Markierung bleibt sie ein Vorschlag, bis Sie sie übernehmen."
   },
@@ -5862,6 +5930,18 @@
   {
     "en": "The assistant draws on what it keeps about you personally only in chats that you alone read. In a chat you share with colleagues it leaves those notes out, because others read the answers there.",
     "de": "Der Assistent nutzt persönliche Informationen, die er über Sie gespeichert hat, nur in Chats, die nur Sie lesen. In einem Chat, den Sie mit Kolleginnen und Kollegen teilen, lässt er diese Notizen weg, weil dort auch andere die Antworten lesen."
+  },
+  {
+    "en": "The assistant keeps working on long questions instead of stopping early: it sees how much of its budget is left and only shortens the conversation once half of what the model can hold is used. It also has fewer, clearer tools, so it picks the right one more often.",
+    "de": "Der Assistent arbeitet an langen Fragen weiter, statt frühzeitig aufzuhören: Er erkennt, wie viel seines Budgets noch verfügbar ist, und fasst die Unterhaltung erst zusammen, wenn die Hälfte seines maximalen Kontextfensters belegt ist. Außerdem stehen ihm weniger, klarer definierte Tools zur Verfügung, sodass er häufiger das richtige auswählt."
+  },
+  {
+    "en": "The assistant now does its work in the workspace, such as notes, tasks, marks on a plan and model questions, through the same operations an outside agent uses. What it may do for you is checked in one place, with the same permissions as everyone else.",
+    "de": "Der Assistent erledigt seine Arbeit jetzt im Workspace – etwa Notizen, Aufgaben, Markierungen im Plan und Modellfragen – über dieselben Vorgänge wie ein externer Agent. Was er für Sie tun darf, wird an einer Stelle geprüft und unterliegt denselben Berechtigungen wie für alle anderen."
+  },
+  {
+    "en": "The assistant now reads your folders, marks and file versions through the same checks as everyone else, so an answer that saw a restricted folder is always marked as such before it can be shared.",
+    "de": "Der Assistent liest Ihre Ordner, Markierungen und Dateiversionen jetzt nach denselben Zugriffsprüfungen wie alle anderen. Antworten, die einen eingeschränkten Ordner einsehen, werden vor dem Teilen immer entsprechend gekennzeichnet."
   },
   {
     "en": "The assistant you connected to Piloti, such as Claude or Cursor, can now ask Piloti a question for you and gets Piloti's own answer, with your rights; each question and answer is kept in a private conversation of yours. Agents built on the Agent2Agent standard can ask Piloti the same way.",
@@ -7072,6 +7152,10 @@
     "de": "Wenn ARCHOS für einen Anhang keinen Ordner vorschlagen kann und die meisten früheren Anhänge dieses Absenders in einem Ordner abgelegt wurden, wird dieser Ordner eingetragen und mit „Wie bei den letzten E-Mails von …“ gekennzeichnet. Ohne Ihr Zutun wird dort nichts abgelegt: Antworten, die ohne Klick abgelegt werden, landen weiterhin nur im von ARCHOS vorgeschlagenen Ordner."
   },
   {
+    "en": "When ARCHOS makes a PowerPoint deck, it now sees every slide side by side before handing it over, looks closer at any that seem off, and checks the whole deck again after fixing them, even for a deck of 15 slides.",
+    "de": "Wenn ARCHOS eine PowerPoint-Präsentation erstellt, sieht es jetzt alle Folien nebeneinander, bevor es sie übergibt, prüft auffällige Folien genauer und kontrolliert nach den Korrekturen noch einmal die gesamte Präsentation – auch bei 15 Folien."
+  },
+  {
     "en": "When ARCHOS reads back a long result or an earlier part of the conversation, or hands a question to deep research, the Herleitung names that step instead of calling it a document read.",
     "de": "Wenn ARCHOS ein längeres Ergebnis oder einen früheren Gesprächsabschnitt erneut aufruft oder eine Frage an Deep Research weiterleitet, benennt die Herleitung diesen Schritt, statt ihn als Dokumentenlektüre zu bezeichnen."
   },
@@ -7534,6 +7618,10 @@
   {
     "en": "When you ask since when a guideline has been binding at your project's site, the answer now gives the date from the platform's reviewed records, the same date the citation shows. It no longer looks the date up on the web and cites a newsletter for it.",
     "de": "Wenn Sie fragen, seit wann eine Richtlinie am Projektstandort verbindlich ist, nennt die Antwort jetzt das Datum aus den geprüften Datensätzen der Plattform – dasselbe Datum wie in der Quellenangabe. Sie sucht das Datum nicht mehr im Web und belegt es mit einem Newsletter."
+  },
+  {
+    "en": "When you ask the assistant to put a draft into the project, it is pointed at the right step again, so the document lands in your folder instead of staying in its working files.",
+    "de": "Wenn Sie den Assistenten bitten, einen Entwurf im Projekt abzulegen, wird er wieder zum richtigen Schritt geleitet, sodass das Dokument in Ihrem Ordner landet und nicht in seinen Arbeitsdateien verbleibt."
   },
   {
     "en": "When you ask the assistant to undo or correct one of your personal notes, it now removes or replaces that note instead of adding a second one that contradicts it.",

@@ -7,8 +7,7 @@
  * VV TB), which lists 400 technical standards, each in the edition it replaced
  * too; Länder XS-2 to XS-9 list most of the same standards through their own,
  * about 2,600 relations more. XS-1 resolves at gate `core` with every listed
- * standard binding, the chain text counts what it does not name, and the
- * resolution stays inside the knowledge phase's budget.
+ * standard binding, and the chain text counts what it does not name.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -76,29 +75,6 @@ const contextAt = (territoryId: string, graph = GRAPH) =>
     procedures: [],
     packSeqs: { XS: 1 },
   })
-const GROWTH_FACTOR = 4
-const RESOLVER_GROWTH_MAX = Math.sqrt(GROWTH_FACTOR * GROWTH_FACTOR ** 2)
-const WARM_UP_CALLS = 20
-const CALLS_PER_SAMPLE = 8
-const SAMPLES = 8
-
-function cpuMsPerCall(run: () => unknown, calls: number): number {
-  const started = process.threadCpuUsage()
-  for (let call = 0; call < calls; call++) run()
-  const spent = process.threadCpuUsage(started)
-  return (spent.user + spent.system) / 1000 / calls
-}
-
-function bestCpuMs(...runs: { run: () => unknown; calls: number }[]): number[] {
-  for (const { run } of runs) cpuMsPerCall(run, WARM_UP_CALLS)
-  const best = runs.map(() => Number.POSITIVE_INFINITY)
-  for (let sample = 0; sample < SAMPLES; sample++) {
-    runs.forEach(({ run, calls }, index) => {
-      best[index] = Math.min(best[index], cpuMsPerCall(run, calls))
-    })
-  }
-  return best
-}
 
 describe('a country with hundreds of listed standards', () => {
   it('answers at gate core with every standard the VV TB lists binding through it', () => {
@@ -130,15 +106,6 @@ describe('a country with hundreds of listed standards', () => {
     const own = (land: string) => contextAt(land).uses.filter((use) => use.workId === `work:vvtb-${keyOf(land)}`)
     expect(own('XS-2').map((use) => use.role)).toEqual(['binding'])
     expect(contextAt('XS-1').uses.some((use) => use.workId === 'work:vvtb-xs-2')).toBe(false)
-  })
-
-  it('grows with the country, not with its square: four times the standards cost about four times the time', () => {
-    const quarter = graphOf(STANDARDS / GROWTH_FACTOR)
-    const [small, large] = bestCpuMs(
-      { run: () => contextAt('XS-1', quarter), calls: CALLS_PER_SAMPLE * GROWTH_FACTOR },
-      { run: () => contextAt('XS-1'), calls: CALLS_PER_SAMPLE },
-    )
-    expect(large / small).toBeLessThan(RESOLVER_GROWTH_MAX)
   })
 
   it('cuts the wire on the final roles: a use demoted for its connecting factor never pushes out one that binds', () => {

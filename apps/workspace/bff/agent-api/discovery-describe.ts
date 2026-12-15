@@ -4,7 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { layerSchema, resolveField } from './layered-schema'
-import { refusalStatusOf, unknownOperation } from './discovery-call'
+import { pinnedToolRefusal, refusalStatusOf, unknownOperation } from './discovery-call'
 import { inputSchemaOf } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
 import { annotationsOf } from './operation'
@@ -21,42 +21,60 @@ function schemaView(opName: string, schema: JsonSchemaNode, field: string | unde
   return { shown: { ...(field === undefined ? {} : { field }), ...(layered ? { layered: true } : {}), inputSchema } }
 }
 
+type Described = { described: Record<string, unknown> } | { refusal: CallToolResult }
+
+function described(ctx: McpCallContext, name: string, field: string | undefined): Described | null {
+  const backend = findVisibleBackendOperation(ctx.principal, name)
+  if (backend) {
+    const view = schemaView(backend.name, backend.inputSchema as JsonSchemaNode, field)
+    if ('refusal' in view) return view
+    return {
+      described: {
+        name: backend.name,
+        domain: backend.domain,
+        summary: backend.summary,
+        description: backend.description,
+        annotations: backend.annotations,
+        sensitivity: null,
+        ...view.shown,
+      },
+    }
+  }
+  const op = findVisibleOperation(ctx.principal, name)
+  if (!op || pinnedToolRefusal(ctx, op.name)) return null
+  const view = schemaView(op.name, inputSchemaOf(op), field)
+  if ('refusal' in view) return view
+  return {
+    described: {
+      name: op.name,
+      domain: op.domain,
+      summary: op.summary,
+      description: op.description,
+      annotations: annotationsOf(op),
+      sensitivity: op.sensitivity ?? null,
+      ...view.shown,
+    },
+  }
+}
+
+export function describedForSearch(ctx: McpCallContext, name: string): Record<string, unknown> | null {
+  const found = described(ctx, name, undefined)
+  return found && 'described' in found ? found.described : null
+}
+
 export function describeOperation(ctx: McpCallContext, args: unknown): CallToolResult {
   const startedAt = Date.now()
   const parsed = describeInput.safeParse(args)
   if (!parsed.success) return failure('describe-operation needs { name, field? }.')
-  const { field } = parsed.data
-  const backend = findVisibleBackendOperation(ctx.principal, parsed.data.name)
-  if (backend) {
-    recordOperationCalled(ctx, { operation: 'describe-operation', domain: backend.domain, decision: 'run', status: 200, startedAt })
-    const view = schemaView(backend.name, backend.inputSchema as JsonSchemaNode, field)
-    if ('refusal' in view) return view.refusal
-    return success({
-      name: backend.name,
-      domain: backend.domain,
-      summary: backend.summary,
-      description: backend.description,
-      annotations: backend.annotations,
-      sensitivity: null,
-      ...view.shown,
-    })
-  }
-  const op = findVisibleOperation(ctx.principal, parsed.data.name)
-  if (!op) {
-    const refusal = unknownOperation(ctx, parsed.data.name)
+  const found = described(ctx, parsed.data.name, parsed.data.field)
+  if (!found) {
+    const op = findVisibleOperation(ctx.principal, parsed.data.name)
+    const refusal = (op && pinnedToolRefusal(ctx, op.name)) || unknownOperation(ctx, parsed.data.name)
     recordOperationCalled(ctx, { operation: 'describe-operation', domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt })
     return refusal
   }
-  recordOperationCalled(ctx, { operation: 'describe-operation', domain: op.domain, decision: 'run', status: 200, startedAt })
-  const view = schemaView(op.name, inputSchemaOf(op), field)
-  if ('refusal' in view) return view.refusal
-  return success({
-    name: op.name,
-    domain: op.domain,
-    summary: op.summary,
-    description: op.description,
-    annotations: annotationsOf(op),
-    sensitivity: op.sensitivity ?? null,
-    ...view.shown,
-  })
+  if ('refusal' in found) return found.refusal
+  const domain = typeof found.described.domain === 'string' ? found.described.domain : null
+  recordOperationCalled(ctx, { operation: 'describe-operation', domain, decision: 'run', status: 200, startedAt })
+  return success(found.described)
 }

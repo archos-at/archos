@@ -376,12 +376,12 @@ export const fakeFetch = (real: typeof fetch) => async (input: RequestInfo | URL
     const added = {
       ...reply(current.id, ME, 0, String(input.body).trim(), (input.mentions as AnnotationReplyView['mentions']) ?? []),
       id: `${current.id}-posted-${Date.now()}`,
-      addressesPiloti: input.addressesPiloti === true,
+      addressesAgent: input.addressesAgent === true,
     }
     const next = { ...current, replies: [...current.replies, added], updatedAt: new Date().toISOString() }
     annotations = annotations.map((annotation) => (annotation.id === next.id ? next : annotation))
     const answersAgent = isAgentKind(current.authorKind) && current.kind === 'question' && current.status !== 'resolved' && current.status !== 'dismissed'
-    const wake = !added.addressesPiloti && !answersAgent ? 'none' : WAKES ? 'queued' : 'off'
+    const wake = !added.addressesAgent && !answersAgent ? 'none' : WAKES ? 'queued' : 'off'
     if (wake === 'queued') setTimeout(() => wakeReply(current.id), 4_000)
     return json({ annotation: next, replyId: added.id, wake }, 201)
   }
@@ -429,8 +429,8 @@ export const fakeFetch = (real: typeof fetch) => async (input: RequestInfo | URL
       annotations = annotations.filter((annotation) => annotation.id !== current.id)
       return new Response(null, { status: 204 })
     }
-    const { delegateToPiloti, carryToCurrent, expectedStatus: _seen, ...change } = body() as Partial<AnnotationView> & {
-      delegateToPiloti?: boolean
+    const { delegateToAgent, carryToCurrent, expectedStatus: _seen, ...change } = body() as Partial<AnnotationView> & {
+      delegateToAgent?: boolean
       carryToCurrent?: boolean
       expectedStatus?: string
     }
@@ -441,9 +441,9 @@ export const fakeFetch = (real: typeof fetch) => async (input: RequestInfo | URL
       return json({ annotation: carried })
     }
     const delegation =
-      delegateToPiloti === undefined
+      delegateToAgent === undefined
         ? {}
-        : delegateToPiloti
+        : delegateToAgent
           ? { delegatedBy: ME.userId, delegatedByName: ME.name, delegatedAt: now }
           : { delegatedBy: null, delegatedByName: null, delegatedAt: null }
     const status = change.status ?? current.status
@@ -466,7 +466,7 @@ export const fakeFetch = (real: typeof fetch) => async (input: RequestInfo | URL
       updatedAt: now,
     }
     annotations = annotations.map((annotation) => (annotation.id === next.id ? next : annotation))
-    return json({ annotation: next, ...(delegateToPiloti ? { wake: 'queued' } : {}) })
+    return json({ annotation: next, ...(delegateToAgent ? { wake: 'queued' } : {}) })
   }
   if (url.endsWith(`/api/documents/${FILE.id}/annotations`)) {
     if (method === 'POST') {

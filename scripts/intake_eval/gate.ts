@@ -15,7 +15,8 @@ import {
   type ScreenedValue,
 } from '../../apps/workspace/bff/project-intake/record'
 import {
-  internalIntakeRequestSchema,
+  intakeReadingRecordRequestSchema,
+  intakeReadingWithdrawRequestSchema,
   type DismissedValue,
   type IntakeMode,
   type RecordRefusalReason,
@@ -50,11 +51,15 @@ function needs(request: GateRequest) {
   return { needs: computeNeeds(profile, definition, { mode: request.mode ?? 'active', dismissed: request.dismissed ?? [], records }) }
 }
 
+function withoutOp(body: unknown): unknown {
+  if (typeof body !== 'object' || body === null) return body
+  const { op: _op, ...rest } = body as Record<string, unknown>
+  return rest
+}
+
 function record(request: GateRequest) {
-  const parsed = internalIntakeRequestSchema.safeParse(request.body)
-  if (!parsed.success || parsed.data.op !== 'record') {
-    return { status: 400, error: parsed.success ? 'not a record body' : parsed.error.issues[0]?.message }
-  }
+  const parsed = intakeReadingRecordRequestSchema.safeParse(withoutOp(request.body))
+  if (!parsed.success) return { status: 400, error: parsed.error.issues[0]?.message }
   const profile: ProjectProfile = ProjectProfileSchema.parse(request.profile ?? {})
   const readableFiles = new Set(request.readableFiles ?? [])
   const dismissed = request.dismissed ?? []
@@ -75,10 +80,8 @@ function record(request: GateRequest) {
 }
 
 function withdraw(request: GateRequest) {
-  const parsed = internalIntakeRequestSchema.safeParse(request.body)
-  if (!parsed.success || parsed.data.op !== 'withdraw') {
-    return { status: 400, error: parsed.success ? 'not a withdraw body' : parsed.error.issues[0]?.message }
-  }
+  const parsed = intakeReadingWithdrawRequestSchema.safeParse(withoutOp(request.body))
+  if (!parsed.success) return { status: 400, error: parsed.error.issues[0]?.message }
   const profile: ProjectProfile = ProjectProfileSchema.parse(request.profile ?? {})
   const plan = planWithdraw(profile, definition, parsed.data.keys, {
     now: new Date().toISOString(),

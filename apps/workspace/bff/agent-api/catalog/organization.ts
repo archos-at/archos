@@ -18,6 +18,7 @@ import {
   zdrPutSchema,
 } from '@/lib/organizations/organization-wire'
 import { listOrganizationMemoryQuerySchema } from '@/lib/projects/project-memory-wire'
+import { agentOrganizationMemoryBodySchema } from '@/lib/projects/agent-memory-wire'
 import { decideConventionBodySchema } from '@/lib/office-conventions/office-conventions-wire'
 import { createRoleSchema, updateRoleSchema } from '@/lib/authz/role-wire'
 import { createCredentialSchema, providerModeSchema } from '@/lib/llm-credentials/credential-wire'
@@ -228,11 +229,13 @@ export const organizationOperations = [
     domain: 'organization',
     summary: 'Add an organization memory item',
     description:
-      'Records one item of organization-wide knowledge that every project then carries. Any member may add one. ' +
+      'Records one item of organization-wide knowledge that every project then carries and everyone in the organization reads: ' +
+      'a convention for all projects, never a finding about one project or one person. Any member may add one. ' +
       'Returns the created item with its id. Check organization-memory-list first to avoid a duplicate.',
     method: 'POST',
     path: '/api/organization/memory',
     body: createOrgMemorySchema,
+    agentBody: agentOrganizationMemoryBodySchema,
     load: () => import('@/app/api/organization/memory/route'),
   },
   {

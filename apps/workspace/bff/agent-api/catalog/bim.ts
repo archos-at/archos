@@ -9,6 +9,15 @@ const modelParams = z.object({
   modelId: z.string().describe('The BIM model (revision) id, from bim-model-list.'),
 })
 
+const queryParams = z.object({
+  modelId: z
+    .string()
+    .max(255)
+    .describe(
+      'The BIM model (revision) id, from bim-model-list. The product’s own agent may give a part of the file name instead, and may leave `params` out for the one model the project holds of its own; a model on the office shelf is read only when named.'
+    ),
+})
+
 export const bimOperations = [
   {
     name: 'bim-model-list',
@@ -40,16 +49,28 @@ export const bimOperations = [
     domain: 'bim',
     summary: 'Ask a structured question of a BIM model',
     description:
-      'One deterministic query on one model, as numbers and rows, by `op`: overview, health, schedule, compliance, ' +
-      'compliance-diff, profile, takeoff, compare, types, elements, element, properties, aggregate. Use it for ' +
-      'every count, sum and filter; never estimate. Start with `overview` and copy storey names exactly; read ' +
-      '`properties` before filtering on a property you have not seen. A missing value is about the export, not the ' +
-      'building; compliance reads published values only and never says the building complies. A number the export ' +
-      'lacks (clear height, sill height, an unpublished area): ifc-measure. Changes nothing. Model id: ' +
-      'bim-model-list.',
+      'Exact facts about one model as numbers and rows, for every count, sum and filter about this building; ' +
+      'changes nothing. Rooms are IfcSpace elements contained in a storey, so "which storey" is answered by ' +
+      'containment, not geometry.\n' +
+      'By `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` ' +
+      'what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. ' +
+      '`properties` the property names and values the model uses; read it before filtering on a property you have ' +
+      'not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by ' +
+      'GlobalId. `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per ' +
+      'element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum ' +
+      'and avg skip elements without the quantity and say "of X of Y elements", so report both. `profile` ' +
+      'project facts the model implies, as proposals. `compliance` the rule catalogue over published ' +
+      'values: met, not met, or UNDECIDABLE when the value is not published; it reads no geometry, so it ' +
+      'orients and never certifies. `compliance-diff` and `compare` take the older revision in ' +
+      '`body.baseModelId`.\n' +
+      'Filters (`ifcTypes`, `storeys`, `nameContains`, `material` as the export names it, `classification`, ' +
+      '`globalIds`, `properties`) apply to `elements`, `aggregate` and `takeoff`. An unknown key is rejected. A ' +
+      'missing value is a fact about the export, not the building; a number the export lacks (clear height, an ' +
+      'unpublished area) is for ifc-measure. A `Link:` path or a BCF export path in a result is data to copy ' +
+      'verbatim.',
     method: 'POST',
     path: '/api/bim/models/[modelId]/query',
-    params: modelParams,
+    params: queryParams,
     body: bimQuerySchema,
     readOnly: true,
     load: () => import('@/app/api/bim/models/[modelId]/query/route'),

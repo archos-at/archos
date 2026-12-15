@@ -22,6 +22,8 @@ import { useDocumentsStore } from '@/features/documents/store'
 import { getPosthogSessionId } from '@/lib/analytics/posthog'
 import { afterTemporarySettled } from '../lib/temporary-conversation'
 import {
+  focusElementOf,
+  focusPassageOf,
   focusRegionOf,
   openCanvasFocus,
   registerCanvasChatSender,
@@ -428,6 +430,8 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         focus_version_id: canvas ? canvas.versionId : (subject?.versionId ?? null),
         focus_version_state: openVersionState(canvas ? canvas.versionState : subject?.versionState),
         ...(canvas ? { focus_region: canvas.region ? focusRegionOf(canvas.region) : null } : {}),
+        ...(canvas?.element ? { focus_element: focusElementOf(canvas.element) } : {}),
+        ...(canvas?.passage ? { focus_passage: focusPassageOf(canvas.passage) } : {}),
         ...(canvas?.replyInThread ? { reply_in_thread: true } : {}),
         source_preset: useLayoutStore.getState().activeSourcePreset ?? null,
         reasoning_effort: effort,

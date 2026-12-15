@@ -120,7 +120,7 @@ def _proposals(context: ChatTurnContext) -> str:
 
 _NOTES_DOCTRINE = (
     "What was concluded earlier: no law and no confirmed fact; the conversation outranks it, and a correction "
-    "is recorded with `remember`. A note written in this conversation appears here from the next turn on."
+    "is recorded as a memory note. A note written in this conversation appears here from the next turn on."
 )
 
 

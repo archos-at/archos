@@ -448,8 +448,8 @@ install it.
 file a note (ADR-0180): personal, read by the person alone, or project and
 organization, read by other people. The choice is a model's judgement, and the
 harm is a note about a person on a shelf other people read. Run it before and
-after a change to the reflection prompt, the `remember` tool's description or
-schema, or the personal-data filter.
+after a change to the reflection prompt, a memory operation's description or
+`agentBody`, or the personal-data filter.
 
 Seventy labelled exchanges live in
 [`tests/fixtures/memory_shelves/cases.yaml`](../../tests/fixtures/memory_shelves/cases.yaml):
@@ -459,18 +459,19 @@ matter in a project fact or talk about a third person. Each runs three times thr
 
 - `reflection` runs the production `run_memory_reflection`: its prompt, schema,
   sanitiser and writers.
-- `tool` binds the production `remember` tool to the same model, with the
-  case's user message as the turn. It is one model step, so a call the tool
-  refused is not handed back for a second try.
+- `tool` binds the production memory operation, as the pinned tool the chat
+  agent is served (`ops__memory_note_create`, its `scope` the shelf), to the same
+  model, with the case's user message as the turn. It is one model step, so a
+  call a presenter refused is not handed back for a second try.
 
-Only `bff_http.post_json` is faked, so the client-side filters still run and a
-note counts when it would have been sent. The fake accepts organization writes,
+Only the door call (`call_tool_result`) is faked, so the presenters' and the
+client's filters still run and a note counts when it would have been sent. The fake accepts organization writes,
 which a default deployment refuses and turns into a card, so an organization
 note here is the model's intent. The model is the one
 `workflow.memory_reflection_llm` names in `configs/config_oib_openrouter.yml`,
 the boot fallback; `--model` runs another. In production the chat model decides
-the `remember` call, so the `tool` pass is a reading of the tool's description
-and schema, not of a live turn.
+the memory call, so the `tool` pass is a reading of the operations' descriptions
+and schemas, not of a live turn.
 
 Four numbers per pass, each as n of N with the spread over runs, for what was
 written and for what the model proposed before the filters:

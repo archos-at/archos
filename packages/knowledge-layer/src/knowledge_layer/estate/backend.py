@@ -6,7 +6,6 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import Literal
 
 from deepagents.backends.protocol import BackendProtocol
 from deepagents.backends.protocol import EditResult
@@ -80,7 +79,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-DESCRIBED_SHELVES: dict[Mount, Literal["project", "office_shelf"]] = {"project": "project", "office": "office_shelf"}
+FOLDER_LISTS: dict[Mount, str] = {"project": "project-folder-list", "office": "office-shelf-folder-list"}
 
 
 class EstateBackend(BackendProtocol):
@@ -398,20 +397,27 @@ class EstateBackend(BackendProtocol):
             return {}
 
     async def _described(self, mount: Mount | None) -> dict[str, str]:
-        from agent.common.bff_http import SignedEnvelope
-        from agent.knowledge.estate_tree_client import read_estate_tree
-        from agent.project_context import get_request_envelope_from_context
+        from agent.project_context import get_project_id_from_context
+        from agent.tools.workspace.register import read_operation_result
 
-        shelf = DESCRIBED_SHELVES.get(mount) if mount is not None else None
-        header, signature = get_request_envelope_from_context()
-        if shelf is None or not header or not signature:
+        operation = FOLDER_LISTS.get(mount) if mount is not None else None
+        project_id = get_project_id_from_context()
+        if operation is None or (mount == "project" and not project_id):
             return {}
+        named = {"params": {"id": project_id}} if mount == "project" else {}
         try:
-            tree = await read_estate_tree(shelf, SignedEnvelope(header=header, signature=signature), limit=1)
+            listed = await read_operation_result(operation, named)
         except Exception:  # noqa: BLE001 - a description is a line beside the counts, never worth the listing
             logger.info("estate: no folder descriptions", exc_info=True)
             return {}
-        return {folder.path: folder.description for folder in tree.folders if folder.description}
+        folders = listed.structured.get("folders") if listed and not listed.is_error and listed.structured else None
+        if not isinstance(folders, list):
+            return {}
+        return {
+            folder["path"]: folder["description"]
+            for folder in folders
+            if isinstance(folder, dict) and isinstance(folder.get("path"), str) and folder.get("description")
+        }
 
     async def _folder_card(self, parsed: EstatePath) -> Listing | None:
         from .listing import has_real_readme
