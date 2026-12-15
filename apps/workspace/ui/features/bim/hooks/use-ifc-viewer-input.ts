@@ -104,6 +104,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   }
 
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    wheelPivotRef.current = null
     event.currentTarget.focus({ preventScroll: true })
     event.currentTarget.setPointerCapture(event.pointerId)
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -410,10 +411,9 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       const rect = canvas.getBoundingClientRect()
       const at = { at: event.timeStamp, x: event.clientX, y: event.clientY }
       const previous = wheelPivotRef.current
-      const point = continuesWheelGesture(previous, at) && previous
-        ? previous.point
-        : surfaceAt(event.clientX, event.clientY)
-      wheelPivotRef.current = { ...at, point }
+      const reuse = continuesWheelGesture(previous, at) && previous !== null
+      const point = reuse ? previous.point : surfaceAt(event.clientX, event.clientY)
+      wheelPivotRef.current = reuse ? { ...previous, at: at.at } : { ...at, point }
       renderer
         .getCamera()
         .zoom(
@@ -433,6 +433,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   }, [runCameraLoop, compact, surfaceAt])
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
+    wheelPivotRef.current = null
     const renderer = rendererRef.current
     if (!renderer || !ready) return
     const step = keyboardCameraStep(event.key)
