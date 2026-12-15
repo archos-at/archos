@@ -60,6 +60,7 @@ const sceneMeshes: unknown[] = []
 const caps: { uploads: unknown[][]; clears: number } = { uploads: [], clears: 0 }
 
 const entityBoxes = new Map<number, { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }>()
+const raycastHidden: number[][] = []
 const raycasts: ({ point: { x: number; y: number; z: number }; snap?: string } | null)[] = []
 
 const camera = {
@@ -119,7 +120,8 @@ vi.mock('@ifc-lite/renderer', () => ({
     async pick(): Promise<null> {
       return null
     }
-    raycastScene() {
+    raycastScene(_x: number, _y: number, options?: { hiddenIds?: Set<number> }) {
+      raycastHidden.push(options?.hiddenIds ? [...options.hiddenIds] : [])
       const next = raycasts.shift()
       if (!next) return null
       return {
@@ -208,6 +210,7 @@ const lastRender = (): RecordedRender => {
 beforeEach(() => {
   renders.length = 0
   raycasts.length = 0
+  raycastHidden.length = 0
   entityBoxes.clear()
   sceneMeshes.length = 0
   caps.uploads.length = 0
@@ -916,6 +919,18 @@ describe('what the pointer rests on', () => {
 
     fireEvent.pointerLeave(canvas)
     expect(onHover).toHaveBeenLastCalledWith(null)
+  })
+
+  it('looks through a room to the floor it stands on, as a click does', async () => {
+    const onHover = vi.fn()
+    const room: BimViewerElement = { globalId: 'g-r1', expressId: 22, ifcType: 'IfcSpace', name: 'Wohnen', storeyName: 'EG' }
+    raycasts.push({ point: { x: 1, y: 2, z: 3 } })
+    const { container } = await mountLoaded({ onHover, elements: [...ELEMENTS, room] })
+    raycastHidden.length = 0
+
+    fireEvent.pointerMove(container.querySelector('canvas')!, { pointerId: 1, clientX: 40, clientY: 30 })
+    await waitFor(() => expect(onHover).toHaveBeenCalled())
+    expect(raycastHidden.at(-1)).toEqual([22])
   })
 })
 
