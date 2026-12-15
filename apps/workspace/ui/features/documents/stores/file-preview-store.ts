@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { useChatStore } from '@/features/chat/store'
-import { sideOfThisPage } from '@/components/shell/rail-mode'
+import { sideOfThisPage } from '@/components/shell/org-sections'
 import { PHONE_ON_ITS_SIDE_QUERY } from '@/hooks/phone-on-its-side'
 import type { CanvasQuestion } from '../lib/canvas-turn-client'
 import type { DocumentScope } from '../components/document-actions'

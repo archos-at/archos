@@ -5,7 +5,8 @@ vi.mock('@/features/layout/store', () => ({
 }))
 vi.mock('@/features/documents/discard-session-resources', () => ({ discardSessionDocumentsResources: vi.fn() }))
 
-import { composerSubjectFor, useChatStore } from '@/features/chat/store'
+import { useChatStore } from '@/features/chat/store'
+import { composerSubjectFor } from '@/features/chat/lib/composer-subject-side'
 import type { ComposerSubject } from '@/features/chat/types'
 import type { FileItem } from '../components/project-file-workspace'
 import { useFilePreviewStore } from './file-preview-store'

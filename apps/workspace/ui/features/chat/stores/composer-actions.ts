@@ -1,22 +1,11 @@
 import type { DraftMention } from '@/lib/mentions/mention-text'
-import { sideOfThisPage } from '@/components/shell/rail-mode'
 import type { ComposerExcerpt, ComposerPrefill, ComposerSubject } from '../types'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 
-export const subjectOnSide = (
-  subject: ComposerSubject | null,
-  side: string | null | undefined
-): Pick<MessagesSlice, 'composerSubject' | 'composerSubjectSide'> => ({ composerSubject: subject, composerSubjectSide: side })
-
-export const composerSubjectFor = (
-  state: Pick<MessagesSlice, 'composerSubject' | 'composerSubjectSide'>,
-  side: string | null
-): ComposerSubject | null =>
-  state.composerSubjectSide === undefined || state.composerSubjectSide === side ? state.composerSubject : null
-
 export const createComposerActions = (
   set: MessagesSet,
-  get: MessagesGet
+  get: MessagesGet,
+  pageSide: () => string | null | undefined
 ): Pick<
   MessagesSlice,
   | 'setComposerPrefill'
@@ -37,7 +26,7 @@ export const createComposerActions = (
       set(
         {
           composerPrefill: prefill,
-          ...(subject !== undefined ? subjectOnSide(subject ?? null, sideOfThisPage()) : {}),
+          ...(subject !== undefined ? { composerSubject: subject ?? null, composerSubjectSide: pageSide() } : {}),
         },
         false,
         'setComposerPrefill'
@@ -49,7 +38,7 @@ export const createComposerActions = (
     },
 
     setComposerSubject: (subject: ComposerSubject | null) => {
-      set(subjectOnSide(subject, sideOfThisPage()), false, 'setComposerSubject')
+      set({ composerSubject: subject, composerSubjectSide: pageSide() }, false, 'setComposerSubject')
     },
 
     setComposerTemporary: (temporary: boolean) => {

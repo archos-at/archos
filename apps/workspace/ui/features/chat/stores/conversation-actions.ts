@@ -13,7 +13,7 @@ import {
 } from '../lib/conversation-records'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 import { titledByFirstMessage } from '../lib/conversation-title'
-import { composerSubjectFor, subjectOnSide } from './composer-actions'
+import { composerSubjectFor, subjectOnSide } from '../lib/composer-subject-side'
 
 const sideKeyOf = (projectId: string | null): string => projectId ?? ''
 

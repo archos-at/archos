@@ -9,7 +9,7 @@ import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversatio
 import { turnStateFor } from './messages-store'
 import { withoutUnseenAnswer } from '../lib/turn-selectors'
 import { createNewConversation } from './new-conversation'
-import { subjectOnSide } from './composer-actions'
+import { subjectOnSide } from '../lib/composer-subject-side'
 import { hydratingConversationIds, sideLoadsChangeHands } from './session-server-sync'
 import type { SessionsSlice } from './sessions-store'
 
