@@ -141,6 +141,7 @@ export const files = {
     noInlinePreview: 'No inline preview for this file type. Download the file to view the full document.',
     textTruncated:
       'Only the beginning of this file is shown. Download it to read the whole thing.',
+    passageMissing: 'Passage no longer found:',
     status: 'Status',
     properties: 'Properties',
     summaryMore: 'Show full summary',
@@ -178,7 +179,6 @@ export const files = {
       takeRoom: 'Measure a room',
       annotate: 'Annotation',
       ask: 'Ask',
-      needsPdf: 'Measuring works on PDF drawings',
       askOnlyCurrent: 'Asking works on the current revision',
       hint: {
         measure: 'Distances and areas, in the drawing’s scale',
@@ -1697,7 +1697,11 @@ export const files = {
     about: 'About',
     askingAboutPage: 'Whole page · page {page}',
     askingAboutFrame: 'Frame · page {page}',
+    askingAboutElement: 'Element · {name}',
+    askingAboutPassage: 'Passage · “{text}”',
     frameClear: 'Ask without the frame',
+    elementClear: 'Ask without the element',
+    passageClear: 'Ask without the passage',
     thisFile: 'this file',
     showFile: 'Show file',
     expandFile: 'Open larger',
@@ -2884,6 +2888,8 @@ export const files = {
         marks: 'Annotations',
         none: 'No annotations in this selection.',
         entry: 'No. {number} · Page {page} · {kind} · {status}',
+        entryOnPassage: 'No. {number} · Passage · {kind} · {status}',
+        passage: 'On “{text}”',
         status: {
           open: 'open',
           resolved: 'resolved',

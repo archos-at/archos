@@ -38,8 +38,8 @@ import { ChangesRow } from './change-panel'
 
 export function ViewDetailsContent({ state, detailsLead }: { state: DocumentViewState; detailsLead?: ReactNode }): JSX.Element {
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = state
-  const { isOfficeRendition, previewUrl } = state
-  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isModel, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMetadataPanel, showMark, showPage, shownFinding, shownType, t, wellSeen } = state
+  const { previewUrl, surface } = state
+  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMetadataPanel, showMark, showPage, shownFinding, t, wellSeen } = state
   return (
     <div data-testid="file-preview-rail" className="flex flex-col">
               <ThreadRailViews
@@ -75,7 +75,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                   className="shrink-0"
                   testId="file-preview-lifecycle-badge"
                 />
-                {isOfficeRendition && previewUrl && (
+                {surface.kind === 'pages' && surface.converted && previewUrl && (
                   <span className="text-muted-foreground text-xs" data-testid="file-preview-rendition-note">
                     {t('preview.renditionNote', { name: file.filename })}
                   </span>
@@ -112,7 +112,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 )}
               </div>
               )}
-              {isModel && (
+              {surface.kind === 'model' && (
                 <>
                   <IfcFileFacts documentId={file.id} projectId={projectId} className="mb-3" />
                   <ModelDetailsRows model={state.model} onOpen={state.openModelTool} className="mb-5" />
@@ -277,7 +277,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                       <QuarantineFindings
                         verdict={heldVerdict}
                         onShowFinding={
-                          shownType === 'application/pdf'
+                          surface.kind === 'pages' && !surface.picture
                             ? (finding) => {
                                 setShownPage(null)
                                 setShownFinding(finding)

@@ -49,6 +49,7 @@ export interface ModelViewOptions {
   projectId: string | null
   linkRoute: ModelLinkRoute
   canCollaborate: boolean
+  ask: ((element: { globalId: string; name: string | null; ifcClass: string | null; storey: string | null }) => void) | null
   touch: boolean
   measures: boolean
   openModel: (header: BimModelHeaderView, view: BimModelView) => void
@@ -60,7 +61,7 @@ interface ShownView {
 }
 
 export function useModelViewController(options: ModelViewOptions) {
-  const { enabled, documentId, filename, projectId, linkRoute, canCollaborate, touch, measures, openModel } = options
+  const { enabled, documentId, filename, projectId, linkRoute, canCollaborate, ask, touch, measures, openModel } = options
   const t = useTranslations(bimCopy)
   const { locale } = useLocale()
   const own = enabled ? documentId : null
@@ -371,6 +372,14 @@ export function useModelViewController(options: ModelViewOptions) {
     [elementList, selectedGlobalId]
   )
 
+  const askAboutSelected = useMemo(
+    () =>
+      ask && selected
+        ? () => ask({ globalId: selected.globalId, name: selected.name, ifcClass: selected.ifcType, storey: selected.storeyName })
+        : null,
+    [ask, selected]
+  )
+
   const stepBack = useCallback((): boolean => {
     if (viewport.measure.active) {
       viewport.measure.setActive(false)
@@ -398,6 +407,7 @@ export function useModelViewController(options: ModelViewOptions) {
   }, [viewport.measure, toolTab, closeTool, propertiesOpen, closeProperties, marks, selectedGlobalId, setView])
 
   return {
+    askAboutSelected,
     asOneStep,
     captureFailed,
     closeProperties,

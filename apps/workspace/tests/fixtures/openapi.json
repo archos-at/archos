@@ -14414,6 +14414,34 @@
                     "additionalProperties": false,
                     "description": "A view of the model: camera, section planes, and the selected, hidden and coloured elements by IFC GlobalId."
                   },
+                  "passage": {
+                    "description": "The words of a text file (Markdown, CSV, plain text) the mark is about; then it is a point on page 1.",
+                    "type": "object",
+                    "properties": {
+                      "exact": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "The words the mark is about, as they read in the text file."
+                      },
+                      "prefix": {
+                        "default": "",
+                        "description": "Up to 64 characters just before them, to tell apart words that occur twice.",
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "suffix": {
+                        "default": "",
+                        "description": "Up to 64 characters just after them.",
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "exact"
+                    ],
+                    "additionalProperties": false
+                  },
                   "versionId": {
                     "type": "string",
                     "format": "uuid"
@@ -21176,6 +21204,37 @@
                         "required": [
                           "page",
                           "points"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "element": {
+                        "description": "An element of the document when it is an IFC model: the answer reads that element from the model first and is about it. Not with region.",
+                        "type": "object",
+                        "properties": {
+                          "globalId": {
+                            "type": "string",
+                            "pattern": "^[0-9A-Za-z_$]{22}$",
+                            "description": "Its IFC GlobalId, from bim-model-query or an earlier answer."
+                          }
+                        },
+                        "required": [
+                          "globalId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "passage": {
+                        "description": "A passage of the document when it is a text file (Markdown, CSV, plain text): the answer is about that passage. Not with region or element.",
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2000,
+                            "description": "The passage, word for word as the document has it, at most 2000 characters."
+                          }
+                        },
+                        "required": [
+                          "text"
                         ],
                         "additionalProperties": false
                       }

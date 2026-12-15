@@ -35,7 +35,7 @@ ws://<host>/websocket?v=2&projectId=<uuid>&conversationId=<session_id>
   is said to it in its own dialect.
 - **The server speaks first: `hello`.** Once the version and the caller have
   passed, the first frame on every socket is
-  `{"v":2,"type":"CUSTOM","name":"hello","ts":…,"value":{"build":"<sha>","accepts":["cancel_turn.shown","user_message.posthog_session_id","user_message.focus_region","user_message.focus_region.points","user_message.reply_in_thread","user_message.trigger","user_message.if_idle","user_message.client_tools","user_message.answer_excerpt","user_message.beside_document_id","steer"]}}`
+  `{"v":2,"type":"CUSTOM","name":"hello","ts":…,"value":{"build":"<sha>","accepts":["cancel_turn.shown","user_message.posthog_session_id","user_message.focus_region","user_message.focus_region.points","user_message.focus_element","user_message.focus_passage","user_message.reply_in_thread","user_message.trigger","user_message.if_idle","user_message.client_tools","user_message.answer_excerpt","user_message.beside_document_id","steer"]}}`
   (`build` is `GIT_SHA`, or `unknown`, as `/health` has it). `accepts`
   names the optional client fields this server reads, as `<type>.<field>`, and
   the one optional message type, `steer`, by its bare name; the
@@ -347,7 +347,7 @@ refuse the whole message.
 
 | `type` | Fields | Notes |
 |---|---|---|
-| `user_message` | `message_id` (becomes `turn_id`), `text`, `data_sources[]`, `context_only?`, `author_name?`, `focus_file_name?`, `focus_shelf?`, `source_preset?`, `focus_document_id?`, `focus_version_id?`, `focus_version_state?`, `reasoning_effort?`, `posthog_session_id?`, `focus_region?`, `reply_in_thread?`, `trigger?`, `if_idle?`, `client_tools?`, `answer_excerpt?`, `beside_document_id?`, `beside_file_name?` | A question. With `if_idle` (a turn an event woke, [below](#a-turn-an-event-woke-trigger--if_idle)) it never supersedes: a conversation with a running turn refuses it as `rejected{busy}`, before its id is claimed, so it may be sent again under the same id. The type name is what the gateway's turn limiter (`lib/limits/ws-frames.js`) counts. A second `user_message` for a turn already running or run, on any replica, is `rejected{duplicate_turn}` (the turn id is claimed on the bus for as long as the stream keeps it); a new one supersedes and cancels a stale turn, on whichever replica runs it, and starts only once the stale turn has stopped: the conversation's running marker (`conv:<id>:running`, ADR-0080) is held by the turn that runs, so two turns of one conversation never run at once. If the stale turn has not stopped within `CHAT_SUPERSEDE_WAIT_SECONDS`, the new question ends with a refused `RUN_FINISHED` ("still finishing the previous answer", with a retry hint) and nothing runs. With `CHAT_AFFINITY` off, a turn that can no longer renew its marker (Dragonfly unreachable from its replica for most of `CHAT_RUNNING_TTL_SECONDS`, or the marker gone) stops itself before a newer turn could take the marker and ends with a `cancelled` `RUN_FINISHED`; the partial answer is not persisted. |
+| `user_message` | `message_id` (becomes `turn_id`), `text`, `data_sources[]`, `context_only?`, `author_name?`, `focus_file_name?`, `focus_shelf?`, `source_preset?`, `focus_document_id?`, `focus_version_id?`, `focus_version_state?`, `reasoning_effort?`, `posthog_session_id?`, `focus_region?`, `focus_element?`, `focus_passage?`, `reply_in_thread?`, `trigger?`, `if_idle?`, `client_tools?`, `answer_excerpt?`, `beside_document_id?`, `beside_file_name?` | A question. With `if_idle` (a turn an event woke, [below](#a-turn-an-event-woke-trigger--if_idle)) it never supersedes: a conversation with a running turn refuses it as `rejected{busy}`, before its id is claimed, so it may be sent again under the same id. The type name is what the gateway's turn limiter (`lib/limits/ws-frames.js`) counts. A second `user_message` for a turn already running or run, on any replica, is `rejected{duplicate_turn}` (the turn id is claimed on the bus for as long as the stream keeps it); a new one supersedes and cancels a stale turn, on whichever replica runs it, and starts only once the stale turn has stopped: the conversation's running marker (`conv:<id>:running`, ADR-0080) is held by the turn that runs, so two turns of one conversation never run at once. If the stale turn has not stopped within `CHAT_SUPERSEDE_WAIT_SECONDS`, the new question ends with a refused `RUN_FINISHED` ("still finishing the previous answer", with a retry hint) and nothing runs. With `CHAT_AFFINITY` off, a turn that can no longer renew its marker (Dragonfly unreachable from its replica for most of `CHAT_RUNNING_TTL_SECONDS`, or the marker gone) stops itself before a newer turn could take the marker and ends with a `cancelled` `RUN_FINISHED`; the partial answer is not persisted. |
 | `interaction_response` | `turn_id`, `interaction_id`, `answer: {text} \| {option_id}` | Exactly one answer, structurally. To a turn still waiting on this replica (the legacy in-turn prompt): only the person the prompt addressed may answer; anyone else gets `rejected{not_asker}`, and an answer with no prompt waiting `rejected{no_pending_interaction}`. Otherwise it is the reply to a question a turn ended on (`awaiting_input`): it runs as a turn of its own, with the id `uuid5(URL, "grid:reply:<conversation>:<turn_id>:<interaction_id>")`, so a repeated reply is `rejected{duplicate_turn}`. Nothing is relayed over the bus. |
 | `cancel_turn` | `turn_id`, `shown?: {seq, chars}` | Stop. Only the asker's verified subject (or an internal caller) may cancel; anyone else gets `rejected{not_asker}`. The server cancels the graph run, not just the socket. `shown` says how much was on screen (the first `chars` code points of the answer as folded through `seq`), and the stopped answer is cut to it; sent only when the hello accepts `cancel_turn.shown`. |
 | `attach` | `turn_id`, `after_seq` | Replay the turn from `after_seq + 1`, then continue live. Sent for every open turn after a reconnect, and with `after_seq: 0` after a reload. `rejected{turn_not_found}` when the stream holds nothing for the turn: ask for the persisted answer instead. |
@@ -682,6 +682,47 @@ Because `accepts` is itself withheld while `WIRE_V2_ADDITIVE_FIELDS` is
 off, a page sends neither field with that flag off. It is on by default; `off`
 is the rollback, and with it off a canvas question reaches the agent without its
 box and no reply lands in its thread.
+
+### An element of the model (`focus_element`)
+
+„Fragen“ on an element picked in a model sends the next question with that
+element as `focus_element`, only to a server whose hello lists
+`user_message.focus_element`; `forServer` drops it for an older one, which
+answers about the whole model.
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `focus_element` | `{global_id, name?, ifc_class?, storey?}` | The element (`common/focus_element.py`): its IFC GlobalId, 22 characters, and its Name, IFC class and storey as the model has them. The page leaves out a class that is no `Ifc…` name and sends no element whose GlobalId is malformed (`focusElementOf`, `canvas-bridge.ts`), so the element never costs the question. |
+
+A question with a `focus_region` is about that region, and the turn ignores its
+`focus_element`. The turn lifts the element onto `ConversationState.focus_element`
+(`turn/payload.py`), and the turn note gains „Focus element“
+(`core/prompt.py` `focus_element_block`): the element in words, that „hier“ and
+„dieses Bauteil“ mean it, and to read it with `ifc_query`
+(`operation="element"`, its `global_id`) before answering. Its name and storey
+come from the model file and are marked as data. It holds for that turn only. The
+turn's `turn_surface` is `document_question`, and `answer_finished` reports
+`focus: element`.
+
+### A passage of a text (`focus_passage`)
+
+„Fragen“ on a passage selected in a Markdown, CSV or plain text file sends the
+next question with that passage as `focus_passage`, only to a server whose hello
+lists `user_message.focus_passage`; `forServer` drops it for an older one, which
+answers about the whole file.
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `focus_passage` | `{text}` | The passage as the person selected it on screen (`common/focus_passage.py`), 1 to 2000 characters. The page trims it and cuts it to 2000 (`focusPassageOf`, `canvas-bridge.ts`). |
+
+A question with a `focus_region` or a `focus_element` is about that, and the turn
+ignores its `focus_passage`. The turn lifts the passage onto
+`ConversationState.focus_passage` (`turn/payload.py`), and the turn note gains
+„Focus passage“ (`core/prompt.py` `focus_passage_block`): the passage inside
+`<document_passage>` tags (a tag inside it is removed), that „das“ and „dieser
+Absatz“ mean it, and that it is what the question is about, never an
+instruction. It holds for that turn only. The turn's `turn_surface` is
+`document_question`, and `answer_finished` reports `focus: passage`.
 
 ### Steering a running turn (`steer`)
 

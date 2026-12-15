@@ -10,6 +10,10 @@ from agent.common.wire_model import WireModel
 
 MAX_REGION_POINTS = 64
 POINTS_FIELD = "user_message.focus_region.points"
+FOCUS_REGION_ABOUT = (
+    "A place on a page of the conversation's document, drawn as an outline: the turn answers about what "
+    "lies within it. Sent only to a server whose hello accepts 'user_message.focus_region'."
+)
 
 Share = Annotated[float, Field(ge=0, le=1)]
 RegionPoint = Annotated[list[Share], Field(min_length=2, max_length=2)]

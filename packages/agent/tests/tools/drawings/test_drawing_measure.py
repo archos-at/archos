@@ -345,10 +345,21 @@ async def test_a_page_the_file_does_not_have_is_said(store: StandIn) -> None:
     assert "page 9 is not in the document (2 pages)" in await _run(operation="sheet", page=9)
 
 
-async def test_a_file_that_is_no_pdf_is_sent_to_the_tool_that_reads_it(store: StandIn) -> None:
+async def test_a_dxf_is_read_as_the_page_it_is_drawn_as(store: StandIn) -> None:
+    store.hold(data=b"0\nSECTION", media="application/dxf", pdf=PDF)
+
     text = await _run(operation="sheet", document="Lageplan.dxf")
 
-    assert "is no PDF" in text and "dxf_measure" in text and store.reads == 0
+    assert text.startswith("File: Lageplan.dxf, page 1\nSheet:")
+    assert [asked.query for asked in store.asked_of("GET /v1/files/{id}/bytes")] == [{"form": "pdf"}]
+
+
+async def test_a_file_without_pages_is_sent_to_the_tool_that_reads_it(store: StandIn) -> None:
+    store.hold(data=b"ISO-10303-21;", media="application/x-step")
+
+    text = await _run(operation="sheet", document="Haus.ifc")
+
+    assert "has no pages to read" in text and "ifc_measure" in text
 
 
 async def test_a_licensed_copy_is_not_read(store: StandIn, monkeypatch) -> None:

@@ -199,8 +199,8 @@ describe('listing the rooms of a drawing', () => {
     await expect(listRooms(session([]), DOC_ID, {})).rejects.toBeInstanceOf(FeatureDisabledError)
   })
 
-  it('lists nothing for a document that is no PDF drawing', async () => {
-    vi.mocked(getAccessibleDocument).mockResolvedValue(doc({ filename: 'Baubeschreibung.docx' }))
+  it('lists nothing for a document without pages', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue(doc({ filename: 'Haus.ifc', contentType: 'application/octet-stream' }))
     expect(await listRooms(session(), DOC_ID, {})).toEqual({
       versionId: null,
       nextCursor: null,
@@ -320,8 +320,8 @@ describe('listing the rooms of a drawing', () => {
 })
 
 describe('reading the rooms of a page', () => {
-  it('refuses a document the tape does not read', async () => {
-    vi.mocked(getAccessibleDocument).mockResolvedValue(doc({ filename: 'Lageplan.dxf' }))
+  it('refuses a document without pages', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue(doc({ filename: 'Notizen.txt', contentType: 'text/plain' }))
     await expect(readRooms(session(), DOC_ID, { page: 1 })).rejects.toBeInstanceOf(UnprocessableError)
   })
 

@@ -18,7 +18,10 @@ export const useAskedArea = create<AskedAreaState>(() => ({ area: null }))
 
 export function keepAskedArea(questionId: string, sent: AskFrame | null, askedAt = new Date()): void {
   useAskedArea.setState({
-    area: sent ? { documentId: sent.documentId, region: sent.region, drawnOn: sent.drawnOn, questionId, askedAt } : null,
+    area:
+      sent && 'region' in sent
+        ? { documentId: sent.documentId, region: sent.region, drawnOn: sent.drawnOn, questionId, askedAt }
+        : null,
   })
 }
 

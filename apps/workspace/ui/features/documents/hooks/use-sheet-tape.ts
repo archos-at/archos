@@ -63,7 +63,6 @@ export type TapeTargets = (documentId: string, page: number) => Promise<SnapTarg
 
 export interface SheetTape {
   available: boolean
-  needsPdf: boolean
   active: boolean
   mode: TapeMode
   setMode: (mode: TapeMode) => void
@@ -99,7 +98,6 @@ const NO_ANSWER = { reading: null, refusal: null, count: null } as const
 
 export const IDLE_TAPE: SheetTape = {
   available: false,
-  needsPdf: false,
   active: false,
   mode: 'drawn',
   setMode: () => undefined,
@@ -136,14 +134,12 @@ const near = (a: PagePoint, b: PagePoint, size: PageSize, px: number) =>
 export function useSheetTape({
   documentId,
   available,
-  needsPdf = false,
   active,
   measure = measureOnSheet,
   targets = fetchSnapTargets,
 }: {
   documentId: string
   available: boolean
-  needsPdf?: boolean
   active: boolean
   measure?: TapeMeasure
   targets?: TapeTargets
@@ -405,7 +401,6 @@ export function useSheetTape({
   return useMemo(
     () => ({
       available: offered,
-      needsPdf,
       active: active && offered,
       mode,
       setMode,
@@ -437,7 +432,6 @@ export function useSheetTape({
     }),
     [
       offered,
-      needsPdf,
       active,
       mode,
       setMode,

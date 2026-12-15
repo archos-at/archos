@@ -28,7 +28,7 @@ import { useChatStore } from '@/features/chat/store'
 import { inboxClient, type InboxClient } from '@/lib/inbox/client'
 import { ARCHIVE_UNDO_MS, useUndoableArchive } from '@/features/collaboration/hooks/use-undoable-archive'
 import { registerCanvasFocusProvider } from '@/features/chat/lib/canvas-bridge'
-import { askFrameOn } from '@/features/chat/ask-frame'
+import { askFrameOn, regionOf } from '@/features/chat/ask-frame'
 import { reviewCounts } from '../lib/review-counts'
 import { reviewFocusOf } from '../lib/review-focus'
 import { rebased, type HeldDecision } from '../lib/held-decision'
@@ -98,7 +98,7 @@ export function useDocumentReview(
   const [notice, setNotice] = useState<'conflict' | null>(null)
   const { carried, fetchCarried, retryCarried } = useCarriedAnnotations({ enabled, documentId, revision, canvas })
 
-  const { load, stored, setAnnotations, canAnnotate, canMeasure, measureNeedsPdf, pilotiWakes, canInvite, canMeet, canMention, setAttempt, replace, drop, fetchList } =
+  const { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, canInvite, canMeet, canMention, setAttempt, replace, drop, fetchList } =
     useAnnotationList({ enabled, documentId, room, setDraft, setSelectedId })
   const round = useReviewRound({ documentId, enabled, room, afterItems: fetchList })
   const meeting = useReviewMeeting({ documentId, enabled: enabled && canMeet, room, afterItems: fetchList })
@@ -316,7 +316,7 @@ export function useDocumentReview(
   focusNow.current = () =>
     reviewFocusOf({
       documentId,
-      frame: askFrameOn(documentId)?.region ?? null,
+      frame: regionOf(askFrameOn(documentId)),
       draft,
       selected: annotations.find((annotation) => annotation.id === selectedId) ?? null,
       document: agentOptions ?? null,
@@ -518,7 +518,7 @@ export function useDocumentReview(
     [annotations, listed, selectedId, documentId]
   )
 
-  const tape = useSheetTape({ documentId, available: canMeasure, needsPdf: measureNeedsPdf, active: tool === 'measure' })
+  const tape = useSheetTape({ documentId, available: canMeasure, active: tool === 'measure' })
 
   const rooms = useDetectedRooms({ documentId, available: canMeasure && canAnnotate, canKeep: canAnnotate, peerId: room.peerId, afterKeep: fetchList })
 

@@ -812,11 +812,13 @@ words. **Anmerkung** takes a pin in hand: press where it goes and write. The
 draft is one field: the first @ names who has it next, the line under it says
 so („Sie → Anna Berger · einarbeiten“; with no @, you keep it: „Sie · einarbeiten“), and **Setzen** sets
 it. Where your office measures, **Messen** stands beside it on a computer and a
-tablet, for everyone who may open the document, since it keeps nothing; on a
-DXF drawing it stays and says „Messen geht auf PDF-Plänen“, and an office file
-carries Anmerkung alone. A photo or another picture (JPG, PNG, WebP) is measured
-like a scanned plan: set its scale once at a length you know under „Maßstab
-prüfen“, then Messen gives lengths and areas. On Meine Ablage you set
+tablet, for everyone who may open the document, since it keeps nothing: on a
+PDF, on a photo or another picture (JPG, PNG, WebP), on a Word, Excel or
+PowerPoint file and on a DXF drawing, each measured on the pages the preview
+shows. Where the page does not confirm its own scale, as on a picture, a scan,
+an office file or a DXF, set the scale once at a length you know under „Maßstab
+prüfen“ (on a DXF, the scale bar in its frame), then Messen gives lengths and
+areas. On Meine Ablage you set
 Anmerkungen, measure and frame a place to ask as anywhere else, and
 ARCHOS answers an Anmerkung addressed to it there too. On a drawing, and on a file named as one
 (Grundriss, Schnitt, Lageplan) whose pages have not been read, rooms are measured from
@@ -903,6 +905,21 @@ steps the plan back, but leaves an annotation you have started writing; with
 text in it, Escape stays with the field. On a touch screen a finger drag moves the plan, so the bar also carries
 **Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger. With a
 frame already standing, **Fragen** asks about that frame at once.
+
+**A passage of a text.** In a Markdown, CSV or plain text file, select the
+words you mean: **Anmerkung · Fragen** appears above them, as over a frame on a
+plan. **Anmerkung** sets an Anmerkung on exactly those words. They stay
+shaded, with the Anmerkung's numbered pin at their end, and a click on the
+words or the pin opens its thread below them. It is an Anmerkung like any
+other: it has a number, a Zuständige, a Frist, a thread, a row in the
+Postfach and a line in the Protokoll, where „Textstelle“ and the quoted words
+stand in place of the page. When a new Fassung moves the words, the Anmerkung
+finds them again. When the words are gone, the Anmerkung is named under the
+text as „Textstelle nicht mehr gefunden“ and still opens. **Fragen** asks the
+way a frame does: beside a conversation, the chip above the field says
+„Textstelle · „…““ and the next question carries the passage. On the page, it
+opens your own conversation about the file. ARCHOS answers about exactly that
+passage, and when it proposes an Anmerkung on a text, it quotes the words too.
 
 **The bar under the plan** carries those words and, with a mouse or trackpad,
 **−** and **+** to zoom out and in (on a touch screen you pinch instead). The
@@ -1129,6 +1146,9 @@ What to expect:
 
 - The scale comes from the unit the file names. A file that names none is drawn
   to fit the sheet, and the title block says „Nicht maßstäblich“.
+- **Messen** works on the sheet as on any plan. The tape does not take the
+  scale from the title block on its word: set it once under „Maßstab prüfen“
+  on the scale bar in the frame, and lengths and areas follow.
 - The text in the drawing (parcel numbers, street names, labels) is searchable
   in the viewer and is what the file is indexed by, so a question about a parcel
   number finds the file.

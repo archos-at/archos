@@ -145,6 +145,7 @@ export const files: typeof en.files = {
       'Für diesen Dateityp gibt es keine Inline-Vorschau. Laden Sie die Datei herunter, um das vollständige Dokument anzusehen.',
     textTruncated:
       'Es wird nur der Anfang dieser Datei angezeigt. Laden Sie die Datei herunter, um den vollständigen Inhalt zu lesen.',
+    passageMissing: 'Textstelle nicht mehr gefunden:',
     status: 'Status',
     properties: 'Eigenschaften',
     summaryMore: 'Vollständige Zusammenfassung',
@@ -182,7 +183,6 @@ export const files: typeof en.files = {
       takeRoom: 'Raum messen',
       annotate: 'Anmerkung',
       ask: 'Fragen',
-      needsPdf: 'Messen geht auf PDF-Plänen',
       askOnlyCurrent: 'Fragen geht auf der aktuellen Fassung',
       hint: {
         measure: 'Strecken und Flächen im Maßstab der Zeichnung',
@@ -1716,7 +1716,11 @@ export const files: typeof en.files = {
     about: 'Zu',
     askingAboutPage: 'Ganze Seite · Seite {page}',
     askingAboutFrame: 'Ausschnitt · Seite {page}',
+    askingAboutElement: 'Bauteil · {name}',
+    askingAboutPassage: 'Textstelle · „{text}“',
     frameClear: 'Ohne Ausschnitt fragen',
+    elementClear: 'Ohne Bauteil fragen',
+    passageClear: 'Ohne Textstelle fragen',
     thisFile: 'dieser Datei',
     showFile: 'Datei anzeigen',
     expandFile: 'Größer öffnen',
@@ -2904,6 +2908,8 @@ export const files: typeof en.files = {
         marks: 'Anmerkungen',
         none: 'Keine Anmerkungen in dieser Auswahl.',
         entry: 'Nr. {number} · Seite {page} · {kind} · {status}',
+        entryOnPassage: 'Nr. {number} · Textstelle · {kind} · {status}',
+        passage: 'Zu „{text}“',
         status: {
           open: 'offen',
           resolved: 'erledigt',

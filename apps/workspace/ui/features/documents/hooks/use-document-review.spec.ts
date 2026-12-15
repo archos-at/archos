@@ -82,7 +82,7 @@ describe('the review', () => {
           return HttpResponse.json(
             listBody({
               annotations: [view({ id: 'm', documentId: 'doc_1' })],
-              measureNeedsPdf: true,
+              canMeasure: true,
               agentWakes: true,
               canInvite: true,
               canMeet: true,
@@ -101,11 +101,11 @@ describe('the review', () => {
     await waitFor(() => expect(result.current.annotations).toHaveLength(1))
     expect(result.current.canAnnotate).toBe(true)
     expect(result.current.canMeet).toBe(true)
-    expect(result.current.tape.needsPdf).toBe(true)
+    expect(result.current.tape.available).toBe(true)
 
     rerender({ id: 'doc_2' })
     expect(result.current.annotations).toEqual([])
-    expect(result.current.tape.needsPdf).toBe(false)
+    expect(result.current.tape.available).toBe(false)
     expect(result.current.canAnnotate).toBe(false)
     expect(result.current.agentWakes).toBe(false)
     expect(result.current.canInvite).toBe(false)

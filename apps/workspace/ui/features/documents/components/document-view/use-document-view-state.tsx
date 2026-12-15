@@ -1,5 +1,5 @@
 import { documentDisplayName } from '@/lib/documents/display-name'
-import { INLINE_PREVIEW_CONTENT_TYPES, isHtmlViewSource, isPagePicture, isRenditionSource } from '@/lib/documents/preview-types'
+import { surfaceOf } from '@/lib/documents/file-surface'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { firstFinding, quarantineVerdictOf, type QuarantineFinding } from '@/lib/upload-screening/quarantine'
 import { useLocale, useTranslations } from '@/i18n'
@@ -14,7 +14,6 @@ import type { RevisionQuestionOutcome } from '../../lib/revision-question-client
 import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
-import { isTextPageType } from '../file-text-page'
 import { inferDocumentKind, isDrawingKind, namedAsDrawing } from '../../document-kind'
 import type { OpenMarksAtApproval } from '../document-review-controls'
 import { useDocumentActions } from '../document-actions'
@@ -22,6 +21,7 @@ import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from '..
 import { useFileFacts } from '../../hooks/use-file-facts'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { useDocumentReview } from '../../hooks/use-document-review'
+import { usePassageMarks } from '../../hooks/use-passage-marks'
 import { usePreviewLoader } from '../../hooks/use-preview-loader'
 import { usePlanCalibration } from './plan-layer'
 import { usePlanMarks, type PlanTool, type StepFrom } from './use-plan-marks'
@@ -40,7 +40,15 @@ import { useAskedAreaShown, usePlanFrame } from './plan-frame'
 import { usePlanAnswer, usePlanRevision } from './plan-answer'
 import { useCanvasBeside, useViewerTargetShown } from './use-view-links'
 import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
-import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import {
+  dropAskFrame,
+  holdAskFrame,
+  type AskedElement,
+  type AskedPassage,
+  type DrawnFrame,
+  type FramedRegion,
+} from '@/features/chat/ask-frame'
+import { useHeldAskFocus } from '@/features/chat/held-ask'
 import { dropAskedArea } from '@/features/chat/asked-area'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
@@ -51,8 +59,6 @@ import type { DocumentScope } from '../document-actions'
 import { useModelViewController, type ModelLinkRoute, type ModelTool } from '@/features/bim/model-view'
 import { handModelView, type BimModelHeaderView, type BimModelView } from '@/features/bim/model-handoff'
 import { openModel as openModelBeside } from '../../open-model'
-
-const PREVIEW_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
 
 export function outsideProjectShelfOf(scope: DocumentScope): OutsideProjectShelf | null {
   if (scope === 'officeShelf') return 'office_shelf'
@@ -132,11 +138,11 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     contentType: file.contentType,
     tags: file.tags,
   })
-  const isModel = kind === 'model'
-  const isOfficeRendition = isRenditionSource(file)
-  const canPreview = PREVIEW_TYPES.includes(file.contentType ?? '') || isOfficeRendition
-  const isTextual = isTextPageType(file.contentType)
-  const isHtmlView = !isOfficeRendition && isHtmlViewSource(file)
+  const surface = useMemo(
+    () => surfaceOf({ contentType: file.contentType, filename: file.filename }),
+    [file.contentType, file.filename]
+  )
+  const isModel = surface.kind === 'model'
 
   const {
     previewUrl,
@@ -150,13 +156,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     previewRequest,
     loadPreview,
     handlePdfFailed,
-    renditionType,
-  } = usePreviewLoader({ file, canPreview, isTextual, isOfficeRendition })
+  } = usePreviewLoader({ file, surface })
 
-  const isImage = !isOfficeRendition && (file.contentType ?? '').startsWith('image/')
-  const isPhoto = isImage && isSitePhoto(file)
-  const pagePicture = isImage && isPagePicture(file.contentType)
-  const shownType = isOfficeRendition ? renditionType : file.contentType
+  const isPhoto = isSitePhoto(file)
+  const pagePicture = surface.kind === 'pages' && surface.picture
   const isFailed = file.status === 'failed'
   const isHeld = file.status === 'quarantined'
   const heldVerdict = useMemo(
@@ -176,7 +179,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const hasOwnershipBlock = file.authoredBy === 'agent' || canCollaborate || Boolean(projectId && !chatHosted)
 
   const [wellRef, wellSeen] = useSeenOnce<HTMLDivElement>()
-  const pagesInWell = canPreview && Boolean(previewUrl) && (shownType === 'application/pdf' || pagePicture)
+  const pagesInWell = surface.kind === 'pages' && Boolean(previewUrl)
   const reviewEnabled = pagesInWell && showMetadataPanel && !isHeld
   const opened = visible && showMetadataPanel && !isHeld
   useEffect(() => {
@@ -199,6 +202,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       chatHosted,
     },
   }), file.id)
+  const textMarked = surface.kind === 'text' && Boolean(previewText) && showMetadataPanel && !isHeld
+  const passageMarks = usePassageMarks(file.id, { enabled: textMarked, viewerUserId, revision: reviewRevision })
   const shownMarks = file.marks ?? null
   useEffect(() => {
     if (!reviewEnabled || review.load !== 'ready' || !onMarksChanged) return
@@ -233,8 +238,14 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const askRefusal = canAsk && !review.revisions.isCurrent ? t('preview.drawingTools.askOnlyCurrent') : null
   const shownVersion = review.revisions.shown?.versionId ?? null
   const askAbout = useCallback(
-    (region: FramedRegion | null) => {
-      const drawn = region ? { region, drawnOn: shownVersion } : null
+    (about: FramedRegion | AskedElement | AskedPassage | null) => {
+      const drawn: DrawnFrame | null = !about
+        ? null
+        : 'globalId' in about
+          ? { element: about }
+          : 'text' in about
+            ? { passage: about }
+            : { region: about, drawnOn: shownVersion }
       if (drawn) dropAskedArea()
       if (!chatHosted && askShelf) askAboutFile({ projectId: null, shelf: askShelf, file, navigate: (href) => router.push(href) })
       if (chatHosted || askShelf) {
@@ -250,6 +261,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     },
     [askShelf, chatHosted, file, projectId, router, scope, shownVersion, t]
   )
+  const holdsPlace = isModel || surface.kind === 'text'
+  const canAskHeld = holdsPlace && !isHeld && mayChat && (chatHosted || filed)
+  useHeldAskFocus({ documentId: file.id, fileName: file.filename, versionId: null, versionState: file.versionState ?? null, shelf }, holdsPlace && chatHosted)
   const parked = useFilePreviewStore((state) => state.file?.id === file.id && state.hidden)
   useEffect(() => {
     if (parked) dropAskFrame(file.id)
@@ -313,6 +327,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     linkRoute: modelLinkRoute,
     openModel: openOtherModel,
     canCollaborate,
+    ask: canAskHeld ? askAbout : null,
     touch: layout.device !== 'pointer',
     measures: measuresOn(layout.device),
   })
@@ -408,18 +423,12 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const planTools = useMemo(() => {
     const offered = new Set<PlanTool>()
     if (!reviewEnabled || review.load !== 'ready') return offered
-    if (measuresOn(layout.device) && (review.tape.available || review.tape.needsPdf)) offered.add('measure')
+    if (measuresOn(layout.device) && review.tape.available) offered.add('measure')
     if (review.canAnnotate) offered.add('point')
     if (canAsk && layout.device !== 'pointer') offered.add('ask')
     return offered
-  }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, canAsk, layout.device])
-  const refusedTools = useMemo(
-    () => ({
-      ...(review.tape.needsPdf ? { measure: t('preview.drawingTools.needsPdf') } : {}),
-      ...(askRefusal ? { ask: askRefusal } : {}),
-    }),
-    [review.tape.needsPdf, askRefusal, t]
-  )
+  }, [reviewEnabled, review.load, review.tape.available, review.canAnnotate, canAsk, layout.device])
+  const refusedTools = useMemo(() => (askRefusal ? { ask: askRefusal } : {}), [askRefusal])
   const { offered: framed, ask: askFramed } = frame
   const takeTool = useCallback(
     (tool: PlanTool) => {
@@ -527,7 +536,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     assigneeNames,
     canCollaborate,
     canManage,
-    canPreview,
     chatHosted,
     closedProjectName,
     details,
@@ -550,12 +558,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     indexedReady,
     isFailed,
     isHeld,
-    isHtmlView,
     isLoading,
-    isModel,
-    isOfficeRendition,
     isPhoto,
-    isTextual,
     kind,
     layout,
     linkedLocus: plan.linkedLocus,
@@ -596,6 +600,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     frame,
     answer,
     askAbout,
+    askPassage: canAskHeld && surface.kind === 'text' ? askAbout : null,
+    passageMarks: textMarked ? passageMarks : null,
     askSearch,
     searchable,
     searchRequest,
@@ -624,8 +630,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     showPage,
     shownFinding,
     shownPage,
-    shownType,
     similarAsk,
+    surface,
     t,
     viewerTarget,
     viewerUserId,

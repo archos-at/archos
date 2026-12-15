@@ -99,7 +99,8 @@ DESCRIPTIONS = {
         "its `basis` is then the evidence to check against the sheet: the measured value with its tolerance, "
         "the printed figure, the schedule row, the clause. The same finding on several documents: one call per "
         "document, one shared `link` label. On a building model a mark sits on its elements: `elements` (GlobalIds "
-        "`ifc_query` or `ifc_measure` gave this turn) instead of `page` and a place; no `finding` there. "
+        "`ifc_query` or `ifc_measure` gave this turn) instead of `page` and a place, no `finding` there; on a text "
+        "file on its words, verbatim, as `passage`. "
         f"At most {MAX_PROPOSALS_PER_CALL} per call, most important first. "
         f"The file is called Dokument or Fassung, never Plan. {_FRAME} {_DOCUMENT}"
     ),
