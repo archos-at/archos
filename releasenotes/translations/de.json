@@ -4984,6 +4984,10 @@
     "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
   },
   {
+    "en": "Previews of Word, Excel and PowerPoint files ARCHOS makes for you now show the typeface they are set in, so a deck or workbook looks in the preview as it will look when you open it.",
+    "de": "Vorschauen der von ARCHOS für Sie erstellten Word-, Excel- und PowerPoint-Dateien zeigen jetzt die verwendete Schriftart, damit eine Präsentation oder Arbeitsmappe in der Vorschau so aussieht wie nach dem Öffnen."
+  },
+  {
     "en": "Previews of spreadsheets and text files saved on Windows show euro signs, dashes and curly quotes again instead of leaving them blank.",
     "de": "Vorschauen von unter Windows gespeicherten Tabellen und Textdateien zeigen Eurozeichen, Gedankenstriche und typografische Anführungszeichen wieder an, statt sie leer zu lassen."
   },
