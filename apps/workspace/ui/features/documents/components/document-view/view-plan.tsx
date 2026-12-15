@@ -15,6 +15,8 @@ import type { RoomView } from '@/lib/document-rooms/wire'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { ArmedHint, PlanTools, offersWords, type ArmedWait } from './plan-tools'
+import { AnnotateHelp } from '../review/annotate-help'
+import { MeasureHelp } from '../review/measure/measure-help'
 import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
 import { LinkQuestionLine } from './link-question-line'
@@ -266,6 +268,10 @@ function PlanPages({ state, meeting, well }: { state: DocumentViewState; meeting
               inHand={state.toolInHand}
               onArm={state.takeTool}
               refused={state.refusedTools}
+              help={{
+                measure: <MeasureHelp touch={state.layout.device !== 'pointer'} onSheet={review.tape.unscaled(review.tape.page ?? viewPage)} />,
+                point: <AnnotateHelp touch={state.layout.device !== 'pointer'} />,
+              }}
             />
           ) : null)
         }
@@ -305,8 +311,11 @@ const waitingTool = (
   if (inHand === 'ask') return frame.offered === null && frame.held === null ? 'ask' : null
   if (inHand === null) return null
   const { tape } = review
-  if (tape.mode === 'count' || tape.points.length > 0 || tape.reading !== null) return null
-  if (tape.unscaled(tape.page ?? page)) return !calibration.shown ? null : calibration.canCalibrate ? 'setScale' : 'noScale'
+  if (tape.mode === 'count' || tape.reading !== null) return null
+  if (tape.points.length > 0) return tape.mode === 'drawn' && tape.phase === 'placing' ? 'chain' : null
+  const unscaled = tape.unscaled(tape.page ?? page)
+  if (unscaled && tape.mode === 'drawn') return 'sheet'
+  if (unscaled) return !calibration.shown ? null : calibration.canCalibrate ? 'setScale' : 'noScale'
   return tape.mode === 'room' ? 'room' : 'measure'
 }
 

@@ -188,7 +188,15 @@ export const files = {
       },
       armed: {
         point: { pointer: 'Click the place.', touch: 'Tap the place.' },
-        measure: { pointer: 'Click the first point.', touch: 'Tap the first point.' },
+        measure: { pointer: 'Click the first point, or drag a rectangle.', touch: 'Tap the first point.' },
+        chain: {
+          pointer: 'Keep clicking. A double click or Enter ends the length, a click on the first point closes the area.',
+          touch: 'Keep tapping. "Done" ends the length, "Close the area" makes it an area.',
+        },
+        sheet: {
+          pointer: 'No scale: you measure on the sheet in millimetres. Click the first point, or drag a rectangle.',
+          touch: 'No scale: you measure on the sheet in millimetres. Tap the first point.',
+        },
         room: { pointer: 'Click inside a room.', touch: 'Tap inside a room.' },
         ask: { pointer: 'Drag a frame around the place.', touch: 'Drag a frame around the place.' },
         setScale: 'No scale found: set it from a known length under “Check the scale”.',
@@ -2416,19 +2424,26 @@ export const files = {
       remindFailed: 'Could not remind. Try again.',
     },
     draftCard: 'New annotation',
+    annotateHelp: {
+      title: 'How to annotate',
+      pin: { name: 'Point', pointer: 'Click the place.', touch: 'Tap the place.' },
+      frame: { name: 'Area', pointer: 'Drag a frame around the detail.', touch: 'Drag a frame around the detail with one finger.' },
+      after: 'Then write your annotation in the card that opens beside it.',
+      keys: { cancel: { key: 'Esc', does: 'cancel' } },
+    },
     measure: {
       label: 'Measure',
       modesLabel: 'What to measure',
       modes: { drawn: 'Length · Area', room: 'Room' },
       modeHelp: {
-        drawn: 'Two points make a length, three or more an area; Enter or a double click ends',
+        drawn: 'Click the points in turn; Enter or a double click ends the length, a click on the first point closes the area, a drag measures a rectangle',
         room: 'One click inside a room gives its area, door openings closed',
       },
       hint: {
         drawn: {
-          start: 'Click the first point',
-          next: 'Enter or a double click ends the length; more points make an area',
-          close: 'Click more corners; Enter, a double click or the first corner ends the area',
+          start: 'Click the first point, or drag a rectangle',
+          next: 'Click the next point; Enter or a double click ends the length',
+          close: 'Keep clicking; Enter or a double click ends the length, the first point closes the area',
         },
         room: { start: 'Click inside the room whose area you need', next: 'Finding the room' },
         escape: 'Esc cancels',
@@ -2436,16 +2451,30 @@ export const files = {
       hintTouch: {
         drawn: {
           start: 'Tap the first point',
-          next: '"Done" ends the length; more points make an area',
-          close: 'Tap more corners, then the first corner or "Done"',
+          next: 'Tap the next point; "Done" ends the length',
+          close: 'Keep tapping; "Done" ends the length, "Close the area" makes it an area',
         },
         room: { start: 'Tap inside the room whose area you need', next: 'Finding the room' },
         zoom: 'Pinch to zoom in for a precise measurement',
       },
       closeArea: 'Close the area',
-      snapped: { vertex: 'Corner · Ctrl/⌘ places freely', edge: 'On line · Ctrl/⌘ places freely' },
+      snapped: { vertex: 'Corner · {key} places freely', edge: 'On line · {key} places freely' },
       noScale:
-        'No scale is known for this page. Set it from a length you know, then you can measure.',
+        'No scale is known for this page. Set it from a length you know, then you can measure rooms.',
+      sheetOnly: 'No scale: measuring on the sheet, in millimetres',
+      help: {
+        title: 'How to measure',
+        line: { name: 'Length', pointer: 'Click the points one after another. A double click or Enter ends.', touch: 'Tap the points one after another. "Done" ends.' },
+        area: { name: 'Area', pointer: 'Finish with a click back on the first point.', touch: '"Close the area", or tap the first point again.' },
+        rectangle: { name: 'Rectangle', pointer: 'Click and drag.', touch: 'Click and drag.' },
+        sheet: 'This page has no scale: you measure on the sheet, in mm. Set it from a known length under "Check the scale".',
+        keys: {
+          free: { does: 'hold: place a point freely, without snapping' },
+          undo: { key: '⌫', does: 'take back the last point' },
+          cancel: { key: 'Esc', does: 'discard the measurement' },
+        },
+      },
+      onSheet: '{value} on the sheet',
       exit: 'Stop measuring',
       finish: 'Done',
       measured: 'Measured: {value}',

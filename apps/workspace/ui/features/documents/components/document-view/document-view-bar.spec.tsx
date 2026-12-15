@@ -163,6 +163,21 @@ describe('the bar of the one view (the default screen)', () => {
     expect(screen.getByTestId('plan-tool-armed')).toBe(hint)
   })
 
+  it('puts the taken tool’s own „?“ beside its word, and none while no tool is in hand', async () => {
+    render(view())
+    const annotate = await screen.findByTestId('inline-annotate')
+    expect(screen.queryByTestId('annotate-help')).toBeNull()
+    expect(screen.queryByTestId('measure-help')).toBeNull()
+
+    fireEvent.click(annotate)
+    expect(annotate.nextElementSibling).toBe(await screen.findByTestId('annotate-help'))
+    expect(screen.queryByTestId('measure-help')).toBeNull()
+
+    fireEvent.click(screen.getByTestId('plan-tool-measure'))
+    expect(screen.getByTestId('plan-tool-measure').nextElementSibling).toBe(await screen.findByTestId('measure-help'))
+    expect(screen.queryByTestId('annotate-help')).toBeNull()
+  })
+
   it('keeps the line a screen reader listens to in place while tools are taken and laid down, and changes only its words', async () => {
     render(view())
     const annotate = await screen.findByTestId('inline-annotate')
@@ -172,30 +187,29 @@ describe('the bar of the one view (the default screen)', () => {
     fireEvent.click(annotate)
     await waitFor(() => expect(region).not.toBeEmptyDOMElement())
     fireEvent.click(screen.getByTestId('plan-tool-measure'))
-    await waitFor(() => expect(region).toHaveTextContent(/^(Click|Tap) the first point\.$/))
+    await waitFor(() => expect(region).toHaveTextContent(/^(Click the first point, or drag a rectangle|Tap the first point)\.$/))
 
     expect(screen.getByTestId('plan-tool-armed')).toBe(region)
   })
 
-  it('on a page with no scale says so when Messen is taken, and where to set it, rather than asking for a point a click would not set', async () => {
+  it('on a page with no scale measures on the sheet when Messen is taken, and still offers to set the scale', async () => {
     serveMarks([], { canMeasure: true, canCalibrate: true, scaled: false })
     render(view())
     fireEvent.click(await screen.findByTestId('plan-tool-measure'))
 
     const hint = within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('plan-tool-armed')
-    await waitFor(() => expect(hint).toHaveAttribute('data-tool', 'setScale'))
-    expect(hint).toHaveTextContent('No scale found: set it from a known length under “Check the scale”.')
+    await waitFor(() => expect(hint).toHaveAttribute('data-tool', 'sheet'))
+    expect(hint).toHaveTextContent(/^No scale: you measure on the sheet in millimetres\. (Click the first point, or drag a rectangle|Tap the first point)\.$/)
     await waitFor(() => expect(screen.getByTestId('scale-button')).toHaveTextContent('Check the scale'))
   })
 
-  it('tells a reader who may not set a scale that the page has none, and who sets it', async () => {
+  it('measures on the sheet for a reader who may not set a scale, too', async () => {
     serveMarks([], { canMeasure: true, canCalibrate: false, scaled: false })
     render(view())
     fireEvent.click(await screen.findByTestId('plan-tool-measure'))
 
     const hint = within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('plan-tool-armed')
-    await waitFor(() => expect(hint).toHaveAttribute('data-tool', 'noScale'))
-    expect(hint).toHaveTextContent('No scale found. It is set by whoever may edit files in this project.')
+    await waitFor(() => expect(hint).toHaveAttribute('data-tool', 'sheet'))
   })
 
   it('finds in the document from ⋯, not from the bar', async () => {

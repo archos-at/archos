@@ -192,7 +192,15 @@ export const files: typeof en.files = {
       },
       armed: {
         point: { pointer: 'Klicken Sie auf die Stelle.', touch: 'Tippen Sie auf die Stelle.' },
-        measure: { pointer: 'Klicken Sie auf den ersten Punkt.', touch: 'Tippen Sie auf den ersten Punkt.' },
+        measure: { pointer: 'Klicken Sie auf den ersten Punkt, oder ziehen Sie ein Rechteck auf.', touch: 'Tippen Sie auf den ersten Punkt.' },
+        chain: {
+          pointer: 'Weiter anklicken. Doppelklick oder Enter beendet die Strecke, ein Klick auf den ersten Punkt schließt die Fläche.',
+          touch: 'Weiter antippen. „Fertig“ beendet die Strecke, „Fläche schließen“ ergibt die Fläche.',
+        },
+        sheet: {
+          pointer: 'Kein Maßstab: Sie messen auf dem Blatt in Millimetern. Klicken Sie auf den ersten Punkt, oder ziehen Sie ein Rechteck auf.',
+          touch: 'Kein Maßstab: Sie messen auf dem Blatt in Millimetern. Tippen Sie auf den ersten Punkt.',
+        },
         room: { pointer: 'Klicken Sie in einen Raum.', touch: 'Tippen Sie in einen Raum.' },
         ask: { pointer: 'Ziehen Sie einen Rahmen um die Stelle.', touch: 'Ziehen Sie einen Rahmen um die Stelle.' },
         setScale: 'Kein Maßstab gefunden: Legen Sie ihn unter „Maßstab prüfen“ an einer bekannten Strecke fest.',
@@ -2435,19 +2443,26 @@ export const files: typeof en.files = {
       remindFailed: 'Erinnern fehlgeschlagen. Bitte erneut versuchen.',
     },
     draftCard: 'Neue Anmerkung',
+    annotateHelp: {
+      title: 'So setzen Sie Anmerkungen',
+      pin: { name: 'Punkt', pointer: 'Auf die Stelle klicken.', touch: 'Auf die Stelle tippen.' },
+      frame: { name: 'Bereich', pointer: 'Einen Rahmen um das Detail ziehen.', touch: 'Mit einem Finger einen Rahmen um das Detail ziehen.' },
+      after: 'Danach schreiben Sie Ihre Anmerkung in die Karte, die sich daneben öffnet.',
+      keys: { cancel: { key: 'Esc', does: 'abbrechen' } },
+    },
     measure: {
       label: 'Messen',
       modesLabel: 'Was messen',
       modes: { drawn: 'Strecke · Fläche', room: 'Raum' },
       modeHelp: {
-        drawn: 'Zwei Punkte ergeben eine Strecke, drei oder mehr eine Fläche; Enter oder Doppelklick beendet',
+        drawn: 'Punkte der Reihe nach anklicken; Enter oder Doppelklick beendet die Strecke, ein Klick auf den ersten Punkt schließt die Fläche, Ziehen misst ein Rechteck',
         room: 'Ein Klick in einen Raum ergibt seine Fläche, Türöffnungen werden geschlossen',
       },
       hint: {
         drawn: {
-          start: 'Klicken Sie auf den ersten Punkt',
-          next: 'Enter oder Doppelklick beendet die Strecke, weitere Punkte ergeben eine Fläche',
-          close: 'Weitere Ecken anklicken; Enter, Doppelklick oder die erste Ecke beendet die Fläche',
+          start: 'Klicken Sie auf den ersten Punkt, oder ziehen Sie ein Rechteck auf',
+          next: 'Nächsten Punkt anklicken; Enter oder Doppelklick beendet die Strecke',
+          close: 'Weiter anklicken; Enter oder Doppelklick beendet die Strecke, der erste Punkt schließt die Fläche',
         },
         room: { start: 'Klicken Sie in den Raum, dessen Fläche Sie brauchen', next: 'Raum wird gesucht' },
         escape: 'Esc bricht ab',
@@ -2455,16 +2470,30 @@ export const files: typeof en.files = {
       hintTouch: {
         drawn: {
           start: 'Tippen Sie auf den ersten Punkt',
-          next: '„Fertig“ beendet die Strecke, weitere Punkte ergeben eine Fläche',
-          close: 'Weitere Ecken antippen, dann die erste Ecke oder „Fertig“',
+          next: 'Nächsten Punkt antippen; „Fertig“ beendet die Strecke',
+          close: 'Weiter antippen; „Fertig“ beendet die Strecke, „Fläche schließen“ ergibt die Fläche',
         },
         room: { start: 'Tippen Sie in den Raum, dessen Fläche Sie brauchen', next: 'Raum wird gesucht' },
         zoom: 'Zum genauen Messen mit zwei Fingern hineinzoomen',
       },
       closeArea: 'Fläche schließen',
-      snapped: { vertex: 'Ecke · Strg/⌘ setzt frei', edge: 'auf Linie · Strg/⌘ setzt frei' },
+      snapped: { vertex: 'Ecke · {key} setzt frei', edge: 'auf Linie · {key} setzt frei' },
       noScale:
-        'Für diese Seite ist kein Maßstab bekannt. Legen Sie ihn mit einer bekannten Strecke fest, dann können Sie messen.',
+        'Für diese Seite ist kein Maßstab bekannt. Legen Sie ihn mit einer bekannten Strecke fest, dann können Sie Räume messen.',
+      sheetOnly: 'Ohne Maßstab: gemessen wird auf dem Blatt, in Millimetern',
+      help: {
+        title: 'So messen Sie',
+        line: { name: 'Strecke', pointer: 'Punkte nacheinander anklicken. Doppelklick oder Enter beendet.', touch: 'Punkte nacheinander antippen. „Fertig“ beendet.' },
+        area: { name: 'Fläche', pointer: 'Zum Schluss wieder auf den ersten Punkt klicken.', touch: '„Fläche schließen“ oder wieder den ersten Punkt antippen.' },
+        rectangle: { name: 'Rechteck', pointer: 'Klicken und ziehen.', touch: 'Klicken und ziehen.' },
+        sheet: 'Diese Seite hat keinen Maßstab: gemessen wird auf dem Blatt, in mm. Unter „Maßstab prüfen“ legen Sie ihn an einer bekannten Strecke fest.',
+        keys: {
+          free: { does: 'gedrückt halten: Punkt frei setzen, ohne Einrasten' },
+          undo: { key: '⌫', does: 'letzten Punkt zurücknehmen' },
+          cancel: { key: 'Esc', does: 'Messung verwerfen' },
+        },
+      },
+      onSheet: '{value} auf dem Blatt',
       exit: 'Messen beenden',
       finish: 'Fertig',
       measured: 'Gemessen: {value}',
