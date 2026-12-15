@@ -128,9 +128,10 @@ function PlanContent({
 function PlanText({ state }: { state: DocumentViewState }): JSX.Element | null {
   const { file, passageMarks, previewText, t } = state
   const sourceRef = useRef<HTMLDivElement | null>(null)
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null)
   if (!previewText) return null
   return (
-    <div className="relative h-fit w-full max-w-[720px]">
+    <div ref={setFrame} className="relative h-fit w-full max-w-[720px]" data-testid="passage-frame">
       <FileTextPage
         text={previewText.text}
         truncated={previewText.truncated}
@@ -140,7 +141,7 @@ function PlanText({ state }: { state: DocumentViewState }): JSX.Element | null {
         sourceRef={sourceRef}
       />
       {passageMarks && <PassageMarksLayer marks={passageMarks} sourceRef={sourceRef} />}
-      <PassagePill documentId={file.id} onAsk={state.askPassage} onMark={passageMarks?.mark ?? null} />
+      <PassagePill documentId={file.id} onAsk={state.askPassage} onMark={passageMarks?.mark ?? null} container={frame} />
     </div>
   )
 }

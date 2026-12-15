@@ -16,8 +16,10 @@ export function PassagePill({
   documentId,
   onAsk,
   onMark,
+  container,
 }: {
   documentId: string
+  container: HTMLElement | null
   onAsk: ((passage: { text: string }) => void) | null
   onMark: ((passage: Passage) => void) | null
 }): JSX.Element | null {
@@ -29,7 +31,7 @@ export function PassagePill({
   if (!onAsk && !(onMark && quote)) return null
 
   return (
-    <SelectionPill rect={selected.rect} coarse={coarse} pillRef={pillRef} testId="passage-pill">
+    <SelectionPill rect={selected.rect} coarse={coarse} pillRef={pillRef} testId="passage-pill" container={container}>
       {onMark && quote && (
         <ToolbarTextButton
           data-attr="passage-annotate"

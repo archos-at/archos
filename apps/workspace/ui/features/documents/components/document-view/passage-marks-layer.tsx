@@ -90,6 +90,7 @@ function useHighlights(marks: readonly PassageMark[], placed: ReadonlyMap<string
 export function PassageMarksLayer({ marks, sourceRef }: { marks: PassageMarks; sourceRef: RefObject<HTMLElement | null> }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const layerRef = useRef<HTMLDivElement | null>(null)
+  const cardRef = useRef<HTMLDivElement | null>(null)
   const { review } = marks
   const draft = review.draft?.passage ?? null
   const placed = usePlaced(marks.marks, draft, sourceRef, layerRef)
@@ -114,6 +115,11 @@ export function PassageMarksLayer({ marks, sourceRef }: { marks: PassageMarks; s
 
   const missing = marks.marks.filter((mark) => !placed.marks.has(mark.id))
   const cardLeft = shown ? Math.max(EDGE, Math.min(shown.left, placed.width - CARD_WIDTH - EDGE)) : EDGE
+  const cardTop = shown ? shown.end.bottom + EDGE : EDGE
+  const opened = review.draft && draft ? 'draft' : (selected?.id ?? null)
+  useEffect(() => {
+    if (opened) cardRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [opened, cardTop])
   const card =
     review.draft && draft ? (
       <DraftCard review={review} draft={review.draft} placement="detached" />
@@ -145,8 +151,9 @@ export function PassageMarksLayer({ marks, sourceRef }: { marks: PassageMarks; s
       })}
       {card && (
         <div
+          ref={cardRef}
           className="pointer-events-auto absolute z-30 w-[min(28rem,calc(100%-1rem))] [&>[data-review-card]]:w-full"
-          style={{ left: cardLeft, top: shown ? shown.end.bottom + EDGE : EDGE }}
+          style={{ left: cardLeft, top: cardTop }}
         >
           {card}
         </div>

@@ -71,11 +71,13 @@ describe('an Anmerkung on the words of a text file', () => {
     expect(screen.getByTestId('passage-mark-7')).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('is set on the selected words, quoting them with what stands around them', async () => {
+  it('is set on the selected words from a pill inside the text, not on the body a modal turns pointer events off on, quoting them with what stands around them', async () => {
     const posted = serveNotes([])
     render(<DocumentView placement="page" file={NOTES} projectId="proj-1" />)
     const words = await selectWords('2,50', 6)
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Annotation' }))
+    const annotate = await screen.findByRole('button', { name: 'Annotation' })
+    expect(screen.getByTestId('passage-frame')).toContainElement(annotate)
+    await userEvent.setup().click(annotate)
 
     const draft = await screen.findByTestId('review-draft')
     await userEvent.type(within(draft).getByTestId('review-draft-body'), 'Nachweis fehlt{Enter}')

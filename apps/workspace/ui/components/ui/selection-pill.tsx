@@ -3,6 +3,7 @@
 import { type JSX, type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FloatingToolbar } from '@/components/ui/floating-toolbar'
+import { cn } from '@/lib/utils'
 
 const GAP = 8
 const PILL_HEIGHT = 28
@@ -96,23 +97,33 @@ export function useSelectionReading<T>(
   return { selected, clear, pillRef }
 }
 
+/** A modal dialog turns pointer events off on the body: inside one, pass the positioned element the selection sits in as `container`. */
 export function SelectionPill({
   rect,
   coarse,
   pillRef,
   testId,
+  container = null,
   children,
 }: {
   rect: DOMRect
   coarse: boolean
   pillRef: RefObject<HTMLDivElement | null>
   testId: string
+  container?: HTMLElement | null
   children: ReactNode
 }): JSX.Element {
+  const place = placeOf(rect, coarse)
+  const origin = container?.getBoundingClientRect()
   return createPortal(
-    <div ref={pillRef} className="fixed z-50 -translate-x-1/2" style={placeOf(rect, coarse)} data-testid={testId}>
+    <div
+      ref={pillRef}
+      className={cn('z-50 -translate-x-1/2', origin ? 'absolute' : 'fixed')}
+      style={origin ? { top: place.top - origin.top, left: place.left - origin.left } : place}
+      data-testid={testId}
+    >
       <FloatingToolbar>{children}</FloatingToolbar>
     </div>,
-    document.body
+    container ?? document.body
   )
 }
