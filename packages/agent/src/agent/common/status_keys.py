@@ -107,9 +107,6 @@ _OTHER_PROJECTS = "status.action.otherProjects"
 
 OPERATION_STATUS_KEYS: dict[str, str] = {
     "memory-note-create": _NOTE_SAVED,
-    "personal-memory-create": _NOTE_SAVED,
-    "project-memory-create": _NOTE_SAVED,
-    "task-create": _TASK_CREATED,
     "task-delegate": _TASK_CREATED,
     "annotation-list": _ANNOTATIONS_READ,
     "annotation-get": _ANNOTATIONS_READ,

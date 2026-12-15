@@ -4,6 +4,7 @@ import { documentShortName } from '../../../lib/document-names'
 import { locusLabel } from '../../../lib/derivation-basis'
 import { type AnswerDegradation, type DeepResearchCutoff } from '../../../lib/turn-events'
 import { type FanCard } from '../../../lib/retrieval-rounds'
+import { workspaceReadName } from '../../../lib/workspace-operations'
 
 export const LIMIT = 'thinking.node.limits.'
 
@@ -72,10 +73,12 @@ function foldLocusLabel(doc: CitedDocument, t: Translator): string | undefined {
   return undefined
 }
 
-const foldName = (slot: FanCard): string =>
-  slot.card
+const foldName = (slot: FanCard, t: Translator): string => {
+  if (slot.workspace) return workspaceReadName(t, slot.name, slot.title)
+  return slot.card
     ? documentShortName(slot.card.fileName ?? slot.card.title, slot.card.title)
     : documentShortName(slot.name, slot.title)
+}
 
 const foldLocus = (slot: FanCard, t: Translator): string | undefined => {
   if (slot.loci) {
@@ -86,7 +89,7 @@ const foldLocus = (slot: FanCard, t: Translator): string | undefined => {
 }
 
 export function foldSummary(roundCards: FanCard[], t: Translator): string {
-  const names = roundCards.map(foldName)
+  const names = roundCards.map((slot) => foldName(slot, t))
   if (names.length === 0) return ''
   if (names.length === 1) {
     const locus = foldLocus(roundCards[0]!, t)

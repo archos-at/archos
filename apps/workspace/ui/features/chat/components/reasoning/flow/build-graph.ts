@@ -15,6 +15,7 @@ import {
 import { basisLines, cardForTarget, cardName, openPoints } from '../../../lib/derivation-basis'
 import { isCited, normalizeFileName, type CitedDocument } from '../../../lib/citations'
 import { documentShortName } from '../../../lib/document-names'
+import { workspaceReadName } from '../../../lib/workspace-operations'
 import { FOLDER_TAB_H, type CardLink } from '../SourceCard'
 import {
   answerDegradations,
@@ -129,7 +130,9 @@ export function buildGraph(
         key: fanKey,
         count: folded.length,
         names: folded.map((fan) =>
-          documentShortName(fan.card?.fileName ?? fan.name, fan.card?.title ?? fan.title)
+          fan.workspace
+            ? workspaceReadName(t, fan.name, fan.title)
+            : documentShortName(fan.card?.fileName ?? fan.name, fan.card?.title ?? fan.title)
         ),
         folded,
         live,

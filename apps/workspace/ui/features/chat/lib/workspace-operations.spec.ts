@@ -10,7 +10,7 @@ import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/messa
 import { liveLine } from './turn-events'
 import { operationStep, type WorkRound, type WorkRow } from './work-list'
 import { settledHead, workParts, workPartsText } from './work-sentence'
-import { OPERATION_WORDING } from './workspace-operations'
+import { OPERATION_WORDING, workspaceReadName } from './workspace-operations'
 
 const tDe = translatorFor(chatCopy, 'de')
 const tEn = translatorFor(chatCopy, 'en')
@@ -81,5 +81,17 @@ describe('a workspace step says what it does', () => {
     expect(operationStep(round(call('annotation-list'), call('annotation-reply-create')))).toBe('annotations')
     expect(operationStep(round(call('task-delegate'), call('memory-note-create')))).toBeNull()
     expect(operationStep(round(call('project-member-list')))).toBeNull()
+  })
+})
+
+describe('a workspace read named in a list', () => {
+  test('says what it did, never the operation slug', () => {
+    expect(workspaceReadName(tDe, 'task-list')).toBe('Aufgaben gelesen')
+    expect(workspaceReadName(tEn, 'project-member-list')).toBe(tEn('thinking.node.workspaceRead'))
+    expect(workspaceReadName(tDe, 'project-member-list')).not.toContain('project-member-list')
+  })
+
+  test('takes the catalog title when the read carries one', () => {
+    expect(workspaceReadName(tDe, 'task-list', 'Aufgaben im Projekt')).toBe('Aufgaben im Projekt')
   })
 })

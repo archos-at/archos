@@ -1,3 +1,4 @@
+import type { Translator } from '@/i18n'
 import type { StoredAction } from '@/lib/conversations/message-provenance'
 
 export interface OperationWording {
@@ -47,3 +48,11 @@ export const operationWording = (
   action: Pick<StoredAction, 'verb' | 'target'>
 ): OperationWording | null =>
   action.verb === 'workspace' && action.target ? (OPERATION_WORDING[action.target.trim()] ?? null) : null
+
+export const workspaceReadName = (t: Translator, operation: string, title?: string): string => {
+  if (title) return title
+  const wording = operationWording({ verb: 'workspace', target: operation })
+  return wording
+    ? t(`thinking.work.operation.${wording.phrase}.done`)
+    : t('thinking.node.workspaceRead')
+}
