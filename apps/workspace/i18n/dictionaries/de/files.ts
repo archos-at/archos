@@ -2340,6 +2340,7 @@ export const files: typeof en.files = {
       addToMeasurements: 'Zu den Messungen',
       countAlike: 'Alle gleichen zählen',
       copySpot: 'Link zu dieser Stelle kopieren',
+      file: 'Datei',
       open: 'Öffnen',
       nextStep: 'Nächster Schritt: {step}',
       step: { note: 'Zur Kenntnis genommen', accept: 'Übernehmen', confirm: 'Bestätigen', send: 'Senden', done: 'Eingearbeitet', resolve: 'Erledigen' },

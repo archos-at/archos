@@ -64,8 +64,8 @@ where a click sets no point, they say „Kein Maßstab gefunden“ and the whole
 sentence says where to set it ([Messen](flaechen-und-messen.md#messen)). The
 whole sentence („Klicken Sie auf die Stelle.“) is a live region that stays in
 place, empty while nothing waits, so a screen reader hears each line. A
-right-click offers what fits the place and the tool in hand, and ends with the
-file's own entries from ⋯. With a mouse or trackpad (`pointer: fine`, not
+right-click offers what fits the place and the tool in hand, and ends with
+„Datei ›“, the file's own entries from ⋯. With a mouse or trackpad (`pointer: fine`, not
 `coarse`) the zoom steps „−“ and „+“ stand in the bar at the foot, since
 without them a reader with a mouse has no visible way to zoom; touch pinches
 and gets none. Nothing else shows until something calls it: the page turning,

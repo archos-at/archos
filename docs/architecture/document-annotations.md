@@ -517,8 +517,10 @@ draft open, discard it. The line Escape would take carries „Esc“ (`back` of
 the machine), so the menu and the key never disagree. The review keeps its
 letters beside the lines it binds (C, M, A, ↵, E, Del: `REVIEW_MENU_KEYS` in
 `document-review.tsx`); the file view binds none of them, so it shows only
-Esc, ↵ and ⌫. In the file view the menu ends with the file's own entries, the
-same list as the head's ⋯ (`useFileMenu`, `document-view/use-file-menu.ts`);
+Esc, ↵ and ⌫. In the file view the menu ends with „Datei ›“ (`FileSubmenu` in
+`sheet-menu-lines.tsx`), the file's own entries one step down, so a mark's
+„Löschen“ never stands beside the file's. They are the same list as the head's
+⋯ (`useFileMenu`, `document-view/use-file-menu.ts`);
 the desk around the pages offers „Einpassen“ and that list
 (`document-view/desk-menu.tsx`), and a selected passage of a text offers its
 heading, „Kopieren“, „Anmerkung“, „Fragen“ and that list

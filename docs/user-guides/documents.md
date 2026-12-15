@@ -815,7 +815,7 @@ bar. A right-click offers what fits where you clicked and what you hold: on
 the page annotate, measure or ask there; on a pin its thread, holder, date and
 delete; with Messen in hand finish, close the area, take a point back or stop;
 around the pages „Einpassen“; on selected text „Kopieren“, „Anmerkung“ and
-„Fragen“. Each ends with the file's own entries from ⋯. **Anmerkung** takes a pin in hand: press where it goes and write, or
+„Fragen“. Each ends with „Datei ›“, the file's own entries from ⋯. **Anmerkung** takes a pin in hand: press where it goes and write, or
 drag a frame around a detail; the „?“ beside it shows both (while a tool is in
 hand, the key `?` opens its help rather than the list of shortcuts). The
 draft is one field: the first @ names who has it next, the line under it says

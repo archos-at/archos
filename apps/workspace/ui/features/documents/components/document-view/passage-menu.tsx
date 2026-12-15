@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type JSX } from 'react'
 import { Copy, MessageSquarePlus, MessageSquareText } from 'lucide-react'
-import { DropdownMenuEntries, type ActionMenuEntry } from '@/components/ui/action-menu'
+import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +19,7 @@ import type { FileViewState } from '../../lib/file-view-machine'
 import { entriesAt, type MenuEntry } from '../../lib/file-view-menu'
 import { focusBack } from '../../lib/menu-focus'
 import { selectedPassage, type SelectedPassage } from '../../lib/selected-passage'
+import { FileSubmenu } from '../review/review-page-layer/sheet-menu-lines'
 
 /** A right-click on selected words of a text: the passage pill's actions with Kopieren, then the file's own actions. */
 export function PassageMenu({
@@ -87,7 +88,7 @@ export function PassageMenu({
       <DropdownMenuContent align="start" side="bottom" sideOffset={2} className="w-64" data-testid="passage-menu" onCloseAutoFocus={focusBack(menu.before)}>
         {lines.map((line, index) => {
           if (line === 'separator') return <DropdownMenuSeparator key={`separator-${index}`} />
-          if (line === 'file') return <DropdownMenuEntries key="file" entries={file} />
+          if (line === 'file') return <FileSubmenu key="file" entries={file} />
           if ('heading' in line) {
             return (
               <DropdownMenuLabel key="heading" className="text-muted-foreground truncate text-xs font-medium" data-testid="passage-menu-heading">

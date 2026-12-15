@@ -2321,6 +2321,7 @@ export const files = {
       addToMeasurements: 'Add to measurements',
       countAlike: 'Count all alike',
       copySpot: 'Copy link to this spot',
+      file: 'File',
       open: 'Open',
       nextStep: 'Next step: {step}',
       step: { note: 'Noted', accept: 'Accept', confirm: 'Confirm', send: 'Send', done: 'Mark done', resolve: 'Resolve' },

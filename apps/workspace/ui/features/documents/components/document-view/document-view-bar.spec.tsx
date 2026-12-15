@@ -264,8 +264,15 @@ const lines = (menu: HTMLElement): string[] =>
     node.getAttribute('role') === 'separator' ? '|' : (node.textContent ?? '').trim()
   )
 
+const fileOf = async (menu: HTMLElement): Promise<HTMLElement> => {
+  const trigger = within(menu).getByRole('menuitem', { name: 'File' })
+  trigger.focus()
+  fireEvent.keyDown(trigger, { key: 'ArrowRight' })
+  return screen.findByRole('menu', { name: 'File' })
+}
+
 describe('a right-click on an open file’s page', () => {
-  it('with nothing in hand: the place first, what can be done there, then the file’s own actions as under ⋯', async () => {
+  it('with nothing in hand: the place first, what can be done there, then the file’s own actions as under ⋯, one step down under „File“', async () => {
     serveMarks([], { canMeasure: true })
     render(managed())
     fireEvent.contextMenu(await sheetOf(), { clientX: 200, clientY: 300 })
@@ -275,10 +282,10 @@ describe('a right-click on an open file’s page', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Annotate here' })).toBeInTheDocument()
     expect(within(menu).getByRole('menuitem', { name: 'Measure from here' })).toBeInTheDocument()
     expect(within(menu).getByRole('menuitem', { name: 'Copy link to this spot' })).toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: /^Download/ })).toBeInTheDocument()
-    const shown = lines(menu)
-    expect(shown.indexOf('Copy link to this spot')).toBeLessThan(shown.findIndex((line) => line.startsWith('Download')))
     expect(within(menu).getByRole('menuitem', { name: 'Annotate here' })).not.toHaveTextContent(/C$/)
+    expect(lines(menu).slice(-3)).toEqual(['Copy link to this spot', '|', 'File'])
+    expect(within(menu).queryByRole('menuitem', { name: /^Download/ })).toBeNull()
+    expect(within(await fileOf(menu)).getByRole('menuitem', { name: /^Download/ })).toBeInTheDocument()
   })
 
   it('on a phone offers no „Measure from here“, as the rail offers no Messen there', async () => {
@@ -292,7 +299,7 @@ describe('a right-click on an open file’s page', () => {
     expect(within(menu).queryByRole('menuitem', { name: 'Measure from here' })).toBeNull()
   })
 
-  it('on a pin: that annotation’s own entries, then the file’s', async () => {
+  it('on a pin: that annotation’s own entries, its one Delete, then the file’s under „File“', async () => {
     serveMarks([mark({ canEdit: true, canDelete: true })])
     render(managed())
     await sheetOf()
@@ -305,8 +312,8 @@ describe('a right-click on an open file’s page', () => {
 
     expect(within(menu).getByTestId('sheet-menu-heading')).toHaveTextContent('Annotation 1')
     expect(within(menu).getByRole('menuitem', { name: 'Open' })).toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: /^Download/ })).toBeInTheDocument()
+    expect(within(menu).getAllByRole('menuitem', { name: /^Delete/ })).toHaveLength(1)
+    expect(lines(menu).at(-1)).toBe('File')
 
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Delete' }))
     expect(await screen.findByRole('dialog')).toHaveTextContent(/1/)
@@ -354,7 +361,7 @@ describe('a right-click on an open file’s page', () => {
     fireEvent.contextMenu(screen.getByTestId('pdf-scroll'), { clientX: 10, clientY: 10 })
     const menu = await screen.findByTestId('desk-menu')
 
-    expect(lines(menu)[0]).toBe('Fit')
-    expect(within(menu).getByRole('menuitem', { name: /^Download/ })).toBeInTheDocument()
+    expect(lines(menu)).toEqual(['Fit', '|', 'File'])
+    expect(within(await fileOf(menu)).getByRole('menuitem', { name: /^Download/ })).toBeInTheDocument()
   })
 })

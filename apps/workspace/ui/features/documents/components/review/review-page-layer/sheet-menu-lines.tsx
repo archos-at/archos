@@ -7,6 +7,7 @@ import {
   Check,
   CornerDownLeft,
   Eye,
+  FileText,
   Hash,
   Link2,
   MessageSquarePlus,
@@ -19,7 +20,7 @@ import {
   User,
   X,
 } from 'lucide-react'
-import { DropdownMenuEntries } from '@/components/ui/action-menu'
+import { DropdownMenuEntries, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import {
   DropdownMenuCheckboxItem,
@@ -152,7 +153,7 @@ export function SheetMenuLines(props: LinesProps): JSX.Element {
     <>
       {props.lines.map((line, index) => {
         if (line === 'separator') return <DropdownMenuSeparator key={`separator-${index}`} />
-        if (line === 'file') return <DropdownMenuEntries key="file" entries={props.host.view?.file ?? []} />
+        if (line === 'file') return <FileSubmenu key="file" entries={props.host.view?.file ?? []} />
         if ('heading' in line) {
           return (
             <DropdownMenuLabel key={`heading-${line.heading}`} className="text-muted-foreground truncate text-xs font-medium" data-testid="sheet-menu-heading">
@@ -184,6 +185,21 @@ export function SheetMenuLines(props: LinesProps): JSX.Element {
         )
       })}
     </>
+  )
+}
+
+export function FileSubmenu({ entries }: { entries: readonly ActionMenuEntry[] }): JSX.Element {
+  const t = useTranslations(filesCopy)
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger data-testid="sheet-menu-file" data-attr="sheet-menu-file">
+        <FileText aria-hidden />
+        {t('review.menu.file')}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="w-64">
+        <DropdownMenuEntries entries={entries} />
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   )
 }
 

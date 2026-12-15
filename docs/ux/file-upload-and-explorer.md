@@ -474,7 +474,7 @@ already carried), with the MIME type in its tooltip; the date is on the Fassung.
   A right-click is the menu of what is under it and of the tool in hand
   (`entriesAt` in `lib/file-view-menu.ts`): on the paper, on a pin, on the
   desk around the pages („Einpassen“) and on a selected passage of a text, each
-  ending with the file's own entries from its ⋯
+  ending with „Datei ›“, the file's own entries from its ⋯ one step down
   ([`document-annotations.md`](../architecture/document-annotations.md)).
   The pins are live: a press opens the thread
   beside the pin, or from the bottom on a narrow view, and Escape steps back
