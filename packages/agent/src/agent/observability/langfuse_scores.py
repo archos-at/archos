@@ -210,7 +210,8 @@ SCORE_DEFINITIONS: tuple[ScoreDefinition, ...] = (
         "CATEGORICAL",
         "Each envelope card that missed its schema: repaired, or dropped. Also `stripped`: a computing "
         "card (calculation, formula) that arrived with a field stating what the card computes (a result, "
-        "a formula's limits), which validation removed; the comment counts the fields.",
+        "a formula's limits), which validation removed; the comment counts the fields. A model card "
+        "naming a GlobalId no tool returned in the turn is `dropped` with metadata reason `unsourced`.",
         categories=("repaired", "dropped", "stripped"),
     ),
     ScoreDefinition(
