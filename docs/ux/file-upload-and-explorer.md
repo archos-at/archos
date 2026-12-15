@@ -354,6 +354,16 @@ no measuring (`measuresOn`).
   Tab öffnen, Link kopieren, Umbenennen, Löschen), ⤢ beside the conversation,
   ×. There is no separate Download press and no enlarged viewer: the plan in
   the view zooms.
+- **The plan zooms under the hand and never blanks.** A trackpad pinch reaches
+  the page as a wheel with Ctrl set and no key held, and the zoom follows the
+  fingers (`exp(-deltaY / 100)`, the rule pdf.js uses); a held Ctrl or Cmd with
+  the mouse wheel keeps its own rate, `0.002` per pixel of `deltaY` (about
+  22 % for a 100 px notch, `ui/features/knowledge/lib/use-zoom-gestures.ts`). A page already drawn stays
+  on screen, stretched, until its redraw at the new size is finished, and only
+  then is swapped (`pdf-page-canvas.tsx`); only a page with nothing drawn yet
+  is drawn where the reader watches it arrive. With a mouse the pill over the
+  words carries − and + (`pdf-viewer-toolbar.tsx`, `mode === 'plan'`); touch
+  has none and pinches.
 - **Every shelf opens it the same way.** A file in a project's Dateien, the
   Bürobibliothek, the Grundlagen (`/app/base-knowledge`, its facts first in
   Details through `detailsLead`) and Meine Ablage opens as this page through
