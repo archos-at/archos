@@ -9,6 +9,8 @@ describe('the surface a file is shown on', () => {
     ['Grundriss EG.PDF', 'application/octet-stream', pages(false)],
     ['Ansicht Süd.webp', 'image/webp', pages(false, true)],
     ['Baustelle.JPG', 'image/jpeg', pages(false, true)],
+    ['Scan Keller.png', 'application/octet-stream', pages(false, true)],
+    ['Skizze.jpeg', '', pages(false, true)],
     ['Baubeschreibung.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', pages(true)],
     ['Kosten.xlsx', 'application/octet-stream', pages(true)],
     ['Lageplan.dxf', 'image/vnd.dxf', pages(true)],
