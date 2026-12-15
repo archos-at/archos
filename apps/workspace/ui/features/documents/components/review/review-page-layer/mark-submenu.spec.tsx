@@ -4,8 +4,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { I18nProvider } from '@/i18n'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { mark } from '../../document-view/document-view-marks.fixtures'
-import type { SheetMenuHost } from './sheet-menu'
-import { SheetMenuLines } from './sheet-menu-lines'
+import { MarkSubmenu } from './mark-submenu'
 
 const guests = [
   { personId: 'guest_jakob', name: 'Jakob Huber', label: 'Structural', external: true },
@@ -13,8 +12,7 @@ const guests = [
 ]
 
 function guestMenu(update: DocumentReview['update']) {
-  const review = { round: { review: { people: guests } }, tape: {}, me: 'user_anna', canAnnotate: true, documentId: 'doc-1', update } as unknown as DocumentReview
-  const host = { items: {}, agent: {}, copyLink: vi.fn() } as unknown as SheetMenuHost
+  const review = { round: { review: { people: guests } }, documentId: 'doc-1', update } as unknown as DocumentReview
   render(
     <I18nProvider initialLocale="en" fixedLocale>
       <DropdownMenu open>
@@ -22,19 +20,7 @@ function guestMenu(update: DocumentReview['update']) {
           <span />
         </DropdownMenuTrigger>
         <DropdownMenuContent>
-          <SheetMenuLines
-            lines={[{ entry: 'visibleTo' }]}
-            spot={{ page: 1, x: 0.5, y: 0.5, annotationId: 'ann-1' }}
-            review={review}
-            host={host}
-            size={{ width: 100, height: 100 }}
-            annotation={mark({ sharedWith: ['guest_jakob', 'guest_lena'] })}
-            room={null}
-            countAlike={null}
-            measured={null}
-            onOpen={vi.fn()}
-            onMeasureFrom={vi.fn()}
-          />
+          <MarkSubmenu entry="visibleTo" review={review} annotation={mark({ sharedWith: ['guest_jakob', 'guest_lena'] })} />
         </DropdownMenuContent>
       </DropdownMenu>
     </I18nProvider>
