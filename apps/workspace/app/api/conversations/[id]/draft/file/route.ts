@@ -30,6 +30,7 @@ export const POST = apiRoute<Params>(
         force: body.force,
         as: body.as,
         overChanges: body.overChanges,
+        overNewer: body.overNewer,
         changeNote: body.changeNote,
         release: body.release === true,
         locale: await getLocale(),

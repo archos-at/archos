@@ -213,6 +213,8 @@ export interface InboundMailSenderFolderView {
   count: number
 }
 
+export type InboundMailRevisionCandidateView = InboundMailDocumentRefView & { nextVersion: number; openDraftVersion?: number }
+
 export interface InboundMailPartView {
   id: string
   kind: InboundMailPartKind
@@ -231,7 +233,7 @@ export interface InboundMailPartView {
   documentId: string | null
   filedAs: InboundMailFiledAsView | null
   duplicateOf: InboundMailDocumentRefView | null
-  revisionCandidate: (InboundMailDocumentRefView & { nextVersion: number }) | null
+  revisionCandidate: InboundMailRevisionCandidateView | null
   revisionCandidateHidden: boolean
   suggestion: InboundMailPartSuggestionView | null
   preselected: boolean

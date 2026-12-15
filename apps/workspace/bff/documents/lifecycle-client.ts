@@ -51,6 +51,11 @@ const json = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 })
 
+export interface CurrentnessConsent {
+  overNewer?: 'accept'
+  overOlder?: 'accept'
+}
+
 export interface DocumentLifecycleClient {
   listVersions(documentId: string): Promise<DocumentVersionListResponse>
   getVersion(documentId: string, versionId: string): Promise<DocumentVersionView>
@@ -72,6 +77,7 @@ export interface DocumentLifecycleClient {
     versionId: string,
     comment?: string,
     ifMatch?: string,
+    consent?: CurrentnessConsent,
   ): Promise<DocumentVersionView>
   requestChanges(
     documentId: string,
@@ -86,7 +92,10 @@ export interface DocumentLifecycleClient {
     comment: string,
     ifMatch?: string,
   ): Promise<DocumentVersionView>
-  publish(documentId: string, versionId: string): Promise<DocumentVersionView>
+  file(documentId: string, versionId: string, ifMatch?: string, consent?: CurrentnessConsent): Promise<DocumentVersionView>
+  withdraw(documentId: string, versionId: string): Promise<DocumentVersionView>
+  discard(documentId: string, versionId: string, ifMatch?: string): Promise<DocumentVersionView>
+  restore(documentId: string, versionId: string): Promise<DocumentVersionView>
   archive(documentId: string): Promise<DocumentArchiveResponse>
   diff(documentId: string, from: string, to: string): Promise<DocumentVersionDiffResponse>
 }
@@ -127,13 +136,14 @@ export function createDocumentLifecycleClient(
       return request(run, `${version(documentId, versionId)}/submit`, json(body), one)
     },
 
-    approve: (documentId, versionId, comment, ifMatch) =>
+    approve: (documentId, versionId, comment, ifMatch, consent = {}) =>
       request(
         run,
         `${version(documentId, versionId)}/approve`,
         json({
           ...(comment === undefined ? {} : { comment }),
           ...(ifMatch === undefined ? {} : { ifMatch }),
+          ...consent,
         }),
         one,
       ),
@@ -158,8 +168,20 @@ export function createDocumentLifecycleClient(
         one,
       ),
 
-    publish: (documentId, versionId) =>
-      request(run, `${version(documentId, versionId)}/publish`, json({}), one),
+    file: (documentId, versionId, ifMatch, consent = {}) =>
+      request(
+        run,
+        `${version(documentId, versionId)}/publish`,
+        json({ ...(ifMatch === undefined ? {} : { ifMatch }), ...consent }),
+        one,
+      ),
+
+    withdraw: (documentId, versionId) => request(run, `${version(documentId, versionId)}/withdraw`, json({}), one),
+
+    discard: (documentId, versionId, ifMatch) =>
+      request(run, `${version(documentId, versionId)}/discard`, json(ifMatch === undefined ? {} : { ifMatch }), one),
+
+    restore: (documentId, versionId) => request(run, `${version(documentId, versionId)}/restore`, json({}), one),
 
     archive: (documentId) =>
       request(run, `/api/documents/${documentId}/archive`, json({}), (value) =>

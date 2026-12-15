@@ -55,6 +55,9 @@ function materialize(values: Omit<NewDocumentVersion, 'versionNumber'>): Documen
 }
 
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   nextVersionNumber: vi.fn(async (documentId: string) =>
     rows.filter((row) => row.documentId === documentId).length + 1,
   ),

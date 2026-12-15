@@ -57,10 +57,13 @@ function fixtureClient(listing: DocumentVersionListResponse): DocumentLifecycleC
     forkDraft: refuse,
     replaceContent: refuse,
     submit: refuse,
+    withdraw: refuse,
     approve: refuse,
     requestChanges: refuse,
     reject: refuse,
-    publish: refuse,
+    discard: refuse,
+    file: refuse,
+    restore: refuse,
     archive: refuse,
     diff: refuse,
   } as DocumentLifecycleClient
@@ -137,9 +140,9 @@ const TRACK_STATES: readonly { state: DocumentVersionState }[] = [
   { state: 'draft' },
   { state: 'in_review' },
   { state: 'changes_requested' },
-  { state: 'approved' },
   { state: 'published' },
   { state: 'rejected' },
+  { state: 'discarded' },
   { state: 'superseded' },
 ]
 

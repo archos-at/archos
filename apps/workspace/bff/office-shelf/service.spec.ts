@@ -12,6 +12,9 @@ vi.mock('@/lib/documents/forget', () => ({
 }))
 
 vi.mock('@/lib/documents/version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   DOCUMENT_VERSION_LIST_LIMIT: 200,
   insertDocumentVersion: vi.fn(async (values: Record<string, unknown>) => ({
     id: 'version_1',

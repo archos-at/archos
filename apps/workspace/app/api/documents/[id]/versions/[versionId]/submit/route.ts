@@ -19,7 +19,7 @@ export const POST = apiRoute<Params>(
       request,
       ...(actingReaderIsAgent() ? { actingHuman: false } : {}),
     })
-    return { version: toDocumentVersionView(version) }
+    return { version: await toDocumentVersionView(session.organizationId, version) }
   },
   { authz: { enforcedBy: 'transitionDocumentVersion(submit) -> getAccessibleDocument + requireProjectAccess (project:edit | project:documents:write); a reviewer named by name is matched among the colleagues listReviewCandidates allows' } }
 )

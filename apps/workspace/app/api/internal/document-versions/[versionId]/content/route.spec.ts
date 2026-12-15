@@ -8,6 +8,9 @@ vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn() })
 vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
 
 vi.mock('@/lib/documents/version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findDocumentVersionInOrg: vi.fn(),
   compareAndSwapVersionState: vi.fn(),
   findDocumentVersion: vi.fn(),

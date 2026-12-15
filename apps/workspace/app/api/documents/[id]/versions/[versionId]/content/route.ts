@@ -35,7 +35,7 @@ export const PUT = apiRoute<Params>(
       ifMatch,
       { request },
     )
-    return { version: toDocumentVersionView(version) }
+    return { version: await toDocumentVersionView(session.organizationId, version) }
   },
   {
     authz: {

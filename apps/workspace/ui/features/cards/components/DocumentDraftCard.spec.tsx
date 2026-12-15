@@ -452,7 +452,7 @@ describe('DocumentDraftCard — filed, and so signed off by the person who filed
     expect(assign).toHaveBeenCalledWith(expect.stringContaining('doc-1'))
   })
 
-  for (const versionState of ['draft', 'in_review', 'changes_requested', 'approved', 'published', 'superseded'] as const) {
+  for (const versionState of ['draft', 'in_review', 'changes_requested', 'published', 'superseded', 'discarded'] as const) {
     it(`offers no submit and names no review state for a filing that is ${versionState}`, () => {
       render(<DocumentDraftCard {...FILED} versionState={versionState} />)
 
