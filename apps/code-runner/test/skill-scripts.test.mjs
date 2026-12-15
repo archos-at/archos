@@ -39,6 +39,17 @@ const palette = Object.values(JSON.parse(design.get("design.json")).color).flat(
 const designMount = [...design].map(([path, bytes]) => ({ path: `/workspace/design/${path}`, base64: bytes.toString("base64") }));
 const folders = await skillFolders(process.env.SKILLS_DIR);
 
+const IMPORTED = /\/workspace\/skills\/([A-Za-z0-9][A-Za-z0-9_-]*)\//g;
+function skillsOf(name, seen = new Set()) {
+  if (seen.has(name) || !folders.has(name)) return seen;
+  seen.add(name);
+  for (const [path, bytes] of folders.get(name)) {
+    if (/\.(m?js|ts|py)$/.test(path)) for (const [, other] of bytes.toString("utf8").matchAll(IMPORTED)) skillsOf(other, seen);
+  }
+  return seen;
+}
+const mountOf = (name) => [...skillsOf(name)].flatMap((skill) => [...folders.get(skill)].map(([path, bytes]) => ({ path: `${MOUNT}${skill}/${path}`, base64: bytes.toString("base64") })));
+
 async function looksOf(path, bytes) {
   const extension = path.slice(path.lastIndexOf("."));
   if (extension === ".pdf") {
@@ -98,8 +109,8 @@ for (const [skill, files] of folders) {
   const scripts = [...files.keys()].filter((path) => /^scripts\/[^/]+$/.test(path));
   if (scripts.length === 0) continue;
 
-  test(`every script of ${skill} runs in the isolate, its folder at ${MOUNT}${skill}/ beside the design system, like one conversation`, async (t) => {
-    const mounted = [...designMount, ...[...files].map(([path, bytes]) => ({ path: `${MOUNT}${skill}/${path}`, base64: bytes.toString("base64") }))];
+  test(`every script of ${skill} runs in the isolate, its folder at ${MOUNT}${skill}/ beside the design system and the skills it imports, like one conversation`, async (t) => {
+    const mounted = [...designMount, ...mountOf(skill)];
     const sources = new Map(scripts.map((path) => [path, files.get(path).toString("utf8")]));
     const inputs = [];
     const kept = new Map();
@@ -158,7 +169,7 @@ test("each format skill's own file carries the design system (a file made from a
 });
 
 test("a deck's slip stops the run and names the fix, where pptxgenjs would write a wrong or broken file", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
-  const mounted = [...designMount, ...[...folders.get("pptx")].map(([path, bytes]) => ({ path: `${MOUNT}pptx/${path}`, base64: bytes.toString("base64") }))];
+  const mounted = [...designMount, ...mountOf("pptx")];
   const source = `import { newDeck } from "${MOUNT}pptx/scripts/deck.js";
 export default async function () {
   const { pptx } = await newDeck();
@@ -180,7 +191,7 @@ export default async function () {
 
 test("a deck's slip that has one meaning is made right: no layout named, a column chart, a shadow cast up, a stray control character, an option left undefined, a picture by path", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
   const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-  const mounted = [...designMount, { path: "/workspace/plan.png", base64: pixel }, ...[...folders.get("pptx")].map(([path, bytes]) => ({ path: `${MOUNT}pptx/${path}`, base64: bytes.toString("base64") }))];
+  const mounted = [...designMount, { path: "/workspace/plan.png", base64: pixel }, ...mountOf("pptx")];
   const source = `import { newDeck } from "${MOUNT}pptx/scripts/deck.js";
 export default async function () {
   const deck = await newDeck({ title: "t", footer: "Haus Linde" });
@@ -204,7 +215,7 @@ export default async function () {
 });
 
 test("save() measures a table by its rows and reads a chart's text for leftovers", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
-  const mounted = [...designMount, ...[...folders.get("pptx")].map(([path, bytes]) => ({ path: `${MOUNT}pptx/${path}`, base64: bytes.toString("base64") }))];
+  const mounted = [...designMount, ...mountOf("pptx")];
   const source = `import { newDeck } from "${MOUNT}pptx/scripts/deck.js";
 export default async function () {
   const deck = await newDeck({ title: "t", footer: "Haus Linde" });
@@ -224,7 +235,7 @@ test("a design system that names its own slide frame places the deck in it, mill
   const mounted = [
     ...designMount.filter((file) => file.path !== "/workspace/design/design.json"),
     { path: "/workspace/design/design.json", base64: Buffer.from(JSON.stringify(own)).toString("base64") },
-    ...[...folders.get("pptx")].map(([path, bytes]) => ({ path: `${MOUNT}pptx/${path}`, base64: bytes.toString("base64") })),
+    ...mountOf("pptx"),
   ];
   const source = `import { newDeck } from "${MOUNT}pptx/scripts/deck.js";
 export default async function () {

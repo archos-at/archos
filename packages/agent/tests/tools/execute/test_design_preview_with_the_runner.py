@@ -14,6 +14,7 @@ from fastapi import APIRouter
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from agent.skills.runtime import imported_skills
 from agent_host.routes.design_preview import DESIGN_PREVIEW_PATH
 from agent_host.routes.design_preview import add_design_preview_routes
 
@@ -57,6 +58,23 @@ def _skill(root: Path, name: str) -> list[dict[str, str]]:
     ]
 
 
+def _imports(root: Path, name: str) -> list[dict[str, Any]]:
+    wanted = imported_skills(_files(root, name))
+    found: list[dict[str, Any]] = []
+    while wanted:
+        skill = wanted.pop(0)
+        if skill == name or any(entry["name"] == skill for entry in found):
+            continue
+        found.append({"name": skill, "files": _skill(root, skill)})
+        wanted.extend(imported_skills(_files(root, skill)))
+    return found
+
+
+def _files(root: Path, name: str) -> dict[str, bytes]:
+    folder = root / name
+    return {path.relative_to(folder).as_posix(): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+
 @pytest.fixture
 def client(runner_url: str, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
@@ -83,7 +101,12 @@ def test_each_format_skill_makes_its_sample_in_the_design_system_as_a_run_does(
 ):
     response = client.post(
         DESIGN_PREVIEW_PATH,
-        json={"format": fmt, "design": _design(), "skill": _skill(seeded_skills, fmt)},
+        json={
+            "format": fmt,
+            "design": _design(),
+            "skill": _skill(seeded_skills, fmt),
+            "imports": _imports(seeded_skills, fmt),
+        },
         headers={"x-internal-token": TOKEN},
     )
 

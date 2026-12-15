@@ -14,6 +14,7 @@ export interface DesignSampleRequest {
   readonly format: DesignPreviewFormat
   readonly design: ServedDesignSystem
   readonly skill: { path: string; base64: string }[]
+  readonly imports: { name: string; files: { path: string; base64: string }[] }[]
 }
 
 const sampleSchema = z.object({
