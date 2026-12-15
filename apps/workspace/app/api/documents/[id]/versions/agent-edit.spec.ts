@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue({ userId: 'user_1', organizationId: 'org_1', permissions: [] }),
 }))
-vi.mock('@/lib/agent-api/acting-session', () => ({ actingReaderIsAgent: vi.fn(), actingTurn: vi.fn(), actingThroughOutsideDoor: vi.fn() }))
+vi.mock('@/lib/agent-api/acting-session', () => ({ actingReaderIsAgent: vi.fn(), actingTurn: vi.fn(), actingDoor: vi.fn() }))
 vi.mock('@/i18n/server', () => ({ getLocale: vi.fn().mockResolvedValue('en') }))
 vi.mock('@/lib/documents/lifecycle', () => ({
   listDocumentVersionViews: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock('@/lib/documents/lifecycle', () => ({
 vi.mock('@/lib/documents/version-content', () => ({ readVersionContent: vi.fn() }))
 vi.mock('@/lib/base-knowledge/door-guard', () => ({ refuseLicensedFileForAgent: vi.fn() }))
 
-import { actingReaderIsAgent, actingThroughOutsideDoor, actingTurn } from '@/lib/agent-api/acting-session'
+import { actingDoor, actingReaderIsAgent, actingTurn } from '@/lib/agent-api/acting-session'
 import { forkDraftVersion, replaceVersionContent } from '@/lib/documents/lifecycle'
 import { POST as fork } from './route'
 import { PUT as putContent } from './[versionId]/content/route'
@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(forkDraftVersion).mockResolvedValue({ id: 'ver_2' } as never)
   vi.mocked(replaceVersionContent).mockResolvedValue({ id: 'ver_2' } as never)
-  vi.mocked(actingThroughOutsideDoor).mockReturnValue(false)
+  vi.mocked(actingDoor).mockReturnValue(undefined)
 })
 
 const putText = () =>
@@ -122,7 +122,7 @@ describe('the agent edits a filed text document in one turn: fork, then replace 
 
   it('knows an outside client by its door, not by a missing chat: its fork is marked agent with no chat and its write is not held to agent_own', async () => {
     vi.mocked(actingReaderIsAgent).mockReturnValue(true)
-    vi.mocked(actingThroughOutsideDoor).mockReturnValue(true)
+    vi.mocked(actingDoor).mockReturnValue({ door: 'mcp', sessionSource: 'mcp' })
     vi.mocked(actingTurn).mockReturnValue(undefined)
 
     await call(fork, '/api/documents/doc_1/versions', 'POST', { id: 'doc_1' }, {})

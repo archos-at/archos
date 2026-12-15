@@ -1,6 +1,7 @@
 import 'server-only'
 import { getLocale } from '@/i18n/server'
-import { actingReaderIsAgent, actingThroughOutsideDoor, actingTurn } from '@/lib/agent-api/acting-session'
+import { actingDoor, actingReaderIsAgent, actingTurn } from '@/lib/agent-api/acting-session'
+import { kindOf } from '@/lib/conversation-context/types'
 import { ForbiddenError } from '@/lib/api/errors'
 import type { ConversationOrigin } from '@/lib/conversations/restricted-egress'
 import { NOT_AGENT_OWN } from './lifecycle-types'
@@ -14,7 +15,8 @@ export type DraftWriter =
 
 export async function draftWriter(): Promise<DraftWriter> {
   if (!actingReaderIsAgent()) return { by: 'person' }
-  if (actingThroughOutsideDoor()) return { by: 'outside-agent' }
+  const door = actingDoor()
+  if (door && kindOf(door.door, door.sessionSource) === 'external') return { by: 'outside-agent' }
   const turn = actingTurn()
   return { by: 'agent', origin: turn ? { conversationId: turn.conversationId, locale: await getLocale() } : null }
 }

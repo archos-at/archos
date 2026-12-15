@@ -339,7 +339,7 @@ writes them any more. `approved` is gone.
   draft answers `not-agent-own`, and the door turns that call into a proposal
   the person accepts, as before the agent wrote drafts directly. An agent call
   with no conversation owns nothing and gets the same answer: ownership is
-  decided by the call's door (`actingThroughOutsideDoor`), never by a missing
+  decided by the call's door (`kindOf(door, source) === 'external'`), never by a missing
   turn. Versions older than
   migration 0336 count as a person's: the agent's own-work rights start with
   the drafts made after it.

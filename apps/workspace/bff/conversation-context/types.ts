@@ -1,6 +1,6 @@
 import type { ConversationAudienceRow } from '@/lib/conversations/restricted-use-repository'
 import type { ResourceVisibility } from '@/lib/db/schema/resource-shares'
-import { type CallDoor, type SessionSource, isOutsideDoor } from '@/lib/agent-api/call-door'
+import type { CallDoor, SessionSource } from '@/lib/agent-api/call-door'
 import type { ScopedCollection } from '@/lib/retrieval-scope/collection-scope'
 
 export const CONTEXT_KINDS = ['chat', 'run', 'headless', 'external'] as const
@@ -67,8 +67,10 @@ export function mayPersonalShelf(kind: ContextKind, personalMemory: boolean, pro
 
 export type AgentStart = Extract<ContextKind, 'chat' | 'run' | 'headless'>
 
+const EXTERNAL_DOORS: readonly CallDoor[] = ['mcp', 'a2a', 'platform']
+
 export function kindOf(door: CallDoor | null, source: SessionSource, started: AgentStart = 'chat'): ContextKind {
-  if (isOutsideDoor(door) || source === 'script') return 'external'
+  if ((door !== null && EXTERNAL_DOORS.includes(door)) || source === 'script') return 'external'
   return started
 }
 
