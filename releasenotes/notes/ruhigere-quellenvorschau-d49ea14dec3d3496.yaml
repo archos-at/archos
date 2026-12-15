@@ -4,7 +4,7 @@
 improvements:
   - >
     The preview of a source in an answer is quieter: the quoted passage stands
-    out, page and version share one line, and the link and the quote are copied
-    with two small buttons. A quote from an older version says "v3 ist aktuell"
-    beside the title and opens the current one, and a quote from a draft is
-    marked "Entwurf".
+    out, page and version share one line, and link and quote are copied with two
+    small buttons. A quote from an older version or a draft says so beside the
+    kind of source, and a file someone has since replaced says "Ältere Fassung"
+    and opens the file that replaced it.

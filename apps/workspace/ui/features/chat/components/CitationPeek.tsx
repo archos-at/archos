@@ -200,7 +200,7 @@ export const PeekDownloadButton: FC<{
   )
 }
 
-/** The page, and the Fassung quoted when it is not simply today's. */
+/** The page, then every way the quoted Fassung is not simply today's: its number, a draft, a replaced file. */
 const SourceMeta: FC<{
   citation: CitationRef
   standing: CitedVersionState
@@ -208,16 +208,20 @@ const SourceMeta: FC<{
 }> = ({ citation, standing, supersededBy }) => {
   const t = useTranslations(chatCopy)
   const { cited, newerThanCited, draftCited, citedNumber } = standing
-  const also =
-    cited && citedNumber !== null && (newerThanCited || draftCited)
-      ? t('citationPeek.citedVersion', { number: citedNumber })
-      : supersededBy
-        ? t('citationPeek.olderRevision')
-        : null
+  const also = [
+    cited &&
+      citedNumber !== null &&
+      (newerThanCited || draftCited) &&
+      t('citationPeek.citedVersion', { number: citedNumber }),
+    supersededBy && draftCited && t('citationPeek.draftVersion'),
+    supersededBy && t('citationPeek.olderRevision'),
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return <LocusLine citation={citation} also={also} />
 }
 
-/** The one marker beside the source: a quoted draft is a word, a newer Fassung the press that opens it. */
+/** The one marker in the source's label row: a replaced file or a newer Fassung is the press that opens the current one, a quoted draft a word. */
 const VersionMarker: FC<{
   citation: CitationRef
   standing: CitedVersionState
@@ -227,6 +231,21 @@ const VersionMarker: FC<{
   const openCurrent = useOpenCurrentRevision()
   const { cited, newerThanCited, draftCited, citedNumber, currentNumber } = standing
   const quoted = cited !== null && citedNumber !== null
+
+  if (supersededBy) {
+    return (
+      <span data-citation-older-revision="" className="shrink-0">
+        <AsksYouChip
+          onPress={() => void openCurrent(supersededBy)}
+          label={t('citationPeek.openCurrentRevisionAria', { name: supersededBy.filename })}
+          title={supersededBy.filename}
+          attr="chat-open-current"
+        >
+          {t('citationPeek.currentRevision')}
+        </AsksYouChip>
+      </span>
+    )
+  }
 
   if (quoted && draftCited) {
     const note = t('citationPeek.draftVersionNote')
@@ -256,21 +275,6 @@ const VersionMarker: FC<{
           attr="chat-open-current-version"
         >
           {t('citationPeek.currentVersion', { number: currentNumber })}
-        </AsksYouChip>
-      </span>
-    )
-  }
-
-  if (supersededBy) {
-    return (
-      <span data-citation-older-revision="" className="shrink-0">
-        <AsksYouChip
-          onPress={() => void openCurrent(supersededBy)}
-          label={t('citationPeek.openCurrentRevisionAria', { name: supersededBy.filename })}
-          title={supersededBy.filename}
-          attr="chat-open-current"
-        >
-          {t('citationPeek.currentRevision')}
         </AsksYouChip>
       </span>
     )
@@ -307,21 +311,26 @@ export const CitationPeek: FC<CitationPeekProps> = ({
       className={sheet ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-2'}
       data-presentation={presentation}
     >
-      <div className={sheet ? 'min-h-0 flex-1 space-y-3 overflow-y-auto' : 'contents'} data-citation-body="">
+      <div className={sheet ? '-m-1 min-h-0 flex-1 space-y-3 overflow-y-auto p-1' : 'space-y-2'} data-citation-body="">
       {/* What kind of source this is — the answer to "can I rely on it?" */}
       <div className="flex flex-wrap items-center gap-1.5">
         <SourceSignalLabel signal={tint}>{kindLabel}</SourceSignalLabel>
         {laneLabel && <span className="text-xs font-medium text-muted-foreground">{laneLabel}</span>}
         <BindingStatusChip status={doc.bindingStatus} />
+        <div className={cn('ms-auto flex empty:hidden', !sheet && '-my-1.5')}>
+          <VersionMarker citation={citation} standing={standing} supersededBy={supersededBy} />
+        </div>
       </div>
 
-      {/* The source in one quiet line, and beside it the one thing about its Fassung worth a look. */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          {!sheet && <p className="break-words text-sm font-medium text-foreground">{doc.title}</p>}
-          <SourceMeta citation={citation} standing={standing} supersededBy={supersededBy} />
-        </div>
-        <VersionMarker citation={citation} standing={standing} supersededBy={supersededBy} />
+      {/* The source in one quiet line under the full-width title. A tooltip never opens on touch, so the sheet names the file that replaced it. */}
+      <div>
+        {!sheet && <p className="break-words text-sm font-medium text-foreground">{doc.title}</p>}
+        <SourceMeta citation={citation} standing={standing} supersededBy={supersededBy} />
+        {sheet && supersededBy && (
+          <p className="break-words text-xs text-muted-foreground" data-citation-replaced-by="">
+            {supersededBy.filename}
+          </p>
+        )}
       </div>
 
       {/* The place itself: the sheet with the box on it, before the words that describe it. */}
@@ -363,14 +372,15 @@ export const CitationPeek: FC<CitationPeekProps> = ({
           ) : (
             <figcaption className="sr-only">{t('sourcePreview.citedPassage')}</figcaption>
           )}
-          <Quote
-            variant="excerpt"
-            className={cn(
-              'overflow-y-auto whitespace-pre-wrap px-3 py-2 leading-relaxed',
-              sheet ? 'max-h-[38dvh] text-base' : 'max-h-32 text-sm'
-            )}
-          >
-            {snippet}
+          <Quote variant="excerpt" className="px-3 py-2 not-italic">
+            <p
+              className={cn(
+                'overflow-y-auto whitespace-pre-wrap leading-relaxed',
+                sheet ? 'max-h-[38dvh] text-base' : 'max-h-32 text-sm'
+              )}
+            >
+              {snippet}
+            </p>
           </Quote>
         </figure>
       )}
@@ -399,8 +409,8 @@ export const CitationPeek: FC<CitationPeekProps> = ({
       </div>
 
       {/* The ways on, in ink, and the two copies as glyphs on the same row; in a sheet this foot stays on screen. */}
-      <div className={cn('flex items-start gap-3 border-t pt-2', sheet ? 'shrink-0' : 'mt-3')} data-citation-actions="">
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-1 py-1 empty:hidden">
+      <div className={cn('flex items-start gap-3', sheet && 'shrink-0 border-t pt-2')} data-citation-actions="">
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1 py-1 pointer-coarse:py-0 empty:hidden">
           {onOpen && <CitationOpenButton tint={tint} onOpen={onOpen} />}
           {onDownload && !onOpen && (
             <PeekDownloadButton tint={tint} onDownload={onDownload} pending={downloadPending} />
@@ -408,7 +418,7 @@ export const CitationPeek: FC<CitationPeekProps> = ({
           {url && <ExternalSourceLink url={url} tint={tint} label={doc.line?.site_name} />}
           <DocumentHomeLink shelf={doc.shelf} />
         </div>
-        <div className="ms-auto flex shrink-0 items-center gap-0.5" data-citation-copies="">
+        <div className="-me-1 ms-auto flex shrink-0 items-center gap-0.5" data-citation-copies="">
           <CopyCitationLinkButton
             citation={citation}
             iconOnly

@@ -171,6 +171,6 @@ describe('a citation of an older revision', () => {
 
     expect(await screen.findByText('Open at this passage')).toBeInTheDocument()
     expect(screen.queryByText(/· Older revision$/)).toBeNull()
-    expect(screen.queryByText(CURRENT)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Open the current revision/ })).toBeNull()
   })
 })

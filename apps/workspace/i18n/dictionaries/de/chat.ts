@@ -327,7 +327,7 @@ export const chat: typeof en.chat = {
     currentRevisionUnavailable: 'Die aktuelle Fassung lässt sich nicht öffnen.',
     citedVersion: 'Fassung v{number}',
     currentVersion: 'v{number} ist aktuell',
-    openCurrentVersion: 'Aktuelle Fassung v{number} öffnen',
+    openCurrentVersion: 'v{number} ist aktuell, Fassung öffnen',
     draftVersion: 'Entwurf',
     draftVersionNote: 'nicht freigegeben',
   },

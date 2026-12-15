@@ -768,14 +768,18 @@ inline), shows that version's file (`features/chat/lib/citations/cited-version.t
 `citedVersionStanding`; `source-preview/use-document-preview.tsx`). Any other
 type, an older `.xlsx` or `.md`, opens as today in the workspace viewer. When the
 current version is newer, the peek's meta line says „S. 1 · Fassung v2“ and a
-chip beside the title, „v3 ist aktuell ›“, opens the current one
+chip at the end of the source's label row, „v3 ist aktuell ›“, opens the current one
 (`CitationPeek.tsx`, `SourceMeta` and `VersionMarker`; `hooks/use-cited-version.ts`;
 the number is `currentNumber` of `citedVersionStanding`), only if the reader may
 open it. When the cited version is a draft not signed off, the peek opens the
 published version, its meta line says „Fassung v4“ and a chip says „Entwurf“
 with an ochre glyph (its accessible name adds „nicht freigegeben“), only to a
-reader whose version list shows that draft. Neither makes the card taller than
-a citation of today's version. A
+reader whose version list shows that draft. A file a person has since replaced
+by another (ADR-0099) is never called current: `VersionMarker` asks for
+`supersededBy` first, so its one chip opens the replacing file, and the meta line
+keeps the quoted version and a draft before „Ältere Fassung“ („S. 1 · Fassung v2
+· Ältere Fassung“). The chip sits in the label row and leaves the title the full
+width; on a touch screen its 44px target makes that row taller. A
 citation stored before versions were cited has no `version` and opens as
 before. An Office file shown through its rendition opens the current rendition,
 which is the only one stored.

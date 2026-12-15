@@ -322,7 +322,7 @@ export const chat = {
     currentRevisionUnavailable: 'The current revision cannot be opened.',
     citedVersion: 'Version v{number}',
     currentVersion: 'v{number} is current',
-    openCurrentVersion: 'Open the current version, v{number}',
+    openCurrentVersion: 'v{number} is current, open this version',
     draftVersion: 'Draft',
     draftVersionNote: 'not signed off',
   },
