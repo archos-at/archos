@@ -490,6 +490,7 @@ describe('GET /api/internal/document-file', () => {
 
     it('carries none for a document with no version row', async () => {
       vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
+      vi.mocked(listDocumentVersions).mockResolvedValue([])
       const res = await GET(request(query, 'test-token', envelope()))
       expect(await res.json()).toMatchObject({ calibrations: [], symbolSorting: null })
       expect(activeCalibrationsOfPage).not.toHaveBeenCalled()

@@ -74,7 +74,7 @@ describe('selectServedVersion', () => {
   })
 
   it('serves a version an agent wrote: authorship is a label, not an access rule (#2556)', () => {
-    const agentFile = document({ authoredBy: 'agent', screenedHash: null, screeningOutcome: null })
+    const agentFile = document({ versionId: 'v-1', authoredBy: 'agent', screenedHash: null, screeningOutcome: null })
     expect(selectServedVersion(agentFile, [version(1, 'published', { screenedHash: null })])).toMatchObject({ kind: 'served' })
   })
 

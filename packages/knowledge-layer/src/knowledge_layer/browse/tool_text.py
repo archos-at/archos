@@ -14,8 +14,7 @@ _LIST_FILES_DESCRIPTION = (
     + TREE_PARAGRAPH
     + "`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with "
     "Index/Datum, upload date and what changed against the one before; other filters but `folder=` are "
-    "ignored. For each file it also lists the file's own versions (v1, v2 …), current first, each readable as "
-    "`name@v2` in read_file, grep, look, execute and drawing_measure. Add "
+    "ignored. It also lists each file's own versions, readable as `name@v2`. Add "
     '`compare_to=` another Fassung\'s file name or "previous" („was hat sich zwischen Index B und C geändert“), '
     "or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → "
     "second: page by page in the printed text and the drawing reading, tables and lists row by row.\n"

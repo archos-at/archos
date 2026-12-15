@@ -25,15 +25,11 @@ def nfc(value: str | None) -> str:
 
 
 def name_key(value: str | None) -> str:
-    """How every tool compares a name the model wrote with a file's name."""
     return nfc(value).casefold()
 
 
 def documents_named(name: str, rows: Sequence[Row]) -> list[Row]:
-    """The first rule that names any document wins: id, folder path, exact name, name without suffix, part of a name.
-
-    More than one row back means the name is ambiguous; the caller asks which one is meant, never picks.
-    """
+    """The first rule naming any document wins; several rows back mean ambiguous: ask, never pick."""
     wanted = name_key(name)
     if not wanted:
         return []

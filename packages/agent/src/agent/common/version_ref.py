@@ -117,12 +117,10 @@ def _label(number: int, index_code: str | None) -> str:
 
 
 def version_line(file_name: str, served: ServedVersion | None) -> str:
-    """The one sentence every read carries about which version it read."""
     if served is None:
         return ""
-    if served.unversioned:
+    if served.unversioned or served.number is None:
         return f"Version: {file_name} has no version history; this is its only file."
-    assert served.number is not None  # noqa: S101 - versioned implies numbered
     standing = "current" if served.is_current else _STANDING.get(served.state, served.state)
     parts = [f"Version: {_label(served.number, served.index_code)} of {served.count}, {standing}."]
     if not served.is_current and served.current is not None:
@@ -141,7 +139,6 @@ def version_line(file_name: str, served: ServedVersion | None) -> str:
 
 
 def version_tag(served: ServedVersion | None) -> str:
-    """The short form for a list of files read: `v2 of 3, current`."""
     if served is None or served.unversioned or served.number is None:
         return ""
     standing = "current" if served.is_current else _STANDING.get(served.state, served.state)
@@ -152,7 +149,6 @@ MAX_HISTORY_LINES = 12
 
 
 def history_lines(file_name: str, versions: Any) -> list[str]:
-    """A file's own versions, newest first, each with how to read it. Bounded to MAX_HISTORY_LINES."""
     entries = [entry for entry in versions if isinstance(entry, Mapping)] if isinstance(versions, list) else []
     if not entries:
         return []
