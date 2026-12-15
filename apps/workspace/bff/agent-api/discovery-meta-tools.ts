@@ -4,6 +4,7 @@ import { isAgentKind } from '@/lib/agent-kind'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { FRICTION_CATEGORIES } from './discovery-missing-report'
+import { EXPOSURE, type Exposure } from './exposure.config'
 import { DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT, MAX_SEARCH_QUERY_LENGTH } from './discovery-search'
 import { type AgentDoor, doorOfPrincipal, visibleDomains } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -34,6 +35,12 @@ const SEARCH_SCOPE: Readonly<Record<AgentDoor, { area: string; example: string; 
   },
 }
 
+const DIRECT_DOOR_WRITES = Object.entries(EXPOSURE as Readonly<Record<string, Exposure>>)
+  .filter(([, exposure]) => exposure.agent === true && exposure.agentWrites === 'direct')
+  .map(([name]) => name)
+  .sort()
+  .join(', ')
+
 export function metaToolsFor(principal: Pick<AgentPrincipal, 'actor' | 'door'>): Record<MetaToolName, MetaTool> {
   const piloti = isAgentKind(principal.actor)
   const door = doorOfPrincipal(principal)
@@ -42,7 +49,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'actor' | 'door'>):
     piloti || door !== 'office' ? '' : '; the agent read tools such as knowledge-search take their own arguments flat in `input` instead'
   const writes = piloti
     ? 'A write is a proposal: the result says "Proposed" and nothing changed, because the person decides on a card. Say in one ' +
-      'sentence what is proposed, and never claim it is done. The few writes that run directly (personal-memory-forget) say what changed. ' +
+      `sentence what is proposed, and never claim it is done. These writes run directly and say what changed: ${DIRECT_DOOR_WRITES}. ` +
       'Two more steps run through call-operation too: name describe-operation with input { name } reads an operation\'s ' +
       'schema that search did not hand over; name report-missing-operation with input { description, category } counts a ' +
       'gap after two phrasings found nothing, or friction with an operation, without names or document contents.'

@@ -50,12 +50,13 @@ DESCRIPTIONS = {
         f"Coordinates are shares of the page as shown, 0 to 1, origin top left. {_DOCUMENT}"
     ),
     "annotation_list": (
-        "A document's annotations: number, page, kind, status, text, basis, assignee, due date, replies. Read it "
-        "before `annotation_create`, so nothing is marked twice, and before acting on one through "
-        "`call_operation` (`params.annotationId`: id or number): `annotation-reply-create` answers in its thread "
-        "(`body.body` short and readable alone; asked whether an earlier Fassung's marks are fixed, one reply per "
-        "mark starting „In <Fassung> behoben:“ or „Weiterhin offen:“, status unchanged); `annotation-update` makes "
-        "only the change asked for, `body.note` one sentence posted as your reply; `annotation-delete`. "
+        "A document's annotations: number, page, kind, status, text, basis, assignee, due date, replies. "
+        "Read it before a protocol and before `annotation_create`, so nothing is marked twice, and before "
+        "acting on one through `call_operation` (`params.annotationId`: id or number; `params.id`: the "
+        "document, or leave it out): `annotation-reply-create` answers in its thread (`body.body` short, "
+        "readable alone, no source marks; asked whether an earlier Fassung's marks are fixed, one reply per "
+        "mark starting „In <Fassung> behoben:“ or „Weiterhin offen:“, status unchanged); `annotation-update` "
+        "makes only the change asked for, `body.note` one sentence posted as your reply; `annotation-delete`. "
         f"{_DOCUMENT}"
     ),
 }
