@@ -1,0 +1,304 @@
+# Files the agent makes take their look from a design system
+
+When this is done, every Word, Excel, PowerPoint and PDF file the agent makes reads
+as the work of a good office. It opens with its finding, carries one graphic, is set
+in the office's type and colour, and has nothing decorative. Today that look is
+the brand default, the design system of `packages/brand`. Once an office has a design system of its own, the look is the
+office's, and no skill, the runner and the agent change for it. Before the agent
+hands a file over, it looks at the file once.
+
+Status: proposed ([ADR-0219](../adr/0219-a-files-look-is-a-design-system-the-run-is-given.md),
+[ADR-0220](../adr/0220-files-are-set-in-an-open-licence-face.md)). A part is built
+only once its [slice](#slices) says so. Until slice 3 lands,
+[agent-code-execution.md § The office skills](agent-code-execution.md#the-office-skills)
+describes what runs.
+
+## Why the look leaves the code
+
+Today every format skill (`office-pdf`, `office-word`, `office-excel`,
+`office-powerpoint`) takes its look from one module,
+`apps/code-runner/src/house-style/index.js`. That module hard-codes the brand's ten
+print colours, the fonts (`fonts.office = "Aptos"`, `fonts.pdf = "Hanken Grotesk"`),
+the PowerPoint masters and fixed boxes. So every improvement is another helper in that
+module or another rule in a skill. The agent never sees a page it made: the seeded
+skills say „Nothing here renders a page for you to look at“. An office cannot get
+its own look, because the module has one look built in, and because a platform skill
+shadows an office skill of the same name (`markShadows`,
+`apps/workspace/bff/skills/service.ts`). Anthropic's
+[Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses)
+(8 Dec 2026) names these two patterns, fixed process guidance and narrow tools, as
+structure that holds current models back.
+
+This design follows how Claude makes its own files. Its `pdf`, `docx`, `xlsx` and
+`pptx` skills carry no brand. The look is a design system: a README of rules,
+tokens with a usage line each, font files and assets. That design system is found
+by default and bound into the work. A short brief says how a page is composed, and
+the result is rendered and looked at once.
+
+## The parts
+
+| Part | What it is | Where it lives |
+|---|---|---|
+| [Design system](#the-design-system) | The look as data: fixed slots, rules, fonts, assets, templates | The default from `packages/brand`; an office's in the database ([later](#office-design-systems-later-decided-now)) |
+| [Compiler](#who-compiles) | Turns a design system into an Office theme, Word styles, CSS, Typst and a Vega config | `packages/document-design/` (new) |
+| [Resolution](#which-design-system-a-file-gets) | Which design system a conversation's files get | BFF |
+| [Mount](#how-a-run-gets-it) | The resolved design system, read-only at `/workspace/design/`, in every run | `packages/agent/src/agent/tools/execute/run.py` |
+| [Format skills](#the-skills) | `pdf`, `docx`, `xlsx`, `pptx`: format mechanics and how to read the mount | Platform skills |
+| [Brief](#the-skills) | `document-design`: how a good office composes a document | Platform skill |
+| [Look once](#look-once) | `look` opens a draft's page; the agent fixes once | `packages/agent/src/agent/tools/look/`, `conversation-draft-rendition-get` |
+
+## The design system
+
+### Fixed slots
+
+Every design system fills the same slots, so neither the skills nor the compiler
+ever ask whose system it is. Claude uses two patterns. Its Slides type installs a
+system's free tokens, and its Data type maps any system onto fixed semantic slots
+that the runtime validates. Files need the second. Four formats must read one system
+the same way, and an office's system must not be able to leave out a slot that a
+format relies on. A document has no dark theme, so every slot has one value.
+
+`design.json`, with the values the brand default fills in (from `packages/brand/tokens.json`
+and today's `house-style`):
+
+| Slot | Meaning | Brand default |
+|---|---|---|
+| `color.paper` | The page | `#ffffff` |
+| `color.ink` | Titles and key figures | `#0f0e0d` (`ink`) |
+| `color.text` | Running text | `#2e2c29` (`ink-hover`) |
+| `color.muted` | Labels and secondary text | `#5e5b57` (`ink-muted`) |
+| `color.faint` | Captions, the footer | `#aba8a4` (`ink-faint`) |
+| `color.line` | Hairlines and table rules | `#e7e5e3` (`line`) |
+| `color.lineStrong` | The one rule under a table head | `#8a8784` (`line-strong`) |
+| `color.band` | A quiet ground behind a figure row or a table head | `#f2f1f0` (`surface-sunken`) |
+| `color.accent` | „Look here“: a finding, a defect or a deviation, and nothing else | `#c42b1c` (`markup`) |
+| `color.accentSoft` | The ground under an accent | `#fbe9e6` (`markup-soft`) |
+| `color.series` | Chart series in order; the accent is never a series | `ink`, `ink-muted`, `line-strong` |
+| `type.heading`, `type.body`, `type.mono` | Family, weights, the font files, and an Office fallback | The document face of ADR-0220 for heading and body, with Arial as fallback; Source Code Pro |
+| `type.print` (pt) | `title`, `heading`, `subheading`, `body`, `figure`, `small`, `footer`, with line heights | 22, 13, 10.5, 10/1.5, 20, 8.5, 7.5 |
+| `type.slide` (pt, 16:9) | `cover`, `section`, `title`, `body`, `small` | 36, 32, 26, 16, 9 |
+| `page` | Size and margins in mm (top, sides, bottom) | A4, 28, 22, 24 |
+| `assets.logo`, `assets.letterhead` | SVG, optional | None: the office's name only |
+| `templates.docx`, `.pptx`, `.xlsx` | The office's .dotx, .potx and .xltx, optional | None |
+
+Every slot carries `usage`, one line that tells the agent when to use it. That is
+the Design System type's rule that every token says what it is for. The compiler
+refuses a system in which any text slot falls under 4.5:1 against `paper` or `band`.
+Claude's Data type replaces such a value at render time; a file is never re-themed
+after it is written, so ours refuses at save.
+
+Two things are not part of a design system:
+
+- **Number and date formats.** These belong to the office's country, not its look
+  (1.234,50 in Germany and Austria, 1'234.50 in Switzerland). The mount's
+  `manifest.json` carries the organization's locale beside the design system.
+- **How an office writes a kind of document** (minutes, a building description).
+  That is office conventions (`office_conventions`, migration 0181).
+
+`README.md` holds the rules as prose that names slots: „`accent` marks a finding,
+never a heading“, „the office's name, never a logo of ours“. The brand default's README
+takes the document rules from `packages/brand/README.md` and today's `office-design`
+skill.
+
+### The folder
+
+```
+/workspace/design/
+  manifest.json        name, scope, revision (sha256 of the inputs), the office's locale, each font's licence
+  design.json          the slots
+  README.md            the rules
+  fonts/               TTF or OTF, static weights
+  assets/              logo.svg, letterhead.svg (optional)
+  templates/           report.dotx, deck.potx, sheet.xltx (optional)
+  build/               compiled, never edited by hand or by the agent
+    office-theme.xml     DrawingML theme: colour scheme and font scheme
+    word-styles.json     docx `styles`: Title, Heading 1 to 3, Normal, Caption, the table
+    print.css            custom properties, @font-face as data: URLs, the A4 page
+    typst.typ            preamble: page, fonts, colours, sizes
+    vega.json            Vega-Lite config: fonts, series range, axes
+```
+
+The Office theme is the part that matters most. Word, Excel and PowerPoint share one
+theme part (`theme1.xml`). Once the design system is written into it, the person
+who edits the file later finds the design system's colours and heading and body
+fonts in Office's own pickers. Claude's pptx skill does the same with `applyTheme`
+after writing. `dk1` is `ink`, `lt1` is `paper`, `dk2` is `text`, `lt2` is
+`band`, `accent1` is `accent`, `accent2` to `accent4` are the series, and the major
+and minor fonts are heading and body.
+
+### Who compiles
+
+`packages/document-design/compile.mjs` (new; brand-free like every identifier,
+ADR-0149) turns `design.json` plus the files into `build/`. It is the one place that
+knows Office theme XML, docx styles, CSS and Typst.
+
+- **The default** is compiled at build time. `packages/brand/build-tokens.mjs` writes
+  the brand default's `design.json` from `tokens.json`, and `sync.mjs` copies the
+  compiled folder into `apps/workspace` for the BFF to serve. A token change in
+  `packages/brand` therefore reaches every file on the next deploy, which is the north
+  star of [corporate-design-plan.md](corporate-design-plan.md). It replaces today's
+  copy of `document-colors.json` into the runner.
+- **An office's system** is compiled by the BFF when it is saved, with the same
+  module. A run never compiles.
+
+## Which design system a file gets
+
+The narrowest scope wins, and it replaces the wider system whole, never slot by
+slot. Mixing slots from two systems produces a look nobody designed.
+
+1. **The person's words**, or a template they hand over in the conversation. The agent
+   follows them, as today.
+2. **Project** (later): a client's corporate design, or an anonymous one for a
+   competition entry, with no logo and no office name.
+3. **Organization** (later): the office's own.
+4. **Platform**: the brand default.
+
+This mirrors the scopes of skills (ADR-0203) without the person's scope: a file
+speaks for the office, not for one person. The BFF resolves it per conversation and
+answers the folder with its revision as the ETag. Until office design systems exist,
+it always answers the platform default.
+
+## How a run gets it
+
+- `_with_design`, beside `_with_skills` in `packages/agent/src/agent/tools/execute/run.py`,
+  puts the resolved folder at `/workspace/design/` in every run. It is read-only
+  like `/workspace/skills/` (`READ_ONLY_DIRS`): changes are dropped and named.
+- It goes into every run, not only when a skill was read, because a file can be
+  written without reading a skill and the look must still hold.
+- It counts against `MAX_INPUT_BYTES` like a skill folder. A template that does not
+  fit stays out, and the report names it.
+- The run report names it: „design system in the run: brand default (r 3f2a…) at
+  /workspace/design/“.
+- The `execute` span in Langfuse carries `design_system.scope`, `design_system.name`
+  and `design_system.revision`, so a trace shows which look a file got.
+- When the runner's `src/typst.js` builds the compiler, it adds every font under
+  `/workspace/design/fonts/` with `add_raw_font`. The faces bundled for the house
+  look (Hanken Grotesk, Source Sans 3 in `libraries.json`) then leave the bundle.
+
+## Fonts
+
+A face reaches a file in one of two ways. It is embedded, so the file shows it
+anywhere, or it is named, so the file shows it only where the face is installed.
+
+| Format | How the face travels | Brand default |
+|---|---|---|
+| PDF (Typst, browser) | Embedded as a subset | The document face |
+| Word | Embedded through the `docx` library's `fonts` option, and named in the theme | The document face, Arial as fallback |
+| PowerPoint | Named in the theme (`pptxgenjs` cannot embed) | Named, Arial as fallback; embedding is slice 8 |
+| Excel | Named in the theme | Named, Arial as fallback |
+
+**Licence.** A face that goes into customers' files must allow a SaaS to generate
+third parties' content with it and to embed it. General Sans does not. ITF's Free
+Font License 2.0 (17 Aug 2026), §02: „You may not host, serve, embed or otherwise
+make the Font Software available for use by third parties through any website,
+application, online service, SaaS platform, design tool, template editor or similar
+service.“ The workspace and the website are the product's own applications, which §01
+allows, so they keep it. ADR-0220 picks an open-licence document face. The same test
+applies to an office's own face at import. The office confirms that it holds a
+licence allowing this; a face without that confirmation is named, not embedded.
+
+## The skills
+
+- **`pdf`, `docx`, `xlsx`, `pptx`** replace `office-pdf`, `office-word`,
+  `office-excel` and `office-powerpoint`. Each holds its libraries, their pitfalls,
+  its scripts, and how its format reads `/workspace/design/`: the theme part for the
+  three Office formats (a script `apply-theme.js` replaces `theme1.xml` with
+  `build/office-theme.xml` through JSZip after writing), `build/word-styles.json`
+  for Word, and `build/print.css` or `build/typst.typ` for PDF. None has a colour,
+  a font or a layout of its own. Each starts from `templates/` when the folder has
+  one, so they already learn this against a test template in slice 3 and do not
+  change when offices arrive. The old names resolve through
+  `packages/agent/src/agent/skills/legacy_names.py`.
+- **`document-design`** replaces `office-design` and says how a good office
+  composes a document. The conclusion comes first, then what the reader must
+  decide or do, the key figures, one graphic, and headings that state their point.
+  Numbers are right-aligned with their unit, and the accent appears once, on the
+  finding. A source line closes the page. It also lists what to leave out:
+  decoration, numbered eyebrows, icons, more than three series, a coloured word in a
+  title. It gives the goal, the reasons and the completion criterion, with no fixed
+  steps and no boosters, as the harness post asks. The completion criterion is that
+  page 1 (every slide of a deck) was looked at once and fixed once.
+- **`execute`** names `/workspace/design/` and the report line.
+
+## Look once
+
+The agent looks at page 1 once (a deck: every slide; a workbook: its first sheet),
+fixes what it sees once, and hands the file over.
+
+- `look` takes a draft's path as `document`; today it takes only a document from the
+  inventory or a document id. It reads the draft's PDF through
+  `conversation-draft-rendition-get`, which already exists for the file card: a PDF
+  draft as it is, an Office draft converted by the file service's Gotenberg. It then
+  renders the page with the renderer it uses for documents. A draft is the agent's
+  own work, so no licence gate applies, and the look counts against
+  `MAX_IMAGE_VIEWS_PER_TURN` like any other.
+- An HTML draft is looked at through a browser screenshot, which `browser-renderer`
+  already takes.
+
+## What goes
+
+- `apps/code-runner/src/house-style/`, its row in the runner's library table and
+  the copy `apps/code-runner/src/house-style/brand/document-colors.json` that
+  `packages/brand/sync.mjs` writes.
+- The skills `office-design`, `office-pdf`, `office-word`, `office-excel` and
+  `office-powerpoint`, with their names kept as legacy names.
+- Hanken Grotesk and Source Sans 3 in the Typst bundle.
+
+## How we know it is better
+
+- **Golden files.** A fixed set of prompts, each a document an office actually
+  sends: an area schedule as PDF, a room book in Excel, a building description and
+  minutes in Word, a project presentation in PowerPoint, a cost estimate in Excel,
+  an exposé and a schedule as PDF. They run on dev before and after slices 3 and 4.
+  Page 1 of each is kept, compared side by side, and attached to the pull request.
+- **The golden run** before and after slice 3, which changes what shapes an answer
+  ([which run](../contributing/testing-and-verification.md#which-run-gates-a-change)).
+- **Snapshot tests** of the compiler's output for the brand default and for a test
+  office system with a template, in `packages/document-design`.
+
+## Office design systems: later, decided now
+
+Office design systems use the same contract, the same compiler and the same mount.
+The only new things are storage, an editor and an import.
+
+- **Storage.** `design_systems` (organization, project or none, scope, name,
+  revision, `design` jsonb, `readme` text, who changed it and when) and
+  `design_system_files` (path, `content` bytea, size, sha256), each with
+  `secure_table`. The shape is that of `platform_skill_files`, but the limits are
+  the runner's, not a skill's: a skill file is at most 256 KiB, and an office's .potx
+  is often bigger. One file may be up to 16 MiB and one system up to 24 MiB; a run
+  takes 50 MB of input, one file at most 32 MiB.
+- **Editor.** In the office's settings („Erscheinungsbild“): the slots with colour
+  and font pickers, the rules, the assets and the templates. A preview shows one
+  sample per format, made the way the agent makes files. Saving compiles and
+  validates the system: every slot present, contrast, and a licence confirmation for
+  each embedded face.
+- **Import.** From a letterhead .docx, a .dotx or .potx, past PDFs or the office's
+  website. The agent reads the theme parts and the fonts and colours the PDFs use,
+  proposes `design.json` and the README, and the person accepts them in the editor.
+- **Who may change it** is a permission of its own, checked through
+  `bff/authz/decide.ts`.
+
+## Slices
+
+| # | Slice | Lands in | Estimate | State |
+|---|---|---|---|---|
+| 1 | The contract and the compiler; the brand default's `design.json` from `packages/brand`; snapshot tests | `packages/document-design`, `packages/brand` | 3 days | not started |
+| 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | not started |
+| 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; the `office-*` skills retired; `house-style` deleted; golden files before and after | a migration, `apps/code-runner` | 4 days | not started |
+| 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | not started |
+| 5 | The document face (ADR-0220): font files, licences, Word embedding | `packages/brand` | 1 day | not started |
+| 6 | Office design systems: tables, resolution, editor, preview, permission | `apps/workspace` | 6 days | not started |
+| 7 | Import from the office's own files | `apps/workspace`, platform skill | 4 days | not started |
+| 8 | Embedding the face in PowerPoint | `pptx` skill | open | not started |
+
+The estimates are rough. Slices 1 to 5 change every file the agent makes, before any
+office has a design system.
+
+## Open decisions
+
+1. The document face (ADR-0220).
+2. Which permission guards an office's design system: a new one, or the one that
+   guards the office's skills.
+3. Whether a project's anonymous design for competitions comes with office design
+   systems or earlier.

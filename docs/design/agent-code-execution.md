@@ -352,6 +352,10 @@ marking ([Filing, in the chat](agent-made-files-ux.md#what-this-change-ships)).
 
 ## The office skills
 
+Proposed to be replaced: [file-design-system.md](file-design-system.md) moves the look out of
+`house-style` into a design system mounted into every run (ADR-0219). Until its slice 3 lands, this
+section is what runs.
+
 The office skills are `always` platform skills, folders in the database (ADR-0206), seeded by
 `apps/workspace/migrations/0278_seed_platform_skills.sql` and edited in Platform → Skills:
 `execute` (the entry point: the run contract, libraries, the office's number and date formats,

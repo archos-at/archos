@@ -688,6 +688,18 @@ the job needs it.
 _Avoid_: a skill named after a subject or a regulation (fire safety), which is
 knowledge, not a way of working; „Automatisierung“ for skills.
 
+**Design system** (Erscheinungsbild):
+The look of the files the agent makes for an office: colours, type, page, logo,
+templates and the rules for using them, held as fixed slots that every format reads
+the same way. The platform's is ARCHOS Design. An office's own, or a project's (a
+client's corporate design, an anonymous competition entry), replaces it whole, the
+narrowest first (ADR-0219). It is not the workspace's own look, which `packages/brand`
+sets, and not how an office writes a kind of document, which is its conventions.
+_From_: design systems (a brand's tokens, type and rules as one reference), as
+Claude's Design System artifact type holds one.
+_Code_: `designSystem`; in a run, the folder `/workspace/design/`.
+_Avoid_: „Corporate Design“ or „CI“ in the UI; theme, style or house style for it.
+
 **Task run** (Lauf):
 One attempt at a task (in an old conversation also one retired deep research): a single message
 in the thread that asked for it. Agents read "task run".
