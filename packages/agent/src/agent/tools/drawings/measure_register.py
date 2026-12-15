@@ -122,7 +122,10 @@ class DrawingMeasureInput(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     operation: Operation = Field(description="What to read or measure; start with 'sheet'.")
-    document: str = Field(default="", description="The PDF's file name; empty for the open document or the subject.")
+    document: str = Field(
+        default="",
+        description="The PDF's file name, `@v3` added for a version; empty for the open document or the subject.",
+    )
     page: int = Field(default=1, ge=1, description="The page, starting at 1.")
     region: list[float] | None = Field(
         default=None,

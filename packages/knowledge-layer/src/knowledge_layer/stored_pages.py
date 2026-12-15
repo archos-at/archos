@@ -10,7 +10,13 @@ from typing import Any
 
 from agent.common import file_service
 from agent.common import files_contract
+from agent.common.stored_file import INDEX_FALLBACK_REASONS
+from agent.common.stored_file import VERSION_REFUSALS
 from agent.common.stored_file import StoredFile
+from agent.common.stored_file import StoredFileUnavailable
+from agent.common.stored_file import version_refusal_message
+from agent.common.version_ref import ServedVersion
+from agent.common.version_ref import VersionSelector
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +48,7 @@ class PageText:
     origin: str
     page_count: int
     by_number: dict[int, Page] = field(default_factory=dict, repr=False)
+    served: ServedVersion | None = None
 
     def __post_init__(self) -> None:
         self.by_number = {page.number: page for page in self.pages}
@@ -51,14 +58,33 @@ class PageText:
         return self.origin == "chunks"
 
 
-Locator = Callable[[str, str, str | None], Awaitable[StoredFile | None]]
+Locator = Callable[..., Awaitable[StoredFile | None]]
+
+
+class StoredReadRefused(Exception):
+    """The document service refused this read. Said to the model as it is, never answered from the index."""
+
+
+def _refused(file_name: str, version: VersionSelector | None, reason: str) -> StoredReadRefused:
+    if reason in VERSION_REFUSALS:
+        return StoredReadRefused(version_refusal_message(file_name, version, reason))
+    if reason == "ambiguous":
+        from agent.common.stored_file import ambiguous_name_message
+
+        return StoredReadRefused(ambiguous_name_message(file_name))
+    asked = f"{file_name}@{version.shown()}" if version is not None else file_name
+    return StoredReadRefused(f"'{asked}' may not be read in this conversation ({reason}).")
+
+
 ChunkReader = Callable[[str, str, str | None], list[tuple[Any, str, dict[str, Any]]] | None]
 
 
-async def _locate(collection: str, file_name: str, document_id: str | None = None) -> StoredFile | None:
+async def _locate(
+    collection: str, file_name: str, document_id: str | None = None, version: VersionSelector | None = None
+) -> StoredFile | None:
     from .view_image import locate
 
-    return await locate(collection, file_name, document_id=document_id)
+    return await locate(collection, file_name, document_id=document_id, version=version, strict=True)
 
 
 def _read_chunks(
@@ -103,8 +129,13 @@ def _served(stored: StoredFile, wanted: set[int] | None, opening: bool) -> PageT
     else:
         served = file_service.page_texts(organization, file_id, timeout=FETCH_TIMEOUT_SECONDS, wanted=wanted)
     if not served.count:
-        return PageText(pages=[], origin="stored", page_count=0)
-    return PageText(pages=[page_of(page) for page in served.pages], origin="stored", page_count=served.count)
+        return PageText(pages=[], origin="stored", page_count=0, served=stored.served)
+    return PageText(
+        pages=[page_of(page) for page in served.pages],
+        origin="stored",
+        page_count=served.count,
+        served=stored.served,
+    )
 
 
 def pages_from_chunks(rows: list[tuple[Any, str, dict[str, Any]]]) -> list[Page]:
@@ -139,12 +170,27 @@ async def read_stored(
     locate: Locator | None = None,
     document_id: str | None = None,
     opening: bool = False,
+    version: VersionSelector | None = None,
 ) -> PageText | None:
+    """None means "not stored yet, or the store is down": only then may the current version come from the index."""
+    finder = locate or _locate
+    lookup = (
+        finder(collection, file_name, document_id)
+        if version is None
+        else finder(collection, file_name, document_id, version=version)
+    )
     try:
-        stored = await asyncio.wait_for((locate or _locate)(collection, file_name, document_id), FETCH_TIMEOUT_SECONDS)
+        stored = await asyncio.wait_for(lookup, FETCH_TIMEOUT_SECONDS)
     except TimeoutError:
         logger.info("stored_pages: the lookup of a document did not finish")
+        if version is not None:
+            message = f"'{file_name}@{version.shown()}' could not be read right now; try again."
+            raise StoredReadRefused(message) from None
         return None
+    except StoredFileUnavailable as unavailable:
+        if version is None and unavailable.reason in INDEX_FALLBACK_REASONS:
+            return None
+        raise _refused(file_name, version, unavailable.reason) from unavailable
     if stored is None:
         return None
     return await asyncio.to_thread(_served, stored, wanted, opening)
@@ -169,10 +215,11 @@ async def read_pages(
     read_chunks: ChunkReader | None = None,
     document_id: str | None = None,
     opening: bool = False,
+    version: VersionSelector | None = None,
 ) -> PageText | None:
     found = await read_stored(
-        collection, file_name, wanted=wanted, locate=locate, document_id=document_id, opening=opening
+        collection, file_name, wanted=wanted, locate=locate, document_id=document_id, opening=opening, version=version
     )
-    if found is not None:
+    if found is not None or version is not None:
         return found
     return await rebuild(collection, file_name, read_chunks=read_chunks, document_id=document_id)

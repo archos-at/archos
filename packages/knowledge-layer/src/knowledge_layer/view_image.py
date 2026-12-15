@@ -21,12 +21,15 @@ from agent.common.image_view_budget import note_region_viewed
 from agent.common.image_view_budget import remaining_views_text
 from agent.common.image_view_budget import try_consume_image_view
 from agent.common.source_kinds import office_shelf_organization_id
+from agent.common.stored_file import VERSION_REFUSALS
 from agent.common.stored_file import AmbiguousDocumentName
 from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
+from agent.common.stored_file import version_refusal_message
+from agent.common.version_ref import VersionSelector
 from agent.knowledge.restricted_use import note_collections_read
 
 from .contact_sheet import ContactSheet
@@ -84,8 +87,13 @@ async def locate(
     organization_id: str | None = None,
     *,
     document_id: str | None = None,
+    version: VersionSelector | None = None,
+    strict: bool = False,
 ) -> StoredFile | None:
+    """`strict` raises a refusal instead of answering None, so a reader never mistakes "refused" for "not stored"."""
     if not bff_http.internal_token():
+        if strict:
+            raise StoredFileUnavailable("no_store")
         return None
     organization_id = organization_id or office_shelf_organization_id(collection)
     try:
@@ -96,11 +104,14 @@ async def locate(
             _envelope_headers(),
             document_id=document_id,
             organization_id=organization_id,
+            version=version,
         )
     except StoredFileUnavailable as unavailable:
         if unavailable.reason == "ambiguous":
             raise AmbiguousDocumentName(file_name) from None
         logger.warning("look: no stored file for %s/%s (%s)", collection, file_name, unavailable.reason)
+        if strict or unavailable.reason in VERSION_REFUSALS:
+            raise
         return None
 
 
@@ -286,15 +297,32 @@ async def _page_words(
         return None
 
 
+async def _located(
+    collection: str, file_name: str, document_id: str | None, version: VersionSelector | None, tool: str
+) -> StoredFile | str | None:
+    try:
+        return await locate(collection, file_name, document_id=document_id, version=version)
+    except StoredFileUnavailable as refused:
+        return f"[{tool}] {version_refusal_message(file_name, version, refused.reason)}"
+
+
 async def _uploaded_image(
-    file_name: str, collection: str, region: Region | None, limits: ViewLimits, tool: str, document_id: str | None
+    file_name: str,
+    collection: str,
+    region: Region | None,
+    limits: ViewLimits,
+    tool: str,
+    document_id: str | None,
+    version: VersionSelector | None = None,
 ) -> View | str:
     if not collection:
         return (
             f"[{tool}] '{file_name}' is an uploaded image, and it was found in none of this "
             "turn's collections. Name it exactly as the inventory or a hit lists it."
         )
-    stored = await locate(collection, file_name, document_id=document_id)
+    stored = await _located(collection, file_name, document_id, version, tool)
+    if isinstance(stored, str):
+        return stored
     if stored is None:
         return (
             f"[{tool}] Could not locate the stored file for '{file_name}' "
@@ -357,6 +385,7 @@ async def _stored_page(
     tool: str,
     document_id: str | None,
     text_region: Region | None = None,
+    version: VersionSelector | None = None,
 ) -> View | str:
     if not collection:
         return (
@@ -364,7 +393,9 @@ async def _stored_page(
             "base-corpus document nor in one of this turn's collections. Name it exactly as "
             "the inventory or a hit lists it."
         )
-    stored = await locate(collection, file_name, document_id=document_id)
+    stored = await _located(collection, file_name, document_id, version, tool)
+    if isinstance(stored, str):
+        return stored
     if stored is None:
         return (
             f"[{tool}] Could not locate the stored file for '{file_name}' "
@@ -433,6 +464,7 @@ async def render_view(
     document_id: str | None = None,
     text_region: Region | None = None,
     counted: bool = True,
+    version: VersionSelector | None = None,
 ) -> View | str:
     limits = limits or ViewLimits()
     collection = (collection or "").strip()
@@ -443,7 +475,9 @@ async def render_view(
     if page_number < 1:
         return f"[{tool}] Invalid page number {page_number}: pages are 1-based."
     try:
-        viewed = await _view(file_name, page_number, collection, parsed, limits, tool, document_id, text_region)
+        viewed = await _view(
+            file_name, page_number, collection, parsed, limits, tool, document_id, text_region, version
+        )
     except AmbiguousDocumentName:
         return f"[{tool}] {ambiguous_name_message(file_name)}"
     return _with_remaining(viewed)
@@ -564,10 +598,13 @@ async def _view(
     tool: str,
     document_id: str | None,
     text_region: Region | None = None,
+    version: VersionSelector | None = None,
 ) -> View | str:
     if _is_standalone_image(file_name):
-        return await _uploaded_image(file_name, collection, parsed, limits, tool, document_id)
-    corpus_file = None if document_id else await asyncio.to_thread(_corpus_file, file_name)
+        return await _uploaded_image(file_name, collection, parsed, limits, tool, document_id, version)
+    corpus_file = None if document_id or version else await asyncio.to_thread(_corpus_file, file_name)
     if corpus_file is not None:
         return await _page(corpus_file, page_number, parsed, limits, file_name, "", tool, text_region)
-    return await _stored_page(file_name, page_number, collection, parsed, limits, tool, document_id, text_region)
+    return await _stored_page(
+        file_name, page_number, collection, parsed, limits, tool, document_id, text_region, version
+    )

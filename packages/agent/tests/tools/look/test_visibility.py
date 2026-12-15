@@ -100,7 +100,7 @@ class TestALookIsSeen:
     async def test_a_look_records_the_revision_it_read(self, registry, steps, monkeypatch) -> None:
         import knowledge_layer.view_image as view
 
-        async def locate(collection, file_name, organization_id=None, document_id=None):
+        async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
             return StoredFile(ORGANISATION, FILE_ID, {"versionId": "version-7"}) if collection == "proj_1" else None
 
         monkeypatch.setattr(view, "locate", locate)

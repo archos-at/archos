@@ -71,12 +71,14 @@ export type DocumentReader =
       readonly reviewedProjectIds: readonly string[]
       readonly reviewsOfficeShelf?: boolean
     }
-  | { readonly kind: 'screened-only' }
+  | { readonly kind: 'screened-only'; readonly userId?: string }
   | { readonly kind: 'internal'; readonly why: InternalDocumentRead }
 
 export const memberReader = (userId: string): ShelfReader => ({ kind: 'member', userId })
 export const REVIEWER_READER: ShelfReader = { kind: 'reviewer' }
 export const SCREENED_ONLY = { kind: 'screened-only' } as const satisfies DocumentReader
+export const screenedFor = (userId: string | undefined): DocumentReader =>
+  userId ? { kind: 'screened-only', userId } : SCREENED_ONLY
 export const internalRead = (why: InternalDocumentRead): DocumentReader => ({ kind: 'internal', why })
 
 export interface ReadableFacts extends ScreeningFacts {

@@ -41,7 +41,7 @@ import { useItemActions } from './document-review/item-actions'
 import { useMeetingInReview } from './document-review/meeting-in-review'
 import { useRevisionsInReview } from './document-review/revisions-in-review'
 import { useCopyLink } from './document-review/copy-link'
-import type { SheetMenuHost } from './review-page-layer/sheet-menu'
+import { reviewMenuView, type SheetMenuHost } from './review-page-layer/sheet-menu'
 import { useRoundControls } from './document-review/round-controls'
 import { MeasureStack } from './measure/measure-stack'
 import { ScaleControl } from './measure/scale-control'
@@ -61,6 +61,7 @@ export { useRoomCompany } from '../../hooks/use-room-company'
 export { Presence } from './document-review/presence'
 
 const DOCKED_CARDS = '(max-width: 639px), (pointer: coarse) and (max-height: 500px)'
+const REVIEW_MENU_KEYS = { annotateHere: 'C', measureFrom: 'M', ask: 'A', open: '↵', nextStep: 'E', delete: 'Del' } as const
 
 export function DocumentReviewMode({
   open,
@@ -354,6 +355,8 @@ export function DocumentReviewMode({
       ask: agent.available ? (place) => agent.compose(askRegionOf(place)) : null,
       delegate: review.agentWakes ? (annotation) => toggleDelegation(review, annotation) : null,
     },
+    view: reviewMenuView(review, calibration, viewPage ?? 1),
+    keys: REVIEW_MENU_KEYS,
   }
   const popout = useCallback(() => {
     if (popoutHref) window.open(popoutHref, '_blank', 'popup,width=1440,height=900')

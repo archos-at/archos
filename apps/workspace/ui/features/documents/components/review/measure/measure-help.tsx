@@ -4,9 +4,9 @@ import type { JSX } from 'react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { MOD } from '@/components/shell/shortcuts'
-import { ToolHelp, type HelpGesture } from '../tool-help'
+import { ToolHelp, type HelpGesture, type HelpPlace } from '../tool-help'
 
-export function MeasureHelp({ touch, onSheet }: { touch: boolean; onSheet: boolean }): JSX.Element {
+export function MeasureHelp({ touch, onSheet, place }: { touch: boolean; onSheet: boolean; place?: HelpPlace }): JSX.Element {
   const t = useTranslations(filesCopy)
   const device = touch ? 'touch' : 'pointer'
   const gestures: HelpGesture[] = (
@@ -22,6 +22,7 @@ export function MeasureHelp({ touch, onSheet }: { touch: boolean; onSheet: boole
       id="measure"
       title={t('review.measure.help.title')}
       touch={touch}
+      place={place}
       gestures={gestures}
       note={onSheet ? t('review.measure.help.sheet') : undefined}
       keys={(['free', 'undo', 'cancel'] as const).map((key) => ({

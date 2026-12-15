@@ -32,8 +32,10 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
 
     let as_document = |scope: &str, name: &str, folder: &str, wanted: &str, round: u32| json!({ "file": file, "scope": scope, "name": name, "folder": folder, "wanted": wanted, "round": round, "reading": { "screening": { "check": "off" } } });
     let declared = as_document(&here, "Brandschutzkonzept.pdf", "Planung/Brandschutz", "searchable", 0);
+    world.outside.holding_depictions.store(true, Ordering::SeqCst);
     let asked = world.declare(first, declared.clone()).await?;
     let early = world.found_while_read(first).await?;
+    world.outside.release_depictions();
     assert!(number_of(&early, "searchable_passages") >= 4, "the text of a file is found while the models still read it: {early}");
     let found = world.settled(first, "searchable").await?;
     assert!(world.told_drawing_read(first), "the listener heard how far the read had come: a plan read, the summary still to come");

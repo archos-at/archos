@@ -14,6 +14,7 @@ export {
   memberReader,
   REVIEWER_READER,
   SCREENED_ONLY,
+  screenedFor,
   type DocumentReader,
   type InternalDocumentRead,
   type ShelfReader,

@@ -170,6 +170,11 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts, on
   })
 }
 
+/** These entries inside a dropdown another component opens, such as a menu at the point of a right-click. */
+export function DropdownMenuEntries({ entries }: { entries: readonly ActionMenuEntry[] }): ReactNode {
+  return renderEntries(entries, DROPDOWN_PARTS)
+}
+
 export interface ActionMenuProps {
   entries: readonly ActionMenuEntry[]
   mode: 'dropdown' | 'context'
