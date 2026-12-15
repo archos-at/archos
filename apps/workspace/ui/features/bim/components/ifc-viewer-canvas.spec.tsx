@@ -26,6 +26,7 @@ interface RecordedRender {
   restoreEvictedForCapture?: boolean
   isStreaming?: boolean
   isInteracting?: boolean
+  hoverOutline?: { id: number } | null
 }
 
 const BOUNDS = { min: { x: -10, y: -3, z: -10 }, max: { x: 10, y: 9, z: 10 } }
@@ -52,6 +53,7 @@ const gpu: { failWith: Error | null; finalizing: Promise<void> | null } = {
 const loadOrder: string[] = []
 const overlayThemes: unknown[] = []
 let capturedFrame = -1
+const renderRequests = { pending: 0 }
 
 const raycasts: ({ point: { x: number; y: number; z: number }; snap?: string } | null)[] = []
 
@@ -99,6 +101,11 @@ vi.mock('@ifc-lite/renderer', () => ({
     resize(): void {}
     render(options: RecordedRender): void {
       renders.push(options)
+    }
+    consumeRenderRequest(): boolean {
+      if (renderRequests.pending === 0) return false
+      renderRequests.pending -= 1
+      return true
     }
     destroy(): void {
       disposed.renderer += 1
@@ -191,6 +198,7 @@ beforeEach(() => {
   loadOrder.length = 0
   overlayThemes.length = 0
   capturedFrame = -1
+  renderRequests.pending = 0
   disposed.renderer = 0
   disposed.geometry = 0
   kernel.booting = null
@@ -727,5 +735,113 @@ describe('the selected element', () => {
     } finally {
       document.documentElement.classList.remove('dark')
     }
+  })
+})
+
+describe('a picture that settles', () => {
+  beforeEach(() => {
+    stubCanvasHost()
+  })
+
+  it('draws again when the renderer asks, so a shader or a detail level that lands later is not left out', async () => {
+    await mountLoaded()
+    await waitFor(() => expect(lastRender().isStreaming).toBe(false))
+    const before = renders.length
+    renderRequests.pending = 1
+    await waitFor(() => expect(renders.length).toBeGreaterThan(before))
+    expect(renderRequests.pending).toBe(0)
+  })
+
+  it('draws a resting frame once the reader lets go, never leaving the coarse orbit frame on screen', async () => {
+    const { container } = await mountLoaded()
+    const canvas = container.querySelector('canvas')!
+
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 160, clientY: 120 })
+    await waitFor(() => expect(lastRender().isInteracting).toBe(true))
+
+    fireEvent.pointerUp(canvas, { pointerId: 1, button: 0, clientX: 160, clientY: 120 })
+    await waitFor(() => expect(lastRender().isInteracting).toBe(false))
+  })
+
+  it('outlines the element under the pointer, and nothing once the pointer leaves', async () => {
+    raycasts.push({ point: { x: 1, y: 2, z: 3 } })
+    const { container } = await mountLoaded()
+    const canvas = container.querySelector('canvas')!
+
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 40, clientY: 30 })
+    await waitFor(() => expect(lastRender().hoverOutline).toEqual({ id: 21 }))
+
+    fireEvent.pointerLeave(canvas)
+    await waitFor(() => expect(lastRender().hoverOutline).toBeNull())
+  })
+})
+
+describe('a resize', () => {
+  it('draws in the same moment and leaves the buffer size to the renderer, so the browser never shows a cleared canvas', async () => {
+    const observed: (() => void)[] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {}
+        observe(): void {
+          observed.push(() => this.callback())
+        }
+        disconnect(): void {}
+        unobserve(): void {}
+      }
+    )
+    const { container } = await mountLoaded()
+    await waitFor(() => expect(lastRender().isStreaming).toBe(false))
+    const canvas = container.querySelector('canvas')!
+    const width = canvas.width
+    const before = renders.length
+
+    for (const resize of observed) resize()
+
+    expect(renders.length).toBeGreaterThan(before)
+    expect(lastRender().isInteracting).toBe(false)
+    expect(canvas.width).toBe(width)
+  })
+})
+
+describe('the context menu', () => {
+  beforeEach(() => {
+    stubCanvasHost()
+  })
+
+  it('opens on the element where the right button was released, with the height it touched', async () => {
+    const onContextTarget = vi.fn()
+    const { container } = await mountLoaded({ onContextTarget })
+    await waitFor(() => expect(lastRender().isStreaming).toBe(false))
+    const canvas = container.querySelector('canvas')!
+
+    raycasts.push({ point: { x: 1, y: 2.4, z: 3 } })
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 2, clientX: 40, clientY: 30 })
+    fireEvent.pointerUp(canvas, { pointerId: 1, button: 2, clientX: 40, clientY: 30 })
+
+    expect(onContextTarget).toHaveBeenCalledWith({ x: 40, y: 30, element: ELEMENTS[0], atMetres: 2.4 })
+  })
+
+  it('pans and stays shut when the right button drags', async () => {
+    const onContextTarget = vi.fn()
+    const { container } = await mountLoaded({ onContextTarget })
+    await waitFor(() => expect(lastRender().isStreaming).toBe(false))
+    const canvas = container.querySelector('canvas')!
+    camera.pan.mockClear()
+
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 2, clientX: 40, clientY: 30 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 90, clientY: 60 })
+    fireEvent.pointerUp(canvas, { pointerId: 1, button: 2, clientX: 90, clientY: 60 })
+
+    expect(camera.pan).toHaveBeenCalled()
+    expect(onContextTarget).not.toHaveBeenCalled()
+  })
+
+  it('stays shut where nothing asked for a menu', async () => {
+    const { container } = await mountLoaded()
+    const canvas = container.querySelector('canvas')!
+    const opened = fireEvent.contextMenu(canvas, { clientX: 40, clientY: 30 })
+    expect(opened).toBe(false)
   })
 })

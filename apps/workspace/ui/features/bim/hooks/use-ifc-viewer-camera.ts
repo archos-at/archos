@@ -12,6 +12,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
     captureNonce,
     fitNonce,
     fittedOnLoadRef,
+    focusNonce,
     frameOptions,
     onBoundsRef,
     onCaptureRef,
@@ -71,21 +72,35 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
     }
   }, [captureNonce, ready, requestFrame, frameOptions])
 
+  const frameElement = useCallback(
+    (expressId: number) => {
+      const renderer = rendererRef.current
+      if (!renderer) return
+      const box = renderer.getScene().getEntityBoundingBox(expressId)
+      if (!box) return
+      const camera = renderer.getCamera()
+      runCameraLoop()
+      const framed = camera.frameBounds
+        ? camera.frameBounds(box.min, box.max, cameraMoveDuration())
+        : camera.zoomExtent(box.min, box.max, cameraMoveDuration())
+      void framed
+        .then(() => requestFrame())
+        .catch((error: unknown) => capturePosthogException(error, { source: 'ifc-viewer-zoom-to-selection' }))
+    },
+    [requestFrame, runCameraLoop]
+  )
+
   useEffect(() => {
     if (!ready || !zoomToSelection || selectedExpressId === null) return
-    const renderer = rendererRef.current
-    if (!renderer) return
-    const box = renderer.getScene().getEntityBoundingBox(selectedExpressId)
-    if (!box) return
-    const camera = renderer.getCamera()
-    runCameraLoop()
-    const framed = camera.frameBounds
-      ? camera.frameBounds(box.min, box.max, cameraMoveDuration())
-      : camera.zoomExtent(box.min, box.max, cameraMoveDuration())
-    void framed
-      .then(() => requestFrame())
-      .catch((error: unknown) => capturePosthogException(error, { source: 'ifc-viewer-zoom-to-selection' }))
-  }, [selectedExpressId, zoomToSelection, ready, requestFrame, runCameraLoop])
+    frameElement(selectedExpressId)
+  }, [selectedExpressId, zoomToSelection, ready, frameElement])
+
+  const focusedRef = useRef(focusNonce)
+  useEffect(() => {
+    if (!ready || focusNonce === focusedRef.current) return
+    focusedRef.current = focusNonce
+    if (selectedExpressId !== null) frameElement(selectedExpressId)
+  }, [focusNonce, selectedExpressId, ready, frameElement])
 
   useEffect(() => {
     if (!ready) return
@@ -142,6 +157,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
 
   return {
     fitModel,
+    frameElement,
     fittedRef,
     capturedRef,
   }

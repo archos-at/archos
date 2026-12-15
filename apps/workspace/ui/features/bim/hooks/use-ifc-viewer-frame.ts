@@ -16,11 +16,15 @@ import {
 import { type RendererLike, modelBoundsMetres } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 
+/** How long after a frame the renderer's own redraw requests are honoured: shaders, LOD builds and restored batches land asynchronously. */
+const RENDER_REQUEST_WATCH_MS = 3000
+
 export function useIfcViewerFrame(viewer: IfcViewerState) {
   const {
     canvasRef,
     compactRef,
     hiddenRef,
+    hoveredIdRef,
     interactingRef,
     isolatedRef,
     overlayBaseRef,
@@ -69,6 +73,10 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
       isolatedIds: isolatedRef.current,
       ...(hiddenRef.current && hiddenRef.current.size > 0 ? { hiddenIds: hiddenCopy() } : {}),
       selectedId: selectedRef.current,
+      hoverOutline:
+        hoveredIdRef.current !== null && hoveredIdRef.current !== selectedRef.current
+          ? { id: hoveredIdRef.current }
+          : null,
       ghostExceptIds: xrayRef.current && xrayRef.current.size > 0 ? xrayRef.current : null,
       ...(xrayRef.current && xrayRef.current.size > 0 ? { selectedIds: xrayRef.current } : {}),
       ghostAlpha: 0.1,
@@ -81,26 +89,52 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     }
   }, [hiddenCopy])
 
-  const drawFrame = useCallback(() => {
-    const renderer = rendererRef.current
-    if (!renderer) return
-    try {
-      renderer.render({
-        ...frameOptions(),
-        isStreaming: streamingRef.current,
-        isInteracting: interactingRef.current,
-        ...interactiveFrameOptions(),
-      })
-    } catch (error) {
-      if (!renderFailedRef.current) {
-        renderFailedRef.current = true
-        capturePosthogException(error, { source: 'ifc-viewer-render' })
-      }
-    }
-    drawOverlay(renderer)
-  }, [drawOverlay, frameOptions])
-
   const frameRef = useRef<number | null>(null)
+  const cameraLoopRef = useRef<number | null>(null)
+  const watchRef = useRef<{ frame: number | null; until: number }>({ frame: null, until: 0 })
+  const drawFrameRef = useRef<(interacting?: boolean) => void>(() => {})
+  const watchRequests = useCallback(() => {
+    const watch = watchRef.current
+    watch.until = performance.now() + RENDER_REQUEST_WATCH_MS
+    if (watch.frame !== null) return
+    const tick = (now: number) => {
+      watch.frame = null
+      const renderer = rendererRef.current
+      if (!renderer) return
+      const busy = frameRef.current !== null || cameraLoopRef.current !== null
+      if (!busy && renderer.consumeRenderRequest?.()) {
+        drawFrameRef.current()
+        return
+      }
+      if (now < watch.until) watch.frame = requestAnimationFrame(tick)
+    }
+    watch.frame = requestAnimationFrame(tick)
+  }, [])
+
+  const drawFrame = useCallback(
+    (interacting: boolean = interactingRef.current) => {
+      const renderer = rendererRef.current
+      if (!renderer) return
+      try {
+        renderer.render({
+          ...frameOptions(),
+          isStreaming: streamingRef.current,
+          isInteracting: interacting,
+          ...interactiveFrameOptions(),
+        })
+      } catch (error) {
+        if (!renderFailedRef.current) {
+          renderFailedRef.current = true
+          capturePosthogException(error, { source: 'ifc-viewer-render' })
+        }
+      }
+      drawOverlay(renderer)
+      watchRequests()
+    },
+    [drawOverlay, frameOptions, watchRequests]
+  )
+  drawFrameRef.current = drawFrame
+
   const requestFrame = useCallback(() => {
     if (frameRef.current !== null) return
     frameRef.current = requestAnimationFrame(() => {
@@ -108,6 +142,16 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
       drawFrame()
     })
   }, [drawFrame])
+
+  const stopFrames = useCallback(() => {
+    for (const ref of [frameRef, cameraLoopRef]) {
+      if (ref.current !== null) cancelAnimationFrame(ref.current)
+      ref.current = null
+    }
+    const watch = watchRef.current
+    if (watch.frame !== null) cancelAnimationFrame(watch.frame)
+    watch.frame = null
+  }, [])
 
   useEffect(
     () =>
@@ -120,7 +164,6 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     [requestFrame]
   )
 
-  const cameraLoopRef = useRef<number | null>(null)
   const lastFrameRef = useRef(0)
   const runCameraLoop = useCallback(() => {
     if (cameraLoopRef.current !== null) return
@@ -139,7 +182,7 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
       } catch {
         moving = false
       }
-      drawFrame()
+      drawFrame(interactingRef.current || moving)
       cameraLoopRef.current = moving ? requestAnimationFrame(step) : null
     }
     cameraLoopRef.current = requestAnimationFrame(step)
@@ -155,6 +198,7 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     cameraLoopRef,
     lastFrameRef,
     runCameraLoop,
+    stopFrames,
   }
 }
 
