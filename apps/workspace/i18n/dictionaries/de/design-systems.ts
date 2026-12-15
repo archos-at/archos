@@ -1,14 +1,17 @@
 export const designSystems = {
   title: 'Erscheinungsbild',
   subtitle: {
-    office: 'So sieht jede Datei aus, die für das Büro entsteht: Farben, Schrift, Seite, Logo und Vorlagen.',
+    office:
+      'So sieht jede Datei aus, die für das Büro entsteht: Farben, Schrift, Seite, Logo und Vorlagen.',
     project: 'So sehen die Dateien dieses Projekts aus, wenn sie vom Büro abweichen sollen.',
   },
   inUse: {
-    platform: 'Dateien erhalten das Standard-Erscheinungsbild, bis das Büro ein eigenes festlegt.',
-    office: 'Die Dateien dieses Projekts erhalten das Erscheinungsbild des Büros.',
+    platform:
+      'Ihr Büro verwendet vorerst das Standard-Erscheinungsbild. Legen Sie ein eigenes an, um Logo und Farben einzutragen.',
+    office:
+      'Dieses Projekt verwendet das Erscheinungsbild des Büros. Ein eigenes braucht es nur, wenn es anders aussehen soll.',
     create: {
-      office: 'Eigenes für das Büro anlegen',
+      office: 'Eigenes Erscheinungsbild anlegen',
       project: 'Eigenes für das Projekt anlegen',
     },
     creating: 'Wird angelegt …',
@@ -23,7 +26,8 @@ export const designSystems = {
   name: 'Name',
   colors: {
     title: 'Farben',
-    description: 'Textfarben brauchen 4,5:1 gegen das Papier und das Band.',
+    description:
+      'Text muss gut lesbar bleiben: Ist eine Farbe zu hell, sagen wir es Ihnen beim Speichern.',
     hex: 'Hex-Wert von {slot}',
     picker: '{slot} wählen',
     slots: {
@@ -95,7 +99,8 @@ export const designSystems = {
   },
   files: {
     title: 'Logo und Vorlagen',
-    description: 'Ein Logo ist ein SVG; eine Vorlage ist die eigene Word-, PowerPoint- oder Excel-Vorlage des Büros.',
+    description:
+      'Ein Logo ist ein SVG; eine Vorlage ist die eigene Word-, PowerPoint- oder Excel-Vorlage des Büros.',
     slots: {
       logo: 'Logo',
       letterhead: 'Briefkopf',
@@ -110,12 +115,13 @@ export const designSystems = {
     uploadError: 'Die Datei konnte nicht gespeichert werden.',
   },
   preview: {
-    title: 'Vorschau',
-    description: 'Je eine Beispieldatei als PDF, Word, Excel und PowerPoint, so wie {productName} sie mit diesem Erscheinungsbild erstellt.',
-    savedOnly: 'Die Vorschau zeigt den gespeicherten Stand. Speichern Sie zuerst, um Ihre Änderungen zu sehen.',
-    make: 'Vorschau erstellen',
+    title: 'Beispieldateien',
+    description: 'Echte Dateien im gespeicherten Erscheinungsbild, zum Öffnen auf Ihrem Rechner.',
+    savedOnly:
+      'Die Vorschau zeigt den gespeicherten Stand. Speichern Sie zuerst, um Ihre Änderungen zu sehen.',
+    make: 'Beispieldateien erstellen',
     making: 'Wird erstellt …',
-    none: 'Noch keine Vorschau',
+    none: 'Noch nicht erstellt',
     open: '{name} öffnen',
     failed: 'Die Beispieldatei konnte nicht erstellt werden.',
     unavailable: 'Die Vorschau ist gerade nicht verfügbar. Versuchen Sie es später erneut.',
@@ -126,6 +132,71 @@ export const designSystems = {
       pptx: 'PowerPoint',
     },
   },
+  basics: {
+    title: 'Das Wichtigste',
+    description: 'Mehr brauchen die meisten Büros nicht.',
+    logo: {
+      title: 'Ihr Logo',
+      hint: 'Als SVG-Datei, so wie es auf Ihren Briefen steht.',
+      present: 'Logo hinterlegt',
+      missing: 'Noch kein Logo',
+    },
+    accent: {
+      title: 'Akzentfarbe',
+      hint: 'Hebt hervor, worauf es ankommt: einen Befund, eine Abweichung, eine Kennzahl.',
+      preset: '{color} verwenden',
+      custom: 'Eigene Farbe',
+    },
+    text: {
+      title: 'Textfarben',
+      ink: 'Titel',
+      text: 'Fließtext',
+    },
+    fonts: {
+      title: 'Schriften',
+      sample: 'Aa Bb',
+      change: 'Andere Schrift verwenden',
+    },
+  },
+  more: {
+    title: 'Weitere Einstellungen',
+    description: 'Für Feinheiten. Für die meisten Büros passen die Vorgaben.',
+    name: 'Name dieses Erscheinungsbilds',
+    colors: 'Alle Farben',
+    colorsHint: 'Papier, Linien, Bänder und Diagrammfarben',
+    fonts: 'Schriftdateien und Lizenzen',
+    fontsHint: 'Eigene Schrift hochladen und ihre Lizenz bestätigen',
+    sizes: 'Schriftgrößen',
+    sizesHint: 'Für gedruckte Seiten und für Folien',
+    page: 'Papier und Ränder',
+    templates: 'Briefkopf und Vorlagen',
+    templatesHint: 'Ihre eigenen Word-, PowerPoint- und Excel-Vorlagen',
+    rules: 'Hinweise für {productName}',
+    rulesHint: 'In Ihren Worten: wie {productName} Ihr Erscheinungsbild einsetzen soll',
+  },
+  sample: {
+    title: 'So sehen Ihre Dateien aus',
+    description: 'Änderungen sehen Sie hier sofort.',
+    heading: 'Aktenvermerk',
+    subheading: 'Wärmepumpe: Entscheidung bis 5. Dezember',
+    body: 'Die Bauherrschaft bevorzugt die Luft-Wärmepumpe. Die Tragwerksplanung prüft die Dachlast bis Freitag.',
+    finding: 'Der Lärmgrenzwert an der Grundgrenze wird um 2 dB überschritten.',
+    room: 'Raum',
+    area: 'Fläche',
+    rows: {
+      living: 'Wohnen',
+      kitchen: 'Küche',
+      bedroom: 'Schlafen',
+    },
+    areas: {
+      living: '32,4 m²',
+      kitchen: '12,8 m²',
+      bedroom: '14,1 m²',
+    },
+    date: '05.12.2026',
+    footer: 'Seite 1 von 1',
+  },
+  unsaved: 'Ungespeicherte Änderungen',
   saving: 'Wird gespeichert …',
   save: 'Speichern',
   discard: 'Änderungen verwerfen',

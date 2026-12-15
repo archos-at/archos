@@ -18,22 +18,16 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
 import { GENERAL_ANCHOR, refusalsByAnchor } from '../lib/refusal-anchors'
-import {
-  ColorsSection,
-  FILE_SLOT_PATHS,
-  FilesSection,
-  NameSection,
-  PageSection,
-  RefusalNote,
-  RulesSection,
-  SLOT_ANCHORS,
-  TypeSection,
-} from './design-system-sections'
+import { FILE_SLOT_PATHS, RefusalNote, SLOT_ANCHORS } from './design-system-sections'
+import { DesignSystemBasics } from './design-system-basics'
+import { DesignSystemMore } from './design-system-more'
+import { DesignSystemSamplePage } from './design-system-sample-page'
 import { DesignSystemPreview } from './design-system-preview'
 
 export interface DesignSystemEditorProps {
@@ -65,6 +59,7 @@ export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorP
   const [problems, setProblems] = useState<string[]>([])
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState<Busy>(null)
+  const [fontsOpen, setFontsOpen] = useState(false)
 
   const load = useCallback(async (): Promise<void> => {
     setFailed(false)
@@ -138,7 +133,11 @@ export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorP
     }
   }
 
-  const upload = async (path: string, file: File, name: (design: DesignJson) => void): Promise<void> => {
+  const upload = async (
+    path: string,
+    file: File,
+    name: (design: DesignJson) => void
+  ): Promise<void> => {
     if (!detail) return
     setBusy('upload')
     try {
@@ -160,7 +159,11 @@ export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorP
 
   const uploadFont = (slot: string, key: string, file: File): void => {
     const path = fontPath(file)
-    void upload(path, file, (design) => void ((design.type as Record<string, FaceSlot>)[slot].files[key] = path))
+    void upload(
+      path,
+      file,
+      (design) => void ((design.type as Record<string, FaceSlot>)[slot].files[key] = path)
+    )
   }
 
   if (failed) return <LoadError title={t('loadError')} onRetry={load} />
@@ -171,16 +174,24 @@ export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorP
   return (
     <div className="flex flex-col gap-6" data-testid="design-system-editor">
       {!own ? (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground">{t(resolved.scope === 'platform' ? 'inUse.platform' : 'inUse.office')}</p>
-          {canManage ? (
-            <BusyButton busy={busy === 'create'} busyLabel={t('inUse.creating')} onClick={() => void create()}>
-              {t(projectId ? 'inUse.create.project' : 'inUse.create.office')}
-            </BusyButton>
-          ) : null}
-        </div>
+        <Card>
+          <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="max-w-prose text-sm">
+              {t(resolved.scope === 'platform' ? 'inUse.platform' : 'inUse.office')}
+            </p>
+            {canManage ? (
+              <BusyButton
+                busy={busy === 'create'}
+                busyLabel={t('inUse.creating')}
+                onClick={() => void create()}
+              >
+                {t(projectId ? 'inUse.create.project' : 'inUse.create.office')}
+              </BusyButton>
+            ) : null}
+          </CardContent>
+        </Card>
       ) : !canManage ? (
-        <p className="text-sm text-muted-foreground" data-testid="design-system-read-only">
+        <p className="text-muted-foreground text-sm" data-testid="design-system-read-only">
           {t(projectId ? 'readOnly.project' : 'readOnly.office')}
         </p>
       ) : null}
@@ -196,32 +207,62 @@ export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorP
         </Alert>
       ) : null}
 
-      <NameSection design={draft.design} editable={editable} refusals={refusals} onChange={change} />
-      <ColorsSection design={draft.design} editable={editable} refusals={refusals} onChange={change} />
-      <TypeSection design={draft.design} editable={editable} refusals={refusals} onChange={change} onAddFont={uploadFont} />
-      <PageSection design={draft.design} editable={editable} refusals={refusals} onChange={change} />
-      <RulesSection
-        readme={draft.readme}
-        editable={editable}
-        refusals={refusals}
-        onChange={(readme) => setDraft((current) => (current ? { ...current, readme } : current))}
-      />
-      <FilesSection
-        design={draft.design}
-        editable={editable}
-        refusals={refusals}
-        onChange={change}
-        busy={busy !== null}
-        onUpload={uploadSlot}
-      />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <DesignSystemBasics
+            design={draft.design}
+            editable={editable}
+            refusals={refusals}
+            onChange={change}
+            busy={busy !== null}
+            onUploadLogo={(file) => uploadSlot('logo', file)}
+            onChangeFont={() => {
+              setFontsOpen(true)
+              requestAnimationFrame(() =>
+                document
+                  .querySelector('[data-testid="design-system-more-fonts"]')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              )
+            }}
+          />
+          <DesignSystemMore
+            design={draft.design}
+            editable={editable}
+            refusals={refusals}
+            onChange={change}
+            readme={draft.readme}
+            onReadme={(readme) =>
+              setDraft((current) => (current ? { ...current, readme } : current))
+            }
+            busy={busy !== null}
+            onUpload={uploadSlot}
+            onAddFont={uploadFont}
+            fontsOpen={fontsOpen}
+          />
+        </div>
+        <aside className="flex flex-col gap-6 lg:sticky lg:top-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('sample.title')}</CardTitle>
+              <CardDescription>{t('sample.description')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <DesignSystemSamplePage design={draft.design} />
+            </CardContent>
+          </Card>
+          <DesignSystemPreview id={detail.id} revision={detail.revision} dirty={dirty} />
+        </aside>
+      </div>
 
-      <DesignSystemPreview id={detail.id} revision={detail.revision} dirty={dirty} />
-
-      {editable ? (
-        <div className="sticky bottom-4 z-10 flex items-center justify-end gap-2 rounded-lg bg-sheet p-3 shadow-sm">
+      {editable && dirty ? (
+        <div
+          className="bg-sheet sticky bottom-4 z-10 flex flex-wrap items-center justify-end gap-3 rounded-lg p-3 shadow-md"
+          data-testid="design-system-save-bar"
+        >
+          <p className="mr-auto pl-1 text-sm font-medium">{t('unsaved')}</p>
           <Button
             variant="ghost"
-            disabled={!dirty || busy !== null}
+            disabled={busy !== null}
             onClick={() => {
               setDraft(saved ? structuredClone(saved) : draft)
               setProblems([])
@@ -229,7 +270,12 @@ export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorP
           >
             {t('discard')}
           </Button>
-          <BusyButton busy={busy === 'save'} busyLabel={t('saving')} disabled={!dirty || (busy !== null && busy !== 'save')} onClick={() => void save()}>
+          <BusyButton
+            busy={busy === 'save'}
+            busyLabel={t('saving')}
+            disabled={busy !== null && busy !== 'save'}
+            onClick={() => void save()}
+          >
             {t('save')}
           </BusyButton>
         </div>

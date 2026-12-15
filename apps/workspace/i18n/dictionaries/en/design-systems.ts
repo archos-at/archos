@@ -5,10 +5,12 @@ export const designSystems = {
     project: 'The look of this project’s files, if it should differ from the office’s.',
   },
   inUse: {
-    platform: 'Files take the standard appearance until the office sets its own.',
-    office: 'This project’s files take the office’s appearance.',
+    platform:
+      'Your office uses the standard look for now. Make it your own to add your logo and colours.',
+    office:
+      'This project uses the office’s look. Give it its own only if it should look different.',
     create: {
-      office: 'Set up the office’s own',
+      office: 'Make it our own',
       project: 'Give the project its own',
     },
     creating: 'Setting up…',
@@ -23,7 +25,8 @@ export const designSystems = {
   name: 'Name',
   colors: {
     title: 'Colours',
-    description: 'Text colours must reach 4.5:1 against the page and the band.',
+    description:
+      'Text must stay easy to read: if a colour is too light, you are told when you save.',
     hex: 'Hex value of {slot}',
     picker: 'Pick {slot}',
     slots: {
@@ -95,7 +98,8 @@ export const designSystems = {
   },
   files: {
     title: 'Logo and templates',
-    description: 'A logo is an SVG; a template is the office’s own Word, PowerPoint or Excel template.',
+    description:
+      'A logo is an SVG; a template is the office’s own Word, PowerPoint or Excel template.',
     slots: {
       logo: 'Logo',
       letterhead: 'Letterhead',
@@ -110,12 +114,12 @@ export const designSystems = {
     uploadError: 'The file could not be stored.',
   },
   preview: {
-    title: 'Preview',
-    description: 'One sample file each as PDF, Word, Excel and PowerPoint, the way {productName} makes them with this appearance.',
+    title: 'Sample files',
+    description: 'Real files made in your saved look, to open on your computer.',
     savedOnly: 'The preview shows the saved state. Save first to see your changes.',
-    make: 'Make preview',
+    make: 'Make sample files',
     making: 'Making…',
-    none: 'No preview yet',
+    none: 'Not made yet',
     open: 'Open {name}',
     failed: 'The sample file could not be made.',
     unavailable: 'The preview is not available right now. Try again later.',
@@ -126,6 +130,71 @@ export const designSystems = {
       pptx: 'PowerPoint',
     },
   },
+  basics: {
+    title: 'The basics',
+    description: 'Most offices only need these three things.',
+    logo: {
+      title: 'Your logo',
+      hint: 'An SVG file, as it appears on your letters.',
+      present: 'Logo added',
+      missing: 'No logo yet',
+    },
+    accent: {
+      title: 'Highlight colour',
+      hint: 'Marks what matters: a finding, a deviation, a key figure.',
+      preset: 'Use {color}',
+      custom: 'Your own colour',
+    },
+    text: {
+      title: 'Text colours',
+      ink: 'Titles',
+      text: 'Body text',
+    },
+    fonts: {
+      title: 'Fonts',
+      sample: 'Aa Bb',
+      change: 'Use another font',
+    },
+  },
+  more: {
+    title: 'More settings',
+    description: 'For the fine details. The standard values suit most offices.',
+    name: 'Name of this appearance',
+    colors: 'All colours',
+    colorsHint: 'Paper, lines, bands and chart colours',
+    fonts: 'Font files and licences',
+    fontsHint: 'Upload your own font and confirm its licence',
+    sizes: 'Text sizes',
+    sizesHint: 'For printed pages and for slides',
+    page: 'Paper and margins',
+    templates: 'Letterhead and templates',
+    templatesHint: 'Your own Word, PowerPoint and Excel templates',
+    rules: 'Guidance for {productName}',
+    rulesHint: 'In your own words, how {productName} should use your look',
+  },
+  sample: {
+    title: 'How your files look',
+    description: 'Changes show here at once.',
+    heading: 'File note',
+    subheading: 'Heat pump: decision by 5 December',
+    body: 'The client prefers the air-source heat pump. The structural engineer checks the roof load by Friday.',
+    finding: 'The noise limit at the boundary is exceeded by 2 dB.',
+    room: 'Room',
+    area: 'Area',
+    rows: {
+      living: 'Living',
+      kitchen: 'Kitchen',
+      bedroom: 'Bedroom',
+    },
+    areas: {
+      living: '32.4 m²',
+      kitchen: '12.8 m²',
+      bedroom: '14.1 m²',
+    },
+    date: '5 Dec 2026',
+    footer: 'Page 1 of 1',
+  },
+  unsaved: 'You have unsaved changes',
   saving: 'Saving…',
   save: 'Save',
   discard: 'Discard changes',
