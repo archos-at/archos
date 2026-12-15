@@ -62,7 +62,7 @@ export default function FileAskSplitInShellPreview(): JSX.Element {
             id="main-content"
             className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
           >
-            <FilePreviewBridge>
+            <FilePreviewBridge side={null}>
               <div className="m-auto max-w-md space-y-2 p-8 text-center" data-testid="file-ask-in-shell-page">
                 <p className="text-sm font-semibold">Hier steht die Seite des Projekts</p>
                 <p className="text-muted-foreground text-sm">

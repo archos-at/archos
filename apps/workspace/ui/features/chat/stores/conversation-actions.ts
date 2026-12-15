@@ -13,6 +13,7 @@ import {
 } from '../lib/conversation-records'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 import { titledByFirstMessage } from '../lib/conversation-title'
+import { composerSubjectFor, subjectOnSide } from '../lib/composer-subject-side'
 import { rememberedOnSide } from '../lib/project-scope'
 
 const withoutOpenConversation = (projectId: string | null) => ({
@@ -346,6 +347,9 @@ export const createConversationActions = (
     },
 
     enterSide: (projectId: string | null, linkedId: string | null = null) => {
+      if (composerSubjectFor(get(), projectId) !== get().composerSubject) {
+        set(subjectOnSide(null, undefined), false, 'enterSide:dropOtherSideSubject')
+      }
       const { currentConversation: open, conversations, currentUserId } = get()
       const onSide = (c: Conversation): boolean => (projectId === null ? !c.projectId : c.projectId === projectId)
       if (open && onSide(open)) {

@@ -31,6 +31,7 @@ export type MessagesSlice = {
   lastChatBySide: Record<string, string>
   composerPrefill: ComposerPrefill | null
   composerSubject: ComposerSubject | null
+  composerSubjectSide: string | null | undefined
   composerTemporary: boolean
   composerExcerpt: ComposerExcerpt | null
   composerDrafts: Record<string, string>
