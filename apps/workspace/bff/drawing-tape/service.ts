@@ -50,7 +50,7 @@ export async function measureOnReadDocument(
 ): Promise<MeasureResponse> {
   if (!isDrawingMeasureEnabled(session)) throw new FeatureDisabledError(FEATURE_FLAGS.drawingMeasure)
   if (!isTapeDocument(document)) {
-    throw new UnprocessableError('Only a PDF drawing is measured.', { field: 'document', reason: 'not-a-pdf' })
+    throw new UnprocessableError('Only a PDF drawing or a picture is measured.', { field: 'document', reason: 'not-a-pdf' })
   }
   const base = getBackendUrl()
   const { token, secret } = backendHeaders(base)

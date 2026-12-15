@@ -143,13 +143,20 @@ gets everything, with no target under 44 px.
 | vector PDF, DXF | everything |
 | Office file | served as a PDF, and behaves like any paged document |
 | scanned PDF | Anmerkung and asking (read from the image); the Index chip says „nicht verglichen“; no rooms |
-| image, site photo | Anmerkung only |
+| image, site photo | a scanned page: Messen once a person sets its scale at a known length, Anmerkung and asking; no rooms |
 | text, HTML | no bar |
 | IFC | the model ([Models](#models)) |
 | a held file | a notice |
 | a mail thread | keeps its rail |
 
 A tool the kind cannot use is not drawn.
+
+**Every shelf.** A document of a project, the Bürobibliothek, the Grundlagen
+or Meine Ablage carries the same words; what the person may do decides them,
+never where the file lies: write sets an Anmerkung, chat asks, and a frame
+offers whichever of the two they may. Meine Ablage has no Messen and wakes no
+agent yet: the tape and a wake read a personal file only inside a solo chat
+without a subject (ADR-0194), and neither runs in one.
 
 **Live faces.** The faces of who is here show only when a second person has
 the document open, behind `collaboration`, oneself first.

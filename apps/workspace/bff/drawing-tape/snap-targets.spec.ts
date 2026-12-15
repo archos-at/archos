@@ -5,9 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/drawing-calibrations/repository', () => ({ listDrawingCalibrations: vi.fn() }))
-vi.mock('@/lib/drawing-calibrations/service', () => ({
-  isPdfDocument: (doc: { filename: string }) => doc.filename.endsWith('.pdf'),
-}))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({
   shelfReaderFor: vi.fn(async () => ({ kind: 'reader' })),
 }))

@@ -16,7 +16,6 @@ import { getBackendUrl } from '@/lib/backend-url'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { listDrawingCalibrations } from '@/lib/drawing-calibrations/repository'
-import { isPdfDocument } from '@/lib/drawing-calibrations/service'
 import { MAX_PAGE_CALIBRATIONS } from '@/lib/drawing-calibrations/wire'
 import { toPageCalibration } from '@/lib/drawing-calibrations/page-read'
 import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
@@ -24,6 +23,7 @@ import { signedEnvelopeHeaders } from '@/lib/turns/signed-envelope'
 import { TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { snapTargetsResponseSchema, type SnapTargetsResponse } from './snap-wire'
+import { isTapeDocument } from './wire'
 
 const BACKEND_SNAP_TARGETS_PATH = '/v1/internal/drawing-snap-targets'
 const BACKEND_SNAP_TARGETS_TIMEOUT_MS = 125_000
@@ -121,8 +121,8 @@ export async function snapTargetsOfDocument(
     throw new FeatureDisabledError(FEATURE_FLAGS.drawingMeasure)
   const document = await getAccessibleDocument(session, documentId, 'read')
   const versionId = document.publishedVersionId
-  if (!versionId || !isPdfDocument(document)) {
-    throw new UnprocessableError('Only a PDF drawing is measured.', {
+  if (!versionId || !isTapeDocument(document)) {
+    throw new UnprocessableError('Only a PDF drawing or a picture is measured.', {
       field: 'document',
       reason: 'not-a-pdf',
     })

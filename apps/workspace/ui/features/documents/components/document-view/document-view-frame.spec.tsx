@@ -142,6 +142,17 @@ describe('a frame on the paper (decision 8)', () => {
     expect(framed('asked', 'drag')).toHaveLength(1)
   })
 
+  it('on Meine Ablage, „Ask" at a frame opens a personal chat about the file, carrying the frame', async () => {
+    const { threads } = serve()
+    render(view({ projectId: undefined, scope: 'personal' }))
+    await drawFrame([100, 200], [400, 300])
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask' }))
+
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith(expect.stringContaining('shelf=personal')))
+    expect(threads).toEqual([])
+    expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
+  })
+
   it('beside the chat, „Ask" keeps the frame for the question typed there, and Escape lets it go', async () => {
     serve()
     useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
@@ -320,7 +331,7 @@ describe('the frame, as the review found it should behave', () => {
     expect(askFrameOn('doc-1')).toBeNull()
   })
 
-  it('offers „Ask" only to a person who may chat, never on an image, and beside a chat for an office document too', async () => {
+  it('offers „Ask" only to a person who may chat, on an image as on a PDF, and beside a chat for an office document too', async () => {
     serve()
     const { unmount } = render(view({ lifecyclePermissions: ['project:view', 'project:documents:write'] }))
     await drawFrame([100, 200], [400, 300])
@@ -333,8 +344,7 @@ describe('the frame, as the review found it should behave', () => {
     media((query) => query === '(pointer: coarse)')
     nav.params = new URLSearchParams('doc=img-2')
     const photo = render(view({ file: { ...mockFile, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
-    await screen.findByTestId('inline-annotate')
-    expect(screen.queryByTestId('plan-tool-ask')).toBeNull()
+    expect(await screen.findByTestId('plan-tool-ask')).toBeInTheDocument()
     photo.unmount()
     window.matchMedia = realMatchMedia
 
