@@ -2436,6 +2436,10 @@
     "de": "„Bereits abgerufen“ steht jetzt nur dort, wo eine Stelle tatsächlich noch einmal geholt wurde."
   },
   {
+    "en": "Beside Anmerkung, a „?“ now shows how to set one: click the place for a point, or drag a frame around a detail. The ? key opens it too, as beside Messen.",
+    "de": "Neben Anmerkung zeigt ein „?“ jetzt, wie Sie eine setzen: Klicken Sie auf die Stelle, um einen Punkt zu setzen, oder ziehen Sie einen Rahmen um ein Detail. Auch mit der ?-Taste lässt sie sich öffnen, wie bei Messen."
+  },
+  {
     "en": "Beside a conversation only one sheet shows at a time: a draft or a thread closes Details, and opening Details hides the thread, with what you were writing, until they close or its pin is pressed. A thread opened from the keyboard takes the focus, and on closing the focus returns to its pin.",
     "de": "Neben einer Unterhaltung wird jeweils nur ein Panel angezeigt: Beim Öffnen eines Entwurfs oder Threads werden Details geschlossen. Beim Öffnen von Details wird der Thread samt Ihrem bisherigen Text ausgeblendet, bis Sie Details schließen oder auf die Stecknadel des Threads klicken. Ein per Tastatur geöffneter Thread erhält den Fokus; beim Schließen kehrt der Fokus zu seiner Stecknadel zurück."
   },
@@ -4110,6 +4114,18 @@
   {
     "en": "Menus and selection lists now have the same corners as the cards around them, so they no longer look rounder than the rest of the page.",
     "de": "Menüs und Auswahllisten haben jetzt denselben Eckenradius wie die sie umgebenden Karten und wirken dadurch nicht mehr runder als der Rest der Seite."
+  },
+  {
+    "en": "Messen also works on a page without a scale: it measures on the sheet in millimetres until you set the scale under „Maßstab prüfen“.",
+    "de": "Messen funktioniert also auch auf einer Seite ohne Maßstab: Bis Sie den Maßstab unter „Maßstab prüfen“ festlegen, misst es auf dem Blatt in Millimetern."
+  },
+  {
+    "en": "Messen measures an area when you click back on the first point (on a tablet, „Fläche schließen“) or drag a rectangle with the mouse, and shows the area while you do.",
+    "de": "Messen misst eine Fläche, wenn Sie erneut auf den ersten Punkt klicken (auf einem Tablet: „Fläche schließen“) oder mit der Maus ein Rechteck aufziehen, und zeigt die Fläche dabei an."
+  },
+  {
+    "en": "Messen now measures a line of as many points as you like, each leg showing its own length and the label the whole length; a third point no longer turns the line into an area.",
+    "de": "Messen misst jetzt eine Linie mit beliebig vielen Punkten: Jeder Abschnitt zeigt seine eigene Länge, die Beschriftung die Gesamtlänge. Ein dritter Punkt macht aus der Linie nicht mehr automatisch eine Fläche."
   },
   {
     "en": "Messen now works on Word, Excel and PowerPoint files and on DXF drawings, on the pages the preview shows: set the scale once at a length you know under „Maßstab prüfen“, on a DXF the scale bar in its frame, and lengths and areas follow.",
