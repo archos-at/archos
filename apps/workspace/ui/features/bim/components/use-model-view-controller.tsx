@@ -276,6 +276,7 @@ export function useModelViewController(options: ModelViewOptions) {
     closeMarks()
     setView({ tab: undefined })
     setPropertiesOpen(true)
+    requestAnimationFrame(() => stageRef.current?.querySelector<HTMLElement>('[role="complementary"][data-focus-start]')?.focus())
   }, [closeMarks, setView, setPropertiesOpen])
   const closeProperties = useCallback(() => {
     setPropertiesOpen(false)
