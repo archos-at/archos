@@ -2,6 +2,7 @@ import 'server-only'
 import { and, eq, inArray, isNotNull, isNull, ne, not, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { documents } from '@/lib/db/schema/documents'
 import { IN_FLIGHT_DOCUMENT_STATUSES, columnStatuses } from './document-status'
+import { NAMESPACED_AGENT_PRODUCERS } from './agent-namespace'
 import {
   SCREENING_PASSED_OUTCOMES,
   UNSCREENED_SETTLED_STATUSES,
@@ -80,4 +81,9 @@ function screenedRowsFor(reader: DocumentReader): SQL | undefined {
     case 'screened-only':
       return passedScreening()
   }
+}
+
+/** The rows `uniq_documents_live_name_per_collection` keeps one name each for: a name lookup that reads fewer misses the row an insert then collides with. */
+export function underLiveNameIndex(): SQL {
+  return or(eq(documents.authoredBy, 'user'), inArray(documents.authoredByProducer, [...NAMESPACED_AGENT_PRODUCERS])) as SQL
 }
