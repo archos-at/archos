@@ -122,7 +122,7 @@ def _reject_arguments(question: str, labels: list[str]) -> str | None:
 _HEADLESS = (
     "Nobody is watching this turn live: it was started by an event, not typed, so a question here would "
     "never be answered. Do not wait. If you need something from the person, ask it where you were "
-    "addressed (in the Anmerkung's thread with `ops__annotation_reply_create`, or in your answer), and "
+    "addressed (in the Anmerkung's thread with `workspace__call` `annotation-reply-create`, or in your answer), and "
     "meanwhile answer with the most reasonable assumption, saying which assumption you made."
 )
 

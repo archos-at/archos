@@ -63,16 +63,15 @@ research call's input ([turns audit](../audit/turns-per-answer-audit-2026-09.md)
 | `ops__cross_project_search`, `ops__cross_project_brief` | Reads the office's other projects as the conversation's audience (ADR-0094): passages and permits, or one project's key facts, each a citable grounding block. The project list (`cross-project-projects`) runs through `workspace__call` since 2026-12-15: it is an index of names and ids and cites nothing | 1,177 / 209 (o200k, 2026-12-15; 2,156 with the project list) | `apps/workspace/bff/agent-api/catalog/cross-project.ts` (pinned), presenter `packages/agent/src/agent/tools/cross_project/` |
 | `task-delegate` (was `create_task`) | Delegates work as a task | 400 | `apps/workspace/bff/agent-api/catalog/tasks.ts` (pinned, ADR-0221) |
 | `propose_file_change` | Move, rename, create folder, assign; proposes only | 390 | `packages/agent/src/agent/tools/files/register.py` |
-| `canvas__room`, `canvas__point`, `canvas__highlight`, `canvas__marks` | The review canvas's mechanics, one runtime function group (looking is `look`, below): who is in the document and where, point and highlight for everyone, read Anmerkungen. Each takes an optional `document`; the default is the document open on the canvas, then the conversation's subject | 151 / 249 / 327 / 146 (873) | `packages/agent/src/agent/tools/canvas/register.py` |
-| `ops__annotation_create`, `ops__annotation_update`, `ops__annotation_delete`, `ops__annotation_reply_create` | The person's mark operations pinned as tools (ADR-0221): propose a mark (a person takes it over) or, with `proposed` false, set one the person asked for; change one (status, assignee, date, kind, text, with a required `note` posted in its thread) or delete one when the person asks; answer in a thread. `params.id` takes a file name or is left out, `params.annotationId` a mark's number | 1,431 / 774 / 232 / 421 (2,858) | `apps/workspace/bff/annotations/agent-acts.ts`; presenter `packages/agent/src/agent/tools/canvas/writes.py`, `written.py` |
+| `canvas__room`, `canvas__marks` | The review canvas's mechanics, one runtime function group (looking is `look`, below). `canvas__room` is the document's live room: without a place it reads who is in the document and where, with `page`, `x`, `y` it moves the agent's pointer for everyone, with `w`, `h` and `label` as well it shows them a frame (it was three tools, `room`, `point` and `highlight`, until 2026-12-15). `canvas__marks` reads Anmerkungen and says how to change, delete or answer one through `workspace__call`. Each takes an optional `document`; the default is the document open on the canvas, then the conversation's subject | 477 / 269 (o200k, 2026-12-15) | `packages/agent/src/agent/tools/canvas/register.py` |
+| `ops__annotation_create` | The person's mark operation pinned as a tool (ADR-0221): propose a mark (a person takes it over) or, with `proposed` false, set one the person asked for. Changing one (`annotation-update`, with a required `note` posted in its thread), deleting one (`annotation-delete`) and answering in a thread (`annotation-reply-create`) go through `workspace__call` since 2026-12-15, writing directly as before (`agentWrites: 'direct'`) and shown by the same presenters; there too `params.id` takes a file name or is left out, `params.annotationId` a mark's number | 1,048 (o200k, 2026-12-15) | `apps/workspace/bff/annotations/agent-acts.ts`; presenter `packages/agent/src/agent/tools/canvas/writes.py`, `written.py` |
 | `workspace__search`, `workspace__call` | The agent as a client of its own MCP server (ADR-0122): find an operation, call it as the asker (a write comes back as a proposal). A search that clearly matches one operation returns its input schema as `match`; describing another operation and reporting a missing one are the names `describe-operation` and `report-missing-operation` given to `workspace__call` (2026-12-15: two tools instead of four; an outside client keeps all four). Each call echoes the turn's envelope | 194 / 298 (o200k, 2026-12-15; the four tools were 695) | `packages/agent/src/agent/tools/workspace/register.py` |
 | `look` | Shows a page or a region of it to the model, in every context (ADR-0128) | 300 | `packages/agent/src/agent/tools/look/register.py` (renderer `packages/knowledge-layer/src/knowledge_layer/view_image.py`) |
 | `ls`, `read_file`, `glob`, `grep` | The filesystem verbs over one namespace (ADR-0133, [`agent-filesystem.md`](agent-filesystem.md)): the office's documents under `/project/`, `/office/`, `/chat/`, `/law/oib/` (read-only, `read_file` and `grep(output_mode="content")` return grounding blocks, one per page, citing `file, p.N`), the drafts under `/drafts/` (stock DeepAgents) and the turn's skills under `/skills/` (ADR-0135, `read_file` only, read-only). `grep` is literal by default, `mode="regex"` opts in, and an incomplete search is never a no. Bound on every turn with `filesystem: knowledge_search`, in place of `read_passage` and the literal `knowledge_search` (slice 6). Each description is a contract and the schema fields are bare, apart from `conclusion` on `grep` and `read_file`. Without an estate backend the drafts' four verbs and the skills' `read_file` are bound as before | 229 / 390 / 187 / 586 (o200k, description and schema, 2026-10-27; 348 / 648 / 370 / 823 as OpenAI tool JSON / 4 before slice 6) | `packages/agent/src/agent/tools/documents/filesystem.py`, `packages/knowledge-layer/src/knowledge_layer/estate*.py` |
 | `write_file`, `edit_file` | Draft working directory (DeepAgents stock), `/drafts/` only, write-once | 160 / 176 (o200k, 2026-10-27) | `packages/agent/src/agent/tools/documents/tools.py` |
 | `conversation_draft_file` | Pinned catalog operation: file a draft into the project. Sending the version for review is `document-version-submit` through `workspace__call`, a proposal the person confirms | not measured | `packages/agent/src/agent/tools/documents/filing_door.py` |
 | `present_draft` | Shows one working-directory file to the person as its `document_draft` card; nothing written is shown before. Callable from an `execute` run, held until the run's files are kept | not measured | `packages/agent/src/agent/tools/documents/register.py` |
-| `show_view` | Writes a self-contained HTML page to `/drafts/<slug>.html` and presents it as a live view in the answer, in a sandboxed frame with no network; its result hands over the view's `[[card:N]]` marker; refuses viewport-height units and literal colours, naming the theme variable to use | 260 (o200k, 2026-12-02) | `packages/agent/src/agent/tools/documents/views.py` |
-| `view_guide` | Returns the design guide for views (`documents/view_guide.md`): when a view earns its place, placement, theme variables, kit classes, libraries, paired examples; `form` keeps one form's library notes | 164 (o200k, 2026-12-02) | `packages/agent/src/agent/tools/documents/views.py` |
+| `show_view` | Writes a self-contained HTML page to `/drafts/<slug>.html` and presents it as a live view in the answer, in a sandboxed frame with no network; its result hands over the view's `[[card:N]]` marker; refuses viewport-height units and literal colours, naming the theme variable to use. Called with only `guide` (`all` or one form) it returns the design guide for views (`documents/view_guide.md`) instead, which was the tool `view_guide` until 2026-12-15 | 327 (o200k, 2026-12-15) | `packages/agent/src/agent/tools/documents/views.py` |
 | web search, advanced web search | Tavily | ~400 together | `packages/tavily-web-search/src/tavily_web_search/register.py` |
 
 The `ifc_*` pair is 8.65k of the 17.3k (the turns audit measured ~8.2k).
@@ -94,6 +93,32 @@ research connectors ([search/fetch][oai-mcp]), Glean ([Read
 Document][glean-read]) and Claude Code ([tools reference][cc-tools]) all
 converge on. Writes are proposals a person accepts, as the MCP filesystem
 server's `dryRun` is ([servers][mcp-fs]).
+
+### What keeps a tool of its own
+
+A tool of its own costs every turn its schema, and two tools for one job make the model weigh them.
+A capability keeps its own tool only when the agent uses it often and needs its schema up front, or
+when the tool enforces a boundary; everything else is an operation behind `workspace__call`
+(`agent: true` in `exposure.config.ts`), or one field of a tool that already does the job. The
+review of 2026-12-15 kept, for these reasons:
+
+- `ops__annotation_create`: the agent's most frequent canvas write, whose shaped schema (a place or
+  `elements`, the proposal rule) it needs before the first call.
+- `canvas__marks` and `canvas__room`: read on nearly every canvas turn; `canvas__room`'s gestures
+  call `policy.shared_write_refusal()` first, the fence of a confined conversation.
+- `show_in_viewer`: a frontend tool the asker's page declares (ADR-0144), once per answer; folding it
+  into another tool would change the client tool the page declares.
+- `show_view`, `present_draft`, `surface_documents`: each puts something in front of the person, but
+  each emits its own status line and step kind (`view`, `draft`, `documents`) and its own card; one
+  tool would change what the UI receives.
+- `propose_file_change`: a file proposal card with its name-conflict checks; the door's generic
+  operation proposal is another card.
+- `write_file`, `edit_file`: the DeepAgents verbs of the working directory, used in every drafting turn.
+- `ops__conversation_draft_file`: the one way a draft reaches the project, the write fence of the
+  working directory.
+
+A direct write through `workspace__call` is held for a steer like a write tool when its operation is
+registered with `steering.hold_for_steer` (the canvas writes are, in `tools/canvas/writes.py`).
 
 ### How to add a tool
 

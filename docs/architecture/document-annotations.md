@@ -1122,19 +1122,19 @@ Not the wake path: nothing happened on a mark that a rule could name, and a wake
 per mark would be N turns, each spending the per-mark and per-person caps, for
 one question.
 
-The agent answers in each mark's thread with `ops__annotation_reply_create`, „In Fassung 3
-behoben: …“ or „Weiterhin offen: …“, naming B for B's marks (`document`, a file
+The agent answers in each mark's thread with `annotation-reply-create` through `workspace__call`,
+„In Fassung 3 behoben: …“ or „Weiterhin offen: …“, naming B for B's marks (`document`, a file
 name from the turn's inventory, in `params.id`). It changes no status: the question says so,
-and the pinned operations' field descriptions hold it on every path, `agent-direct-edits` on or
-off (`note` of an update: a request to check what is fixed asks for no change; `body` of a reply: the
-verdict's form, and no status change; `packages/agent/src/agent/tools/canvas/writes.py`).
+and `canvas__marks`' description, read before any act on a mark, holds it on every path,
+`agent-direct-edits` on or off (a reply's form, the status unchanged; an update only for the change
+the person asked for; `packages/agent/src/agent/tools/canvas/register.py`).
 Closing stays the person's: „Erledigt“ in the mark's thread, or for B's marks
 „Erledigen“ on the row in C's review (`resolveCarried`, a PATCH to B's mark
 with the status the row showed). B's threads are in B's room, which C's review
 does not hear, so the group is read again when the check's turn ends, and each
 row shows the agent's newest answer when it is the agent's. Only on request: an upload
 never starts it. Observable as any canvas ask: the turn's trace, with one
-`ops__annotation_reply_create` observation (and its `canvas.reply` step) per mark; the question
+`workspace__call` observation of `annotation-reply-create` (and its `canvas.reply` step) per mark; the question
 is the trace's input. No model call is added.
 
 A carry is a person's edit of a mark, content activity like every other, so it
@@ -1319,16 +1319,18 @@ left the room it sends nothing more under its peer, so a late send from a timer
 
 The agent reaches marks in two ways.
 
-**By tool.** The agent writes marks through the person's own operations, pinned as
-tools (ADR-0221): `ops__annotation_create` (`annotation-create`), `ops__annotation_update`,
-`ops__annotation_delete`, `ops__annotation_reply_create`, and `annotation-batch-create`
-through `workspace__call`. The routes read the agent from `actingReaderIsAgent()` and
+**By tool.** The agent writes marks through the person's own operations: `annotation-create`
+pinned as the tool `ops__annotation_create` (ADR-0221), and `annotation-update`,
+`annotation-delete`, `annotation-reply-create` and `annotation-batch-create` through
+`workspace__call`, each writing directly (`agentWrites: 'direct'`) and held for a steer like a
+write tool (`steering.hold_for_steer`). The routes read the agent from `actingReaderIsAgent()` and
 run `bff/annotations/agent-acts.ts`. Their presenter (`tools/canvas/writes.py`,
 `tools/canvas/written.py`) resolves the document and a mark's number through the
 `list` op and words what landed. The `canvas` function group
 (`packages/agent/src/agent/tools/canvas/`) keeps the agent's own mechanics on
-`/api/internal/document-annotations`: `canvas__marks` (`list`), `canvas__room`
-(`room`), and the gestures `canvas__point` and `canvas__highlight`.
+`/api/internal/document-annotations`: `canvas__marks` (`list`) and `canvas__room`, which reads
+the room (`room`) without a place and makes the gestures with one: a pointer (`point`) at
+`page`, `x`, `y`, a labelled frame (`highlight`) with `w` and `h` as well.
 `look` (`packages/agent/src/agent/tools/look/`, ADR-0128), a tool of its own bound in every
 context, renders the page or a box on it and makes the box glow here. The turn sends `leave` when it ends, so the agent's cursor goes with it.
 
@@ -1423,7 +1425,7 @@ them in `accepts`.
 
 Mentioning the agent in a thread sends the same turn with `reply_in_thread`. The
 prompt tells the model it was asked in that thread, and the model answers there
-with `ops__annotation_reply_create`: nothing is posted on its behalf. The turn runs without
+with `workspace__call` `annotation-reply-create`: nothing is posted on its behalf. The turn runs without
 restricted folders in scope, so its own research cannot keep the reply out.
 Whether the browser or the server sends that turn is the next section's.
 

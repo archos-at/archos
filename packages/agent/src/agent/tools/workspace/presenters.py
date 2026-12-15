@@ -200,21 +200,9 @@ PRESENTERS: dict[str, Presenter] = {
     canvas_writes.CREATE_MANY: Presenter(
         prepare=canvas_writes.prepare_create_many, present=canvas_written.present_create_many
     ),
-    canvas_writes.UPDATE: Presenter(
-        prepare=canvas_writes.prepare_update,
-        present=canvas_written.present_update,
-        schema=canvas_writes.update_schema,
-    ),
-    canvas_writes.DELETE: Presenter(
-        prepare=canvas_writes.prepare_delete,
-        present=canvas_written.present_delete,
-        schema=canvas_writes.delete_schema,
-    ),
-    canvas_writes.REPLY: Presenter(
-        prepare=canvas_writes.prepare_reply,
-        present=canvas_written.present_reply,
-        schema=canvas_writes.reply_schema,
-    ),
+    canvas_writes.UPDATE: Presenter(prepare=canvas_writes.prepare_update, present=canvas_written.present_update),
+    canvas_writes.DELETE: Presenter(prepare=canvas_writes.prepare_delete, present=canvas_written.present_delete),
+    canvas_writes.REPLY: Presenter(prepare=canvas_writes.prepare_reply, present=canvas_written.present_reply),
     cross_project.CROSS_PROJECT_SEARCH: Presenter(
         prepare=cross_project.prepare_search,
         present=cross_project.present_lookup,

@@ -46,14 +46,14 @@ ANNOTATION_GONE = (
 CONFLICT = "Someone has just changed the annotations. Re-read them with `canvas__marks` before you continue."
 DELETE_FORBIDDEN = (
     "Not possible: The person can delete only annotations they set themselves, and only if they may change "
-    "this document. Tell them so; resolving (`ops__annotation_update` with `status` `resolved`) works "
-    "if they want it."
+    "this document. Tell them so; resolving (`annotation-update` with `status` `resolved`, through "
+    "`workspace__call`) works if they want it."
 )
 DELETE_KEPT_REASONS = frozenset({"mark-discussed", "mark-carried"})
 DELETE_KEPT = (
     "Not deleted: Others have replied in this annotation's thread, or it was carried over between documents. "
     "It stays so that its thread and its number are kept. Tell the person so; resolving "
-    "(`ops__annotation_update` with `status` `resolved`) works if they want it."
+    "(`annotation-update` with `status` `resolved`, through `workspace__call`) works if they want it."
 )
 ASSIGNEE_UNCLEAR = (
     "Unclear who is meant ({detail}). Ask the person whom they mean, then use the full name; nothing was changed."
