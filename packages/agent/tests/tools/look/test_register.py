@@ -20,6 +20,7 @@ from agent.common import image_view_budget
 from agent.common.focus_file import set_turn_intent
 from agent.common.stored_file import StoredFile
 from agent.tools.look import resolve
+from agent.tools.look.place_look import context_of
 from agent.tools.look.register import run_look
 
 stored = look.stored
@@ -307,7 +308,9 @@ class TestWhereThePixelsComeFrom:
         assert plan.reads == 0 and plan.sent < len(JPEG) + 1_000
         assert plan.off_contract == []
 
-    async def test_a_region_is_drawn_and_read_by_the_service_and_never_downloaded(self, plan) -> None:
+    async def test_a_region_is_drawn_with_its_surroundings_and_read_by_the_service_and_never_downloaded(
+        self, plan
+    ) -> None:
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
 
         result = await run_look(page=1, region=[0.1, 0.1, 0.5, 0.5])
@@ -315,8 +318,10 @@ class TestWhereThePixelsComeFrom:
 
         assert isinstance(result, list) and "2,38 | x=0.504 y=0.475" in result[0]["text"]
         box = (("height", "0.5"), ("width", "0.5"), ("x", "0.1"), ("y", "0.1"))
+        x, y, w, h = context_of((0.1, 0.1, 0.5, 0.5))
+        shown = (("height", str(h)), ("width", str(w)), ("x", str(x)), ("y", str(y)))
         assert sorted((asked.route, tuple(sorted(asked.query.items()))) for asked in plan.asked) == [
-            ("GET /v1/files/{id}/pages/{number}/picture", tuple(sorted((*box, ("long_side", "2048"))))),
+            ("GET /v1/files/{id}/pages/{number}/picture", tuple(sorted((*shown, ("long_side", "2048"))))),
             ("GET /v1/files/{id}/pages/{number}/words", box),
         ]
         assert plan.reads == 0 and plan.sent < len(JPEG) + 1_000
