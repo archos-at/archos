@@ -1,3 +1,29 @@
+diff --git a/dist/shaders/main.wgsl.js b/dist/shaders/main.wgsl.js
+index 83863e6..2753267 100644
+--- a/dist/shaders/main.wgsl.js
++++ b/dist/shaders/main.wgsl.js
+@@ -453,7 +453,8 @@ export const mainShaderSource = `
+             // selectionColor is already linear-light (set by Renderer.setOverlayTheme
+             // from the app theme, #5484) — no srgbToLinear here, unlike the constant
+             // it replaces.
+-            color = selectionColor.rgb * shade;
++            // Alpha is the share of the highlight over the element's own lit colour: 1 replaces it, less tints it.
++            color = mix(color, selectionColor.rgb * shade, selectionColor.a);
+           }
+
+           // Public getOverlayPipeline() callers can still use the emphasized
+@@ -464,8 +465,9 @@ export const mainShaderSource = `
+             color = baseColor * facet;
+           }
+
+-          // Selected objects and emphasized overlays draw fully opaque.
+-          var finalAlpha = select(input.color.a, 1.0, isSelected || emphasizedOverlay);
++          // Emphasized overlays draw fully opaque; a selected object as opaque as its highlight's share.
++          var finalAlpha = select(input.color.a, mix(input.color.a, 1.0, selectionColor.a), isSelected);
++          finalAlpha = select(finalAlpha, 1.0, emphasizedOverlay);
+
+           // Specular (#5386; specular.wgsl.ts), after the diffuse above. Not
+           // on the selection highlight or legacy overlay (it would wash out
 diff --git a/dist/camera.d.ts b/dist/camera.d.ts
 index c89348e..acba400 100644
 --- a/dist/camera.d.ts
