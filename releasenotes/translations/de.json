@@ -7612,6 +7612,10 @@
     "de": "Wenn Sie fragen, seit wann eine Richtlinie am Projektstandort verbindlich ist, nennt die Antwort jetzt das Datum aus den geprüften Datensätzen der Plattform – dasselbe Datum wie in der Quellenangabe. Sie sucht das Datum nicht mehr im Web und belegt es mit einem Newsletter."
   },
   {
+    "en": "When you ask the assistant to put a draft into the project, it is pointed at the right step again, so the document lands in your folder instead of staying in its working files.",
+    "de": "Wenn Sie den Assistenten bitten, einen Entwurf im Projekt abzulegen, wird er wieder zum richtigen Schritt geleitet, sodass das Dokument in Ihrem Ordner landet und nicht in seinen Arbeitsdateien verbleibt."
+  },
+  {
     "en": "When you ask the assistant to undo or correct one of your personal notes, it now removes or replaces that note instead of adding a second one that contradicts it.",
     "de": "Wenn Sie den Assistenten bitten, eine Ihrer persönlichen Notizen zurückzunehmen oder zu korrigieren, entfernt oder ersetzt er diese nun, statt eine zweite, widersprüchliche Notiz hinzuzufügen."
   },
