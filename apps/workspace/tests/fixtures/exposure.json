@@ -4309,6 +4309,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -4330,6 +4331,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
