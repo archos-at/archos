@@ -7688,6 +7688,10 @@
     "de": "Wenn der Assistent eine aus CAD exportierte Zeichnung als PDF betrachtet, liest er die gedruckten Maße und Beschriftungen nun direkt aus der Datei statt aus dem Bild, sodass auch kleine Zahlen exakt wie gedruckt wiedergegeben werden."
   },
   {
+    "en": "When the assistant saves a note, creates a task, reads or sets annotations or queries the building model, the answer's derivation and the status line now say so, instead of only that it worked in the workspace.",
+    "de": "Wenn der Assistent eine Notiz speichert, eine Aufgabe erstellt, Annotationen liest oder setzt oder das Gebäudemodell abfragt, weisen die Herleitung der Antwort und die Statuszeile nun darauf hin, statt nur anzugeben, dass der Vorgang im Workspace erfolgreich war."
+  },
+  {
     "en": "When the building-regulation search finds nothing that answers your question, Piloti now tells you it found no supporting passage, instead of answering from loosely related text.",
     "de": "Wenn die Suche in den Bauvorschriften keine Antwort auf Ihre Frage findet, teilt Piloti Ihnen jetzt mit, dass keine passende Textstelle gefunden wurde, statt anhand lose verwandter Texte zu antworten."
   },
