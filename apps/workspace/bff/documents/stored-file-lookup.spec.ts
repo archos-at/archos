@@ -27,7 +27,7 @@ vi.mock('@/lib/db/tenant-context', () => ({
 }))
 
 import { findReadableStoredFileById, findStoredFilesByCollectionAndFilename, listDocumentIdsInCollection } from './repository'
-import { documentVisibleTo, SCREENED_ONLY } from './visibility'
+import { documentVisibleTo, screenedFor, SCREENED_ONLY } from './visibility'
 
 const render = (condition: unknown) => new PgDialect().sqlToQuery(condition as SQL)
 
@@ -36,15 +36,28 @@ const occurrences = (text: string, needle: string) => text.split(needle).length 
 describe('findStoredFilesByCollectionAndFilename', () => {
   beforeEach(() => whereArg.mockReset())
 
-  it('puts the authorship predicate in the query, not in a later filter', async () => {
+  it('never makes authorship an access rule: an agent-authored file the person may open is read like an upload (#2556)', async () => {
     await findStoredFilesByCollectionAndFilename('proj_abc', 'brandschutz-2026-08-20.pdf')
 
     expect(whereArg).toHaveBeenCalledTimes(1)
     const query = render(whereArg.mock.calls[0][0])
-    expect(query.sql).toContain('"documents"."authored_by" = ')
     expect(query.sql).toContain('"documents"."collection_name" = ')
     expect(query.sql).toContain('"documents"."filename" = ')
-    expect(query.params).toEqual(expect.arrayContaining(['proj_abc', 'brandschutz-2026-08-20.pdf', 'user']))
+    expect(query.sql).not.toContain('"documents"."authored_by" = ')
+    const visibility = render(documentVisibleTo(SCREENED_ONLY))
+    expect(occurrences(query.sql, '"documents"."authored_by"')).toBe(occurrences(visibility.sql, '"documents"."authored_by"'))
+  })
+
+  it("reads the person's own personal-shelf rows when the person is named, and nobody's when not", async () => {
+    await findStoredFilesByCollectionAndFilename('personal_org-1__user-1', 'plan.pdf', 'org-1', { userId: 'user-1' })
+    await findStoredFilesByCollectionAndFilename('proj_abc', 'plan.pdf')
+
+    const named = render(whereArg.mock.calls[0][0])
+    const anonymous = render(whereArg.mock.calls[1][0])
+    expect(named.sql).toContain('"documents"."owner_user_id" = ')
+    expect(named.params).toContain('user-1')
+    expect(anonymous.sql).not.toContain('"documents"."owner_user_id" = ')
+    expect(render(documentVisibleTo(screenedFor('user-1'))).params).toContain('user-1')
   })
 
   it('asks only the live documents of the name, so an archived or binned twin in another folder does not make it ambiguous', async () => {
@@ -67,36 +80,25 @@ describe('findStoredFilesByCollectionAndFilename', () => {
 
     const query = render(whereArg.mock.calls[0][0])
     expect(query.sql).toContain('"documents"."organization_id" = ')
-    expect(query.sql).toContain('"documents"."authored_by" = ')
-    expect(query.params).toEqual(expect.arrayContaining(['org-1', 'user']))
-  })
-
-  it("names 'user' rather than excluding one producer by name", async () => {
-    await findStoredFilesByCollectionAndFilename('proj_abc', 'plan.pdf')
-
-    const lookup = render(whereArg.mock.calls[0][0])
-    const visibility = render(documentVisibleTo(SCREENED_ONLY))
-    expect(lookup.sql).toContain('"documents"."authored_by" = ')
-    expect(lookup.params).toContain('user')
-    expect(occurrences(lookup.sql, '"documents"."authored_by" <>')).toBe(
-      occurrences(visibility.sql, '"documents"."authored_by" <>'),
-    )
+    expect(query.params).toContain('org-1')
   })
 })
 
 describe('findReadableStoredFileById', () => {
   beforeEach(() => whereArg.mockReset())
 
-  it('addresses the row by id inside its collection, as a person-authored, screened document', async () => {
+  it('addresses the row by id inside its collection, as a screened, live document outside the bin, whoever wrote it', async () => {
     await findReadableStoredFileById('4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f', 'proj_abc', 'org-1')
 
     const query = render(whereArg.mock.calls[0][0])
     expect(query.sql).toContain('"documents"."id" = ')
     expect(query.sql).toContain('"documents"."collection_name" = ')
-    expect(query.sql).toContain('"documents"."authored_by" = ')
+    expect(query.sql).not.toContain('"documents"."authored_by" = ')
     expect(query.sql).toContain('"documents"."organization_id" = ')
+    expect(query.sql).toContain('"documents"."lifecycle" = ')
+    expect(query.sql).toContain('bin_folder.deleted_at IS NOT NULL')
     expect(query.sql).not.toContain('"documents"."filename" = ')
-    expect(query.params).toEqual(expect.arrayContaining(['4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f', 'proj_abc', 'user', 'org-1', 'quarantined']))
+    expect(query.params).toEqual(expect.arrayContaining(['4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f', 'proj_abc', 'org-1', 'active', 'quarantined']))
   })
 })
 

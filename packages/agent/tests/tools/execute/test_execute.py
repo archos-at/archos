@@ -236,7 +236,7 @@ async def test_a_resolved_document_is_read_by_its_id(store, monkeypatch) -> None
     async def resolve(name: str) -> Resolved:
         return Resolved("Plan.pdf", "proj_abc", Target(document_id, "Plan.pdf", "proj_abc"))
 
-    def locate(collection, name, headers, document_id=None):
+    def locate(collection, name, headers, document_id=None, version=None):
         located.append(document_id)
         return StoredFile(ORGANISATION, FILE_ID)
 
@@ -263,7 +263,7 @@ async def test_a_named_document_reports_its_collection(store, monkeypatch) -> No
     monkeypatch.setattr(
         run,
         "locate_stored_file",
-        lambda collection, name, headers, document_id=None: StoredFile(ORGANISATION, FILE_ID),
+        lambda collection, name, headers, document_id=None, version=None: StoredFile(ORGANISATION, FILE_ID),
     )
     monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: b"%PDF-1.7")
     seen: list[dict] = []
@@ -289,11 +289,11 @@ def _documents(monkeypatch: pytest.MonkeyPatch, named: dict[str, tuple[str, str,
     by_key = {f"{collection}/{file_name}": data for collection, file_name, data in named.values()}
     monkeypatch.setattr(run, "resolve_document", resolve)
     monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
-    monkeypatch.setattr(
-        run,
-        "locate_stored_file",
-        lambda collection, name, headers, document_id=None: StoredFile(ORGANISATION, f"{collection}/{name}"),
-    )
+
+    def locate(collection, name, headers, document_id=None, version=None):
+        return StoredFile(ORGANISATION, f"{collection}/{name}")
+
+    monkeypatch.setattr(run, "locate_stored_file", locate)
     monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: by_key[stored.file_id])
 
 
@@ -431,8 +431,8 @@ class TestDeletingAndDeriving:
     async def test_a_changed_copy_of_a_project_document_records_where_it_came_from(
         self, store, monkeypatch, registry
     ) -> None:
-        async def document(name: str, budget: int) -> tuple[str, str, bytes, str | None]:
-            return "proj_p1", "Ordner/Raumbuch.xlsx", b"PK-original", "doc-raumbuch"
+        async def document(name: str, budget: int) -> tuple[str, str, bytes, str | None, str]:
+            return "proj_p1", "Ordner/Raumbuch.xlsx", b"PK-original", "doc-raumbuch", ""
 
         monkeypatch.setattr(run, "_document_bytes", document)
         _runner(monkeypatch, _ok({"/workspace/Raumbuch.xlsx": b"PK-changed"}), [])
@@ -452,8 +452,8 @@ class TestDeletingAndDeriving:
     async def test_a_new_file_of_the_same_type_under_another_name_is_not_a_copy_of_the_input(
         self, store, monkeypatch
     ) -> None:
-        async def document(name: str, budget: int) -> tuple[str, str, bytes, str | None]:
-            return "proj_p1", "Raumbuch.xlsx", b"PK", "doc-raumbuch"
+        async def document(name: str, budget: int) -> tuple[str, str, bytes, str | None, str]:
+            return "proj_p1", "Raumbuch.xlsx", b"PK", "doc-raumbuch", ""
 
         monkeypatch.setattr(run, "_document_bytes", document)
         _runner(monkeypatch, _ok({"/workspace/Flaechen.xlsx": b"PK2"}), [])

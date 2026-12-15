@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import unicodedata
 from dataclasses import dataclass
+from dataclasses import replace
 from uuid import UUID
 
 from agent import project_context
@@ -11,6 +12,8 @@ from agent.common.focus_file import get_focused_document_id
 from agent.common.focus_file import get_focused_file_name
 from agent.common.stored_file import AmbiguousDocumentName
 from agent.common.stored_file import ambiguous_name_message
+from agent.common.version_ref import VersionSelector
+from agent.common.version_ref import split_version
 
 from ..canvas import target as canvas_target
 from ..canvas.calls import envelope
@@ -37,6 +40,7 @@ class Resolved:
     target: Target | None = None
     signed: SignedEnvelope | None = None
     read_by_bff: bool = False
+    version: VersionSelector | None = None
 
     @property
     def document_id(self) -> str | None:
@@ -117,11 +121,19 @@ async def _open(document: str) -> Resolved | str:
     return Resolved(file_name, collection, target, signed, read_by_bff)
 
 
+def _lists_file(name: str) -> bool:
+    match = match_document(name)
+    return not isinstance(match, Unresolved) or match.ambiguous
+
+
 async def resolve_document(document: str) -> Resolved | str:
+    """`Plan.pdf@v3` resolves Plan.pdf and carries v3; a file literally called `Plan.pdf@v3` stays itself."""
+    named, version = split_version(document or "", names_a_file=_lists_file)
     try:
-        return await _resolved(document)
+        resolved = await _resolved(named)
     except AmbiguousDocumentName as ambiguous:
         return ambiguous_name_message(ambiguous.file_name)
+    return replace(resolved, version=version) if version is not None and isinstance(resolved, Resolved) else resolved
 
 
 async def _resolved(document: str) -> Resolved | str:

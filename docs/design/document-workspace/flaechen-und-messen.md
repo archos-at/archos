@@ -329,7 +329,7 @@ something there are.
 
 ### What stays
 
-**The ruler.** Messen is one of the two words on the plan, always there on a
+**The ruler.** Messen is one of the two tools on the plan, always there on a
 desktop and a tablet, and it works the moment a file opens, with no mode and no
 calibration first. Each click adds a point to one line, and the live value is
 its whole length, the leg to the pointer included; from two legs on, each leg

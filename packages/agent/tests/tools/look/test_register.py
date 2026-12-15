@@ -231,7 +231,7 @@ class TestTheRow:
         restricted = "proj_1_r0123456789ab"
         monkeypatch.setattr(resolve, "probe_collections", lambda: [restricted])
 
-        async def locate(collection, file_name, organization_id=None, document_id=None):
+        async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
             return StoredFile(ORGANISATION, FILE_ID) if collection == restricted else None
 
         monkeypatch.setattr(view, "locate", locate)
@@ -254,7 +254,7 @@ class TestTheRow:
         restricted = "proj_1_r0123456789ab"
         monkeypatch.setattr(resolve, "probe_collections", lambda: [restricted])
 
-        async def locate(collection, file_name, organization_id=None, document_id=None):
+        async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
             return StoredFile(ORGANISATION, FILE_ID) if collection == restricted else None
 
         monkeypatch.setattr(view, "locate", locate)

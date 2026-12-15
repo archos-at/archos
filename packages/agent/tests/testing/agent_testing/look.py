@@ -29,7 +29,7 @@ def stored(monkeypatch):
     service = stand_in_file_service(monkeypatch)
     service.hold(data=_pdf(), pictures={1: JPEG, 2: JPEG}, words={1: words(), 2: words()})
 
-    async def locate(collection, file_name, organization_id=None, document_id=None):
+    async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
         asked.append((collection, file_name))
         return StoredFile(ORGANISATION, FILE_ID) if collection == "proj_1" else None
 

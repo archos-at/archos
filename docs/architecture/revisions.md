@@ -641,6 +641,36 @@ The agent reads the same facts the UI does, through the knowledge layer.
 | `read_passage` | Reading an older Fassung is allowed, because „Index B“ and „die alte Fassung“ ask for it. A one-line notice names the current one and tells the answer to say it read the older state | `packages/knowledge-layer/src/knowledge_layer/read_passage/revisions.py`, `_current_revision`, `_older_revision_notice` |
 | Inventory | A row suffix carries only the confirmed link, never a suggestion | `packages/agent/src/agent/knowledge/inventory.py` |
 
+### Versions of one file
+
+A document's own versions (the same-name uploads, drafts and their replacements
+in `document_versions`) are named in every reading tool by their number or id:
+`Plan.pdf@v3` is the document's `version_number` 3, `Plan.pdf@<versionId>` that
+version. One parser splits the name (`packages/agent/src/agent/common/version_ref.py`,
+`split_version`): a name that is itself a file wins, so `x@v2.pdf` stays a name;
+otherwise the last `@` splits it when the tail is `v<n>` or a uuid. `read_file`,
+`grep` with a one-document `path`, `look`, `execute`'s `documents` and
+`drawing_measure` take it; `list_files(revisions_of=…)` lists each file's own
+versions after its chain (`browse/versions.py`), each with how to read it.
+The four name resolvers (look, files, canvas, plan documents) share one matcher,
+`common/document_names.py`, `documents_named`: id, folder path, exact name, name
+without suffix, part of a name, the first rule that names any document wins.
+
+Without a version the agent reads the current one, else, when nothing is
+published, the newest draft. Every read says which version it read, its Index,
+its standing, what is newer and the content hash to send as `ifMatch` when it
+writes over it (`version_line`). The BFF decides which version it serves and
+whether the agent may read it (`GET /api/internal/document-file`,
+`bff/documents/served-version.ts`): what the person may see, screened bytes
+(never the uploader's exemption for a held file), active and outside the
+Papierkorb. Who wrote the file is no condition, so a filed table the agent made
+is read like a person's upload (#2556). A refusal is final: a read the service
+refused, and any read of a named version, is never answered from the search
+index, which holds only the current version (`stored_pages.read_pages`,
+`StoredReadRefused`). Only a file not stored yet, or a store that cannot be
+reached, falls back to the index, and that text says it is "the current version
+as last indexed".
+
 A citation of an older Fassung says so. The citation peek shows „Ältere Fassung –
 aktuell: …“ with a button that opens the current one
 (`features/chat/components/CitationPeek.tsx`, `OlderRevisionLine`;

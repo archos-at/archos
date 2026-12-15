@@ -178,8 +178,8 @@ class TestTheStepTheChatShows:
         assert finished.detail["made"] == ["a.docx", "b.pdf"]
 
     async def test_a_named_document_is_listed_with_its_id(self, store, monkeypatch, registry, emitted) -> None:
-        async def document(name: str, budget: int) -> tuple[str, str, bytes, str | None]:
-            return "proj_p1", "Raumliste.xlsx", b"PK", "doc-7"
+        async def document(name: str, budget: int) -> tuple[str, str, bytes, str | None, str]:
+            return "proj_p1", "Raumliste.xlsx", b"PK", "doc-7", ""
 
         monkeypatch.setattr(run, "_document_bytes", document)
         _runner(monkeypatch, [_answer(value=12)])

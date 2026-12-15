@@ -50,16 +50,23 @@ opened, or the person opens a document meanwhile, the first moves nothing.
 
 **The default screen** is the plan, its name, the
 [Index chip](aenderungen.md#the-index-chip) at the plan's top left, and two
-words on the plan: **Messen** and **Anmerkung**. On touch the bar also carries
-**Fragen**; with a frame standing, it asks about that frame at once. A word
-in hand is filled dark, not tinted, and one line over the bar says what it
-wants next, „Klicken Sie auf die Stelle.“ with a mouse and „Tippen Sie auf die
-Stelle.“ on touch (Messen: „… auf den ersten Punkt.“), until the first place is
-set. On a page with no scale, where a click sets no point, it says „Kein
-Maßstab gefunden“ and where to set it ([Messen](flaechen-und-messen.md#messen)).
-The line is a live region that stays in place, empty while nothing waits, so a
-screen reader hears each line. With a mouse or trackpad (`pointer: fine`, not
-`coarse`) the zoom steps „−“ and „+“ stand in one row over the words, since
+tools on the plan: **Messen** and **Anmerkung**, one above the other in a
+rail at the stage's right edge, centred on what the sheets at its foot leave
+open. On touch the rail also carries **Fragen**, with the agent's sparkle; with a frame standing, it
+asks about that frame at once. A tool in hand is filled dark, not tinted, with
+its „?“ beside it, and says what it wants next in a few words: with a mouse a
+dark chip follows the cursor below and left of it, clear of the snap tag and
+the running length on its right, with „Esc“ beside it („Stelle anklicken“,
+„Ersten Punkt anklicken“, „Weiter anklicken · ↵ beendet“); it goes when the
+cursor leaves the stage, rests on a control or a menu opens. On touch the same
+few words stand once over the bar („Stelle antippen“). On a page with no scale,
+where a click sets no point, they say „Kein Maßstab gefunden“ and the whole
+sentence says where to set it ([Messen](flaechen-und-messen.md#messen)). The
+whole sentence („Klicken Sie auf die Stelle.“) is a live region that stays in
+place, empty while nothing waits, so a screen reader hears each line. A
+right-click offers what fits the place and the tool in hand, and ends with
+„Datei ›“, the file's own entries from ⋯. With a mouse or trackpad (`pointer: fine`, not
+`coarse`) the zoom steps „−“ and „+“ stand in the bar at the foot, since
 without them a reader with a mouse has no visible way to zoom; touch pinches
 and gets none. Nothing else shows until something calls it: the page turning,
 the way back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms,
@@ -67,8 +74,10 @@ the press that fits the page again („Einpassen 125 %“, the percent in muted
 ink, between − and +) join that row, in the same place at every width and on
 every device. While a sheet
 covers the stage's foot the bar steps back under it, never peeking out. Finding text is
-in ⋯. From 280 px up the bar fits without scrolling; under 304 px the words
-drop their glyphs.
+in ⋯. From 280 px up the bar fits without scrolling. Each tool in the rail
+is a square of its glyph alone, 40 px (44 under touch), named in its tooltip
+with what it does and to a screen reader by its label: a glyph above its name
+made the rail 87 px wide, and „Anmerkung“ under its glyph did not fit a square.
 
 **The header.**
 
@@ -103,7 +112,7 @@ click and does what a click does. A click starts no backend work.
 **Frame.** A rectangle dragged on the paper offers two words at its edge:
 „Fragen · Anmerkung“. Enter means Fragen. The wheel, space, the middle button
 and on touch a finger pan. On touch a drag pans, so the person taps „Fragen“ or
-„Anmerkung“ in the bar first and then drags the frame. Escape steps back
+„Anmerkung“ in the rail first and then drags the frame. Escape steps back
 (card, frame, selection), one thing on screen per press, and never closes the
 document. Beside the chat, Escape in an empty chat steps the plan back the same
 way, past an Anmerkung with words in it, which it leaves standing; with text in
@@ -137,7 +146,7 @@ rooms, instead of the whole sheet, so a tall narrow pane is not mostly margin
 and title block; „Einpassen“ brings back the sheet.
 
 **Device.** One rule: a phone has no Messen. Everything else stays: reading,
-zoom, pins, Anmerkung and asking; the bar reads „Anmerkung · Fragen“. A tablet
+zoom, pins, Anmerkung and asking; the rail reads „Anmerkung · Fragen“. A tablet
 gets everything, with no target under 44 px.
 
 **Kinds of document.**

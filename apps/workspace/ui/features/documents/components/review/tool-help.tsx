@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type JSX, type ReactNode } from 'react'
 import { CircleHelp } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { ToolbarIconButton } from '@/components/ui/floating-toolbar'
 import { useModifierLabel } from '@/components/shell/shortcut-keys'
 import { MOD } from '@/components/shell/shortcuts'
@@ -105,11 +106,15 @@ function Picture({ picture }: { picture: HelpPicture }): JSX.Element {
   )
 }
 
+export type HelpPlace = 'bar' | 'rail'
+
+const BADGE = 'relative size-5 rounded-full text-[11px] font-semibold after:absolute after:-inset-2.5 pointer-coarse:size-7'
+
 const typing = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
-/** A tool's "?" beside its word in the bar: each gesture as a picture with a line, the keys below; "?" opens it too. */
+/** A tool's "?": in a bar a glyph beside its word, beside the rail a small disc; each gesture as a picture with a line, the keys below; "?" opens it too. */
 export function ToolHelp({
   id,
   title,
@@ -117,6 +122,7 @@ export function ToolHelp({
   note,
   keys = [],
   touch,
+  place = 'bar',
 }: {
   id: string
   title: string
@@ -124,6 +130,7 @@ export function ToolHelp({
   note?: ReactNode
   keys?: ReadonlyArray<HelpKey>
   touch: boolean
+  place?: HelpPlace
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const mod = useModifierLabel()
@@ -136,21 +143,28 @@ export function ToolHelp({
     window.addEventListener('keydown', onKey, { capture: true })
     return () => window.removeEventListener('keydown', onKey, { capture: true })
   }, [])
+  const trigger = {
+    'aria-label': title,
+    'aria-keyshortcuts': '?',
+    title: touch ? undefined : `${title} (?)`,
+    'data-testid': `${id}-help`,
+    'data-attr': `${id}-help`,
+  }
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <ToolbarIconButton
-          aria-label={title}
-          aria-keyshortcuts="?"
-          title={touch ? undefined : `${title} (?)`}
-          data-testid={`${id}-help`}
-          data-attr={`${id}-help`}
-        >
-          <CircleHelp aria-hidden />
-        </ToolbarIconButton>
+        {place === 'rail' ? (
+          <Button variant="secondary" size="icon" className={BADGE} {...trigger}>
+            <span aria-hidden>?</span>
+          </Button>
+        ) : (
+          <ToolbarIconButton {...trigger}>
+            <CircleHelp aria-hidden />
+          </ToolbarIconButton>
+        )}
       </PopoverTrigger>
       <PopoverContent
-        side="top"
+        side={place === 'rail' ? 'left' : 'top'}
         sideOffset={10}
         className="flex w-80 flex-col gap-3"
         data-testid={`${id}-help-card`}
