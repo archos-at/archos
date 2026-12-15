@@ -34,7 +34,9 @@ def formula_provenance_score(card: dict[str, Any], *, index: int) -> RuntimeScor
     )
 
 
-def card_validity_score(*, outcome: str, card_type: str, index: int, fields: int | None = None) -> RuntimeScore:
+def card_validity_score(
+    *, outcome: str, card_type: str, index: int, fields: int | None = None, reason: str | None = None
+) -> RuntimeScore:
     from .langfuse_scores import RuntimeScore
 
     metadata: dict[str, Any] = {"card_type": card_type}
@@ -42,4 +44,7 @@ def card_validity_score(*, outcome: str, card_type: str, index: int, fields: int
     if fields is not None:
         metadata["fields"] = fields
         comment = f"{card_type}: {fields} stated field(s) removed"
+    if reason is not None:
+        metadata["reason"] = reason
+        comment = f"{card_type}: {reason}"
     return RuntimeScore("card-validity", outcome, comment=comment, item=str(index), metadata=metadata)
