@@ -17,7 +17,9 @@ import { findOpenVersion, findPublishedVersion } from '@/lib/documents/version-r
 import { listReviewCandidates, matchReviewCandidate } from '@/lib/documents/reviewers'
 import { toDocumentVersionView, transitionDocumentVersion } from '@/lib/documents/lifecycle'
 import {
+  AGENT_REACHABLE_OPS,
   internalDocumentVersionRequestSchema,
+  type DocumentVersionOp,
   type InternalDocumentVersionRequest,
 } from '@/lib/documents/lifecycle-types'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -30,7 +32,7 @@ async function reviseOp(
   input: {
     documentId: string
     work: AgentWork
-    ifMatch?: string
+    ifMatch: string
     ownVersionId?: string
     changeNote?: string
     own: boolean
@@ -142,18 +144,27 @@ async function runOp(
     })
   }
 
-  const version = await transitionDocumentVersion(
-    session,
-    body.documentId,
-    body.versionId,
-    'submit',
-    {
-      reviewerUserIds: await resolveNamedReviewers(session, body),
+  if (body.op === 'withdraw' || body.op === 'discard') {
+    const version = await transitionDocumentVersion(session, body.documentId, body.versionId, agentOp(body.op), {
       request,
       actingHuman: false,
-    },
-  )
+      conversationId: context.conversationId,
+    })
+    return { documentId: body.documentId, version: toDocumentVersionView(version) }
+  }
+
+  const version = await transitionDocumentVersion(session, body.documentId, body.versionId, agentOp('submit'), {
+    reviewerUserIds: await resolveNamedReviewers(session, body),
+    request,
+    actingHuman: false,
+    conversationId: context.conversationId,
+  })
   return { documentId: body.documentId, version: toDocumentVersionView(version) }
+}
+
+function agentOp(op: DocumentVersionOp): DocumentVersionOp {
+  if (!AGENT_REACHABLE_OPS.includes(op)) throw new BadRequestError(`The agent cannot ${op} a version`, { op })
+  return op
 }
 
 async function resolveNamedReviewers(

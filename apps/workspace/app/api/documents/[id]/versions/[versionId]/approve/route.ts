@@ -6,10 +6,12 @@ type Params = { id: string; versionId: string }
 
 export const POST = apiRoute<Params>(
   async ({ session, params, request }) => {
-    const { comment, ifMatch } = await parseJsonBody(request, approveRequestSchema)
+    const { comment, ifMatch, overNewer, overOlder } = await parseJsonBody(request, approveRequestSchema)
     const version = await transitionDocumentVersion(session, params.id, params.versionId, 'approve', {
       comment,
       ifMatch,
+      overNewer,
+      overOlder,
       request,
     })
     return { version: toDocumentVersionView(version) }

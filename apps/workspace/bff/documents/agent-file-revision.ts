@@ -14,7 +14,8 @@ import { generatedDocumentMarking, generatedDocumentProvenance, UnmarkedRenderin
 import { replaceVersionFile, transitionDocumentVersion, type ReplaceVersionOptions } from './lifecycle'
 import { openDraftForRevision } from './revision'
 import { renderVersionBytes, type RenderedVersionBytes } from './version-content'
-import { findOpenVersion, findPublishedVersion, MAX_CHANGE_NOTE_CHARS } from './version-repository'
+import { StaleDraftError, staleDraftOf } from './stale-draft'
+import { findOpenVersion, findPublishedVersion, latestRoundOf, MAX_CHANGE_NOTE_CHARS } from './version-repository'
 
 export type AgentWork = { kind: 'file'; file: AgentFileUpload } | { kind: 'markdown'; content: string }
 
@@ -22,7 +23,8 @@ export interface ReviseWithAgentWorkInput {
   documentId: string
   projectId: string
   work: AgentWork
-  ifMatch?: string | null
+  /** The hash of the bytes the agent read: every agent write names them (ADR-0219). */
+  ifMatch: string
   ownVersionId?: string | null
   overChanges?: boolean
   changeNote?: string | null
@@ -62,15 +64,20 @@ async function currentVersion(session: AuthorizedSession, documentId: string): P
   return (await findOpenVersion(documentId, session.organizationId)) ?? findPublishedVersion(documentId, session.organizationId)
 }
 
-function refuseOtherHands(document: Document, current: DocumentVersion | null, input: ReviseWithAgentWorkInput): void {
-  if (current?.state === 'in_review') {
+function refuseOtherHands(
+  document: Document,
+  current: DocumentVersion | null,
+  inReview: boolean,
+  input: ReviseWithAgentWorkInput,
+): void {
+  if (current && (current.state === 'in_review' || inReview)) {
     throw new ConflictError('This document is in review and cannot get a new Fassung now', {
       reason: 'in-review',
       versionNumber: current.versionNumber,
     })
   }
   if (input.overChanges || !current) return
-  const changed = Boolean(input.ifMatch && current.contentHash && current.contentHash !== input.ifMatch)
+  const changed = Boolean(current.contentHash && current.contentHash !== input.ifMatch)
   const someoneElsesDraft = EDITABLE.has(current.state) && current.id !== input.ownVersionId
   if (changed || someoneElsesDraft) {
     throw new ConflictError('A person changed this document since the draft was made or filed', {
@@ -104,13 +111,19 @@ export async function reviseWithAgentWork(
   const document = await getAccessibleDocument(session, input.documentId, 'write')
   refuseWrongDocument(document, input)
   const current = await currentVersion(session, document.id)
-  refuseOtherHands(document, current, input)
+  const latest = current ? await latestRoundOf(current.id, session.organizationId) : null
+  refuseOtherHands(document, current, latest?.outcome === 'requested', input)
+  const open = current && EDITABLE.has(current.state) ? current : null
+  if (open) {
+    const stale = await staleDraftOf(session.organizationId, document, open)
+    if (stale) throw new StaleDraftError(stale)
+  }
   if (current) {
     const rendered = await render(input.work, document, current)
     if (rendered.contentHash === current.contentHash) return { document, version: current, forked: false, unchanged: true }
   }
-  const open = current && EDITABLE.has(current.state) ? current : null
-  const target = open ?? (await openDraftForRevision(session, document.id)).version
+  const birth = { actingHuman: input.options.actingHuman, conversationId: input.options.origin?.conversationId ?? null }
+  const target = open ?? (await openDraftForRevision(session, document.id, birth)).version
   const note = input.changeNote?.trim().slice(0, MAX_CHANGE_NOTE_CHARS) || null
   const written = await replaceVersionFile(
     session,
@@ -123,6 +136,7 @@ export async function reviseWithAgentWork(
   const version = await transitionDocumentVersion(session, document.id, written.id, 'file', {
     request: input.options.request,
     actingHuman: input.options.actingHuman,
+    conversationId: input.options.origin?.conversationId ?? null,
   })
   return { document, version, forked: open === null, unchanged: false }
 }

@@ -4,6 +4,7 @@ import { getDb } from '@/lib/db'
 import { documentVersions, type DocumentVersion, type NewDocumentVersion } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
 import type { DocumentVersionState } from '../lifecycle-vocabulary'
+import { roundCondition } from './rounds'
 import { LostCompareAndSwap } from './state-swap'
 import type { Transaction } from './transaction'
 
@@ -13,6 +14,8 @@ export interface ExpectedVersionContent {
   state: DocumentVersionState
   fileId: string | null
   contentHash: string | null
+  /** No edit lands while a review round is open: `none` unless the caller says otherwise. */
+  round?: 'open' | 'none' | 'any'
 }
 
 export interface SwapVersionContentInput {
@@ -46,6 +49,7 @@ export async function swapVersionContent(input: SwapVersionContentInput): Promis
             expected.contentHash === null
               ? isNull(documentVersions.contentHash)
               : eq(documentVersions.contentHash, expected.contentHash),
+            roundCondition(expected.round ?? 'none'),
           ),
         )
         .returning()

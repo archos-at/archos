@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { DOCUMENT_LIFECYCLES, DOCUMENT_VERSION_ORIGINS, DOCUMENT_VERSION_STATES, type DocumentVersionState } from './lifecycle-vocabulary'
+import { DOCUMENT_LIFECYCLES, DOCUMENT_VERSION_ORIGINS, DOCUMENT_VERSION_STANDINGS } from './lifecycle-vocabulary'
 import { mailOriginViewSchema } from './mail-origin-schema'
 import { AGENT_FILE_CONTENT_TYPES, AGENT_FILE_MAX_BASE64_LENGTH, AGENT_FILE_MAX_BYTES } from './agent-file-types'
 
@@ -15,221 +15,31 @@ export {
   DOCUMENT_LIFECYCLES,
   DOCUMENT_SUBMIT_ACTORS,
   DOCUMENT_VERSION_ORIGINS,
+  DOCUMENT_VERSION_STANDINGS,
   DOCUMENT_VERSION_STATES,
   OPEN_DOCUMENT_VERSION_STATES,
   type DocumentLifecycle,
   type DocumentSubmitActor,
   type DocumentVersionOrigin,
+  type DocumentVersionStanding,
   type DocumentVersionState,
 } from './lifecycle-vocabulary'
 
-export const DOCUMENT_VERSION_OPS = [
-  'upload',
-  'file',
-  'create',
-  'update',
-  'submit',
-  'approve',
-  'request_changes',
-  'reject',
-  'publish',
-] as const
-export type DocumentVersionOp = (typeof DOCUMENT_VERSION_OPS)[number]
-
-export type DocumentLifecyclePermission =
-  | 'project:view'
-  | 'project:edit'
-  | 'project:documents:write'
-  | 'project:documents:generate'
-  | 'project:chat'
-
-export const DOCUMENT_VERSION_EFFECTS = [
-  'audit',
-  'openReviewInbox',
-  'resolveReviewInbox',
-  'eventHint',
-  'ingestPublished',
-  'openRevisionTask',
-  'announceNewRevision',
-] as const
-export type DocumentVersionEffect = (typeof DOCUMENT_VERSION_EFFECTS)[number]
-
-export type DocumentLifecycleAuditAction =
-  | 'document.version.drafted'
-  | 'document.version.submitted'
-  | 'document.version.approved'
-  | 'document.version.changes_requested'
-  | 'document.version.rejected'
-  | 'document.version.published'
-  | 'document.archived'
-
-export interface DocumentVersionTransition {
-  readonly from: DocumentVersionState | null
-  readonly to: DocumentVersionState
-  readonly op: DocumentVersionOp
-  readonly actor: 'human' | 'either'
-  readonly permission: readonly DocumentLifecyclePermission[]
-  readonly alsoRequires?: DocumentLifecyclePermission
-  readonly requires: {
-    readonly comment?: true
-    readonly notSubmitter?: true
-    readonly ifMatch?: true
-    readonly reviewer?: true
-  }
-  readonly auditAction: DocumentLifecycleAuditAction
-  readonly promotes?: true
-  readonly effects: readonly DocumentVersionEffect[]
-}
-
-export const DOCUMENT_VERSION_TRANSITIONS = [
-  {
-    from: null,
-    to: 'published',
-    op: 'upload',
-    actor: 'human',
-    permission: ['project:documents:write', 'project:edit'],
-    requires: {},
-    auditAction: 'document.version.published',
-    promotes: true,
-    effects: ['audit', 'eventHint', 'announceNewRevision'],
-  },
-  {
-    from: null,
-    to: 'published',
-    op: 'file',
-    actor: 'either',
-    permission: ['project:documents:write', 'project:edit'],
-    alsoRequires: 'project:documents:generate',
-    requires: {},
-    auditAction: 'document.version.published',
-    promotes: true,
-    effects: ['ingestPublished', 'audit', 'eventHint', 'announceNewRevision'],
-  },
-  {
-    from: 'draft',
-    to: 'published',
-    op: 'file',
-    actor: 'either',
-    permission: ['project:documents:write', 'project:edit'],
-    alsoRequires: 'project:documents:generate',
-    requires: {},
-    auditAction: 'document.version.published',
-    promotes: true,
-    effects: ['ingestPublished', 'audit', 'eventHint', 'announceNewRevision'],
-  },
-  {
-    from: null,
-    to: 'draft',
-    op: 'create',
-    actor: 'either',
-    permission: ['project:documents:write', 'project:edit'],
-    alsoRequires: 'project:documents:generate',
-    requires: {},
-    auditAction: 'document.version.drafted',
-    effects: ['audit', 'eventHint'],
-  },
-  {
-    from: 'draft',
-    to: 'draft',
-    op: 'update',
-    actor: 'either',
-    permission: ['project:documents:write', 'project:edit'],
-    alsoRequires: 'project:documents:generate',
-    requires: { ifMatch: true },
-    auditAction: 'document.version.drafted',
-    effects: ['audit', 'eventHint'],
-  },
-  {
-    from: 'changes_requested',
-    to: 'draft',
-    op: 'update',
-    actor: 'either',
-    permission: ['project:documents:write', 'project:edit'],
-    alsoRequires: 'project:documents:generate',
-    requires: { ifMatch: true },
-    auditAction: 'document.version.drafted',
-    effects: ['audit', 'eventHint'],
-  },
-  {
-    from: 'draft',
-    to: 'in_review',
-    op: 'submit',
-    actor: 'either',
-    permission: ['project:edit', 'project:documents:write'],
-    requires: { reviewer: true },
-    auditAction: 'document.version.submitted',
-    effects: ['openReviewInbox', 'audit', 'eventHint'],
-  },
-  {
-    from: 'changes_requested',
-    to: 'in_review',
-    op: 'submit',
-    actor: 'either',
-    permission: ['project:edit', 'project:documents:write'],
-    requires: { reviewer: true },
-    auditAction: 'document.version.submitted',
-    effects: ['openReviewInbox', 'audit', 'eventHint'],
-  },
-  {
-    from: 'in_review',
-    to: 'published',
-    op: 'approve',
-    actor: 'human',
-    permission: ['project:edit'],
-    requires: { notSubmitter: true, ifMatch: true },
-    auditAction: 'document.version.approved',
-    promotes: true,
-    effects: ['resolveReviewInbox', 'ingestPublished', 'audit', 'eventHint', 'announceNewRevision'],
-  },
-  {
-    from: 'in_review',
-    to: 'changes_requested',
-    op: 'request_changes',
-    actor: 'human',
-    permission: ['project:edit'],
-    requires: { comment: true, ifMatch: true },
-    auditAction: 'document.version.changes_requested',
-    effects: ['resolveReviewInbox', 'openRevisionTask', 'audit', 'eventHint'],
-  },
-  {
-    from: 'in_review',
-    to: 'rejected',
-    op: 'reject',
-    actor: 'human',
-    permission: ['project:edit'],
-    requires: { comment: true, ifMatch: true },
-    auditAction: 'document.version.rejected',
-    effects: ['resolveReviewInbox', 'audit', 'eventHint'],
-  },
-  {
-    from: 'approved',
-    to: 'published',
-    op: 'publish',
-    actor: 'human',
-    permission: ['project:documents:write', 'project:edit'],
-    requires: {},
-    auditAction: 'document.version.published',
-    promotes: true,
-    effects: ['ingestPublished', 'audit', 'eventHint', 'announceNewRevision'],
-  },
-] as const satisfies readonly DocumentVersionTransition[]
-
-export function findDocumentVersionTransition(
-  from: DocumentVersionState | null,
-  op: DocumentVersionOp,
-): DocumentVersionTransition | null {
-  return DOCUMENT_VERSION_TRANSITIONS.find((row) => row.from === from && row.op === op) ?? null
-}
-
-export function transitionsForOp(op: DocumentVersionOp): readonly DocumentVersionTransition[] {
-  return DOCUMENT_VERSION_TRANSITIONS.filter((row) => row.op === op)
-}
-
-export const AGENT_REACHABLE_OPS: readonly DocumentVersionOp[] = DOCUMENT_VERSION_OPS.filter((op) => {
-  const rows = transitionsForOp(op)
-  return rows.length > 0 && rows.every((row) => row.actor === 'either')
-})
-
+export {
+  AGENT_REACHABLE_OPS,
+  DOCUMENT_VERSION_EFFECTS,
+  DOCUMENT_VERSION_OPS,
+  DOCUMENT_VERSION_TRANSITIONS,
+  findDocumentVersionTransition,
+  transitionsForOp,
+  type DocumentLifecycleAuditAction,
+  type DocumentLifecyclePermission,
+  type DocumentVersionEffect,
+  type DocumentVersionOp,
+  type DocumentVersionTransition,
+  type RoundPosition,
+  type TransitionActor,
+} from './lifecycle-transitions'
 
 export const MAX_REVIEW_COMMENT_LENGTH = 4000
 
@@ -280,12 +90,67 @@ export const submitRequestSchema = z
   })
   .strict()
 
+export const OVER_NEWER_CHOICES = ['warn', 'accept'] as const
+
+/** `accept`: the person compared the newer version and lets this draft go over it (`stale_draft`). */
+export const overNewerSchema = z.enum(OVER_NEWER_CHOICES)
+
+/** `accept`: the person lets a restored draft with an older title block become current (`older_title_block`). */
+export const overOlderSchema = z.enum(OVER_NEWER_CHOICES)
+
 export const approveRequestSchema = z
   .object({
     comment: reviewCommentSchema.optional(),
     ifMatch: z.string().min(1).optional(),
+    overNewer: overNewerSchema.optional(),
+    overOlder: overOlderSchema.optional(),
   })
   .strict()
+
+export const fileDraftRequestSchema = z
+  .object({
+    ifMatch: z.string().min(1).optional(),
+    overNewer: overNewerSchema.optional(),
+    overOlder: overOlderSchema.optional(),
+  })
+  .strict()
+
+export const withdrawRequestSchema = z.object({}).strict()
+
+export const discardRequestSchema = z.object({ ifMatch: z.string().min(1).optional() }).strict()
+
+export const restoreRequestSchema = z.object({}).strict()
+
+export const STALE_DRAFT_REASON = 'stale_draft'
+
+const versionRefSchema = z.object({
+  versionId: z.string(),
+  versionNumber: z.number().int(),
+})
+
+/** What a 409 `stale_draft` carries, so the person's yes is informed. */
+export const staleDraftSchema = z.object({
+  reason: z.literal(STALE_DRAFT_REASON),
+  draft: versionRefSchema,
+  base: versionRefSchema.nullable(),
+  current: versionRefSchema.extend({
+    publishedBy: z.string().nullable(),
+    publishedAt: z.string().nullable(),
+    changeNote: z.string().nullable(),
+  }),
+  compare: z.object({ from: z.string(), to: z.string() }),
+})
+
+export type StaleDraft = z.infer<typeof staleDraftSchema>
+
+/** A draft forked from an older current version: what its standing says beside it. */
+export const behindSchema = z.object({
+  baseVersionNumber: z.number().int().nullable(),
+  currentVersionId: z.string(),
+  currentVersionNumber: z.number().int(),
+})
+
+export type Behind = z.infer<typeof behindSchema>
 
 export const refuseRequestSchema = z
   .object({
@@ -297,7 +162,7 @@ export const refuseRequestSchema = z
 
 export const archiveRequestSchema = z.object({}).strict()
 
-export const internalDocumentVersionOpSchema = z.enum(['create', 'update', 'submit'])
+export const internalDocumentVersionOpSchema = z.enum(['create', 'update', 'submit', 'withdraw', 'discard'])
 
 const agentFileContentTypeSchema = z
   .string()
@@ -365,7 +230,7 @@ export const internalDocumentVersionRequestSchema = z.discriminatedUnion('op', [
       op: z.literal('revise_file'),
       documentId: z.guid(),
       versionId: z.guid().optional(),
-      ifMatch: z.string().min(1).max(128).optional(),
+      ifMatch: z.string().min(1).max(128),
       contentType: agentFileContentTypeSchema,
       contentBase64: agentFileBase64Schema,
       changeNote: z.string().trim().max(500).optional(),
@@ -380,6 +245,20 @@ export const internalDocumentVersionRequestSchema = z.discriminatedUnion('op', [
       reviewer: z.string().trim().min(1).max(200).optional(),
     })
     .strict(),
+  z
+    .object({
+      op: z.literal('withdraw'),
+      documentId: z.guid(),
+      versionId: z.guid(),
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal('discard'),
+      documentId: z.guid(),
+      versionId: z.guid(),
+    })
+    .strict(),
 ])
 
 export type InternalDocumentVersionRequest = z.infer<typeof internalDocumentVersionRequestSchema>
@@ -388,7 +267,8 @@ export const documentVersionViewSchema = z.object({
   id: z.string(),
   documentId: z.string(),
   versionNumber: z.number().int(),
-  state: z.enum(DOCUMENT_VERSION_STATES),
+  /** Where the version stands (`versionStanding`), never the stored state. */
+  state: z.enum(DOCUMENT_VERSION_STANDINGS),
   contentType: z.string().nullable(),
   fileSize: z.number().int().nullable(),
   contentHash: z.string().nullable(),
@@ -404,6 +284,11 @@ export const documentVersionViewSchema = z.object({
   changeNote: z.string().nullable().optional(),
   origin: z.enum(DOCUMENT_VERSION_ORIGINS).optional(),
   createdBy: z.string(),
+  createdByActor: z.enum(['human', 'agent']).optional(),
+  baseVersionId: z.string().nullable().optional(),
+  restoredFromVersionId: z.string().nullable().optional(),
+  /** Set on a draft whose base is no longer the current version. */
+  behind: behindSchema.nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   bytesReadable: z.boolean().optional(),

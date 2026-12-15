@@ -21,6 +21,8 @@ import { files } from '../files/client'
 import { renderVersionBytes, writeVersionContent, type RenderedVersionBytes } from './version-content'
 import type { Document } from '@/lib/db/schema/documents'
 import { DOCUMENT_VERSION_TRANSITIONS, findDocumentVersionTransition, type DocumentVersionOp } from './lifecycle-types'
+import { assertDraftMayBecomeCurrent } from './stale-draft'
+import { transitionPosition } from './version-standing'
 import { runEffects, type TransitionInput } from './version-effects'
 import {
   assertGuards,
@@ -33,6 +35,7 @@ import { createDocumentVersion, forkDraftVersion } from './version-creation'
 import {
   compareAndSwapVersionState,
   findDocumentVersion,
+  latestRoundOf,
   nextVersionNumber,
   promoteVersionToPublished,
   type DocumentVersionSummary,
@@ -48,6 +51,23 @@ export {
   summarizeDocumentVersions,
 } from './version-queries'
 
+async function openRoundOf(version: DocumentVersion, organizationId: string) {
+  const latest = await latestRoundOf(version.id, organizationId)
+  return latest?.outcome === 'requested' ? latest : null
+}
+
+function noTransition(version: DocumentVersion, op: DocumentVersionOp, roundOpen: boolean): ConflictError {
+  if (roundOpen && (op === 'update' || op === 'replace_file' || op === 'discard' || op === 'submit')) {
+    return new ConflictError('This draft is in review; withdraw it first to change it', {
+      state: version.state,
+      op,
+      reason: 'in-review',
+      next: 'withdraw',
+    })
+  }
+  return new ConflictError(`Cannot ${op} a version that is ${version.state}`, { state: version.state, op })
+}
+
 export async function transitionDocumentVersion(
   session: AuthorizedSession,
   documentId: string,
@@ -59,46 +79,49 @@ export async function transitionDocumentVersion(
   const version = await findDocumentVersion(versionId, documentId, session.organizationId)
   if (!version) throw new NotFoundError('Version not found')
 
-  const transition = findDocumentVersionTransition(version.state, op)
-  if (!transition) {
-    throw new ConflictError(`Cannot ${op} a version that is ${version.state}`, {
-      state: version.state,
-      op,
-    })
-  }
+  const openRound = await openRoundOf(version, session.organizationId)
+  const position = transitionPosition(version.state, openRound !== null)
+  const transition = findDocumentVersionTransition(position.from, position.round, op)
+  if (!transition) throw noTransition(version, op, position.round === 'open')
 
-  assertGuards(session, version, transition, input)
+  assertGuards(version, openRound, transition, input)
   await requireTransitionPermission(session, document, transition)
   if (transition.effects.includes('openReviewInbox') && !hasPassedScreening(document)) {
     throw new ConflictError('The document has not passed screening yet', { op, reason: 'held' })
   }
-  const review = await assertReviewGuards(session, document, version, transition, input)
+  const review = await assertReviewGuards(session, document, version, openRound, transition, input)
   if (input.delegateRevision === true && transition.effects.includes('openRevisionTask')) {
     if (await folderRestrictsReading(session.organizationId, document.projectId, document.folderId)) {
       throw confinementRefusal('revision', input.locale ?? AGENT_REFUSAL_LOCALE)
     }
   }
+  const currentness = await assertDraftMayBecomeCurrent(session, document, version, transition, input)
   const effectInput: TransitionInput = {
     ...input,
     ...(review.reviewers ? { reviewerUserIds: review.reviewers } : {}),
     selfReview: review.selfReview,
   }
 
-  const stamp = stampFor(transition, session, effectInput, new Date())
-  const round = reviewRoundFor(transition.op, session, effectInput)
+  const stamp = {
+    ...stampFor(transition, session, effectInput, new Date()),
+    ...(currentness.baseVersionId !== undefined ? { baseVersionId: currentness.baseVersionId } : {}),
+  }
+  const round = reviewRoundFor(transition, session, effectInput)
+  const expected = { state: version.state, round: position.round }
   const promoted = transition.promotes
     ? await promoteVersionToPublished(
         versionId,
         documentId,
         session.organizationId,
-        version.state,
+        expected,
         stamp,
         round,
+        currentness.expectedCurrentVersionId,
       )
     : null
   const swapped = transition.promotes
     ? (promoted?.version ?? null)
-    : await compareAndSwapVersionState(versionId, session.organizationId, version.state, stamp, round)
+    : await compareAndSwapVersionState(versionId, session.organizationId, expected, stamp, round)
   if (!swapped) {
     throw new ConflictError('The version changed while you were deciding', { op })
   }
@@ -118,6 +141,8 @@ export async function transitionDocumentVersion(
 export interface ReplaceVersionOptions {
   request?: Request
   actingHuman?: boolean
+  /** `replace_file`: a person puts new bytes into a draft. Default `update`. */
+  op?: Extract<DocumentVersionOp, 'update' | 'replace_file'>
   origin?: ConversationOrigin
   versionFields?: { changeNote: string | null }
 }
@@ -149,13 +174,16 @@ export async function replaceVersionFile(
   const version = await findDocumentVersion(versionId, documentId, session.organizationId)
   if (!version) throw new NotFoundError('Version not found')
 
-  const transition = findDocumentVersionTransition(version.state, 'update')
-  if (!transition) {
-    throw new ConflictError(`Cannot replace the content of a version that is ${version.state}`, {
-      state: version.state,
-    })
-  }
-  assertGuards(session, version, transition, { ifMatch, actingHuman: options.actingHuman })
+  const op = options.op ?? 'update'
+  const openRound = await openRoundOf(version, session.organizationId)
+  const position = transitionPosition(version.state, openRound !== null)
+  const transition = findDocumentVersionTransition(position.from, position.round, op)
+  if (!transition) throw noTransition(version, op, position.round === 'open')
+  assertGuards(version, openRound, transition, {
+    ifMatch,
+    actingHuman: options.actingHuman,
+    conversationId: options.origin?.conversationId ?? null,
+  })
   await requireTransitionPermission(session, document, transition)
   if (options.origin) {
     const project = document.projectId ? await findProjectInOrg(document.projectId, session.organizationId) : null

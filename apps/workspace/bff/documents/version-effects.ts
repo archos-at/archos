@@ -32,6 +32,12 @@ export interface TransitionInput {
   delegateRevision?: boolean
   locale?: Locale
   selfReview?: boolean
+  /** The chat the agent acts in: what makes a version or round its own work. */
+  conversationId?: string | null
+  /** A person's yes to a stale draft going over the newer version (`stale_draft`). */
+  overNewer?: 'warn' | 'accept'
+  /** A person's yes to a restored draft with an older title block (`older_title_block`). */
+  overOlder?: 'warn' | 'accept'
 }
 
 interface EffectContext {
@@ -232,7 +238,15 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
   },
 }
 
-const RELEASE_OPS: ReadonlySet<string> = new Set(['submit', 'approve', 'request_changes', 'reject', 'publish'])
+const RELEASE_OPS: ReadonlySet<string> = new Set([
+  'submit',
+  'withdraw',
+  'approve',
+  'request_changes',
+  'reject',
+  'discard',
+  'restore',
+])
 
 export async function runEffects(context: EffectContext): Promise<void> {
   for (const effect of context.transition.effects) {
