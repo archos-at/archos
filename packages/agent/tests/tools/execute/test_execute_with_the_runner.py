@@ -5,18 +5,13 @@ import hashlib
 import hmac
 import io
 import json
-import os
 import re
-import shutil
-import subprocess
-import threading
 import time
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import httpx
 import openpyxl
 import pytest
 
@@ -34,8 +29,7 @@ from agent.tools.execute.run import execute
 
 pytestmark = pytest.mark.code_runner
 
-REPO = Path(__file__).resolve().parents[5]
-RUNNER_DIR = REPO / "apps" / "code-runner"
+RUNNER_DIR = Path(__file__).resolve().parents[5] / "apps" / "code-runner"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 MEMO = FIXTURES / "memo.mjs"
@@ -96,16 +90,6 @@ export default async function () {
 """
 
 
-def _missing_toolchain() -> str | None:
-    if shutil.which("node") is None:
-        return "node is not on the PATH"
-    if not (RUNNER_DIR / "node_modules" / "workerd").is_dir():
-        return "the code runner's toolchain is not installed (task runner:install)"
-    if not (RUNNER_DIR / "dist" / "worker.js").is_file():
-        return "the code runner is not built (task runner:build)"
-    return None
-
-
 def _envelope() -> tuple[str, str]:
     raw = json.dumps(
         {
@@ -138,58 +122,6 @@ class _Context:
             },
         )()
         self.conversation_id = CONVERSATION
-
-
-def _wait_for_port(process: subprocess.Popen[str]) -> int:
-    assert process.stdout is not None
-    line = process.stdout.readline()
-    if not line:
-        raise RuntimeError(f"the code runner exited before listening (code {process.wait()})")
-    threading.Thread(target=process.stdout.read, daemon=True).start()
-    return int(json.loads(line)["port"])
-
-
-def _wait_healthy(url: str) -> None:
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        try:
-            if httpx.get(f"{url}/health", timeout=2).status_code == 200:
-                return
-        except httpx.HTTPError:
-            pass
-        time.sleep(0.1)
-    raise RuntimeError("the code runner did not become healthy in 30 s")
-
-
-@pytest.fixture(scope="module")
-def runner_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
-    missing = _missing_toolchain()
-    if missing:
-        pytest.skip(missing)
-    env = {
-        **os.environ,
-        "PORT": "0",
-        "HOST": "127.0.0.1",
-        "CODE_RUNNER_SLOTS": "2",
-        "CODE_RUNNER_STORAGE_DIR": str(tmp_path_factory.mktemp("code-runner-do")),
-    }
-    process = subprocess.Popen(  # noqa: S603 - fixed argv, the repository's own server
-        ["node", "bin/server.mjs"],  # noqa: S607 - node from the PATH, as task runner:serve runs it
-        cwd=RUNNER_DIR,
-        env=env,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    try:
-        url = f"http://127.0.0.1:{_wait_for_port(process)}"
-        _wait_healthy(url)
-        yield url
-    finally:
-        process.terminate()
-        try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
 
 
 @pytest.fixture
@@ -580,3 +512,33 @@ async def test_a_script_compares_two_states_and_both_passages_are_registered_to_
         "Bauordnung für Wien, § 106",
         "Steiermärkisches Baugesetz, § 30",
     ]
+
+
+THIN_FACE = RUNNER_DIR / "node_modules/@expo-google-fonts/hanken-grotesk/100Thin/HankenGrotesk_100Thin.ttf"
+
+SET_IN_THE_MOUNTED_FACE = """
+import { readFile, writeFile } from "node:fs/promises";
+import { compile } from "typst";
+
+export default async function () {
+  const rules = await readFile("/workspace/design/README.md", "utf8");
+  const pdf = await compile('#set text(font: "Hanken Grotesk", weight: 100)\\n' + rules);
+  await writeFile("/workspace/Gestaltung.pdf", pdf);
+}
+"""
+
+
+async def test_a_run_gets_the_design_system_and_typst_sets_text_in_its_face(
+    runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = {"README.md": b"Akzent nur auf dem Befund.", "fonts/HankenGrotesk-Thin.ttf": THIN_FACE.read_bytes()}
+    files = [{"path": path, "base64": base64.b64encode(body).decode("ascii")} for path, body in folder.items()]
+    answer = {"name": "fixture default", "scope": "platform", "revision": "c0ffee00" + "0" * 56, "files": files}
+    monkeypatch.setattr(bff_http, "get_json", lambda path, **_: answer)
+
+    report = await execute(runner_url, SET_IN_THE_MOUNTED_FACE)
+
+    assert report.startswith("status: ok"), report
+    assert "design system in the run: fixture default (r c0ffee00) at /workspace/design/" in report
+    pdf = _bytes(await _stored(f"{DRAFT_ROOT}Gestaltung.pdf")).decode("latin-1")
+    assert re.findall(r"/FontName\s*/[A-Z]{6}\+(\S+)", pdf) == ["HankenGrotesk-Thin"]

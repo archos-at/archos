@@ -211,7 +211,8 @@ task runner:serve     # build, then node bin/server.mjs on :8080
 (`packages/agent/tests/tools/execute/test_execute_with_the_runner.py`, marker `code_runner`): it
 starts `node bin/server.mjs` on a free port (`PORT=0`, the port read from its first log line), runs
 three office modules from its `fixtures/` (Word memo, Excel area schedule with `SUM`, vega chart) through
-`agent.tools.execute.run.execute` into an in-memory draft store, checks the bytes with `zipfile` and
+`agent.tools.execute.run.execute` into an in-memory draft store, sets a PDF in a face the design system
+mounts under `/workspace/design/fonts/`, checks the bytes with `zipfile` and
 openpyxl, rewrites the workbook in a second run (draft version 1 to 2), files all three through
 `file_draft` with only `bff_http.post_json` stubbed, and checks a thrown error and an endless loop.
 It needs the root venv as well as this toolchain, so CI runs it in its own `runner-e2e` job. About
