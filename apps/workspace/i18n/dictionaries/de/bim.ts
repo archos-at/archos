@@ -368,6 +368,10 @@ export const bim: typeof en.bim = {
           'Das Modell wurde nicht vollständig geladen und nicht auf dem Gerät gespeichert. Sie können es jederzeit erneut laden, am besten mit besserem Empfang.',
       },
     },
+    picks: {
+      count: '{count} Bauteile',
+      clear: 'Auswahl aufheben',
+    },
     selection: {
       close: 'Schließen',
       loading: 'Wird geladen…',

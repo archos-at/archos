@@ -108,6 +108,12 @@ colour or the viewer's blue, so a selection is never mistaken for someone's
 annotation. Esc steps back one layer at a time: the measurement,
 the open tool, the properties, the box, the selection.
 
+Shift-click, or ⌘- or Ctrl-click, adds a component to the selection, and the
+same click on a selected one takes it out again. With two or more, the pill
+counts them (**3 Bauteile**) and offers **Isolieren**, which frames them,
+**Ausblenden** and **×**, which clears the selection. A plain click goes back
+to one component.
+
 A right-click on a component selects it and opens a short menu, also by a long
 press on a tablet or the context-menu key on the selected component:
 **Eigenschaften**, **Fragen**, **Heranzoomen**, **Isolieren** (or **Rest wieder

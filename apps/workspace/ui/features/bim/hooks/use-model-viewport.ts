@@ -27,6 +27,7 @@ import {
 } from '../lib/viewer-camera'
 import { addMeasurement, type Measurement } from '../lib/viewer-measure'
 import { modeOf } from '../lib/plan-mode'
+import { NO_PICKS, togglePick } from '../lib/model-picks'
 import type { IfcViewerCanvasProps, IfcViewerStatus } from '../components/ifc-viewer-canvas'
 import type { ModelHeights } from '../components/ifc-viewer-canvas-contract'
 
@@ -59,6 +60,7 @@ export interface ModelMeasuring {
 export interface ModelVisibility extends ViewerVisibility {
   edited: boolean
   hide: (expressId: number) => void
+  hideAll: (expressIds: Iterable<number>) => void
   isolate: (expressIds: readonly number[]) => void
   showEverything: () => void
   clearIsolation: () => void
@@ -95,7 +97,13 @@ export interface ModelViewport {
   defaultCut: (storeyElevation: number | null) => number
   measure: ModelMeasuring
   visibility: ModelVisibility
+  picks: ModelPicks
   capture: () => void
+}
+
+export interface ModelPicks {
+  ids: ReadonlySet<number>
+  clear: () => void
 }
 
 export function useModelViewport({
@@ -275,6 +283,7 @@ export function useModelViewport({
       ...edits,
       edited: hasVisibilityEdits(edits),
       hide: (expressId) => apply({ ...edits, hidden: new Set(edits.hidden).add(expressId) }),
+      hideAll: (expressIds) => apply({ ...edits, hidden: new Set([...edits.hidden, ...expressIds]) }),
       isolate: (expressIds) => {
         const next = new Set(expressIds)
         const pressedAgain = sameIdSet(edits.isolated, next)
@@ -316,13 +325,28 @@ export function useModelViewport({
   }, [xray, resolved, selectedExpressId])
 
   const [clickedInCanvas, setClickedInCanvas] = useState<string | null>(null)
+  const [picks, setPicks] = useState<ReadonlySet<number>>(NO_PICKS)
+  const elementById = useMemo(() => new Map(elements.map((element) => [element.expressId, element])), [elements])
   const handleCanvasSelect = useCallback(
-    (element: BimViewerElement | null) => {
+    (element: BimViewerElement | null, how?: { add: boolean }) => {
+      if (how?.add && element) {
+        const step = togglePick(picks, selectedExpressId, element.expressId)
+        setPicks(step.picks)
+        const next = step.selected === null ? null : (elementById.get(step.selected) ?? null)
+        setClickedInCanvas(next?.globalId ?? null)
+        if (next?.expressId !== selectedExpressId) onSelect?.(next)
+        return
+      }
+      setPicks(NO_PICKS)
       setClickedInCanvas(element?.globalId ?? null)
       onSelect?.(element)
     },
-    [onSelect]
+    [onSelect, picks, selectedExpressId, elementById]
   )
+
+  useEffect(() => {
+    if (!selectedGlobalId) setPicks(NO_PICKS)
+  }, [selectedGlobalId])
 
   useEffect(() => {
     if (clickedInCanvas !== null && selectedGlobalId !== clickedInCanvas) setClickedInCanvas(null)
@@ -349,6 +373,7 @@ export function useModelViewport({
       boxedExpressId: edits.boxed ?? null,
       selectedExpressId,
       xrayKeepIds,
+      pickedExpressIds: picks.size > 0 ? picks : null,
       view: cameraState.view,
       viewNonce,
       fitNonce,
@@ -379,6 +404,7 @@ export function useModelViewport({
     edits.boxed,
     selectedExpressId,
     xrayKeepIds,
+    picks,
     cameraState,
 
     viewNonce,
@@ -396,6 +422,9 @@ export function useModelViewport({
     handleStatus,
     setView,
   ])
+
+  const clearPicks = useCallback(() => setPicks(NO_PICKS), [])
+  const pickState = useMemo<ModelPicks>(() => ({ ids: picks, clear: clearPicks }), [picks, clearPicks])
 
   return {
     webGpu,
@@ -419,6 +448,7 @@ export function useModelViewport({
     defaultCut: cutFor,
     measure,
     visibility,
+    picks: pickState,
     capture,
   }
 }

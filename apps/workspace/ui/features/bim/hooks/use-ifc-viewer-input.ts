@@ -325,7 +325,8 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     }
 
     try {
-      onSelectRef.current?.(await pickAt(event.clientX, event.clientY))
+      const add = event.shiftKey || event.metaKey || event.ctrlKey
+      onSelectRef.current?.(await pickAt(event.clientX, event.clientY), { add })
     } catch {
       onSelectRef.current?.(null)
     }

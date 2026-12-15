@@ -35,6 +35,7 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     isolatedRef,
     overlayBaseRef,
     overlayRef,
+    pickedRef,
     rendererRef,
     sectionRef,
     selectedRef,
@@ -114,7 +115,11 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
           ? { id: hoveredIdRef.current }
           : null,
       ghostExceptIds: xrayRef.current && xrayRef.current.size > 0 ? xrayRef.current : null,
-      ...(xrayRef.current && xrayRef.current.size > 0 ? { selectedIds: xrayRef.current } : {}),
+      ...(xrayRef.current && xrayRef.current.size > 0
+        ? { selectedIds: xrayRef.current }
+        : pickedRef.current && pickedRef.current.size > 0
+          ? { selectedIds: pickedRef.current as Set<number> }
+          : {}),
       ghostAlpha: 0.1,
       clearColor: VIEWER_CLEAR_COLOR[theme],
       environment: viewerEnvironment(theme),

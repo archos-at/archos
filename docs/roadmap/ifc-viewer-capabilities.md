@@ -63,10 +63,10 @@ Needs the source bytes after the parse, which the canvas currently drops
 
 ### 3. Multi-select
 
-`pickRect(x0, y0, x1, y1)` returns the set of ids in a rubber band, and
-`RenderOptions.selectedIds` highlights a set rather than one. Today
-selection is strictly single, so "hide these fourteen" is fourteen
-actions.
+Wired up: Shift-, ⌘- or Ctrl-click adds to a set that
+`RenderOptions.selectedIds` highlights, and the stage pill isolates or hides
+the set in one action. Still open: `pickRect(x0, y0, x1, y1)`, the rubber
+band, so selecting fourteen still takes fourteen clicks.
 
 ### 4. Snapshots in BCF
 

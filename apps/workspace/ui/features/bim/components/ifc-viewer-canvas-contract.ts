@@ -20,7 +20,8 @@ export interface IfcViewerCanvasProps {
   boxedExpressId?: number | null
   selectedExpressId?: number | null
   xrayKeepIds?: Set<number> | null
-  onSelect?: (element: BimViewerElement | null) => void
+  pickedExpressIds?: ReadonlySet<number> | null
+  onSelect?: (element: BimViewerElement | null, how?: { add: boolean }) => void
   onHover?: (hover: ViewerHover | null) => void
   /** Where a context menu is about to open: the canvas then lets the menu open, and without this it never does. */
   onContextTarget?: (target: ViewerContextTarget) => void

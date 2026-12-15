@@ -364,6 +364,10 @@ export const bim = {
           'The model was not fully loaded and nothing was saved on this device. You can load it again at any time, ideally with better reception.',
       },
     },
+    picks: {
+      count: '{count} components',
+      clear: 'Clear the selection',
+    },
     selection: {
       close: 'Close',
       loading: 'Loading…',
