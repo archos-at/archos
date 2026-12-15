@@ -1976,6 +1976,10 @@
     "de": "Ein archiviertes Dokument taucht nicht mehr als Quelle in Antworten auf, gleich wer es verfasst hat. Die Datei und ihre Fassungen bleiben erhalten; Archivieren ist kein Löschen."
   },
   {
+    "en": "An assistant connected to ARCHOS, such as Claude, can now read the look the office's files take: its colours, type sizes, page margins and fonts, and the ready-made Word, Excel and PowerPoint styles. A report it makes outside ARCHOS then reads like one the office made inside it.",
+    "de": "Ein mit ARCHOS verbundener Assistent wie Claude kann jetzt das Erscheinungsbild der Bürodokumente erfassen: Farben, Schriftgrößen, Seitenränder und Schriftarten sowie die vorbereiteten Word-, Excel- und PowerPoint-Formatvorlagen. Ein Bericht, den er außerhalb von ARCHOS erstellt, sieht dadurch so aus wie ein Bericht, den das Büro in ARCHOS erstellt."
+  },
+  {
     "en": "An assistant connected to your workspace can now measure on a PDF drawing as you do in the review view: a distance, an area, a room or every room of a page, or how often a symbol recurs, and keep the rooms it found on the sheet. It is offered where your office measures drawings.",
     "de": "Ein mit Ihrem Workspace verbundener Assistent kann jetzt auf PDF-Zeichnungen wie in der Review-Ansicht messen: eine Strecke, eine Fläche, einen Raum oder alle Räume einer Seite sowie die Häufigkeit eines Symbols – und die gefundenen Räume auf dem Blatt behalten. Er steht dort zur Verfügung, wo Ihr Büro Zeichnungen ausmisst."
   },
@@ -7854,6 +7858,10 @@
   {
     "en": "Without a known site, a question about a limit or a distance is answered with a question for the site, and no longer with a figure from a guideline.",
     "de": "Ist der Standort nicht bekannt, beantwortet ARCHOS eine Frage nach einem Grenzwert oder einer Entfernung mit der Frage nach dem Standort und nennt keine Zahl aus einer Richtlinie mehr."
+  },
+  {
+    "en": "Word documents, workbooks, slide decks and PDFs the agent makes now share one look, set in General Sans with the same colours, type sizes and page margins. A report and the slides that go with it read as the work of one office, and captions and chart colours are always dark enough to read.",
+    "de": "Word-Dokumente, Arbeitsmappen, Präsentationen und PDFs, die der Agent erstellt, haben jetzt ein einheitliches Erscheinungsbild: General Sans sowie dieselben Farben, Schriftgrößen und Seitenränder. Ein Bericht und die dazugehörigen Folien wirken wie aus demselben Büro, und Beschriftungen und Diagrammfarben sind immer dunkel genug, um gut lesbar zu sein."
   },
   {
     "en": "Word, Excel and PowerPoint files now open in the document viewer as a PDF preview, and a reference to one opens that preview instead of only offering a download. Download still gives you the original file, unchanged.",
