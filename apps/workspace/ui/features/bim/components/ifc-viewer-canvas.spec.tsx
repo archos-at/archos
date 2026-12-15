@@ -55,6 +55,9 @@ const overlayThemes: unknown[] = []
 let capturedFrame = -1
 const renderRequests = { pending: 0 }
 
+const sceneMeshes: unknown[] = []
+const caps: { uploads: unknown[][]; clears: number } = { uploads: [], clears: 0 }
+
 const raycasts: ({ point: { x: number; y: number; z: number }; snap?: string } | null)[] = []
 
 const camera = {
@@ -127,11 +130,18 @@ vi.mock('@ifc-lite/renderer', () => ({
     getModelBounds() {
       return BOUNDS
     }
+    uploadSection2DOverlay(...args: unknown[]): void {
+      caps.uploads.push(args)
+    }
+    clearSection2DOverlay(): void {
+      caps.clears += 1
+    }
     getScene() {
       return {
         setColorOverrides: vi.fn(),
         clearColorOverrides: vi.fn(),
         getEntityBoundingBox: () => null,
+        forEachMeshData: (visit: (mesh: unknown) => void) => sceneMeshes.forEach(visit),
         setLodBuildsEnabled: () => loadOrder.push('setLodBuildsEnabled'),
         finalizeStreamingAsync: async () => {
           loadOrder.push('finalizeStreaming')
@@ -195,6 +205,9 @@ const lastRender = (): RecordedRender => {
 beforeEach(() => {
   renders.length = 0
   raycasts.length = 0
+  sceneMeshes.length = 0
+  caps.uploads.length = 0
+  caps.clears = 0
   loadOrder.length = 0
   overlayThemes.length = 0
   capturedFrame = -1
@@ -267,12 +280,65 @@ describe('the cut the renderer is actually given', () => {
   })
 })
 
+describe('the cut face', () => {
+  const wall = {
+    expressId: 21,
+    ifcType: 'IfcWall',
+    positions: new Float32Array([0, 0, 0, 5, 0, 0, 5, 6, 0, 0, 6, 0, 0, 0, 0.3, 5, 0, 0.3, 5, 6, 0.3, 0, 6, 0.3]),
+    normals: new Float32Array(24),
+    indices: new Uint32Array(
+      [[0, 1, 2, 0, 2, 3], [4, 6, 5, 4, 7, 6], [0, 4, 5, 0, 5, 1], [3, 2, 6, 3, 6, 7], [0, 3, 7, 0, 7, 4], [1, 5, 6, 1, 6, 2]].flat()
+    ),
+    color: [0.8, 0.8, 0.8, 1],
+  }
+
+  it('fills what the cut passes through, on the plane the renderer clips at', async () => {
+    sceneMeshes.push(wall)
+    await mountLoaded({ section: { atMetres: 3, flipped: false } })
+
+    await waitFor(() => expect(caps.uploads.length).toBeGreaterThan(0))
+    const [polygons, , axis, position, range, flipped] = caps.uploads.at(-1) ?? []
+    expect((polygons as { expressId: number }[]).map((polygon) => polygon.expressId)).toEqual([21])
+    expect([axis, position, range, flipped]).toEqual(['down', 50, { min: -3, max: 9 }, false])
+    expect(lastRender().sectionPlane).toMatchObject({ capStyle: { pattern: 'solid' } })
+  })
+
+  it('ends on the newest height when the slider asks for many', async () => {
+    sceneMeshes.push(wall)
+    const view = await mountLoaded({ section: { atMetres: 1, flipped: false } })
+    for (const atMetres of [2, 4, 5])
+      view.rerender(
+        <IfcViewerCanvas
+          sourceUrl="https://example.test/model.ifc"
+          elements={ELEMENTS}
+          section={{ atMetres, flipped: false }}
+        />
+      )
+
+    await waitFor(() => expect(caps.uploads.at(-1)?.[3]).toBeCloseTo(((5 + 3) / 12) * 100))
+    expect(caps.uploads.length).toBeLessThan(4)
+  })
+
+  it('goes when the cut does', async () => {
+    sceneMeshes.push(wall)
+    const view = await mountLoaded({ section: { atMetres: 3, flipped: false } })
+    await waitFor(() => expect(caps.uploads.length).toBeGreaterThan(0))
+
+    view.rerender(
+      <IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} section={null} />
+    )
+    await waitFor(() => expect(caps.clears).toBeGreaterThan(0))
+  })
+})
+
 describe('the viewport reports the building it loaded', () => {
   it('hands the cut slider this model own vertical extent', async () => {
     const onBounds = vi.fn()
     await mountLoaded({ onBounds })
 
-    await waitFor(() => expect(onBounds).toHaveBeenCalledWith({ minMetres: -3, maxMetres: 9 }))
+    await waitFor(() =>
+      expect(onBounds).toHaveBeenCalledWith({ minMetres: -3, maxMetres: 9, storeyBaseMetres: 0 })
+    )
   })
 
   it('walks the load through downloading, parsing and ready', async () => {

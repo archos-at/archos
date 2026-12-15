@@ -54,9 +54,10 @@
     "@excalidraw/excalidraw": "0.18.1",
     "@hatchet-dev/typescript-sdk": "1.49.3",
     "@ifc-lite/data": "^7.2.0",
-    "@ifc-lite/geometry": "^9.0.1",
+    "@ifc-lite/drawing-2d": "^6.0.0",
+    "@ifc-lite/geometry": "^10.1.0",
     "@ifc-lite/parser": "^11.4.3",
-    "@ifc-lite/renderer": "^8.1.0",
+    "@ifc-lite/renderer": "^9.0.0",
     "@langfuse/client": "5.14.0",
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/ext-apps": "2.0.3",
@@ -236,6 +237,6 @@
   "patchedDependencies": {
     "@workos-inc/authkit-nextjs@4.6.4": "patches/@workos-inc%2Fauthkit-nextjs@4.6.4.patch",
     "@uiw/react-markdown-preview@5.2.1": "patches/@uiw%2Freact-markdown-preview@5.2.1.patch",
-    "@ifc-lite/renderer@8.1.0": "patches/@ifc-lite%2Frenderer@8.1.0.patch"
+    "@ifc-lite/renderer@9.0.0": "patches/@ifc-lite%2Frenderer@9.0.0.patch"
   }
 }
