@@ -43,6 +43,7 @@ const value = (
     conversations,
     currentConversation: open,
     composerDrafts: drafts,
+    lastChatBySide: {},
   },
   version: 0,
 })

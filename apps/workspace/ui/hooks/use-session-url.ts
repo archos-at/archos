@@ -4,7 +4,7 @@ import { useEffect, useCallback, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useSearchParams, usePathname } from 'next/navigation'
 import { useChatStore } from '@/features/chat/store'
-import { openOnSide, resumableSessionId } from '@/features/chat/lib/resume-session'
+import { chatToReopen } from '@/features/chat/lib/resume-session'
 import { linkedSession } from '@/features/chat/stores/server-sides'
 import { chatSideOf } from '@/components/shell/rail-mode'
 
@@ -25,10 +25,6 @@ interface UseSessionUrlReturn {
   clearSessionUrl: () => void
 }
 
-function openOnThisSide(state: Parameters<typeof openOnSide>[0] & { projectId?: string | null }): string | null {
-  return openOnSide(state, state.projectId)
-}
-
 export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSessionUrlReturn {
   const pathname = usePathname() ?? '/'
   const searchParams = useSearchParams()
@@ -47,8 +43,6 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
   const scope = useChatStore((s) => s.projectId)
   const scopeIsThePage = pageSide === undefined || (scope ?? null) === pageSide
   const selectConversation = useChatStore((s) => s.selectConversation)
-  const openHere = useChatStore(openOnThisSide)
-  const getUserConversations = useChatStore((s) => s.getUserConversations)
 
   const [initialSyncDone, setInitialSyncDone] = useState(false)
   const seenConversationId = useRef(currentConversationId)
@@ -65,7 +59,8 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
 
     const sessionId = searchParams.get('session')
     if (!sessionId) {
-      const resumeId = openHere ?? resumableSessionId(getUserConversations())
+      const state = useChatStore.getState()
+      const resumeId = chatToReopen(state, state.projectId)
       if (resumeId) {
         selectConversation(resumeId)
         const params = new URLSearchParams(searchParams.toString())
@@ -76,8 +71,7 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
       return
     }
 
-    const userConversations = getUserConversations()
-    const sessionExists = userConversations.some((c) => c.id === sessionId)
+    const sessionExists = useChatStore.getState().getUserConversations().some((c) => c.id === sessionId)
 
     if (sessionExists) {
       selectConversation(sessionId)
@@ -97,7 +91,6 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
     searchParams,
     pathname,
     selectConversation,
-    getUserConversations,
     conversationIds,
     linked,
     scopeIsThePage,

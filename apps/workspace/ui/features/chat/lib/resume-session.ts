@@ -43,7 +43,10 @@ export interface ArrivalState {
   currentUserId: string | null
   currentConversation: { id: string; userId?: string | null; projectId?: string | null } | null
   conversations: readonly ArrivalConversation[]
+  lastChatBySide: Readonly<Record<string, string>>
 }
+
+export const sideKeyOf = (side: string | null | undefined): string => side ?? ''
 
 export function openOnSide(
   state: Pick<ArrivalState, 'currentConversation' | 'currentUserId'>,
@@ -53,8 +56,25 @@ export function openOnSide(
   return open && open.userId === state.currentUserId && conversationMatchesProject(open, side) ? open.id : null
 }
 
+export function rememberedOnSide(
+  state: Pick<ArrivalState, 'conversations' | 'currentUserId' | 'lastChatBySide'>,
+  side: string | null | undefined
+): string | null {
+  const remembered = state.lastChatBySide[sideKeyOf(side)]
+  if (!remembered) return null
+  return conversationsOnSide(state.conversations, state.currentUserId, side).some((c) => c.id === remembered) ? remembered : null
+}
+
+export function chatToReopen(state: ArrivalState, side: string | null | undefined, now: number = Date.now()): string | null {
+  return (
+    openOnSide(state, side) ??
+    rememberedOnSide(state, side) ??
+    resumableSessionId(conversationsOnSide(state.conversations, state.currentUserId, side), now)
+  )
+}
+
 export function resumesUntil(state: ArrivalState, side: string | null, now: number = Date.now()): number | null {
-  if (openOnSide(state, side)) return Number.POSITIVE_INFINITY
+  if (openOnSide(state, side) || rememberedOnSide(state, side)) return Number.POSITIVE_INFINITY
   const onSide = conversationsOnSide(state.conversations, state.currentUserId, side)
   const resumed = onSide.find((c) => c.id === resumableSessionId(onSide, now))
   return resumed ? timeOf(resumed.updatedAt) + RESUME_WINDOW_MS : null
