@@ -40,7 +40,7 @@ the result is rendered and looked at once.
 | Part | What it is | Where it lives |
 |---|---|---|
 | [Design system](#the-design-system) | The look as data: fixed slots, rules, fonts, assets, templates | The default from `packages/brand`; an office's in the database ([later](#office-design-systems-later-decided-now)) |
-| [Compiler](#who-compiles) | Turns a design system into an Office theme, Word styles, CSS, Typst and a Vega config | `packages/document-design/` (new) |
+| [Compiler](#who-compiles), [contract](#the-contract) | Turns a design system into an Office theme, Word styles, CSS, Typst and a Vega config | `packages/document-design/` (new) |
 | [Resolution](#which-design-system-a-file-gets) | Which design system a conversation's files get | BFF |
 | [Mount](#how-a-run-gets-it) | The resolved design system, read-only at `/workspace/design/`, in every run | `packages/agent/src/agent/tools/execute/run.py` |
 | [Format skills](#the-skills) | `pdf`, `docx`, `xlsx`, `pptx`: format mechanics and how to read the mount | Platform skills |
@@ -278,6 +278,114 @@ The only new things are storage, an editor and an import.
   proposes `design.json` and the README, and the person accepts them in the editor.
 - **Who may change it** is a permission of its own, checked through
   `bff/authz/decide.ts`.
+
+## The contract
+
+Every part above is built against these shapes. A change to one changes the compiler,
+its snapshot tests and every reader in the same pull request.
+
+### `design.json`
+
+```json
+{
+  "schema": 1,
+  "name": "the system's name, copy",
+  "color": {
+    "paper":      { "value": "#ffffff", "usage": "The page." },
+    "ink":        { "value": "#0f0e0d", "usage": "Titles and key figures." },
+    "text":       { "value": "#2e2c29", "usage": "Running text." },
+    "muted":      { "value": "#5e5b57", "usage": "Labels and secondary text." },
+    "faint":      { "value": "#aba8a4", "usage": "Captions and the footer." },
+    "line":       { "value": "#e7e5e3", "usage": "Hairlines and table rules." },
+    "lineStrong": { "value": "#8a8784", "usage": "The one rule under a table head." },
+    "band":       { "value": "#f2f1f0", "usage": "A quiet ground behind a figure row or a table head." },
+    "accent":     { "value": "#c42b1c", "usage": "A finding, a defect or a deviation, and nothing else." },
+    "accentSoft": { "value": "#fbe9e6", "usage": "The ground under an accent." },
+    "series": [
+      { "value": "#0f0e0d", "usage": "First series." },
+      { "value": "#5e5b57", "usage": "Second series." },
+      { "value": "#8a8784", "usage": "Third series." }
+    ]
+  },
+  "type": {
+    "heading": { "family": "General Sans", "files": { "500": "fonts/GeneralSans-Medium.ttf", "600": "fonts/GeneralSans-Semibold.ttf" }, "weight": 500, "officeFallback": "Arial", "usage": "Titles and headings." },
+    "body":    { "family": "General Sans", "files": { "400": "fonts/GeneralSans-Regular.ttf", "500": "fonts/GeneralSans-Medium.ttf" }, "weight": 400, "officeFallback": "Arial", "usage": "Running text, tables, labels." },
+    "mono":    { "family": "Source Code Pro", "files": { "400": "fonts/SourceCodePro-Regular.ttf" }, "weight": 400, "officeFallback": "Consolas", "usage": "Codes and identifiers." },
+    "print": {
+      "title":      { "size": 22,   "leading": 1.2 },
+      "heading":    { "size": 13,   "leading": 1.3 },
+      "subheading": { "size": 10.5, "leading": 1.3 },
+      "body":       { "size": 10,   "leading": 1.5 },
+      "figure":     { "size": 20,   "leading": 1.1 },
+      "small":      { "size": 8.5,  "leading": 1.4 },
+      "footer":     { "size": 7.5,  "leading": 1.3 }
+    },
+    "slide": { "cover": 36, "section": 32, "title": 26, "body": 16, "small": 9 }
+  },
+  "page": { "size": "A4", "margin": { "top": 28, "side": 22, "bottom": 24 } },
+  "assets": { "logo": null, "letterhead": null },
+  "templates": { "docx": null, "pptx": null, "xlsx": null }
+}
+```
+
+Sizes are points, margins millimetres, colours six-digit hex. `series` holds 3 to 6
+entries. A path in `files`, `assets` or `templates` is relative to the folder.
+
+### Checks the compiler makes
+
+- Every slot is present and well-formed; an unknown key is refused.
+- `text`, `ink` and `muted` reach 4.5:1 against `paper` and `band`. A system that
+  fails is refused.
+- `accent` and every `series` colour reach 3:1 against `paper`, the contrast a line
+  or a bar needs. A colour that falls short is moved toward `ink` until it does,
+  as T3 Code's `graphicColorOn` does for its HTML renders, and `manifest.json` lists
+  the change under `lifted`.
+- Every font file exists and carries a licence entry.
+
+### `manifest.json`
+
+```json
+{
+  "name": "…", "scope": "platform", "revision": "sha256 of design.json, README.md and every file, hex",
+  "locale": "de-AT",
+  "fonts": [{ "file": "fonts/GeneralSans-Regular.ttf", "family": "General Sans", "weight": 400, "licence": "ITF FFL 2.0" }],
+  "lifted": [{ "slot": "series.2", "from": "#…", "to": "#…" }]
+}
+```
+
+The compiler writes it without `locale`. The BFF adds the office's locale when it
+serves the folder.
+
+### Compiled files in `build/`
+
+| File | What it holds | Read by |
+|---|---|---|
+| `office-theme.xml` | A complete `a:theme` part: `clrScheme` (`dk1` ink, `lt1` paper, `dk2` text, `lt2` band, `accent1` accent, `accent2` to `accent6` the series and then `muted`, `hlink` ink, `folHlink` muted) and `fontScheme` (major heading, minor body, Latin only) | `docx`, `xlsx`, `pptx` through `apply-theme.js` |
+| `word-styles.json` | The `styles` option of the `docx` library: `default.document`, Title, Heading1 to Heading3, Normal, Caption, a table style; sizes in half-points, colours without `#` | `docx` |
+| `xlsx-styles.json` | ExcelJS cell styles `header`, `cell`, `number`, `total`, `note`: font, fill, border, alignment, `numFmt` left out (the locale sets it) | `xlsx` |
+| `print.css` | `:root` custom properties named `--paper`, `--ink`, `--text`, `--muted`, `--faint`, `--line`, `--line-strong`, `--band`, `--accent`, `--accent-soft`, `--series-1` to `--series-6`, `--font-heading`, `--font-body`, `--font-mono`; `@font-face` for every font file as a data: URL; `@page` with size and margins; base rules for body, h1 to h3, table, caption | `pdf` through the browser |
+| `typst.typ` | `#set page`, `#set text`, `#show heading`, and `#let` bindings `paper`, `ink`, `text-color`, `muted`, `faint`, `line`, `line-strong`, `band`, `accent`, `accent-soft`, `series` | `pdf` through Typst |
+| `vega.json` | A Vega-Lite `config`: fonts, the series as `range.category`, axis and legend colours | charts in every format |
+
+### Where the brand default lives
+
+- Source: `packages/document-design/default/` (`design.json` written from
+  `packages/brand/tokens.json` by the build, `README.md`, `fonts/` with the static
+  General Sans and Source Code Pro files and their licence texts).
+- The compiler: `packages/document-design/src/`, dependency-free ES modules.
+- The sync (`packages/brand/sync.mjs`, a new target) writes committed copies of the
+  compiled default to `apps/workspace/shared/document-design/default/` and of the
+  compiler to `apps/workspace/shared/document-design/compiler/`, which the BFF
+  serves from and compiles office systems with. `--check` fails on drift, as for
+  every brand target.
+
+### The route the agent reads
+
+`GET /api/internal/design-system?conversation_id=<uuid>` (an `internalApiRoute`, as
+`/api/internal/skills/files`) answers
+`{ "name", "scope", "revision", "files": [{ "path", "base64" }] }` with every path
+under the folder, `build/` and `manifest.json` included. The agent caches it by
+revision in its shared cache, as skill files are cached.
 
 ## Slices
 
