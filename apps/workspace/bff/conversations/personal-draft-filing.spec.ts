@@ -20,7 +20,8 @@ vi.mock('@/lib/personal-shelf/repository', () => ({ findPersonalShelfDocument: v
 vi.mock('@/lib/documents/version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findOpenVersion: vi.fn(), findPublishedVersion: vi.fn() }))
 vi.mock('@/lib/documents/shelf-folders', () => ({ findShelfFolder: vi.fn() }))
 vi.mock('@/lib/organizations/service', () => ({ getOrganizationDisplayName: vi.fn().mockResolvedValue('Büro') }))
-vi.mock('@/lib/documents/branding', () => ({
+vi.mock('@/lib/documents/branding', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/documents/branding')>()),
   resolveDocumentBranding: vi.fn().mockResolvedValue({
     productName: 'Product',
     tagline: 't',
