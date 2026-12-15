@@ -131,9 +131,12 @@ The provider's CSI is **block** storage (NVMe/TCP, Lightbits under the hood),
 exposed as **StorageClasses** that hand out fast ReadWriteOnce PVCs. It is *not*
 an object store. So:
 
-- Three classes ship, differing only in storage-level replica count:
-  `premium` (**default**, 3 replicas), `standard` (2), `single-replica` (1).
-  Set the one you want once via `grid-oib:storageClass` (prod → `premium`).
+- Two classes ship, differing only in storage-level replica count:
+  `premium` (**default**, 3 replicas) and `standard` (2). IPAX retired
+  `single-replica` in 2026-12: a new volume on it never binds, so the plan
+  refuses it (`src/config/storage-class.ts`). Set the class once via
+  `grid-oib:storageClass`; dev and prod both run `premium`, billed per GB
+  provisioned, used or not.
   `lightbits` is the **VolumeSnapshotClass** name (driver
   `csi.lightbitslabs.com`), *not* a StorageClass — don't set `storageClass` to it.
 - **Only ReadWriteOnce** — no RWX. Every PVC here is RWO and each is mounted by a
@@ -164,6 +167,14 @@ an object store. So:
   then update the config value so future clusters start at the new size. Only
   `pgStorageSize` (CNPG manages its own PVCs) expands via config + `pulumi up`.
   Volumes cannot shrink. **VolumeSnapshots** via the `lightbits` SnapshotClass.
+- **A smaller size or another class means a new volume.** `storageClass`,
+  `qdrantStorageSize` and `clickhouseStorageSize` reach only volumes created
+  after the change, and CNPG refuses a smaller `pgStorageSize` or
+  `backgroundWorkPgStorageSize`. Qdrant moves one peer at a time: delete the
+  peer's PVC and pod and follow [Peer and volume lost](qdrant-runbook.md#peer-and-volume-lost),
+  waiting for each peer's shards to be back before the next. ClickHouse and
+  SeaweedFS (`single`) are one replica each: on dev their data may start empty;
+  on prod it moves by backup and restore.
 - The **CSI driver / StorageClasses are provider-installed**; Pulumi only
   references a class by name. We do not install the driver.
 - **S3 is provided by SeaweedFS**, which runs on top of one of these PVCs (§4).
@@ -227,7 +238,7 @@ Prod has three IPAX worker groups. IPAX labels every node
 | Group | Nodes | Size | For |
 |---|---|---|---|
 | `Node` | k8s1.gp.large, 4 vCPU / 16 GB | autoscale 2-6 | the app tier |
-| `data` | k8s1.m.large, 4 vCPU / 32 GB | fixed, 4 | the data stores |
+| `data` | k8s1.gp.xlarge, 8 vCPU / 32 GB | fixed, 4 | the data stores |
 | `batch` | k8s1.m.xlarge, 8 vCPU / 64 GB | autoscale 2-4 | ingestion |
 
 The groups are created, sized and deleted only in the IPAX Control Center.

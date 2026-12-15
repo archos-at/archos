@@ -99,6 +99,7 @@ describe("CPU requests", () => {
     for (const topology of TOPOLOGIES) {
       const everything = {
         ...stackConfig("prod"),
+        "grid-oib:cpuRequestScale": "1",
         ...EVERYTHING_ON,
         "grid-oib:seaweedfsTopology": topology,
         ...FILER_STORE_LEAVES_NO_CONNECTIONS_FOR_THE_BULK_POOL[topology],
@@ -168,10 +169,11 @@ describe("CPU requests", () => {
   it("keep the absolute CPU at which dev's autoscalers scale out", () => {
     const prodTargets = cpuRequestRender(prod).cpuScalingTargets as Record<string, { averageUtilization?: number; value?: string }>;
     const devTargets = cpuRequestRender(dev).cpuScalingTargets as Record<string, { averageUtilization?: number; value?: string }>;
-    const scale = Number(stackConfig("dev")["grid-oib:cpuRequestScale"]);
+    const scaleOf = (stack: "dev" | "prod") => Number(stackConfig(stack)["grid-oib:cpuRequestScale"] ?? 1);
+    const scale = scaleOf("dev");
     for (const [path, target] of Object.entries(devTargets)) {
       const percent = target.averageUtilization ?? Number(target.value);
-      const base = prodTargets[path] ? (prodTargets[path].averageUtilization ?? Number(prodTargets[path].value)) : 70;
+      const base = prodTargets[path] ? Math.round((prodTargets[path].averageUtilization ?? Number(prodTargets[path].value)) * scaleOf("prod")) : 70;
       expect(percent, path).toBe(Math.round(base / scale));
     }
   });

@@ -26,8 +26,9 @@ SeaweedFS object storage — behind Envoy Gateway (Gateway API) with automatic L
   token is short-lived (max 2 weeks). For unattended CI/CD deploys, use a
   permanent ServiceAccount token instead — see the "Managed provider (k0s)"
   section in [`docs/deployment/kubernetes.md`](../../docs/deployment/kubernetes.md).
-- The provider's **StorageClass** name — `premium` (default, 3 replicas),
-  `standard` (2), or `single-replica` (1). Confirm with `kubectl get storageclass`.
+- The provider's **StorageClass** name — `premium` (default, 3 replicas) or
+  `standard` (2). IPAX retired `single-replica` in 2026-12 and the plan refuses it.
+  Confirm with `kubectl get storageclass`.
   (`lightbits` is the VolumeSnapshotClass, not a StorageClass.)
 - Images published to a registry (CI pushes them to GHCR and tags every one
   `sha-<commit>` for every `develop` commit whose checks passed).
@@ -236,7 +237,7 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `imagePullPolicy` | auto | Explicit override only; the default derives per image ref — `Always` for a moving tag (`latest`/untagged), `IfNotPresent` for a pinned one — so mixed refs (SHA `imageTag` + `:latest` override) each get the right policy |
 | `registryUsername` + 🔒 `registryPassword` | — | Only for PRIVATE app images: creates the `grid-registry-pull` dockerconfigjson Secret and wires it as `imagePullSecrets` on every app workload (the kubelet pulls anonymously, so private GHCR packages need this — a PAT/OAuth token with `read:packages` works as the password). Omit both for public images |
 | **Storage** | | |
-| **`storageClass`** | — | Provider class for every PVC: `premium` (3 replicas) / `standard` (2) / `single-replica` (1) |
+| **`storageClass`** | — | Provider class for every PVC: `premium` (3 replicas) / `standard` (2). `single-replica` is retired at IPAX (2026-12): a new volume on it never binds, so the plan refuses it (`src/config/storage-class.ts`), here and in `ciRunnersScratchStorageClass`. A change reaches only volumes created after it ([moving a volume](../../docs/deployment/kubernetes.md#storage--what-it-is-and-isnt)) |
 | **Ingress / TLS** | | |
 | **`baseDomain`** | — | Single source for every public host: `app.`/`s3.`/`otel.` subdomains derive from it, so a domain move is a one-key change. The **apex** itself is the public website's host (apps/website) |
 | `formerBaseDomain` | _(unset)_ | During a domain move only: the domain this stack served before. Its apex and `app.` host get a TLS listener each and answer 301 to `webDomain` / `appDomain`, path kept (`src/app/former-domain.ts`). Off by default. Runbook: [`docs/deployment/domain-cutover.md`](../../docs/deployment/domain-cutover.md) |
@@ -371,7 +372,7 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `seaweedfsTenantBucketPrefix` | `grid-org-` | Leading segment of every tenant bucket name — and the string the tenant grants are wildcarded on (`Read:<prefix>*`), matched by plain string prefix. Refused when it is also a prefix of a platform bucket: `grid-` would hand `grid-documents` **and** `grid-pg-backups`, the Postgres PITR archive, to every identity holding a tenant scope. Must be lowercase alphanumeric/hyphen, ≤32 chars, ending in `-`. Reaches the **frontend only** as `SEAWEED_TENANT_BUCKET_PREFIX` (see above) |
 | `seaweedfsTenantAdminAccessKey` / 🔒 `seaweedfsTenantAdminSecretKey` | `grid-tenant-admin` / — | The one identity scoped `Admin:<prefix>*`, i.e. the only one that can create or drop a tenant bucket. Separate from the object credential because SeaweedFS's `Admin:<bucket>` authorises CreateBucket and DeleteBucket together and cannot express one without the other — a distinct key is the only way to keep "drop a tenant" off the request path, and it is why the purger never receives it. The secret is REQUIRED when `seaweedfsPerOrgBuckets` is `true` |
 | **Agent (backend web tier)** | | |
-| `cpuRequestScale` | `1` (dev: `0.25`) | Multiplies every container CPU **request** the program sets (`cpuRequest`/`scaledCpuRequest` in `src/config/cpu-requests.ts`), rounded up to a whole millicore, never below 10m. CPU limits and all memory stay as set; CPU HPA/KEDA targets are divided by it, so a tier scales out at the same absolute CPU. Above 0, at most 1. Dev sets 0.25: idle staging requested its four 4-vCPU app nodes full and no rolling update's surge pod fit (2026-11-18). `index-cpu-requests.spec.ts` holds prod's render to a snapshot and fails on any request set without the helper |
+| `cpuRequestScale` | `1` (dev and prod: `0.25`) | Multiplies every container CPU **request** the program sets (`cpuRequest`/`scaledCpuRequest` in `src/config/cpu-requests.ts`), rounded up to a whole millicore, never below 10m. CPU limits and all memory stay as set; CPU HPA/KEDA targets are divided by it, so a tier scales out at the same absolute CPU. Above 0, at most 1. Dev sets 0.25: idle staging requested its four 4-vCPU app nodes full and no rolling update's surge pod fit (2026-11-18). Prod since 2026-12-15: it reserved 36.5 vCPU and used about 1, and the reservations, not the use, kept ten nodes up. `index-cpu-requests.spec.ts` holds prod's render to a snapshot and fails on any request set without the helper |
 | `backendRequestsCpu/Memory`, `backendLimitsCpu/Memory` | 1 / 2Gi / 4 / 8Gi | Vertical scaling (prod: 1400m CPU) |
 | `backendMaxActiveJobsPerOrg` | 3 | Research jobs one organization runs at once (0 = off). It is the workers' claim cap: a job over it waits in the queue (ADR-0079), it is not refused |
 | `backendMaxQueuedJobsPerOrg` | `50` | `db` execution: research jobs one organisation may have waiting (`MAX_QUEUED_JOBS_PER_ORG`), the only 429 left. 0 = off |
