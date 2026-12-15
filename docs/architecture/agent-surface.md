@@ -629,24 +629,26 @@ ceiling.
    ([testing-and-verification.md](../contributing/testing-and-verification.md#the-workspace-set));
    its `uses` rows check the job got done with the native tool.
 
-**What it holds today** (371 entries: 364 operations, 7 read tools; regenerate from `apps/workspace/tests/fixtures/exposure.json`):
+**What it holds today** (551 entries: 543 operations, 8 read tools; counted from `apps/workspace/tests/fixtures/exposure.json` on 2026-12-15, which is the source when the two differ):
 
 | Column | Count |
 |---|---|
-| `external: true` | 261 |
-| `agent: true` | 217 |
-| `agent: 'native:…'` | 16 |
-| `agent: false` | 138 (75 withheld, 35 platform, 14 sensitive, 3 asks, 3 decisions, 3 Outlook archive bytes, 2 held mail text and bytes, 2 skill reads, 1 standing decision: `mail-thread-unfollow`) |
-| `platform: true` | 35 (of the 55 console operations; the other 20 are `tenant-content`) |
-| `withheld` | 75 (29 `product-config`, 20 `tenant-content`, 17 `ui-state`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
+| `external: true` | 384 |
+| `agent: true` | 335 |
+| `agent: 'tool'` | 7 (served as a named `ops__…` tool, `pinned_tools.json`) |
+| `agent: 'native:…'` | 12 |
+| `agent: false` | 197 |
+| `agentWrites: 'direct'` | 11 |
+| `platform: true` | 78 |
+| `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
 
 | The agent uses | Instead of |
 |---|---|
 | `knowledge_search` | `knowledge-search` |
-| `task-delegate` (was `create_task`) | `task-delegate` |
 | `ifc_measure` | `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |
+| `ops__memory_note_create` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
 | `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
 | `drawing_measure` | `drawing-measure`, `document-measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 

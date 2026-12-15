@@ -40,11 +40,8 @@ model to do next.
 
 ## 2. The surface today
 
-A project turn binds 32 tools, about 17.9k tokens (the workspace group added four, 635; the canvas group replaced
-the one `document_annotations` tool, 940 tokens, with seven, 1,625; parity with
-a person, 2026-10-13, added `canvas__update` and `canvas__delete` and `mark`'s
-`open`, +502, to nine and 2,127; marks on a model's `elements`, 2026-12-06, +85
-on `canvas__mark`). Tool schemas were 38 % of a
+A project turn binds 25 tools, about 21.3k tokens (o200k, `execute` with its per-turn tools sentence;
+`test_static_prefix_size.py` prints each tool's cost and holds the total under `TOOLS_CEILING`). Tool schemas were 38 % of a
 research call's input ([turns audit](../audit/turns-per-answer-audit-2026-09.md)).
 
 | Tool | What it does | ~Tokens | Owner |
