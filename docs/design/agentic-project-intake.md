@@ -56,12 +56,12 @@ setup sheet (?setup) ─▶ existing folder upload ─▶ ingest ─▶ settleUp
 startIntakeRun ─▶ submitBackgroundRun ─▶ research worker, agent type `project_intake`
                     │ signed envelope (ADR-0108), scope = the project's main collection only
    Erfassungs-Agent (LangGraph ReAct, own prompt)
-     intake_needs   ─────────────▶ POST /api/internal/project-intake {op:'needs'}
+     intake_needs   ─────────────▶ GET /api/projects/[id]/intake/reading/needs (MCP door, call-operation)
      read_document / knowledge_search / read_passage / list_files  (every read is logged)
-     record_values  ─────────────▶ {op:'record'}   quote checked against the read log first;
+     record_values  ─────────────▶ POST …/intake/reading/record   quote checked against the read log first;
                                                    answers what each became and the needs it opened
-     withdraw_values ────────────▶ {op:'withdraw'} only this reading's own suggestions
-     finish_intake  ─────────────▶ {op:'needs'}, then {op:'finish'}; held once while decisive
+     withdraw_values ────────────▶ POST …/intake/reading/withdraw only this reading's own suggestions
+     finish_intake  ─────────────▶ needs (door), then POST /api/internal/project-intake {op:'finish'}; held once while decisive
                                                    needs are open and files unread
                     ▼
 profile: assumptions (agent_suggested) with evidence; alternatives on assumption or fact
@@ -422,21 +422,32 @@ Suggestion = { key, baseKey, buildingId, label, value, display, state: 'suggeste
                evidence: ProfileEvidence[], alternatives: ProfileAlternative[], decisive }
 ```
 
-### The agent's route: `POST /api/internal/project-intake`
+### The agent's operations and route
 
-Signed envelope (ADR-0054 §4, ADR-0108), pinned session, the project from the
-envelope, `withTenant`. Discriminated on `op`, each branch strict, each with
-`jobId`:
+The reading's three operations are catalog operations the agent calls through
+the MCP door as named tools (`agent: 'tool'`, `external: false`; the writes are
+`agentWrites: 'direct'`). Their routes are under `app/api/projects/[id]/intake/reading/`
+and take the project from the path, with the reading's `jobId` in the query
+(`needs`) or the body (`record`, `withdraw`). The project's own `authz` applies
+(`project:view` to read, `project:memory:write` or `project:edit` to write), and
+the `jobId` must be the project's current reading.
+
+| Operation | Input | Answer |
+|---|---|---|
+| `project-intake-reading-needs` (GET) | query `{ jobId }` | `{ needs: Need[], unreadFiles: string[] (≤ 200), description, location, mode, previousSummary }` (`previousSummary`: the last finished reading's stored, masked summary, or null) |
+| `project-intake-reading-record` (POST) | body `{ jobId, values: [{ key, value, evidence: { fileName, page, quote } }] }` (1..20) | `{ results: [{ key, outcome: 'suggested' \| 'corroborated' \| 'contradiction' \| 'refused', reason?: 'vocabulary' \| 'unknown-key' \| 'dismissed' \| 'unreadable-file' }], opened: [{ key, decisive }] }` |
+| `project-intake-reading-withdraw` (POST) | body `{ jobId, keys: string[] }` (1..20) | `{ results: [{ key, outcome: 'withdrawn' \| 'refused', reason?: 'nothing-suggested' \| 'confirmed' \| 'not-this-reading' }] }` |
+
+The internal route `POST /api/internal/project-intake` (signed envelope,
+pinned session, the project from the envelope, `withTenant`) keeps the job's
+own machinery, discriminated on `op`, each branch strict, each with `jobId`:
 
 | op | Body | Answer |
 |---|---|---|
-| `needs` | `{ jobId }` | `{ needs: Need[], unreadFiles: string[] (≤ 200), description, location, mode, previousSummary }` (`previousSummary`: the last finished reading's stored, masked summary, or null) |
-| `record` | `{ jobId, values: [{ key, value, evidence: { fileName, page, quote } }] }` (1..20) | `{ results: [{ key, outcome: 'suggested' \| 'corroborated' \| 'contradiction' \| 'refused', reason?: 'vocabulary' \| 'unknown-key' \| 'dismissed' \| 'unreadable-file' }], opened: [{ key, decisive }] }` |
-| `withdraw` | `{ jobId, keys: string[] }` (1..20) | `{ results: [{ key, outcome: 'withdrawn' \| 'refused', reason?: 'nothing-suggested' \| 'confirmed' \| 'not-this-reading' }] }` |
 | `progress` | `{ jobId, filesOpened: string[] }` (≤ 500), every file the run opened so far, sent after a tool call that opened a new one | `{ filesOpened }`. Stored in `reading_files` (migration 0157) for the setup page's live „x von y gelesen" (step 3); never what decides the next reading's unread files |
 | `finish` | `{ jobId, summary (≤ 2000), documentsRead: string[] (≤ 500), traceId: string \| null }` | `{ status }` |
 
-A stale `jobId` answers 409 `stale-reading`. The BFF decides what a value
+A stale `jobId` answers 409 `stale-reading` on every route. The BFF decides what a value
 becomes: a token outside the question's vocabulary is refused; a key no wizard
 question writes, in the scope that question is asked in (the project, a
 procedure `@pN`, a Bauwerk `@bldgN`, a zone), or on a Bauwerk the

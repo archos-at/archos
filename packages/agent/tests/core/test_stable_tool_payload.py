@@ -21,7 +21,7 @@ def knowledge_search(query: str) -> str:
 
 
 @tool(description="Query the project's IFC model.")
-def ifc_query(question: str) -> str:
+def bim_model_query(question: str) -> str:
     return question
 
 
@@ -30,13 +30,18 @@ def dxf_measure(question: str) -> str:
     return question
 
 
-@tool(description=execute_description([dxf_measure, ifc_query]))
+@tool(description=execute_description([dxf_measure, bim_model_query]))
 def execute(code: str) -> str:
     return code
 
 
-NAMES = ["knowledge_search", "ifc_query", "execute", "dxf_measure"]
-TOOLS = {"knowledge_search": knowledge_search, "ifc_query": ifc_query, "execute": execute, "dxf_measure": dxf_measure}
+NAMES = ["knowledge_search", "bim_model_query", "execute", "dxf_measure"]
+TOOLS = {
+    "knowledge_search": knowledge_search,
+    "bim_model_query": bim_model_query,
+    "execute": execute,
+    "dxf_measure": dxf_measure,
+}
 
 
 class _Builder:
@@ -79,5 +84,7 @@ def _refusals(monkeypatch, project, kinds) -> dict[str, str]:
 
 class TestWhatATurnMayNotRunIsRefusedAtCallTime:
     def test_with_its_reason(self, monkeypatch):
-        assert _refusals(monkeypatch, None, None) == {"ifc_query": tool_scope.NO_PROJECT}
-        assert _refusals(monkeypatch, "p-1", frozenset({"dxf"})) == {"ifc_query": tool_scope.NO_FILE_OF_KIND["ifc"]}
+        assert _refusals(monkeypatch, None, None) == {"bim_model_query": tool_scope.NO_PROJECT}
+        assert _refusals(monkeypatch, "p-1", frozenset({"dxf"})) == {
+            "bim_model_query": tool_scope.NO_FILE_OF_KIND["ifc"]
+        }

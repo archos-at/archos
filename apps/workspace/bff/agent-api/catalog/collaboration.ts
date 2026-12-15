@@ -14,7 +14,9 @@ import {
 } from '@/lib/inbox/inbox-wire'
 import { pushPreferencesPatchSchema } from '@/lib/inbox/push-categories'
 import {
+  agentPersonalMemoryBodySchema,
   createPersonalMemorySchema,
+  forgetPersonalMemorySchema,
   deletePersonalMemoryTopicSchema,
   listPersonalMemoryQuerySchema,
   patchPersonalMemorySchema,
@@ -476,15 +478,31 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Add a personal memory note',
     description:
-      'Keeps one note about the person themself: `kind` and `content`, optional `pinned` and `topic`; a note about ' +
+      'Keeps one note about the person themself, which only they read, without their name or the third person: `kind` and `content`, ' +
+      'optional `pinned` and `topic`. A preference that may be the person’s or the team’s is the person’s; a note about ' +
       'a project goes to project-memory-create. A note saying what one already says returns that one: `{ item, ' +
       'created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, ' +
-      'API key, account or identity number) or no letter or digit.',
+      'API key, account or identity number) or no letter or digit. To correct a note, remove it with personal-memory-forget first.',
     method: 'POST',
     path: '/api/user/memory',
     body: createPersonalMemorySchema,
+    agentBody: agentPersonalMemoryBodySchema,
     idempotent: true,
     load: () => import('@/app/api/user/memory/route'),
+  },
+  {
+    name: 'personal-memory-forget',
+    domain: 'collaboration',
+    summary: 'Forget a personal memory note by what it says',
+    description:
+      'Removes the person’s own note that says `content`. Answers `{ removedId, refused: null }`, or `{ removedId: null, refused }`: ' +
+      '`not_found` when no note says it, `curated` when the person wrote or pinned the note themself, which only they remove, ' +
+      'in their personal memory settings. Never write a contradicting note in place of one that stays.',
+    method: 'POST',
+    path: '/api/user/memory/forget',
+    body: forgetPersonalMemorySchema,
+    destructive: true,
+    load: () => import('@/app/api/user/memory/forget/route'),
   },
   {
     name: 'personal-memory-update',

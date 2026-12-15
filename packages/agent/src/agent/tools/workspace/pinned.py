@@ -5,10 +5,16 @@ import re
 from collections.abc import Awaitable
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
+from typing import Annotated
 from typing import Any
 
 from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import WithJsonSchema
+from pydantic import create_model
 
 from agent import project_context
 from agent.common.tool_call_scope import next_call_key
@@ -20,18 +26,21 @@ from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
+from agent.memory.presenting import bind_memory_judge
+from agent.memory.presenting import build_memory_judge
 from agent.turn.response import turn_answer_message_id
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionGroup
 from nat.plugin_api import FunctionGroupBaseConfig
+from nat.plugin_api import LLMRef
 from nat.plugin_api import register_function_group
-from nat.plugins.mcp.utils import model_from_mcp_schema
 
+from .presenters import presenter_for
 from .register import run_call
 
 PINNED_TOOLS_PATH = Path(__file__).with_name("pinned_tools.json")
 
-GROUP_NAME = "ops"
+GROUP_NAME = json.loads(PINNED_TOOLS_PATH.read_text(encoding="utf-8"))["group"]
 
 IDEMPOTENCY_KEY = "idempotencyKey"
 
@@ -102,6 +111,7 @@ def _member(operation: PinnedOperation) -> Member:
         step="workspace",
         writes_project_state=operation.writes_directly,
         scripts=Scripts.IN_THE_RUN,
+        evidence=presenter_for(operation.name).evidence,
     )
 
 
@@ -129,7 +139,16 @@ declare(
 )
 
 
-class PinnedOperationsConfig(FunctionGroupBaseConfig, name="workspace_operations"): ...
+class PinnedOperationsConfig(FunctionGroupBaseConfig, name="workspace_operations"):
+    memory_judge_llm: LLMRef | None = Field(
+        default=None,
+        description=(
+            "Model that judges whether a memory note written in a turn with restricted folders in scope draws "
+            "on a restricted document it did not read (ADR-0087). Resolved like the memory-reflection stage's "
+            "model (same agent group, org override, BYOK). Unset: such a note is restricted to every restricted "
+            "folder in scope (fail closed)."
+        ),
+    )
 
 
 def idempotency_key() -> str | None:
@@ -148,8 +167,27 @@ def operation_input(operation: PinnedOperation, value: BaseModel) -> dict[str, A
     return {**call_input, IDEMPOTENCY_KEY: key} if key else call_input
 
 
+def model_of(tool: str, schema: dict[str, Any]) -> type[BaseModel]:
+    return _model_of(tool, json.dumps(schema, sort_keys=True))
+
+
+@cache
+def _model_of(tool: str, written: str) -> type[BaseModel]:
+    schema = json.loads(written)
+    required = set(schema.get("required") or [])
+    fields: dict[str, Any] = {
+        key: (Annotated[Any, WithJsonSchema(part)], ...)
+        if key in required
+        else (Annotated[Any, WithJsonSchema(part)], None)
+        for key, part in (schema.get("properties") or {}).items()
+    }
+    return create_model(tool, __config__=ConfigDict(extra="forbid"), **fields)
+
+
 def pinned_function(operation: PinnedOperation) -> Callable[[BaseModel], Awaitable[str]]:
-    model = model_from_mcp_schema(operation.tool, operation.model_schema())
+    shape = presenter_for(operation.name).schema
+    schema = operation.model_schema()
+    model = model_of(operation.tool, shape(schema) if shape else schema)
 
     async def call(value: BaseModel) -> str:
         return await run_call(operation.name, operation_input(operation, value))
@@ -159,7 +197,8 @@ def pinned_function(operation: PinnedOperation) -> Callable[[BaseModel], Awaitab
 
 
 @register_function_group(config_type=PinnedOperationsConfig)
-async def workspace_operations(config: PinnedOperationsConfig, _builder: Builder):
+async def workspace_operations(config: PinnedOperationsConfig, builder: Builder):
+    bind_memory_judge(await build_memory_judge(builder, config.memory_judge_llm))
     group = FunctionGroup(config=config)
     for operation in PINNED:
         group.add_function(operation.tool, pinned_function(operation), description=operation.description)

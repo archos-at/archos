@@ -76,7 +76,7 @@ describe('a write the agent makes directly', () => {
 
   describe('that everyone who opens the document sees', () => {
     it('is each canvas write', () => {
-      expect([...SHARED_WRITES].sort()).toEqual(['annotation-create', 'annotation-delete', 'annotation-reply-create', 'annotation-update'])
+      expect([...SHARED_WRITES].sort()).toEqual(['annotation-batch-create', 'annotation-create', 'annotation-delete', 'annotation-reply-create', 'annotation-update'])
     })
 
     it.each([
@@ -88,6 +88,12 @@ describe('a write the agent makes directly', () => {
 
       expect(await directWriteRefusal(agent, write('annotation-reply-create'), onDocument)).toBe(SHARED_WRITE_REFUSAL)
       expect(conversationRecord).toHaveBeenCalledWith('org_1', 'conv_1', 'proj_1')
+    })
+
+    it.each([...SHARED_WRITES])('refuses %s once the conversation drew on a folder admitted this turn', async (name) => {
+      vi.mocked(conversationRecord).mockResolvedValue({ ...nothingRecorded, folders: ['folder_admitted'] })
+
+      expect(await directWriteRefusal(agent, write(name), onDocument)).toBe(SHARED_WRITE_REFUSAL)
     })
 
     it('is not judged by that record when the write stays with the person', async () => {

@@ -82,11 +82,23 @@ def _populate(sources: list[dict], group_names: set[str] | None = None) -> None:
     set_group_source_map(group_map)
 
 
-def with_declared_tools(entries: list[dict]) -> list[dict]:
+def _declared_by_source() -> dict[str, list[str]]:
     declared: dict[str, list[str]] = {}
     for declaration in declared_tools():
         if declaration.built_by_nat and isinstance(declaration.evidence, Source):
             declared.setdefault(declaration.evidence.source, []).append(declaration.name)
+        _add_members(declared, declaration)
+    return declared
+
+
+def _add_members(declared: dict[str, list[str]], declaration: Any) -> None:
+    for member in declaration.members if declaration.built_by_nat else ():
+        if member.evidence is not None:
+            declared.setdefault(member.evidence.source, []).append(f"{declaration.name}__{member.name}")
+
+
+def with_declared_tools(entries: list[dict]) -> list[dict]:
+    declared = _declared_by_source()
     unknown = sorted(set(declared) - {entry["id"] for entry in entries})
     if unknown:
         raise ValueError(f"Tools are declared as evidence of sources the config does not define: {unknown}")

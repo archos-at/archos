@@ -9,8 +9,7 @@ import {
   summarizeTopics,
   type MemoryTopicCount,
 } from '@/lib/memory-topics/topic'
-import { listProjectMemory, memoryVisibleTo, resolveProjectOrganization } from './memory-service'
-import { openOfficeTopicRows } from './office-memory-topics'
+import { listProjectMemory, memoryVisibleTo } from './memory-service'
 
 async function shelfTopicRows(
   projectId: string,
@@ -71,12 +70,6 @@ export async function resolveProjectTopicForWrite(
   return resolveTopic(raw, distinctTopicNames(rows))
 }
 
-export async function resolveTopicForAgentProjectWrite(projectId: string, raw: unknown): Promise<string | null> {
-  const organizationId = await resolveProjectOrganization(projectId)
-  if (!organizationId) return resolveTopic(raw, [])
-  return resolveProjectTopicForWrite(projectId, organizationId, raw)
-}
-
 export async function renameProjectShelfTopic(input: {
   projectId: string
   organizationId: string
@@ -109,8 +102,4 @@ export async function renameProjectShelfTopic(input: {
     )
     .returning({ id: projectMemory.id })
   return { moved: moved.length }
-}
-
-export async function resolveOfficeTopicForWrite(organizationId: string, raw: unknown): Promise<string | null> {
-  return resolveTopic(raw, distinctTopicNames(await openOfficeTopicRows(organizationId)))
 }

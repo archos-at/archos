@@ -34,7 +34,7 @@ def _named(items: list[str]) -> str:
 async def finish_hold(session: IntakeSession) -> str | None:
     if session.finish_held or session.finished or session.stale:
         return None
-    reply = await client.call_intake("needs", client.needs_request(session.job_id))
+    reply = await client.call_needs(session.job_id)
     if not reply.ok:
         return None
     session.remember_needs(reply.body)

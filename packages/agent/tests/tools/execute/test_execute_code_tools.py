@@ -246,7 +246,12 @@ class TestTheTurnDecidesWhatARunMayCall:
         monkeypatch.setattr(tool_scope, "get_project_id_from_context", lambda: "p-1")
         turn_file_kinds.set_stated(frozenset())
         try:
-            kept = in_turn_scope({"ifc_query": _tool("ifc_query", ""), "workspace__call": _tool("workspace__call", "")})
+            kept = in_turn_scope(
+                {
+                    "ops__bim_model_query": _tool("ops__bim_model_query", ""),
+                    "workspace__call": _tool("workspace__call", ""),
+                }
+            )
         finally:
             turn_file_kinds.set_stated(None)
         assert list(kept) == ["workspace__call"]

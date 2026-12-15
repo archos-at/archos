@@ -17,6 +17,11 @@ from agent.observability.langfuse_trace_attributes import record_trace_metadata
 AGENT_DIR = Path(__file__).parent
 PROMPTS_DIR = AGENT_DIR / "prompts"
 
+MARK_TOOL = "ops__annotation_create"
+UPDATE_TOOL = "ops__annotation_update"
+DELETE_TOOL = "ops__annotation_delete"
+REPLY_TOOL = "ops__annotation_reply_create"
+
 
 def record_static_prompt_metadata() -> None:
     fallback = current_fallback_identity()
@@ -63,14 +68,14 @@ def focus_region_block(state: Any, tool_names: Sequence[str]) -> str | None:
     if canvas:
         lines.append(
             "A spot you show the person goes in the answer as `:place`; `canvas__highlight` and `canvas__point` only "
-            "point the others in the document at it while you answer. You propose findings with `canvas__mark` as "
-            "Anmerkungen, the spot read off what you saw. What the person explicitly asks for, you do in their name: "
-            "`canvas__mark` with `open=true`, `canvas__update`, `canvas__delete`."
+            "point the others in the document at it while you answer. You propose findings with "
+            f"`{MARK_TOOL}` as Anmerkungen, the spot read off what you saw. What the person explicitly asks for, "
+            f"you do in their name: `{MARK_TOOL}` with `proposed` false, `{UPDATE_TOOL}`, `{DELETE_TOOL}`."
         )
     if getattr(state, "reply_in_thread", False) and region.annotation_id and canvas:
         lines.append(
             f"You were asked in the thread of the Anmerkung with id `{region.annotation_id}`: answer there with "
-            "`canvas__reply` (`annotation` = this id), briefly, understandable on its own "
+            f"`{REPLY_TOOL}` (`params.annotationId` = this id), briefly, understandable on its own "
             "and without source or place marks, and "
             "give the same answer here."
         )
@@ -126,10 +131,11 @@ def trigger_block(state: Any, tool_names: Sequence[str]) -> str | None:
         f"Nobody typed this question into the chat: {who} {_TRIGGER_EVENTS[trigger.kind]} "
         f"(event `{trigger.event_id}`), and that woke you. Nobody watches this turn live.",
     ]
-    if trigger.annotation_id and "canvas__reply" in tool_names:
+    if trigger.annotation_id and REPLY_TOOL in tool_names:
         lines.append(
             f"Answer where it happened: in the thread of the Anmerkung `{trigger.annotation_id}`, with "
-            "`canvas__reply` (`annotation` = this id), short and readable on its own. If you need something, "
+            f"`{REPLY_TOOL}` (`params.annotationId` = this id), short and readable on its own. If you need "
+            "something, "
             "ask in that thread; do not wait for an answer in this turn."
         )
     else:

@@ -2735,7 +2735,7 @@ export const files: typeof en.files = {
     closeThread: 'Schließen',
     discardDraft: 'Entwurf verwerfen',
     askAgent: '{productName} dazu fragen',
-    delegateToPiloti: 'An {productName} delegieren',
+    delegateToAgent: 'An {productName} delegieren',
     takeBackFromAgent: 'Von {productName} zurücknehmen',
     copyLink: 'Link kopieren',
     linkCopied: 'Link kopiert',

@@ -8,7 +8,7 @@
 
 ## Scope reviewed
 Reflection stage + its wiring (`agents/researcher/conversation_register.py`), the
-internal write endpoint (`app/api/internal/memory/route.ts`), the memory service
+internal write endpoint (`app/api/projects/[id]/memory/route.ts`), the memory service
 (`lib/projects/memory-service.ts`), the backend write client
 (`knowledge/project_memory.py`), the WS scope route, `requireProjectAccess`, and
 the UI surfacing path (thinking panel, memory panel). Perspectives: security,

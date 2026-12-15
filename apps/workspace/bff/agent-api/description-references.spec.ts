@@ -27,9 +27,7 @@ function brokenReferences(): string[] {
 }
 
 const BASELINE: readonly string[] = [
-  'agent: bim-model-get → bim-model-query',
-  'agent: bim-model-list → bim-model-query',
-  'agent: bim-model-source-get → bim-model-query',
+  'agent: bim-model-query → ifc-measure',
   'agent: project-folder-access-get → project-folder-access-set',
   'agent: skill-list → task-create',
 ]

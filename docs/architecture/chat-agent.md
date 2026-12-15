@@ -28,7 +28,7 @@ sources this conversation switched off, the tools out of the turn's scope — tr
 `ChatTurnContext.extras`, never in graph state. A switched-off source or an out-of-scope tool
 does not narrow the binding: `ToolGuardMiddleware.aafter_model` answers the call with a
 `ToolMessage` saying why, so the ToolNode never runs it, recorded as `status:refused:N`. Scope is
-`common/tool_scope.scope_refusals`: a turn without a project cannot run `ifc_query` /
+`common/tool_scope.scope_refusals`: a turn without a project cannot run `ops__bim_model_query` /
 `ifc_measure`; a turn in a project the BFF says holds no IFC (no DXF) cannot run them
 (`dxf_measure`) either (`projectModels` on the turn context; unknown keeps them);
 `drawing_measure` runs only where `projectModels.pdf` is true; `show_in_viewer` runs only where

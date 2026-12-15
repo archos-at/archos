@@ -19,30 +19,15 @@ def test_every_native_tool_the_config_names_is_one_the_chat_agent_has(exposure: 
     natives = {
         name: entry["agent"].removeprefix("native:")
         for name, entry in exposure.items()
-        if isinstance(entry["agent"], str)
+        if isinstance(entry["agent"], str) and entry["agent"].startswith("native:")
     }
     assert natives, "the config names no native tool: the fixture is not the one this test reads"
     unknown = {name: tool for name, tool in natives.items() if tool not in tools}
     assert unknown == {}, f"not in {CHAT_AGENT}'s tools of {CONFIG.name}: {unknown}"
 
 
-def test_the_consultants_steps_hide_these_from_the_chat_agent_behind_its_own_tools(exposure: dict[str, dict]) -> None:
-    expected = {
-        "project-memory-create": "native:remember",
-        "organization-memory-create": "native:remember",
-        "bim-model-query": "native:ifc_query",
-        "task-create": "native:create_task",
-        "annotation-create": "native:canvas__mark",
-        "annotation-update": "native:canvas__update",
-        "annotation-delete": "native:canvas__delete",
-        "annotation-reply-create": "native:canvas__reply",
-    }
-    assert {name: exposure[name]["agent"] for name in expected} == expected
-    assert all(exposure[name]["external"] for name in expected)
-
-
 def test_the_tool_list_reader_sees_the_canvas_group() -> None:
-    assert {"canvas__mark", "canvas__reply", "remember", "create_task"} <= chat_tool_names()
+    assert {"canvas__marks", "canvas__room"} <= chat_tool_names()
 
 
 def test_the_door_looks_with_the_tool_agent_looks_with(exposure: dict[str, dict]) -> None:

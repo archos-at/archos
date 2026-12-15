@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
+import { actingReaderIsAgent, actingTurn } from '@/lib/agent-api/acting-session'
 import { apiRoute, parseJsonBody, parseQuery } from '@/lib/api/handler'
+import { requireConversationKeepsMemory } from '@/lib/conversations/temporary'
 import { offsetPageOf } from '@/lib/api/offset-page'
 import {
   clearPersonalMemory,
@@ -7,8 +9,13 @@ import {
   listPersonalMemory,
   listPersonalMemoryTopics,
   personalListFilter,
+  type NewPersonalNote,
 } from '@/lib/personal-memory/service'
-import { createPersonalMemorySchema, listPersonalMemoryQuerySchema } from '@/lib/personal-memory/wire'
+import {
+  agentPersonalMemorySchema,
+  createPersonalMemorySchema,
+  listPersonalMemoryQuerySchema,
+} from '@/lib/personal-memory/wire'
 
 const WHY = 'the caller’s own notes, keyed to session.userId and held by row-level security on the person'
 
@@ -25,12 +32,25 @@ export const GET = apiRoute(
   { authz: { sessionOnly: true, why: WHY } }
 )
 
+async function noteOfAgent(request: Request, organizationId: string): Promise<NewPersonalNote> {
+  const input = await parseJsonBody(request, agentPersonalMemorySchema)
+  const turn = actingTurn()
+  await requireConversationKeepsMemory(turn?.conversationId, organizationId)
+  return {
+    ...input,
+    sourceConversationId: turn?.conversationId ?? null,
+    sourceMessageId: turn?.answerMessageId ?? null,
+  }
+}
+
 export const POST = apiRoute(
   async ({ session, request }) => {
-    const input = await parseJsonBody(request, createPersonalMemorySchema)
+    const note: NewPersonalNote = actingReaderIsAgent()
+      ? await noteOfAgent(request, session.organizationId)
+      : { ...(await parseJsonBody(request, createPersonalMemorySchema)), provenanceType: 'user' }
     const { item, created } = await createPersonalMemoryItem(
       { organizationId: session.organizationId, userId: session.userId },
-      { ...input, provenanceType: 'user' }
+      note
     )
     return NextResponse.json({ item, created }, { status: created ? 201 : 200 })
   },

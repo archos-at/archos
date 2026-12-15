@@ -12,8 +12,8 @@ from agent_testing.file_service import TOKEN
 from agent_testing.file_service import stand_in_file_service
 
 from agent.common.files_contract import File
-from agent.knowledge.bim_query import BimQueryRejectedError
-from agent.knowledge.bim_query import BimQueryUnavailableError
+from agent.knowledge.ifc_spatial_client import ModelSourceRejectedError
+from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
 from agent.knowledge.ifc_spatial_client import ModelTooLargeError
 from agent.knowledge.ifc_spatial_client import ModelUnreadableError
 from agent.knowledge.ifc_spatial_client import SpatialEngineUnavailableError
@@ -748,26 +748,26 @@ class TestTheTrailerOnlyAppearsWhereAMeasurementCould:
 
 class TestAConversationWithoutAProjectIsRefusedBeforeTheNetwork:
     def test_both_halves_of_the_bim_surface_say_the_same_thing(self):
+        from agent.tools.bim.failures import NO_PROJECT_TEXT as shared_text
         from agent.tools.bim.measure_register import NO_PROJECT_TEXT as measure_text
-        from agent.tools.bim.register import NO_PROJECT_TEXT as query_text
 
-        assert measure_text is query_text
+        assert measure_text is shared_text
 
     def test_it_forbids_the_retry_that_used_to_burn_the_turn(self):
-        from agent.tools.bim.register import NO_PROJECT_TEXT
+        from agent.tools.bim.failures import NO_PROJECT_TEXT
 
         assert "Do not retry" in NO_PROJECT_TEXT
         assert "no argument to this tool can fix it" in NO_PROJECT_TEXT
 
     def test_it_tells_the_user_what_to_actually_do(self):
-        from agent.tools.bim.register import NO_PROJECT_TEXT
+        from agent.tools.bim.failures import NO_PROJECT_TEXT
 
         assert "not attached to a project" in NO_PROJECT_TEXT
         assert "inside the project" in NO_PROJECT_TEXT
         assert "Do not state anything about the building" in NO_PROJECT_TEXT
 
     def test_it_is_not_the_same_message_as_a_real_rejection(self):
-        from agent.tools.bim.register import NO_PROJECT_TEXT
+        from agent.tools.bim.failures import NO_PROJECT_TEXT
 
         assert NO_PROJECT_TEXT != _rejected_text("Unrecognized key(s): 'storeys'")
         assert NO_PROJECT_TEXT != UNAVAILABLE_TEXT
@@ -838,15 +838,15 @@ class TestAModelTooBigToMeasureIsNotAnOutage:
         assert "not an outage" in text and "waiting does not help" in text
         assert text != UNAVAILABLE_TEXT
         assert "ask for the limit to be raised" in text
-        assert "ifc_query" in text
+        assert "ops__bim_model_query" in text
         assert "Do not estimate dimensions" in text
 
     def test_it_is_still_an_unavailable_error_so_old_handlers_hold(self):
-        from agent.knowledge.bim_query import BimQueryUnavailableError
+        from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
         from agent.knowledge.ifc_spatial_client import ModelTooLargeError
 
         error = ModelTooLargeError(310 * 1024 * 1024, 100 * 1024 * 1024)
-        assert isinstance(error, BimQueryUnavailableError)
+        assert isinstance(error, ModelSourceUnavailableError)
         assert error.model_bytes == 310 * 1024 * 1024
         assert "310 MB" in str(error)
 
@@ -999,7 +999,7 @@ class TestTheModelIsFetchedFromTheFileService:
     def test_a_download_cut_short_reads_as_the_outage_it_is(self, service, arrived):
         service.hold(data=arrived, stated_size=5845)
 
-        with pytest.raises(BimQueryUnavailableError) as raised:
+        with pytest.raises(ModelSourceUnavailableError) as raised:
             self._fetch()
 
         assert service.reads == 1
@@ -1019,7 +1019,7 @@ class TestTheModelIsFetchedFromTheFileService:
     def test_a_file_the_service_does_not_give_reads_as_an_outage(self, service, monkeypatch, arrange):
         arrange(service, monkeypatch)
 
-        with pytest.raises(BimQueryUnavailableError) as raised:
+        with pytest.raises(ModelSourceUnavailableError) as raised:
             self._fetch()
 
         assert service.reads == 0
@@ -1034,7 +1034,7 @@ class TestTheModelIsFetchedFromTheFileService:
     def test_a_source_that_names_no_file_is_never_fetched(self, service, source):
         from agent.knowledge import ifc_spatial_client as client
 
-        with pytest.raises(BimQueryUnavailableError):
+        with pytest.raises(ModelSourceUnavailableError):
             client.model_file(ORGANISATION, {"resolved": True, "model": {"modelId": "m1"}, "source": source})
 
         assert service.asked == []
@@ -1065,7 +1065,7 @@ class TestUnavailableIsNotRejected:
 
     def test_a_missing_engine_is_not_reported_as_a_broken_model(self):
         assert "not installed" in ENGINE_UNAVAILABLE_TEXT
-        assert "ifc_query" in ENGINE_UNAVAILABLE_TEXT
+        assert "ops__bim_model_query" in ENGINE_UNAVAILABLE_TEXT
 
     def test_an_id_that_is_not_in_the_model_is_a_correctable_mistake(self):
         text = _unrunnable_text("Bauteil 0xyz ist in diesem Modell nicht enthalten")
@@ -1100,29 +1100,29 @@ class TestTheSourceClientDrawsTheSameDistinction:
         )
 
     def test_a_correctable_400_is_a_rejection(self, monkeypatch):
-        from agent.knowledge.bim_query import BimQueryRejectedError
+        from agent.knowledge.ifc_spatial_client import ModelSourceRejectedError
         from agent.knowledge.ifc_spatial_client import resolve_model_source
 
         self._raise(monkeypatch, self._http_error(400, {"error": "modelName must not be empty"}))
-        with pytest.raises(BimQueryRejectedError) as caught:
+        with pytest.raises(ModelSourceRejectedError) as caught:
             resolve_model_source(organization_id="org", project_id="p", model_name=" ")
         assert "modelName" in str(caught.value)
 
     @pytest.mark.parametrize("status", [401, 403, 429, 500, 503])
     def test_everything_else_is_unavailable(self, monkeypatch, status):
-        from agent.knowledge.bim_query import BimQueryUnavailableError
+        from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
         from agent.knowledge.ifc_spatial_client import resolve_model_source
 
         self._raise(monkeypatch, self._http_error(status, {"error": "nope"}))
-        with pytest.raises(BimQueryUnavailableError):
+        with pytest.raises(ModelSourceUnavailableError):
             resolve_model_source(organization_id="org", project_id="p")
 
     def test_a_missing_service_token_never_reaches_the_network(self, monkeypatch):
-        from agent.knowledge.bim_query import BimQueryUnavailableError
+        from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
         from agent.knowledge.ifc_spatial_client import resolve_model_source
 
         monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
-        with pytest.raises(BimQueryUnavailableError):
+        with pytest.raises(ModelSourceUnavailableError):
             resolve_model_source(organization_id="org", project_id="p")
 
     def test_a_model_is_addressed_by_project_and_file_name_never_by_uuid(self, monkeypatch):
@@ -1263,11 +1263,11 @@ class TestTheSameModelIsParsedOncePerProcess:
         assert served.reads == 1
 
     def test_a_model_one_office_opened_is_not_handed_to_another_office(self, engine, served):
-        from agent.knowledge.bim_query import BimQueryUnavailableError
+        from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
 
         engine.open_model(ORGANISATION, self._source())
 
-        with pytest.raises(BimQueryUnavailableError):
+        with pytest.raises(ModelSourceUnavailableError):
             engine.open_model("org_other", self._source())
 
         assert [asked.headers["x-organization-id"] for asked in served.asked] == [
@@ -1426,7 +1426,7 @@ class TestTheDescriptionDescribesTheRealTool:
     def test_it_says_which_tool_the_metadata_questions_belong_to(self):
         description, _ = self._description_and_parameters()
 
-        assert "NOT a replacement for ifc_query" in description
+        assert "NOT a replacement for ops__bim_model_query" in description
         assert "Reach for it first" in description
 
 
@@ -2076,7 +2076,7 @@ class TestTheToolBody:
 
     def test_no_project_is_refused_and_traced_before_the_model_is_touched(self, monkeypatch):
         from agent.tools.bim import measure_register
-        from agent.tools.bim.register import NO_PROJECT_TEXT
+        from agent.tools.bim.failures import NO_PROJECT_TEXT
 
         monkeypatch.setattr(measure_register, "get_project_id_from_context", lambda: None)
         assert self._measure(monkeypatch, lambda *_: pytest.fail("ran"), operation="briefing") == (
@@ -2092,10 +2092,10 @@ class TestTheToolBody:
     @pytest.mark.parametrize(
         "raised,outcome,expected",
         [
-            (BimQueryRejectedError("nope"), "rejected", "problem with the arguments"),
+            (ModelSourceRejectedError("nope"), "rejected", "problem with the arguments"),
             (ModelTooLargeError(900 * 1024**2, 512 * 1024**2), "model_too_large", "too large"),
             (ModelUnreadableError("Diese Datei ist leer."), "model_unreadable", "Diese Datei ist leer."),
-            (BimQueryUnavailableError("down"), "service_unavailable", UNAVAILABLE_TEXT),
+            (ModelSourceUnavailableError("down"), "service_unavailable", UNAVAILABLE_TEXT),
             (SpatialEngineUnavailableError(), "engine_unavailable", ENGINE_UNAVAILABLE_TEXT),
             (SpatialToolError("Bauteil 0xyz nicht enthalten"), "rejected", "find_elements"),
         ],

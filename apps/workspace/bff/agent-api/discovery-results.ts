@@ -130,12 +130,13 @@ export function fromOperationResult(
   input: OperationInput = {},
   origin: string | null = configuredAppOrigin(),
   forView = false,
+  presented = false,
 ): CallToolResult {
   if (isOversizedBody(result.body)) return oversizedResult(op, result.body)
   if (!result.ok) return refusalResult(result)
   if (isBinaryBody(result.body)) return binaryResult(op.name, result.body)
   if (isRedirectBody(result.body)) return redirectResult(op.name, result.body.location)
-  const keep = forView && VIEW_DATA_OPERATIONS.has(op.name)
+  const keep = presented || (forView && VIEW_DATA_OPERATIONS.has(op.name))
   return withAiGeneratedMeta(op, result.body, success(withLinks(op, input, result.body, origin), narrowingHint(op), keep))
 }
 

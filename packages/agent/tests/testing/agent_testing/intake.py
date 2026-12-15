@@ -22,6 +22,7 @@ INTAKE_SCHEMA = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "project-in
 HEADER, SIGNATURE = "eyJzaWduZWQiOiJydW4ifQ", "c0ffee"
 TOKEN = "internal-token"
 JOB = "job-intake-1"
+PROJECT = "6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
 
 NEEDS = [
     {
@@ -102,6 +103,7 @@ def signed_run(monkeypatch):
     monkeypatch.setattr(pc, "get_request_envelope_from_context", lambda: (HEADER, SIGNATURE))
     monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
     monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://bff.test")
+    monkeypatch.setattr(pc, "get_project_id_from_context", lambda: PROJECT)
 
 
 @pytest.fixture

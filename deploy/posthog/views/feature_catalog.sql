@@ -52,7 +52,7 @@ FROM (SELECT arrayJoin([
         tuple(40, 'knowledge.law', 'Wissen und Recht', 'Gesetze und Normen nachschlagen', false, true, true, ''),
         tuple(41, 'knowledge.web', 'Wissen und Recht', 'Websuche', false, false, true, ''),
         tuple(42, 'memory.personal', 'Gedächtnis', 'Mein Gedächtnis', true, true, true, ''),
-        tuple(43, 'memory.project', 'Gedächtnis', 'Projektgedächtnis', true, true, false, ''),
+        tuple(43, 'memory.project', 'Gedächtnis', 'Projektgedächtnis', true, true, true, ''),
         tuple(44, 'automation.tasks', 'An den Agenten übergeben', 'Aufgaben und Zeitpläne', true, true, false, ''),
         tuple(45, 'automation.skills', 'An den Agenten übergeben', 'Skills verwalten', true, true, false, ''),
         tuple(46, 'team.sharing', 'Im Team', 'Teilen', true, false, false, ''),

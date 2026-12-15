@@ -89,8 +89,8 @@ services:
       # Stateless chat tier via the Dragonfly pub/sub conversation bus (ADR-0028).
       # On by default; fails open to local delivery. Set to 0 to opt out.
       CONVERSATION_BUS: ${CONVERSATION_BUS:-${GRID_CONVERSATION_BUS:-1}}
-      # Project Memory: the `remember` tool writes via the frontend's internal
-      # API (single-writer separation — the backend never touches app).
+      # The agent reaches the frontend's internal API and the MCP door here
+      # (single-writer separation — the backend never touches app).
       FRONTEND_INTERNAL_URL: ${FRONTEND_INTERNAL_URL:-http://frontend:3000}
       INTERNAL_API_TOKEN: &internal-api-token ${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
       # The file service (apps/files): every read of an office's document and
@@ -640,7 +640,7 @@ services:
       # The file service's own token, which the routes it calls accept beside INTERNAL_API_TOKEN.
       - FILES_CALLBACK_TOKEN=${FILES_CALLBACK_TOKEN:-files-callback-dev-token}  # pragma: allowlist secret (local compose default)
       # S1 security default: agent org-wide memory writes are OFF unless explicitly
-      # enabled here (see app/api/internal/memory/route.ts). Leave false in production.
+      # enabled here (see bff/projects/agent-memory.ts). Leave false in production.
       - ALLOW_AGENT_ORG_MEMORY=${ALLOW_AGENT_ORG_MEMORY:-${GRID_ALLOW_AGENT_ORG_MEMORY:-false}}
       # Admin token for the backend's /v1/admin/oib/* endpoints (must match
       # chat). Powers the platform-owner base-knowledge management UI.

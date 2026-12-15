@@ -493,9 +493,9 @@ run inside the query, on the chunks' `tags`. Grouped mode asks each project for
 a backstop that judges by the document row. The endpoint also takes
 `project_facts` and `project_status` filters.
 
-**Fact filters in the agent's contract.** `project_lookup` takes
-`project_facts` (one flat token list for the model; `projectFacts` on the
-wire, `crossProjectFactsSchema` in `types.ts`) for `search` and `find`. The
+**Fact filters in the agent's contract.** `cross-project-search` and
+`cross-project-projects` take `projectFacts` (grouped by fact, the model and a
+person writing the same body; `crossProjectFactsSchema` in `types.ts`). The
 BFF judges them on the Postgres profile (`holdsFacts`, which reads what
 `similarityFacts` reads and so what the mirror copies), over the audience's
 reach and before the page is cut. It does not pass them to the grouped query
@@ -573,7 +573,7 @@ These are policy. They decide what goes into the envelope, and Qdrant only
 executes it. Two things need product decisions this design does not take:
 
 - Whether `read_passage` may open another project's document (today it cannot,
-  `tools/cross_project/register.py:27-31`). Points carry `document_id` and the
+  the cross-project lookups return passages only). Points carry `document_id` and the
   compiler can authorize per hit, so it becomes technically possible.
 - Lifting the 500-project listing cap. For wide chats the envelope can say
   `project_status = closed` instead of listing ids, so the cap stops mattering
@@ -773,7 +773,7 @@ itself.
 | Structural reads by filter: `read_passage` (Punkt, page, outline, the whole-document fallback) and the family overview scroll by filter, ordered by `reading_order`, with no embedding and no ranking; Chroma keeps the embedded probe. `family_read` (`fetch` or `retrieve`) on the `retrieve.knowledge_search` span | `BaseRetriever.fetch`, `vector_store/reads.py`, `read_passage._structural_fetch` |
 | Project facts and status on every chunk of a project, indexed; declared with every document of the project on profile save and lifecycle move, declared again by the scheduled reconcile | `vector_store/payload.py` — `project_payload`; BFF `cross-project/project-facts-mirror.ts` — `syncProjectFacts` |
 | Cross-project tag pre-filters and the current project's likeness inside the one grouped query (§7 "As built") | `vector_store/boost.py`, `vector_store/search.py` — `grouped_search`; BFF `cross-project/service.ts` — `searchPage` |
-| Project-fact filters in the agent's cross-project contract (`project_facts` on `search` and `find`), judged on the Postgres profile before the page is cut; likeness still ranks | `tools/cross_project/project_facts.py` — `project_facts_filter`; BFF `cross-project/types.ts` — `crossProjectFactsSchema`, `service.ts` — `holdsFacts`, `projectsInScope` |
+| Project-fact filters in the agent's cross-project contract (`project_facts` on `search` and `find`), judged on the Postgres profile before the page is cut; likeness still ranks | `tools/cross_project/project_facts.py` — `facts_line`; BFF `cross-project/types.ts` — `crossProjectFactsSchema`, `service.ts` — `holdsFacts`, `projectsInScope` |
 | Similar passages („Im Büro behandelt“): the nearest passages to one the reader is looking at, across the collections the BFF authorized (the reader's project, the projects a solo chat reaches with closed ones, the Bürobibliothek), the source document and superseded Fassungen filtered out in the query. A stored chunk is queried by its point id (by `chunk_id`, or a cited passage found in its file by its text), from the corpus by `lookup_from`; a selection is embedded once through the cached query path. Hits are joined to screened rows only (`SCREENED_ONLY`), so a held document never shows. A `retrieve.similar_passages` retriever observation per call | `vector_store/similar.py` — `find_similar`; `POST /v1/collections/similar` (`routes/similar_passages.py`); BFF `lib/similar-passages/service.ts` — `findSimilarPassages` |
 | Grouped answers ordered document by document across projects | `routes/document_search.py` — `_ranked_group_hits` |
 | Operations: every peer scraped by the collector on a keyless metrics port, 13 alert rules held to the collector's real export, quotas, the alias record beside the snapshots, alias-based rebuilds, a second key for rotation, the low-memory load mode, and a runbook whose procedures were drilled against real containers | `data/qdrant.ts`, `data/qdrant-alerts.ts`, `platform/otel-collector.ts` — `qdrantScrape`; `vector_store/rebuild.py`, `scripts/qdrant_rebuild.py`; [`qdrant-runbook.md`](../deployment/qdrant-runbook.md) |

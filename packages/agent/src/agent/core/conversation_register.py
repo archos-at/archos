@@ -117,7 +117,7 @@ class ChatDeepResearcherConfig(FunctionBaseConfig, name="chat_deepresearcher_age
         description=(
             "Optional LLM for the async post-answer memory-reflection stage. When set, after each "
             "answer is returned a background task reviews the turn against the project's existing "
-            "memory and records any durable finding the in-turn `remember` tool missed. Unset "
+            "memory and records any durable finding the in-turn memory notes missed. Unset "
             "disables reflection entirely (no extra LLM call)."
         ),
     )

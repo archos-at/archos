@@ -246,9 +246,9 @@ def _filing_stubs(backend):
     from agent.tools.documents.draft_store import FILED_DOCUMENT_KEY
     from agent.tools.documents.draft_store import FILED_STATE_KEY
     from agent.tools.documents.draft_store import FILED_VERSION_KEY
-    from agent.tools.documents.register import _SIGNED_OFF
+    from agent.tools.documents.filing_door import _SIGNED_OFF
 
-    async def file_draft(path: str, title: str | None = None, **_choice) -> str:
+    async def conversation_draft_file(path: str, title: str | None = None, **_choice) -> str:
         usage = await backend.ausage(path)
         emit_draft_card(
             path=path,
@@ -263,7 +263,7 @@ def _filing_stubs(backend):
         shown = await backend.apresent(path, title or "")
         return f"Shown to the person: `{path}`." if shown is not None else f"Error: There is no file at `{path}`."
 
-    return [stand_in("file_draft", file_draft), stand_in("present_draft", present_draft)]
+    return [stand_in("conversation_draft_file", conversation_draft_file), stand_in("present_draft", present_draft)]
 
 
 @pytest.fixture

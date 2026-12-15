@@ -3,21 +3,11 @@ import { internalRoomGestureResponseSchema, internalRoomResponseSchema } from '.
 import {
   internalAnnotationRequestSchema,
   internalAnnotationListResponseSchema,
-  internalAnnotationProposeResponseSchema,
-  internalAnnotationCreateResponseSchema,
-  internalAnnotationUpdateResponseSchema,
-  internalAnnotationDeleteResponseSchema,
-  internalAnnotationReplyResponseSchema,
 } from './types'
 
 export const ANNOTATION_WIRE_SCHEMAS = {
   InternalAnnotationRequest: internalAnnotationRequestSchema,
   InternalAnnotationListResponse: internalAnnotationListResponseSchema,
-  InternalAnnotationProposeResponse: internalAnnotationProposeResponseSchema,
-  InternalAnnotationCreateResponse: internalAnnotationCreateResponseSchema,
-  InternalAnnotationUpdateResponse: internalAnnotationUpdateResponseSchema,
-  InternalAnnotationDeleteResponse: internalAnnotationDeleteResponseSchema,
-  InternalAnnotationReplyResponse: internalAnnotationReplyResponseSchema,
   InternalRoomResponse: internalRoomResponseSchema,
   InternalRoomGestureResponse: internalRoomGestureResponseSchema,
 } as const

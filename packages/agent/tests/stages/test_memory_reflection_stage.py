@@ -131,15 +131,15 @@ class TestHandler:
 
     @pytest.mark.asyncio
     async def test_the_pass_sees_the_digest_the_agent_saw_this_turn(self):
-        facts = _facts(memory_digest='- [decision | high | verified] "Flachdach"')
+        envelope = SignedEnvelope(header="env-header", signature="env-signature")
+        facts = _facts(memory_digest='- [decision | high | verified] "Flachdach"', envelope=envelope)
         with patch("agent.memory.reflection.run_memory_reflection", return_value=[]) as run:
             await MEMORY_REFLECTION.handler(StageContext(facts=facts, llm="the-llm"))
         kwargs = run.await_args.kwargs
         assert kwargs["memory_digest"] == facts.memory_digest
         assert kwargs["llm"] == "the-llm"
         assert kwargs["project_id"] == "proj_1"
-        assert kwargs["organization_id"] == "org_1"
-        assert kwargs["conversation_id"] == "conv_1"
+        assert kwargs["envelope"] is envelope
 
 
 class TestMatchesEscalationKeywords:
@@ -312,7 +312,7 @@ class TestWhatThePassWrote:
         async def run(**_kwargs):
             rows = []
             for answer, payload in answers:
-                pm._record_write(answer, payload)
+                pm.record_note_write(answer, payload, scope="project")
                 rows.append(
                     {**answer["item"], "kind": payload["kind"], "content": payload["content"], "about": "project"}
                 )
@@ -326,7 +326,6 @@ class TestWhatThePassWrote:
             (
                 {"item": {"id": "r-1"}, "supersededId": "old-1", "created": True},
                 {
-                    "scope": "project",
                     "kind": "derived_fact",
                     "content": "OIB-RL 2.1 gilt.",
                     "supersedesContent": "OIB-RL 2.1 gilt nicht.",
@@ -335,7 +334,6 @@ class TestWhatThePassWrote:
             (
                 {"item": {"id": "r-2"}, "supersededId": None},
                 {
-                    "scope": "project",
                     "kind": "constraint",
                     "content": "Die Statik ist freigegeben.",
                     "restrictedCollections": ["proj_1_rabc"],
@@ -360,7 +358,7 @@ class TestWhatThePassWrote:
         run = self._pass_that_writes(
             (
                 {"item": {"id": "old"}, "created": False},
-                {"scope": "project", "kind": "decision", "content": "Flachdach."},
+                {"kind": "decision", "content": "Flachdach."},
             )
         )
         with patch("agent.memory.reflection.run_memory_reflection", run):

@@ -26,7 +26,7 @@ def test_the_qualified_name_is_matched_and_a_bare_call_is_not():
     assert is_workspace_call("piloti__workspace__call")
     assert is_workspace_call("workspace.call")
     assert not is_workspace_call("call")
-    assert not is_workspace_call("canvas__update")
+    assert not is_workspace_call("canvas__marks")
     assert not is_workspace_call("workspace__search")
 
 

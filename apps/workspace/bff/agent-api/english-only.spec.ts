@@ -18,6 +18,7 @@ import { buildOpenApiDocument } from './openapi'
 import { sensitiveProposalRefusal } from './operation-proposals'
 import type { AgentPrincipal } from './principal'
 import { READ_REFUSALS } from './conversation-audience'
+import { DISCIPLINE_TAGS, DOCUMENT_TYPE_TAGS } from '@/lib/documents/tag-vocabulary'
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const SURFACE_DIRS = ['bff/agent-api', 'app/api/mcp']
@@ -26,6 +27,8 @@ const DOMAIN_DATA: readonly { text: string; reason: string }[] = [
   { text: 'OIB-Richtlinie', reason: 'the published title of the OIB guidelines, a legal citation' },
   { text: 'ÖNORM', reason: 'the prefix of an Austrian standard’s designation (ÖNORM B 1600), a citation' },
 ]
+
+const STORED_TAGS: ReadonlySet<string> = new Set([...DOCUMENT_TYPE_TAGS, ...DISCIPLINE_TAGS])
 
 interface Found {
   where: string
@@ -43,6 +46,7 @@ function strings(value: unknown, where: string, into: Found[]): Found[] {
 
 function germanIn(found: readonly Found[]): string[] {
   return found.flatMap(({ where, text }) => {
+    if (STORED_TAGS.has(text)) return []
     const scrubbed = DOMAIN_DATA.reduce((rest, { text: data }) => rest.split(data).join(''), text)
     const words = germanProseWords(scrubbed)
     return words.length > 0 ? [`${where}: ${[...new Set(words)].join(', ')}`] : []

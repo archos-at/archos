@@ -6,7 +6,6 @@ import re
 from functools import cache
 from typing import Any
 
-from agent.common.status_keys import KEY_ACTION_ANNOTATIONS_SET
 from agent.common.status_keys import KEY_ACTION_CARD
 from agent.common.status_keys import KEY_ACTION_HISTORY_READ
 from agent.common.status_keys import KEY_ACTION_RESULTS_READ
@@ -51,13 +50,7 @@ def _search_prefixes() -> tuple[tuple[str, str], ...]:
 _AGENT_FILE_READ_KEYS = {"results": KEY_ACTION_RESULTS_READ, "history": KEY_ACTION_HISTORY_READ}
 
 
-def _flag(args: Any, name: str) -> bool:
-    return isinstance(args, dict) and str(args.get(name)).strip().lower() == "true"
-
-
 def action_status_key(base: str, args: Any, name: str = "") -> str | None:
-    if base == "mark" and _flag(args, "open"):
-        return KEY_ACTION_ANNOTATIONS_SET
     if base in FILESYSTEM_READ_TOOLS:
         from agent.common.estate_paths import call_mount
 

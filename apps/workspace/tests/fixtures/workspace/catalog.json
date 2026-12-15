@@ -12,6 +12,33 @@
    "describe": "{\"name\":\"classification-evaluate\",\"domain\":\"projects\",\"summary\":\"Evaluate a building’s class under its site’s rules\",\"description\":\"One building’s class (in Austria the OIB class), planned and, for a Bestand, today: the shift, open inputs and the document settling each. `planned`/`existing` values (by fact key) try a variant; writes nothing. Where the project’s knowledge context withholds law, `undetermined` with its `gate`. Needs project:view.\",\"annotations\":{\"title\":\"Evaluate a building’s class under its site’s rules\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"buildingId\":{\"default\":\"bldg1\",\"type\":\"string\",\"maxLength\":12},\"planned\":{\"type\":\"object\",\"propertyNames\":{\"type\":\"string\",\"maxLength\":64},\"additionalProperties\":{}},\"existing\":{\"type\":\"object\",\"propertyNames\":{\"type\":\"string\",\"maxLength\":64},\"additionalProperties\":{}},\"on\":{\"type\":\"string\",\"format\":\"date\",\"pattern\":\"^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$\"}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "cross-project-brief",
+   "domain": "projects",
+   "summary": "Read another project’s key facts",
+   "description": "Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "cross-project-brief is not offered to you: you do this with your own tool ops__cross_project_brief. Call that instead."
+  },
+  {
+   "name": "cross-project-projects",
+   "domain": "projects",
+   "summary": "List the office’s other projects",
+   "description": "Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "cross-project-projects is not offered to you: you do this with your own tool ops__cross_project_projects. Call that instead."
+  },
+  {
+   "name": "cross-project-search",
+   "domain": "projects",
+   "summary": "Search the office’s other projects",
+   "description": "Searches the office’s OTHER projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, information requests). The project asked from is never included. One call searches at most 40 projects; a numeric `nextOffset` continues as `offset`. A hit is a precedent, not a norm, and only its passage is available. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "cross-project-search is not offered to you: you do this with your own tool ops__cross_project_search. Call that instead."
+  },
+  {
    "name": "project-base-get",
    "domain": "projects",
    "summary": "Read a project’s base knowledge: gate, chain, editions and their roles",
@@ -129,6 +156,33 @@
    "describe": "{\"name\":\"project-intake-get\",\"domain\":\"projects\",\"summary\":\"Read a project’s intake review\",\"description\":\"The project setup from the documents as the person sees it: what ARCHOS read from the documents, the suggestions waiting for a decision, reading progress and what is still open. Answers `{ intake }`. Decide on suggestions with project-intake-decide; finish with project-intake-complete.\",\"annotations\":{\"title\":\"Read a project’s intake review\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "project-intake-reading-needs",
+   "domain": "projects",
+   "summary": "Read what an intake reading still needs",
+   "description": "The needs the project’s profile still has, the files no reading has opened, and the mode, for the intake reading `jobId` names. Only the reading the project is running answers; any other `jobId` is a 409 with reason `stale-reading`. The intake reading calls it in its own run.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"project-intake-reading-needs\",\"domain\":\"projects\",\"summary\":\"Read what an intake reading still needs\",\"description\":\"The needs the project’s profile still has, the files no reading has opened, and the mode, for the intake reading `jobId` names. Only the reading the project is running answers; any other `jobId` is a 409 with reason `stale-reading`. The intake reading calls it in its own run.\",\"annotations\":{\"title\":\"Read what an intake reading still needs\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128}},\"required\":[\"jobId\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\",\"query\"]}}"
+  },
+  {
+   "name": "project-intake-reading-record",
+   "domain": "projects",
+   "summary": "Record values an intake reading found in the documents",
+   "description": "One reading records what a document states for the project: up to 20 values per call, each with its key, value and evidence (file name, page, quote). They become suggestions a person confirms. Answers one result per value and the needs they opened. A 409 with reason `stale-reading` means the reading is no longer the project’s current one.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-intake-reading-record\",\"domain\":\"projects\",\"summary\":\"Record values an intake reading found in the documents\",\"description\":\"One reading records what a document states for the project: up to 20 values per call, each with its key, value and evidence (file name, page, quote). They become suggestions a person confirms. Answers one result per value and the needs they opened. A 409 with reason `stale-reading` means the reading is no longer the project’s current one.\",\"annotations\":{\"title\":\"Record values an intake reading found in the documents\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"values\":{\"minItems\":1,\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"value\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"number\"},{\"type\":\"boolean\"},{\"type\":\"array\",\"items\":{\"type\":\"string\"}},{\"type\":\"null\"}]},\"evidence\":{\"type\":\"object\",\"properties\":{\"fileName\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":512},\"page\":{\"anyOf\":[{\"type\":\"integer\",\"minimum\":1},{\"type\":\"null\"}]},\"quote\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":400}},\"required\":[\"fileName\",\"page\",\"quote\"],\"additionalProperties\":false}},\"required\":[\"key\",\"value\",\"evidence\"],\"additionalProperties\":false}}},\"required\":[\"jobId\",\"values\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "project-intake-reading-withdraw",
+   "domain": "projects",
+   "summary": "Withdraw values an intake reading suggested",
+   "description": "Takes back up to 20 suggestions this reading recorded, by key, when a document does not state them for the project. Refuses values a person gave or confirmed. Answers one result per key. A 409 with reason `stale-reading` means the reading is no longer current.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"project-intake-reading-withdraw\",\"domain\":\"projects\",\"summary\":\"Withdraw values an intake reading suggested\",\"description\":\"Takes back up to 20 suggestions this reading recorded, by key, when a document does not state them for the project. Refuses values a person gave or confirmed. Answers one result per key. A 409 with reason `stale-reading` means the reading is no longer current.\",\"annotations\":{\"title\":\"Withdraw values an intake reading suggested\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"keys\":{\"minItems\":1,\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200}}},\"required\":[\"jobId\",\"keys\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
    "name": "project-intake-start",
    "domain": "projects",
    "summary": "Start ARCHOS reading the documents",
@@ -154,6 +208,15 @@
    "readOnly": true,
    "destructive": false,
    "describe": "{\"name\":\"project-member-list\",\"domain\":\"projects\",\"summary\":\"List a project’s members\",\"description\":\"The people holding a project role: `userId`, `name`, `email`, `role`, `organizationMembershipId`, `roleAssignmentId` (null when access comes through a group or an organization-wide right), plus `viewerUserId` and `nextCursor`. `scope: \\\"organization\\\"` lists everyone, `role` null for those without one. Needs project:members:manage.\",\"annotations\":{\"title\":\"List a project’s members\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"scope\":{\"type\":\"string\",\"enum\":[\"members\",\"organization\"]},\"limit\":{\"description\":\"Default 50, max 200.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":64}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "project-memory-create",
+   "domain": "projects",
+   "summary": "Add a memory item",
+   "description": "Writes one memory item about the project, which its members read: `kind`, `content` (one self-contained sentence, max 2000 characters), optional `confidence`, `pinned`, `topic`. Answers `{ item }` with its id. Needs project:memory:write. Check project-memory-list first so you do not repeat an item. A note about the person asking goes to personal-memory-create, a convention for every project to organization-memory-create. Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "project-memory-create is not offered to you: you do this with your own tool ops__project_memory_create. Call that instead."
   },
   {
    "name": "project-memory-delete",
@@ -1242,7 +1305,25 @@
    "description": "Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"annotation-batch-create\",\"domain\":\"review\",\"summary\":\"Place many annotations at once\",\"description\":\"Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.\",\"annotations\":{\"title\":\"Place many annotations at once\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"annotations\":{\"minItems\":1,\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100000},\"shape\":{\"type\":\"string\",\"enum\":[\"point\",\"region\"]},\"x\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"y\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"w\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"h\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"kind\":{\"default\":\"defect\",\"type\":\"string\",\"enum\":[\"hint\",\"question\",\"defect\"]},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},\"basis\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},\"finding\":{\"type\":\"string\",\"enum\":[\"deviation\",\"undecidable\",\"met\",\"not_read\"]},\"subject\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"description\":\"What the finding is about, e.g. a room number or schedule row; a later check with the same subject here is not raised again once set aside.\"}},\"required\":[\"page\",\"shape\",\"x\",\"y\",\"body\"],\"additionalProperties\":false}},\"findingGroupId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"annotations\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+   "describe": "{\"name\":\"annotation-batch-create\",\"domain\":\"review\",\"summary\":\"Place many annotations at once\",\"description\":\"Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.\",\"annotations\":{\"title\":\"Place many annotations at once\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"annotations\":{\"minItems\":1,\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100000},\"shape\":{\"type\":\"string\",\"enum\":[\"point\",\"region\"]},\"x\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"y\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"w\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"h\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"kind\":{\"default\":\"defect\",\"type\":\"string\",\"enum\":[\"hint\",\"question\",\"defect\"]},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},\"basis\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},\"finding\":{\"type\":\"string\",\"enum\":[\"deviation\",\"undecidable\",\"met\",\"not_read\"]},\"subject\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"description\":\"What the finding is about, e.g. a room number or schedule row; a later check with the same subject here is not raised again once set aside.\"}},\"required\":[\"page\",\"shape\",\"x\",\"y\",\"body\"],\"additionalProperties\":false}},\"findingGroupId\":{\"type\":\"string\",\"format\":\"uuid\"},\"proposed\":{\"description\":\"Sent only by the workspace’s own agent; refused from anyone else. Unset or true: a proposal, which counts once a person takes it over. false: set open in the asker’s name, only when they asked for exactly this annotation; an office may allow only proposals.\",\"type\":\"boolean\"},\"link\":{\"description\":\"Sent only by the workspace’s own agent; refused from anyone else. One short label that joins the same finding on several documents of this conversation.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":80}},\"required\":[\"annotations\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "annotation-create",
+   "domain": "review",
+   "summary": "Place an annotation on a document",
+   "description": "Sets an annotation (page position or text range) with a body; returns its number. It is stored on the revision `versionId` names (else the current one) and, when a newer revision is current, carried on to it at once; `kind` stays `defect` unless given. A check’s result is a `finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told. On a model: a point on page 1 and a `viewpoint`; no `camera` frames its `selection`.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "annotation-create is not offered to you: you do this with your own tool ops__annotation_create. Call that instead."
+  },
+  {
+   "name": "annotation-delete",
+   "domain": "review",
+   "summary": "Delete one of your own annotations",
+   "description": "Deletes your own annotation for good; a discussed or carried one is refused (409): resolve it with annotation-update.",
+   "readOnly": false,
+   "destructive": true,
+   "describe": "annotation-delete is not offered to you: you do this with your own tool ops__annotation_delete. Call that instead."
   },
   {
    "name": "annotation-get",
@@ -1299,6 +1380,15 @@
    "describe": "{\"name\":\"annotation-remind\",\"domain\":\"review\",\"summary\":\"Remind whoever holds an item to move it\",\"description\":\"Tells the person the item waits on now. Refused when it waits on nobody else.\",\"annotations\":{\"title\":\"Remind whoever holds an item to move it\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The annotation id, from annotation-list.\"}},\"required\":[\"id\",\"annotationId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "annotation-reply-create",
+   "domain": "review",
+   "summary": "Reply in an annotation’s thread",
+   "description": "Replies in an annotation’s thread; the flag that addresses the agent, or a mention of it, asks it to answer.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "annotation-reply-create is not offered to you: you do this with your own tool ops__annotation_reply_create. Call that instead."
+  },
+  {
    "name": "annotation-reply-delete",
    "domain": "review",
    "summary": "Take back one of your own replies",
@@ -1342,6 +1432,15 @@
    "readOnly": false,
    "destructive": false,
    "describe": "{\"name\":\"annotation-set-aside-undo\",\"domain\":\"review\",\"summary\":\"Undo setting a finding aside\",\"description\":\"Takes a set-aside finding back to where it was, so later checks raise it again.\",\"annotations\":{\"title\":\"Undo setting a finding aside\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The annotation id, from annotation-list.\"}},\"required\":[\"id\",\"annotationId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "annotation-update",
+   "domain": "review",
+   "summary": "Change, resolve or reassign an annotation",
+   "description": "Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. `expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision, and `undoCarry` takes back the move a new revision made on arrival.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "annotation-update is not offered to you: you do this with your own tool ops__annotation_update. Call that instead."
   },
   {
    "name": "document-annotations-export",
@@ -1599,10 +1698,10 @@
    "name": "document-version-submit",
    "domain": "review",
    "summary": "Send a draft version to review",
-   "description": "Submits a draft for review. `reviewerUserIds` (from document-version-reviewer-list; empty asks the assignees), `orderMessage` the one-sentence order, `dueAt` optional. Reviewers then approve, reject or request changes.",
+   "description": "Submits a draft for review. `reviewerUserIds` (from document-version-reviewer-list; empty asks the assignees) or `reviewer`, one colleague by name or email; `orderMessage` the one-sentence order, `dueAt` optional. Reviewers then approve, reject or request changes.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"document-version-submit\",\"domain\":\"review\",\"summary\":\"Send a draft version to review\",\"description\":\"Submits a draft for review. `reviewerUserIds` (from document-version-reviewer-list; empty asks the assignees), `orderMessage` the one-sentence order, `dueAt` optional. Reviewers then approve, reject or request changes.\",\"annotations\":{\"title\":\"Send a draft version to review\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"reviewerUserIds\":{\"default\":[],\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1}},\"orderMessage\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":500},\"dueAt\":{\"type\":\"string\",\"minLength\":1}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"document-version-submit\",\"domain\":\"review\",\"summary\":\"Send a draft version to review\",\"description\":\"Submits a draft for review. `reviewerUserIds` (from document-version-reviewer-list; empty asks the assignees) or `reviewer`, one colleague by name or email; `orderMessage` the one-sentence order, `dueAt` optional. Reviewers then approve, reject or request changes.\",\"annotations\":{\"title\":\"Send a draft version to review\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"reviewerUserIds\":{\"default\":[],\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1}},\"reviewer\":{\"description\":\"One colleague by name or email, instead of `reviewerUserIds`; an unknown or ambiguous name is refused.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"orderMessage\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":500},\"dueAt\":{\"type\":\"string\",\"minLength\":1}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "drawing-calibration-list",
@@ -1914,10 +2013,10 @@
    "name": "conversation-draft-file",
    "domain": "conversations",
    "summary": "File a draft into the project, or update what was filed from it",
-   "description": "Files a draft (path from its card) into the project, into `folderId` under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` after the person confirmed. 409 `changed-in-project`: only the person decides `overChanges`.",
+   "description": "Files a draft (path from its card) into the project, into `folderId` or the folder named `folder`, under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` after the person confirmed. 409 `changed-in-project`: only the person decides `overChanges`.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"conversation-draft-file\",\"domain\":\"conversations\",\"summary\":\"File a draft into the project, or update what was filed from it\",\"description\":\"Files a draft (path from its card) into the project, into `folderId` under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` after the person confirmed. 409 `changed-in-project`: only the person decides `overChanges`.\",\"annotations\":{\"title\":\"File a draft into the project, or update what was filed from it\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The conversation id (`s_` plus a UUID with underscores), from conversation-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":500},\"title\":{\"type\":\"string\",\"maxLength\":500},\"force\":{\"default\":false,\"type\":\"boolean\"},\"folderId\":{\"description\":\"The folder to file into, from project-folder-list; null files at the project root; omit for the default folder.\",\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]},\"name\":{\"description\":\"The file name in the project; its extension is set to the draft’s own type. Omit to keep the title.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":500},\"as\":{\"description\":\"`revision`: the next revision of the document the draft was made from; `own` (default): a separate file.\",\"type\":\"string\",\"enum\":[\"own\",\"revision\"]},\"overChanges\":{\"description\":\"Write over a revision a person changed since filing.\",\"type\":\"boolean\"},\"changeNote\":{\"description\":\"With `revision`: what changed, one sentence.\",\"type\":\"string\",\"maxLength\":500}},\"required\":[\"path\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+   "describe": "conversation-draft-file is not offered to you: you do this with your own tool ops__conversation_draft_file. Call that instead."
   },
   {
    "name": "conversation-draft-get",
@@ -2154,6 +2253,15 @@
    "describe": "{\"name\":\"personal-memory-clear\",\"domain\":\"collaboration\",\"summary\":\"Delete all personal memory notes\",\"description\":\"Removes every personal note of the person for good, pinned ones included; it cannot be undone. Notes of the project and of the organization are not touched. Answers `{ removed }`, the number of notes removed (0 when there were none). To remove one note use personal-memory-delete.\",\"annotations\":{\"title\":\"Delete all personal memory notes\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false}}"
   },
   {
+   "name": "personal-memory-create",
+   "domain": "collaboration",
+   "summary": "Add a personal memory note",
+   "description": "Keeps one note about the person themself, which only they read, without their name or the third person: `kind` and `content`, optional `pinned` and `topic`. A preference that may be the person’s or the team’s is the person’s; a note about a project goes to project-memory-create. A note saying what one already says returns that one: `{ item, created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, API key, account or identity number) or no letter or digit. To correct a note, remove it with personal-memory-forget first.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "personal-memory-create is not offered to you: you do this with your own tool ops__personal_memory_create. Call that instead."
+  },
+  {
    "name": "personal-memory-delete",
    "domain": "collaboration",
    "summary": "Delete a personal memory note",
@@ -2161,6 +2269,15 @@
    "readOnly": false,
    "destructive": true,
    "describe": "{\"name\":\"personal-memory-delete\",\"domain\":\"collaboration\",\"summary\":\"Delete a personal memory note\",\"description\":\"Removes one personal note for good; it cannot be undone. `itemId` is from personal-memory-list.\",\"annotations\":{\"title\":\"Delete a personal memory note\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"itemId\":{\"type\":\"string\",\"description\":\"The personal memory note id (a UUID), from personal-memory-list.\"}},\"required\":[\"itemId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "personal-memory-forget",
+   "domain": "collaboration",
+   "summary": "Forget a personal memory note by what it says",
+   "description": "Removes the person’s own note that says `content`. Answers `{ removedId, refused: null }`, or `{ removedId: null, refused }`: `not_found` when no note says it, `curated` when the person wrote or pinned the note themself, which only they remove, in their personal memory settings. Never write a contradicting note in place of one that stays.",
+   "readOnly": false,
+   "destructive": true,
+   "describe": "personal-memory-forget is not offered to you: you do this with your own tool ops__personal_memory_forget. Call that instead."
   },
   {
    "name": "personal-memory-list",
@@ -2260,6 +2377,15 @@
    "readOnly": true,
    "destructive": false,
    "describe": "{\"name\":\"project-task-run-list\",\"domain\":\"tasks\",\"summary\":\"List the task runs of a project\",\"description\":\"A project’s task runs, newest first, with status, `taskId`, review and filed document. Filter by `taskId`, `kind`, `status`, `review` (`none`: awaiting task-run-review). Answers `{ runs, nextCursor }`, at most 200 a page; pass `nextCursor` as `cursor` for the next.\",\"annotations\":{\"title\":\"List the task runs of a project\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"default\":50,\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"taskId\":{\"type\":\"string\",\"format\":\"uuid\"},\"kind\":{\"type\":\"string\",\"enum\":[\"deep-research\",\"chat\",\"compliance_check\",\"submission_check\",\"document\",\"revision\"]},\"status\":{\"type\":\"string\",\"enum\":[\"queued\",\"running\",\"succeeded\",\"failed\",\"interrupted\",\"skipped\",\"error\"]},\"review\":{\"type\":\"string\",\"enum\":[\"none\",\"accepted\",\"rejected\"]}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "task-delegate",
+   "domain": "tasks",
+   "summary": "Hand a piece of work to a task",
+   "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (a norm check), `submission_check` (completeness of a submission), `document` (write a document and file it as a draft), `revision` (revise a returned draft; takes the version it revises). `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "task-delegate is not offered to you: you do this with your own tool ops__task_delegate. Call that instead."
   },
   {
    "name": "task-delete",
@@ -2703,6 +2829,15 @@
    "describe": "{\"name\":\"bim-model-list\",\"domain\":\"bim\",\"summary\":\"List the BIM models in scope for a project\",\"description\":\"The IFC models a project can use, each with id, name, revision and `shelf`: `project` (its own upload) or `office` (the office shelf’s, never the project’s building). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and bim-check-confirm.\",\"annotations\":{\"title\":\"List the BIM models in scope for a project\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "bim-model-query",
+   "domain": "bim",
+   "summary": "Ask a structured question of a BIM model",
+   "description": "Exact facts about one model as numbers and rows, for every count, sum and filter about this building; changes nothing. Rooms are IfcSpace elements contained in a storey, so \"which storey\" is answered by containment, not geometry.\nBy `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. `properties` the property names and values the model uses; read it before filtering on a property you have not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId. `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip elements without the quantity and say \"of X of Y elements\", so report both. `profile` project facts the model implies, as proposals. `compliance` the rule catalogue over published values: met, not met, or UNDECIDABLE when the value is not published; it reads no geometry, so it orients and never certifies. `compliance-diff` and `compare` take the older revision in `body.baseModelId`.\nFilters (`ifcTypes`, `storeys`, `nameContains`, `material` as the export names it, `classification`, `globalIds`, `properties`) apply to `elements`, `aggregate` and `takeoff`. An unknown key is rejected. A missing value is a fact about the export, not the building; a number the export lacks (clear height, an unpublished area) is for ifc-measure. A `Link:` path or a BCF export path in a result is data to copy verbatim.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "bim-model-query is not offered to you: you do this with your own tool ops__bim_model_query. Call that instead."
+  },
+  {
    "name": "bim-model-source-get",
    "domain": "bim",
    "summary": "Get a time-limited link to a model’s IFC file",
@@ -2872,6 +3007,15 @@
    "readOnly": true,
    "destructive": false,
    "describe": "{\"name\":\"organization-member-list\",\"domain\":\"organization\",\"summary\":\"List the organization’s members\",\"description\":\"Every active member of the organization with user id, email and display name, read from the identity provider. Organization admins only. Use the user ids for the userId filter of organization-download-log-list.\",\"annotations\":{\"title\":\"List the organization’s members\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}}"
+  },
+  {
+   "name": "organization-memory-create",
+   "domain": "organization",
+   "summary": "Add an organization memory item",
+   "description": "Records one item of organization-wide knowledge that every project then carries and everyone in the organization reads: a convention for all projects, never a finding about one project or one person. Any member may add one. Returns the created item with its id. Check organization-memory-list first to avoid a duplicate.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "organization-memory-create is not offered to you: you do this with your own tool ops__organization_memory_create. Call that instead."
   },
   {
    "name": "organization-memory-delete",

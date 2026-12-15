@@ -18,13 +18,13 @@ from agent.common.bff_http import SignedEnvelope
 from agent.common.json_utils import extract_json
 from agent.common.structured_reply import structured_reply
 from agent.knowledge.personal_memory import VALID_PERSONAL_KINDS
-from agent.knowledge.personal_memory import forget_personal_memory_item
-from agent.knowledge.personal_memory import insert_personal_memory_item
 from agent.knowledge.project_memory import VALID_CONFIDENCES
-from agent.knowledge.project_memory import insert_memory_item
 from agent.knowledge.project_memory import looks_like_personal_data
 from agent.knowledge.project_memory import looks_like_secret
 from agent.knowledge.project_memory import memory_topic
+from agent.memory.notes import forget_personal_memory_item
+from agent.memory.notes import insert_memory_item
+from agent.memory.notes import insert_personal_memory_item
 from agent.memory.reflection_prompt import MAX_NEW_ITEMS
 from agent.memory.reflection_prompt import REFLECTION_SYSTEM_PROMPT
 from agent.memory.restriction import RestrictionDecision
@@ -272,11 +272,7 @@ def _sanitize_findings(
     return [finding for finding in proposed if finding is not None][:MAX_NEW_ITEMS]
 
 
-async def _write_personal_finding(
-    finding: _ReflectionFinding, *, envelope: SignedEnvelope | None, conversation_id: str | None
-) -> dict[str, str] | None:
-    if envelope is None:
-        return None
+async def _write_personal_finding(finding: _ReflectionFinding, *, envelope: SignedEnvelope) -> dict[str, str] | None:
     if finding.supersedes:
         forgot = await asyncio.to_thread(forget_personal_memory_item, envelope=envelope, content=finding.supersedes)
         if forgot.removed_id is None:
@@ -290,7 +286,6 @@ async def _write_personal_finding(
         envelope=envelope,
         kind=finding.kind,
         content=finding.content,
-        conversation_id=conversation_id,
         provenance_type="distillation",
         topic=finding.topic,
     )
@@ -303,23 +298,23 @@ async def _write_finding(
     finding: _ReflectionFinding,
     *,
     project_id: str | None,
-    organization_id: str | None,
-    conversation_id: str | None,
     decision: RestrictionDecision | None = None,
     envelope: SignedEnvelope | None = None,
 ) -> dict[str, str] | None:
+    if envelope is None:
+        return None
     if finding.about == "person":
-        return await _write_personal_finding(finding, envelope=envelope, conversation_id=conversation_id)
+        return await _write_personal_finding(finding, envelope=envelope)
+    if not project_id:
+        return None
     decision = decision or RestrictionDecision(None)
     item_id = await asyncio.to_thread(
         insert_memory_item,
-        scope="project",
+        envelope=envelope,
         project_id=project_id,
-        organization_id=organization_id,
         kind=finding.kind,
         content=finding.content,
         confidence=finding.confidence,
-        conversation_id=conversation_id,
         provenance_type="distillation",
         salience=round(finding.importance / 10.0, 2),
         supersedes_content=finding.supersedes or None,
@@ -338,8 +333,6 @@ async def _record_findings(
     findings: list[_ReflectionFinding],
     *,
     project_id: str | None,
-    organization_id: str | None,
-    conversation_id: str | None,
     decisions: list[RestrictionDecision] | None = None,
     envelope: SignedEnvelope | None = None,
 ) -> list[dict[str, str]]:
@@ -349,8 +342,6 @@ async def _record_findings(
             _write_finding(
                 finding,
                 project_id=project_id,
-                organization_id=organization_id,
-                conversation_id=conversation_id,
                 decision=decision,
                 envelope=envelope,
             )
@@ -387,13 +378,14 @@ async def run_memory_reflection(
     query: str,
     answer: str,
     project_id: str | None,
-    organization_id: str | None,
-    conversation_id: str | None,
     memory_digest: str | None,
     restriction: RestrictionEvidence | None = None,
     personal_memory: str | None = None,
     envelope: SignedEnvelope | None = None,
 ) -> list[dict[str, str]]:
+    if envelope is None:
+        logger.info("Memory reflection: no signed envelope names the person, so nothing can be written")
+        return []
     messages = [
         SystemMessage(content=REFLECTION_SYSTEM_PROMPT),
         HumanMessage(content=_build_user_prompt(query, answer, memory_digest, personal_memory)),
@@ -404,7 +396,7 @@ async def run_memory_reflection(
         has_project=bool(project_id),
         memory_digest=memory_digest,
         personal_memory=personal_memory,
-        can_write_personal=envelope is not None,
+        can_write_personal=True,
     )
     if not findings:
         logger.info("Memory reflection: no new durable findings for this turn")
@@ -413,8 +405,6 @@ async def run_memory_reflection(
     recorded = await _record_findings(
         findings,
         project_id=project_id,
-        organization_id=organization_id,
-        conversation_id=conversation_id,
         decisions=await _project_restrictions(findings, restriction, llm),
         envelope=envelope,
     )

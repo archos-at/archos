@@ -56,15 +56,6 @@ const REFUSAL_MESSAGES: Record<AgentFileRefusal, string> = {
 export const refuse = (refusal: AgentFileRefusal, detail?: string): AgentFileRefusedError =>
   new AgentFileRefusedError(refusal, REFUSAL_MESSAGES[refusal], detail)
 
-export function decodeAgentFileBase64(contentBase64: string): Uint8Array {
-  const bytes = new Uint8Array(Buffer.from(contentBase64, 'base64'))
-  if (bytes.byteLength > AGENT_FILE_MAX_BYTES) {
-    throw new FileTooLargeError({ fileSize: bytes.byteLength, maxSizeBytes: AGENT_FILE_MAX_BYTES })
-  }
-  if (bytes.byteLength === 0) throw refuse('malformed', 'the file is empty')
-  return bytes
-}
-
 export function requireAgentFileType(contentType: string): AgentFileContentType {
   const type = agentFileTypeOf(contentType)
   if (type) return type

@@ -21,22 +21,22 @@ export const delegationOfMark = (
 export function delegationOf(
   session: AuthorizedSession,
   existing: AnnotationRecord,
-  parsed: { delegateToPiloti?: boolean; status?: 'open' | 'resolved' | 'dismissed' },
+  parsed: { delegateToAgent?: boolean; status?: 'open' | 'resolved' | 'dismissed' },
   actor: AnnotationActor,
   now: Date
 ): AnnotationChanges['delegation'] | undefined {
   const cleared = { delegatedBy: null, delegatedAt: null } as const
   const closing = parsed.status === 'resolved' || parsed.status === 'dismissed'
-  if (parsed.delegateToPiloti === undefined) return closing && existing.delegatedBy ? cleared : undefined
+  if (parsed.delegateToAgent === undefined) return closing && existing.delegatedBy ? cleared : undefined
   if (isAgentKind(actor.kind)) throw new ForbiddenError(PRODUCT_NAME + ' cannot delegate a mark to itself.')
-  if (!parsed.delegateToPiloti) return existing.delegatedBy ? cleared : undefined
+  if (!parsed.delegateToAgent) return existing.delegatedBy ? cleared : undefined
   if (!wakesEnabled(session)) {
     throw new ForbiddenError('Delegating to ' + PRODUCT_NAME + ' is not switched on for this organization.', {
       reason: 'piloti-wakes-off',
     })
   }
   if ((parsed.status ?? existing.status) !== 'open') {
-    throw new UnprocessableError('Only an open Anmerkung can be delegated to ' + PRODUCT_NAME + '.', { field: 'delegateToPiloti' })
+    throw new UnprocessableError('Only an open Anmerkung can be delegated to ' + PRODUCT_NAME + '.', { field: 'delegateToAgent' })
   }
   return existing.delegatedBy ? undefined : { delegatedBy: session.userId, delegatedAt: now }
 }

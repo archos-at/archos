@@ -23,7 +23,7 @@
  *     that answers with the requester's own view;
  *   - a share racing a read: the record under the audience lock refuses the
  *     read and records nothing of it;
- *   - `project_lookup` and the workspace door record the same for one document;
+ *   - cross-project-search and a workspace read record the same for one document;
  *   - unchanged: a read spanning the office's projects is refused in a
  *     project's conversation, one naming what the lookup cannot place
  *     everywhere, and a read of the turn's own project runs on the record of its
@@ -341,7 +341,7 @@ describe.skipIf(!url)('the in-product agent’s workspace reads against Postgres
     expect(await recordedFolders(chat)).toEqual([ids.folder])
   })
 
-  it('records the same for one document whether project_lookup or the workspace door hands it out', async () => {
+  it('records the same for one document whether cross-project-search or another workspace read hands it out', async () => {
     const { searchAcrossProjects } = await import('@/lib/cross-project/service')
     const { crossProjectSearchRequestSchema } = await import('@/lib/cross-project/types')
     searchHit.collection = restrictedCollectionName(`proj_readgate_other_${STAMP}`, ids.otherFolder)

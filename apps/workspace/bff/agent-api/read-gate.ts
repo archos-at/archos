@@ -40,10 +40,18 @@ export interface ReadGate {
       readonly domain: AgentOperation['domain']
       readonly path?: AgentOperation['path']
       readonly spansProjects?: AgentOperation['spansProjects']
+      readonly selfJudged?: AgentOperation['selfJudged']
     },
     input?: TargetInput,
   ): Promise<string | null>
-  afterRead(op: { readonly path?: AgentOperation['path']; readonly spansProjects?: AgentOperation['spansProjects'] }, input?: TargetInput): Promise<string | null>
+  afterRead(
+    op: {
+      readonly path?: AgentOperation['path']
+      readonly spansProjects?: AgentOperation['spansProjects']
+      readonly selfJudged?: AgentOperation['selfJudged']
+    },
+    input?: TargetInput,
+  ): Promise<string | null>
   mayHandOnLink(): Promise<boolean>
 }
 
@@ -55,6 +63,7 @@ function buildGate(principal: AgentPrincipal): ReadGate {
   const audienceOnce = () => (audience ??= conversationAudienceOf(principal))
   return {
     async beforeRead(op, input = {}) {
+      if (op.selfJudged) return null
       const now = await audienceOnce()
       if (!now) return null
       const shape = op.path ? { path: op.path, spansProjects: op.spansProjects } : null
@@ -66,7 +75,7 @@ function buildGate(principal: AgentPrincipal): ReadGate {
       return (await recordWorkspaceHandOut(principal, now, judged.handOut)) ? null : READ_REFUSALS.audienceChanged
     },
     async afterRead(op, input = {}) {
-      if (!op.path || !(await audienceOnce())) return null
+      if (op.selfJudged || !op.path || !(await audienceOnce())) return null
       const since = await shelfUseSinceJudged(principal, { path: op.path, spansProjects: op.spansProjects }, input)
       if (!since) return null
       if ('refusal' in since) return since.refusal

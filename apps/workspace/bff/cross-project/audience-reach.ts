@@ -42,6 +42,11 @@ export async function audienceReach(session: AuthorizedSession, conversationId: 
   return reachOver(session, conversationId, audience, chat)
 }
 
+export async function personReach(session: AuthorizedSession): Promise<AudienceReach> {
+  const reach = otherProjectsOf('external', null, true)
+  return { projects: await listChatProjects(session, 'newest'), restrictedFolders: reach.restrictedFolders, version: null, ownProjectId: null }
+}
+
 export async function audienceReachAmong(
   session: AuthorizedSession,
   conversationId: string | null,

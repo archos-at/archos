@@ -209,7 +209,7 @@ the door prompts' `project` argument already completes by name
 A read runs as the requester, and its answer lands in a transcript everyone the
 conversation is shared with reads. There is one rule for what the agent may hand
 out there, [ADR-0094](../adr/0094-the-agent-searches-other-projects-as-the-conversations-audience.md)'s,
-and the door follows it with the code `project_lookup` uses
+and the door follows it with the code the `cross-project-*` lookups use
 (`read-gate.ts` asks, `conversation-audience.ts` decides and records, once per
 read, with the audience read once per MCP request):
 
@@ -261,7 +261,11 @@ read, with the audience read once per MCP request):
   without a `projectId`) and is refused in a project's conversation: it is the
   requester's view of every project, not one the reach can be checked against.
   `read-gate.spec.ts` lists every other agent read that names no place, each
-  with the reason it carries no project's content. A read naming something the
+  with the reason it carries no project's content. The three `cross-project-*`
+  lookups span projects too, but judge their own reach and record their own
+  hand-out in the route (`selfJudged` in `operation.ts`), so the gate lets them
+  through in every conversation; `read-gate.spec.ts` pins that exactly these
+  three carry the mark. A read naming something the
   lookup does not find (a held upload a reviewer could open, a mistyped id, a
   `resourceType` it cannot place) is refused, except the conversation's own id
   before its row exists. A read of another conversation that drew on other
@@ -281,13 +285,20 @@ requester may read every target) is the whole check. A write the agent makes
 directly (`agentWrites: 'direct'`) passes the same two checks in `write-gate.ts`
 instead of the read gate, and a canvas write everyone who opens the document
 sees (`SHARED_WRITES`) is refused once the conversation recorded a restricted
-folder, another project or the owner's shelf.
+folder, another project or the owner's shelf. A direct write is the person's
+own call, so it needs the person's permission: since its memory notes moved
+onto the door (ADR-0221 step 4), an agent can no longer write a project note
+for a member who lacks `project:memory:write`, which the internal memory route
+it used before never asked. A memory route takes the fields only the agent may
+send (the restriction, the judge's verdict, the salience, the provenance) only
+when `actingReaderIsAgent()`, and the conversation from `actingTurn()`
+(`bff/projects/agent-memory.ts`).
 
 `read-gate.spec.ts` walks the real catalog and every backend operation with the
 real judge, and fails if any read outside `AUDIENCE_READS` reaches
 `callOperation`, or any read reaches `callBackendOperation`, in a shared
 conversation. `read-gate.integration.spec.ts` proves the reach, the record, the
-refusals, a share racing a read and the same record as `project_lookup` for one
+refusals, a share racing a read and the same record as `cross-project-search` for one
 document against Postgres.
 
 `annotationsOf` in `operation.ts` states every hint: `readOnlyHint`,
@@ -575,7 +586,7 @@ is no operation, or an operation without an entry, does not compile (the object
 |---|---|---|
 | `external` | an outside agent on an office door (`/api/mcp`, `/api/a2a`), and the OpenAPI document | `true` / `false` |
 | `agent` | the in-product agent on its workspace door | `true`; `false`; `'tool'`: served to it as a named tool (`pinned_tools.json`, written by `pinned-tools.spec.ts`), so its search and describe hide it and `call-operation` still runs it; `'native:<tool>'`: the agent does it with that native tool, so the door hides the operation from it |
-| `agentWrites` | how a write by the in-product agent runs | `'propose'` (the default) or `'direct'`, with the `reason`; seeded with the writes its native tools already make directly (the canvas marks and replies, `remember`) (ADR-0221) |
+| `agentWrites` | how a write by the in-product agent runs | `'propose'` (the default) or `'direct'`, with the `reason`; seeded with the writes its native tools already make directly (the canvas marks and replies) and its memory notes (ADR-0221) |
 | `platform` | platform staff on the platform door (ADR-0126) | `true` for the `platform` domain, absent elsewhere |
 | `app` | an MCP Apps view in an outside agent's host (ADR-0142) | `true` on an app-only tool (`catalog/app-views.ts`) only, with `external` and `piloti` false: a card's button, listed with `_meta.ui.visibility: ["app"]` |
 | `withheld` | nobody | `{ category, reason }`: `external-service`, `product-config`, `model-compute`, `ui-state`, `evidence`, `tenant-content` (a console operation that reads what offices wrote, ADR-0160) |
@@ -586,7 +597,7 @@ audiences), `PLATFORM_PUBLIC` and `tenantContent` (in `exposure/platform.ts`), `
 the agent), `DECISION` (a proposal's own decision, never the agent) and `ASK` (the
 recursion lock). A `native:<tool>` is the name the model binds: a function of
 `shallow_research_agent.tools` in `configs/config_oib_openrouter.yml`, or a
-group's function as `<group>__<function>` (`canvas__mark`).
+group's function as `<group>__<function>` (`canvas__marks`).
 
 **What it decides, and what it does not.** Visibility only: what `tools/list`,
 `search-operations`, `describe-operation`, `call-operation`, the A2A door, the
@@ -627,11 +638,9 @@ ceiling.
 
 | The agent uses | Instead of |
 |---|---|
-| `remember` | `project-memory-create`, `organization-memory-create` |
 | `knowledge_search` | `knowledge-search` |
-| `create_task` | `task-create` |
-| `canvas__mark`, `canvas__update`, `canvas__delete`, `canvas__reply` | `annotation-create`, `annotation-update`, `annotation-delete`, `annotation-reply-create` |
-| `ifc_query`, `ifc_measure` | `bim-model-query`, `ifc-measure` |
+| `task-delegate` (was `create_task`) | `task-delegate` |
+| `ifc_measure` | `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |
 | `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
 | `drawing_measure` | `drawing-measure`, `document-measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
@@ -639,18 +648,17 @@ ceiling.
 Both paths stay open for the file operations the agent also has `propose_file_change`
 for (move, rename, folders, assignments: the native tool refuses a chat in no
 project, where the door is the only path) and for the version operations beside
-`file_draft`. A `file_draft` submit goes straight to review rather than becoming a
-proposal: the reviewer's approval is the person's yes, and the tool submits only
-when the person asked for it in the turn (ADR-0122, amendment of 2026-10-21).
+`conversation_draft_file`. A `document-version-submit` by the agent is a proposal the
+person confirms: the agent never submitted for review before the door, so the door
+does not hand it that power unasked.
 
 Some native tools have no operation, so the exposure config has no entry for them:
 `execute` runs the agent's own JavaScript in the code runner and keeps the files in
 the conversation's working directory
 ([agent-code-execution.md](../design/agent-code-execution.md)). It is how the agent
 works, not a capability of the office's workspace, and a calling agent has its own
-code execution. The files reach the project only through `file_draft`
-(`create_file`, `update_file` on `/api/internal/document-versions`, an internal
-route the reachability spec does not count as person-facing).
+code execution. The files reach the project only through `conversation_draft_file`
+(the catalog operation `conversation-draft-file`, pinned as a tool).
 
 ## Surface parity: canvas and chat
 

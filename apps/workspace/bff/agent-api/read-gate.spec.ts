@@ -46,7 +46,7 @@ import { callDecision, visibleOperations } from './policy'
 import { callOperation } from './dispatch'
 import { admitPersonalShelfRead } from './personal-shelf-read'
 import { runBackendOperation, runOperation } from './discovery'
-import type { AgentOperation } from './operation'
+import { type AgentOperation, annotationsOf } from './operation'
 import { proposeOperation } from './operation-proposals'
 import { KEY_TARGETS, placesOf } from './operation-targets'
 import type { AgentPrincipal } from './principal'
@@ -103,8 +103,8 @@ describe('in a shared conversation', () => {
     vi.mocked(conversationAudienceOf).mockResolvedValue(audienceOf(false))
   })
 
-  const reads = visibleOperations(inProduct()).filter((op) => callDecision(inProduct(), op) === 'run')
-  const unlisted = reads.filter((op) => !AUDIENCE_READS[op.name])
+  const reads = visibleOperations(inProduct()).filter((op) => annotationsOf(op).readOnlyHint && callDecision(inProduct(), op) === 'run')
+  const unlisted = reads.filter((op) => !AUDIENCE_READS[op.name] && !op.selfJudged)
 
   it('has reads to hold (the walk below is not vacuous)', () => {
     expect(unlisted.length).toBeGreaterThan(50)
@@ -204,6 +204,38 @@ describe('in a shared conversation', () => {
     vi.mocked(conversationAudienceOf).mockRejectedValue(new Error('database down'))
     const result = await runOperation(ctx(inProduct()), 'project-get', { params: { id: 'proj_1' } })
     expect(result.isError).toBe(true)
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+})
+
+describe('a read that judges its own reach', () => {
+  const selfJudged = AGENT_OPERATIONS.filter((op) => op.selfJudged)
+
+  it('is exactly the cross-project lookups, each a read whose route records its own hand-out', () => {
+    expect(selfJudged.map((op) => op.name).sort()).toEqual(['cross-project-brief', 'cross-project-projects', 'cross-project-search'])
+    for (const op of selfJudged) {
+      expect(annotationsOf(op).readOnlyHint, op.name).toBe(true)
+      expect(op.spansProjects, op.name).toBe('always')
+    }
+  })
+
+  it.each([
+    ['a shared conversation', false],
+    ['a conversation that is the requester’s alone', true],
+  ])('runs in %s of a project, unjudged and unrecorded by the gate', async (_label, solo) => {
+    vi.mocked(conversationAudienceOf).mockResolvedValue(audienceOf(solo))
+    for (const op of selfJudged) {
+      const result = await runOperation(ctx(inProduct()), op.name, { body: { projectId: '33333333-3333-4333-8333-333333333333', query: 'Traufe' } })
+      expect(result.isError, op.name).toBeUndefined()
+    }
+    expect(callOperation).toHaveBeenCalledTimes(selfJudged.length)
+    expect(recordWorkspaceHandOut).not.toHaveBeenCalled()
+    expect(shelfUseSinceJudged).not.toHaveBeenCalled()
+  })
+
+  it('leaves every other read that spans projects refused in a project conversation', async () => {
+    vi.mocked(conversationAudienceOf).mockResolvedValue(audienceOf(true))
+    expect(text(await runOperation(ctx(inProduct()), 'project-list', {}))).toBe(READ_REFUSALS.spansProjects)
     expect(callOperation).not.toHaveBeenCalled()
   })
 })
@@ -358,7 +390,7 @@ describe('every read of no named place either spans projects or carries no proje
     )
   }
   const unscoped = visibleOperations(inProduct()).filter(
-    (op) => callDecision(inProduct(), op) === 'run' && !op.spansProjects && !namesSomething(op),
+    (op) => annotationsOf(op).readOnlyHint && callDecision(inProduct(), op) === 'run' && !op.spansProjects && !namesSomething(op),
   )
 
   it.each(unscoped.map((op) => [op.name]))('%s is listed with the reason it carries no project’s content', (name) => {

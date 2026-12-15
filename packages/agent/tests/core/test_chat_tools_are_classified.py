@@ -13,7 +13,14 @@ from agent.common.tool_declaration import declared_tools
 
 CONFIG = Path(__file__).resolve().parents[4] / "configs" / "config_oib_openrouter.yml"
 
-PASSAGE_TOOLS = {"knowledge_search", "read_passage", "law_lookup", "project_lookup"}
+PASSAGE_TOOLS = {
+    "knowledge_search",
+    "read_passage",
+    "law_lookup",
+    "ops__cross_project_search",
+    "ops__cross_project_projects",
+    "ops__cross_project_brief",
+}
 
 
 def _sources() -> list[dict]:
@@ -33,6 +40,10 @@ def test_every_tool_that_returns_passages_is_a_data_source():
     )
 
 
+def declared_chat_tool(name: str):
+    return declared(name.split("__", 1)[0]) if "__" in name else declared(name)
+
+
 def test_every_chat_tool_says_whether_it_is_evidence_and_why_not():
     for declaration in declared_tools():
         evidence = declaration.evidence
@@ -50,9 +61,9 @@ def test_a_tool_that_is_not_a_source_is_in_no_data_source():
 def test_every_record_tool_is_a_chat_data_source():
     from agent.core.retrieval_attempts import record_tools
 
-    stale = {name for name in record_tools() if not ((found := declared(name)) and found.chat)} | (
+    stale = {name for name in record_tools() if not ((found := declared_chat_tool(name)) and found.chat)} | (
         record_tools() - _source_tools()
     )
 
-    assert record_tools() == {"project_lookup"}
+    assert record_tools() == {"ops__cross_project_search", "ops__cross_project_projects", "ops__cross_project_brief"}
     assert not stale, f"{stale} in record_tools() is no data-source tool the chat binds"

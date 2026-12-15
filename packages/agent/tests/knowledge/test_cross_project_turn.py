@@ -1,30 +1,26 @@
 from __future__ import annotations
 
-import io
-import json
-import urllib.error
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 
-import agent.knowledge.project_memory as pm
 import agent.project_context as pc
 from agent.cards.model_cards import REFUSED_CONFINED
 from agent.cards.model_cards import validate_model_card
-from agent.common import bff_http
 from agent.common.platform_lessons import LessonsResolution
 from agent.knowledge import scoping
 from agent.knowledge.restricted_use import CrossProjectTurn
 from agent.knowledge.restricted_use import bind_cross_project_turn
 from agent.knowledge.restricted_use import reset_cross_project_turn
-from agent.memory import register as memory_register
-from agent.memory.register import ProjectMemoryRememberConfig
-from agent.memory.register import project_memory_remember
+from agent.memory import notes as memory_notes
+from agent.memory import presenting as memory_presenting
 from agent.stages import TurnFacts
 from agent.stages.flags import TurnFlags
 from agent.stages.memory_reflection import _handler as reflection_handler
 from agent.stages.spec import StageContext
+from agent.tools.workspace import register as workspace
+from agent.tools.workspace.client import ToolResult
 from agent.turn import context as turn_context
 from agent.turn.context import TurnContext
 from agent.turn.context import settle_restriction
@@ -96,6 +92,16 @@ class TestTheTurnLearnsIt:
         assert not settled.tasks_allowed
 
 
+_CROSS_PROJECT = ToolResult(text="refused", is_error=True, problem={"status": 409, "code": "CROSS_PROJECT_MEMORY"})
+
+
+def _note_turn(monkeypatch) -> None:
+    monkeypatch.setattr(pc, "get_project_id_from_context", lambda: "p1")
+    monkeypatch.setattr(pc, "get_organization_id_from_context", lambda: "o1")
+    monkeypatch.setattr(pc, "get_conversation_id_from_context", lambda: "c1")
+    monkeypatch.setattr(pc, "get_request_envelope_from_context", lambda: ("header", "signature"))
+
+
 async def _awaitable(value):
     return value
 
@@ -111,53 +117,40 @@ class TestTheDoorsStayShut:
         assert card is None
         assert refusal is not None and refusal.kind == REFUSED_CONFINED
 
-    async def test_remember_saves_nothing_and_says_why(self, monkeypatch, turn) -> None:
-        monkeypatch.setattr(pc, "get_project_id_from_context", lambda: "p1")
-        monkeypatch.setattr(pc, "get_organization_id_from_context", lambda: "o1")
-        monkeypatch.setattr(pc, "get_conversation_id_from_context", lambda: "c1")
-        insert = MagicMock(return_value="item-1")
-        monkeypatch.setattr(pm, "insert_memory_item", insert)
+    async def test_a_memory_note_saves_nothing_and_says_why(self, monkeypatch, turn) -> None:
+        _note_turn(monkeypatch)
+        door = MagicMock(side_effect=AssertionError("nothing may reach the door"))
+        monkeypatch.setattr(workspace, "call_tool_result", door)
         turn.drew_on_others = True
 
-        async with project_memory_remember(ProjectMemoryRememberConfig(), MagicMock()) as info:
-            result = await info.single_fn(info.input_schema(kind="derived_fact", content="Traufe hinterlüftet."))
+        for name in ("project-memory-create", "organization-memory-create"):
+            result = await workspace.run_call(
+                name, {"body": {"kind": "derived_fact", "content": "Traufe hinterlüftet."}}
+            )
+            assert "other projects" in result
 
-        assert "other projects" in result
-        insert.assert_not_called()
-
-    def test_a_refused_write_never_becomes_a_card_that_would_save_it_anyway(self, monkeypatch) -> None:
+    async def test_a_refused_write_never_becomes_a_card_that_would_save_it_anyway(self, monkeypatch, turn) -> None:
+        _note_turn(monkeypatch)
+        monkeypatch.setattr(workspace, "call_tool_result", MagicMock(return_value=_CROSS_PROJECT))
         cards = MagicMock(return_value=True)
-        monkeypatch.setattr(memory_register, "_emit_memory_proposal_card", cards)
+        monkeypatch.setattr(memory_presenting, "_emit_memory_proposal_card", cards)
 
-        result = memory_register._failure_result(
-            pm.CrossProjectMemoryRefusedError("drew on another project"),
-            kind="derived_fact",
-            content="x",
-            confidence="medium",
+        result = await workspace.run_call(
+            "organization-memory-create", {"body": {"kind": "derived_fact", "content": "Traufe hinterlüftet."}}
         )
 
         assert "other projects" in result
         cards.assert_not_called()
 
     def test_the_memory_client_names_the_bffs_refusal(self, monkeypatch) -> None:
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
-        refusal = urllib.error.HTTPError(
-            "http://frontend/api/internal/memory",
-            409,
-            "Conflict",
-            {},
-            io.BytesIO(json.dumps({"error": "…", "code": "CROSS_PROJECT_MEMORY"}).encode()),
-        )
-        monkeypatch.setattr(bff_http._opener, "open", MagicMock(side_effect=refusal))
+        monkeypatch.setattr(memory_notes, "call_tool_result", MagicMock(return_value=_CROSS_PROJECT))
 
-        with pytest.raises(pm.CrossProjectMemoryRefusedError):
-            pm.insert_memory_item(
-                scope="project",
-                project_id="p1",
-                organization_id="o1",
-                kind="derived_fact",
-                content="Traufe hinterlüftet.",
+        with pytest.raises(memory_notes.NoteRefused) as refused:
+            memory_notes.insert_memory_item(
+                envelope=("header", "signature"), project_id="p1", kind="derived_fact", content="Traufe hinterlüftet."
             )
+
+        assert refused.value.code == memory_notes.CROSS_PROJECT_MEMORY
 
     async def test_reflection_does_not_run(self, monkeypatch) -> None:
         from agent.memory import reflection

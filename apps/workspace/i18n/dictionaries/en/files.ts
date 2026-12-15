@@ -2715,7 +2715,7 @@ export const files = {
     closeThread: 'Close',
     discardDraft: 'Discard draft',
     askAgent: 'Ask {productName} about it',
-    delegateToPiloti: 'Delegate to {productName}',
+    delegateToAgent: 'Delegate to {productName}',
     takeBackFromAgent: 'Take back from {productName}',
     copyLink: 'Copy link',
     linkCopied: 'Link copied',

@@ -4,19 +4,30 @@ import asyncio
 import logging
 
 from agent import project_context
+from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
 
 from ..documents.draft_store import FILED_DOCUMENT_KEY
 from ..documents.draft_store import FILED_HASH_KEY
 from ..documents.draft_store import DraftBackend
-from ..documents.filing import FilingError
-from ..documents.filing import post_document_version
 
 logger = logging.getLogger(__name__)
 
 MAX_CHECKED = 4
 
 CHECK_TIMEOUT_S = 3.0
+
+STATUS_PATH = "/api/internal/document-versions"
+
+
+def read_status(document_id: str, envelope: SignedEnvelope) -> dict:
+    body = bff_http.post_json(
+        STATUS_PATH,
+        {"op": "status", "documentId": document_id},
+        timeout=CHECK_TIMEOUT_S,
+        headers=envelope.headers(),
+    )
+    return body if isinstance(body, dict) else {}
 
 
 def _envelope() -> SignedEnvelope | None:
@@ -25,10 +36,9 @@ def _envelope() -> SignedEnvelope | None:
 
 
 async def _current(document_id: str, envelope: SignedEnvelope) -> dict:
-    payload = {"op": "status", "documentId": document_id}
     try:
-        body = await asyncio.wait_for(asyncio.to_thread(post_document_version, payload, envelope), CHECK_TIMEOUT_S)
-    except FilingError, TimeoutError:
+        body = await asyncio.wait_for(asyncio.to_thread(read_status, document_id, envelope), CHECK_TIMEOUT_S)
+    except bff_http.BffError, TimeoutError:
         logger.info("execute: the project state of a filed draft could not be read")
         return {}
     version = body.get("version")

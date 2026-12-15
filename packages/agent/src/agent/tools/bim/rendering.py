@@ -96,7 +96,7 @@ def _unresolved_message(result: dict[str, Any], fallback: str) -> str:
     if reason == "no_own_model":
         heading = (
             "This project has NO IFC model of its own. Office-shelf models (they belong to no project, often "
-            "samples; read one only if the user names it, via model_name, and never present it as this "
+            "samples; read one only if the user names it, in params.modelId, and never present it as this "
             "project's building)"
         )
     elif reason in {"no_match", "ambiguous"}:
