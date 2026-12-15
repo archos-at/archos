@@ -49,6 +49,9 @@ vi.mock('@/lib/documents/repository', async (importOriginal) => ({
 }))
 
 vi.mock('@/lib/documents/version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findOpenVersion: vi.fn(),
   findPublishedVersion: vi.fn(),
   listDocumentVersions: vi.fn(async () => []),
@@ -515,6 +518,21 @@ describe('fileConversationDraft — a draft made from a project document', () =>
       (error: unknown) => error,
     )
     expect(failure).toMatchObject({ status: 422, details: { reason: 'not-fileable' } })
+    expect(reviseWithAgentWork).not.toHaveBeenCalled()
+  })
+
+  it('tells the agent to read the source again when its draft records no source version, instead of asking for an ifMatch it cannot send', async () => {
+    vi.mocked(readDraftFacts).mockResolvedValue(facts({ derivedFrom: { ...SOURCE, contentHash: null } }))
+    const failure = await fileConversationDraft(session, 'conv-1', {
+      path: '/drafts/Raumbuch.xlsx',
+      as: 'revision',
+      actingHuman: false,
+    }).catch((error: unknown) => error)
+    expect(failure).toMatchObject({
+      status: 422,
+      details: { reason: 'source-version-unknown', next: 'reread-source', documentId: 'doc-raumbuch' },
+    })
+    expect(String((failure as Error).message)).toContain('Read Raumbuch.xlsx again')
     expect(reviseWithAgentWork).not.toHaveBeenCalled()
   })
 

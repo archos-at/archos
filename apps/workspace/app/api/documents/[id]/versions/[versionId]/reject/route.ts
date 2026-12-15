@@ -1,3 +1,4 @@
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { toDocumentVersionView, transitionDocumentVersion } from '@/lib/documents/lifecycle'
 import { refuseRequestSchema } from '@/lib/documents/lifecycle-types'
@@ -11,8 +12,9 @@ export const POST = apiRoute<Params>(
       comment,
       ifMatch,
       request,
+      throughAgentDoor: actingReaderIsAgent(),
     })
-    return { version: toDocumentVersionView(version) }
+    return { version: await toDocumentVersionView(session.organizationId, version) }
   },
   { authz: { enforcedBy: 'transitionDocumentVersion(reject) -> getAccessibleDocument + requireProjectAccess (project:edit | project:documents:write)' } }
 )

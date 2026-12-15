@@ -90,5 +90,6 @@ export const nextRevisionUploadedSchema = z.object({
   documentId: z.string(),
   unchanged: z.boolean(),
   revision: sheetRevisionSchema.nullable(),
+  staleDraft: z.object({ versionId: z.string(), versionNumber: z.number().int() }).nullable().optional(),
 })
 export type NextRevisionUploaded = z.infer<typeof nextRevisionUploadedSchema>

@@ -38,6 +38,9 @@ vi.mock('./repository', () => ({
   replaceDocumentFile: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   insertDocumentVersion: vi.fn(),
   insertPublishedVersion: vi.fn(async (values: Record<string, unknown>) => ({
     version: { id: 'version_1', state: 'published', versionNumber: 1, ...values },

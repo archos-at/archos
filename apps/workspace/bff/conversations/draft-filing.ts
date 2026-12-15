@@ -123,6 +123,7 @@ export interface FileConversationDraftInput {
   force?: boolean
   as?: 'own' | 'revision'
   overChanges?: boolean
+  overNewer?: 'warn' | 'accept'
   changeNote?: string
   release?: boolean
   locale?: Locale

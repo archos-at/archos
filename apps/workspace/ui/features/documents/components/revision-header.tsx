@@ -12,7 +12,6 @@ import { DocumentVersionStateBadge } from './document-version-badge'
 const STAGE_LABEL_KEYS = [
   'lifecycle.states.draft',
   'lifecycle.states.inReview',
-  'lifecycle.states.approved',
   'lifecycle.states.published',
 ] as const
 

@@ -1,15 +1,21 @@
 import 'server-only'
-import { and, eq, ne } from 'drizzle-orm'
+import { and, eq, isNull, ne } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentVersionReviews, documentVersions, type DocumentReviewOutcome, type DocumentSubmitActor, type DocumentVersion, type NewDocumentVersion } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
 import type { DocumentVersionState } from '../lifecycle-vocabulary'
+import { roundCondition } from './rounds'
 import type { Transaction } from './transaction'
+
+export interface SwapExpectation {
+  state: DocumentVersionState
+  round: 'open' | 'none' | 'any'
+}
 
 export async function compareAndSwapVersionState(
   versionId: string,
   organizationId: string,
-  expected: DocumentVersionState,
+  expected: SwapExpectation,
   patch: Partial<Omit<NewDocumentVersion, 'id' | 'organizationId' | 'documentId'>>,
   review?: ReviewRoundWrite,
 ): Promise<DocumentVersion | null> {
@@ -22,7 +28,8 @@ export async function compareAndSwapVersionState(
         and(
           eq(documentVersions.id, versionId),
           eq(documentVersions.organizationId, organizationId),
-          eq(documentVersions.state, expected),
+          eq(documentVersions.state, expected.state),
+          roundCondition(expected.round),
         ),
       )
       .returning()
@@ -34,7 +41,7 @@ export async function compareAndSwapVersionState(
     return await db.transaction(async (tx) => {
       const [row] = await swap(tx)
       if (!row) throw new LostCompareAndSwap()
-      await writeReviewRound(tx, row, review)
+      await writeReviewRound(tx, row, review, expected.round)
       return row
     })
   } catch (error) {
@@ -48,6 +55,7 @@ export type ReviewRoundWrite =
       kind: 'open'
       requestedBy: string
       requestedByActor: DocumentSubmitActor
+      requestedInConversationId: string | null
       reviewerUserIds: readonly string[]
     }
   | {
@@ -57,29 +65,39 @@ export type ReviewRoundWrite =
       comment: string | null
     }
 
-async function writeReviewRound(tx: Transaction, version: DocumentVersion, review: ReviewRoundWrite): Promise<void> {
+async function writeReviewRound(tx: Transaction, version: DocumentVersion, review: ReviewRoundWrite, expectedRound: SwapExpectation['round']): Promise<void> {
   const now = new Date()
   const keys = { organizationId: version.organizationId, documentId: version.documentId, versionId: version.id }
   if (review.kind === 'open') {
-    await tx
+    const opened = await tx
       .insert(documentVersionReviews)
       .values({
         ...keys,
         requestedBy: review.requestedBy,
         requestedByActor: review.requestedByActor,
+        requestedInConversationId: review.requestedInConversationId,
         requestedAt: now,
         reviewerUserIds: [...review.reviewerUserIds],
       })
       .onConflictDoNothing()
+      .returning({ id: documentVersionReviews.id })
+    if (opened.length === 0) throw new LostCompareAndSwap()
     return
   }
-  const decision = { outcome: review.outcome, decidedBy: review.decidedBy, decidedAt: now, comment: review.comment }
+  const decision = {
+    outcome: review.outcome,
+    decidedBy: review.decidedBy,
+    decidedAt: now,
+    comment: review.comment,
+    decidedContentHash: version.contentHash,
+  }
   const decided = await tx
     .update(documentVersionReviews)
     .set(decision)
     .where(and(eq(documentVersionReviews.versionId, version.id), eq(documentVersionReviews.outcome, 'requested')))
     .returning({ id: documentVersionReviews.id })
   if (decided.length > 0) return
+  if (expectedRound === 'open') throw new LostCompareAndSwap()
   await tx.insert(documentVersionReviews).values({
     ...keys,
     requestedBy: version.submittedBy ?? review.decidedBy,
@@ -100,9 +118,10 @@ export async function promoteVersionToPublished(
   versionId: string,
   documentId: string,
   organizationId: string,
-  expected: DocumentVersionState,
+  expected: SwapExpectation,
   patch: Partial<Omit<NewDocumentVersion, 'id' | 'organizationId' | 'documentId'>> = {},
   review?: ReviewRoundWrite,
+  expectedCurrentVersionId?: string | null,
 ): Promise<{ version: DocumentVersion; superseded: DocumentVersion[] } | null> {
   const db = getDb()
   try {
@@ -127,15 +146,16 @@ export async function promoteVersionToPublished(
           and(
             eq(documentVersions.id, versionId),
             eq(documentVersions.organizationId, organizationId),
-            eq(documentVersions.state, expected),
+            eq(documentVersions.state, expected.state),
+            roundCondition(expected.round),
           ),
         )
         .returning()
 
       if (!swapped) throw new LostCompareAndSwap()
-      if (review) await writeReviewRound(tx, swapped, review)
+      if (review) await writeReviewRound(tx, swapped, review, expected.round)
 
-      await tx
+      const moved = await tx
         .update(documents)
         .set({
           publishedVersionId: swapped.id,
@@ -145,7 +165,19 @@ export async function promoteVersionToPublished(
           contentHash: swapped.contentHash,
           updatedAt: new Date(),
         })
-        .where(and(eq(documents.id, documentId), eq(documents.organizationId, organizationId)))
+        .where(
+          and(
+            eq(documents.id, documentId),
+            eq(documents.organizationId, organizationId),
+            expectedCurrentVersionId === undefined
+              ? undefined
+              : expectedCurrentVersionId === null
+                ? isNull(documents.publishedVersionId)
+                : eq(documents.publishedVersionId, expectedCurrentVersionId),
+          ),
+        )
+        .returning({ id: documents.id })
+      if (expectedCurrentVersionId !== undefined && moved.length === 0) throw new LostCompareAndSwap()
 
       return { version: swapped, superseded }
     })

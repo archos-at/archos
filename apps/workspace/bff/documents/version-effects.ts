@@ -20,6 +20,7 @@ import { findPreviousVersion } from './version-repository'
 import type { DocumentVersionEffect, DocumentVersionTransition } from './lifecycle-types'
 import { declareDocuments } from '../files/declaration'
 import { ingestPublishedUpload } from './version-ingest'
+import { standingAfter } from './version-standing'
 
 export interface TransitionInput {
   comment?: string | null
@@ -29,9 +30,13 @@ export interface TransitionInput {
   ifMatch?: string | null
   request?: Request
   actingHuman?: boolean
+  throughAgentDoor?: boolean
   delegateRevision?: boolean
   locale?: Locale
   selfReview?: boolean
+  conversationId?: string | null
+  overNewer?: 'warn' | 'accept'
+  overOlder?: 'warn' | 'accept'
 }
 
 interface EffectContext {
@@ -156,7 +161,7 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
     )
   },
 
-  eventHint: async ({ session, document, version }) => {
+  eventHint: async ({ session, document, version, transition }) => {
     const audience = [session.userId, version.createdBy, version.submittedBy].filter(
       (userId): userId is string => Boolean(userId),
     )
@@ -164,7 +169,7 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
       kind: 'document.version.changed',
       documentId: document.id,
       versionId: version.id,
-      state: version.state,
+      state: standingAfter(transition),
     })
   },
 
@@ -232,7 +237,15 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
   },
 }
 
-const RELEASE_OPS: ReadonlySet<string> = new Set(['submit', 'approve', 'request_changes', 'reject', 'publish'])
+const RELEASE_OPS: ReadonlySet<string> = new Set([
+  'submit',
+  'withdraw',
+  'approve',
+  'request_changes',
+  'reject',
+  'discard',
+  'restore',
+])
 
 export async function runEffects(context: EffectContext): Promise<void> {
   for (const effect of context.transition.effects) {
@@ -247,7 +260,7 @@ export async function runEffects(context: EffectContext): Promise<void> {
     properties: {
       document_id: document.id,
       change: transition.op,
-      state: transition.to,
+      state: standingAfter(transition),
       by: context.input.actingHuman === false ? 'agent' : 'person',
     },
   })

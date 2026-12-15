@@ -161,7 +161,7 @@ async function fileResultFor(
   if (run.kind === 'revision') {
     const subject = run.plan.subject
     if (!subject) throw new UnprocessableError('A revision run carries no version to revise')
-    const draft = await openDraftForRevision(session, subject.documentId)
+    const draft = await openDraftForRevision(session, subject.documentId, { actingHuman: false })
     const replaced = await replaceVersionContent(
       session,
       subject.documentId,

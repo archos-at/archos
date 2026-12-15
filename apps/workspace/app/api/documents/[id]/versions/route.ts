@@ -13,7 +13,7 @@ export const POST = apiRoute<Params>(
   async ({ session, params, request }) => {
     await parseJsonBody(request, forkDraftRequestSchema)
     const version = await forkDraftVersion(session, params.id, request)
-    return { version: toDocumentVersionView(version) }
+    return { version: await toDocumentVersionView(session.organizationId, version) }
   },
   {
     authz: {

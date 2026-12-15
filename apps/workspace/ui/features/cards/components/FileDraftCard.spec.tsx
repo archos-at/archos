@@ -327,7 +327,7 @@ describe('FileDraftCard — filing', () => {
     expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
   })
 
-  for (const versionState of ['draft', 'in_review', 'changes_requested', 'approved', 'published'] as const) {
+  for (const versionState of ['draft', 'in_review', 'changes_requested', 'published', 'discarded'] as const) {
     it(`shows a filed file as in the project, with no submit and no review state (${versionState})`, () => {
       render(<FileDraftCard {...XLSX} documentId="doc-1" versionId="ver-1" versionState={versionState} />)
 
