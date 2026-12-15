@@ -60,9 +60,9 @@ CHAT_WORDING = {
             "(`surface_documents` does).",
         ),
         (
-            "Returns: numbered passages with Source, Citation (the document's name; cite it as given),",
-            "Returns: passages, each headed by its id `[S…]`, which the answer cites, with Source, Citation (the "
-            "document's name, for `document` in look or show_in_viewer),",
+            "Returns: numbered passages with Source, Citation (file name and page; cite it as given),",
+            "Returns: passages, each headed by its id `[S…]`, which the answer cites, with Source, Citation (file "
+            "name and page; the name alone is `document` in look or show_in_viewer),",
         ),
     ),
     "list_files": (

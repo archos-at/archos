@@ -112,3 +112,8 @@ def test_every_structured_output_schema_is_in_the_snapshot(entries: dict) -> Non
     assert missing == [], (
         f"A structured-output schema the snapshot does not hold; add it to model_facing_text: {missing}"
     )
+
+
+def test_only_the_chat_promises_passage_ids(entries: dict) -> None:
+    promised = sorted(key for key, entry in entries.items() if key.startswith("tool:intake:") and "[S…]" in str(entry))
+    assert not promised, f"only the chat's grounding middleware heads passages with [S…] ids: {promised}"
