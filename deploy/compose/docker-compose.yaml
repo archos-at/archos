@@ -12,8 +12,8 @@
 #   postgres     - PostgreSQL for jobs and checkpoints
 #
 # One backend image runs as four processes (ADR-0082). The frontend reaches the
-# api role with BACKEND_URL for every HTTP call, and the chat role with
-# BACKEND_CHAT_URL for the WebSocket alone.
+# api role with BACKEND_URL for every other HTTP call, and the chat role with
+# BACKEND_CHAT_URL for the WebSocket and a design system's sample files.
 #
 # Build targets (backend only):
 #   dev     - Development build (includes CLI)
