@@ -384,6 +384,10 @@
     "de": "Ein Dokument wird jetzt als bereit angezeigt, sobald es gelesen wurde, statt erst, wenn jemand die Dateiliste erneut öffnet, und eine Datei, deren Upload durch eine vorübergehende Speicherstörung unterbrochen wurde, wird innerhalb von Sekunden erneut gelesen, statt fehlzuschlagen."
   },
   {
+    "en": "A document opened in one project no longer opens on its own beside another project's chat, and that chat no longer asks about it.",
+    "de": "Ein in einem Projekt geöffnetes Dokument wird nicht mehr automatisch neben dem Chat eines anderen Projekts geöffnet, und dieser Chat fragt nicht mehr danach."
+  },
+  {
     "en": "A document opens the same way everywhere, as a page beside the rail or beside the chat, with its name, „{productName} fragen“, „Details“ and ⋯ in one row; „Details“ stays closed until you open it, beside the document when there is room and from the bottom when there is not.",
     "de": "Ein Dokument öffnet sich überall gleich, als Seite neben der Leiste oder neben dem Chat, mit seinem Namen, „{productName} fragen“, „Details“ und ⋯ in einer Zeile; „Details“ bleibt zu, bis Sie es öffnen, neben dem Dokument, wenn Platz ist, sonst von unten."
   },
@@ -630,6 +634,10 @@
   {
     "en": "A file you filed as the next revision of another, and that the content check held back, is now linked to that older revision once a reviewer allows it, instead of arriving on its own. If the older revision has been archived or removed by then, the allowed file arrives on its own; if it was renamed, the link still finds it.",
     "de": "Eine Datei, die Sie als nächste Revision einer anderen eingereicht haben und die bei der Inhaltsprüfung zurückgehalten wurde, wird nach der Freigabe durch einen Prüfer nun mit der älteren Revision verknüpft, statt eigenständig zu erscheinen. Ist die ältere Revision zu diesem Zeitpunkt archiviert oder entfernt, erscheint die freigegebene Datei eigenständig; wurde sie umbenannt, wird sie für die Verknüpfung weiterhin gefunden."
+  },
+  {
+    "en": "A file you have open beside the chat now shows its new version as soon as you update it in the project. Before, after „Im Projekt aktualisieren“ the open file kept showing the old pages until you closed it, although the download already had the new version.",
+    "de": "Eine Datei, die Sie neben dem Chat geöffnet haben, zeigt jetzt sofort ihre neue Version an, sobald Sie sie im Projekt aktualisieren. Bisher zeigt die geöffnete Datei nach „Im Projekt aktualisieren“ weiterhin die alten Seiten, bis Sie sie schließen, obwohl der Download bereits die neue Version enthält."
   },
   {
     "en": "A file you have open in the chat is now a hint, not a limit: {productName} reads it first, and your question still reaches the project's other documents, the office library, the building law and the web. Before, an open file kept the answer to that one document, so \"compare this with the fire safety concept\" could not work.",
@@ -1088,6 +1096,10 @@
     "de": "Ein Projektadministrator, der das Bild eines Kollegen prüft, sieht es, solange dessen Prüfung noch läuft."
   },
   {
+    "en": "A project chat now always searches the project's own files, whichever sources you chose for the message. Before, it could answer that project knowledge was not switched on for it, although the documents lay in the project.",
+    "de": "Der Projekt-Chat durchsucht jetzt immer die eigenen Dateien des Projekts, unabhängig davon, welche Quellen Sie für die Nachricht auswählen. Bisher kann er antworten, dass das Projektwissen nicht aktiviert ist, obwohl die Dokumente im Projekt liegen."
+  },
+  {
     "en": "A project document under a legal hold can no longer be deleted into the Papierkorb. „Löschen“ says that the document is under a legal hold, and it stays where it is.",
     "de": "Ein Projektdokument, für das eine rechtliche Sperre gilt, lässt sich nicht mehr in den Papierkorb löschen. „Löschen“ sagt, dass das Dokument einer rechtlichen Sperre unterliegt, und es bleibt, wo es ist."
   },
@@ -1346,6 +1358,10 @@
   {
     "en": "A room's card on a plan leads with its area, in larger type, with the room's name under it. „Wie gemessen“ and „Alle Räume“ carry an icon, and „Rückgängig“ is a button beside who corrected the room.",
     "de": "Die Karte eines Raums im Plan zeigt zuerst die Fläche in größerer Schrift, darunter den Raumnamen. „Wie gemessen“ und „Alle Räume“ sind mit einem Symbol versehen, und „Rückgängig“ ist eine Schaltfläche neben der Person, die den Raum korrigiert hat."
+  },
+  {
+    "en": "A run that never finished no longer shows as starting or running forever. After a day it is marked failed, so you can start it again.",
+    "de": "Ein Lauf, der nie abgeschlossen wurde, wird nicht mehr dauerhaft als gestartet oder laufend angezeigt. Nach einem Tag wird er als fehlgeschlagen markiert, sodass Sie ihn erneut starten können."
   },
   {
     "en": "A scanned PDF is now read word for word, up to 500 pages, tables included, and the file says how many pages were not read. Before, only its first 20 pages were looked at and those were described rather than read, so the conditions in a scanned permit could not be found.",
@@ -1866,6 +1882,10 @@
   {
     "en": "An answer reads at one text size, and the lightest text is a touch heavier, so long answers are easier to read.",
     "de": "Eine Antwort erscheint in einheitlicher Schriftgröße, und der hellste Text ist etwas kräftiger, damit lange Antworten leichter lesbar sind."
+  },
+  {
+    "en": "An answer shows a model element or a highlighted view only for elements {productName} actually found in the model, never for one it made up.",
+    "de": "Eine Antwort zeigt ein Modellelement oder eine hervorgehobene Ansicht nur für Elemente von {productName}, die tatsächlich im Modell gefunden wurden – niemals für erfundene Elemente."
   },
   {
     "en": "An answer that counts symbols on a plan no longer shows an empty „Angesehen“ card: the places it counted are ringed on the plan.",
@@ -2594,6 +2614,10 @@
   {
     "en": "Colleagues' colours on the drawing are darker, so their names on pointers, cursor chat and pins stay readable in every colour.",
     "de": "Die Farben Ihrer Kolleginnen und Kollegen in der Zeichnung sind dunkler, damit ihre Namen auf Zeigern, im Cursor-Chat und auf Pins in jeder Farbe lesbar bleiben."
+  },
+  {
+    "en": "Coming back to the chat from another page, or after the page loads again, now opens the chat you last worked in, not an earlier one that only looked newer in the history.",
+    "de": "Wenn Sie von einer anderen Seite zum Chat zurückkehren oder die Seite erneut geladen wurde, öffnet sich jetzt der Chat, in dem Sie zuletzt gearbeitet haben – nicht ein früherer, der im Verlauf nur neuer erschien."
   },
   {
     "en": "Common words that appear in nearly every document no longer use up search results. Answers can then cite more of the documents that differ on the question.",
@@ -7642,6 +7666,10 @@
   {
     "en": "When {productName} is asked about an Anmerkung drawn as a free shape, it now receives the shape as you drew it, not only the rectangle around it. This is the groundwork for answers about exactly the place you outlined.",
     "de": "Wenn {productName} zu einer als Freiform gezeichneten Anmerkung befragt wird, erhält es nun die Form so, wie Sie sie gezeichnet haben, und nicht nur das umgebende Rechteck. Das ist die Grundlage für Antworten zu genau dem Bereich, den Sie umrissen haben."
+  },
+  {
+    "en": "When {productName} looks closely at part of a drawing, it now sees that part with its surroundings, so a label or room the box cuts is read whole. Before, an answer could end with a note that the crop had cut off what you asked about.",
+    "de": "Wenn {productName} einen Teil einer Zeichnung genauer betrachtet, berücksichtigt es nun auch dessen Umgebung, sodass angeschnittene Beschriftungen oder Räume vollständig erfasst werden. Bisher konnte eine Antwort mit dem Hinweis enden, dass der Ausschnitt das Gesuchte abgeschnitten hatte."
   },
   {
     "en": "When {productName} looks up the law through a link to one paragraph of a gazette, it now reads that paragraph and cites it, instead of reporting it found the law but could not read it. A link to a law's table of contents is no longer cited as if its headings were the law's text.",
