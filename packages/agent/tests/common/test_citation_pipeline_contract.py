@@ -715,12 +715,12 @@ class TestAReadVersionReachesTheWire:
             "sha256:ab12",
         )
 
-    def test_two_reads_of_one_page_keep_the_version_read_first(self):
+    def test_two_reads_of_one_page_in_two_versions_stay_two_sources(self):
         from agent.common.source_records import SourceVersion
 
         registry = SourceRegistry()
         registry.add(self._entry("records", SourceVersion(id=self.VERSION_ID, number=2)))
         registry.add(self._entry("records", SourceVersion(id="dddddddd-0000-4000-8000-00000000000d", number=3)))
 
-        (kept,) = [entry for entry in registry._all if entry.citation_key == "Plan.pdf, p.2"]
-        assert (kept.version_id, kept.version_number) == (self.VERSION_ID, 2)
+        kept = [entry for entry in registry._all if entry.citation_key == "Plan.pdf, p.2"]
+        assert sorted(entry.version_number for entry in kept) == [2, 3]
