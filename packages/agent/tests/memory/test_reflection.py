@@ -6,15 +6,17 @@ import pytest
 
 from agent.common import bff_http
 from agent.knowledge.personal_memory import VALID_PERSONAL_KINDS
-from agent.knowledge.personal_memory import PersonalMemoryForget
-from agent.knowledge.personal_memory import PersonalMemoryWrite
 from agent.knowledge.project_memory import VALID_CONFIDENCES
 from agent.knowledge.project_memory import VALID_KINDS
 from agent.memory import reflection as R
+from agent.memory.notes import PersonalMemoryForget
+from agent.memory.notes import PersonalMemoryWrite
 from agent.stages import TurnFacts
 from agent.stages import registry as stage_registry
 from agent.stages import schedule_post_answer_stages
 from agent.stages.memory_reflection import MEMORY_REFLECTION
+
+_ENVELOPE = bff_http.SignedEnvelope(header="env-header", signature="env-signature")
 
 
 class _FakeResponse:
@@ -295,8 +297,6 @@ class TestImportance:
             query="q",
             answer="a",
             project_id="proj-1",
-            organization_id=None,
-            conversation_id="c",
             memory_digest=None,
         )
 
@@ -399,13 +399,11 @@ class TestRunMemoryReflection:
             query="Should we do a flat or pitched roof?",
             answer="You decided on a flat roof for the top storey.",
             project_id="proj-1",
-            organization_id="org-1",
-            conversation_id="conv-1",
             memory_digest="(none)",
         )
 
         assert ids == [{"id": "id-1", "kind": "decision", "content": "Client chose a flat roof.", "about": "project"}]
-        assert recorded[0]["scope"] == "project"
+        assert recorded[0]["envelope"] == _ENVELOPE
         assert recorded[0]["project_id"] == "proj-1"
         assert recorded[0]["kind"] == "decision"
         assert recorded[0]["provenance_type"] == "distillation"
@@ -433,8 +431,6 @@ class TestRunMemoryReflection:
             query="Doch, es ist eine Betriebsanlage.",
             answer="Dann ist OIB-RL 2.1 sehr wohl anwendbar.",
             project_id="proj-1",
-            organization_id="org-1",
-            conversation_id="conv-1",
             memory_digest=digest,
         )
 
@@ -456,8 +452,6 @@ class TestRunMemoryReflection:
             query="Flat or pitched?",
             answer="You decided on a flat roof.",
             project_id="proj-1",
-            organization_id="org-1",
-            conversation_id="conv-1",
             memory_digest="(none)",
         )
 
@@ -474,8 +468,6 @@ class TestRunMemoryReflection:
             query="q",
             answer="a",
             project_id="proj-1",
-            organization_id="org-1",
-            conversation_id="conv-1",
             memory_digest=None,
         )
 
@@ -495,8 +487,6 @@ class TestRunMemoryReflection:
             query="q",
             answer="a",
             project_id="proj-1",
-            organization_id=None,
-            conversation_id="c",
             memory_digest=None,
         )
 
@@ -514,8 +504,6 @@ class TestRunMemoryReflection:
             query="q",
             answer="a",
             project_id="proj-1",
-            organization_id=None,
-            conversation_id="c",
             memory_digest=None,
         )
 
@@ -534,8 +522,6 @@ class TestRunMemoryReflection:
                 query="q",
                 answer="a",
                 project_id="proj-1",
-                organization_id=None,
-                conversation_id="c",
                 memory_digest=None,
             )
 
@@ -551,8 +537,6 @@ class TestRunMemoryReflection:
             query="hi",
             answer="hello",
             project_id="proj-1",
-            organization_id=None,
-            conversation_id="c",
             memory_digest=None,
         )
         assert ids == []
@@ -567,8 +551,6 @@ class TestRunMemoryReflection:
             query="q",
             answer="a",
             project_id="proj-1",
-            organization_id=None,
-            conversation_id="c",
             memory_digest=None,
         )
         assert ids == []
@@ -586,8 +568,6 @@ class TestRunMemoryReflection:
             query="q",
             answer="a",
             project_id="proj-1",
-            organization_id=None,
-            conversation_id="c",
             memory_digest=None,
         )
         assert ids == []  # error swallowed, nothing recorded
@@ -612,8 +592,6 @@ class TestRunMemoryReflection:
             query="q",
             answer="a",
             project_id="proj-1",
-            organization_id=None,
-            conversation_id="c",
             memory_digest=None,
         )
 
@@ -641,8 +619,6 @@ class TestRunMemoryReflection:
                 query="q",
                 answer="a",
                 project_id="proj-1",
-                organization_id=None,
-                conversation_id="c",
                 memory_digest=None,
             ),
             timeout=10,
@@ -660,8 +636,6 @@ class TestRunMemoryReflection:
             query="q",
             answer="a",
             project_id="proj-1",
-            organization_id=None,
-            conversation_id="c",
             memory_digest=None,
         )
         assert ids == []
@@ -706,8 +680,6 @@ class TestRestrictedReflection:
             query="Was ist vereinbart?",
             answer="Pauschal 184.000 EUR; Flachdach.",
             project_id="proj-1",
-            organization_id="org-1",
-            conversation_id="conv-1",
             memory_digest=None,
             restriction=evidence,
         )
@@ -753,12 +725,12 @@ class TestMemoryReflectionAsAStage:
         base = TurnFacts(
             conversation_id="c",
             organization_id=None,
+            envelope=_ENVELOPE,
             project_id="proj-1",
             query="q",
             answer="a",
             routing_decision="shallow",
             enabled_stages=frozenset({"memory_reflection"}),
-            envelope=_ENVELOPE,
         )
         return dataclasses.replace(base, **overrides)
 
@@ -821,9 +793,6 @@ class TestMemoryReflectionAsAStage:
         )
         outcomes = await self._run(self._facts(), _FakeLLM("{}"))
         assert outcomes["memory_reflection"].status == "timeout"
-
-
-_ENVELOPE = bff_http.SignedEnvelope(header="env-header", signature="env-signature")
 
 
 def _person(**fields):
@@ -945,8 +914,6 @@ class TestPersonalFindingsAreWrittenToPersonalMemory:
             query="Bitte künftig kurz antworten. Wir nehmen das Flachdach.",
             answer="Verstanden.",
             project_id="proj-1",
-            organization_id="org-1",
-            conversation_id="conv-1",
             memory_digest=None,
             restriction=restriction,
             envelope=envelope,
@@ -964,7 +931,6 @@ class TestPersonalFindingsAreWrittenToPersonalMemory:
                 "envelope": _ENVELOPE,
                 "kind": "preference",
                 "content": "Prefers short answers without tables.",
-                "conversation_id": "conv-1",
                 "provenance_type": "distillation",
                 "topic": "",
             }
@@ -991,18 +957,14 @@ class TestPersonalFindingsAreWrittenToPersonalMemory:
                 content="Mit Vornamen ansprechen.", supersedes="Mit Lord ansprechen.", confidence="high", importance=3
             )
         )
-        await R._write_personal_finding(finding, envelope=_ENVELOPE, conversation_id="conv-1")
+        await R._write_personal_finding(finding, envelope=_ENVELOPE)
 
         assert forgotten == ["Mit Lord ansprechen."]
         assert personal == written
 
     @pytest.mark.asyncio
-    async def test_without_an_envelope_no_finding_reaches_any_memory(self, monkeypatch):
-        recorded, project, personal = await self._run(monkeypatch, envelope=None)
-
-        assert personal == []
-        assert project == []
-        assert recorded == []
+    async def test_without_an_envelope_nothing_is_written_for_lack_of_a_person_to_write_as(self, monkeypatch):
+        assert await self._run(monkeypatch, envelope=None) == ([], [], [])
 
     @pytest.mark.asyncio
     async def test_only_the_project_finding_is_judged_for_restriction(self, monkeypatch):
@@ -1072,8 +1034,6 @@ class TestTopics:
             query="q",
             answer="a",
             project_id="proj-1",
-            organization_id="org-1",
-            conversation_id="conv-1",
             memory_digest=None,
             envelope=_ENVELOPE,
         )
@@ -1101,8 +1061,6 @@ class TestTopics:
             query="q",
             answer="a",
             project_id="proj-1",
-            organization_id="org-1",
-            conversation_id="conv-1",
             memory_digest=None,
         )
 

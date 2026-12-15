@@ -1376,12 +1376,11 @@ same thing.
 | "What is this model of?" | Retrieval over the ingested digest — a document-shaped question. |
 | "How many external walls on the ground floor?" | `lib/bim/element-filter-sql.ts` and `lib/bim/aggregate-sql.ts` → SQL over `bim_elements`. A `COUNT(*)` with a `WHERE`; an LLM summing forty thousand elements from retrieved prose is a fact turned into a guess. |
 
-The agent reaches the second through the `ifc_query` tool
-(`packages/agent/src/agent/tools/bim/register.py`), which posts to
-`POST /api/internal/bim/query` with the shared service token and the turn's
-signed request-context envelope, which names the office, project and person
-the read runs as. Models are addressed by
-project and file name; no UUID travels through a conversation.
+The agent reaches the second through the `ops__bim_model_query` tool, the pinned
+operation `bim-model-query` (`POST /api/bim/models/[modelId]/query`) run as the
+person it acts for. Its presenter (`packages/agent/src/agent/tools/bim/model_query.py`)
+resolves the model the agent names by file name against `bim-model-list`, so no UUID
+travels through a conversation.
 
 ### What a large model costs, and where that cost was removed
 
@@ -1460,7 +1459,7 @@ the code is:
 
 ### The BFF is not a trace producer, so the tool speaks for it
 
-`ifc_query` is the one expensive thing in a turn that Langfuse (ADR-0044)
+`ops__bim_model_query` is the one expensive thing in a turn that Langfuse (ADR-0044)
 cannot see into: the work happens in the BFF, which exports OTel logs and no
 traces, so the span is a duration and a rendered string. The tool therefore
 records the shape of the call — operation, outcome, model, size, and whether
@@ -1519,7 +1518,7 @@ on demand, one step at a time.
 element, highlight groups, x-ray — in the query string, and the model page reads
 its state from there. That one decision is what makes the rest possible: a
 validation finding becomes a shareable link, a card opens the model already
-focused, the `ifc_query` tool emits a `Link:` per element row so an answer can
+focused, the `ops__bim_model_query` tool emits a `Link:` per element row so an answer can
 name a wall as a chip that opens it (`features/bim/components/ifc-element-chip.tsx`,
 supplied to the markdown renderer through `InternalLinkProvider`), and the
 property panel turns the current selection into a chat question carrying its
@@ -1788,12 +1787,14 @@ The agent can now persist curated findings across turns. Full design:
 `docs/architecture/project-memory-design.md`. Key facts:
 
 - **Single-writer**: the `app` DB has exactly one writer, the Next.js BFF.
-  The backend `remember` tool never touches the DB — it POSTs to the internal
-  BFF endpoint `POST /api/internal/memory`
-  (`apps/workspace/app/api/internal/memory/route.ts`), authenticated by the
-  shared service token `INTERNAL_API_TOKEN` (`x-internal-token`
-  header; the route fails closed with 503 when the token is unconfigured).
-  Backend client: `packages/agent/src/agent/knowledge/project_memory.py`, over
+  The agent never touches the DB: it writes memory with the person's own
+  operations (`project-memory-create`, `organization-memory-create`,
+  `personal-memory-create`, `personal-memory-forget`) over the MCP door,
+  signed with the turn's envelope, so it needs the person's permission
+  (ADR-0221). The model calls them as pinned tools, shaped by
+  `packages/agent/src/agent/memory/presenting.py`; the reflection stage calls
+  them through `packages/agent/src/agent/memory/notes.py`. The digest is still
+  read from `GET /api/internal/memory/digest`, over
   `packages/agent/src/agent/common/bff_http.py`, the one client every agent-side call to
   the BFF goes through (base URL from `FRONTEND_INTERNAL_URL`, then
   `FRONTEND_URL`, default `http://frontend:3000`; redirects refused).
@@ -1821,8 +1822,8 @@ The agent can now persist curated findings across turns. Full design:
   (`personal_memory`, row-level security on the person). The same turn-context
   response carries the asker's block as `personalMemory`, only when the asker
   alone reads the answer, and `temporary`, which tells the agent to skip its
-  memory writers. The agent writes through `POST /api/internal/personal-memory`
-  (`packages/agent/src/agent/knowledge/personal_memory.py`). The design is in
+  memory writers. The agent writes through `personal-memory-create` over the
+  MCP door, as the person. The design is in
   `project-memory-design.md`, first section.
 
 ## 8b. Runtime model overrides & usage metering (2026-07-07)

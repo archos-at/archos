@@ -32,7 +32,9 @@ PROPOSALS_PATH = "/api/internal/proposals"
 ANNOTATIONS_PATH = "/api/internal/document-annotations"
 ABILITIES = frozenset({"proposals", "marks"})
 PROPOSAL_KINDS = frozenset({"file_operation", "memory", "project_profile"})
-WRITE_PATHS = ("/api/internal/document-versions", "/api/internal/document-annotations", "/api/internal/tasks")
+WRITE_PATHS = ("/api/internal/document-versions", "/api/internal/document-annotations")
+MCP_PATH = "/api/mcp"
+LOOKUP_PREFIX = "cross-project-"
 
 Embed = Callable[[list[str]], "list[list[float]] | None"]
 
@@ -98,6 +100,20 @@ def _fuse(dense: list[float | None], lexical: list[float]) -> list[float | None]
         for rank, (_score, index) in enumerate(reversed(ranked)):
             fused[index] += 1 / (RRF_K + rank + 1)
     return [value if value > 0 else None for value in fused]
+
+
+def _hand_out(handed: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "collections": list(dict.fromkeys(str(item["collection"]) for item in handed)),
+        "restricting": any(item["status"] != "closed" or bool(item.get("restricted")) for item in handed),
+    }
+
+
+def _lookup_called(body: dict[str, Any]) -> str | None:
+    params = body.get("params") if isinstance(body.get("params"), dict) else {}
+    arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+    name = arguments.get("name") if params.get("name") == "call-operation" else None
+    return name if isinstance(name, str) and name.startswith(LOOKUP_PREFIX) else None
 
 
 def _document_text(document: dict[str, Any]) -> str:
@@ -232,13 +248,17 @@ class FixtureOffice:
                 )
         hits.sort(key=lambda hit: hit["score"], reverse=True)
         following = offset + len(page)
+        decisions, permits, kept = self._decisions(page, query), self._permits(page, query), hits[:limit]
         return {
-            "decisions": self._decisions(page, query),
-            "permits": self._permits(page, query),
-            "hits": hits[:limit],
+            "decisions": decisions,
+            "permits": permits,
+            "hits": kept,
             "projectsInScope": len(scope),
             "projectsSearched": len(page),
             "nextOffset": following if following < len(scope) else None,
+            "handOut": _hand_out(
+                [{**item, "status": item["project"]["status"]} for item in (*decisions, *permits, *kept)]
+            ),
         }
 
     def _decisions(self, page: list[dict[str, Any]], query: str) -> list[dict[str, Any]]:
@@ -310,8 +330,9 @@ class FixtureOffice:
             return not needle or needle in _fold(f"{project['name']} {address}")
 
         matching = [project for project in [self.current, *self.projects.values()] if found(project)]
-        listed = matching[: int(body.get("limit") or 10)]
-        return {"projects": [self._listed(project) for project in listed], "total": len(matching)}
+        listed = [self._listed(project) for project in matching[: int(body.get("limit") or 10)]]
+        others = [project for project in listed if not project["current"]]
+        return {"projects": listed, "total": len(matching), "handOut": _hand_out(others)}
 
     def brief(self, body: dict[str, Any]) -> dict[str, Any] | None:
         project = self.projects.get(str(body.get("projectId") or ""))
@@ -321,7 +342,31 @@ class FixtureOffice:
             "project": self._listed(project),
             "summary": project.get("summary"),
             "facts": self.rendered["briefs"].get(project["id"], ""),
+            "handOut": _hand_out([self._listed(project)]),
         }
+
+    def lookup(self, body: dict[str, Any]) -> dict[str, Any] | None:
+        operation = _lookup_called(body)
+        if operation is None:
+            return None
+        arguments = body["params"]["arguments"]
+        call_input = arguments.get("input") if isinstance(arguments.get("input"), dict) else {}
+        asked = call_input.get("body") if isinstance(call_input.get("body"), dict) else {}
+        found = {
+            "cross-project-search": self.search,
+            "cross-project-projects": self.projects_listing,
+            "cross-project-brief": self.brief,
+        }.get(operation, lambda _asked: None)(asked)
+        result: dict[str, Any] = (
+            {"content": [{"type": "text", "text": json.dumps(found, ensure_ascii=False)}], "structuredContent": found}
+            if found is not None
+            else {
+                "isError": True,
+                "content": [{"type": "text", "text": "Not found (HTTP 404, NOT_FOUND)"}],
+                "structuredContent": {"problem": {"status": 404, "code": "NOT_FOUND"}},
+            }
+        )
+        return {"jsonrpc": "2.0", "id": body.get("id"), "result": result}
 
 
 def _conversation_of(envelope: str | None) -> str | None:
@@ -346,9 +391,9 @@ def lookups_served(log_path: Path, conversation_id: str) -> list[str]:
             entry = json.loads(line)
         except ValueError:
             continue
-        path = str(entry.get("path") or "")
-        if entry.get("served") and entry.get("conversation") == conversation_id and "/cross-project/" in path:
-            served.append(path.rsplit("/", 1)[-1])
+        operation = _lookup_called(entry.get("body") or {}) if entry.get("path") == MCP_PATH else None
+        if entry.get("served") and entry.get("conversation") == conversation_id and operation:
+            served.append(operation.removeprefix(LOOKUP_PREFIX))
     return served
 
 
@@ -501,14 +546,8 @@ class FixtureBFF:
             return None
         if path == "/api/internal/turn-context":
             return 200, fixture_law.with_law(office.turn_context(), office.current)
-        if path == "/api/internal/cross-project/search":
-            return 200, office.search(body)
-        if path == "/api/internal/cross-project/projects":
-            return 200, office.projects_listing(body)
-        if path == "/api/internal/cross-project/brief":
-            found = office.brief(body)
-            return (200, found) if found is not None else (404, {"error": "Not found"})
-        return None
+        looked_up = office.lookup(body) if path == MCP_PATH else None
+        return (200, looked_up) if looked_up is not None else None
 
     def _handler(self) -> type[BaseHTTPRequestHandler]:
         bff = self

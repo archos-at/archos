@@ -23,7 +23,7 @@
     "nat_type": "document_canvas",
     "chat": true,
     "evidence": {
-      "not_a_source": "the review canvas: reads and proposes marks, points; a mark is a person's note, never a passage a reader cites"
+      "not_a_source": "the review canvas: reads marks, points and shows; a mark is a person's note, never a passage a reader cites"
     },
     "corpus": null,
     "status": null,
@@ -65,58 +65,8 @@
         "step": "annotations",
         "writes_project_state": false,
         "scripts": "in_the_run"
-      },
-      {
-        "name": "mark",
-        "status": "status.action.annotationsPropose",
-        "step": "annotations",
-        "writes_project_state": true,
-        "scripts": "in_the_run"
-      },
-      {
-        "name": "update",
-        "status": "status.action.annotationsUpdate",
-        "step": null,
-        "writes_project_state": true,
-        "scripts": "in_the_run"
-      },
-      {
-        "name": "delete",
-        "status": "status.action.annotationsDelete",
-        "step": null,
-        "writes_project_state": true,
-        "scripts": "in_the_run"
-      },
-      {
-        "name": "reply",
-        "status": "status.action.annotationsReply",
-        "step": "annotations",
-        "writes_project_state": true,
-        "scripts": "in_the_run"
       }
     ]
-  },
-  {
-    "name": "create_task",
-    "nat_type": "create_task",
-    "chat": true,
-    "evidence": {
-      "not_a_source": "hands work over; the confirmation is not evidence"
-    },
-    "corpus": null,
-    "status": "status.action.taskCreated",
-    "step": "task",
-    "writes_project_state": false,
-    "needs": [
-      "person",
-      "project"
-    ],
-    "scripts": "in_the_run",
-    "restricted": {
-      "kind": "no_collection_content",
-      "proof": "queues work; returns the task it created"
-    },
-    "members": []
   },
   {
     "name": "drawing_measure",
@@ -195,28 +145,6 @@
     "members": []
   },
   {
-    "name": "file_draft",
-    "nat_type": "file_draft",
-    "chat": true,
-    "evidence": {
-      "not_a_source": "files a draft from the working directory"
-    },
-    "corpus": null,
-    "status": "status.action.draftFiled",
-    "step": "filing",
-    "writes_project_state": true,
-    "needs": [
-      "person",
-      "project"
-    ],
-    "scripts": "in_the_run",
-    "restricted": {
-      "kind": "no_collection_content",
-      "proof": "files the conversation's own draft; returns the filing outcome"
-    },
-    "members": []
-  },
-  {
     "name": "glob",
     "nat_type": null,
     "chat": true,
@@ -269,26 +197,7 @@
     "scripts": "in_the_run",
     "restricted": {
       "kind": "no_collection_content",
-      "proof": "same model data as ifc_query"
-    },
-    "members": []
-  },
-  {
-    "name": "ifc_query",
-    "nat_type": "ifc_query",
-    "chat": true,
-    "evidence": {
-      "not_a_source": "answers from the building model through cards, not passages"
-    },
-    "corpus": "ifc",
-    "status": null,
-    "step": "model",
-    "writes_project_state": false,
-    "needs": [],
-    "scripts": "in_the_run",
-    "restricted": {
-      "kind": "no_collection_content",
-      "proof": "BIM data is keyed by project, and IFC models are refused in restricted folders (lib/projects/ifc-folder-guard.ts, ADR-0087)"
+      "proof": "same model data as ops__bim_model_query"
     },
     "members": []
   },
@@ -400,7 +309,7 @@
     "corpus": null,
     "status": null,
     "step": null,
-    "writes_project_state": false,
+    "writes_project_state": true,
     "needs": [
       "person"
     ],
@@ -409,7 +318,118 @@
       "kind": "no_collection_content",
       "proof": "returns workspace records and proposals, not passages; the BFF catalog owns the restricted-folder gate"
     },
-    "members": []
+    "members": [
+      {
+        "name": "cross_project_brief",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": false,
+        "scripts": "in_the_run",
+        "evidence": {
+          "source": "knowledge_layer",
+          "records": true
+        }
+      },
+      {
+        "name": "cross_project_projects",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": false,
+        "scripts": "in_the_run",
+        "evidence": {
+          "source": "knowledge_layer",
+          "records": true
+        }
+      },
+      {
+        "name": "cross_project_search",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": false,
+        "scripts": "in_the_run",
+        "evidence": {
+          "source": "knowledge_layer",
+          "records": true
+        }
+      },
+      {
+        "name": "project_memory_create",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "annotation_create",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "annotation_delete",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "annotation_reply_create",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "annotation_update",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "conversation_draft_file",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "personal_memory_create",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "personal_memory_forget",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "task_delegate",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "bim_model_query",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": false,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "organization_memory_create",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      }
+    ]
   },
   {
     "name": "present_draft",
@@ -427,28 +447,6 @@
     "restricted": {
       "kind": "no_collection_content",
       "proof": "shows the conversation's own draft as a card; reads no collection"
-    },
-    "members": []
-  },
-  {
-    "name": "project_lookup",
-    "nat_type": "project_lookup",
-    "chat": true,
-    "evidence": {
-      "source": "knowledge_layer",
-      "records": true
-    },
-    "corpus": "otherProjects",
-    "status": null,
-    "step": "otherProjects",
-    "writes_project_state": false,
-    "needs": [
-      "person"
-    ],
-    "scripts": "in_the_run",
-    "restricted": {
-      "kind": "reports",
-      "proof": "packages/agent/tests/tools/cross_project/test_project_lookup.py::test_project_lookup_admits_what_the_bff_handed_out_and_shuts_the_turns_doors"
     },
     "members": []
   },
@@ -510,28 +508,6 @@
     "restricted": {
       "kind": "reports",
       "proof": "tests/knowledge_layer_tests/test_restricted_reads.py::test_read_passage_reports_a_restricted_passage_and_it_is_admitted"
-    },
-    "members": []
-  },
-  {
-    "name": "remember",
-    "nat_type": "project_memory_remember",
-    "chat": true,
-    "evidence": {
-      "not_a_source": "writes project memory; its confirmation is not evidence"
-    },
-    "corpus": null,
-    "status": "status.action.remember",
-    "step": "note",
-    "writes_project_state": false,
-    "needs": [
-      "organization",
-      "project"
-    ],
-    "scripts": "in_the_run",
-    "restricted": {
-      "kind": "no_collection_content",
-      "proof": "writes a note; restricted memory is served into a prompt only after the BFF admits its folders"
     },
     "members": []
   },

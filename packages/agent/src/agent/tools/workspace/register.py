@@ -31,6 +31,7 @@ from .client import CALL_OPERATION
 from .client import ToolResult
 from .client import WorkspaceError
 from .client import call_tool_result
+from .presenters import PresenterRefusal
 from .presenters import presenter_for
 
 logger = logging.getLogger(__name__)
@@ -139,7 +140,12 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         return _NO_ENVELOPE
     presenter = presenter_for(str(arguments.get("name") or "")) if step == "call" else None
     if presenter is not None:
-        arguments = await presenter.prepare(arguments)
+        try:
+            arguments = await presenter.prepare(arguments)
+        except PresenterRefusal as refused:
+            outcome.failed = True
+            _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"refused": "prepare"})
+            return refused.message
     try:
         result = await asyncio.to_thread(
             call_tool_result, SERVER_TOOLS[step], arguments, envelope, answer_message_id=_answer_message_id()

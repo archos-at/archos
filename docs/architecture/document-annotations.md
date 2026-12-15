@@ -356,8 +356,8 @@ Every client sets and changes a finding through the same operations:
 (to join the group of a mark on another document; `finding: null` makes it an
 ordinary annotation again, 422 `finding-not-here` for a state its place cannot
 carry), `annotation-list` and `annotation-get` answer `finding`,
-`findingGroupId` and `alsoIn`. The agent's `canvas__mark` takes `finding` and a
-short `link` label: the BFF turns the label into the group
+`findingGroupId` and `alsoIn`. The agent's `annotation-create` and `annotation-batch-create` take `finding` and a
+short `link` label (the agent's only): the BFF turns the label into the group
 (`findingLinkGroupId`, `mark-values.ts`: uuid5 of the organization, the
 conversation and the label), so one label in one conversation links its marks
 across the documents of separate calls. The agent's findings are proposals like
@@ -416,10 +416,8 @@ raised rather than lost silently.
 
 **Where it applies.** `holdBackSetAside` runs before every finding is
 inserted: `annotation-batch-create` (a count's "Mark as findings"), the agent's
-`canvas__mark` (propose and create, a recheck of the next index), and
-`annotation-create`, which refuses a single held-back finding with 409
-`set-aside-earlier` and the set-aside one in `details.notRaised`. The batch and
-the agent's marks answer `notRaised`: number, page, text, reason, note, who and
+and `annotation-create`, the agent's included (a recheck of the next index), which refuses a single held-back finding with 409
+`set-aside-earlier` and the set-aside one in `details.notRaised`. The batch answers `notRaised`: number, page, text, reason, note, who and
 when; the agent's tool result says it in one line. After marking, the count
 says the same in one quiet line, "2 findings dismissed earlier were not raised
 again", and "Show" lists them with their reasons
@@ -1126,19 +1124,19 @@ Not the wake path: nothing happened on a mark that a rule could name, and a wake
 per mark would be N turns, each spending the per-mark and per-person caps, for
 one question.
 
-The agent answers in each mark's thread with `canvas__reply`, „In Fassung 3
+The agent answers in each mark's thread with `ops__annotation_reply_create`, „In Fassung 3
 behoben: …“ or „Weiterhin offen: …“, naming B for B's marks (`document`, a file
-name from the turn's inventory). It changes no status: the question says so,
-and the `canvas` tools' descriptions hold it on every path, `agent-direct-edits` on or
-off (`update`: a request to check what is fixed asks for no change; `reply`: the
-verdict's form, and no status change; `packages/agent/tests/tools/canvas/test_parity.py`).
+name from the turn's inventory, in `params.id`). It changes no status: the question says so,
+and the pinned operations' field descriptions hold it on every path, `agent-direct-edits` on or
+off (`note` of an update: a request to check what is fixed asks for no change; `body` of a reply: the
+verdict's form, and no status change; `packages/agent/src/agent/tools/canvas/writes.py`).
 Closing stays the person's: „Erledigt“ in the mark's thread, or for B's marks
 „Erledigen“ on the row in C's review (`resolveCarried`, a PATCH to B's mark
 with the status the row showed). B's threads are in B's room, which C's review
 does not hear, so the group is read again when the check's turn ends, and each
 row shows the agent's newest answer when it is the agent's. Only on request: an upload
 never starts it. Observable as any canvas ask: the turn's trace, with one
-`canvas__reply` observation (and its `canvas.reply` step) per mark; the question
+`ops__annotation_reply_create` observation (and its `canvas.reply` step) per mark; the question
 is the trace's input. No model call is added.
 
 A carry is a person's edit of a mark, content activity like every other, so it
@@ -1234,7 +1232,7 @@ names. A list of people that failed to load says so in the picker, never as
 text is dropped as the text changes, and when two picks share a name the
 newest wins (`reconcileMentions`), so a namesake taken back is never told. A
 reply that
-mentions the agent addresses it, as `addressesPiloti` does; an edit of a reply
+mentions the agent addresses it, as `addressesAgent` does; an edit of a reply
 keeps an @agent only where it stood, and wakes nobody (above). Mentions spend the
 chat's one budget (`enforceMentionBounds`, `MENTION_LIMIT`), @agent counted
 like a person as in the chat, before anything is written. A write that closes
@@ -1323,17 +1321,22 @@ left the room it sends nothing more under its peer, so a late send from a timer
 
 The agent reaches marks in two ways.
 
-**By tool.** The `canvas` function group (`packages/agent/src/agent/tools/canvas/`) calls
-`/api/internal/document-annotations`: `canvas__marks` (`list`), `canvas__mark`
-(`propose`, or `create` with `open=true`), `canvas__update` (`update`),
-`canvas__delete` (`delete`), `canvas__reply` (`reply`), `canvas__room`
+**By tool.** The agent writes marks through the person's own operations, pinned as
+tools (ADR-0221): `ops__annotation_create` (`annotation-create`), `ops__annotation_update`,
+`ops__annotation_delete`, `ops__annotation_reply_create`, and `annotation-batch-create`
+through `workspace__call`. The routes read the agent from `actingReaderIsAgent()` and
+run `bff/annotations/agent-acts.ts`. Their presenter (`tools/canvas/writes.py`,
+`tools/canvas/written.py`) resolves the document and a mark's number through the
+`list` op and words what landed. The `canvas` function group
+(`packages/agent/src/agent/tools/canvas/`) keeps the agent's own mechanics on
+`/api/internal/document-annotations`: `canvas__marks` (`list`), `canvas__room`
 (`room`), and the gestures `canvas__point` and `canvas__highlight`.
 `look` (`packages/agent/src/agent/tools/look/`, ADR-0128), a tool of its own bound in every
 context, renders the page or a box on it and makes the box glow here. The turn sends `leave` when it ends, so the agent's cursor goes with it.
 
-- A tool may name a document (`document`: a file name from the turn's inventory, its folder path `Ordner/Name` (`/Name` at the top level), or an id); the name is resolved against the inventory, whose row carries the document's id, and only a row without one has its id read from `GET /api/internal/document-file` with the envelope echoed. A name two documents share is a question naming each folder and id, and a name the BFF finds twice (`409`, `ambiguous_name`) is the same question, never the newest of them. Without one it acts on the document open on the canvas (`focus_document_id`), then on the conversation's *subject*. The server checks a named document against the asker's access and the turn's signed scope (`apps/workspace/bff/annotations/agent.ts`).
+- A tool may name a document (`document`, or `params.id` on a pinned operation: a file name from the turn's inventory, its folder path `Ordner/Name` (`/Name` at the top level), or an id); the name is resolved against the inventory, whose row carries the document's id, and only a row without one has its id read from `GET /api/internal/document-file` with the envelope echoed. A name two documents share is a question naming each folder and id, and a name the BFF finds twice (`409`, `ambiguous_name`) is the same question, never the newest of them. Without one it acts on the document open on the canvas (`focus_document_id`), then on the conversation's *subject*. The server checks a named document against the asker's access and the turn's signed scope (`apps/workspace/bff/annotations/agent.ts`).
 - With no document named and no subject, the tool gets a typed 422 and asks which document is meant.
-- A reply, a proposal, a highlight and a labelled pointer are seen by everyone who opens the document, so a conversation that drew on a restricted folder or another project may write none of them (`tools/canvas/policy.py`).
+- A reply, a proposal, a highlight and a labelled pointer are seen by everyone who opens the document, so a conversation that drew on a restricted folder, another project or the personal shelf may write none of them (`tools/canvas/policy.py` for the gestures, `bff/agent-api/write-gate.ts` for the marks).
 - A held upload reaches no model.
 - A subject in a restricted folder is admitted against the conversation first.
 
@@ -1342,30 +1345,31 @@ context, renders the page or a box on it and makes the box glow here. The turn s
 The product decision: there is no difference between what the agent does and what
 a person does, with light reporting. When the person ASKS, the agent may do on a
 document's Anmerkungen everything that person may do, under that person's own
-rights, because every op runs as the asker's pinned session through the same
-service functions the person's own routes use (`apps/workspace/bff/annotations/agent.ts`):
+rights, because every write runs as the asker's acting session through the person's own
+route (`apps/workspace/bff/annotations/agent-acts.ts`), with the person's guards: an assignee
+must be someone who may answer, a share reaches only who may see it, and a mention is told:
 
 | Asked for | Op | Runs | Recorded as |
 |---|---|---|---|
-| Set a mark | `create` | `setAnnotationsForAsker`: born `open`, `author_kind = piloti` | `created_by` and `accepted_by`/`accepted_at` = the asker |
-| Resolve, reopen, dismiss a proposal, take one over, assign, set or clear a date, reword, change the kind | `update` | `updateAnnotationForAsker`, which runs `updateAnnotation` with `actor = AGENT`, then posts `note` as the agent's reply | `closed_by` / `accepted_by` = the asker |
-| Delete a mark | `delete` | `deleteAnnotation`, which allows only a mark the asker set themselves, while nobody else wrote in its thread and it was not carried | nothing left |
+| Set a mark | `annotation-create` with `proposed: false` | `createAgentAnnotation`: born `open`, `author_kind = agent` | `created_by` and `accepted_by`/`accepted_at` = the asker |
+| Resolve, reopen, dismiss a proposal, take one over, assign, set or clear a date, reword, change the kind | `annotation-update` | `updateAnnotationForAsker`, which runs `updateAnnotation` with `actor = AGENT`, then posts `note` as the agent's reply | `closed_by` / `accepted_by` = the asker |
+| Delete a mark | `annotation-delete` | `deleteAnnotation`, which allows only a mark the asker set themselves, while nobody else wrote in its thread and it was not carried | nothing left |
 
 Findings the agent makes on its own initiative, including a whole-document review
-the person did not itemise, stay proposals (`propose`). No job proposes marks
+the person did not itemise, stay proposals (`annotation-create` without `proposed`). No job proposes marks
 unasked any more: the notice of a new Fassung and the check of a new upload
 (ADR-0130) were deleted (ADR-0218), and the marks they proposed stay. The tool descriptions
-say when to use which: `open=true` only when the person asked for exactly that
-mark; `update` only when they asked for that change to that mark; `delete`
+say when to use which: `proposed: false` only when the person asked for exactly that
+mark; an update only when they asked for that change to that mark; a deletion
 only on explicit request.
 
 **Only where the office switched it on.** Acting is the organization's choice:
 the WorkOS flag `agent-direct-edits`, an entitlement off by default, so a pilot office
-starts with the agent proposing only. With it off, `runAgentAnnotationRequest`
-refuses `create`, `update` and `delete` before reading or writing anything, a
+starts with the agent proposing only. With it off, `agent-acts.ts`
+refuses an open mark, an update and a deletion before reading or writing anything, a
 403 with code `AGENT_DIRECT_EDITS_OFF` and `details.reason` `agent-direct-edits-off`; the
 canvas tools turn it into a sentence (`tools/canvas/calls.py`): a mark the
-person asked for is proposed instead (`canvas__mark` without `open`), and a
+person asked for is proposed instead (without `proposed: false`), and a
 change or a deletion is left to the person, in the document. Reads, the room,
 pointing, highlighting, replies and proposals never ask the flag.
 
@@ -1376,9 +1380,8 @@ The CHECKs of migration 0138, renamed by migration 0242, hold on every path, unc
 - `agent_needs_a_person`: The agent's open or resolved mark carries `accepted_by`, the asker, because the person stood behind it by asking.
 - `closing_complete`: closing goes through `transition()`, which sets `closed_by`/`closed_at` to the asker and clears them on reopening.
 
-`apps/workspace/app/api/internal/document-annotations/route.spec.ts` runs the
-real service over a fake repository and checks every row it leaves against
-these predicates; `repository.integration.spec.ts` sets a born-open mark in
+`apps/workspace/app/api/documents/[id]/annotations/agent.route.spec.ts` runs the
+real service over a fake repository and checks the rows the agent's writes leave; `repository.integration.spec.ts` sets a born-open mark in
 real PostgreSQL and finds the CHECK still refusing one with nobody behind it.
 
 **The note.** Every change the agent makes to an existing mark posts ONE short
@@ -1387,11 +1390,11 @@ give („Erledigt: Die lichte Breite ist im Schnitt B-B mit 1,25 m kotiert.").
 The service posts it in the same request as the change, so the two cannot
 drift apart: a full thread refuses the change before it lands, a stale
 `expectedStatus` is a 409 with no note, and a change that moved nothing posts
-nothing. A mark the tool looked up by its number is changed only if its status
+nothing. A mark the presenter looked up through `list` is changed only if its status
 is still the one read (`expectedStatus`).
 
-**Who is assigned.** The model never sees a user id, so `update` takes the
-`assignee` as the person said it. The BFF resolves it against the
+**Who is assigned.** The model never sees a user id, so `annotation-update` takes the
+agent-only `assignee` as the person said it. The BFF resolves it against the
 organization's directory among those who may write the document, as every
 Zuständige must (`resolveAssignee`, `mayWriteDocument`): an exact name or address, then a first name or the start
 of a name. None or several is a 422 naming the candidates, and the tool turns
@@ -1422,7 +1425,7 @@ them in `accepts`.
 
 Mentioning the agent in a thread sends the same turn with `reply_in_thread`. The
 prompt tells the model it was asked in that thread, and the model answers there
-with `canvas__reply`: nothing is posted on its behalf. The turn runs without
+with `ops__annotation_reply_create`: nothing is posted on its behalf. The turn runs without
 restricted folders in scope, so its own research cannot keep the reply out.
 Whether the browser or the server sends that turn is the next section's.
 
@@ -1562,13 +1565,13 @@ audit trail, as the person who took the mark back.
 
 ### The thread always hears back
 
-A turn asked from a thread, whose model did not call `canvas__reply`, posts its
+A turn asked from a thread, whose model did not reply there itself, posts its
 answer into that thread at the end, when the turn ended `answered`
 (`packages/agent/src/agent/turn/annotation_reply.py`, posted by `post_fallback_reply` in
 `apps/agent-host/src/agent_host/chat_turn.py`). It does so only when nothing
 the agent did in that thread already spoke there, and only where everyone who
-opens the document reads. The reply goes through the route the tool uses, as
-the person who asked.
+opens the document reads. The reply goes through the operation the tool uses, `annotation-reply-create` on the
+agent's MCP door, as the person who asked; a thread without its document posts nothing.
 
 ### What the person hears
 
@@ -2333,9 +2336,9 @@ attempt, and are discarded with the mark.
 section and the picture. An agent sees no screen, so it names the elements it
 found in the model and leaves the camera out. The outside agent calls
 `annotation-create` with that `viewpoint`. The agent in the product calls
-`canvas__mark` with `elements`, which sends the same `viewpoint` to the internal
-route, and `proposeAnnotations` and `setAnnotationsForAsker` run the same
-`placeMarkViews` and `insertMarkViews` as the person's create. There is no
+`ops__annotation_create` with `elements`, which its presenter turns into the same
+`viewpoint`, and the same route runs the same `placeMarkViews` and
+`insertMarkViews` as the person's create. There is no
 second path for the agent. Such a view is stored with the camera the server
 framed and has no picture until someone sets a new view; the pin stands on the
 elements' centre. A view that still has no camera (stored before the server

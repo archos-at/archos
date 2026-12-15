@@ -44,14 +44,14 @@ describe('the batch of annotations', () => {
     ).not.toEqual([])
   })
 
-  it('is one operation for a person, an outside agent and the agent, whose call is a proposal the person accepts', () => {
+  it('is one operation for a person, an outside agent and the agent, which marks directly as its canvas tools did', () => {
     const operation = findOperation('annotation-batch-create')
     expect(operation).toMatchObject({ method: 'POST', path: '/api/documents/[id]/annotations/batch' })
-    expect(EXPOSURE['annotation-batch-create']).toMatchObject({ external: true, agent: true })
+    expect(EXPOSURE['annotation-batch-create']).toMatchObject({ external: true, agent: true, agentWrites: 'direct' })
     const session = { userId: 'user_1', organizationId: 'org_1' } as AgentPrincipal['session']
     const agent: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
     const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'c', scopes: [] }
-    expect(callDecision(agent, operation!)).toBe('propose')
+    expect(callDecision(agent, operation!)).toBe('run')
     expect(callDecision(outside, operation!)).toBe('run')
   })
 })

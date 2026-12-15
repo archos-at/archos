@@ -44,9 +44,11 @@ Two failure modes make the naive fix worse than the gap:
    user's, not narrower: it holds the shared `INTERNAL_API_TOKEN`, and the
    internal memory route says so in its own comment — *"this service-token
    endpoint cannot verify the human's org role"*
-   (`app/api/internal/memory/route.ts`). A project-scoped write through
+   (`app/api/projects/[id]/memory/route.ts`). A project-scoped write through
    `withOptionalTenant(undefined)` resolves to `withPlatformAccess`. Adding a
-   second service-token write path widens that surface.
+   second service-token write path widens that surface. (Since ADR-0221 step 4
+   the memory route is gone and the agent writes memory as the person, over
+   the MCP door.)
 
 ## Decisions
 

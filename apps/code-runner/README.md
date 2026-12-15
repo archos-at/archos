@@ -203,7 +203,7 @@ of its own contract: two concurrent runs at the input and output limits measured
 ```bash
 task runner:install   # bun install --frozen-lockfile in apps/code-runner
 task runner:test      # build, then node --test against a real workerd (and the browser image, Docker)
-task runner:e2e       # build, then the agent's execute and file_draft tools against this server
+task runner:e2e       # build, then the agent's execute and present_draft tools against this server
 task runner:serve     # build, then node bin/server.mjs on :8080
 ```
 
@@ -214,7 +214,7 @@ three office modules from its `fixtures/` (Word memo, Excel area schedule with `
 `agent.tools.execute.run.execute` into an in-memory draft store, sets a PDF in a face the design system
 mounts under `/workspace/design/fonts/`, checks the bytes with `zipfile` and
 openpyxl, rewrites the workbook in a second run (draft version 1 to 2), files all three through
-`file_draft` with only `bff_http.post_json` stubbed, and checks a thrown error and an endless loop.
+`present_draft` with only `bff_http.get_json` stubbed, and checks a thrown error and an endless loop.
 It needs the root venv as well as this toolchain, so CI runs it in its own `runner-e2e` job. About
 20 s, 11 of them the endless loop: with `timeout_seconds=1` the watchdog fires at 1 s plus its 10 s
 grace. `pyproject.toml`'s `addopts` deselects the marker everywhere else; the test skips itself

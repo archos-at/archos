@@ -41,9 +41,8 @@ class TestTheInbox:
 
 class TestWhatTheModelReads:
     def test_writes_are_told_apart_from_reads_by_basename(self):
-        assert is_write_call({"name": "canvas__mark"})
-        assert is_write_call({"name": "canvas__reply"})
-        assert is_write_call({"name": "file_draft"})
+        assert is_write_call({"name": "canvas__highlight"})
+        assert is_write_call({"name": "canvas__point"})
         assert is_write_call({"name": "propose_file_change"})
         assert not is_write_call({"name": "look"})
         assert not is_write_call({"name": "canvas__marks"})

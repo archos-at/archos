@@ -31,15 +31,7 @@ describe('document lifecycle JSON Schema', () => {
     const node = toJsonSchema(internalDocumentVersionRequestSchema)
     expect(node.discriminator).toEqual({ propertyName: 'op' })
     const options = node.oneOf as Array<{ properties: { op: { const: string } } }>
-    expect(options.map((option) => option.properties.op.const).sort()).toEqual([
-      'create',
-      'create_file',
-      'revise_file',
-      'status',
-      'submit',
-      'update',
-      'update_file',
-    ])
+    expect(options.map((option) => option.properties.op.const)).toEqual(['status'])
   })
 
   it('refuses to describe a shape it does not understand, rather than emitting {}', () => {

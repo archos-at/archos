@@ -167,7 +167,7 @@ const reply = (overrides: Partial<AnnotationView['replies'][number]> = {}): Anno
   createdBy: 'user_anna',
   createdByName: 'Anna Berger',
   createdAt: '2026-10-01T09:00:00.000Z',
-  addressesPiloti: false,
+  addressesAgent: false,
   ...overrides,
 })
 

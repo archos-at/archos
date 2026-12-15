@@ -12,6 +12,39 @@
    "withheld": null,
    "reason": null
   },
+  "cross-project-brief": {
+   "kind": "catalog",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": "tool",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent looks things up in the office’s other projects as a named tool whose presenter renders the hits as citable sources; the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
+  },
+  "cross-project-projects": {
+   "kind": "catalog",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": "tool",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent looks things up in the office’s other projects as a named tool whose presenter renders the hits as citable sources; the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
+  },
+  "cross-project-search": {
+   "kind": "catalog",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": "tool",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent looks things up in the office’s other projects as a named tool whose presenter renders the hits as citable sources; the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
+  },
   "project-base-confirm": {
    "kind": "catalog",
    "domain": "projects",
@@ -166,6 +199,39 @@
    "withheld": null,
    "reason": null
   },
+  "project-intake-reading-needs": {
+   "kind": "catalog",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds"
+  },
+  "project-intake-reading-record": {
+   "kind": "catalog",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds"
+  },
+  "project-intake-reading-withdraw": {
+   "kind": "catalog",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds"
+  },
   "project-intake-start": {
    "kind": "catalog",
    "domain": "projects",
@@ -226,11 +292,11 @@
    "domain": "projects",
    "sensitivity": null,
    "external": true,
-   "agent": "native:remember",
+   "agent": "tool",
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": "The agent keeps a note with its own `remember`, which records where the finding came from and keeps a restricted one in its project"
+   "reason": "The agent keeps a note directly, as the person and with their permission: the person asked it to remember, or the turn established it, and a proposal would lose it; the route records the conversation it came from and keeps a restricted one in its project"
   },
   "project-memory-delete": {
    "kind": "catalog",
@@ -1749,32 +1815,32 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
-   "agentWrites": null,
+   "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": null
+   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
   },
   "annotation-create": {
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,
    "external": true,
-   "agent": "native:canvas__mark",
+   "agent": "tool",
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": "The agent marks a document, and answers in a mark’s thread, with its own canvas tools, anchored where it looked"
+   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
   },
   "annotation-delete": {
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,
    "external": true,
-   "agent": "native:canvas__delete",
+   "agent": "tool",
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": "The agent marks a document, and answers in a mark’s thread, with its own canvas tools, anchored where it looked"
+   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
   },
   "annotation-get": {
    "kind": "catalog",
@@ -1858,11 +1924,11 @@
    "domain": "review",
    "sensitivity": null,
    "external": true,
-   "agent": "native:canvas__reply",
+   "agent": "tool",
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": "The agent marks a document, and answers in a mark’s thread, with its own canvas tools, anchored where it looked"
+   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
   },
   "annotation-reply-delete": {
    "kind": "catalog",
@@ -1924,11 +1990,11 @@
    "domain": "review",
    "sensitivity": null,
    "external": true,
-   "agent": "native:canvas__update",
+   "agent": "tool",
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": "The agent marks a document, and answers in a mark’s thread, with its own canvas tools, anchored where it looked"
+   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
   },
   "document-annotations-export": {
    "kind": "catalog",
@@ -2785,11 +2851,11 @@
    "domain": "conversations",
    "sensitivity": null,
    "external": true,
-   "agent": true,
-   "agentWrites": null,
+   "agent": "tool",
+   "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": null
+   "reason": "The agent already files a draft straight into the project through its internal route when the person asks, marked as made by it; its filing is not a proposal the person accepts, so the door keeps that behaviour"
   },
   "conversation-draft-get": {
    "kind": "catalog",
@@ -3233,11 +3299,11 @@
    "domain": "collaboration",
    "sensitivity": null,
    "external": true,
-   "agent": "native:remember",
+   "agent": "tool",
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": "The agent keeps a note about the person with its own `remember` (scope `personal`), which records the conversation it came from"
+   "reason": "The agent keeps or forgets a note about the person directly: only that person reads it, and the route records the conversation and answer it came from"
   },
   "personal-memory-delete": {
    "kind": "catalog",
@@ -3249,6 +3315,17 @@
    "platform": false,
    "withheld": null,
    "reason": null
+  },
+  "personal-memory-forget": {
+   "kind": "catalog",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": "tool",
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent keeps or forgets a note about the person directly: only that person reads it, and the route records the conversation and answer it came from"
   },
   "personal-memory-list": {
    "kind": "catalog",
@@ -3526,11 +3603,22 @@
    "domain": "tasks",
    "sensitivity": null,
    "external": true,
-   "agent": "native:create_task",
+   "agent": false,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent creates a task, or commissions a run, with its own `create_task`, which writes it directly through the internal tasks route"
+   "reason": "The agent hands work over with `task-delegate`, which carries its conversation; this creates a task from a form, without one"
+  },
+  "task-delegate": {
+   "kind": "catalog",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": "tool",
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent hands work over as a task with `task-delegate`, directly: the person asked for it in the chat, a proposal would hold the work until someone accepts a card, and the task card says it is queued, not done"
   },
   "task-delete": {
    "kind": "catalog",
@@ -4187,11 +4275,11 @@
    "domain": "bim",
    "sensitivity": null,
    "external": true,
-   "agent": "native:ifc_query",
+   "agent": "tool",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent counts and reads the model with its own `ifc_query`, which says what the export cannot answer"
+   "reason": "The agent counts and reads the model as a named tool, so the answer carries its provenance and says what the export cannot answer"
   },
   "bim-model-source-get": {
    "kind": "catalog",
@@ -4653,11 +4741,11 @@
    "domain": "organization",
    "sensitivity": null,
    "external": true,
-   "agent": "native:remember",
+   "agent": "tool",
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": "The agent keeps a note with its own `remember`, which records where the finding came from and keeps a restricted one in its project"
+   "reason": "The agent keeps a note directly, as the person and with their permission: the person asked it to remember, or the turn established it, and a proposal would lose it; the route records the conversation it came from and keeps a restricted one in its project"
   },
   "organization-memory-delete": {
    "kind": "catalog",

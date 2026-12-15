@@ -151,6 +151,495 @@
         }
       }
     },
+    "/api/cross-project/brief": {
+      "post": {
+        "operationId": "cross-project-brief",
+        "summary": "Read another project’s key facts",
+        "description": "Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+        "tags": [
+          "projects"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "projectId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The project to read: an id from cross-project-projects, a hit or the reference projects."
+                  }
+                },
+                "required": [
+                  "projectId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read another project’s key facts",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/cross-project/projects": {
+      "post": {
+        "operationId": "cross-project-projects",
+        "summary": "List the office’s other projects",
+        "description": "Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+        "tags": [
+          "projects"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "description": "Finds projects by name or address.",
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "status": {
+                    "description": "Only projects in this status.",
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "paused",
+                      "closed"
+                    ]
+                  },
+                  "from": {
+                    "description": "Only projects whose period reaches this day or later (YYYY-MM-DD).",
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "to": {
+                    "description": "Only projects whose period began on or before this day (YYYY-MM-DD).",
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "limit": {
+                    "default": 10,
+                    "description": "At most this many projects.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  },
+                  "projectFacts": {
+                    "description": "Only projects with these key facts, e.g. `{ \"federal_state\": [\"<state>\"], \"building_class\": [4] }`: any value of a fact, every fact named; projects without recorded key facts drop out.",
+                    "type": "object",
+                    "properties": {
+                      "federal_state": {
+                        "minItems": 1,
+                        "maxItems": 9,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "vienna",
+                            "lower_austria",
+                            "upper_austria",
+                            "styria",
+                            "carinthia",
+                            "salzburg",
+                            "tyrol",
+                            "vorarlberg",
+                            "burgenland"
+                          ]
+                        }
+                      },
+                      "building_class": {
+                        "minItems": 1,
+                        "maxItems": 5,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 5
+                        }
+                      },
+                      "construction_method": {
+                        "minItems": 1,
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "masonry_solid",
+                            "reinforced_concrete",
+                            "timber",
+                            "steel"
+                          ]
+                        }
+                      },
+                      "uses": {
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "residential",
+                            "office",
+                            "retail",
+                            "catering",
+                            "lodging",
+                            "assembly",
+                            "education",
+                            "healthcare",
+                            "production",
+                            "garage",
+                            "agriculture",
+                            "technical"
+                          ]
+                        }
+                      },
+                      "work_type": {
+                        "minItems": 1,
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "new_build",
+                            "extension",
+                            "conversion",
+                            "refurbishment",
+                            "change_of_use",
+                            "demolition",
+                            "external_works"
+                          ]
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the office’s other projects",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/cross-project/search": {
+      "post": {
+        "operationId": "cross-project-search",
+        "summary": "Search the office’s other projects",
+        "description": "Searches the office’s OTHER projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, information requests). The project asked from is never included. One call searches at most 40 projects; a numeric `nextOffset` continues as `offset`. A hit is a precedent, not a norm, and only its passage is available. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+        "tags": [
+          "projects"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 500,
+                    "description": "What to look for."
+                  },
+                  "scope": {
+                    "default": "similar",
+                    "description": "`similar`: most like the project asked from first; `closed`: only closed ones, likewise; `all`: newest first; `named`: only `projectIds`.",
+                    "type": "string",
+                    "enum": [
+                      "similar",
+                      "closed",
+                      "all",
+                      "named"
+                    ]
+                  },
+                  "projectIds": {
+                    "default": [],
+                    "description": "The projects `scope: named` searches.",
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "documentTypes": {
+                    "default": [],
+                    "description": "Only documents of these types.",
+                    "maxItems": 13,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Bebauungsplan",
+                        "Flächenwidmungsplan",
+                        "Grundriss",
+                        "Schnitt",
+                        "Ansicht",
+                        "Detail",
+                        "Gutachten",
+                        "Bescheid",
+                        "Norm/Richtlinie",
+                        "Vertrag",
+                        "correspondence",
+                        "Foto",
+                        "Sonstiges"
+                      ]
+                    }
+                  },
+                  "disciplines": {
+                    "default": [],
+                    "description": "Only documents of these disciplines.",
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Standsicherheit",
+                        "Brandschutz",
+                        "Hygiene/Gesundheit/Umweltschutz",
+                        "Nutzungssicherheit/Barrierefreiheit",
+                        "Schallschutz",
+                        "Energieeinsparung/Wärmeschutz"
+                      ]
+                    }
+                  },
+                  "from": {
+                    "description": "Only projects whose period reaches this day or later (YYYY-MM-DD).",
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "to": {
+                    "description": "Only projects whose period began on or before this day (YYYY-MM-DD).",
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "offset": {
+                    "default": 0,
+                    "description": "The previous answer’s `nextOffset`, to continue.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "limit": {
+                    "default": 10,
+                    "description": "At most this many passages.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  },
+                  "openFoldersOnly": {
+                    "default": false,
+                    "description": "Leave out folders with their own access list.",
+                    "type": "boolean"
+                  },
+                  "order": {
+                    "default": [],
+                    "description": "Projects to search first, in this order (`similar` and `closed`).",
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "projectFacts": {
+                    "description": "Only projects with these key facts, e.g. `{ \"federal_state\": [\"<state>\"], \"building_class\": [4] }`: any value of a fact, every fact named; projects without recorded key facts drop out.",
+                    "type": "object",
+                    "properties": {
+                      "federal_state": {
+                        "minItems": 1,
+                        "maxItems": 9,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "vienna",
+                            "lower_austria",
+                            "upper_austria",
+                            "styria",
+                            "carinthia",
+                            "salzburg",
+                            "tyrol",
+                            "vorarlberg",
+                            "burgenland"
+                          ]
+                        }
+                      },
+                      "building_class": {
+                        "minItems": 1,
+                        "maxItems": 5,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 5
+                        }
+                      },
+                      "construction_method": {
+                        "minItems": 1,
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "masonry_solid",
+                            "reinforced_concrete",
+                            "timber",
+                            "steel"
+                          ]
+                        }
+                      },
+                      "uses": {
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "residential",
+                            "office",
+                            "retail",
+                            "catering",
+                            "lodging",
+                            "assembly",
+                            "education",
+                            "healthcare",
+                            "production",
+                            "garage",
+                            "agriculture",
+                            "technical"
+                          ]
+                        }
+                      },
+                      "work_type": {
+                        "minItems": 1,
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "new_build",
+                            "extension",
+                            "conversion",
+                            "refurbishment",
+                            "change_of_use",
+                            "demolition",
+                            "external_works"
+                          ]
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Search the office’s other projects",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}/base/confirmations": {
       "post": {
         "operationId": "project-base-confirm",
@@ -1655,6 +2144,307 @@
         }
       }
     },
+    "/api/projects/{id}/intake/reading/needs": {
+      "get": {
+        "operationId": "project-intake-reading-needs",
+        "summary": "Read what an intake reading still needs",
+        "description": "The needs the project’s profile still has, the files no reading has opened, and the mode, for the intake reading `jobId` names. Only the reading the project is running answers; any other `jobId` is a 409 with reason `stale-reading`. The intake reading calls it in its own run.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read what an intake reading still needs",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/intake/reading/record": {
+      "post": {
+        "operationId": "project-intake-reading-record",
+        "summary": "Record values an intake reading found in the documents",
+        "description": "One reading records what a document states for the project: up to 20 values per call, each with its key, value and evidence (file name, page, quote). They become suggestions a person confirms. Answers one result per value and the needs they opened. A 409 with reason `stale-reading` means the reading is no longer the project’s current one.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jobId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "values": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "value": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "evidence": {
+                          "type": "object",
+                          "properties": {
+                            "fileName": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            },
+                            "page": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "quote": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 400
+                            }
+                          },
+                          "required": [
+                            "fileName",
+                            "page",
+                            "quote"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "value",
+                        "evidence"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "jobId",
+                  "values"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Record values an intake reading found in the documents",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/intake/reading/withdraw": {
+      "post": {
+        "operationId": "project-intake-reading-withdraw",
+        "summary": "Withdraw values an intake reading suggested",
+        "description": "Takes back up to 20 suggestions this reading recorded, by key, when a document does not state them for the project. Refuses values a person gave or confirmed. Answers one result per key. A 409 with reason `stale-reading` means the reading is no longer current.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jobId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "keys": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  }
+                },
+                "required": [
+                  "jobId",
+                  "keys"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Withdraw values an intake reading suggested",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}/members": {
       "post": {
         "operationId": "project-member-add",
@@ -1900,7 +2690,7 @@
       "post": {
         "operationId": "project-memory-create",
         "summary": "Add a memory item",
-        "description": "Writes one memory item: `kind`, `content` (max 2000 characters), optional `confidence`, `pinned`, `topic`. Answers `{ item }` with its id. Needs project:memory:write. Check project-memory-list first so you do not repeat an item.",
+        "description": "Writes one memory item about the project, which its members read: `kind`, `content` (one self-contained sentence, max 2000 characters), optional `confidence`, `pinned`, `topic`. Answers `{ item }` with its id. Needs project:memory:write. Check project-memory-list first so you do not repeat an item. A note about the person asking goes to personal-memory-create, a convention for every project to organization-memory-create. Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.",
         "tags": [
           "projects"
         ],
@@ -13772,6 +14562,16 @@
                   "findingGroupId": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "proposed": {
+                    "description": "Sent only by the workspace’s own agent; refused from anyone else. Unset or true: a proposal, which counts once a person takes it over. false: set open in the asker’s name, only when they asked for exactly this annotation; an office may allow only proposals.",
+                    "type": "boolean"
+                  },
+                  "link": {
+                    "description": "Sent only by the workspace’s own agent; refused from anyone else. One short label that joins the same finding on several documents of this conversation.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
                   }
                 },
                 "required": [
@@ -14016,6 +14816,16 @@
                     "minLength": 1,
                     "maxLength": 120,
                     "description": "What the finding is about, e.g. a room number or schedule row; a later check with the same subject here is not raised again once set aside."
+                  },
+                  "proposed": {
+                    "description": "Sent only by the workspace’s own agent; refused from anyone else. Unset or true: a proposal, which counts once a person takes it over. false: set open in the asker’s name, only when they asked for exactly this annotation; an office may allow only proposals.",
+                    "type": "boolean"
+                  },
+                  "link": {
+                    "description": "Sent only by the workspace’s own agent; refused from anyone else. One short label that joins the same finding on several documents of this conversation.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
                   },
                   "mentions": {
                     "maxItems": 10,
@@ -14878,7 +15688,7 @@
                       "dismissed"
                     ]
                   },
-                  "delegateToPiloti": {
+                  "delegateToAgent": {
                     "type": "boolean"
                   },
                   "carryToCurrent": {
@@ -14886,6 +15696,25 @@
                   },
                   "undoCarry": {
                     "const": true
+                  },
+                  "assignee": {
+                    "description": "Sent only by the workspace’s own agent; refused from anyone else. The assignee by name or email, resolved among the people who may answer here; null clears it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "description": "Sent only by the workspace’s own agent; refused from anyone else. Required from it: one sentence on what it changed, posted as its reply in the thread.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
                   }
                 },
                 "additionalProperties": false
@@ -15305,7 +16134,7 @@
       "post": {
         "operationId": "annotation-reply-create",
         "summary": "Reply in an annotation’s thread",
-        "description": "Replies in an annotation’s thread; `addressesPiloti` or a mention of ARCHOS asks it to answer.",
+        "description": "Replies in an annotation’s thread; the flag that addresses the agent, or a mention of it, asks it to answer.",
         "tags": [
           "review"
         ],
@@ -15343,7 +16172,7 @@
                     "minLength": 1,
                     "maxLength": 2000
                   },
-                  "addressesPiloti": {
+                  "addressesAgent": {
                     "type": "boolean"
                   },
                   "mentions": {
@@ -18402,7 +19231,7 @@
       "post": {
         "operationId": "document-version-submit",
         "summary": "Send a draft version to review",
-        "description": "Submits a draft for review. `reviewerUserIds` (from document-version-reviewer-list; empty asks the assignees), `orderMessage` the one-sentence order, `dueAt` optional. Reviewers then approve, reject or request changes.",
+        "description": "Submits a draft for review. `reviewerUserIds` (from document-version-reviewer-list; empty asks the assignees) or `reviewer`, one colleague by name or email; `orderMessage` the one-sentence order, `dueAt` optional. Reviewers then approve, reject or request changes.",
         "tags": [
           "review"
         ],
@@ -18443,6 +19272,12 @@
                       "type": "string",
                       "minLength": 1
                     }
+                  },
+                  "reviewer": {
+                    "description": "One colleague by name or email, instead of `reviewerUserIds`; an unknown or ambiguous name is refused.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "orderMessage": {
                     "type": "string",
@@ -22810,7 +23645,7 @@
       "post": {
         "operationId": "conversation-draft-file",
         "summary": "File a draft into the project, or update what was filed from it",
-        "description": "Files a draft (path from its card) into the project, into `folderId` under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` after the person confirmed. 409 `changed-in-project`: only the person decides `overChanges`.",
+        "description": "Files a draft (path from its card) into the project, into `folderId` or the folder named `folder`, under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` after the person confirmed. 409 `changed-in-project`: only the person decides `overChanges`.",
         "tags": [
           "conversations"
         ],
@@ -22857,6 +23692,12 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "folder": {
+                    "description": "The folder to file into, by the name or path a person used; instead of `folderId`. An unknown name is refused and lists the folders.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
                   },
                   "name": {
                     "description": "The file name in the project; its extension is set to the draft’s own type. Omit to keep the title.",
@@ -25586,7 +26427,7 @@
       "post": {
         "operationId": "personal-memory-create",
         "summary": "Add a personal memory note",
-        "description": "Keeps one note about the person themself: `kind` and `content`, optional `pinned` and `topic`; a note about a project goes to project-memory-create. A note saying what one already says returns that one: `{ item, created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, API key, account or identity number) or no letter or digit.",
+        "description": "Keeps one note about the person themself, which only they read, without their name or the third person: `kind` and `content`, optional `pinned` and `topic`. A preference that may be the person’s or the team’s is the person’s; a note about a project goes to project-memory-create. A note saying what one already says returns that one: `{ item, created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, API key, account or identity number) or no letter or digit. To correct a note, remove it with personal-memory-forget first.",
         "tags": [
           "collaboration"
         ],
@@ -25899,6 +26740,69 @@
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/user/memory/forget": {
+      "post": {
+        "operationId": "personal-memory-forget",
+        "summary": "Forget a personal memory note by what it says",
+        "description": "Removes the person’s own note that says `content`. Answers `{ removedId, refused: null }`, or `{ removedId: null, refused }`: `not_found` when no note says it, `curated` when the person wrote or pinned the note themself, which only they remove, in their personal memory settings. Never write a contradicting note in place of one that stays.",
+        "tags": [
+          "collaboration"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "The note to remove, quoted as personal-memory-list or the memory shown to you gives it, without its [kind] tag and quotes; case and spacing do not matter."
+                  }
+                },
+                "required": [
+                  "content"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Forget a personal memory note by what it says",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
           "openWorldHint": false
         }
       }
@@ -27614,6 +28518,106 @@
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/tasks/delegate": {
+      "post": {
+        "operationId": "task-delegate",
+        "summary": "Hand a piece of work to a task",
+        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (a norm check), `submission_check` (completeness of a submission), `document` (write a document and file it as a draft), `revision` (revise a returned draft; takes the version it revises). `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "compliance_check",
+                      "submission_check",
+                      "document",
+                      "revision"
+                    ]
+                  },
+                  "goal": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "due": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 40
+                  },
+                  "cadence": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "cadenceTimezone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "kind",
+                  "goal"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Hand a piece of work to a task",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
           "openWorldHint": false
         }
       }
@@ -32428,7 +33432,7 @@
       "post": {
         "operationId": "bim-model-query",
         "summary": "Ask a structured question of a BIM model",
-        "description": "One deterministic query on one model, as numbers and rows, by `op`: overview, health, schedule, compliance, compliance-diff, profile, takeoff, compare, types, elements, element, properties, aggregate. Use it for every count, sum and filter; never estimate. Start with `overview` and copy storey names exactly; read `properties` before filtering on a property you have not seen. A missing value is about the export, not the building; compliance reads published values only and never says the building complies. A number the export lacks (clear height, sill height, an unpublished area): ifc-measure. Changes nothing. Model id: bim-model-list.",
+        "description": "Exact facts about one model as numbers and rows, for every count, sum and filter about this building; changes nothing. Rooms are IfcSpace elements contained in a storey, so \"which storey\" is answered by containment, not geometry.\nBy `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. `properties` the property names and values the model uses; read it before filtering on a property you have not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId. `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip elements without the quantity and say \"of X of Y elements\", so report both. `profile` project facts the model implies, as proposals. `compliance` the rule catalogue over published values: met, not met, or UNDECIDABLE when the value is not published; it reads no geometry, so it orients and never certifies. `compliance-diff` and `compare` take the older revision in `body.baseModelId`.\nFilters (`ifcTypes`, `storeys`, `nameContains`, `material` as the export names it, `classification`, `globalIds`, `properties`) apply to `elements`, `aggregate` and `takeoff`. An unknown key is rejected. A missing value is a fact about the export, not the building; a number the export lacks (clear height, an unpublished area) is for ifc-measure. A `Link:` path or a BCF export path in a result is data to copy verbatim.",
         "tags": [
           "bim"
         ],
@@ -32439,9 +33443,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The BIM model (revision) id, from bim-model-list."
+              "maxLength": 255,
+              "description": "The BIM model (revision) id, from bim-model-list. The product’s own agent may give a part of the file name instead, and may leave `params` out for the one model the project holds of its own; a model on the office shelf is read only when named."
             },
-            "description": "The BIM model (revision) id, from bim-model-list."
+            "description": "The BIM model (revision) id, from bim-model-list. The product’s own agent may give a part of the file name instead, and may leave `params` out for the one model the project holds of its own; a model on the office shelf is read only when named."
           }
         ],
         "requestBody": {
@@ -32493,6 +33498,7 @@
                         "const": "compliance"
                       },
                       "buildingClass": {
+                        "description": "Building class 1 to 5, from the project data when known; a rule that needs it stands down with its reason otherwise.",
                         "anyOf": [
                           {
                             "type": "integer",
@@ -32523,7 +33529,8 @@
                           {
                             "type": "null"
                           }
-                        ]
+                        ],
+                        "description": "The main use, from the project data when known; any other value makes rules stand down as not applicable."
                       }
                     },
                     "required": [
@@ -32538,10 +33545,12 @@
                         "const": "compliance-diff"
                       },
                       "baseModelId": {
+                        "description": "The OLDER revision, by id from bim-model-list.",
                         "type": "string",
                         "format": "uuid"
                       },
                       "buildingClass": {
+                        "description": "Building class 1 to 5, from the project data when known.",
                         "anyOf": [
                           {
                             "type": "integer",
@@ -32572,7 +33581,8 @@
                           {
                             "type": "null"
                           }
-                        ]
+                        ],
+                        "description": "The main use, from the project data when known."
                       }
                     },
                     "required": [
@@ -32606,6 +33616,7 @@
                       },
                       "byMaterial": {
                         "default": false,
+                        "description": "Split by the material names the export wrote; a wall counts once, under its first material.",
                         "type": "boolean"
                       },
                       "filter": {
@@ -32730,6 +33741,7 @@
                         "const": "compare"
                       },
                       "baseModelId": {
+                        "description": "The OLDER revision, by id from bim-model-list.",
                         "type": "string",
                         "format": "uuid"
                       },
@@ -32899,7 +33911,8 @@
                       "globalId": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 64
+                        "maxLength": 64,
+                        "description": "The element’s IFC GlobalId."
                       }
                     },
                     "required": [
@@ -32915,6 +33928,7 @@
                         "const": "properties"
                       },
                       "ifcType": {
+                        "description": "Restrict the vocabulary to one IFC class.",
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 80
@@ -33058,6 +34072,7 @@
                         ]
                       },
                       "quantity": {
+                        "description": "The quantity to sum, average or bound, e.g. NetFloorArea, NetSideArea, NetVolume; required unless the metric is count.",
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 120
@@ -35636,7 +36651,7 @@
       "post": {
         "operationId": "organization-memory-create",
         "summary": "Add an organization memory item",
-        "description": "Records one item of organization-wide knowledge that every project then carries. Any member may add one. Returns the created item with its id. Check organization-memory-list first to avoid a duplicate.",
+        "description": "Records one item of organization-wide knowledge that every project then carries and everyone in the organization reads: a convention for all projects, never a finding about one project or one person. Any member may add one. Returns the created item with its id. Check organization-memory-list first to avoid a duplicate.",
         "tags": [
           "organization"
         ],

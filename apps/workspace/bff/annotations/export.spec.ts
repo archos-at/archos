@@ -62,7 +62,7 @@ const reply = (overrides: Partial<AnnotationReplyView> = {}): AnnotationReplyVie
   createdBy: 'user_bernd',
   createdByName: 'Bernd Huber',
   createdAt: '2026-10-08T09:00:00.000Z',
-  addressesPiloti: false,
+  addressesAgent: false,
   ...overrides,
 })
 

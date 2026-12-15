@@ -26,11 +26,18 @@ def _source_lookup_attempted(messages: Sequence[Any]) -> bool:
 
 @cache
 def record_tools() -> frozenset[str]:
-    return frozenset(
+    whole = {
         declaration.name
         for declaration in declared_tools()
         if isinstance(declaration.evidence, Source) and declaration.evidence.records
-    )
+    }
+    members = {
+        f"{declaration.name}__{member.name}"
+        for declaration in declared_tools()
+        for member in declaration.members
+        if member.evidence is not None and member.evidence.records
+    }
+    return frozenset(whole | members)
 
 
 def _passage_lookup_attempted(messages: Sequence[Any]) -> bool:

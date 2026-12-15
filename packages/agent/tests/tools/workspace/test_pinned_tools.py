@@ -11,7 +11,6 @@ import pytest
 
 from agent.common import bff_http
 from agent.common.tool_call_scope import tool_call_scope
-from agent.common.tool_declaration import declared
 from agent.tools.workspace import pinned
 from agent.tools.workspace import presenters
 from agent.tools.workspace import register as workspace
@@ -130,14 +129,6 @@ def _arguments(request: Any) -> dict[str, Any]:
     return json.loads(request.data)["params"]
 
 
-def test_the_committed_fixture_pins_nothing_so_nothing_new_reaches_the_model() -> None:
-    committed = json.loads(pinned.PINNED_TOOLS_PATH.read_text(encoding="utf-8"))
-
-    assert committed["tools"] == []
-    assert pinned.load_pinned() == ()
-    assert declared(pinned.GROUP_NAME).members == ()
-
-
 async def test_each_pinned_tool_is_one_named_function_with_the_servers_description(operations, sent) -> None:
     tools = await _tools()
 
@@ -204,22 +195,30 @@ async def test_without_an_envelope_nothing_is_sent(monkeypatch, operations, sent
     assert sent == []
 
 
-def test_the_schema_the_model_sees_keeps_the_operations_fields_and_drops_the_key_it_cannot_know(operations) -> None:
-    from nat.plugins.mcp.utils import model_from_mcp_schema
+def test_the_schema_the_model_sees_is_the_operations_own_without_the_key_it_cannot_know(operations) -> None:
+    from agent.tools.workspace.pinned import model_of
 
     operation = operations["project-member-add"]
-    schema = model_from_mcp_schema(operation.tool, operation.model_schema()).model_json_schema()
-    defs = schema["$defs"]
-    body = next(shape for shape in defs.values() if "userId" in shape.get("properties", {}))
-    role = body["properties"]["role"]
-    enum = defs[role["$ref"].rsplit("/", 1)[-1]] if "$ref" in role else role
+    schema = model_of(operation.tool, operation.model_schema()).model_json_schema()
+    wanted = operation.model_schema()
 
     assert set(schema["properties"]) == {"params", "body"}
     assert set(schema["required"]) == {"params", "body"}
-    assert set(body["required"]) == {"userId", "role"}
-    assert body["properties"]["userId"]["description"] == "The member's user id."
-    assert role.get("description") == "What the member may do."
-    assert set(enum["enum"]) == {"viewer", "editor", "owner"}
+    assert untitled(schema["properties"]["body"]) == wanted["properties"]["body"]
+    assert untitled(schema["properties"]["params"]) == wanted["properties"]["params"]
+
+
+def test_a_constant_and_the_order_of_an_enum_reach_the_model_as_the_operation_wrote_them() -> None:
+    from agent.tools.workspace.pinned import model_of
+
+    part = {"type": "object", "properties": {"op": {"const": "count"}, "metric": {"enum": ["sum", "avg", "max"]}}}
+    schema = model_of("tool", {"type": "object", "properties": {"body": part}, "required": ["body"]})
+
+    assert untitled(schema.model_json_schema()["properties"]["body"]) == part
+
+
+def untitled(part: dict) -> dict:
+    return {key: value for key, value in part.items() if key != "title"}
 
 
 async def test_the_model_cannot_send_an_argument_the_operation_does_not_take(monkeypatch, operations, sent) -> None:

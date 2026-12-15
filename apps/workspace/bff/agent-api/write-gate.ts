@@ -9,6 +9,7 @@ import { type TargetInput, TooManyTargetsError, requireTargetsReadable, targetsO
 import type { AgentPrincipal } from './principal'
 
 export const SHARED_WRITES: ReadonlySet<string> = new Set([
+  'annotation-batch-create',
   'annotation-create',
   'annotation-update',
   'annotation-delete',

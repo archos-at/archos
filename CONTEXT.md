@@ -322,7 +322,7 @@ person weighs.
 **Room schedule** (Raumbuch, also Raumprogramm or Flächenaufstellung):
 The project's list of rooms: number, name, area, often the floor finish, kept
 as a spreadsheet or printed as a table, or read from the building model's
-spaces (`ifc_query` `schedule`).
+spaces (`ops__bim_model_query` `schedule`).
 _From_: the room schedule (room data sheet) of architectural practice.
 _Avoid_: room book, room list for the file itself.
 

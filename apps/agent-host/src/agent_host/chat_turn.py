@@ -12,6 +12,7 @@ from dataclasses import field
 from typing import Any
 
 from agent.common import files_grant
+from agent.common.bff_http import SignedEnvelope
 from agent.common.human_prompt import human_response
 from agent.common.human_prompt import interaction_request
 from agent.common.licensed_text import LICENSED_TRACE_TAG
@@ -35,7 +36,6 @@ from agent.common.write_fence import check_write
 from agent.core.deep.resume import Reply
 from agent.observability import answer_finished
 from agent.observability.turn_outcome import turn_tagged
-from agent.tools.documents.filing import SignedEnvelope
 from agent.turn.annotation_reply import ThreadReply
 from agent.turn.annotation_reply import post_fallback_reply
 from agent.turn.response import answer_message_id

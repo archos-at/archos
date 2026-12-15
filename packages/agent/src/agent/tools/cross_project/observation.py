@@ -2,14 +2,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from agent.common.action_outcome import ActionOutcome
 from agent.observability.langfuse_trace_attributes import add_trace_tag
 from agent.observability.retrieval_trace import PICK_LIMIT
 from agent.observability.retrieval_trace import emit_retrieval_span
 
 from .hit_judge import HitVerdicts
 from .permit_records import permits_of
-from .permit_records import plain_text
 from .source_hits import PROJECT_LOOKUP_TOOL
 from .source_hits import _decisions
 from .source_hits import _usable_hits
@@ -70,32 +68,6 @@ def lookup_observation(action: str, body: dict[str, Any], verdicts: HitVerdicts 
     return {"projects": [ref for ref in [_project_ref(body.get("project"))] if ref]}
 
 
-def _observe(action: str, payload: dict[str, Any], outcome: dict[str, Any]) -> None:
+def observe(action: str, payload: dict[str, Any], outcome: dict[str, Any]) -> None:
     add_trace_tag("feature:cross-project")
     emit_retrieval_span(tool_name=PROJECT_LOOKUP_TOOL, search_input={"action": action, **payload}, picks=outcome)
-
-
-def _only_project_name(records: list[Any]) -> str | None:
-    names = {
-        plain_text(record["project"].get("name"))
-        for record in records
-        if isinstance(record, dict) and isinstance(record.get("project"), dict)
-    }
-    return names.pop() if len(names) == 1 and next(iter(names), "") else None
-
-
-def record_outcome(action: str, body: dict[str, Any], outcome: ActionOutcome) -> None:
-    if action == "search":
-        hits = _usable_hits(body)
-        outcome.hits = len(hits)
-        outcome.documents = len({(hit.get("collection"), hit.get("filename")) for hit in hits})
-        outcome.target = _only_project_name(hits)
-        return
-    if action == "find":
-        projects = [project for project in body.get("projects") or [] if isinstance(project, dict)]
-        outcome.hits = len(projects)
-        outcome.target = plain_text(projects[0].get("name")) if len(projects) == 1 else None
-        return
-    project = body.get("project") if isinstance(body.get("project"), dict) else {}
-    outcome.hits = 1 if project else 0
-    outcome.target = plain_text(project.get("name")) or None

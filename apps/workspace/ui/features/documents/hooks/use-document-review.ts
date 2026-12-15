@@ -328,7 +328,7 @@ export function useDocumentReview(
     async (
       annotationId: string,
       body: string,
-      options: { addressesPiloti?: boolean; mentions?: MarkMention[]; photoIds?: string[] } = {}
+      options: { addressesAgent?: boolean; mentions?: MarkMention[]; photoIds?: string[] } = {}
     ) => {
       const result = await guard(() =>
         replyToAnnotation(
@@ -336,7 +336,7 @@ export function useDocumentReview(
           annotationId,
           {
             body,
-            ...(options.addressesPiloti ? { addressesPiloti: true } : {}),
+            ...(options.addressesAgent ? { addressesAgent: true } : {}),
             ...(options.mentions && options.mentions.length > 0 ? { mentions: options.mentions } : {}),
             ...(options.photoIds?.length ? { photoIds: options.photoIds } : {}),
           },

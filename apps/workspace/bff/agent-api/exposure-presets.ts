@@ -38,16 +38,30 @@ export const APP_ONLY = {
 
 export const NATIVE_READ = 'The agent reads with this native tool itself; the door offers it to outside agents'
 export const MEMORY =
-  'The agent keeps a note with its own `remember`, which records where the finding came from and keeps a restricted one in its project'
+  'The agent keeps a note directly, as the person and with their permission: the person asked it to remember, or the turn established it, ' +
+  'and a proposal would lose it; the route records the conversation it came from and keeps a restricted one in its project'
 export const PERSONAL_MEMORY =
-  'The agent keeps a note about the person with its own `remember` (scope `personal`), which records the conversation it came from'
-export const TASK = 'The agent creates a task, or commissions a run, with its own `create_task`, which writes it directly through the internal tasks route'
+  'The agent keeps or forgets a note about the person directly: only that person reads it, and the route records the conversation and answer it came from'
+export const TASK =
+  'The agent hands work over as a task with `task-delegate`, directly: the person asked for it in the chat, a proposal would hold the work until someone accepts a card, and the task card says it is queued, not done'
+export const TASK_CREATE =
+  'The agent hands work over with `task-delegate`, which carries its conversation; this creates a task from a form, without one'
 export const SKILL_READ =
   'The agent is given the office’s skills at turn start and reads one with its own `read_file`, which the turn records; the door offers them to outside agents'
 export const ANSWER_ANNOTATION =
   'Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with ' +
   'its canvas tools while it answers'
-export const CANVAS = 'The agent marks a document, and answers in a mark’s thread, with its own canvas tools, anchored where it looked'
+export const CANVAS =
+  'The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes ' +
+  'them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits ' +
+  'flag, and every act lands in the change ledger the person undoes from'
 export const DRAWING_CALIBRATION =
   'a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent ' +
   'would set it with no card, so the door offers none of the three until that is decided'
+
+export const INTAKE_READING =
+  'the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds'
+
+export const CROSS_PROJECT =
+  'The agent looks things up in the office’s other projects as a named tool whose presenter renders the hits as citable sources; ' +
+  'the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)'

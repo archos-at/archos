@@ -68,16 +68,14 @@ describe('an operation off the office door (ADR-0122, amendment of 2026-10-21)',
   )
 })
 
-describe('an operation the agent does with a native tool (exposure.config.ts, `native:<tool>`)', () => {
+describe('an operation the agent now calls as its own tool (exposure.config.ts)', () => {
   const memory: OperationPayload = {
     operation: 'project-memory-create',
     input: { params: { id: '6f1c2b8e-3d4a-4b6c-8d7e-9f0a1b2c3d4e' }, body: { kind: 'decision', content: 'Die Bauherrin will alle Pläne als PDF.' } },
     summary: 'Keep a note',
   }
 
-  it('is hidden from the agent and still applies when the person accepts an old card', async () => {
-    const officeAgent: AgentPrincipal = { actor: 'piloti', session: SESSION, clientId: null, scopes: [] }
-    expect(findVisibleOperation(officeAgent, memory.operation)).toBeUndefined()
+  it('still applies when the person accepts an old card', async () => {
     expect(() => requireProposableOperation(memory)).not.toThrow()
     vi.mocked(callOperation).mockResolvedValue({ status: 201, ok: true, body: { id: 'note_1' } })
     const results = await applyOperation(memory, { session: SESSION })

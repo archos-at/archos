@@ -14,6 +14,7 @@ from fastapi import WebSocket
 from pydantic import ValidationError
 from starlette.websockets import WebSocketDisconnect
 
+from agent.common.bff_http import SignedEnvelope
 from agent.common.content_screen import ScreeningRules
 from agent.common.content_screen import findings_summary
 from agent.common.content_screen import mask_text
@@ -39,7 +40,6 @@ from agent.conversation_context import append_conversation_context
 from agent.conversation_context import format_context_turn
 from agent.core.deep.resume import Reply
 from agent.observability import answer_finished
-from agent.tools.documents.filing import SignedEnvelope
 from agent.turn.admission import TurnRefusal
 from agent.turn.admission import refused
 from agent.turn.annotation_reply import ThreadReply

@@ -10,7 +10,7 @@ run's `puppeteer.launch` fails and the agent makes the PDF with Typst.
 
 The chat agent has one tool, `execute`. It runs a short JavaScript (or TypeScript) module the agent
 wrote, in a fresh V8 isolate with no network, and keeps the files the module wrote in the
-conversation's working directory. From there `file_draft`, or the person with the card's
+conversation's working directory. From there `conversation_draft_file`, or the person with the card's
 „Ins Projekt ablegen“, files a Word, Excel, PowerPoint, PDF, SVG or PNG file into the project as a
 draft, checked and marked as made by AI.
 
@@ -30,7 +30,7 @@ Start here; each row names the code and the page that owns its detail.
 | Runner: workerd and `CodemodeBackend`, slots, limits, libraries | `apps/code-runner` | [its README](../../apps/code-runner/README.md), [the runner](#the-runner) below |
 | Browser: Chromium for Puppeteer in a run | `apps/browser-renderer`, `apps/code-runner/src/browser/` | [its README](../../apps/browser-renderer/README.md), [the browser](#the-browser) below |
 | Working directory: `/drafts/` to the model, `/workspace/` in a run | `packages/agent/src/agent/tools/documents/draft_store.py` | [Storage](#storage) below |
-| Filing by the agent: `file_draft`, the output check, the AI marking | `apps/workspace/bff/documents/agent-file.ts`, `agent-file-check.ts`, `agent-file-marking.ts` | [Filing](#filing) below |
+| Filing by the agent: `conversation_draft_file`, the output check, the AI marking | `apps/workspace/bff/documents/agent-file.ts`, `agent-file-check.ts`, `agent-file-marking.ts` | [Filing](#filing) below |
 | The file in the chat: card, preview, download, the person's filing with folder and name, links in the answer | `apps/workspace/ui/features/cards/components/FileDraftCard.tsx`, `apps/workspace/app/api/conversations/[id]/draft/`, `apps/workspace/bff/conversations/draft-filing.ts`, `apps/workspace/ui/features/documents/save-to-project.ts`, `apps/workspace/ui/features/chat/lib/draft-links.ts` | [agent-made-files-ux.md](agent-made-files-ux.md) |
 | The Herleitung: one row per file, in the office's words | `progress.py`, `apps/workspace/ui/features/chat/lib/file-work.ts`, `apps/workspace/ui/features/chat/components/reasoning/FileWorkList.tsx` | [In der Herleitung](agent-made-files-ux.md#in-der-herleitung) |
 | How to write a file: the format platform skills, offered, never required | `platform_skills` rows with their files, seeded by `apps/workspace/migrations/0326_format_skills.sql` | [The format skills](#the-format-skills) below |
@@ -100,7 +100,7 @@ from the file service (`common/file_service.py`, `GET /v1/files/{id}/bytes`) as 
 restricted-use record (`note_collections_read`, the collection only) and the `execute.run` step
 (`documents_named`, `input_bytes`, never a name). A run differs from other agent reads in one way:
 the script can copy an input's bytes into a working file, and that copy leaves through
-`/draft/download` or `file_draft` without a row naming the original. The follow-up is in
+`/draft/download` or `conversation_draft_file` without a row naming the original. The follow-up is in
 [Decisions](#decisions).
 
 A `503 busy` is retried three times with backoff; a runner that cannot be reached answers "nothing
@@ -110,7 +110,7 @@ was run", and the agent may try once more.
 
 A tool whose answer is rows worth computing on keeps that answer whole in the conversation's scratch and
 names it on the last line of its text: `Full result (312 rooms, 41.2 KB) at
-/large_tool_results/ifc_query-schedule-1a2b3c4d.json: read_file reads it, and execute(data=[...])
+/large_tool_results/bim_model_query-schedule-1a2b3c4d.json: read_file reads it, and execute(data=[...])
 reads every row of it exactly` (`keep_tool_data` in `tool_data.py`). The model passes that path in
 `data`, and the run reads the file under `/workspace/in/` with `readFile`; `read_file` reads it too. The figures go from the tool to the script
 without passing through the model, so a long list costs no tokens and cannot be mistyped, and the
@@ -118,7 +118,7 @@ text result can stay clipped (30 rooms per storey) while the file holds every ro
 
 | Tool | Kept | Named in the Herleitung as |
 |---|---|---|
-| `ifc_query` | `schedule`, `elements`, `takeoff`, `aggregate`, `properties`, `compare`, `compliance`, `compliance-diff`, `profile`: the engine's whole result | „Raumdaten aus dem Modell“, „Bauteilliste …“, „Mengen …“, … (`tools/bim/handover.py`) |
+| `bim_model_query` | `schedule`, `elements`, `takeoff`, `aggregate`, `properties`, `compare`, `compliance`, `compliance-diff`, `profile`: the engine's whole result | „Raumdaten aus dem Modell“, „Bauteilliste …“, „Mengen …“, … (`tools/bim/handover.py`) |
 | `ifc_measure` | every answer but `view` and `draw`: the engine's payload, and beside it `measurements`, the evidence values with provenance, method, unit, tolerance and the elements they were read from, as `measurement_sources.py` builds them | „Messwerte aus dem Modell“, „Raumdaten …“, „Bauteilliste …“ |
 | `workspace__call` | `project-profile-get`, `project-get`, `project-overview-get`: the operation's structured answer | „Projektprofil“, „Projektdaten“, „Projektübersicht“ (`WORKSPACE_ABOUT`) |
 
@@ -323,8 +323,8 @@ The rename to `/workspace/` everywhere is not done.
 
 ## Filing
 
-`file_draft` with a path that is not `.md` sends `create_file` (or `update_file` for a draft it filed
-before) with the bytes. The BFF:
+`conversation_draft_file` with a path that is not `.md` files the bytes of the draft (again after a change, it updates the
+document it filed before) through `conversation-draft-file`, which reads the draft itself. The BFF:
 
 - **checks the file** (`agent-file-check.ts`): Word, Excel, PowerPoint, PDF, SVG and PNG only, the
   bytes must be the declared type, at most 25 MB; refused are macros, embedded objects, external
@@ -351,7 +351,7 @@ before) with the bytes. The BFF:
   that document lies, any other into `Berichte`.
 
 One filing truth: the draft keeps the document, version, hash and state it was filed as, and the draft
-version it was filed at. The agent's `file_draft` writes them, and a filing from the card writes them
+version it was filed at. Every filing, the agent's and the card's, writes them
 back through the agent host (`PUT /v1/drafts/{id}/filing`), so the card and the agent see the same
 document. A card whose draft changed since says „Seit dem Ablegen geändert“. A run that works on a filed
 draft a person changed in the project says so in its report (the internal `status` op).
@@ -360,7 +360,7 @@ A filed file keeps its name as the office wrote it (umlauts, ß and spaces; only
 characters go); its storage key is an ASCII slug on its own, and a download names the plain file name,
 without its `generated/<id>/` namespace, in `filename*`.
 
-The agent's `file_draft` files into the default folder `Berichte` unless it names one. The person files the same draft
+The agent's `conversation_draft_file` files into the default folder `Berichte` unless it names one. The person files the same draft
 from its card („Ins Projekt ablegen“), choosing folder and name; that path goes through
 `bff/conversations/draft-filing.ts` into the same `fileAgentFileDraft`, with the same check and
 marking ([Filing, in the chat](agent-made-files-ux.md#what-this-change-ships)).
@@ -418,7 +418,7 @@ an `execute.run` step and four scores ([langfuse.md](../observability/langfuse.m
 | An `execute` input read as a download-log row. Today no row is written (see [One run](#one-run)). The change: a kind `agent_run` in `download-log/kinds.ts`, recorded always like `download`; a migration widening `document_access_log_kind_check` and `document_access_log_open_needs_own_list` (the table is append-only, so its down migration refuses once a row exists); `GET /api/internal/document-file?handOver=execute` calling `recordDocumentAccess` as the envelope's person, refusing with 503 under an own access list when the row cannot be written; `stored_file.locate_stored_file` passing it for `execute` only; the kind's label in the download-log view and the user guide. `dxf_measure` and the canvas keep no row: their bytes stay in the agent and only a measurement or a rendering leaves | Open, not built |
 | A run as a row of the Herleitung | Built for the person's view: one row per file or calculation, named by what the run made, never by its script ([In der Herleitung](agent-made-files-ux.md#in-der-herleitung)). Open: the script and its inputs with citation keys, for the developer view |
 | A dedicated Langfuse step per run (`execute.run`: status, timings, input and kept files, never contents) and the scores `execute-status`, `execute-runs-to-file`, `execute-files-made`, `execute-files-filed` ([`langfuse.md`](../observability/langfuse.md)) | Taken. Alerts (failure rate, replicas at maximum) are open |
-| Tool results reach a run as data: `ifc_query`, `ifc_measure` and the project-profile reads keep their structured answer per conversation (latest 20, 8 MB each) and `execute(data=[…])` puts it read-only at `/workspace/in/<tool>-<ref>.json` ([Tool results as data](#tool-results-as-data)) | Taken 2026-11-18 |
+| Tool results reach a run as data: `ops__bim_model_query`, `ifc_measure` and the project-profile reads keep their structured answer per conversation (latest 20, 8 MB each) and `execute(data=[…])` puts it read-only at `/workspace/in/<tool>-<ref>.json` ([Tool results as data](#tool-results-as-data)) | Taken 2026-11-18 |
 | Renaming `/drafts/` to `/workspace/` | Open |
 | Background runs (Hatchet fan-out, a KEDA trigger on its backlog) | Open, not built |
 | Showing an HTML output in the chat | Taken 2026-12-02 as a sandboxed frame on the app's host ([ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)). Open: a separate sandbox origin, and serving it to an outside host (MCP Apps, ADR-0142) |

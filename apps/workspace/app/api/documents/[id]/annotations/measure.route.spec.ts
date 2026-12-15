@@ -55,7 +55,7 @@ import {
   updateDocumentAnnotation,
   type AnnotationRecord,
 } from '@/lib/annotations/repository'
-import { proposeAnnotations } from '@/lib/annotations/service'
+import { createAgentAnnotation } from '@/lib/annotations/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
@@ -296,30 +296,24 @@ describe('a measurement the agent sets', () => {
     vi.mocked(measureOnReadDocument).mockResolvedValue({ measurement: ENGINE })
     vi.mocked(insertDocumentAnnotations).mockResolvedValue([{ ...KEPT_LINE, authorKind: AGENT_KIND, status: 'proposed' }])
 
-    await proposeAnnotations(SESSION, 'doc_1', [LINE, { page: 3, shape: 'point', x: 0.2, y: 0.5, kind: 'hint', body: 'Tür' }])
+    await createAgentAnnotation(SESSION, 'doc_1', LINE, null)
 
     expect(measureOnReadDocument).toHaveBeenCalledTimes(1)
     expect(measureOnReadDocument).toHaveBeenCalledWith(SESSION, DOC, { page: 3, operation: 'distance', points: LINE.points })
     expect(insertDocumentAnnotations).toHaveBeenCalledWith(
-      expect.objectContaining({
-        marks: [
-          expect.objectContaining({ shape: 'line', reading: KEPT }),
-          expect.objectContaining({ shape: 'point', reading: null, points: null }),
-        ],
-      }),
-      expect.any(Function)
+      expect.objectContaining({ authorKind: AGENT_KIND, acceptedBy: null, marks: [expect.objectContaining({ shape: 'line', reading: KEPT })] })
     )
   })
 
   it('cannot carry a reading of its own', async () => {
-    await expect(proposeAnnotations(SESSION, 'doc_1', [{ ...LINE, reading: KEPT } as typeof LINE])).rejects.toThrow()
+    await expect(createAgentAnnotation(SESSION, 'doc_1', { ...LINE, reading: KEPT } as typeof LINE, null)).rejects.toThrow()
     expect(insertDocumentAnnotations).not.toHaveBeenCalled()
   })
 
   it('is refused where the organization does not hold drawing measurement', async () => {
     vi.mocked(measureOnReadDocument).mockRejectedValue(new FeatureDisabledError('drawing-measure'))
 
-    await expect(proposeAnnotations(SESSION, 'doc_1', [LINE])).rejects.toMatchObject({ status: 403 })
+    await expect(createAgentAnnotation(SESSION, 'doc_1', LINE, null)).rejects.toMatchObject({ status: 403 })
     expect(insertDocumentAnnotations).not.toHaveBeenCalled()
   })
 })

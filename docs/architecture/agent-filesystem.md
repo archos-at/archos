@@ -83,7 +83,7 @@ Departures, each with its reason:
 9. **`mount` has a sixth value, `estate`**, for a call over every estate mount (`grep`
    without a path); absent still means the drafts.
 10. **Deferred:** txt/md/csv are read from their chunks, not their original bytes (the
-    window is still in lines); an IFC model answers with the way to `ifc_query` and
+    window is still in lines); an IFC model answers with the way to `ops__bim_model_query` and
     `ifc_measure`, not the `bim_models` summary; the door (`backend_tools.py`) does not
     serve the new names yet.
 
@@ -202,7 +202,7 @@ The UI's words are `chat.thinking.work.place*`; the `/dev/derivation` variants `
 | `/law/oib/` | the platform's OIB corpus, flat, file names as oib.or.at publishes them | the base collection | no |
 | `/drafts/` | this conversation's drafts | today's `StoreBackend` (`tools/documents/draft_store.py`) | `write_file`, `edit_file` |
 
-Not mounted: other projects (`project_lookup`, ADR-0094, because the BFF records a
+Not mounted: other projects (`ops__cross_project_*`, ADR-0094, because the BFF records a
 cross-project hand-out first), RIS (a live API with no tree; `law_lookup`), the web.
 If the MCP door later serves this projection to outside agents, which span
 projects, it uses `/projects/<project id>/…`, and `/project/` is the agent's alias for
@@ -262,7 +262,7 @@ the turn's one.
 | Drawing page | `<name>.pdf.md` | the vision model's reading, `Content Type: drawing`, under a header line: a reading of the sheet, not its printed text; read off, not measured; `look` shows it | `pages` | yes, as today; a number quoted from it is `observed` only when it comes from `look` |
 | txt, md, csv | own name | the original bytes, real lines, one block per window (`page: None`) | `offset`, `limit` in lines | yes |
 | Image, photo | `<name>.jpg.md` | the caption and `capture.captured_at`, never coordinates | none | yes, the caption |
-| IFC model | `<name>.ifc.md` | a summary from `bim_models` (storeys, type counts, totals) and the way to `ifc_query` and `ifc_measure` | none | **no**: a measurement is not a source |
+| IFC model | `<name>.ifc.md` | a summary from `bim_models` (storeys, type counts, totals) and the way to `ops__bim_model_query` and `ifc_measure` | none | **no**: a measurement is not a source |
 | Folder card | `README.md` in each folder | the tier-1 abstract and key facts with the tier-0 counts ([ADR-0127](../adr/0127-search-finds-list-orients-read-reads.md)) | none | **no**: an index; a key fact is read back from its document |
 | Draft | `/drafts/<name>.md` | the stock rendering, lines, because it is edited | `offset`, `limit` | no: a draft is never evidence |
 
@@ -589,7 +589,7 @@ our own caching stays), the general-purpose subagent, `write_todos`.
 | `knowledge_search(match="exact"\|"regex")` | `grep` |
 | draft `ls`, `read_file`, `write_file`, `edit_file` | the same tools, on `/drafts/` |
 | `knowledge_search` (meaning) | stays, with `path` |
-| `look`, `law_lookup`, `web_search_tool`, `ifc_query`, `ifc_measure`, `project_lookup`, `workspace__*`, `canvas__*` and the write tools | stay |
+| `look`, `law_lookup`, `web_search_tool`, `ops__bim_model_query`, `ifc_measure`, `ops__cross_project_*`, `workspace__*`, `canvas__*` and the write tools | stay |
 
 Since slice 6 `read_passage` and the literal `knowledge_search` are off the agent's chat binding
 where the estate is read. A `read_passage` call is answered by the tool node's own error, which

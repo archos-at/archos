@@ -120,6 +120,7 @@ function_groups:
 
   ops:
     _type: workspace_operations
+    memory_judge_llm: card_llm
 
 functions:
   data_sources:
@@ -240,10 +241,6 @@ functions:
     _type: list_files
     knowledge_search: knowledge_search
 
-  remember:
-    _type: project_memory_remember
-    judge_llm: card_llm
-
   emit_card:
     _type: emit_card
 
@@ -255,9 +252,6 @@ functions:
 
   propose_file_change:
     _type: propose_file_change
-
-  file_draft:
-    _type: file_draft
 
   present_draft:
     _type: present_draft
@@ -271,16 +265,6 @@ functions:
   execute:
     _type: execute
     runner_url: ${CODE_RUNNER_URL:-}
-
-  create_task:
-    _type: create_task
-
-  project_lookup:
-    _type: project_lookup
-
-  ifc_query:
-    _type: ifc_query
-    default_limit: 25
 
   ifc_measure:
     _type: ifc_measure

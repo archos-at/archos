@@ -23,7 +23,7 @@ tasks:
       - export SKILLS_DIR="$(mktemp -d)" && node build/seeded-skills.mjs "$SKILLS_DIR" && node --test --test-concurrency=1 'test/*.test.mjs'
 
   runner:e2e:
-    desc: 'apps/code-runner: build, then the agent''s execute and file_draft tools against the real runner (needs the venv)'
+    desc: 'apps/code-runner: build, then the agent''s execute and its presentation tools against the real runner (needs the venv)'
     cmds:
       - task: runner:build
       - '{{.PY}} -m pytest -p no:cacheprovider packages/agent/tests/tools/execute/test_execute_with_the_runner.py packages/agent/tests/tools/execute/test_design_preview_with_the_runner.py -m code_runner -rs --durations=5'

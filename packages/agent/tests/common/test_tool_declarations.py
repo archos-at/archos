@@ -14,6 +14,7 @@ from agent.common.tool_declaration import NotASource
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declared_tools
 from agent.common.tool_declaration import from_record
@@ -107,6 +108,25 @@ def test_a_declaration_survives_the_index() -> None:
     )
 
     assert from_record(to_record(group)) == group
+
+
+def test_a_member_that_returns_evidence_survives_the_index_and_one_that_does_not_writes_no_key() -> None:
+    cited = Member(
+        name="cited_member",
+        status="status.action.dummy",
+        step="dummy",
+        writes_project_state=False,
+        scripts=Scripts.IN_THE_RUN,
+        evidence=Source(source="knowledge_layer", records=True),
+    )
+    plain = Member(name="plain_member", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN)
+    group = ToolDeclaration(**{**_complete(), "members": (cited, plain)})
+
+    record = to_record(group)
+
+    assert from_record(record) == group
+    assert record["members"][0]["evidence"] == {"source": "knowledge_layer", "records": True}
+    assert "evidence" not in record["members"][1]
 
 
 def test_every_name_is_declared_once() -> None:

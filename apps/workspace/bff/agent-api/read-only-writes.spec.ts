@@ -10,6 +10,10 @@ const READ_ONLY_WRITE_METHODS: Readonly<Record<string, string>> = {
   'classification-evaluate': 'evaluateProjectClassification reads the profile and runs the classification on it; the POST carries the what-if values. It writes nothing.',
   'citation-format': 'renderCitations formats the citations in the body; reads no stored data and stores none.',
   'passage-similar-search': 'findSimilarPassages searches the projects the person may read; stores nothing.',
+  'cross-project-search':
+    'searchAcrossProjects reads; the POST carries the question. In a conversation it records which projects and folders it handed out, the provenance a read gate records for any read.',
+  'cross-project-projects': 'listLookupProjects reads; in a conversation it records the projects it listed, as a read gate records any read.',
+  'cross-project-brief': 'readProjectBrief reads; in a conversation it records the project it read, as a read gate records any read.',
   'workspace-search':
     'runSearch reads; the POST carries the question. Its one side effect is queueing a refresh of a derived search projection, which changes no answer the person sees.',
   'design-system-preview': 'previewDesignSystem reads the saved system and asks the chat tier for a sample file, which it answers; it stores nothing.',

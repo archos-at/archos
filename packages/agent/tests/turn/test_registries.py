@@ -49,10 +49,10 @@ class TestTurnRegistries:
     async def test_the_notes_the_turn_created_and_its_answer_are_on_the_log(self, persisted):
         from agent.knowledge import project_memory as pm
 
-        payload = {"scope": "project", "kind": "decision", "content": "Flachdach."}
+        payload = {"kind": "decision", "content": "Flachdach."}
         async with turn_registries("conv-6", SourceRegistry(), answer_message_id="answer-1") as registries:
             assert pm.turn_answer_message() == "answer-1"
-            pm._record_write({"item": {"id": "n-1"}, "created": True}, payload)
+            pm.record_note_write({"item": {"id": "n-1"}, "created": True}, payload, scope="project")
         assert pm.turn_answer_message() is None
         assert registries.memory_notes == (
             pm.TurnMemoryNote(id="n-1", kind="decision", content="Flachdach.", scope="project"),
