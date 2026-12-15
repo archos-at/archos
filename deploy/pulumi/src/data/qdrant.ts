@@ -1,4 +1,5 @@
 import * as k8s from "@pulumi/kubernetes";
+import { moveVolumesToConfigured } from "./volume-move";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from '../config'
 import { pullPolicyFor } from '../config/images'
@@ -127,6 +128,14 @@ export function installQdrant(
   if (cfg.qdrant.replicas > 1) {
     installPdb(QDRANT.name, namespace, provider, labels, [statefulSet]);
   }
+
+  moveVolumesToConfigured(cfg, provider, {
+    namespace,
+    statefulSet,
+    name: QDRANT.name,
+    replicas: cfg.qdrant.replicas,
+    size: cfg.qdrant.storageSize,
+  });
 
   const snapshotCronJob = installSnapshotCronJob(cfg, provider, namespace, s3Endpoint, [
     secret,

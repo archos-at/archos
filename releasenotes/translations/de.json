@@ -340,6 +340,10 @@
     "de": "Ein gelöschtes Dokument oder eines, auf das Sie keinen Zugriff mehr haben, sagt das jetzt in der Vorschau, statt einen aussichtslosen neuen Versuch anzubieten. Ein Klick beendet die Frage dazu."
   },
   {
+    "en": "A design system proposed from your letterhead no longer puts a pale red ground under your highlights when your colour is another: the ground is now a pale tint of your own accent.",
+    "de": "Ein anhand Ihres Briefpapiers vorgeschlagenes Designsystem legt keinen hellroten Hintergrund mehr unter Ihre Hervorhebungen, wenn Sie eine andere Akzentfarbe verwenden: Der Hintergrund ist jetzt ein heller Farbton Ihrer Akzentfarbe."
+  },
+  {
     "en": "A diagram filed into a project now records in the file itself that Piloti drew it. A drawing that leaves the office can no longer pass for one a person drew.",
     "de": "Ein Diagramm, das in einem Projekt abgelegt wird, vermerkt jetzt in der Datei selbst, dass Piloti es gezeichnet hat. Eine Zeichnung, die das Büro verlässt, kann nicht mehr als von einer Person gezeichnet durchgehen."
   },
@@ -3536,6 +3540,10 @@
     "de": "Wenn Sie im Browser zu einer Seite zurückkehren, auf der ein PDF geöffnet war, wird das PDF jetzt wieder angezeigt. Bisher konnte Safari stattdessen eine Fehlerseite anzeigen."
   },
   {
+    "en": "Hand the agent your letterhead, a Word or PowerPoint template or a few past PDFs, and it proposes your office's design system from them: your colours, type sizes, page and margins, the faces you use and your logo, each with where it came from. Nothing is saved until you accept it.",
+    "de": "Geben Sie dem Agenten Ihr Briefpapier, eine Word- oder PowerPoint-Vorlage oder einige frühere PDFs. Daraus schlägt er das Designsystem Ihres Büros vor: Ihre Farben, Schriftgrößen, Seitenformate und Seitenränder, die verwendeten Schriftarten und Ihr Logo – jeweils mit Quellenangabe. Gespeichert wird erst, wenn Sie den Vorschlag annehmen."
+  },
+  {
     "en": "Heights and other values printed on a drawing, such as a room height in a section, now reach the document's facts after upload. Before, a drawing's printed values were read but never kept, so only what the text pages said showed up there.",
     "de": "Höhen und andere Werte, die auf einer Zeichnung eingetragen sind, etwa eine Raumhöhe in einem Schnitt, werden nach dem Upload nun auch in den Dokument-Fakten berücksichtigt. Bisher wurden diese Werte zwar ausgelesen, aber nicht gespeichert, sodass dort nur Angaben aus den Textseiten aufschienen."
   },
@@ -4978,6 +4986,10 @@
   {
     "en": "Pins and an answer's letters now stand clear of room stamps, dimensions, change labels and each other, on a short leader where they had to move, and a pin carries a paper halo so it reads on busy linework. While an answer's places or an open change show, the other pins step back, and the unexplained hollow rings are gone.",
     "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
+  },
+  {
+    "en": "Previews of Word, Excel and PowerPoint files ARCHOS makes for you now show the typeface they are set in, so a deck or workbook looks in the preview as it will look when you open it.",
+    "de": "Vorschauen der von ARCHOS für Sie erstellten Word-, Excel- und PowerPoint-Dateien zeigen jetzt die verwendete Schriftart, damit eine Präsentation oder Arbeitsmappe in der Vorschau so aussieht wie nach dem Öffnen."
   },
   {
     "en": "Previews of spreadsheets and text files saved on Windows show euro signs, dashes and curly quotes again instead of leaving them blank.",

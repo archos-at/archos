@@ -1,4 +1,4 @@
-import { contrast, lift, TEXT_CONTRAST, GRAPHIC_CONTRAST } from '@/shared/document-design/compiler/color.mjs'
+import { contrast, lift, mix, TEXT_CONTRAST, GRAPHIC_CONTRAST } from '@/shared/document-design/compiler/color.mjs'
 import { COLOR_SLOTS, FACE_SLOTS, PRINT_SIZES, SLIDE_SIZES } from '@/shared/document-design/compiler/slots.mjs'
 import type { DesignJson } from '../compile'
 import type { FoundFile, NamedFace, Reading, Said } from './reading'
@@ -79,6 +79,14 @@ function liftColors(colors: Colors, record: (slot: string, from: string, to: str
   for (const slot of TEXT_SLOTS.slice(1)) set(slot, colors[slot], lifted(colors[slot].value, colors.ink.value, grounds, TEXT_CONTRAST))
   for (const slot of GRAPHIC_SLOTS) set(slot, colors[slot], lifted(colors[slot].value, colors.ink.value, [paper], GRAPHIC_CONTRAST))
   colors.series.forEach((color, index) => set(`series.${index}`, color, lifted(color.value, colors.ink.value, [paper], GRAPHIC_CONTRAST)))
+}
+
+const SOFT_SHARES = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
+
+function accentMixedOntoPaper(colors: Colors): string {
+  const { paper, text, accent } = { paper: colors.paper.value, text: colors.text.value, accent: colors.accent.value }
+  const fits = (ground: string) => contrast(text, ground) >= TEXT_CONTRAST && contrast(accent, ground) >= GRAPHIC_CONTRAST
+  return SOFT_SHARES.map((share) => mix(paper, accent, share / 100)).find(fits) ?? paper
 }
 
 function leaves(design: DesignJson): string[] {
@@ -167,6 +175,11 @@ export function propose(base: { design: DesignJson; readme: string }, readings: 
   }
   const lifts: Proposal['lifted'] = []
   liftColors(design.color, (slot, from, to) => lifts.push({ slot: `color.${slot}`, from, to }))
+  const accent = said.get('color.accent')
+  if (accent && !said.has('color.accentSoft')) {
+    design.color.accentSoft.value = accentMixedOntoPaper(design.color)
+    said.set('color.accentSoft', { value: design.color.accentSoft.value, source: `${accent.source}, mixed onto paper` })
+  }
   const sources = leaves(design).map((slot): SlotSource => {
     const original = lifts.find((lift) => lift.slot === slot)?.from
     return { slot, value: valueAt(design, slot), source: sourceOf(slot, said), ...(original ? { original } : {}) }

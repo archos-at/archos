@@ -13,6 +13,7 @@ import {
 import { DATA_RESOURCES, PORT, SEAWEED } from "../constants";
 import { scrapeAnnotations } from "../platform/scrape";
 import { growPvcToConfigured } from "./pvc-grow";
+import { moveVolumesToConfigured } from "./volume-move";
 import type { SeaweedTopology } from "./seaweedfs-types";
 import { cpuRequest } from "../config/cpu-requests";
 
@@ -132,13 +133,21 @@ export function installSingleNodeSeaweedFS(
     { provider, dependsOn: statefulSet },
   );
 
+  const move = moveVolumesToConfigured(cfg, provider, {
+    namespace,
+    statefulSet,
+    name: SEAWEED.filer,
+    replicas: 1,
+    size: cfg.seaweedfs.storageSize,
+  });
+
   if (cfg.seaweedfs.growVolume) {
     growPvcToConfigured("seaweedfs-data-size", {
       provider,
       namespace,
       pvcName: `data-${SEAWEED.filer}-0`,
       configured: cfg.seaweedfs.storageSize,
-      dependsOn: [statefulSet],
+      dependsOn: [statefulSet, move],
     });
   }
 

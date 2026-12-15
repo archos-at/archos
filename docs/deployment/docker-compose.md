@@ -356,7 +356,7 @@ preview or thumbnail.
 
 | Property | Value |
 |----------|-------|
-| Image | `${GOTENBERG_IMAGE:-gotenberg:local}`, built from `deploy/gotenberg/Dockerfile`: the pinned LibreOffice-only `gotenberg/gotenberg:8.37.0-libreoffice` with the brand default's faces from `packages/document-design/default/fonts/` installed. Pulumi runs the same build from GHCR, and `deploy/pulumi/src/app/gotenberg.spec.ts` fails when Compose builds anything else |
+| Image | `${GOTENBERG_IMAGE:-gotenberg:local}`, built from `deploy/gotenberg/Dockerfile`: the LibreOffice-only `gotenberg/gotenberg` base pinned by tag and digest in that Dockerfile, with the brand default's faces from `packages/document-design/default/fonts/` installed. Pulumi runs the same build from GHCR, and `deploy/pulumi/src/app/gotenberg.spec.ts` fails when Compose builds anything else |
 | Container name | (auto-generated) |
 | Ports | none published |
 | Networks | `gotenberg-internal` only |

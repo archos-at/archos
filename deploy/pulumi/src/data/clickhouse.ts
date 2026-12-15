@@ -1,4 +1,5 @@
 import * as k8s from "@pulumi/kubernetes";
+import { moveVolumesToConfigured } from "./volume-move";
 import { onNodeGroup } from "../platform/scheduling";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from '../config'
@@ -194,6 +195,14 @@ export function installClickHouse(
       protect: cfg.protectDataResources,
     },
   );
+
+  moveVolumesToConfigured(cfg, provider, {
+    namespace,
+    statefulSet,
+    name,
+    replicas: 1,
+    size: cfg.langfuse.clickhouseStorageSize,
+  });
 
   new k8s.core.v1.Service(
     `${name}-headless`,
