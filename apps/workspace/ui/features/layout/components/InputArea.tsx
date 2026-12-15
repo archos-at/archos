@@ -57,7 +57,6 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
         <PopoverAnchor asChild>
           <div
             ref={controller.composerRef}
-            data-composer-card
             data-temporary={temporary || undefined}
             className={cn(
               '@container bg-card/90 supports-[backdrop-filter]:bg-card/85 relative flex flex-col rounded-xl px-3 py-2.5 backdrop-blur-md @min-[40rem]/chat:px-4',
