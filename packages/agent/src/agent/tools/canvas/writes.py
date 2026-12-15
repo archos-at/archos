@@ -41,7 +41,7 @@ ELEMENTS = (
     "`ops__bim_model_query` or `ifc_measure` gave them this turn. No `finding` there."
 )
 MARK_GUIDE = (
-    "The mark's text in the office's German, concrete and short. A mark stays a PROPOSAL until a person takes it "
+    "The mark's text in the office's German, concrete and short. A mark stays a proposal until a person takes it "
     "over or dismisses it: never say a defect has been entered. `proposed` false only when the person asks for "
     "exactly this mark; your own findings always stay proposals. Estimate the spot with `look` first. A "
     "measurement on a PDF drawing is a `line`, `path` or `polygon` with ordered `points`. The same finding on "

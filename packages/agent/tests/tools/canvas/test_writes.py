@@ -340,7 +340,7 @@ class TestWhatTheModelSees:
         assert shaped["required"] == ["body"] and "required" not in shaped["properties"]["params"]
         body = shaped["properties"]["body"]
         assert "viewpoint" not in body["properties"] and "elements" in body["properties"]
-        assert body["required"] == ["body"] and "PROPOSAL" in body["properties"]["body"]["description"]
+        assert body["required"] == ["body"] and "stays a proposal" in body["properties"]["body"]["description"]
 
 
 def test_the_bff_envelope_is_read_into_the_reason() -> None:

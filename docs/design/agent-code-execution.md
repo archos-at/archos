@@ -26,7 +26,7 @@ Start here; each row names the code and the page that owns its detail.
 
 | Part | Code | Written down in |
 |---|---|---|
-| Tool: description, one run, status steps, trace | `packages/agent/src/agent/tools/execute/` (`register.py`, `run.py`, `runner_client.py`, `progress.py`, `trace.py`, `declarations.py`, `turn_scope.py`), bound to the chat agent in `configs/config_oib_openrouter.yml` | [One run](#one-run) below |
+| Tool: description, one run, status steps, trace | `packages/agent/src/agent/tools/execute/` (`register.py`, `run.py`, `runner_client.py`, `progress.py`, `trace.py`, `description.py`, `turn_scope.py`), bound to the chat agent in `configs/config_oib_openrouter.yml` | [One run](#one-run) below |
 | Runner: workerd and `CodemodeBackend`, slots, limits, libraries | `apps/code-runner` | [its README](../../apps/code-runner/README.md), [the runner](#the-runner) below |
 | Browser: Chromium for Puppeteer in a run | `apps/browser-renderer`, `apps/code-runner/src/browser/` | [its README](../../apps/browser-renderer/README.md), [the browser](#the-browser) below |
 | Working directory: `/drafts/` to the model, `/workspace/` in a run | `packages/agent/src/agent/tools/documents/draft_store.py` | [Storage](#storage) below |
@@ -165,14 +165,14 @@ tools (`show_in_viewer`), and `workspace__report_missing` (`NOT_SCRIPT_CALLABLE`
 (`turn_scope.bind_to_code` in `core/deep/build.py`), and a run is held to the turn's scope
 (`in_turn_scope`), so a project without a model offers no IFC tool to a script either.
 
-**The typed API.** The execute description declares the callable tools in TypeScript, generated from
-each tool's argument schema (`tools/execute/declarations.py`): `law_lookup(args: { question: string;
-jurisdiction?: string; … }): Promise<Result>`. The tools stay directly callable, so their descriptions
-are already in the model's tool list; the declarations carry only the argument types, and an enum of
-more than six values reads as its base type. Measured on the production tool set (27 callable tools):
-the declarations cost about 1,420 tokens and the whole execute description about 1,930, once, in the
-cached prefix. The description also says when to write a program (more than two calls, dependent or
-independent: several look-ups, states or editions compared, fan-out) and when one direct call is enough.
+**The tool names.** The execute description names the tools a run can call and says that a call takes
+the name and arguments of a direct call (`tools/execute/description.py`). Every one of them is also
+bound directly, so its description and argument schema are already in the model's tool list; until
+2026-12-15 the description repeated each schema as a TypeScript declaration, which cost about 1,870
+tokens a turn on the production tool set (34 callable tools) and told the model nothing the tool list
+did not. The runner needs only the names (`tools` in the run request). The description also says when
+to write a program (more than two calls, dependent or independent: several look-ups, states or editions
+compared, fan-out) and when one direct call is enough.
 
 **Sources from a run.** A passage a script's call returns is registered exactly as after a direct
 call. `ToolGuardMiddleware.awrap_tool_call` sets the turn's refusal for nested calls (a switched-off

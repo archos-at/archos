@@ -106,12 +106,12 @@ class TestCodeTools:
         named = ["execute", "ask_user", "show_in_viewer", "workspace__report_missing", "ifc_query", "law_lookup"]
         assert sorted(callable_tools([_tool(name, "") for name in named])) == ["ifc_query", "law_lookup"]
 
-    def test_the_description_declares_the_callable_tools_in_typescript(self) -> None:
+    def test_the_description_names_the_callable_tools_and_leaves_their_schemas_to_the_tool_list(self) -> None:
         assert "agent-tools" not in execute_description([])
-        description = execute_description([_tool("ifc_query", ""), _tool("workspace__call", "")])
+        description = execute_description([_tool("workspace__call", ""), _tool("ifc_query", "")])
         assert 'import tools from "agent-tools"' in description
-        assert "  ifc_query(args: { operation: string; storey?: string }): Promise<Result>;" in description
-        assert "  workspace__call(args: { operation: string; storey?: string }): Promise<Result>;" in description
+        assert description.endswith("The tools a run can call: ifc_query, workspace__call.")
+        assert "storey" not in description and "Promise<" not in description
 
 
 class TestExecuteHandsTheToolsToTheRunner:
@@ -229,15 +229,15 @@ class TestRunnerSocket:
 
 
 class TestTheTurnDecidesWhatARunMayCall:
-    def test_execute_is_bound_to_every_other_chat_tool_and_declares_them(self) -> None:
+    def test_execute_is_bound_to_every_other_chat_tool_and_names_them(self) -> None:
         tools = [_tool("execute", ""), _tool("ask_user", ""), _tool("law_lookup", ""), _tool("ifc_query", "")]
 
         bound = bind_to_code(tools)
 
         assert sorted(bound_to_code()) == ["ifc_query", "law_lookup"]
         described = next(tool for tool in bound if tool.name == "execute").description
-        assert "  law_lookup(args: " in described
-        assert "ask_user(" not in described
+        assert described.endswith("The tools a run can call: ifc_query, law_lookup.")
+        assert "ask_user" not in described
 
     def test_a_run_cannot_call_a_tool_the_turn_hides(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from agent.common import tool_scope

@@ -6,7 +6,7 @@
       "name": "cross-project-brief",
       "tool": "cross_project_brief",
       "title": "Read another project’s key facts",
-      "description": "Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+      "description": "Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -43,7 +43,7 @@
       "name": "cross-project-projects",
       "tool": "cross_project_projects",
       "title": "List the office’s other projects",
-      "description": "Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+      "description": "Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -189,7 +189,7 @@
       "name": "cross-project-search",
       "tool": "cross_project_search",
       "title": "Search the office’s other projects",
-      "description": "Searches the office’s OTHER projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, information requests). The project asked from is never included. One call searches at most 40 projects; a numeric `nextOffset` continues as `offset`. A hit is a precedent, not a norm, and only its passage is available. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+      "description": "Searches the office’s other projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, information requests). The project asked from is never included. One call searches at most 40 projects; a numeric `nextOffset` continues as `offset`. A hit is a precedent, not a norm, and only its passage is available. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1946,7 +1946,7 @@
                     "const": "compliance-diff"
                   },
                   "baseModelId": {
-                    "description": "The OLDER revision, by id from bim-model-list.",
+                    "description": "The older revision, by id from bim-model-list.",
                     "type": "string",
                     "format": "uuid"
                   },
@@ -2142,7 +2142,7 @@
                     "const": "compare"
                   },
                   "baseModelId": {
-                    "description": "The OLDER revision, by id from bim-model-list.",
+                    "description": "The older revision, by id from bim-model-list.",
                     "type": "string",
                     "format": "uuid"
                   },

@@ -2286,7 +2286,7 @@
       "description": "What changed between two revisions of the model.\n\nNames the two files; the frontend computes the comparison by IFC GlobalId.\nUse for \"what changed since the last submission\" \u2014 the question a pair of\nplan PDFs cannot answer.",
       "properties": {
         "base_model_file": {
-          "description": "The OLDER revision's file name",
+          "description": "The older revision's file name",
           "minLength": 1,
           "title": "Base Model File",
           "type": "string"
@@ -2301,7 +2301,7 @@
             }
           ],
           "default": null,
-          "description": "The NEWER revision's file name. Empty uses the project's current model.",
+          "description": "The newer revision's file name. Empty uses the project's current model.",
           "title": "Model File"
         },
         "note": {
@@ -2341,7 +2341,7 @@
       "description": "One element of the model, in full, with a link into the 3D view.\n\nUse when the answer is ABOUT a specific element the user will want to look\nat \u2014 the wall that fails a requirement, the door being discussed. The card\ncarries only the GlobalId; every property shown is read live from the model.",
       "properties": {
         "global_id": {
-          "description": "IFC GlobalId returned by ops__bim_model_query. NEVER invent one: an unseen id resolves to nothing.",
+          "description": "IFC GlobalId returned by ops__bim_model_query. Never invent one: an unseen id resolves to nothing.",
           "minLength": 1,
           "title": "Global Id",
           "type": "string"
@@ -2503,7 +2503,7 @@
             }
           ],
           "default": null,
-          "description": "IFC GlobalIds returned by ops__bim_model_query OR by ifc_measure. NEVER invent these \u2014 an id you did not see is a wrong answer. Use for a handful of elements the answer names; use 'match' for a set. When the answer came from a MEASUREMENT, the ids to highlight are the ones the measurement itself names: every ifc_measure answer ends with a 'Bezug:' line listing exactly the elements the number was derived from, and highlighting those shows the user the thing that was measured rather than a description of it.",
+          "description": "IFC GlobalIds returned by ops__bim_model_query or by ifc_measure. Never invent these: an id you did not see is a wrong answer. Use for a handful of elements the answer names; use 'match' for a set. When the answer came from a measurement, the ids to highlight are the ones the measurement itself names: every ifc_measure answer ends with a 'Bezug:' line listing exactly the elements the number was derived from, and highlighting those shows the user the thing that was measured rather than a description of it.",
           "title": "Global Ids"
         },
         "label": {
@@ -3283,7 +3283,7 @@
       "type": "object"
     },
     "NormReference": {
-      "description": "A verifiable pointer into a regulation (the atom of grounding).\n\nEvery required value MUST carry one so the architect can verify it against\nthe source. Never fabricate a reference.",
+      "description": "A verifiable pointer into a regulation (the atom of grounding).\n\nEvery required value carries one so the architect can verify it against\nthe source. A reference nothing retrieved cannot be verified, so never make one up.",
       "properties": {
         "document": {
           "description": "Regulation name, e.g. 'OIB-Richtlinie 2', '\u00d6NORM B 1600'",
