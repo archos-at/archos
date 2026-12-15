@@ -35,6 +35,8 @@ const FLAVOURS = {
 } as const
 type Flavour = keyof typeof FLAVOURS
 
+const THEME_PART = /^(word|ppt|xl)\/theme\/theme\d+\.xml$/i
+
 const MAIN_TYPES: Record<Flavour, readonly [string, string]> = {
   word: ['wordprocessingml.document.main+xml', 'wordprocessingml.template.main+xml'],
   slides: ['presentationml.presentation.main+xml', 'presentationml.template.main+xml'],
@@ -64,9 +66,27 @@ interface Element {
   readonly body: string
 }
 
+const OPENING_TAG = /<(?:[\w.-]+:)?([\w.-]+)\b([^>]*?)(\/?)>/g
+const CLOSING_TAG = /<\/(?:[\w.-]+:)?([\w.-]+)\s*>/g
+
+function closingOf(xml: string, localName: string, from: number): RegExpExecArray | null {
+  CLOSING_TAG.lastIndex = from
+  for (let match = CLOSING_TAG.exec(xml); match; match = CLOSING_TAG.exec(xml)) if (match[1] === localName) return match
+  return null
+}
+
 function elements(xml: string, localName: string): Element[] {
-  const pattern = new RegExp(`<(?:[\\w.-]+:)?${localName}\\b([^>]*?)(?:/>|>([\\s\\S]*?)</(?:[\\w.-]+:)?${localName}>)`, 'g')
-  return [...xml.matchAll(pattern)].map((match) => ({ attributes: xmlAttributes(match[1]), body: match[2] ?? '' }))
+  const found: Element[] = []
+  let inside = 0
+  for (const match of xml.matchAll(OPENING_TAG)) {
+    if (match.index < inside || match[1] !== localName) continue
+    const start = match.index + match[0].length
+    const closing = match[3] === '/' ? null : closingOf(xml, localName, start)
+    if (match[3] !== '/' && !closing) break
+    found.push({ attributes: xmlAttributes(match[2]), body: closing ? xml.slice(start, closing.index) : '' })
+    if (closing) inside = closing.index + closing[0].length
+  }
+  return found
 }
 
 const first = (xml: string | undefined, localName: string): Element | null => (xml === undefined ? null : (elements(xml, localName)[0] ?? null))
@@ -114,7 +134,7 @@ function themeColor(scheme: string, name: string): string | null {
 
 function readTheme(reading: Reading, entries: OoxmlEntries, flavour: Flavour): void {
   const path = Object.keys(entries)
-    .filter((name) => new RegExp(`^${FLAVOURS[flavour].folder}/theme/theme\\d+\\.xml$`, 'i').test(name))
+    .filter((name) => THEME_PART.exec(name)?.[1].toLowerCase() === FLAVOURS[flavour].folder)
     .sort()[0]
   if (!path) return
   const xml = decoder.decode(entries[path])

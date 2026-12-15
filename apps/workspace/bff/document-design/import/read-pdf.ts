@@ -152,7 +152,7 @@ async function readDocument(reading: Reading, document: PDFDocumentProxy): Promi
 export async function readPdfFile(file: string, bytes: Uint8Array): Promise<Reading> {
   const reading = emptyReading(file, 'pdf')
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
-  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0, disableFontFace: true, fontExtraProperties: true, useSystemFonts: false, enableXfa: false, isEvalSupported: false })
+  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0, disableFontFace: true, fontExtraProperties: true, useSystemFonts: false, enableXfa: false })
   let timer: ReturnType<typeof setTimeout> | undefined
   const expired = new Promise<'expired'>((resolve) => {
     timer = setTimeout(() => resolve('expired'), READ_MS)
