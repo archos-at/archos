@@ -81,6 +81,10 @@ Under the building, in a pill of their own, sit **Letzte Änderung rückgängig 
 the view menu: Draufsicht and the four elevations, Parallel, Durchsichtig,
 **Bild speichern** and **Ansicht kopieren**.
 
+In 3D a small cube at the top right turns with the model and shows where you
+look from: **Oben**, **N**, **S**, **O** and **W**. A click on a face turns the
+view to it; the Grundriss has no cube, since it always looks from above.
+
 **Suchen** (or `/`, or ⌘F / Strg+F while the model has the focus) drops a field
 in at the top of the model. It finds components by name, class („Tür“ finds the
 doors), storey, Kennzeichen or GlobalId; picking one selects it on its storey

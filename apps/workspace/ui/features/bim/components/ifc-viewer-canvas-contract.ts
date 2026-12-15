@@ -42,6 +42,7 @@ export interface IfcViewerCanvasProps {
   captureNonce?: number
   onCapture?: (dataUrl: string | null) => void
   bridge?: ViewerBridge
+  onCubeView?: (view: BimCameraView) => void
   className?: string
 }
 

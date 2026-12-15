@@ -393,6 +393,13 @@ export const bim: typeof en.bim = {
       east: 'Ost',
       west: 'West',
     },
+    cube: {
+      top: 'Oben',
+      north: 'N',
+      south: 'S',
+      east: 'O',
+      west: 'W',
+    },
     projection: {
       parallel: 'Parallel',
     },

@@ -8,9 +8,10 @@ import {
 } from './use-ifc-viewer-canvas-controller'
 import { IfcViewerCanvasView } from './ifc-viewer-canvas-view'
 import { useViewpointBridge } from './use-viewpoint-bridge'
+import { ViewCube } from './view-cube'
 export type { IfcViewerCanvasProps, IfcViewerStatus } from './use-ifc-viewer-canvas-controller'
 
-export function IfcViewerCanvas({ bridge, ...props }: IfcViewerCanvasProps): JSX.Element {
+export function IfcViewerCanvas({ bridge, onCubeView, ...props }: IfcViewerCanvasProps): JSX.Element {
   const controller = useIfcViewerCanvasController(props)
   const pinLayerRef = useRef<HTMLDivElement | null>(null)
   useViewpointBridge(controller, bridge, pinLayerRef)
@@ -19,6 +20,7 @@ export function IfcViewerCanvas({ bridge, ...props }: IfcViewerCanvasProps): JSX
       controller={controller}
       pins={bridge?.pinNodes}
       pinLayerRef={pinLayerRef}
+      cube={onCubeView && !props.planar && !props.compact ? <ViewCube canvasRef={controller.canvasRef} onView={onCubeView} /> : null}
     />
   )
 }
