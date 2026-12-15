@@ -5912,6 +5912,10 @@
     "de": "Der Chatverlauf wurde überarbeitet: Er sieht jetzt aus und funktioniert wie Inbox und Archiv, zeigt Ihre Deep-Research-Läufe neben Ihren Chats an und lässt Sie zwischen beiden filtern."
   },
   {
+    "en": "The chat history lists the chat you last wrote in at the top again, and it stays there after the page reloads.",
+    "de": "Im Chatverlauf steht der Chat, in dem Sie zuletzt geschrieben haben, wieder ganz oben – auch nach dem Neuladen der Seite."
+  },
+  {
     "en": "The chat history no longer claims your chats live only in this browser. They are saved to your workspace and available on any device you sign in from.",
     "de": "Der Chatverlauf gibt nicht mehr an, dass Ihre Chats nur in diesem Browser gespeichert sind. Sie werden in Ihrem Arbeitsbereich gespeichert und sind auf jedem Gerät verfügbar, auf dem Sie sich anmelden."
   },
