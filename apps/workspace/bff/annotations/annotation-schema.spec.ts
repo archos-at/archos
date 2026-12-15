@@ -22,10 +22,10 @@ describe('document annotations JSON Schema', () => {
     )
   })
 
-  it('describes the request as a closed union over its ops: reading the Anmerkungen and the room', () => {
+  it('describes the request as a closed union over the room’s ops; the Anmerkungen are read through annotation-list', () => {
     const request = (documentAnnotationsJsonSchema().$defs as Record<string, { oneOf?: unknown[]; anyOf?: unknown[] }>)
       .InternalAnnotationRequest
     const options = (request.oneOf ?? request.anyOf) as Array<{ properties: { op: { const: string } } }>
-    expect(options.map((option) => option.properties.op.const).sort()).toEqual(['highlight', 'leave', 'list', 'look', 'point', 'room'])
+    expect(options.map((option) => option.properties.op.const).sort()).toEqual(['highlight', 'leave', 'look', 'point', 'room'])
   })
 })

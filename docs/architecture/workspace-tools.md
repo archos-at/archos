@@ -59,7 +59,7 @@ operation `conversation-draft-file`, pinned as a named tool with `agent: 'tool'`
 call, `document-version-submit` through `workspace__call`, which takes a reviewer by name and is a proposal
 the person confirms. Both are closed on the BFF side by the
 transition table's `actor` field, so approve, publish, reject and archive have no machine path at all.
-`/api/internal/document-versions` keeps only the `status` read the code runner uses.
+The code runner reads a document's version status through the door too (`document-version-list`, `execute/project_state.py`).
 The reference is the conversation's (`{conversationId}-{slug}`), so two turns
 writing one document produce two versions rather than two documents.
 
@@ -112,12 +112,14 @@ see, stores the proposal as a server object, emits one `file_operation_proposal`
 card carrying its id, and returns text whose first words are that nothing has
 happened.
 
-A proposal is a server object (ADR-0105). The client is `proposals_client.py`
-(`POST /api/internal/proposals`, op `create`, the turn's envelope echoed). The
-BFF records the person the agent acted for, and accepting the card asks the
-server to apply the proposal in the deciding person's session, through the
-services the person's own surfaces use, recording a result per item. The body
-is `internalProposalRequestSchema` in `apps/workspace/bff/proposals/types.ts`,
+A proposal is a server object (ADR-0105). The client is `proposals_client.py`,
+which calls the catalog operation `proposal-create` (`POST /api/proposals`)
+through the door, so the turn's conversation, project and answer come from the
+acting turn and never from the body. The BFF records the person the agent acted
+for, and accepting the card asks the server to apply the proposal in the
+deciding person's session, through the services the person's own surfaces use,
+recording a result per item. The body
+is `createProposalRequestSchema` in `apps/workspace/bff/proposals/types.ts`,
 exported as `apps/workspace/tests/fixtures/proposals.schema.json`. Each kind has
 exactly one creator, and the card carries the returned `proposal_id`:
 
@@ -198,7 +200,7 @@ line in `_DESCRIPTION` (`files/register.py`); `FileOperationKind`
 `ToolDeclaration` that it writes project state, its action key and the turn
 context it needs ([how to add a tool](agent-tool-surface.md#how-to-add-a-tool)). Adding a
 proposal kind starts on the BFF (`PROPOSED_CHANGE_KINDS`, its payload in
-`internalProposalRequestSchema`, its applier), then `ProposalKind` in
+`createProposalRequestSchema`, its applier), then `ProposalKind` in
 `proposals_client.py`, one creator calling `add_card`, and `proposal_id` on the
 card's model. `test_the_contract_has_exactly_the_three_kinds_this_client_can_ask_for`
 (`packages/agent/tests/tools/files/test_proposals.py`) fails when the contract

@@ -218,7 +218,7 @@
   "readMarks": {
    "summary": "Read the marks of a document or a project",
    "tool": "canvas__marks",
-   "annotationOp": "list",
+   "annotationOp": null,
    "operations": [
     "annotation-list",
     "annotation-get",

@@ -18,6 +18,7 @@ import { admitPersonalShelfRead } from './personal-shelf-read'
 export const AUDIENCE_READS: Readonly<Record<string, { carries: ReadCarries; reason: string }>> = {
   'document-get': { carries: 'document', reason: 'the document as its listing row, which every reader of it sees' },
   'document-text-get': { carries: 'document', reason: 'the document’s own text, which every reader of it reads' },
+  'annotation-list': { carries: 'document', reason: 'the document’s annotations and their threads, which every reader of it sees' },
   'project-get': { carries: 'projectFacts', reason: 'the project row, gated by project:view alone' },
   'project-profile-get': { carries: 'projectFacts', reason: 'the project’s profile, gated by project:view alone' },
 }

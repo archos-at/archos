@@ -3,30 +3,6 @@
   "title": "Grid document lifecycle wire contract",
   "description": "Generated from apps/workspace/bff/documents/lifecycle-types.ts. Do not edit by hand: lifecycle-schema.spec.ts rewrites this file and fails when it is stale.",
   "$defs": {
-    "internalDocumentVersionRequest": {
-      "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "op": {
-              "const": "status"
-            },
-            "documentId": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "required": [
-            "op",
-            "documentId"
-          ],
-          "additionalProperties": false
-        }
-      ],
-      "discriminator": {
-        "propertyName": "op"
-      }
-    },
     "replaceContentRequest": {
       "type": "object",
       "properties": {

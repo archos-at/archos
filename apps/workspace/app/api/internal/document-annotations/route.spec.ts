@@ -22,7 +22,7 @@ vi.mock('@/lib/realtime/document-channel', () => ({
 }))
 vi.mock('@/lib/annotations/service', async (original) => ({
   ...(await original<typeof import('@/lib/annotations/service')>()),
-  listAnnotationsForAgent: vi.fn(),
+  listAnnotations: vi.fn(),
 }))
 vi.mock('@/lib/db/tenant-context', async (original) => ({
   ...(await original<typeof import('@/lib/db/tenant-context')>()),
@@ -32,7 +32,7 @@ vi.mock('@/lib/db/tenant-context', async (original) => ({
 import { requirePinnedSession, requireVerifiedContext } from '@/lib/api/internal-envelope'
 import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER, decisionOf, signDecision } from '@/lib/conversation-context/wire'
-import { listAnnotationsForAgent } from '@/lib/annotations/service'
+import { listAnnotations } from '@/lib/annotations/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import type { Conversation } from '@/lib/db/schema/conversations'
@@ -87,7 +87,8 @@ beforeEach(() => {
     }) as Partial<Document> as Document
   )
   vi.mocked(admitSubjectRead).mockResolvedValue(false)
-  vi.mocked(listAnnotationsForAgent).mockResolvedValue({ documentId: DOC_ID, annotations: [] })
+  vi.mocked(listAnnotations).mockResolvedValue({ annotations: [] } as never)
+  vi.mocked(roomSnapshot).mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -96,11 +97,11 @@ afterEach(() => {
 })
 
 describe('POST /api/internal/document-annotations', () => {
-  it("reads the conversation's subject as the asker", async () => {
-    const response = await post({ op: 'list' })
+  it("finds the conversation's subject as the asker", async () => {
+    const response = await post({ op: 'room' })
 
     expect(response.status).toBe(200)
-    expect(listAnnotationsForAgent).toHaveBeenCalledWith(SESSION, DOC_ID)
+    expect(listAnnotations).toHaveBeenCalledWith(SESSION, DOC_ID)
     expect(findDocumentInOrg).toHaveBeenCalledWith(DOC_ID, 'org_1', expect.anything())
     await expect(response.json()).resolves.toMatchObject({ documentName: 'Grundriss EG.pdf' })
   })
@@ -111,10 +112,10 @@ describe('POST /api/internal/document-annotations', () => {
       subjectResourceId: null,
     } as Partial<Conversation> as Conversation)
 
-    const response = await post({ op: 'list', documentId: OTHER_DOC })
+    const response = await post({ op: 'room', documentId: OTHER_DOC })
 
     expect(response.status).toBe(200)
-    expect(listAnnotationsForAgent).toHaveBeenCalledWith(SESSION, OTHER_DOC)
+    expect(listAnnotations).toHaveBeenCalledWith(SESSION, OTHER_DOC)
     await expect(response.json()).resolves.toMatchObject({ documentId: OTHER_DOC, documentName: 'Schnitt A-A.pdf' })
   })
 
@@ -126,12 +127,12 @@ describe('POST /api/internal/document-annotations', () => {
     const decided = signDecision(decisionOf({ ...closed, may }, { organizationId: 'org_1', userId: 'user_1' }, null, Date.now()), SECRET)
 
     const response = await post(
-      { op: 'list', documentId: OTHER_DOC },
+      { op: 'room', documentId: OTHER_DOC },
       { [TURN_DECISION_HEADER]: decided.header, [TURN_DECISION_SIGNATURE_HEADER]: decided.signature },
     )
 
     expect(response.status).toBe(200)
-    expect(listAnnotationsForAgent).toHaveBeenCalledWith(SESSION, OTHER_DOC)
+    expect(listAnnotations).toHaveBeenCalledWith(SESSION, OTHER_DOC)
   })
 
   it('treats a named document outside the signed scope as unknown', async () => {
@@ -141,14 +142,14 @@ describe('POST /api/internal/document-annotations', () => {
       collectionName: 'proj_9_docs',
     } as Partial<Document> as Document)
 
-    const response = await post({ op: 'list', documentId: OTHER_DOC })
+    const response = await post({ op: 'room', documentId: OTHER_DOC })
 
     expect(response.status).toBe(404)
-    expect(listAnnotationsForAgent).not.toHaveBeenCalled()
+    expect(listAnnotations).not.toHaveBeenCalled()
   })
 
   it('admits a named document in a restricted folder against the conversation, like the subject', async () => {
-    await post({ op: 'list', documentId: OTHER_DOC })
+    await post({ op: 'room', documentId: OTHER_DOC })
 
     expect(admitSubjectRead).toHaveBeenCalledWith(expect.objectContaining({ id: OTHER_DOC }), 'org_1', 'conv_1', {
       askerUserId: 'user_1',
@@ -157,10 +158,10 @@ describe('POST /api/internal/document-annotations', () => {
   })
 
   it('refuses an unknown field: the turn cannot name a person or an organization', async () => {
-    const response = await post({ op: 'list', organizationId: 'org_2' })
+    const response = await post({ op: 'room', organizationId: 'org_2' })
 
     expect(response.status).toBe(400)
-    expect(listAnnotationsForAgent).not.toHaveBeenCalled()
+    expect(listAnnotations).not.toHaveBeenCalled()
   })
 
   it('refuses a conversation that is not about a document, with the reason the tool relays', async () => {
@@ -173,21 +174,21 @@ describe('POST /api/internal/document-annotations', () => {
 
     expect(response.status).toBe(422)
     await expect(response.json()).resolves.toMatchObject({ details: { reason: 'no-document-subject' } })
-    expect(listAnnotationsForAgent).not.toHaveBeenCalled()
+    expect(listAnnotations).not.toHaveBeenCalled()
   })
 
   it('reaches no held upload: a subject that has not passed screening is not found', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(null)
 
-    const response = await post({ op: 'list' })
+    const response = await post({ op: 'room' })
 
     expect(response.status).toBe(404)
-    expect(listAnnotationsForAgent).not.toHaveBeenCalled()
+    expect(listAnnotations).not.toHaveBeenCalled()
   })
 
   it("admits a restricted subject against the conversation first, marking the turn's answer", async () => {
     const answerMessageId = '33333333-3333-4333-8333-333333333333'
-    await post({ op: 'list', answerMessageId })
+    await post({ op: 'room', answerMessageId })
 
     expect(admitSubjectRead).toHaveBeenCalledWith(expect.objectContaining({ id: DOC_ID }), 'org_1', 'conv_1', {
       askerUserId: 'user_1',
@@ -195,8 +196,8 @@ describe('POST /api/internal/document-annotations', () => {
     })
   })
 
-  it('takes no write: marks, changes and replies go through the document’s own operations', async () => {
-    for (const op of ['propose', 'create', 'update', 'delete', 'reply']) {
+  it('takes no read and no write of marks: listing, marks, changes and replies go through the document’s own operations', async () => {
+    for (const op of ['list', 'propose', 'create', 'update', 'delete', 'reply']) {
       expect((await post({ op, annotationId: DOC_ID, body: 'x' })).status).toBe(400)
     }
   })
@@ -206,12 +207,12 @@ describe('POST /api/internal/document-annotations', () => {
       new Request('https://example.test/api/internal/document-annotations', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ op: 'list' }),
+        body: JSON.stringify({ op: 'room' }),
       })
     )
 
     expect(response.status).toBeGreaterThanOrEqual(401)
-    expect(listAnnotationsForAgent).not.toHaveBeenCalled()
+    expect(listAnnotations).not.toHaveBeenCalled()
   })
 
   describe('the room', () => {
@@ -228,13 +229,12 @@ describe('POST /api/internal/document-annotations', () => {
     }
 
     it('says who is in the document and where, by mark number, without the agent itself', async () => {
-      vi.mocked(listAnnotationsForAgent).mockResolvedValue({
-        documentId: DOC_ID,
+      vi.mocked(listAnnotations).mockResolvedValue({
         annotations: [
           { id: 'ann_7', number: 7, status: 'open' },
           { id: 'ann_8', number: 8, status: 'proposed' },
-        ] as never,
-      })
+        ],
+      } as never)
       vi.mocked(roomSnapshot).mockResolvedValue([
         ANNA,
         { ...ANNA, peerId: 'piloti-conv_1', name: 'Agent', kind: 'piloti', selected: null, draft: null },

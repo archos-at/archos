@@ -21,13 +21,21 @@ function findRouteFiles(dir: string): string[] {
   return found
 }
 
-const CAPABILITY_CEILING = 7
+type RouteKind = 'runtime' | 'ingest' | 'ops' | 'ingress'
 
-type RouteKind = 'runtime' | 'ingest' | 'ops' | 'ingress' | 'capability'
+const KINDS: readonly RouteKind[] = ['runtime', 'ingest', 'ops', 'ingress']
 
-const INTERNAL_ROUTES: Record<string, RouteKind> = (
-  JSON.parse(readFileSync(join(INTERNAL_DIR, 'internal-routes.json'), 'utf8')) as { routes: Record<string, RouteKind> }
+type RouteEntry = RouteKind | { kind: RouteKind; reason: string }
+
+const INTERNAL_ROUTES: Record<string, RouteEntry> = (
+  JSON.parse(readFileSync(join(INTERNAL_DIR, 'internal-routes.json'), 'utf8')) as { routes: Record<string, RouteEntry> }
 ).routes
+
+const kindOf = (entry: RouteEntry): string => (typeof entry === 'string' ? entry : entry.kind)
+
+const REASONED = Object.entries(INTERNAL_ROUTES).filter(
+  (pair): pair is [string, { kind: RouteKind; reason: string }] => typeof pair[1] !== 'string',
+)
 
 const ROUTE_FILES = new Set(findRouteFiles(INTERNAL_DIR).map((path) => relative(INTERNAL_DIR, path).replace(/\\/g, '/')))
 
@@ -37,7 +45,7 @@ describe('internal routes', () => {
     expect(
       uncategorised,
       'Route files missing from internal-routes.json. Add each path with its category ' +
-        '(runtime, ingest, ops, ingress or capability).'
+        '(runtime, ingest, ops or ingress).'
     ).toEqual([])
 
     const missingFile = Object.keys(INTERNAL_ROUTES).filter((path) => !ROUTE_FILES.has(path)).sort()
@@ -48,30 +56,27 @@ describe('internal routes', () => {
     ).toEqual([])
   })
 
-  it('keeps the capability routes at or under the ceiling', () => {
-    const capability = Object.entries(INTERNAL_ROUTES)
-      .filter(([, category]) => category === 'capability')
-      .map(([path]) => path)
+  it('names a runtime kind for every route, and none is a capability a person has (ADR-0221)', () => {
+    const unknown = Object.entries(INTERNAL_ROUTES)
+      .filter(([, entry]) => !(KINDS as readonly string[]).includes(kindOf(entry)))
+      .map(([path, entry]) => `${path}: ${kindOf(entry)}`)
     expect(
-      capability.length,
-      'Capability routes act for a person. ADR-0221 moves capabilities to the MCP door, so the count may only shrink. ' +
-        'Lower CAPABILITY_CEILING in internal-routes.spec.ts when one moves.'
-    ).toBeLessThanOrEqual(CAPABILITY_CEILING)
+      unknown,
+      'An internal route is runtime plumbing. A capability a person has is a catalog operation the agent reaches through ' +
+        'the door (/api/mcp); move it there and delete the route.'
+    ).toEqual([])
   })
 
-  it('every capability route calls requireVerifiedContext', () => {
-    const unverified = Object.entries(INTERNAL_ROUTES)
-      .filter(([path, category]) => category === 'capability' && ROUTE_FILES.has(path))
-      .map(([path]) => path)
-      .filter((path) => {
-        const absolute = join(INTERNAL_DIR, path)
-        return existsSync(absolute) && callsTo(parseSource(absolute), 'requireVerifiedContext').length === 0
-      })
-      .sort()
-    expect(
-      unverified,
-      "The agent's capability routes act for a person and must verify the signed request-context envelope. " +
-        'Call requireVerifiedContext in each route listed here.'
-    ).toEqual([])
+  it('says why each runtime route that reads for the turn is not a door operation, and verifies the turn', () => {
+    expect(REASONED.length, 'the walk below is not vacuous').toBeGreaterThan(0)
+    for (const [path, { kind, reason }] of REASONED) {
+      expect(kind, path).toBe('runtime')
+      expect(reason.trim().length, `${path} needs the reason it is not a door operation`).toBeGreaterThan(80)
+      const absolute = join(INTERNAL_DIR, path)
+      expect(
+        existsSync(absolute) && callsTo(parseSource(absolute), 'requireVerifiedContext').length > 0,
+        `${path} reads for a person's turn and must verify the signed request-context envelope (requireVerifiedContext)`
+      ).toBe(true)
+    }
   })
 })

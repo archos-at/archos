@@ -21,6 +21,7 @@ from .calls import Refused
 from .calls import call
 from .calls import document_of
 from .calls import envelope
+from .calls import list_marks
 from .calls import observe
 from .marks import marks_observation
 from .marks import render_list
@@ -194,7 +195,7 @@ async def run_marks(document: str = "") -> str:
 
     async def body() -> str:
         target, signed = await _target(document)
-        result = await call({"op": "list"}, target, signed)
+        result = await list_marks(target)
         observe("marks", {"step": "marks"}, marks_observation(result))
         return render_list(result)
 

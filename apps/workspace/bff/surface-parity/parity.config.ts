@@ -113,7 +113,6 @@ export const SURFACE_CAPABILITIES = {
   readMarks: {
     summary: 'Read the marks of a document or a project',
     tool: 'canvas__marks',
-    annotationOp: 'list',
     operations: ['annotation-list', 'annotation-get', 'project-annotation-list'],
     canvas: { component: `${REVIEW}/review-panel.tsx` },
     chat: { exempt: 'A read whose result is the answer; the marks it quotes are cited as text' },

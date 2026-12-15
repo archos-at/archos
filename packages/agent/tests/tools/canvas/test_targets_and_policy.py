@@ -26,12 +26,19 @@ def _use(**fields) -> RestrictedUse:
 
 
 class TestWhichDocument:
-    async def test_without_a_name_or_a_focus_the_subject_is_asked_for(self, monkeypatch, calls) -> None:
+    async def test_without_a_name_or_a_focus_the_decided_subject_is_asked_for(self, monkeypatch, calls) -> None:
         answering(monkeypatch, calls, LIST_BODY)
 
         await run_marks()
 
-        assert "documentId" not in calls[0][0]
+        assert calls[0][0]["documentId"] == DOCUMENT
+
+    async def test_a_conversation_about_no_document_asks_which_one_is_meant(self, monkeypatch, calls) -> None:
+        monkeypatch.setattr(canvas_target, "focused_document_id", lambda: None)
+        answering(monkeypatch, calls, LIST_BODY)
+
+        assert (await run_marks()).startswith("Which document?")
+        assert calls == []
 
     async def test_the_document_open_on_the_canvas_comes_first(self, monkeypatch, calls) -> None:
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)

@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Literal
 from typing import NamedTuple
+from uuid import UUID
 
 from agent.common import parse_data_sources
 from agent.common.client_tools import set_turn_client_tools
@@ -8,6 +9,8 @@ from agent.common.focus_file import get_focused_file_name
 from agent.common.focus_file import get_focused_shelf
 from agent.common.focus_file import set_turn_intent
 from agent.common.reasoning_settings import set_turn_reasoning_effort
+from agent.common.turn_decision import FocusBox
+from agent.common.turn_decision import TurnFocus
 from agent.common.wire_v2 import FocusElement
 from agent.common.wire_v2 import FocusPassage
 from agent.common.wire_v2 import FocusRegion
@@ -30,6 +33,23 @@ _OPEN_VERSION_STATES = frozenset({"draft", "in_review", "changes_requested"})
 
 
 TurnSurface = Literal["chat", "document_question", "annotation_thread"]
+
+
+def _guid(value: str | None) -> str | None:
+    try:
+        return str(UUID(value)) if value else None
+    except ValueError:
+        return None
+
+
+def turn_focus(subject: SubjectVersion, region: FocusRegion | None) -> TurnFocus | None:
+    document_id = _guid(subject.document_id)
+    if document_id is None:
+        return None
+    box = None
+    if region is not None and 0 < region.w <= 1 and 0 < region.h <= 1:
+        box = FocusBox(page=region.page, x=region.x, y=region.y, w=region.w, h=region.h)
+    return TurnFocus(document_id=document_id, version_id=_guid(subject.version_id), region=box)
 
 
 def thread_reply_requested(message: UserMessage) -> bool:
@@ -56,6 +76,11 @@ class TurnInputs(NamedTuple):
     answer_excerpt: str | None = None
     beside_file_name: str | None = None
     beside_document_id: str | None = None
+
+    @property
+    def decision_focus(self) -> TurnFocus | None:
+        return turn_focus(self.subject, self.focus_region)
+
     focus_element: FocusElement | None = None
     focus_passage: FocusPassage | None = None
 

@@ -213,24 +213,22 @@ export type ProposedChangeView = z.infer<typeof proposedChangeViewSchema>
 export const proposalResponseSchema = z.object({ proposal: proposedChangeViewSchema })
 export type ProposalResponse = z.infer<typeof proposalResponseSchema>
 
-const internalCreateBase = {
-  op: z.literal('create'),
-  answerMessageId: z.guid().optional(),
+const createBase = {
   originCardIndex: z.number().int().min(0).optional(),
 }
 
-export const internalProposalRequestSchema = z.discriminatedUnion('kind', [
-  z.object({ ...internalCreateBase, kind: z.literal('file_operation'), payload: fileOperationPayloadSchema }).strict(),
-  z.object({ ...internalCreateBase, kind: z.literal('memory'), payload: memoryPayloadSchema }).strict(),
-  z.object({ ...internalCreateBase, kind: z.literal('project_profile'), payload: projectProfilePayloadSchema }).strict(),
+export const createProposalRequestSchema = z.discriminatedUnion('kind', [
+  z.object({ ...createBase, kind: z.literal('file_operation'), payload: fileOperationPayloadSchema }).strict(),
+  z.object({ ...createBase, kind: z.literal('memory'), payload: memoryPayloadSchema }).strict(),
+  z.object({ ...createBase, kind: z.literal('project_profile'), payload: projectProfilePayloadSchema }).strict(),
 ])
-export type InternalProposalRequest = z.input<typeof internalProposalRequestSchema>
+export type CreateProposalRequest = z.input<typeof createProposalRequestSchema>
 
-export const internalProposalResponseSchema = z.object({
+export const createProposalResponseSchema = z.object({
   id: z.guid(),
   status: z.enum(PROPOSED_CHANGE_STATUSES),
 })
-export type InternalProposalResponse = z.infer<typeof internalProposalResponseSchema>
+export type CreateProposalResponse = z.infer<typeof createProposalResponseSchema>
 
 export const MAX_LISTED_PROPOSALS = 50
 

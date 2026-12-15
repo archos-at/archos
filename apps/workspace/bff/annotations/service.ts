@@ -37,11 +37,9 @@ import {
   type AnnotationStatus,
   type AnnotationView,
   type CreateAnnotationRequest,
-  type InternalAnnotation,
   type UpdateAnnotationRequest,
   type WakeOutcome,
 } from './types'
-import { annotationBox } from './region'
 import { createAnnotationBatchRequestSchema, type CreateAnnotationBatchRequest } from './batch-wire'
 import { isAgentKind } from '@/lib/agent-kind'
 import {
@@ -531,43 +529,6 @@ export async function updateAnnotationForAsker(
   if (changed.length === 0) return { before, after, changed }
   await postReply(session, doc.id, annotationId, { body: note }, AGENT)
   return { before, after: await viewOf(session, doc, annotationId), changed }
-}
-
-export async function listAnnotationsForAgent(
-  session: AuthorizedSession,
-  documentId: string
-): Promise<{ documentId: string; annotations: InternalAnnotation[] }> {
-  const { annotations } = await listAnnotations(session, documentId)
-  return {
-    documentId,
-    annotations: annotations.map((annotation) => ({
-      id: annotation.id,
-      number: annotation.number,
-      page: annotation.page,
-      shape: annotation.shape,
-      box: annotationBox(annotation),
-      points: annotation.points ?? null,
-      reading: annotation.reading ?? null,
-      kind: annotation.kind,
-      status: annotation.status,
-      authorKind: annotation.authorKind,
-      body: annotation.body,
-      basis: annotation.basis,
-      finding: annotation.finding,
-      passage: annotation.passage?.exact ?? null,
-      alsoIn: (annotation.alsoIn ?? []).map(({ documentName, number, page }) => ({ documentName, number, page })),
-      assigneeName: annotation.assigneeName,
-      dueOn: annotation.dueOn,
-      onCurrentRevision: annotation.onCurrentRevision,
-      createdByName: annotation.createdByName,
-      createdAt: annotation.createdAt,
-      replies: annotation.replies.map((reply) => ({
-        authorKind: reply.authorKind,
-        body: reply.body,
-        createdByName: reply.createdByName,
-      })),
-    })),
-  }
 }
 
 export type { AnnotationActor } from './annotation-access'

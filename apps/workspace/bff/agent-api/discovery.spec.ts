@@ -458,6 +458,13 @@ describe('call-operation', () => {
     expect(result.structuredContent).toBeUndefined()
   })
 
+  it('keeps the whole structured answer past the cap for the in-product agent, whose own helpers read it, on any operation', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { rows: 'x'.repeat(MAX_RESULT_CHARS * 2) } })
+    const result = await callOperationTool(ctx(inProduct), { name: 'project-list' })
+    expect(text(result)).toMatch(/Truncated/)
+    expect(result.structuredContent).toEqual({ rows: 'x'.repeat(MAX_RESULT_CHARS * 2) })
+  })
+
   it('names the query parameters an operation really has when it truncates', async () => {
     const withQuery = { ...FAKE_OPERATIONS[0], query: z.object({ limit: z.string().optional(), cursor: z.string().optional() }) }
     expect(narrowingHint(withQuery)).toMatch(/\(limit, cursor\) in input\.query/)

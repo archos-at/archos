@@ -1,8 +1,10 @@
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { parseJsonBody, type ApiContext } from '@/lib/api/handler'
 import { BadRequestError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { createFolderSchema, ensureFoldersSchema, updateFolderSchema } from './folder-wire'
 import { FOLDER_NAME_TAKEN_REASON } from '@/lib/projects/folder-bin-codes'
+import { maskChatText } from '@/lib/upload-screening/service'
 import { FOLDER_NAME_TAKEN, type DeleteFolderResult, type FolderRow } from './shelf-folders'
 
 type Outcome<T> = ({ ok: true } & T) | { ok: false; error: string }
@@ -13,8 +15,22 @@ function unwrap<T extends object>(outcome: Outcome<T>): T {
   throw new BadRequestError(outcome.error, details)
 }
 
+export async function foldersForReader<T extends { description: string | null }>(
+  organizationId: string,
+  folders: T[],
+): Promise<T[]> {
+  if (!actingReaderIsAgent()) return folders
+  return Promise.all(
+    folders.map(async (folder) =>
+      folder.description ? { ...folder, description: (await maskChatText(organizationId, folder.description)).text } : folder,
+    ),
+  )
+}
+
 export function listFoldersHandler<P>(list: (params: P, session: AuthorizedSession) => Promise<FolderRow[]>) {
-  return async ({ session, params }: ApiContext<P>): Promise<unknown> => ({ folders: await list(params, session) })
+  return async ({ session, params }: ApiContext<P>): Promise<unknown> => ({
+    folders: await foldersForReader(session.organizationId, await list(params, session)),
+  })
 }
 
 export function createFolderHandler<P>(

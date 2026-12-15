@@ -532,15 +532,15 @@ class TestAFiledDraftAPersonChanged:
         )
 
     def _project(self, monkeypatch: pytest.MonkeyPatch, content_hash: str, seen: list) -> None:
-        from agent.common.bff_http import SignedEnvelope
-        from agent.tools.execute import project_state
+        from agent.tools.workspace import register as workspace
 
-        def read(document_id: str, envelope: Any) -> dict:
-            seen.append(document_id)
-            return {"documentId": document_id, "version": {"contentHash": content_hash, "versionNumber": 3}}
+        async def read(name: str, input: dict) -> dict:  # noqa: A002 - the server's argument name
+            seen.append((name, input["params"]["id"]))
+            published = {"id": "ver-2", "state": "published", "versionNumber": 2, "contentHash": "sha256:old"}
+            draft = {"id": "ver-3", "state": "draft", "versionNumber": 3, "contentHash": content_hash}
+            return {"documentId": input["params"]["id"], "publishedVersionId": "ver-2", "versions": [published, draft]}
 
-        monkeypatch.setattr(project_state, "_envelope", lambda: SignedEnvelope(header="h", signature="s"))
-        monkeypatch.setattr(project_state, "read_status", read)
+        monkeypatch.setattr(workspace, "read_operation", read)
 
     async def test_the_run_says_it_worked_on_the_stale_copy(self, store, monkeypatch) -> None:
         await self._filed(store)
@@ -550,7 +550,7 @@ class TestAFiledDraftAPersonChanged:
 
         answer = await run.execute(RUNNER, 'fs.readFile("/workspace/Raumbuch.xlsx")')
 
-        assert seen == ["doc-1"]
+        assert seen == [("document-version-list", "doc-1")]
         assert f"note: {DRAFT_ROOT}Raumbuch.xlsx was changed in the project by a person since it was filed" in answer
         assert "(now Fassung 3)" in answer
 
@@ -707,3 +707,26 @@ async def test_a_document_named_for_a_script_is_read_from_the_file_service(store
     ]
     assert service.asked[0].headers["x-organization-id"] == ORGANISATION
     assert [f["path"] for f in seen[0]["files"]] == [f"{run.INPUT_DIR}Raumbuch.xlsx"]
+
+
+class TestTheCurrentVersion:
+    def test_the_newest_open_version_wins_over_the_published_one(self) -> None:
+        from agent.tools.execute.project_state import current_version
+
+        listing = {
+            "publishedVersionId": "v1",
+            "versions": [
+                {"id": "v1", "state": "published", "versionNumber": 1},
+                {"id": "v2", "state": "in_review", "versionNumber": 2},
+                {"id": "v3", "state": "draft", "versionNumber": 3},
+            ],
+        }
+        assert current_version(listing)["id"] == "v3"
+
+    def test_without_an_open_version_it_is_the_published_one_and_without_either_nothing(self) -> None:
+        from agent.tools.execute.project_state import current_version
+
+        published = {"id": "v1", "state": "published", "versionNumber": 1}
+        superseded = {"id": "v0", "state": "superseded", "versionNumber": 0}
+        assert current_version({"publishedVersionId": "v1", "versions": [superseded, published]}) == published
+        assert current_version({"publishedVersionId": None, "versions": [superseded]}) == {}

@@ -189,3 +189,28 @@ class TestTheReviewCanvas:
 
         extract_turn_inputs(_message())
         assert get_focused_document_id() is None
+
+
+class TestTheFocusTheDecisionSigns:
+    DOCUMENT = "5a5a5a5a-0000-4000-8000-0000000000d1"
+    VERSION = "5a5a5a5a-0000-4000-8000-0000000000e1"
+
+    def test_names_the_open_document_its_version_and_the_drawn_box_once(self):
+        region = {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4}
+        inputs = extract_turn_inputs(
+            _message(focus_document_id=self.DOCUMENT, focus_version_id=self.VERSION, focus_region=region)
+        )
+
+        focus = inputs.decision_focus
+        assert focus is not None
+        wired = focus.wire()
+        assert wired["documentId"] == self.DOCUMENT and wired["versionId"] == self.VERSION
+        assert wired["region"]["page"] == 2
+        assert wired["region"]["x"] == pytest.approx(0.1) and wired["region"]["w"] == pytest.approx(0.3)
+
+    def test_names_nothing_without_a_document_and_never_what_the_bff_would_refuse(self):
+        assert extract_turn_inputs(_message()).decision_focus is None
+        assert extract_turn_inputs("eine Frage").decision_focus is None
+        assert extract_turn_inputs(_message(focus_document_id="not-a-uuid")).decision_focus is None
+        focus = extract_turn_inputs(_message(focus_document_id=self.DOCUMENT, focus_version_id="v-1")).decision_focus
+        assert focus is not None and focus.version_id is None

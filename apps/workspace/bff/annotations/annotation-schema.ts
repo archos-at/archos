@@ -1,13 +1,9 @@
 import { jsonSchemaDocument, type JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { internalRoomGestureResponseSchema, internalRoomResponseSchema } from './room-types'
-import {
-  internalAnnotationRequestSchema,
-  internalAnnotationListResponseSchema,
-} from './types'
+import { internalAnnotationRequestSchema } from './types'
 
 export const ANNOTATION_WIRE_SCHEMAS = {
   InternalAnnotationRequest: internalAnnotationRequestSchema,
-  InternalAnnotationListResponse: internalAnnotationListResponseSchema,
   InternalRoomResponse: internalRoomResponseSchema,
   InternalRoomGestureResponse: internalRoomGestureResponseSchema,
 } as const

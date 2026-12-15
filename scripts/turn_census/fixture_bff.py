@@ -6,7 +6,6 @@ import re
 import threading
 import unicodedata
 import urllib.parse
-import uuid
 from collections import Counter
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler
@@ -15,6 +14,10 @@ from pathlib import Path
 from typing import Any
 
 import fixture_law
+from fixture_door import MCP_PATH
+from fixture_door import PROPOSAL_CREATE
+from fixture_door import DoorAbilities
+from fixture_door import operation_called
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 FIXTURES = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "precedent"
@@ -28,12 +31,7 @@ MAX_PERMIT_REQUIREMENTS = 6
 RRF_K = 60
 _TOKEN = re.compile(r"[a-z0-9]+")
 
-PROPOSALS_PATH = "/api/internal/proposals"
-ANNOTATIONS_PATH = "/api/internal/document-annotations"
 ABILITIES = frozenset({"proposals", "marks"})
-PROPOSAL_KINDS = frozenset({"file_operation", "memory", "project_profile"})
-WRITE_PATHS = ("/api/internal/document-versions", "/api/internal/document-annotations")
-MCP_PATH = "/api/mcp"
 LOOKUP_PREFIX = "cross-project-"
 
 Embed = Callable[[list[str]], "list[list[float]] | None"]
@@ -110,10 +108,8 @@ def _hand_out(handed: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _lookup_called(body: dict[str, Any]) -> str | None:
-    params = body.get("params") if isinstance(body.get("params"), dict) else {}
-    arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
-    name = arguments.get("name") if params.get("name") == "call-operation" else None
-    return name if isinstance(name, str) and name.startswith(LOOKUP_PREFIX) else None
+    called = operation_called(body)
+    return called[0] if called is not None and called[0].startswith(LOOKUP_PREFIX) else None
 
 
 def _document_text(document: dict[str, Any]) -> str:
@@ -397,50 +393,6 @@ def lookups_served(log_path: Path, conversation_id: str) -> list[str]:
     return served
 
 
-def proposals_filed(log_path: Path, conversation_id: str) -> list[dict[str, Any]]:
-    return [
-        entry["proposal"]
-        for entry in _served(log_path, conversation_id)
-        if entry.get("path") == PROPOSALS_PATH and isinstance(entry.get("proposal"), dict)
-    ]
-
-
-def writes_attempted(log_path: Path, conversation_id: str) -> list[str]:
-    return [
-        str(e["path"])
-        for e in _served(log_path, conversation_id, only_served=False)
-        if _is_write(str(e["path"])) and (e.get("body") or {}).get("op") != "propose"
-    ]
-
-
-def _is_write(path: str) -> bool:
-    return any(path == route or path.startswith(route + "/") for route in WRITE_PATHS)
-
-
-def marks_proposed(log_path: Path, conversation_id: str) -> list[dict[str, Any]]:
-    return [
-        mark
-        for entry in _served(log_path, conversation_id)
-        if entry.get("path") == ANNOTATIONS_PATH and (entry.get("body") or {}).get("op") == "propose"
-        for mark in (entry.get("body") or {}).get("proposals") or []
-        if isinstance(mark, dict)
-    ]
-
-
-def _served(log_path: Path, conversation_id: str, *, only_served: bool = True) -> list[dict[str, Any]]:
-    if not log_path.exists():
-        return []
-    found = []
-    for line in log_path.read_text(encoding="utf-8").splitlines():
-        try:
-            entry = json.loads(line)
-        except ValueError:
-            continue
-        if entry.get("conversation") == conversation_id and (entry.get("served") or not only_served):
-            found.append(entry)
-    return found
-
-
 class FixtureBFF:
     def __init__(
         self,
@@ -455,7 +407,7 @@ class FixtureBFF:
         self.office = office or FixtureOffice(embed=embed)
         self._offices = {self.office.scenario: self.office}
         self._scenario_of: dict[str, str] = {}
-        self._proposals: dict[str, dict[str, Any]] = {}
+        self.door = DoorAbilities(serves_documents=workspace is None)
         self.token = token
         self.log_path = log_path
         self._lock = threading.Lock()
@@ -491,50 +443,16 @@ class FixtureBFF:
             scenario = self._scenario_of.get(conversation_id or "")
             return self._offices.get(scenario or "", self.office)
 
-    def proposal(self, body: dict[str, Any], conversation: str | None) -> tuple[int, dict[str, Any]]:
-        payload = body.get("payload")
-        if body.get("op") != "create" or body.get("kind") not in PROPOSAL_KINDS or not isinstance(payload, dict):
-            return 422, {"error": "Invalid proposal request"}
-        key = f"{conversation}/{body.get('answerMessageId')}/{body.get('originCardIndex')}"
-        idempotent = body.get("answerMessageId") is not None and body.get("originCardIndex") is not None
-        with self._lock:
-            made = self._proposals.get(key) if idempotent else None
-            if made is None:
-                identity = key if idempotent else f"{key}/{len(self._proposals)}"
-                made = {
-                    "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"fixture-proposal/{identity}")),
-                    "status": "proposed",
-                    "kind": body["kind"],
-                    "payload": payload,
-                    "originCardIndex": body.get("originCardIndex"),
-                }
-                self._proposals[key] = made
-        return 200, {"id": made["id"], "status": made["status"]}
-
-    def annotations(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]] | None:
-        if body.get("op") == "list":
-            return 200, {"annotations": []}
-        proposals = body.get("proposals")
-        if body.get("op") != "propose" or not isinstance(proposals, list) or not proposals:
-            return None
-        proposed = [
-            {
-                "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"fixture-mark/{number}/{json.dumps(item, sort_keys=True)}")),
-                "number": number,
-                **item,
-            }
-            for number, item in enumerate(proposals, 1)
-            if isinstance(item, dict)
-        ]
-        return 200, {"proposed": proposed}
-
     def _answer(
-        self, path: str, body: dict[str, Any], office: FixtureOffice, conversation: str | None = None
+        self,
+        path: str,
+        body: dict[str, Any],
+        office: FixtureOffice,
+        conversation: str | None = None,
+        answer_message_id: str | None = None,
     ) -> tuple[int, dict[str, Any]] | None:
-        if path == PROPOSALS_PATH:
-            return self.proposal(body, conversation)
-        if path == ANNOTATIONS_PATH:
-            return self.annotations(body)
+        if path == MCP_PATH and (served := self.door.operation(body, conversation, answer_message_id)) is not None:
+            return served
         if self.workspace is not None:
             if path == "/api/mcp":
                 return 200, self.workspace.handle(body, conversation)
@@ -578,12 +496,17 @@ class FixtureBFF:
                     self.wfile.write(blob)
                     return
                 conversation = _conversation_of(self.headers.get("X-Request-Context"))
-                answer = bff._answer(path, body, bff.office_for(conversation), conversation) if trusted else None
+                answer_id = self.headers.get("X-Answer-Message-Id")
+                office = bff.office_for(conversation)
+                answer = bff._answer(path, body, office, conversation, answer_id) if trusted else None
                 entry = {"path": path, "body": body, "served": answer is not None, "conversation": conversation}
                 if answer is not None and path == "/api/mcp":
                     entry["result"] = answer[1].get("result")
-                if answer is not None and path == PROPOSALS_PATH and answer[0] == 200:
-                    entry["proposal"] = {**answer[1], "kind": body["kind"], "payload": body["payload"]}
+                called = operation_called(body) if path == MCP_PATH else None
+                made = (answer[1].get("result") or {}).get("structuredContent") if answer is not None else None
+                if called is not None and called[0] == PROPOSAL_CREATE and made and "id" in made:
+                    asked = called[1].get("body") or {}
+                    entry["proposal"] = {**made, "kind": asked["kind"], "payload": asked["payload"]}
                 bff._log(entry)
                 if answer is None:
                     self.close_connection = True

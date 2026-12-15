@@ -1,15 +1,11 @@
-import io
 import json
-import urllib.error
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
 import agent.knowledge.project_memory as pm
 import agent.project_context as pc
-from agent.common import bff_http
 from agent.knowledge import restricted_use
 from agent.memory import presenting
 from agent.tools.workspace import register as workspace
@@ -217,33 +213,15 @@ class TestRestriction:
         assert door.calls[0]["input"]["body"] == _NOTE
 
 
-class _Transport:
-    def __init__(self, answer):
-        self.answer = answer
-        self.requests: list[Any] = []
-
-    def __call__(self, request, timeout):
-        self.requests.append(request)
-        if isinstance(self.answer, int):
-            raise urllib.error.HTTPError(request.full_url, self.answer, "refused", {}, io.BytesIO(b"{}"))
-        response = MagicMock()
-        response.__enter__.return_value.read.return_value = json.dumps(self.answer).encode("utf-8")
-        return response
-
-
 @pytest.fixture
 def proposals(door, monkeypatch):
     from agent.cards.registry import CardRegistry
     from agent.cards.registry import reset_card_registry
     from agent.cards.registry import set_card_registry
 
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "internal-token")
-    monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://bff.test")
     registry = CardRegistry()
     token = set_card_registry(registry)
-    transport = _Transport({"id": _PROPOSAL_ID, "status": "proposed"})
-    monkeypatch.setattr(bff_http._opener, "open", transport)
-    yield type("Proposals", (), {"registry": registry, "transport": transport})
+    yield type("Proposals", (), {"registry": registry})
     reset_card_registry(token)
 
 
@@ -251,20 +229,21 @@ class TestOrganizationNoteTheDeploymentHolds:
     async def test_becomes_a_memory_proposal_the_person_decides(self, door, proposals):
         from jsonschema import Draft202012Validator
 
-        door.answers = [_refused(403, "ORG_MEMORY_DISABLED")]
+        created = ToolResult(text="ok", structured={"id": _PROPOSAL_ID, "status": "proposed"})
+        door.answers = [_refused(403, "ORG_MEMORY_DISABLED"), created]
         note = {"kind": "decision", "content": "Das Büro plant in Achsmaßen.", "confidence": "high"}
 
         result = await _call(
             "organization-memory-create", {**note, "supersedesContent": "Das Büro plant in Rohbaumaßen."}
         )
 
-        (request,) = proposals.transport.requests
-        body = json.loads(request.data)
+        _written, proposed = door.calls
+        assert proposed["name"] == "proposal-create"
+        body = proposed["input"]["body"]
         schema = json.loads(_PROPOSALS_SCHEMA.read_text(encoding="utf-8"))
-        contract = {**schema["$defs"]["InternalProposalRequest"], "$defs": schema["$defs"]}
+        contract = {**schema["$defs"]["CreateProposalRequest"], "$defs": schema["$defs"]}
         assert [error.message for error in Draft202012Validator(contract).iter_errors(body)] == []
         assert body["payload"] == {"scope": "organization", **note, "supersedes": "Das Büro plant in Rohbaumaßen."}
-        assert request.get_header("X-request-context") == _HEADER
         (card,) = proposals.registry.snapshot()
         assert (card["type"], card["proposal_id"]) == ("memory_proposal", _PROPOSAL_ID)
         assert result == presenting.CARD_SHOWN_RESULT

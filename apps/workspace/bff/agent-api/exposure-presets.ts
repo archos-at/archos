@@ -62,6 +62,11 @@ export const DRAWING_CALIBRATION =
 export const INTAKE_READING =
   'the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds'
 
+export const PROPOSAL_CREATE =
+  'The agent stores the change it suggests as a proposal the person applies or dismisses on its card; creating one changes ' +
+  'nothing in the workspace, so it runs directly. A person decides proposals and makes no proposal to themselves, and an ' +
+  'outside agent writes as the person instead'
+
 export const CROSS_PROJECT =
   'The agent looks things up in the office’s other projects as a named tool whose presenter renders the hits as citable sources; ' +
   'the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)'

@@ -268,8 +268,8 @@ cost. Since slice 3b a job's scope comes only from its signed envelope
 verified decision when the call carries one, the envelope's signed scope
 otherwise. A socket turn's envelope carries no scope, so a route that checks only
 the envelope would refuse every chat turn. That helper is `withTurnShelves`
-(`bff/conversation-context/index.ts`), used by the document-file, estate-tree
-and document-annotations routes since slice 3b.
+(`bff/conversation-context/index.ts`), used by the document-file and
+document-annotations routes since slice 3b.
 
 ## What it makes possible
 
@@ -343,8 +343,12 @@ What slice 1 fixes, so no builder has to guess:
     (number or null), `issuedAt`, `may` (without `projectMemory`, which stays in
     the BFF), and optionally `focus`: the document, version and region the
     person has open, or null when the asker may not read it (ADR-0221). Python
-    reads a decision with or without `focus`, so it can ship before the BFF
-    signs one.
+    names the focus once, when it asks for the decision (`decision_focus` of the
+    turn's inputs, `_bind_turn_decision` in `core/conversation_register.py`);
+    when it names none, the BFF signs the conversation's subject document, if
+    the asker may read it. The door reads it as `actingTurn().focus`, and the
+    canvas tools fall back to it (`focused_document_id`). A decision without
+    `focus` is read as before.
   - **A door call carries it on.** A backend operation the BFF runs on
     `/v1/internal/tools/{name}` for an agent turn forwards the turn's decision
     beside its envelope; the route verifies it against that envelope's asker,

@@ -495,21 +495,16 @@ signed scope does not exist; it never answers "permission denied", because that 
 confirm the file.
 
 The tree comes from inventory rows (`without_restricted`), as `list_files` builds it
-today. Empty folders and folder descriptions need the BFF's tree, and a folder name is
-itself a name, so the BFF serves it filtered for the conversation's whole audience
-(slice 7, **built**): `POST /api/internal/estate-tree`, one shelf (`project`,
-`office_shelf`, `session`) per call, the shelf taken from the signed envelope and its
-signed scope, never from the body. It lists every living folder, empty ones included,
-with its description and whether it has a card, and a keyset page of documents with
-the search projection's Dokumentart, pages, Plankopf and superseded mark and the
-published Fassung. Who may list what is the search's listing reach (`reachForAudience`
-with `listing` and `includeOwnProject`, `lib/search/reach.ts`), so a
-restricted folder is absent in every audience, a solo chat's included; held uploads,
-binned folders and archived documents are absent too. The contract is
-[`docs/api/bff-routes.md`](../api/bff-routes.md) (`/api/internal/estate-tree`); the
-agent's client is `agent/knowledge/estate_tree_client.py`, which the estate backend
-of slices 2–3 calls. A missing, binned and restricted folder all answer the same 404,
-so `ls` renders each as the same "No file".
+today. The office's folder descriptions beside `/project/` and `/office/` come through
+the door (ADR-0221): the estate backend (`_described` in
+`knowledge_layer/estate/backend.py`) reads `project-folder-list` or
+`office-shelf-folder-list` as the asker, and the BFF screens each description for the
+agent (`foldersForReader`, `maskChatText`) as it screens chat text. The door's read gate
+applies: a shared conversation gets no descriptions (the listing answers with what the
+person may see, not every reader), and in a conversation that is the person's alone the
+read is recorded like any read of the own project, its restricted folders with it. A
+description is a line beside the counts, so a refused or failed read lists without one.
+Empty folders are not listed: the tree is the inventory's.
 
 ## 6. Herleitung and wire
 

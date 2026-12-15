@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 from agent_testing.canvas import DOCUMENT
 from agent_testing.canvas import OK_BODY
+from agent_testing.canvas import OTHER_DOCUMENT
 from agent_testing.canvas import ROOM_BODY
 from agent_testing.canvas import answering
 
@@ -56,9 +57,9 @@ class TestPointingAndHighlighting:
         result = await run_point(2, 0.4, 0.5, "Hier")
 
         sent = {key: value for key, value in calls[0][0].items() if key != "answerMessageId"}
-        assert sent == {"op": "point", "page": 2, "x": 0.4, "y": 0.5, "label": "Hier"}
+        assert sent == {"op": "point", "page": 2, "x": 0.4, "y": 0.5, "label": "Hier", "documentId": DOCUMENT}
         assert "p. 2" in result
-        assert presence.current_canvas_presence().documents == {presence.SUBJECT}
+        assert presence.current_canvas_presence().documents == {DOCUMENT}
 
     async def test_a_highlight_carries_its_label_and_is_clamped_onto_the_page(self, monkeypatch, calls):
         answering(monkeypatch, calls, OK_BODY)
@@ -74,6 +75,7 @@ class TestPointingAndHighlighting:
             "w": 0.1,
             "h": 0.1,
             "label": "Hier: Fluchtweg 1,10 m",
+            "documentId": DOCUMENT,
         }
 
     @pytest.mark.parametrize(
@@ -102,8 +104,8 @@ class TestPointingAndHighlighting:
         await presence.leave_canvas(presence.current_canvas_presence())
 
         leaves = [payload for payload, _ in calls if payload["op"] == "leave"]
-        assert {"op": "leave"} in leaves, leaves
-        assert any(payload.get("documentId") for payload in leaves)
+        assert {"op": "leave", "documentId": DOCUMENT} in leaves, leaves
+        assert {"op": "leave", "documentId": OTHER_DOCUMENT} in leaves, leaves
         assert presence.current_canvas_presence().documents == set()
 
     async def test_a_turn_that_never_pointed_sends_no_leave(self, monkeypatch, calls):

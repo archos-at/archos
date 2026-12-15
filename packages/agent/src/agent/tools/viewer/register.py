@@ -29,8 +29,8 @@ from nat.plugin_api import FunctionInfo
 from nat.plugin_api import register_function
 
 from ..canvas.calls import Refused
-from ..canvas.calls import call
 from ..canvas.calls import envelope
+from ..canvas.calls import list_marks
 from ..look.resolve import Resolved
 from ..look.resolve import resolve_document
 
@@ -91,7 +91,7 @@ def _is_attachment(resolved: Resolved) -> bool:
 async def _read_as_person(resolved: Resolved) -> None:
     assert resolved.target is not None and resolved.signed is not None
     try:
-        await call({"op": "list"}, resolved.target, resolved.signed)
+        await list_marks(resolved.target)
     except Refused as refused:
         if refused.code == "forbidden":
             raise Refused(READ_FORBIDDEN.format(name=resolved.file_name), "forbidden") from refused

@@ -100,7 +100,7 @@ class ProjectProfilePatchCard(CardModel):
         default=None,
         pattern=PROPOSAL_ID_PATTERN,
         description=(
-            "The server proposal this card shows (POST /api/internal/proposals), set where the answer's "
+            "The server proposal this card shows (proposal-create), set where the answer's "
             "cards become final and never by the model. Absent: the browser applies the patch, as before "
             "proposals were server objects"
         ),
@@ -141,7 +141,7 @@ class MemoryProposalCard(CardModel):
         default=None,
         pattern=PROPOSAL_ID_PATTERN,
         description=(
-            "The server proposal this card shows (POST /api/internal/proposals). Absent: the browser "
+            "The server proposal this card shows (proposal-create). Absent: the browser "
             "writes the note through the reader's own session, as before proposals were server objects"
         ),
     )

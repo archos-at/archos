@@ -2,10 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-
-from agent import project_context
-from agent.common import bff_http
-from agent.common.bff_http import SignedEnvelope
+from typing import Any
 
 from ..documents.draft_store import FILED_DOCUMENT_KEY
 from ..documents.draft_store import FILED_HASH_KEY
@@ -17,32 +14,35 @@ MAX_CHECKED = 4
 
 CHECK_TIMEOUT_S = 3.0
 
-STATUS_PATH = "/api/internal/document-versions"
+VERSION_LIST = "document-version-list"
+
+OPEN_STATES = frozenset({"draft", "in_review", "changes_requested"})
 
 
-def read_status(document_id: str, envelope: SignedEnvelope) -> dict:
-    body = bff_http.post_json(
-        STATUS_PATH,
-        {"op": "status", "documentId": document_id},
-        timeout=CHECK_TIMEOUT_S,
-        headers=envelope.headers(),
-    )
-    return body if isinstance(body, dict) else {}
+def current_version(listing: dict[str, Any]) -> dict[str, Any]:
+    versions = [version for version in listing.get("versions") or [] if isinstance(version, dict)]
+    open_versions = [version for version in versions if version.get("state") in OPEN_STATES]
+    if open_versions:
+        return max(open_versions, key=lambda version: version.get("versionNumber") or 0)
+    published = listing.get("publishedVersionId")
+    return next((version for version in versions if published and version.get("id") == published), {})
 
 
-def _envelope() -> SignedEnvelope | None:
-    header, signature = project_context.get_request_envelope_from_context()
-    return SignedEnvelope(header=header, signature=signature) if header and signature else None
+async def read_listing(document_id: str) -> dict[str, Any] | None:
+    from agent.tools.workspace.register import read_operation
+
+    return await read_operation(VERSION_LIST, {"params": {"id": document_id}})
 
 
-async def _current(document_id: str, envelope: SignedEnvelope) -> dict:
+async def _current(document_id: str) -> dict[str, Any]:
     try:
-        body = await asyncio.wait_for(asyncio.to_thread(read_status, document_id, envelope), CHECK_TIMEOUT_S)
-    except bff_http.BffError, TimeoutError:
+        listing = await asyncio.wait_for(read_listing(document_id), CHECK_TIMEOUT_S)
+    except TimeoutError:
+        listing = None
+    if listing is None:
         logger.info("execute: the project state of a filed draft could not be read")
         return {}
-    version = body.get("version")
-    return version if isinstance(version, dict) else {}
+    return current_version(listing)
 
 
 def _note(path: str, version: dict) -> str:
@@ -56,16 +56,13 @@ def _note(path: str, version: dict) -> str:
 
 
 async def changed_in_project(backend: DraftBackend, draft_paths: list[str]) -> list[str]:
-    envelope = _envelope()
-    if envelope is None:
-        return []
     filings = await backend.afilings(draft_paths)
     checked = [
         (path, filing)
         for path, filing in filings.items()
         if filing.get(FILED_DOCUMENT_KEY) and filing.get(FILED_HASH_KEY)
     ][:MAX_CHECKED]
-    versions = await asyncio.gather(*(_current(filing[FILED_DOCUMENT_KEY], envelope) for _, filing in checked))
+    versions = await asyncio.gather(*(_current(filing[FILED_DOCUMENT_KEY]) for _, filing in checked))
     return [
         _note(path, version)
         for (path, filing), version in zip(checked, versions, strict=True)

@@ -303,17 +303,6 @@ export const refuseRequestSchema = z
 
 export const archiveRequestSchema = z.object({}).strict()
 
-export const internalDocumentVersionRequestSchema = z.discriminatedUnion('op', [
-  z
-    .object({
-      op: z.literal('status'),
-      documentId: z.guid(),
-    })
-    .strict(),
-])
-
-export type InternalDocumentVersionRequest = z.infer<typeof internalDocumentVersionRequestSchema>
-
 export const documentVersionViewSchema = z.object({
   id: z.string(),
   documentId: z.string(),
@@ -372,7 +361,6 @@ export const documentArchiveResponseSchema = z.object({
 export type DocumentArchiveResponse = z.infer<typeof documentArchiveResponseSchema>
 
 export const DOCUMENT_LIFECYCLE_WIRE_SCHEMAS = {
-  internalDocumentVersionRequest: internalDocumentVersionRequestSchema,
   replaceContentRequest: replaceContentRequestSchema,
   submitRequest: submitRequestSchema,
   documentVersionView: documentVersionViewSchema,
