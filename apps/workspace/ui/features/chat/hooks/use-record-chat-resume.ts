@@ -25,6 +25,7 @@ export function useRecordChatResume(): void {
         timer !== undefined ||
         (state.conversations === previous.conversations &&
           state.currentConversation === previous.currentConversation &&
+          state.lastChatBySide === previous.lastChatBySide &&
           state.currentUserId === previous.currentUserId &&
           state.hasHydrated === previous.hasHydrated)
       ) {
