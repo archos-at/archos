@@ -1536,10 +1536,10 @@
    "name": "document-revision-upload",
    "domain": "review",
    "summary": "Upload a file as the next revision of a sheet",
-   "description": "One file in `files[0]`, kept under the sheet’s name. A title block older than the current one answers 409 `older_title_block` with both readings: ask the person, then send `olderRevision: accept`. Text documents: document-version-fork.",
+   "description": "One file in `files[0]`, kept under the sheet’s name. A title block older than the current one answers 409 `older_title_block` with both readings: ask the person, then send `olderRevision: accept`.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"document-revision-upload\",\"domain\":\"review\",\"summary\":\"Upload a file as the next revision of a sheet\",\"description\":\"One file in `files[0]`, kept under the sheet’s name. A title block older than the current one answers 409 `older_title_block` with both readings: ask the person, then send `olderRevision: accept`. Text documents: document-version-fork.\",\"annotations\":{\"title\":\"Upload a file as the next revision of a sheet\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"files\":{\"minItems\":1,\"maxItems\":1,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"description\":\"The file name, with its extension, e.g. \\\"Grundriss EG.pdf\\\".\"},\"mimeType\":{\"description\":\"The media type, e.g. \\\"application/pdf\\\". Defaults to application/octet-stream.\",\"type\":\"string\",\"maxLength\":255},\"contentBase64\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":44739244,\"pattern\":\"^[A-Za-z0-9+/]*={0,2}$\",\"description\":\"The file's bytes as standard base64 (RFC 4648, with padding), at most 33554432 bytes decoded.\"}},\"required\":[\"name\",\"contentBase64\"]},\"description\":\"The file to upload. Exactly one file.\"},\"fields\":{\"type\":\"object\",\"properties\":{\"olderRevision\":{\"description\":\"Default warn.\",\"type\":\"string\",\"enum\":[\"warn\",\"accept\"]}},\"additionalProperties\":false,\"description\":\"The route’s text fields, sent beside the file as form parts.\"}},\"required\":[\"files\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+   "describe": "{\"name\":\"document-revision-upload\",\"domain\":\"review\",\"summary\":\"Upload a file as the next revision of a sheet\",\"description\":\"One file in `files[0]`, kept under the sheet’s name. A title block older than the current one answers 409 `older_title_block` with both readings: ask the person, then send `olderRevision: accept`.\",\"annotations\":{\"title\":\"Upload a file as the next revision of a sheet\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"files\":{\"minItems\":1,\"maxItems\":1,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"description\":\"The file name, with its extension, e.g. \\\"Grundriss EG.pdf\\\".\"},\"mimeType\":{\"description\":\"The media type, e.g. \\\"application/pdf\\\". Defaults to application/octet-stream.\",\"type\":\"string\",\"maxLength\":255},\"contentBase64\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":44739244,\"pattern\":\"^[A-Za-z0-9+/]*={0,2}$\",\"description\":\"The file's bytes as standard base64 (RFC 4648, with padding), at most 33554432 bytes decoded.\"}},\"required\":[\"name\",\"contentBase64\"]},\"description\":\"The file to upload. Exactly one file.\"},\"fields\":{\"type\":\"object\",\"properties\":{\"olderRevision\":{\"description\":\"Default warn.\",\"type\":\"string\",\"enum\":[\"warn\",\"accept\"]}},\"additionalProperties\":false,\"description\":\"The route’s text fields, sent beside the file as form parts.\"}},\"required\":[\"files\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
    "name": "document-rooms-export",
@@ -1608,10 +1608,10 @@
    "name": "document-version-content-replace",
    "domain": "review",
    "summary": "Replace the text of a draft version",
-   "description": "Writes the whole body of a draft; nothing becomes current. `ifMatch` is the `contentHash` last read; a mismatch is a 409. Into a draft not your own from this chat it becomes a proposal. Next: document-version-publish or document-version-submit, which the person decides.",
+   "description": "Replaces a draft’s whole text over `ifMatch`, the `contentHash` last read (else 409). A draft not yours from this chat: a proposal. Then the person files or submits it.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"document-version-content-replace\",\"domain\":\"review\",\"summary\":\"Replace the text of a draft version\",\"description\":\"Writes the whole body of a draft; nothing becomes current. `ifMatch` is the `contentHash` last read; a mismatch is a 409. Into a draft not your own from this chat it becomes a proposal. Next: document-version-publish or document-version-submit, which the person decides.\",\"annotations\":{\"title\":\"Replace the text of a draft version\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"maxLength\":2000000},\"ifMatch\":{\"type\":\"string\",\"minLength\":1}},\"required\":[\"content\",\"ifMatch\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+   "describe": "{\"name\":\"document-version-content-replace\",\"domain\":\"review\",\"summary\":\"Replace the text of a draft version\",\"description\":\"Replaces a draft’s whole text over `ifMatch`, the `contentHash` last read (else 409). A draft not yours from this chat: a proposal. Then the person files or submits it.\",\"annotations\":{\"title\":\"Replace the text of a draft version\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\",\"description\":\"The version id, from document-version-list.\"}},\"required\":[\"id\",\"versionId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"maxLength\":2000000},\"ifMatch\":{\"type\":\"string\",\"minLength\":1}},\"required\":[\"content\",\"ifMatch\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
    "name": "document-version-diff",
@@ -1635,10 +1635,10 @@
    "name": "document-version-fork",
    "domain": "review",
    "summary": "Start a new draft from the published version",
-   "description": "Forks a draft of the published version, keeping its `contentHash`; empty body. Changes nothing current. Edit a text document here, not with document-revision-upload. A 409 names the open draft: write into it. Next: document-version-content-replace. Discard your fork if you give up.",
+   "description": "Forks a draft of the published version with its `contentHash`, for text edits; empty body. A 409 names the open draft. Next: document-version-content-replace; discard a fork you abandon.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"document-version-fork\",\"domain\":\"review\",\"summary\":\"Start a new draft from the published version\",\"description\":\"Forks a draft of the published version, keeping its `contentHash`; empty body. Changes nothing current. Edit a text document here, not with document-revision-upload. A 409 names the open draft: write into it. Next: document-version-content-replace. Discard your fork if you give up.\",\"annotations\":{\"title\":\"Start a new draft from the published version\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"document-version-fork\",\"domain\":\"review\",\"summary\":\"Start a new draft from the published version\",\"description\":\"Forks a draft of the published version with its `contentHash`, for text edits; empty body. A 409 names the open draft. Next: document-version-content-replace; discard a fork you abandon.\",\"annotations\":{\"title\":\"Start a new draft from the published version\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "document-version-get",
@@ -3312,26 +3312,26 @@
   "document versions": [
    "document-version-list",
    "document-version-content-get",
-   "document-version-content-replace",
    "document-version-diff",
    "document-version-fork",
    "document-version-get",
    "document-version-restore",
    "document-version-submit",
    "document-version-approve",
-   "document-version-publish"
+   "document-version-publish",
+   "document-version-reject"
   ],
   "Fassungen eines Dokuments": [
    "document-revision-question-answer",
    "document-version-list",
    "document-revision-question-get",
    "document-version-content-get",
-   "document-version-content-replace",
    "document-version-diff",
    "document-version-fork",
    "document-version-get",
    "document-version-restore",
-   "document-version-submit"
+   "document-version-submit",
+   "document-version-approve"
   ],
   "request review release": [
    "mention-request-release",

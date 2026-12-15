@@ -17569,7 +17569,7 @@
       "post": {
         "operationId": "document-revision-upload",
         "summary": "Upload a file as the next revision of a sheet",
-        "description": "One file in `files[0]`, kept under the sheet’s name. A title block older than the current one answers 409 `older_title_block` with both readings: ask the person, then send `olderRevision: accept`. Text documents: document-version-fork.",
+        "description": "One file in `files[0]`, kept under the sheet’s name. A title block older than the current one answers 409 `older_title_block` with both readings: ask the person, then send `olderRevision: accept`.",
         "tags": [
           "review"
         ],
@@ -18587,7 +18587,7 @@
       "put": {
         "operationId": "document-version-content-replace",
         "summary": "Replace the text of a draft version",
-        "description": "Writes the whole body of a draft; nothing becomes current. `ifMatch` is the `contentHash` last read; a mismatch is a 409. Into a draft not your own from this chat it becomes a proposal. Next: document-version-publish or document-version-submit, which the person decides.",
+        "description": "Replaces a draft’s whole text over `ifMatch`, the `contentHash` last read (else 409). A draft not yours from this chat: a proposal. Then the person files or submits it.",
         "tags": [
           "review"
         ],
@@ -18834,7 +18834,7 @@
       "post": {
         "operationId": "document-version-fork",
         "summary": "Start a new draft from the published version",
-        "description": "Forks a draft of the published version, keeping its `contentHash`; empty body. Changes nothing current. Edit a text document here, not with document-revision-upload. A 409 names the open draft: write into it. Next: document-version-content-replace. Discard your fork if you give up.",
+        "description": "Forks a draft of the published version with its `contentHash`, for text edits; empty body. A 409 names the open draft. Next: document-version-content-replace; discard a fork you abandon.",
         "tags": [
           "review"
         ],

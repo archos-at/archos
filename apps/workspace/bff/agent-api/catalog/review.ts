@@ -91,9 +91,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Start a new draft from the published version',
     description:
-      'Forks a draft of the published version, keeping its `contentHash`; empty body. Changes nothing current. ' +
-      'Edit a text document here, not with document-revision-upload. A 409 names the open draft: write into it. ' +
-      'Next: document-version-content-replace. Discard your fork if you give up.',
+      'Forks a draft of the published version with its `contentHash`, for text edits; empty body. A 409 names the open draft. ' +
+      'Next: document-version-content-replace; discard a fork you abandon.',
     method: 'POST',
     path: '/api/documents/[id]/versions',
     params: documentParams,
@@ -126,8 +125,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Replace the text of a draft version',
     description:
-      'Writes the whole body of a draft; nothing becomes current. `ifMatch` is the `contentHash` last read; a mismatch is a 409. ' +
-      'Into a draft not your own from this chat it becomes a proposal. Next: document-version-publish or document-version-submit, which the person decides.',
+      'Replaces a draft’s whole text over `ifMatch`, the `contentHash` last read (else 409). ' +
+      'A draft not yours from this chat: a proposal. Then the person files or submits it.',
     method: 'PUT',
     path: '/api/documents/[id]/versions/[versionId]/content',
     params: versionParams,
