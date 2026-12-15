@@ -10,6 +10,7 @@ from typing import Any
 from pydantic import BaseModel
 from pydantic import Field
 
+from agent.common.status_keys import OPERATION_STATUS_KEYS
 from agent.common.tool_declaration import Member
 from agent.common.tool_declaration import Needs
 from agent.common.tool_declaration import NotASource
@@ -96,17 +97,19 @@ PINNED = load_pinned()
 
 _WORKSPACE_PHRASING = ("status.action.workspaceCall", "workspace")
 
-_PHRASING = {
-    "annotation-create": ("status.action.annotationsSet", "annotations"),
-    "bim-model-query": ("status.action.modelQuery", "model"),
-    "conversation-draft-file": ("status.action.draftFiled", "filing"),
-    "cross-project-brief": ("status.action.otherProjects", "otherProjects"),
-    "cross-project-search": ("status.action.otherProjects", "otherProjects"),
+_STEPS = {
+    "annotation-create": "annotations",
+    "bim-model-query": "model",
+    "conversation-draft-file": "filing",
+    "cross-project-brief": "otherProjects",
+    "cross-project-search": "otherProjects",
 }
 
 
 def _member(operation: PinnedOperation) -> Member:
-    status, step = _PHRASING.get(operation.name, _WORKSPACE_PHRASING)
+    status, step = _WORKSPACE_PHRASING
+    if operation.name in _STEPS:
+        status, step = OPERATION_STATUS_KEYS[operation.name], _STEPS[operation.name]
     return Member(
         name=operation.tool,
         status=status,

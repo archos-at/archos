@@ -99,6 +99,33 @@ _TURN_STATUS_KEYS: tuple[str, ...] = (
 )
 
 
+_NOTE_SAVED = "status.action.remember"
+_TASK_CREATED = "status.action.taskCreated"
+_ANNOTATIONS_READ = "status.action.annotationsRead"
+_ANNOTATIONS_SET = "status.action.annotationsSet"
+_OTHER_PROJECTS = "status.action.otherProjects"
+
+OPERATION_STATUS_KEYS: dict[str, str] = {
+    "memory-note-create": _NOTE_SAVED,
+    "personal-memory-create": _NOTE_SAVED,
+    "project-memory-create": _NOTE_SAVED,
+    "task-create": _TASK_CREATED,
+    "task-delegate": _TASK_CREATED,
+    "annotation-list": _ANNOTATIONS_READ,
+    "annotation-get": _ANNOTATIONS_READ,
+    "annotation-create": _ANNOTATIONS_SET,
+    "annotation-batch-create": _ANNOTATIONS_SET,
+    "annotation-update": "status.action.annotationsUpdate",
+    "annotation-delete": "status.action.annotationsDelete",
+    "annotation-reply-create": "status.action.annotationsReply",
+    "bim-model-query": "status.action.modelQuery",
+    "conversation-draft-file": "status.action.draftFiled",
+    "cross-project-search": _OTHER_PROJECTS,
+    "cross-project-brief": _OTHER_PROJECTS,
+    "cross-project-projects": _OTHER_PROJECTS,
+}
+
+
 @cache
 def all_status_keys() -> tuple[str, ...]:
     declared = {
@@ -107,4 +134,4 @@ def all_status_keys() -> tuple[str, ...]:
         for tool in (declaration, *declaration.members)
         if tool.status is not None
     }
-    return (*_TURN_STATUS_KEYS, *sorted(declared))
+    return (*_TURN_STATUS_KEYS, *sorted(declared | set(OPERATION_STATUS_KEYS.values())))

@@ -212,6 +212,16 @@ class TestRetrieval:
         assert [payload.key for payload in live] == ["status.action.workspaceCall"]
         assert live[0].values == {}
 
+    def test_a_workspace_call_to_a_known_operation_says_what_it_does(self, steps) -> None:
+        for index, operation in enumerate(("memory-note-create", "task-delegate", "annotation-update")):
+            call = {"name": "call_operation", "args": {"name": operation, "input": {}}}
+            retrieval_status.emit_retrieval([call], round_index=index)
+        assert [payload.key for payload in _live(steps)] == [
+            "status.action.remember",
+            "status.action.taskCreated",
+            "status.action.annotationsUpdate",
+        ]
+
     def test_each_annotation_tool_says_which_it_is(self, steps) -> None:
         for index, tool in enumerate(("annotation_list", "presence")):
             retrieval_status.emit_retrieval([{"name": tool, "args": {}}], round_index=index)
@@ -234,7 +244,7 @@ class TestRetrieval:
             is True
         )
         assert _started(steps, "status:action") + _started(steps, "status:retrieval") == [
-            "status:action:workspaceCall",
+            "status:action:remember",
             "status:retrieval:0",
         ]
         assert turn_status.current_retrieval_round() == 0
@@ -507,6 +517,10 @@ def _every_declared_action(*, start: int) -> None:
     ]
     for index, name in enumerate(calls):
         retrieval_status.emit_retrieval([{"name": name, "args": in_the_drafts}], round_index=start + index)
+    start += len(calls)
+    for index, operation in enumerate(status_keys.OPERATION_STATUS_KEYS):
+        door_call = {"name": "call_operation", "args": {"name": operation, "input": {}}}
+        retrieval_status.emit_retrieval([door_call], round_index=start + index)
 
 
 def _every_file_run() -> None:

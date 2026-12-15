@@ -251,7 +251,7 @@ function groups and told the model nothing):
   exact words, `knowledge_search` meaning, `read_file` a known page or Punkt;
   `ls` maps the shelf keys (`project`, `office_shelf`, `session`, `base`) to their
   mounts.
-- Together: 25 bound tools at about 21.3k tokens became 23 at 19,158 (o200k,
+- Together: 25 bound tools at about 21.3k tokens became 23 at 19,691 (o200k,
   `test_static_prefix_size.py`, whose `TOOLS_CEILING` dropped to 20,000).
 
 **Kept separate.**

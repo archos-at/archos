@@ -194,7 +194,10 @@ PRESENTERS: dict[str, Presenter] = {
         prepare=filing_door.prepare, present=filing_door.present, schema=filing_door.without_params
     ),
     model_query.BIM_MODEL_QUERY: Presenter(
-        prepare=model_query.prepare, present=model_query.present, schema=model_query.model_schema
+        prepare=model_query.prepare,
+        present=model_query.present,
+        schema=model_query.model_schema,
+        description=model_query.DESCRIPTION,
     ),
     canvas_writes.CREATE: Presenter(
         prepare=canvas_writes.prepare_create,

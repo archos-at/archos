@@ -336,7 +336,7 @@ def test_an_operation_without_its_own_phrasing_reads_as_a_workspace_call(operati
 def test_a_pinned_operation_with_its_own_phrasing_reads_as_what_it_does() -> None:
     members = {member.name: member for member in map(pinned._member, pinned.PINNED)}
 
-    assert set(pinned._PHRASING) <= {operation.name for operation in pinned.PINNED}
+    assert set(pinned._STEPS) <= {operation.name for operation in pinned.PINNED}
     assert (members["bim_model_query"].status, members["bim_model_query"].step) == (
         "status.action.modelQuery",
         "model",
