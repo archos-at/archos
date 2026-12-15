@@ -203,7 +203,7 @@ caps, the change rows after the Anmerkungen. A PATCH gives a `change` row no
 kind, holder or Frist (422, `reason: 'change'`), so no reminder names its
 number. A list or count of Anmerkungen ANDs `anmerkungRows()` (SQL, beside
 `highestAnmerkungNumber`) or `isAnmerkung` (`types.ts`): no measurement, no
-`change` row. The agent's `canvas__marks` leaves `change` rows out of its list
+`change` row. The agent's `annotation_list` leaves `change` rows out of its list
 and its open count too (`packages/agent/src/agent/tools/canvas/marks.py`), and
 `annotation-list` says what such a row is.
 
@@ -1124,10 +1124,10 @@ Not the wake path: nothing happened on a mark that a rule could name, and a wake
 per mark would be N turns, each spending the per-mark and per-person caps, for
 one question.
 
-The agent answers in each mark's thread with `annotation-reply-create` through `workspace__call`,
+The agent answers in each mark's thread with `annotation-reply-create` through `call_operation`,
 „In Fassung 3 behoben: …“ or „Weiterhin offen: …“, naming B for B's marks (`document`, a file
 name from the turn's inventory, in `params.id`). It changes no status: the question says so,
-and `canvas__marks`' description, read before any act on a mark, holds it on every path,
+and `annotation_list`' description, read before any act on a mark, holds it on every path,
 `agent-direct-edits` on or off (a reply's form, the status unchanged; an update only for the change
 the person asked for; `packages/agent/src/agent/tools/canvas/register.py`).
 Closing stays the person's: „Erledigt“ in the mark's thread, or for B's marks
@@ -1136,7 +1136,7 @@ with the status the row showed). B's threads are in B's room, which C's review
 does not hear, so the group is read again when the check's turn ends, and each
 row shows the agent's newest answer when it is the agent's. Only on request: an upload
 never starts it. Observable as any canvas ask: the turn's trace, with one
-`workspace__call` observation of `annotation-reply-create` (and its `canvas.reply` step) per mark; the question
+`call_operation` observation of `annotation-reply-create` (and its `canvas.reply` step) per mark; the question
 is the trace's input. No model call is added.
 
 A carry is a person's edit of a mark, content activity like every other, so it
@@ -1322,17 +1322,17 @@ left the room it sends nothing more under its peer, so a late send from a timer
 The agent reaches marks in two ways.
 
 **By tool.** The agent writes marks through the person's own operations: `annotation-create`
-pinned as the tool `ops__annotation_create` (ADR-0221), and `annotation-update`,
+pinned as the tool `annotation_create` (ADR-0221), and `annotation-update`,
 `annotation-delete`, `annotation-reply-create` and `annotation-batch-create` through
-`workspace__call`, each writing directly (`agentWrites: 'direct'`) and held for a steer like a
+`call_operation`, each writing directly (`agentWrites: 'direct'`) and held for a steer like a
 write tool (`steering.hold_for_steer`). The routes read the agent from `actingReaderIsAgent()` and
 run `bff/annotations/agent-acts.ts`. Their presenter (`tools/canvas/writes.py`,
 `tools/canvas/written.py`) resolves the document and a mark's number through
 `annotation-list` and `document-get` on the door (`list_marks` in
 `tools/canvas/calls.py`, which shapes each mark for the model) and words what
-landed; `canvas__marks` reads the same way. The `canvas` function group
+landed; `annotation_list` reads the same way. The `canvas` function group
 (`packages/agent/src/agent/tools/canvas/`) keeps only the agent's presence on
-`/api/internal/document-annotations`, a runtime route: `canvas__room`, which
+`/api/internal/document-annotations`, a runtime route: `presence`, which
 reads the room (`room`) without a place and makes the gestures with one: a
 pointer (`point`) at `page`, `x`, `y`, a labelled frame (`highlight`) with `w`
 and `h` as well; and `look` and `leave`. In a shared conversation
@@ -1433,7 +1433,7 @@ them in `accepts`.
 
 Mentioning the agent in a thread sends the same turn with `reply_in_thread`. The
 prompt tells the model it was asked in that thread, and the model answers there
-with `workspace__call` `annotation-reply-create`: nothing is posted on its behalf. The turn runs without
+with `call_operation` `annotation-reply-create`: nothing is posted on its behalf. The turn runs without
 restricted folders in scope, so its own research cannot keep the reply out.
 Whether the browser or the server sends that turn is the next section's.
 
@@ -2344,7 +2344,7 @@ attempt, and are discarded with the mark.
 section and the picture. An agent sees no screen, so it names the elements it
 found in the model and leaves the camera out. The outside agent calls
 `annotation-create` with that `viewpoint`. The agent in the product calls
-`ops__annotation_create` with `elements`, which its presenter turns into the same
+`annotation_create` with `elements`, which its presenter turns into the same
 `viewpoint`, and the same route runs the same `placeMarkViews` and
 `insertMarkViews` as the person's create. There is no
 second path for the agent. Such a view is stored with the camera the server

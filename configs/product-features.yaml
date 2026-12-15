@@ -23,7 +23,7 @@ features:
     uses:
       - event: project_created
     visits: [/app/projects, '/app/projects/[id]']
-    agent_tools: [ops__cross_project_search, ops__cross_project_projects, ops__cross_project_brief]
+    agent_tools: [cross_project_search, cross_project_brief, ops__cross_project_search, ops__cross_project_brief]
   - id: projects.setup
     capability: Projects
     label: Projekt einrichten
@@ -183,7 +183,7 @@ features:
       - event: report_exported
         where: {kind: [annotations, open_points]}
     visits: ['/app/projects/[id]/files/open-points']
-    agent_tools: [canvas__mark, ops__annotation_create, canvas__marks]
+    agent_tools: [annotation_create, annotation_list, canvas__mark, canvas__marks, ops__annotation_create]
     clicks: [inline-annotate, plan-frame-annotate, answer-as-annotation, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, document-view-invite, document-view-meeting, document-view-minutes, review-photo-add, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
   - id: docs.review_meetings
     capability: Documents and the Ablage
@@ -226,7 +226,7 @@ features:
       - event: report_exported
         where: {kind: [plan_list]}
     visits: [/app/search]
-    agent_tools: [knowledge_search, workspace__search]
+    agent_tools: [knowledge_search, search_operations, workspace__search]
     clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add, files-search-within-folder, files-search-within-shelf, files-show-in-folder, files-search-clear]
   - id: docs.filing
     capability: Documents and the Ablage
@@ -253,7 +253,7 @@ features:
     uses:
       - event: document_uploaded
         where: {source: [agent]}
-    agent_tools: [conversation_draft_file]
+    agent_tools: [conversation_draft_file, ops__conversation_draft_file]
 
   - id: mail.inbox
     capability: Project mail
@@ -320,7 +320,7 @@ features:
     label: Modell im Chat
     uses:
       - event: bim_query_executed
-    agent_tools: [ops__bim_model_query, ifc_measure]
+    agent_tools: [bim_model_query, ifc_measure, ops__bim_model_query, ifc_query]
 
   - id: knowledge.office_norms
     capability: Knowledge and law
@@ -341,7 +341,7 @@ features:
   - id: knowledge.web
     capability: Knowledge and law
     label: Websuche
-    agent_tools: [tavily_search, web_search_tool]
+    agent_tools: [tavily_search, web_search, web_search_tool]
 
   - id: memory.personal
     capability: Memory
@@ -511,8 +511,8 @@ not_a_use:
     - {event: answer_finished, reason: door event or none is a turn nobody asked for (wakes, schedules)}
     - {event: answer_feedback_note_added, reason: the note on a vote already counted as answer_feedback_submitted}
   tools:
-    - {tool: workspace__describe, reason: reads an operation's input before workspace__call runs it}
-    - {tool: workspace__call, reason: the agent's door to every workspace operation; the operation is in its input}
+    - {tool: workspace__describe, reason: reads an operation's input before call_operation runs it}
+    - {tool: call_operation, reason: the agent's door to every workspace operation; the operation is in its input}
     - {tool: execute, reason: code the agent runs for any feature; what it serves is in its input}
   routes:
     - {route: /app, reason: a redirect}

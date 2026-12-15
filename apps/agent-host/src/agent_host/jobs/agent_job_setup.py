@@ -136,13 +136,11 @@ def _function_config(builder: Any, name: str) -> Any:
 
 
 async def prepare_tools(builder: Any, fn_config: Any, data_sources: list[str] | None) -> list[Any]:
-    from nat.plugin_api import LLMFrameworkEnum
+    from agent.common.agent_tools import load_agent_tools
 
-    tools = await builder.get_tools(
-        tool_names=_resolve_worker_tool_refs(fn_config), wrapper_type=LLMFrameworkEnum.LANGCHAIN
+    tools = await load_agent_tools(
+        builder, _resolve_worker_tool_refs(fn_config), getattr(fn_config, "exclude_tools", None)
     )
-    excluded = set(getattr(fn_config, "exclude_tools", None) or ())
-    tools = [tool for tool in tools if getattr(tool, "name", "") not in excluded]
     if data_sources is not None:
         from agent.common import filter_tools_by_sources
 

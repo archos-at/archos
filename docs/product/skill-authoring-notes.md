@@ -69,7 +69,7 @@ House shape:
   `Bauansuchen`, `Aufenthaltsraum`). Not a synonym list.
 - German. The picker is read by a person in Wien.
 - Tool names only when the decision point *is* the tool call
-  (`ifc_measure` / `ops__bim_model_query` in `ifc-spatial-reasoning`).
+  (`ifc_measure` / `bim_model_query` in `ifc-spatial-reasoning`).
 - Do not restate the body. The description is routing; the body is the method.
 
 A long trigger vocabulary is the failure mode of the first `ifc-spatial-reasoning`
@@ -109,7 +109,7 @@ are new get skimmed at the same rate as the parts it has already seen.
 What earns space instead:
 
 - **Routing between sibling tools.** Nothing in either tool description tells you
-  that thirty room areas are one `ops__bim_model_query` `schedule` call and thirty seconds
+  that thirty room areas are one `bim_model_query` `schedule` call and thirty seconds
   of geometry if you loop `floorArea`. That is judgment, and it lives nowhere
   else.
 - **Order of operations,** with the reason (each call yields the id the next one
@@ -147,7 +147,7 @@ Two categories to look for specifically:
 
 | Failure | What it looks like | Guard |
 |---|---|---|
-| **Teaching a call that does not exist** | The skill taught `` view: "section" `` and a chain ending in `overhang` before `overhang` existed. The model spends a turn on an error it cannot fix, then invents the number. | `packages/agent/tests/skills/test_ifc_spatial_skill.py` pins every backticked identifier and every `param: "value"` against the tools' real enums — now for **both** `ifc_measure` and `ops__bim_model_query`, including which tool each operation belongs to. |
+| **Teaching a call that does not exist** | The skill taught `` view: "section" `` and a chain ending in `overhang` before `overhang` existed. The model spends a turn on an error it cannot fix, then invents the number. | `packages/agent/tests/skills/test_ifc_spatial_skill.py` pins every backticked identifier and every `param: "value"` against the tools' real enums — now for **both** `ifc_measure` and `bim_model_query`, including which tool each operation belongs to. |
 | **Vague description** | Capability summary, no user vocabulary. Never fires. | Read the rendered L1 block; check the words a real user would type are in it. |
 | **Duplicating the tool description** | Half the body is already in context. Dilutes the new material. | Diff the skill against `_TOOL_DESCRIPTION` before shipping. |
 | **Missing gotchas** | The model reports a correct number under the wrong name. | Grep the operators for `caveat=` and the battery for its assertions. |

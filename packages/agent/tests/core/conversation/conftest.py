@@ -52,7 +52,7 @@ class _Builder:
 
     def get_function_config(self, name):
         assert name == "deep_research_agent"
-        return SimpleNamespace(tools=["web_search_tool"], exclude_tools=None)
+        return SimpleNamespace(tools=["web_search"], exclude_tools=None)
 
     async def get_tools(self, tool_names, wrapper_type):
         return []

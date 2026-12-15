@@ -9,7 +9,7 @@ type Category = 'agent-mechanics' | 'external-service' | 'owed'
 const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }>> = {
   call: {
     category: 'agent-mechanics',
-    reason: 'the door itself: workspace__call runs an operation a person reaches',
+    reason: 'the door itself: call_operation runs an operation a person reaches',
   },
   ls: { category: 'agent-mechanics', reason: "the agent's own working directory of drafts" },
   read_file: {
@@ -36,7 +36,7 @@ const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }
     category: 'agent-mechanics',
     reason: 'reads a cited passage; passage-read is its operation',
   },
-  web_search_tool: {
+  web_search: {
     category: 'external-service',
     reason: 'a proxied search; the person has a browser',
   },

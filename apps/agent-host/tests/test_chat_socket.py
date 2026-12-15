@@ -2535,7 +2535,7 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
         ran.append("look")
         return "Tür links, Treppe rechts"
 
-    @tool("ops__annotation_create", description="Propose an Anmerkung.")
+    @tool("annotation_create", description="Propose an Anmerkung.")
     def mark(target: str) -> str:
         ran.append(f"mark:{target}")
         return "ok"
@@ -2545,12 +2545,10 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
             content="",
             tool_calls=[
                 {"name": "look", "args": {"page": 1}, "id": "l1"},
-                {"name": "ops__annotation_create", "args": {"target": "Tür"}, "id": "m1"},
+                {"name": "annotation_create", "args": {"target": "Tür"}, "id": "m1"},
             ],
         ),
-        AIMessage(
-            content="", tool_calls=[{"name": "ops__annotation_create", "args": {"target": "Treppe"}, "id": "m2"}]
-        ),
+        AIMessage(content="", tool_calls=[{"name": "annotation_create", "args": {"target": "Treppe"}, "id": "m2"}]),
         AIMessage(content="Die Treppe ist markiert."),
     ]
 

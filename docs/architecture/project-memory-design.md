@@ -784,7 +784,7 @@ always ran (`bff/memory-notes/service.ts`), each with its own permission check.
 `memory/scoped_notes.py` dispatches the call to the presenter of its scope in
 `memory/presenting.py`, which refuses, restricts and words the answer, and
 remembers the scope asked for, so an organization note kept in the project says
-so. `personal-memory-forget` runs through `workspace__call`. The three single-scope
+so. `personal-memory-forget` runs through `call_operation`. The three single-scope
 operations stay in the catalog for outside agents; for the agent they are
 `native:ops__memory_note_create`. Reflection writes through `memory-note-create`
 too (`memory/notes.py`). `knowledge/project_memory.py` keeps the

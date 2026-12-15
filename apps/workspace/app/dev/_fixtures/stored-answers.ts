@@ -263,7 +263,7 @@ export const UNBACKED: StoredAnswer = {
             hits: 10,
             index: 2,
             query: 'Welche Inkrafttretensregel enth…',
-            tools: ['law_lookup', 'web_search_tool', 'law_lookup', 'grep'],
+            tools: ['law_lookup', 'web_search', 'law_lookup', 'grep'],
             corpora: ['ris', 'web', 'documents'],
             newDocs: [
               'https://www.austrian-standards.at/de/shop/oib-richtlinie-4-2019-04~p2476090',
@@ -307,7 +307,7 @@ export const UNBACKED: StoredAnswer = {
             hits: 14,
             index: 3,
             query: 'Was sagt die Bauverordnung zum…',
-            tools: ['law_lookup', 'web_search_tool', 'ls'],
+            tools: ['law_lookup', 'web_search', 'ls'],
             corpora: ['ris', 'web', 'knowledge'],
             newDocs: [
               'https://www.austrian-standards.at/de/shop/oib-richtlinie-2-leitfaden-2015-03~p2132686',
@@ -350,7 +350,7 @@ export const UNBACKED: StoredAnswer = {
             hits: 11,
             index: 4,
             query: 'Was lautet die Inkrafttretens-…',
-            tools: ['law_lookup', 'web_search_tool', 'law_lookup'],
+            tools: ['law_lookup', 'web_search', 'law_lookup'],
             corpora: ['ris', 'web'],
             newDocs: [
               'https://www.oerok.gv.at/fileadmin/user_upload/Bilder/2.Reiter-Raum_u._Region/2.Daten_und_Grundlagen/Rechtssammlung/2_Rechtschronik_2021-I.pdf',

@@ -316,7 +316,7 @@ class TestAResultIsItsRecords:
             answer='See <Document href="https://summary.example.net/y">',
         )
 
-        entries = extract_sources_from_tool_result("web_search_tool", output)
+        entries = extract_sources_from_tool_result("web_search", output)
         assert [entry.url for entry in entries] == ["https://real.example.org/a"]
         assert output.count("<Document href=") == 1
 
@@ -328,7 +328,7 @@ class TestAResultIsItsRecords:
             [{"url": "https://real.example.org/a", "title": "Real", "content": "see https://linked.example.net/b"}],
         )
 
-        assert [entry.url for entry in extract_sources_from_tool_result("web_search_tool", output)] == [
+        assert [entry.url for entry in extract_sources_from_tool_result("web_search", output)] == [
             "https://real.example.org/a"
         ]
 

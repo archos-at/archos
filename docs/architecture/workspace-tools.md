@@ -11,7 +11,7 @@ table to the receipt card: [`proposed-changes.md`](proposed-changes.md).
 
 | Directory | Tool | What it is |
 |---|---|---|
-| `bim/` | `ifc_measure`, and the presenter of `ops__bim_model_query` | The BIM surface ([below](#the-bim-surface)) |
+| `bim/` | `ifc_measure`, and the presenter of `bim_model_query` | The BIM surface ([below](#the-bim-surface)) |
 | `drawings/` | `dxf_measure` | A project's DXF drawing as a site the agent can measure (ADR-0153) |
 | `documents/` | `ls`, `read_file`, `write_file`, `edit_file`, `present_draft` | The conversation's working directory; `filing_door.py` presents the pinned `conversation_draft_file`, its one door into the project |
 | `files/` | `propose_file_change` | The write-side workspace verbs, as proposals |
@@ -19,7 +19,7 @@ table to the receipt card: [`proposed-changes.md`](proposed-changes.md).
 | `canvas/` | the `document_canvas` group | The review canvas: the room, pointing and highlighting, and Anmerkungen. The agent's own findings are born proposals a person takes over or dismisses. What the person asks for (set a mark, change one, delete one they set) the agent does in their name, under their rights, with a note in the mark's thread. It acts on a document the model names, the one open on the canvas, or the conversation's subject, each checked by the BFF from the envelope. Details: the module docstring of `canvas/register.py` |
 | `viewer/` | `show_in_viewer` | Moves the asker's own document viewer (ADR-0144) |
 | `presenters.py` (`task-delegate`) | `task-delegate` | Hands work over as a task (ADR-0051, ADR-0221); no Python tool |
-| `cross_project/` | `ops__cross_project_search`, `ops__cross_project_brief`, and `cross-project-projects` through `workspace__call` | The presenter of the three `cross-project-*` operations: reads other projects as the conversation's audience (ADR-0094) and renders what they return as citable sources. The search and the brief stay named tools because their hits are passages the answer cites, and a citation registers only from a named tool (`citations/text_parsers.py` matches `cross_project_`); the project list is an index of names and ids and cites nothing |
+| `cross_project/` | `cross_project_search`, `cross_project_brief`, and `cross-project-projects` through `call_operation` | The presenter of the three `cross-project-*` operations: reads other projects as the conversation's audience (ADR-0094) and renders what they return as citable sources. The search and the brief stay named tools because their hits are passages the answer cites, and a citation registers only from a named tool (`citations/text_parsers.py` matches `cross_project_`); the project list is an index of names and ids and cites nothing |
 | `workspace/` | `workspace__*`, `ops__*` | The agent as a client of its own MCP server (ADR-0122), and the operations served to it as named tools (ADR-0221) |
 
 ## The working directory never creates a `documents` row
@@ -56,7 +56,7 @@ review state in one move.
 operation `conversation-draft-file`, pinned as a named tool with `agent: 'tool'` and
 `agentWrites: 'direct'`: the agent files straight away, as it did before the move, and the route reads
 `actingReaderIsAgent()` for provenance (`actingHuman: false`). Sending the version for review is a second
-call, `document-version-submit` through `workspace__call`, which takes a reviewer by name and is a proposal
+call, `document-version-submit` through `call_operation`, which takes a reviewer by name and is a proposal
 the person confirms. Both are closed on the BFF side by the
 transition table's `actor` field, so approve, publish, reject and archive have no machine path at all.
 The code runner reads a document's version status through the door too (`document-version-list`, `execute/project_state.py`).
@@ -128,7 +128,7 @@ exactly one creator, and the card carries the returned `proposal_id`:
 | `file_operation` | `propose_file_change` (`files/register.py`, `files/cards.py`) | `file_operation_proposal` | `operation`, `operations`, `note` |
 | `memory` | `memory-note-create` with `scope: organization` (`agent/memory/presenting.py`), only when an organization-scoped write is refused and the turn is not restricted | `memory_proposal` | `scope`, `kind`, `content`, `confidence`, `supersedes` |
 | `project_profile` | `register_envelope_card` (`cards/model_cards.py`), called by `_register_envelope_cards` in the chat agent's `envelope_cards.py`, for the model's own `project_profile_patch` card in a turn that is not confined | `project_profile_patch` | `title`, `rationale`, `patch` (the model's `preview` is neither rendered nor recorded) |
-| `operation` | The BFF's MCP server, when `workspace__call` runs a write (`apps/workspace/bff/agent-api/operation-proposals.ts`) | `operation_proposal` | the catalog operation and its input |
+| `operation` | The BFF's MCP server, when `call_operation` runs a write (`apps/workspace/bff/agent-api/operation-proposals.ts`) | `operation_proposal` | the catalog operation and its input |
 
 The profile card is the odd one: the model composes it in the answer envelope
 and no tool runs, so the only place a turn can create its proposal is where the
@@ -220,12 +220,12 @@ fixture with `task generate`; each is written by its spec:
 ## The workspace tools are the agent as a client of its own MCP server
 
 `workspace/` (the `workspace_tools` group, ADR-0122) is two tools,
-`workspace__search` and `workspace__call`, over the four meta-tools an external
+`search_operations` and `call_operation`, over the four meta-tools an external
 agent gets from `POST /api/mcp` in `search` mode. A search that clearly matches
 one operation (its exact name, the only hit, or a score twice the next one's)
 returns that operation's description and input schema as `match`
 (`clearMatch`, `discovery-search.ts`), so a separate describe is rarely needed.
-The other two steps are names `workspace__call` takes: `describe-operation`
+The other two steps are names `call_operation` takes: `describe-operation`
 with `{ name, field? }` and `report-missing-operation` with
 `{ description, category? }` run the server's own `describe-operation` and
 `report-missing-operation` (`DOOR_STEPS`, `workspace/register.py`). An outside
@@ -233,7 +233,7 @@ client keeps all four as its own tools. Each call is one stateless JSON-RPC
 `tools/call` that echoes the turn's envelope beside `INTERNAL_API_TOKEN`. A
 write comes back as a proposal the person accepts; this tier applies nothing.
 Nothing is added per operation on this side: a new operation is a catalog entry
-on the BFF and appears through `workspace__search`.
+on the BFF and appears through `search_operations`.
 
 The runtime's `mcp_client` group does not fit. That client connects once, in a
 lifecycle task created at build time, and sends every request from tasks
@@ -251,7 +251,7 @@ group, ADR-0221). The list is `workspace/pinned_tools.json`, written by
 `apps/workspace/bff/agent-api/pinned-tools.spec.ts`; the graph binds tools once
 at boot, so the list is a committed fixture, never asked for at run time. Each
 tool takes the operation's own input schema and runs `call-operation` in search
-mode through the same `run_call` as `workspace__call`, so the envelope, the
+mode through the same `run_call` as `call_operation`, so the envelope, the
 rate limit and the answer are the same. A write carries an `idempotencyKey`
 made of the answer's id and the tool call's id (`common/tool_call_scope.py`,
 bound around each call in `ToolGuardMiddleware`), so a repeated call changes
@@ -259,7 +259,7 @@ nothing twice. What happens around a call is the operation's `Presenter`
 (`workspace/presenters.py`): `prepare` shapes the input, `present` turns the
 result into the model's text and the cards. `PRESENTERS` is keyed by operation;
 an operation without its own gets `DEFAULT` (the proposal card, the read in the
-retrieval ledger, the result kept for `execute`). `workspace__call` and a
+retrieval ledger, the result kept for `execute`). `call_operation` and a
 pinned tool use the same one. `test_pinned_tools.py` pins the envelope, the
 key, the schema round trip and the presenter.
 
@@ -285,7 +285,7 @@ that admitted foreign content on its own say-so would let the agent decide
 access. The presenter declares its evidence (`Presenter.evidence`), so each
 pinned member is a source of the knowledge layer and its passages are cited.
 
-`workspace__call` is the second reader: it reads other projects through the
+`call_operation` is the second reader: it reads other projects through the
 BFF's MCP door, and the BFF holds those reads to the same reach
 (`audienceReachAmong`) and records them through the same
 `recordCrossProjectHandOut` before the read runs (ADR-0094's amendment,
@@ -300,12 +300,12 @@ share is refused against the record), not ahead of time as the
 
 A mark, a change, a deletion, a reply, a highlight and a labelled `point` are read
 by everyone who opens the document. A conversation that drew on a restricted folder
-would otherwise leak it there. `canvas__room`'s frame and labelled pointer call
+would otherwise leak it there. `presence`'s frame and labelled pointer call
 `policy.shared_write_refusal()` first (`canvas/register.py`,
 `packages/agent/tests/tools/canvas/test_targets_and_policy.py`). The marks are the
-person's operations (`annotation-create` pinned as `ops__annotation_create`;
+person's operations (`annotation-create` pinned as `annotation_create`;
 `annotation-update`, `annotation-delete`, `annotation-reply-create` and
-`annotation-batch-create` through `workspace__call`): the door's `write-gate.ts` refuses them once the
+`annotation-batch-create` through `call_operation`): the door's `write-gate.ts` refuses them once the
 conversation drew on a restricted folder, another project or the personal shelf
 (`apps/workspace/bff/agent-api/write-gate.spec.ts`). Their presenter,
 `canvas/writes.py` and `canvas/written.py`, resolves the document and a mark's number
@@ -323,7 +323,7 @@ prompt keeps only an antecedent that lives in the transcript.
 ## The BIM surface
 
 `bim/` holds two reads of the project's IFC model, not an agent.
-`ops__bim_model_query` is the catalog operation `bim-model-query`, served as a
+`bim_model_query` is the catalog operation `bim-model-query`, served as a
 pinned tool: a structured read of the extracted index, answering what the export
 wrote down. Its presenter is `model_query.py`: `prepare` lists the project's models
 through `bim-model-list` and turns the file name the model gave (or none, for the

@@ -60,7 +60,7 @@ def _declare_for_the_agent() -> None:
         return
     declare(
         ToolDeclaration(
-            name="web_search_tool",
+            name="web_search",
             nat_type="tavily_web_search",
             chat=True,
             evidence=Source(source="web_search"),

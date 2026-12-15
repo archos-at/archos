@@ -840,7 +840,7 @@ class TestAModelTooBigToMeasureIsNotAnOutage:
         assert "not an outage" in text and "waiting does not help" in text
         assert text != UNAVAILABLE_TEXT
         assert "ask for the limit to be raised" in text
-        assert "ops__bim_model_query" in text
+        assert "bim_model_query" in text
         assert "Do not estimate dimensions" in text
 
     def test_it_is_still_an_unavailable_error_so_old_handlers_hold(self):
@@ -1070,7 +1070,7 @@ class TestUnavailableIsNotRejected:
 
     def test_a_missing_engine_is_not_reported_as_a_broken_model(self):
         assert "not installed" in ENGINE_UNAVAILABLE_TEXT
-        assert "ops__bim_model_query" in ENGINE_UNAVAILABLE_TEXT
+        assert "bim_model_query" in ENGINE_UNAVAILABLE_TEXT
 
     def test_an_id_that_is_not_in_the_model_is_a_correctable_mistake(self):
         text = _unrunnable_text("Bauteil 0xyz ist in diesem Modell nicht enthalten")
@@ -1444,7 +1444,7 @@ class TestTheDescriptionDescribesTheRealTool:
     def test_it_says_which_tool_the_metadata_questions_belong_to(self):
         description, _ = self._description_and_parameters()
 
-        assert "not a replacement for ops__bim_model_query" in description
+        assert "not a replacement for bim_model_query" in description
         assert "Reach for it first" in description
 
 

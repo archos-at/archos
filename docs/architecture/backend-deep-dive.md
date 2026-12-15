@@ -1376,7 +1376,7 @@ same thing.
 | "What is this model of?" | Retrieval over the ingested digest — a document-shaped question. |
 | "How many external walls on the ground floor?" | `lib/bim/element-filter-sql.ts` and `lib/bim/aggregate-sql.ts` → SQL over `bim_elements`. A `COUNT(*)` with a `WHERE`; an LLM summing forty thousand elements from retrieved prose is a fact turned into a guess. |
 
-The agent reaches the second through the `ops__bim_model_query` tool, the pinned
+The agent reaches the second through the `bim_model_query` tool, the pinned
 operation `bim-model-query` (`POST /api/bim/models/[modelId]/query`) run as the
 person it acts for. Its presenter (`packages/agent/src/agent/tools/bim/model_query.py`)
 resolves the model the agent names by file name against `bim-model-list`, so no UUID
@@ -1459,7 +1459,7 @@ the code is:
 
 ### The BFF is not a trace producer, so the tool speaks for it
 
-`ops__bim_model_query` is the one expensive thing in a turn that Langfuse (ADR-0044)
+`bim_model_query` is the one expensive thing in a turn that Langfuse (ADR-0044)
 cannot see into: the work happens in the BFF, which exports OTel logs and no
 traces, so the span is a duration and a rendered string. The tool therefore
 records the shape of the call — operation, outcome, model, size, and whether
@@ -1518,7 +1518,7 @@ on demand, one step at a time.
 element, highlight groups, x-ray — in the query string, and the model page reads
 its state from there. That one decision is what makes the rest possible: a
 validation finding becomes a shareable link, a card opens the model already
-focused, the `ops__bim_model_query` tool emits a `Link:` per element row so an answer can
+focused, the `bim_model_query` tool emits a `Link:` per element row so an answer can
 name a wall as a chip that opens it (`features/bim/components/ifc-element-chip.tsx`,
 supplied to the markdown renderer through `InternalLinkProvider`), and the
 property panel turns the current selection into a chat question carrying its

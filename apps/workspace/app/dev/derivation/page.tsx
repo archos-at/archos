@@ -272,7 +272,7 @@ const liveCommon = {
       id: 'tool:web',
       userMessageId: 'msg-1',
       kind: 'tool' as const,
-      tool: 'web_search_tool',
+      tool: 'web_search',
       isComplete: false,
       timestamp: '2024-01-15T14:30:05Z',
     },

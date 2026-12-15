@@ -17,10 +17,10 @@ from agent.observability.langfuse_trace_attributes import record_trace_metadata
 AGENT_DIR = Path(__file__).parent
 PROMPTS_DIR = AGENT_DIR / "prompts"
 
-MARK_TOOL = "ops__annotation_create"
-MODEL_QUERY_TOOL = "ops__bim_model_query"
-CANVAS_TOOL = "canvas__room"
-DOOR_TOOL = "workspace__call"
+MARK_TOOL = "annotation_create"
+MODEL_QUERY_TOOL = "bim_model_query"
+CANVAS_TOOL = "presence"
+DOOR_TOOL = "call_operation"
 UPDATE_OPERATION = "annotation-update"
 DELETE_OPERATION = "annotation-delete"
 REPLY_OPERATION = "annotation-reply-create"

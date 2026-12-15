@@ -236,20 +236,48 @@ def declared_tool(basename: str) -> ToolDeclaration | None:
     return found if found is not None and not found.is_group else None
 
 
+def _member_of_group(name: str, separator: str) -> str | None:
+    group_name, member_name = name.rsplit(separator, 1)
+    group = declared(group_name.rsplit(separator, 1)[-1])
+    return member_name if group is not None and any(member.name == member_name for member in group.members) else None
+
+
+def model_tool_name(name: str) -> str:
+    members = (_member_of_group(name, separator) for separator in _GROUP_SEPARATORS if separator in name)
+    return next((member for member in members if member), name)
+
+
 @cache
-def declared_member(qualified_name: str) -> Member | None:
-    for separator in _GROUP_SEPARATORS:
-        if separator not in qualified_name:
-            continue
-        group_name, member_name = qualified_name.rsplit(separator, 1)
-        group = declared(group_name.rsplit(separator, 1)[-1])
-        if group is not None:
-            return next((member for member in group.members if member.name == member_name), None)
-    return None
+def qualified_tool_name(name: str) -> str:
+    return next(
+        (
+            f"{declaration.name}__{name}"
+            for declaration in declared_tools()
+            if any(member.name == name for member in declaration.members)
+        ),
+        name,
+    )
+
+
+@cache
+def declared_member(name: str) -> Member | None:
+    bare = model_tool_name(name)
+    return next(
+        (member for declaration in declared_tools() for member in declaration.members if member.name == bare), None
+    )
 
 
 def chat_tool_refs() -> list[str]:
     return [declaration.name for declaration in declared_tools() if declaration.chat and declaration.built_by_nat]
+
+
+def chat_tool_names() -> list[str]:
+    return [
+        name
+        for declaration in declared_tools()
+        if declaration.chat
+        for name in ([member.name for member in declaration.members] or [declaration.name])
+    ]
 
 
 def not_script_callable() -> frozenset[str]:
@@ -257,7 +285,7 @@ def not_script_callable() -> frozenset[str]:
         name
         for declaration in declared_tools()
         for name, scripts in (
-            [(f"{declaration.name}__{member.name}", member.scripts) for member in declaration.members]
+            [(member.name, member.scripts) for member in declaration.members]
             or [(declaration.name, declaration.scripts)]
         )
         if scripts is Scripts.NOT_CALLABLE

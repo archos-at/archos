@@ -47,6 +47,9 @@ SERVER_TOOLS = {
 
 MODEL_TOOLS = ("search", "call")
 
+SEARCH_TOOL = SERVER_TOOLS["search"].replace("-", "_")
+CALL_TOOL = SERVER_TOOLS["call"].replace("-", "_")
+
 DOOR_STEPS = {"describe-operation": "describe", "report-missing-operation": "report_missing"}
 
 _DOOR_STEP_FIELDS = {"describe": ("name", "field"), "report_missing": ("description", "category")}
@@ -68,7 +71,9 @@ META_TOOLS_PATH = Path(__file__).with_name("meta_tools.json")
 
 def _local_names(text: str) -> str:
     for step in MODEL_TOOLS:
-        text = re.sub(rf"(?<![\w-]){re.escape(SERVER_TOOLS[step])}(?![\w-])", f"workspace__{step}", text)
+        text = re.sub(
+            rf"(?<![\w-]){re.escape(SERVER_TOOLS[step])}(?![\w-])", SERVER_TOOLS[step].replace("-", "_"), text
+        )
     return text
 
 
@@ -102,9 +107,9 @@ declare(
             "returns workspace records and proposals, not passages; the BFF catalog owns the restricted-folder gate",
         ),
         members=(
-            Member(name="search", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN),
+            Member(name=SEARCH_TOOL, status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN),
             Member(
-                name="call",
+                name=CALL_TOOL,
                 status="status.action.workspaceCall",
                 step="workspace",
                 writes_project_state=False,
@@ -251,6 +256,6 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> str:  # no
 @register_function_group(config_type=WorkspaceConfig)
 async def workspace_tools(config: WorkspaceConfig, _builder: Builder):
     group = FunctionGroup(config=config)
-    for name, fn in (("search", run_search), ("call", run_call)):
-        group.add_function(name, fn, description=DESCRIPTIONS[name])
+    for step, name, fn in (("search", SEARCH_TOOL, run_search), ("call", CALL_TOOL, run_call)):
+        group.add_function(name, fn, description=DESCRIPTIONS[step])
     yield group

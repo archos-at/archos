@@ -1,5 +1,5 @@
 {
- "comment": "Where each canvas capability is shown: apps/workspace/bff/surface-parity/parity.config.ts, written by parity.config.spec.ts (`task generate`). `tool` is the name the model binds (`canvas__marks`, `ops__annotation_create`, `look`).",
+ "comment": "Where each canvas capability is shown: apps/workspace/bff/surface-parity/parity.config.ts, written by parity.config.spec.ts (`task generate`). `tool` is the name the model binds (`annotation_list`, `annotation_create`, `look`).",
  "capabilities": {
   "look": {
    "summary": "Look at a page or a box on it, then answer from what was seen",
@@ -23,7 +23,7 @@
   },
   "point": {
    "summary": "Move ARCHOS’s pointer to a place on a page for everyone in the document",
-   "tool": "canvas__room",
+   "tool": "presence",
    "annotationOp": "point",
    "operations": [],
    "canvas": {
@@ -41,7 +41,7 @@
   },
   "highlight": {
    "summary": "Show everyone a labelled box on a page for what the answer refers to",
-   "tool": "canvas__room",
+   "tool": "presence",
    "annotationOp": "highlight",
    "operations": [],
    "canvas": {
@@ -59,7 +59,7 @@
   },
   "propose": {
    "summary": "Propose marks a person takes over or dismisses",
-   "tool": "ops__annotation_create",
+   "tool": "annotation_create",
    "annotationOp": null,
    "operations": [
     "annotation-create"
@@ -79,7 +79,7 @@
   },
   "createMark": {
    "summary": "Set a mark open, in the person’s name, when they asked for exactly that mark",
-   "tool": "ops__annotation_create",
+   "tool": "annotation_create",
    "annotationOp": null,
    "operations": [
     "annotation-create"
@@ -99,7 +99,7 @@
   },
   "updateMark": {
    "summary": "Change a mark: status, assignee, due date, kind, text",
-   "tool": "workspace__call",
+   "tool": "call_operation",
    "annotationOp": null,
    "operations": [
     "annotation-update"
@@ -119,7 +119,7 @@
   },
   "deleteMark": {
    "summary": "Delete a mark a person set",
-   "tool": "workspace__call",
+   "tool": "call_operation",
    "annotationOp": null,
    "operations": [
     "annotation-delete"
@@ -139,7 +139,7 @@
   },
   "replyToMark": {
    "summary": "Reply in a mark’s thread",
-   "tool": "workspace__call",
+   "tool": "call_operation",
    "annotationOp": null,
    "operations": [
     "annotation-reply-create"
@@ -217,7 +217,7 @@
   },
   "readMarks": {
    "summary": "Read the marks of a document or a project",
-   "tool": "canvas__marks",
+   "tool": "annotation_list",
    "annotationOp": null,
    "operations": [
     "annotation-list",
@@ -275,7 +275,7 @@
   },
   "room": {
    "summary": "See who has the document open, on which page, and what they select",
-   "tool": "canvas__room",
+   "tool": "presence",
    "annotationOp": "room",
    "operations": [],
    "canvas": {
@@ -443,7 +443,7 @@
   },
   "readSelectedRegion": {
    "summary": "ARCHOS reads what the person selected or points at when the question says \"here\"",
-   "tool": "canvas__room",
+   "tool": "presence",
    "annotationOp": null,
    "operations": [],
    "canvas": {

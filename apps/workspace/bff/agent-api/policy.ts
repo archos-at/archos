@@ -10,7 +10,7 @@ export const SENSITIVE_SCOPE = 'documents:sensitive'
 export const SENSITIVE_SCOPE_ENFORCED_BY_WORKOS = false
 
 export type { AgentDoor, Audience } from './exposure'
-export { doorOfPrincipal, isOnDoor, isPinnedForAgent, nativeToolOf, pinnedModelToolName, pinnedToolName } from './exposure'
+export { doorOfPrincipal, isOnDoor, isPinnedForAgent, nativeToolOf, pinnedToolName } from './exposure'
 
 export type CallDecision = 'run' | 'propose'
 

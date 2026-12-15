@@ -143,7 +143,7 @@ functions:
           - ris_fetch_tool
           - ris_catalog_lookup_tool
 
-  web_search_tool:
+  web_search:
     _type: tavily_web_search
     max_results: 8
     max_content_length: 1000

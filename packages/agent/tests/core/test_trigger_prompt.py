@@ -19,7 +19,7 @@ from agent.turn.payload import extract_turn_inputs
 
 HEADING = "## Woken by"
 BOUNDARY_ANCHOR = "<turn_context>"
-CANVAS = [{"name": name, "description": "x"} for name in ("look", "ops__annotation_create", "workspace__call")]
+CANVAS = [{"name": name, "description": "x"} for name in ("look", "annotation_create", "call_operation")]
 MENTION = TurnTrigger(kind="thread_mention", event_id="reply-7", annotation_id="a-1")
 
 
@@ -47,7 +47,7 @@ def test_it_says_who_what_and_where_to_answer():
 
     assert "Anna Weber mentioned you in the thread of an Anmerkung" in block
     assert "`reply-7`" in block
-    assert "`workspace__call` `annotation-reply-create`" in block and '"annotationId": "a-1"' in block
+    assert "`call_operation` `annotation-reply-create`" in block and '"annotationId": "a-1"' in block
     assert "do not wait" in block
 
 

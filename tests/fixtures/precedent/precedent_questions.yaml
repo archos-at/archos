@@ -8,7 +8,7 @@
 # Run:  python scripts/turn_census/suite.py --set precedent --runs 2
 #
 # `expect` keys, each one check:
-#   lookup:      required | forbidden | optional — did the turn call a cross-project lookup (ops__cross_project_*)
+#   lookup:      required | forbidden | optional — did the turn call a cross-project lookup (cross_project_search or cross_project_brief)
 #   cites:       list of groups; each group is a list of alternatives, one of which
 #                must appear in the answer (a project's name, as the reader sees it).
 #                An alternative the QUESTION already contains does not count (an

@@ -9,9 +9,7 @@ from agent.core.prompt import focus_region_block
 
 HEADING = "## Focus region"
 BOUNDARY_ANCHOR = "<turn_context>"
-CANVAS = [
-    {"name": name, "description": "x"} for name in ("look", "canvas__room", "ops__annotation_create", "workspace__call")
-]
+CANVAS = [{"name": name, "description": "x"} for name in ("look", "presence", "annotation_create", "call_operation")]
 CANVAS_NAMES = [tool["name"] for tool in CANVAS]
 WITHOUT_CANVAS = ["look"]
 REGION = FocusRegion(page=2, x=0.05, y=0.1, w=0.25, h=0.2)
@@ -69,7 +67,7 @@ class TestWhatItSays:
     def test_a_thread_question_asks_the_model_to_answer_there_itself(self):
         block = focus_region_block(_state(focus_region=IN_A_THREAD, reply_in_thread=True), CANVAS_NAMES)
 
-        assert "`workspace__call` `annotation-reply-create`" in block and IN_A_THREAD.annotation_id in block
+        assert "`call_operation` `annotation-reply-create`" in block and IN_A_THREAD.annotation_id in block
         assert "bottom right" in block
 
     def test_a_box_alone_asks_for_no_reply(self):
@@ -86,7 +84,7 @@ class TestWhatItSays:
         block = focus_region_block(_state(focus_file_name="A.pdf", focus_region=REGION), CANVAS_NAMES)
 
         assert "A spot you show the person goes in the answer as `:place`" in block
-        assert "`canvas__room` only points the others" in block
+        assert "`presence` only points the others" in block
 
     def test_it_claims_a_mark_on_the_plan_only_where_a_place_stands(self):
         for rendered in (

@@ -39,14 +39,14 @@
     },
     "members": [
       {
-        "name": "room",
+        "name": "presence",
         "status": null,
         "step": "annotations",
         "writes_project_state": true,
         "scripts": "in_the_run"
       },
       {
-        "name": "marks",
+        "name": "annotation_list",
         "status": "status.action.annotationsRead",
         "step": "annotations",
         "writes_project_state": false,
@@ -183,7 +183,7 @@
     "scripts": "in_the_run",
     "restricted": {
       "kind": "no_collection_content",
-      "proof": "same model data as ops__bim_model_query"
+      "proof": "same model data as bim_model_query"
     },
     "members": []
   },
@@ -290,7 +290,7 @@
     "nat_type": "workspace_operations",
     "chat": true,
     "evidence": {
-      "not_a_source": "workspace operations pinned as named tools: each runs one operation through the agent's own MCP door as the asker; its results are records of the office's own state, like workspace__call's"
+      "not_a_source": "workspace operations pinned as named tools: each runs one operation through the agent's own MCP door as the asker; its results are records of the office's own state, like call_operation's"
     },
     "corpus": null,
     "status": null,
@@ -336,20 +336,6 @@
       },
       {
         "name": "conversation_draft_file",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
-        "writes_project_state": true,
-        "scripts": "in_the_run"
-      },
-      {
-        "name": "memory_note_create",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
-        "writes_project_state": true,
-        "scripts": "in_the_run"
-      },
-      {
-        "name": "task_delegate",
         "status": "status.action.workspaceCall",
         "step": "workspace",
         "writes_project_state": true,
@@ -504,7 +490,7 @@
     "members": []
   },
   {
-    "name": "web_search_tool",
+    "name": "web_search",
     "nat_type": "tavily_web_search",
     "chat": true,
     "evidence": {
@@ -544,14 +530,14 @@
     },
     "members": [
       {
-        "name": "search",
+        "name": "search_operations",
         "status": null,
         "step": null,
         "writes_project_state": false,
         "scripts": "in_the_run"
       },
       {
-        "name": "call",
+        "name": "call_operation",
         "status": "status.action.workspaceCall",
         "step": "workspace",
         "writes_project_state": false,

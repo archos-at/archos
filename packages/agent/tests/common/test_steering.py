@@ -42,15 +42,15 @@ class TestTheInbox:
 
 class TestWhatTheModelReads:
     def test_writes_are_told_apart_from_reads_by_basename(self):
-        assert is_write_call({"name": "canvas__room"})
+        assert is_write_call({"name": "presence"})
         assert is_write_call({"name": "propose_file_change"})
         assert not is_write_call({"name": "look"})
-        assert not is_write_call({"name": "canvas__marks"})
+        assert not is_write_call({"name": "annotation_list"})
         assert not is_write_call({"name": "knowledge_search"})
         assert not is_write_call({})
 
     def test_a_canvas_write_through_the_door_is_held_like_its_own_tool(self):
         for operation in (canvas_writes.UPDATE, canvas_writes.DELETE, canvas_writes.REPLY):
-            assert is_write_call({"name": "workspace__call", "args": {"name": operation, "input": {}}})
-        assert not is_write_call({"name": "workspace__call", "args": {"name": "annotation-list"}})
-        assert not is_write_call({"name": "workspace__call"})
+            assert is_write_call({"name": "call_operation", "args": {"name": operation, "input": {}}})
+        assert not is_write_call({"name": "call_operation", "args": {"name": "annotation-list"}})
+        assert not is_write_call({"name": "call_operation"})

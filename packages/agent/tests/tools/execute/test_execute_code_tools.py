@@ -91,15 +91,15 @@ class TestCodeTools:
             proposal = first if args["storey"] == "EG" else second
             return f"Proposed — the person decides. Nothing was changed. Proposal {proposal}: Confirm {args['storey']}."
 
-        tools = CodeTools({"workspace__call": _tool("workspace__call", propose)}, CONVERSATION)
+        tools = CodeTools({"call_operation": _tool("call_operation", propose)}, CONVERSATION)
         for storey in ("EG", "OG", "EG"):
-            await tools.call("workspace__call", {"operation": "bim-check-confirm", "storey": storey})
+            await tools.call("call_operation", {"operation": "bim-check-confirm", "storey": storey})
 
         assert tools.proposed() == [
             "proposed by this run, nothing changed until the person accepts: 2. "
             "Name every one in the answer; they are shown as cards to accept.",
-            "- Confirm EG (workspace__call)",
-            "- Confirm OG (workspace__call)",
+            "- Confirm EG (call_operation)",
+            "- Confirm OG (call_operation)",
         ]
 
     def test_execute_and_the_interactive_tools_are_never_callable_from_a_run(self) -> None:
@@ -108,9 +108,9 @@ class TestCodeTools:
 
     def test_the_description_names_the_callable_tools_and_leaves_their_schemas_to_the_tool_list(self) -> None:
         assert "agent-tools" not in execute_description([])
-        description = execute_description([_tool("workspace__call", ""), _tool("ifc_query", "")])
+        description = execute_description([_tool("call_operation", ""), _tool("ifc_query", "")])
         assert 'import tools from "agent-tools"' in description
-        assert description.endswith("The tools a run can call: ifc_query, workspace__call.")
+        assert description.endswith("The tools a run can call: ifc_query, call_operation.")
         assert "storey" not in description and "Promise<" not in description
 
 
@@ -136,7 +136,7 @@ class TestExecuteHandsTheToolsToTheRunner:
         async def run_code(*args: Any, tools: Any = (), on_tool_call: Any = None, **kwargs: Any) -> Any:
             seen["tools"] = list(tools)
             seen["answer"] = await on_tool_call("ifc_query", {"operation": "schedule"})
-            await on_tool_call("workspace__call", {"operation": "folder-rename"})
+            await on_tool_call("call_operation", {"operation": "folder-rename"})
             return runner_client.RunResult(status="ok", value=3)
 
         monkeypatch.setattr(run, "run_code", run_code)
@@ -147,17 +147,17 @@ class TestExecuteHandsTheToolsToTheRunner:
             "export default () => 3",
             tools={
                 "ifc_query": _tool("ifc_query", "ok"),
-                "workspace__call": _tool(
-                    "workspace__call", "Proposal 6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f: Rename the folder."
+                "call_operation": _tool(
+                    "call_operation", "Proposal 6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f: Rename the folder."
                 ),
             },
         )
 
-        assert seen["tools"] == ["ifc_query", "workspace__call"]
+        assert seen["tools"] == ["ifc_query", "call_operation"]
         assert seen["answer"] == {"ok": True, "value": {"text": "ok", "data": None}}
-        assert "tools called: 2 (ifc_query, workspace__call)" in report
+        assert "tools called: 2 (ifc_query, call_operation)" in report
         assert "proposed by this run, nothing changed until the person accepts: 1." in report
-        assert "- Rename the folder (workspace__call)" in report
+        assert "- Rename the folder (call_operation)" in report
 
 
 class TestRunnerSocket:
@@ -248,13 +248,13 @@ class TestTheTurnDecidesWhatARunMayCall:
         try:
             kept = in_turn_scope(
                 {
-                    "ops__bim_model_query": _tool("ops__bim_model_query", ""),
-                    "workspace__call": _tool("workspace__call", ""),
+                    "bim_model_query": _tool("bim_model_query", ""),
+                    "call_operation": _tool("call_operation", ""),
                 }
             )
         finally:
             turn_file_kinds.set_stated(None)
-        assert list(kept) == ["workspace__call"]
+        assert list(kept) == ["call_operation"]
 
     async def test_a_run_that_may_call_tools_gets_the_longest_time(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from langgraph.store.memory import InMemoryStore
@@ -304,7 +304,7 @@ class TestARunThatBreaksOff:
         monkeypatch.setattr(run, "in_turn_scope", lambda tools: tools)
 
         async def run_code(*args: Any, on_tool_call: Any = None, **kwargs: Any) -> Any:
-            await on_tool_call("workspace__call", {"operation": "folder-rename"})
+            await on_tool_call("call_operation", {"operation": "folder-rename"})
             raise runner_client.RunnerUnavailable("the code runner could not be reached", "unreachable")
 
         monkeypatch.setattr(run, "run_code", run_code)
@@ -312,12 +312,12 @@ class TestARunThatBreaksOff:
         report = await run.execute(
             "http://code-runner:8080",
             "export default () => 1",
-            tools={"workspace__call": _tool("workspace__call", proposal)},
+            tools={"call_operation": _tool("call_operation", proposal)},
         )
 
         assert report.startswith("The run broke off: the code runner could not be reached.")
         assert "do not repeat a write listed here" in report
-        assert "- Rename the folder (workspace__call)" in report
+        assert "- Rename the folder (call_operation)" in report
 
 
 class TestACallbackThatRaises:

@@ -7,6 +7,7 @@ from pydantic import Field
 
 from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import declared_tools
+from agent.common.tool_declaration import qualified_tool_name
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionGroup
 from nat.plugin_api import FunctionInfo
@@ -94,7 +95,7 @@ def _declared_by_source() -> dict[str, list[str]]:
 def _add_members(declared: dict[str, list[str]], declaration: Any) -> None:
     for member in declaration.members if declaration.built_by_nat else ():
         if member.evidence is not None:
-            declared.setdefault(member.evidence.source, []).append(f"{declaration.name}__{member.name}")
+            declared.setdefault(member.evidence.source, []).append(member.name)
 
 
 def with_declared_tools(entries: list[dict]) -> list[dict]:
@@ -161,6 +162,7 @@ def get_source_id_for_tool(tool_name: str) -> str | None:
     source_id = _tool_source_map.get(tool_name)
     if source_id is not None:
         return source_id
+    tool_name = qualified_tool_name(tool_name)
 
     for ref_name, source_id in _sorted_prefix_refs:
         if any(tool_name.startswith(ref_name + sep) for sep in _GROUP_SEPARATORS):

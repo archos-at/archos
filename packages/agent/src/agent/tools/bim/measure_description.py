@@ -5,7 +5,7 @@ _TOOL_DESCRIPTION = (
     "open into', 'wie hoch ist der Raum wirklich', 'wie weit ist die Tür von der Wand', 'welche Bauteile "
     "begrenzen diesen Raum').\n"
     "\n"
-    "It is not a replacement for ops__bim_model_query, which reads the extracted index: fast, model-wide, "
+    "It is not a replacement for bim_model_query, which reads the extracted index: fast, model-wide, "
     "and limited to what the export wrote down (counts, storeys, property values, published quantities). "
     "Reach for it first for 'how many' and 'which ones'. Use ifc_measure when the file does not state the "
     "number and the geometry has to be read, or when a declared number needs a second, independent route "

@@ -165,7 +165,7 @@ is worth least. Fix: `medium`, and re-measure on the loop-eval set rather than o
 a meta query. Risk: p95 latency rises; the honest mitigation is that a truncated
 answer at 27 s is worse than a complete one at 35 s.
 
-**4 — Web search cannot produce evidence.** `web_search_tool` returns up to 8
+**4 — Web search cannot produce evidence.** `web_search` returns up to 8
 results truncated to 1 000 characters each, with `ris.bka.gv.at` excluded
 (correctly — RIS has its own adapter). There is no web *fetch*. So
 `<source_priority>`'s rung 4 handed the model snippets it is forbidden to quote
@@ -530,7 +530,7 @@ unchanged (RIS rows carry no family), `repeat_query` unchanged or down.
 
 ## 4. The same pattern for web search
 
-It applies, with one difference. `web_search_tool` is search-only — there is
+It applies, with one difference. `web_search` is search-only — there is
 no fetch tool to consolidate *with* — so the consolidation adds a capability
 rather than merging two. `web_lookup(question, conclusion=)`: web search
 (≤ 8 results, unchanged), fetch the top **2** pages, extract the passages that

@@ -28,7 +28,7 @@ sources this conversation switched off, the tools out of the turn's scope — tr
 `ChatTurnContext.extras`, never in graph state. A switched-off source or an out-of-scope tool
 does not narrow the binding: `ToolGuardMiddleware.aafter_model` answers the call with a
 `ToolMessage` saying why, so the ToolNode never runs it, recorded as `status:refused:N`. Scope is
-`common/tool_scope.scope_refusals`: a turn without a project cannot run `ops__bim_model_query` /
+`common/tool_scope.scope_refusals`: a turn without a project cannot run `bim_model_query` /
 `ifc_measure`; a turn in a project the BFF says holds no IFC (no DXF) cannot run them
 (`dxf_measure`) either (`projectModels` on the turn context; unknown keeps them);
 `drawing_measure` runs only where `projectModels.pdf` is true; `show_in_viewer` runs only where
@@ -161,7 +161,7 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   `/skills/` and `/context/` (read-only) resolve through the run context;
   `/large_tool_results/` and `/conversation_history/` live in the conversation's scratch
   namespace of the draft store (`tools/documents/scratch.py`), erased with its tool data
-  (`delete_conversation_tool_data`). Every `workspace__call` and `ifc_*` structured result is
+  (`delete_conversation_tool_data`). Every `call_operation` and `ifc_*` structured result is
   kept whole at a scratch path, at any size, and `execute(data=[path])` stages it under
   `/workspace/in/`.
 - **The prompt and tools are the cache.** The tools are name-sorted and bound in full; the
@@ -214,7 +214,7 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   with the same file name never takes its place, else on the one document this turn looked at, and only with no document open on the one
   whose page an earlier turn looked at. Any other place lands nowhere, and the client shows
   its letter as plain text. A spot shown to the person who asked is named in the answer as
-  `:place`; the pointer and frame of `canvas__room` are for the others in the document, and an
+  `:place`; the pointer and frame of `presence` are for the others in the document, and an
   answer that wrote no `:place` keeps the spots it highlighted as lettered places
   (`shownSpotLetters`), so „im Plan markiert“ is never empty.
 - **A question ends the turn.** `ask_user` calls `interrupt()`; the

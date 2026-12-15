@@ -27,7 +27,7 @@ def test_every_native_tool_the_config_names_is_one_the_chat_agent_has(exposure: 
 
 
 def test_the_tool_list_reader_sees_the_canvas_group() -> None:
-    assert {"canvas__marks", "canvas__room"} <= chat_tool_names()
+    assert {"annotation_list", "presence"} <= chat_tool_names()
 
 
 def test_the_door_looks_with_the_tool_agent_looks_with(exposure: dict[str, dict]) -> None:

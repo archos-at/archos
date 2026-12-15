@@ -122,7 +122,7 @@ declare(
         chat=True,
         evidence=NotASource(
             "workspace operations pinned as named tools: each runs one operation through the agent's own MCP door "
-            "as the asker; its results are records of the office's own state, like workspace__call's"
+            "as the asker; its results are records of the office's own state, like call_operation's"
         ),
         corpus=None,
         status=None,
