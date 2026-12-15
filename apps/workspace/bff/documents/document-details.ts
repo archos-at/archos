@@ -90,6 +90,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     scope: reconciled.scope,
     fileSize: reconciled.fileSize,
     contentType: reconciled.contentType,
+    contentHash: reconciled.contentHash,
     collectionName: reconciled.collectionName,
     errorMessage: reconciled.errorMessage,
     quarantine: quarantineVerdictOf(reconciled),

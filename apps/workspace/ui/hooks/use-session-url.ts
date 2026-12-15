@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useSearchParams, usePathname } from 'next/navigation'
 import { useChatStore } from '@/features/chat/store'
 import { openOnSide, resumableSessionId } from '@/features/chat/lib/resume-session'
+import { rememberedOnSide } from '@/features/chat/lib/project-scope'
 import { linkedSession } from '@/features/chat/stores/server-sides'
 import { chatSideOf } from '@/components/shell/rail-mode'
 
@@ -29,6 +30,10 @@ function openOnThisSide(state: Parameters<typeof openOnSide>[0] & { projectId?: 
   return openOnSide(state, state.projectId)
 }
 
+function rememberedOnThisSide(state: Parameters<typeof rememberedOnSide>[0] & { projectId?: string | null }): string | null {
+  return rememberedOnSide(state, state.projectId)
+}
+
 export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSessionUrlReturn {
   const pathname = usePathname() ?? '/'
   const searchParams = useSearchParams()
@@ -48,6 +53,7 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
   const scopeIsThePage = pageSide === undefined || (scope ?? null) === pageSide
   const selectConversation = useChatStore((s) => s.selectConversation)
   const openHere = useChatStore(openOnThisSide)
+  const rememberedHere = useChatStore(rememberedOnThisSide)
   const getUserConversations = useChatStore((s) => s.getUserConversations)
 
   const [initialSyncDone, setInitialSyncDone] = useState(false)
@@ -65,7 +71,7 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
 
     const sessionId = searchParams.get('session')
     if (!sessionId) {
-      const resumeId = openHere ?? resumableSessionId(getUserConversations())
+      const resumeId = openHere ?? rememberedHere ?? resumableSessionId(getUserConversations())
       if (resumeId) {
         selectConversation(resumeId)
         const params = new URLSearchParams(searchParams.toString())

@@ -18,6 +18,7 @@ from agent.drawings.sheet_measure import off_page
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
+from agent.drawings.symbol_candidates import Places
 from agent.drawings.symbol_groups import Group
 
 ShareBox = tuple[float, float, float, float]
@@ -66,6 +67,11 @@ class Count:
     left_out: int = 0
     on_sheet: tuple[Suggestion, ...] = ()
     samples: int = 0
+    unread: tuple[ShareBox, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.read and self.unread:
+            raise ValueError("a count that left part of its area unread cannot say it read the sheet")
 
     @property
     def with_example(self) -> int:
@@ -138,7 +144,7 @@ def _counted(
     found = symbol_groups.groups(sheet, places.boxes)
     kinds = sheet_kinds.kinds_of(sheet, namer)
     if exemplar is None and what is None:
-        return _offered(sheet, found, kinds, asked, request, places.left_out)
+        return _offered(sheet, found, kinds, asked, request, places)
     home = _home(sheet, found, exemplar)
     found = [*found, home] if home is not None and home not in found else found
     meant = sheet_kinds.meaning(sheet, what, kinds.every) if what and kinds else None
@@ -170,12 +176,13 @@ def _counted(
         share(area),
         what,
         _suggestions(found, picked, kinds, area, wanted),
-        picked is not None or not found,
+        (picked is not None or not found) and not places.unread,
         exemplar is not None and _a_sample(sheet, exemplar, asked.deadline),
         len(unanswered),
         places.left_out,
         _on_sheet(sheet, found, picked, kinds),
         len(placed) - len(sure),
+        tuple(share(box) for box in places.unread),
     )
 
 
@@ -192,7 +199,7 @@ def _verdict(shares: Shares | None, wanted: frozenset[str]) -> str | None:
 
 
 def _offered(
-    sheet: Sheet, found: Sequence[Group], kinds: Kinds | None, asked: _Asked, request: Request, left_out: int
+    sheet: Sheet, found: Sequence[Group], kinds: Kinds | None, asked: _Asked, request: Request, places: Places
 ) -> Count:
     picked = sheet_kinds.sorted_into(sheet, found, _options(kinds, None, None), asked.deadline) if kinds else None
     return Count(
@@ -202,9 +209,10 @@ def _offered(
         0,
         within=sheet.share_box(asked.area),
         suggestions=_suggestions(found, picked, kinds, asked.area),
-        read=picked is not None,
-        left_out=left_out,
+        read=picked is not None and not places.unread,
+        left_out=places.left_out,
         on_sheet=_on_sheet(sheet, found, picked, kinds),
+        unread=tuple(sheet.share_box(box) for box in places.unread),
     )
 
 
@@ -339,6 +347,11 @@ def _example_line(found: Count) -> str:
 
 
 def _how(found: Count) -> str:
+    if found.unread:
+        return (
+            "Part of the sheet's linework was not read in time, so places there were neither looked at nor counted; "
+            "the places elsewhere were looked at and sorted by what they show."
+        )
     if found.read:
         return (
             "Each group of places drawn alike was looked at on the sheet and sorted by what it shows; the places to "
@@ -352,6 +365,12 @@ def _how(found: Count) -> str:
 
 def _short_lines(found: Count) -> list[str]:
     lines = []
+    if found.unread:
+        areas = ", ".join(_box(box) for box in found.unread)
+        lines.append(
+            f"Not looked at: {areas}. Nothing there is counted, and that is not a count of zero there; frame one "
+            "of these areas to count it."
+        )
     if found.not_looked_at:
         lines.append(f"{found.not_looked_at} place(s) could not be looked at in time; they are among those to check.")
     if found.left_out:
@@ -399,6 +418,7 @@ def _misses(found: Count) -> str:
         drawn,
         "symbols lying on top of each other, counted once",
         f"{found.left_out} symbol(s) not looked at" if found.left_out else "",
+        f"every symbol in the {len(found.unread)} part(s) of the sheet not read" if found.unread else "",
     ]
     listed = "; ".join(part for part in parts if part)
     return f"What this count can miss, to say with the number: {listed}."

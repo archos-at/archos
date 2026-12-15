@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 CardRepairFn = Callable[[dict[str, Any], str, str], Awaitable[dict[str, Any] | None]]
 
+_WRITER = "piloti"
 _CARD_MARKER_NUMBER_RE = re.compile(r"\[\[card:(\d+)\]\]")
 
 
@@ -90,9 +91,11 @@ async def register_answer_cards(
         logger.info("answer envelope carried %d card(s) with no card registry bound; dropped", len(raw))
         return content, {}
     handed = _handed_markers(messages)
+    returned = _returned_text(messages)
     checked = await asyncio.gather(
         *(_checked_envelope_card(payload, index, content, card_repair) for index, payload in enumerate(raw))
     )
+    checked = [_sourced(card, index, returned) for index, card in enumerate(checked)]
     positions: dict[int, int] = {}
     fallbacks: dict[int, str] = {}
     for index, validated in enumerate(checked):
@@ -103,12 +106,48 @@ async def register_answer_cards(
         positions[index + 1] = len(registry)
         provenance = formula_provenance_score(validated, index=len(registry))
         if provenance is not None:
-            emit_scores([provenance], writer="piloti")
+            emit_scores([provenance], writer=_WRITER)
         logger.info("answer envelope registered a '%s' card as card %d", validated["type"], len(registry))
     placed = _renumber_envelope_markers(
         content, handed=handed, positions=positions, count=len(raw), fallbacks=fallbacks
     )
     return placed, positions
+
+
+def _returned_text(messages: Sequence[Any]) -> str:
+    return "\n".join(
+        content_to_text(message.content)
+        for message in messages
+        if isinstance(message, ToolMessage) and message.status != "error"
+    )
+
+
+def _model_ids(card: dict[str, Any]) -> list[str]:
+    ids = [card["global_id"]] if card.get("global_id") else []
+    for highlight in card.get("highlights") or ():
+        ids.extend(highlight.get("global_ids") or ())
+    return ids
+
+
+def _sourced(card: dict[str, Any] | None, index: int, returned: str) -> dict[str, Any] | None:
+    from agent.cards.catalog import MODEL_BACKED_CARD_TYPES
+
+    if card is None or card["type"] not in MODEL_BACKED_CARD_TYPES:
+        return card
+    unsourced = [global_id for global_id in _model_ids(card) if global_id not in returned]
+    if not unsourced:
+        return card
+    logger.info(
+        "envelope card %d (%s) dropped: GlobalId(s) %s were returned by no tool in this turn",
+        index,
+        card["type"],
+        ", ".join(unsourced[:5]),
+    )
+    emit_scores(
+        [card_validity_score(outcome="dropped", card_type=card["type"], index=index, reason="unsourced")],
+        writer=_WRITER,
+    )
+    return None
 
 
 def _lay_out_retired(payload: Any, index: int, fallbacks: dict[int, str]) -> None:
@@ -138,16 +177,16 @@ async def _checked_envelope_card(
             validated, _ = validate_model_card(repaired)
         if validated is not None:
             emit_card_invalid(card_type=card_type, index=index, outcome=CARD_INVALID_REPAIRED)
-            emit_scores([card_validity_score(outcome="repaired", card_type=card_type, index=index)], writer="piloti")
+            emit_scores([card_validity_score(outcome="repaired", card_type=card_type, index=index)], writer=_WRITER)
     if validated is None:
         emit_card_invalid(card_type=card_type, index=index, outcome=CARD_INVALID_DROPPED)
-        emit_scores([card_validity_score(outcome="dropped", card_type=card_type, index=index)], writer="piloti")
+        emit_scores([card_validity_score(outcome="dropped", card_type=card_type, index=index)], writer=_WRITER)
         return None
     stated = stated_result_fields(payload)
     if stated:
         logger.info("envelope card %d (%s): %d stated result field(s) removed", index, card_type, stated)
         emit_scores(
             [card_validity_score(outcome="stripped", card_type=card_type, index=index, fields=stated)],
-            writer="piloti",
+            writer=_WRITER,
         )
     return validated
