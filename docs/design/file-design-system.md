@@ -202,6 +202,15 @@ text (`packages/document-design/default/fonts/`). A static file names its weight
 its Office family name („General Sans Medium“), so the compiler reads that name from
 the file and writes it wherever Office names a face (`office` in `manifest.json`).
 
+**Previews.** A Word, Excel or PowerPoint draft is previewed, and seen by `look`, as
+the PDF the file service's Gotenberg makes. That converter has the brand default's
+faces installed: its image (`deploy/gotenberg/Dockerfile`) copies the files of
+`packages/document-design/default/fonts/` into it, so LibreOffice resolves
+„General Sans“, „General Sans Medium“, „General Sans Semibold“ and „Source Code Pro“
+by name, and a deck or workbook that only names them previews in them. An office's
+own face that the file only names is not installed there, so its preview shows a
+fallback face, as on any computer without it.
+
 ## The skills
 
 - **`pdf`, `docx`, `xlsx`, `pptx`** replace `office-pdf`, `office-word`,

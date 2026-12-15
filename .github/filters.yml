@@ -373,6 +373,9 @@ infra:
   - 'contracts/housekeeping-routes.json'
   # deploy/pulumi/src/data/qdrant-alerts.spec.ts reads the runbook it links.
   - 'docs/deployment/qdrant-runbook.md'
+  # deploy/pulumi/src/app/image-dockerfiles.spec.ts holds the converter image to every brand face.
+  - 'packages/document-design/default/design.json'
+  - 'packages/document-design/default/fonts/**'
   - 'Taskfile.yml'
   - 'taskfiles/infra.yml'
   - '.github/workflows/ci.yml'

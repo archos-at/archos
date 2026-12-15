@@ -151,13 +151,13 @@ const rateLimitStore = cfg.rateLimit.enabled
   : undefined;
 installWorkloadAlerts(provider, namespace);
 const qdrant = installQdrant(cfg, provider, namespace, seaweed.internalEndpoint, [seaweed.bucketInitJob]);
+const pullSecret = buildRegistryPullSecret(cfg, provider, namespace);
 const gotenberg = cfg.gotenberg.enabled
-  ? installGotenberg(cfg, provider, namespace, [ns])
+  ? installGotenberg(cfg, provider, namespace, [ns, ...(pullSecret ? [pullSecret] : [])], pullSecret ? [{ name: PULL_SECRET_NAME }] : [])
   : undefined;
 const clamav = cfg.malwareScan.enabled
   ? installClamAV(cfg, provider, namespace, [ns])
   : undefined;
-const pullSecret = buildRegistryPullSecret(cfg, provider, namespace);
 const publicSourceFetcher = installPublicSourceFetcher(cfg, provider, namespace, [ns, ...(pullSecret ? [pullSecret] : [])], pullSecret ? [{ name: PULL_SECRET_NAME }] : []);
 const browserRenderer = cfg.browserRenderer.enabled
   ? installBrowserRenderer(cfg, provider, namespace, [ns, ...(pullSecret ? [pullSecret] : [])], pullSecret ? [{ name: PULL_SECRET_NAME }] : [])
@@ -447,6 +447,7 @@ export const deployedImages = {
   "code-runner": cfg.codeRunner.image,
   "browser-renderer": cfg.browserRenderer.image,
   files: cfg.files.image,
+  gotenberg: cfg.gotenberg.image,
 };
 export const folderCardsWorkerDeployment = folderCardsWorker.deployment.metadata.name;
 export const bffJobsDeployment = bffJobs.deployment.metadata.name;

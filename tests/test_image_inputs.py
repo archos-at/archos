@@ -99,6 +99,28 @@ def test_the_file_service_image_is_named_by_the_lockfile_the_sources_and_the_mig
     }
 
 
+def test_the_converter_image_is_named_by_the_brand_faces_it_installs(mod):
+    converter = next(image for image in mod.IMAGES if image.name == "gotenberg")
+    fonts = "packages/document-design/default/fonts"
+    assert converter.repository == "gotenberg"
+    assert set(mod.inputs(converter)) == {
+        "deploy/gotenberg/Dockerfile",
+        f"{fonts}/.dockerignore",
+        *(
+            f"{fonts}/{name}"
+            for name in (
+                "GeneralSans-Regular.ttf",
+                "GeneralSans-Medium.ttf",
+                "GeneralSans-Semibold.ttf",
+                "GeneralSans-Italic.ttf",
+                "SourceCodePro-Regular.ttf",
+                "FFL.txt",
+                "OFL.txt",
+            )
+        ),
+    }
+
+
 def test_a_copy_that_leaves_the_context_is_refused(mod):
     with pytest.raises(ValueError, match="leaves the build context"):
         mod._normalise("apps/workspace", "../../etc/passwd")
@@ -145,6 +167,8 @@ def repo(mod, tmp_path, monkeypatch):
             "apps/browser-renderer/src/server.mjs": "export {}\n",
             "apps/files/Dockerfile": "FROM rust\nCOPY service/src service/src\n",
             "apps/files/service/src/main.rs": "fn main() {}\n",
+            "deploy/gotenberg/Dockerfile": "FROM gotenberg\nCOPY Face.ttf /usr/local/share/fonts/brand/\n",
+            "packages/document-design/default/fonts/Face.ttf": "face\n",
             "docs/readme.md": "hi\n",
             "deploy/pulumi/Pulumi.prod.yaml": "config:\n  proj:baseDomain: live.example.org\n  proj:replicas: 2\n",
         },
@@ -161,7 +185,7 @@ def test_only_an_input_change_renames_the_image(mod, repo):
     write(repo, {"src/app.py": "print(2)\n"})
     after = mod.hashes("HEAD", week=WEEK)
     assert after["backend"] != before["backend"]
-    unchanged = ("frontend", "web", "cms", "code-runner", "browser-renderer", "files")
+    unchanged = ("frontend", "web", "cms", "code-runner", "browser-renderer", "files", "gotenberg")
     assert {k: after[k] for k in unchanged} == {k: before[k] for k in unchanged}
 
 
@@ -215,6 +239,7 @@ def test_a_pull_request_builds_the_images_it_changes(mod, repo):
         "code-runner",
         "browser-renderer",
         "files",
+        "gotenberg",
     ]
     assert build[0]["repository"] == "grid-oib-frontend" and build[0]["context"] == "apps/workspace"
     assert next(entry for entry in images if entry["name"] == "cms")["repository"] == "cms"
@@ -262,6 +287,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "code-runner": True,
                 "browser-renderer": True,
                 "files": True,
+                "gotenberg": True,
             },
             [],
         ),
@@ -274,6 +300,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "code-runner": True,
                 "browser-renderer": True,
                 "files": True,
+                "gotenberg": True,
             },
             ["frontend"],
         ),
@@ -286,6 +313,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "code-runner": True,
                 "browser-renderer": True,
                 "files": True,
+                "gotenberg": True,
             },
             ["backend"],
         ),
@@ -298,6 +326,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "code-runner": True,
                 "browser-renderer": True,
                 "files": True,
+                "gotenberg": True,
             },
             ["cms"],
         ),
@@ -310,8 +339,22 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "code-runner": None,
                 "browser-renderer": True,
                 "files": True,
+                "gotenberg": True,
             },
             ["code-runner"],
+        ),
+        (
+            {
+                "backend": True,
+                "frontend": True,
+                "web": True,
+                "cms": True,
+                "code-runner": True,
+                "browser-renderer": True,
+                "files": True,
+                "gotenberg": False,
+            },
+            ["gotenberg"],
         ),
     ],
 )
@@ -328,5 +371,5 @@ def test_a_push_builds_what_the_registry_does_not_have(mod, repo, answers, expec
     hashes = mod.hashes("HEAD", week=WEEK)
     assert asked == [
         (name, f"inputs-{hashes[name]}")
-        for name in ("backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files")
+        for name in ("backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files", "gotenberg")
     ]

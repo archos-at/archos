@@ -52,6 +52,7 @@ replaces General Sans in the brand default's `design.json`, and nothing else cha
 * Bad, because Word, PowerPoint and Excel files show General Sans only where it is
   embedded or installed. Word embeds it. PowerPoint and Excel name it, with Arial as
   fallback, until embedding there is built.
+* Neutral, because our own converter (`deploy/gotenberg/Dockerfile`) installs General Sans to render the previews of those files, which is within this licence confirmation; its Source Code Pro is OFL-1.1.
 
 ### Confirmation
 
