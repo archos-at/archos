@@ -55,6 +55,6 @@ replaces General Sans in the brand default's `design.json`, and nothing else cha
 
 ### Confirmation
 
-Nothing enforces it yet. Slice 5 of the design records each font's licence in the
+Nothing enforces it yet. Slice 1 of the design records each font's licence in the
 design system's `manifest.json`, and a snapshot test in `packages/document-design`
 holds the brand default's face.

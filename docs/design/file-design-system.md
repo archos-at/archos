@@ -190,12 +190,16 @@ anywhere, or it is named, so the file shows it only where the face is installed.
 **Licence.** Every face in a design system names its licence in `manifest.json`. The
 brand default's face is General Sans; the product owner confirmed its licence covers
 the files the agent makes (ADR-0220). An office's own face is embedded only when the
-office confirms its licence allows that. A face without that confirmation is named,
-not embedded.
+office confirms its licence allows that, and its entry in `manifest.json` then says
+`"embed": true`. A face without that confirmation never enters a run: the BFF serves
+only the font files marked for embedding, so neither Typst nor `print.css` can embed
+it. A PDF sets that text in the brand face; an Office file names the office's face,
+which shows where it is installed.
 
 **Files.** Typst reads TTF and OTF, and Word embeds TTF. The repository holds General
-Sans only as a variable WOFF2, so slice 5 adds the static weights 400, 500 and 600 from
-the official Fontshare download.
+Sans only as a variable WOFF2, so slice 1 adds the static weights 400, 500 and 600 from
+the official Fontshare download: the compiler refuses a font file it cannot find, so
+the default cannot compile without them.
 
 ## The skills
 
@@ -217,12 +221,13 @@ the official Fontshare download.
   decoration, numbered eyebrows, icons, more than three series, a coloured word in a
   title. It gives the goal, the reasons and the completion criterion, with no fixed
   steps and no boosters, as the harness post asks. The completion criterion is that
-  page 1 (every slide of a deck) was looked at once and fixed once.
+  page 1 (a deck: the cover and its fullest slide) was looked at once and fixed once.
 - **`execute`** names `/workspace/design/` and the report line.
 
 ## Look once
 
-The agent looks at page 1 once (a deck: every slide; a workbook: its first sheet),
+The agent looks at page 1 once (a deck: the cover and its fullest slide; a workbook:
+its first sheet),
 fixes what it sees once, and hands the file over.
 
 - `look` takes a draft's path as `document`; today it takes only a document from the
@@ -230,8 +235,8 @@ fixes what it sees once, and hands the file over.
   `conversation-draft-rendition-get`, which already exists for the file card: a PDF
   draft as it is, an Office draft converted by the file service's Gotenberg. It then
   renders the page with the renderer it uses for documents. A draft is the agent's
-  own work, so no licence gate applies, and the look counts against
-  `MAX_IMAGE_VIEWS_PER_TURN` like any other.
+  own work, so no licence gate applies. A whole-page look counts against
+  `MAX_OVERVIEW_VIEWS_PER_TURN`, two a turn, which is why a deck gets two.
 - An HTML draft is looked at through a browser screenshot, which `browser-renderer`
   already takes.
 
@@ -328,8 +333,8 @@ its snapshot tests and every reader in the same pull request.
 }
 ```
 
-Sizes are points, margins millimetres, colours six-digit hex. `series` holds 3 to 6
-entries. A path in `files`, `assets` or `templates` is relative to the folder.
+Sizes are points, margins millimetres, colours six-digit hex. `series` holds 3 to 5
+entries: `accent1` of the Office theme holds the accent, which leaves room for five. A path in `files`, `assets` or `templates` is relative to the folder.
 
 ### Checks the compiler makes
 
@@ -340,7 +345,8 @@ entries. A path in `files`, `assets` or `templates` is relative to the folder.
   or a bar needs. A colour that falls short is moved toward `ink` until it does,
   as T3 Code's `graphicColorOn` does for its HTML renders, and `manifest.json` lists
   the change under `lifted`.
-- Every font file exists and carries a licence entry.
+- Every font file exists and carries a licence entry that says whether it may be
+  embedded.
 
 ### `manifest.json`
 
@@ -348,13 +354,14 @@ entries. A path in `files`, `assets` or `templates` is relative to the folder.
 {
   "name": "…", "scope": "platform", "revision": "sha256 of design.json, README.md and every file, hex",
   "locale": "de-AT",
-  "fonts": [{ "file": "fonts/GeneralSans-Regular.ttf", "family": "General Sans", "weight": 400, "licence": "ITF FFL 2.0" }],
+  "fonts": [{ "file": "fonts/GeneralSans-Regular.ttf", "family": "General Sans", "weight": 400, "licence": "ITF FFL 2.0", "embed": true }],
   "lifted": [{ "slot": "series.2", "from": "#…", "to": "#…" }]
 }
 ```
 
 The compiler writes it without `locale`. The BFF adds the office's locale when it
-serves the folder.
+serves the folder, and answers a `revision` that hashes the compiled revision with the
+locale, so two offices on one system with different locales never share a cache entry.
 
 ### Compiled files in `build/`
 
@@ -363,7 +370,7 @@ serves the folder.
 | `office-theme.xml` | A complete `a:theme` part: `clrScheme` (`dk1` ink, `lt1` paper, `dk2` text, `lt2` band, `accent1` accent, `accent2` to `accent6` the series and then `muted`, `hlink` ink, `folHlink` muted) and `fontScheme` (major heading, minor body, Latin only) | `docx`, `xlsx`, `pptx` through `apply-theme.js` |
 | `word-styles.json` | The `styles` option of the `docx` library: `default.document`, Title, Heading1 to Heading3, Normal, Caption, a table style; sizes in half-points, colours without `#` | `docx` |
 | `xlsx-styles.json` | ExcelJS cell styles `header`, `cell`, `number`, `total`, `note`: font, fill, border, alignment, `numFmt` left out (the locale sets it) | `xlsx` |
-| `print.css` | `:root` custom properties named `--paper`, `--ink`, `--text`, `--muted`, `--faint`, `--line`, `--line-strong`, `--band`, `--accent`, `--accent-soft`, `--series-1` to `--series-6`, `--font-heading`, `--font-body`, `--font-mono`; `@font-face` for every font file as a data: URL; `@page` with size and margins; base rules for body, h1 to h3, table, caption | `pdf` through the browser |
+| `print.css` | `:root` custom properties named `--paper`, `--ink`, `--text`, `--muted`, `--faint`, `--line`, `--line-strong`, `--band`, `--accent`, `--accent-soft`, `--series-1` to `--series-5`, `--font-heading`, `--font-body`, `--font-mono`; `@font-face` for every font file as a data: URL; `@page` with size and margins; base rules for body, h1 to h3, table, caption | `pdf` through the browser |
 | `typst.typ` | `#set page`, `#set text`, `#show heading`, and `#let` bindings `paper`, `ink`, `text-color`, `muted`, `faint`, `line`, `line-strong`, `band`, `accent`, `accent-soft`, `series` | `pdf` through Typst |
 | `vega.json` | A Vega-Lite `config`: fonts, the series as `range.category`, axis and legend colours | charts in every format |
 
@@ -384,18 +391,18 @@ serves the folder.
 `GET /api/internal/design-system?conversation_id=<uuid>` (an `internalApiRoute`, as
 `/api/internal/skills/files`) answers
 `{ "name", "scope", "revision", "files": [{ "path", "base64" }] }` with every path
-under the folder, `build/` and `manifest.json` included. The agent caches it by
-revision in its shared cache, as skill files are cached.
+under the folder, `build/` and `manifest.json` included. The agent caches it by that
+`revision`, locale included, in its shared cache, as skill files are cached.
 
 ## Slices
 
 | # | Slice | Lands in | Estimate | State |
 |---|---|---|---|---|
-| 1 | The contract and the compiler; the brand default's `design.json` from `packages/brand`; snapshot tests | `packages/document-design`, `packages/brand` | 3 days | not started |
-| 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | not started |
-| 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; the `office-*` skills retired; `house-style` deleted; golden files before and after | a migration, `apps/code-runner` | 4 days | not started |
-| 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | not started |
-| 5 | General Sans in files (ADR-0220): the static TTF or OTF weights, licences in the manifest, Word embedding | `packages/brand` | 1 day | not started |
+| 1 | The contract and the compiler; the brand default's `design.json` from `packages/brand`; the static General Sans and Source Code Pro files with their licences (ADR-0220); snapshot tests | `packages/document-design`, `packages/brand` | 4 days | in progress |
+| 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | in progress |
+| 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; Word embeds the face; the `office-*` skills retired; `house-style` deleted; golden files before and after. Lands after slice 4: the brief's completion criterion looks at a draft | a migration, `apps/code-runner` | 4 days | not started |
+| 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | in progress |
+| 5 | Folded into slices 1 and 3: the font files land with the compiler that needs them, Word embedding with the `docx` skill | | | folded |
 | 6 | Office design systems: tables, resolution, editor, preview, permission | `apps/workspace` | 6 days | not started |
 | 7 | Import from the office's own files | `apps/workspace`, platform skill | 4 days | not started |
 | 8 | Embedding the face in PowerPoint | `pptx` skill | open | not started |
