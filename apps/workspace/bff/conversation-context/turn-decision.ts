@@ -9,6 +9,7 @@ import { findProjectCollectionName } from '@/lib/projects/repository'
 import type { VerifiedRequestContext } from '@/lib/request-context'
 import { resolveConversationContext } from './resolve'
 import type { ConversationContext } from './types'
+import { z } from 'zod'
 import { decisionOf, signDecision, type ConversationDecision, type TurnFocus, type TurnFocusRequest } from './wire'
 
 export interface TurnDecisionResponse {
@@ -40,10 +41,14 @@ async function assertStaysOnItsSide(body: ConversationDecision): Promise<void> {
   if (projectShelves.some((collection) => !allowed.has(collection))) throw new DecisionLeavesItsSideError()
 }
 
-async function isSubject(conversationId: string | null, documentId: string, organizationId: string): Promise<boolean> {
-  if (!conversationId) return false
+async function subjectDocumentOf(conversationId: string | null, organizationId: string): Promise<string | null> {
+  if (!conversationId) return null
   const conversation = await findConversationInOrg(conversationId, organizationId)
-  return conversation?.subjectResourceType === 'document' && conversation.subjectResourceId === documentId
+  return conversation?.subjectResourceType === 'document' ? (conversation.subjectResourceId ?? null) : null
+}
+
+async function isSubject(conversationId: string | null, documentId: string, organizationId: string): Promise<boolean> {
+  return (await subjectDocumentOf(conversationId, organizationId)) === documentId
 }
 
 async function focusInScope(
@@ -67,6 +72,8 @@ async function focusInScope(
   return { documentId: document.id, versionId, region: requested.region ?? null }
 }
 
+const isGuid = (value: string): boolean => z.guid().safeParse(value).success
+
 export async function decideTurn(
   session: AuthorizedSession,
   envelope: Pick<VerifiedRequestContext, 'organizationId' | 'userId' | 'conversationId' | 'projectId' | 'contextKind'>,
@@ -82,7 +89,10 @@ export async function decideTurn(
     kind: envelope.contextKind,
   })
   const decided = decisionOf(context, envelope, answerMessageId, now)
-  const body = focus === undefined ? decided : { ...decided, focus: focus ? await focusInScope(session, context, focus) : null }
+  const asked = focus ? await focusInScope(session, context, focus) : null
+  const subject = focus ? null : await subjectDocumentOf(context.conversationId, session.organizationId)
+  const turnFocus = asked ?? (subject && isGuid(subject) ? await focusInScope(session, context, { documentId: subject }) : null)
+  const body = focus === undefined && !turnFocus ? decided : { ...decided, focus: turnFocus }
   await assertStaysOnItsSide(body)
   const signed = signDecision(body, secret)
   return { decision: signed.header, signature: signed.signature, body }

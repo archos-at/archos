@@ -6,6 +6,8 @@ from typing import Any
 
 from agent import project_context
 from agent.common.bff_http import SignedEnvelope
+from agent.common.source_kinds import PERSONAL_SHELF_COLLECTION_PREFIX
+from agent.knowledge.base import SESSION_COLLECTION_PREFIX
 from agent.observability.langfuse_trace_attributes import add_trace_tag
 from agent.observability.retrieval_trace import emit_step_span
 from agent.turn.response import turn_answer_message_id
@@ -108,6 +110,115 @@ def refusal_for(exc: CanvasRequestError, operation: str) -> Refused:
     if exc.status in (400, 422):
         return Refused(f"Error: The request was rejected ({exc}). Correct the arguments.", "invalid")
     return Refused(UNREACHABLE, "unreachable")
+
+
+ANNOTATION_LIST = "annotation-list"
+DOCUMENT_GET = "document-get"
+
+
+def _door_refusal(text: str, problem: dict[str, Any] | None) -> CanvasRequestError:
+    problem = problem or {}
+    details = problem.get("details") if isinstance(problem.get("details"), dict) else {}
+    status = problem.get("status")
+    reason = details.get("reason")
+    return CanvasRequestError(
+        str(problem.get("detail") or text),
+        status=status if isinstance(status, int) else None,
+        code=problem.get("code") if isinstance(problem.get("code"), str) else None,
+        reason=reason if isinstance(reason, str) else None,
+    )
+
+
+def _box(mark: dict[str, Any]) -> list[float]:
+    points = [point for point in mark.get("points") or [] if isinstance(point, list) and len(point) >= 2]
+    if points:
+        xs, ys = [point[0] for point in points], [point[1] for point in points]
+        return [min(xs), min(ys), max(xs), max(ys)]
+    x, y = mark.get("x") or 0, mark.get("y") or 0
+    return [x, y, x + (mark.get("w") or 0), y + (mark.get("h") or 0)]
+
+
+def listed_mark(mark: dict[str, Any]) -> dict[str, Any]:
+    passage = mark.get("passage") if isinstance(mark.get("passage"), dict) else {}
+    return {
+        "id": mark.get("id"),
+        "number": mark.get("number"),
+        "page": mark.get("page"),
+        "shape": mark.get("shape"),
+        "box": _box(mark),
+        "points": mark.get("points"),
+        "reading": mark.get("reading"),
+        "kind": mark.get("kind"),
+        "status": mark.get("status"),
+        "authorKind": mark.get("authorKind"),
+        "body": mark.get("body"),
+        "basis": mark.get("basis"),
+        "finding": mark.get("finding"),
+        "passage": passage.get("exact"),
+        "alsoIn": [
+            {key: entry.get(key) for key in ("documentName", "number", "page")}
+            for entry in mark.get("alsoIn") or []
+            if isinstance(entry, dict)
+        ],
+        "assigneeName": mark.get("assigneeName"),
+        "dueOn": mark.get("dueOn"),
+        "onCurrentRevision": mark.get("onCurrentRevision", True),
+        "createdByName": mark.get("createdByName"),
+        "createdAt": mark.get("createdAt"),
+        "replies": [
+            {key: reply.get(key) for key in ("authorKind", "body", "createdByName")}
+            for reply in mark.get("replies") or []
+            if isinstance(reply, dict)
+        ],
+    }
+
+
+def _shelf(document: dict[str, Any]) -> str:
+    if document.get("projectId"):
+        return "project"
+    collection = str(document.get("collectionName") or "")
+    personal = collection.startswith((SESSION_COLLECTION_PREFIX, PERSONAL_SHELF_COLLECTION_PREFIX))
+    return "session" if personal else "office"
+
+
+def marks_listing(document_id: str, listed: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]:
+    marks = [listed_mark(mark) for mark in listed.get("annotations") or [] if isinstance(mark, dict)]
+    return {
+        "documentId": document_id,
+        "annotations": marks,
+        "documentName": document.get("filename"),
+        "documentProjectId": document.get("projectId"),
+        "documentShelf": _shelf(document),
+    }
+
+
+async def fetch_listing(document_id: str) -> dict[str, Any]:
+    from agent.tools.workspace.client import WorkspaceError
+    from agent.tools.workspace.register import read_operation_result
+
+    named = {"params": {"id": document_id}}
+    try:
+        listed = await read_operation_result(ANNOTATION_LIST, named)
+        if listed is None:
+            raise Refused(NO_ENVELOPE, "no_envelope")
+        if listed.is_error:
+            raise _door_refusal(listed.text, listed.problem)
+        document = await read_operation_result(DOCUMENT_GET, named)
+        if document is not None and document.is_error:
+            raise _door_refusal(document.text, document.problem)
+    except WorkspaceError as exc:
+        raise CanvasRequestError("the document could not be reached", status=None) from exc
+    row = document.structured.get("document") if document and isinstance(document.structured, dict) else None
+    return marks_listing(document_id, listed.structured or {}, row if isinstance(row, dict) else {})
+
+
+async def list_marks(target: Target) -> dict[str, Any]:
+    if not target.document_id:
+        raise Refused(NO_DOCUMENT, "no_document_subject")
+    try:
+        return await fetch_listing(target.document_id)
+    except CanvasRequestError as exc:
+        raise refusal_for(exc, "list") from exc
 
 
 async def call(payload: dict[str, Any], target: Target, signed: SignedEnvelope) -> dict[str, Any]:

@@ -25,7 +25,7 @@ import {
 import { agentMemoryNoteBodySchema, memoryNoteBodySchema } from '@/lib/memory-notes/wire'
 import { grantPostSchema, roleChangeSchema, visibilitySchema } from '@/lib/sharing/sharing-wire'
 import { SHAREABLE_RESOURCE_TYPES } from '@/lib/sharing/sharing-vocabulary'
-import { applyProposalRequestSchema, proposalListQueryShape } from '@/lib/proposals/types'
+import { applyProposalRequestSchema, createProposalRequestSchema, proposalListQueryShape } from '@/lib/proposals/types'
 import { listSessionDocumentsQuerySchema } from '@/lib/session-documents/session-documents-wire'
 import { updatePreferencesSchema } from '@/lib/user-preferences/preferences-wire'
 import type { AgentOperation } from '../operation'
@@ -389,6 +389,20 @@ export const collaborationOperations = [
     path: '/api/proposals',
     query: proposalListQueryShape,
     spansProjects: 'unlessScoped',
+    load: () => import('@/app/api/proposals/route'),
+  },
+  {
+    name: 'proposal-create',
+    domain: 'collaboration',
+    summary: 'Propose a change the person accepts on its card',
+    description:
+      'Stores a change the agent suggests in this conversation: a file operation (`file_operation`), a note to keep ' +
+      '(`memory`) or a profile change (`project_profile`), each with its `payload`. Nothing changes until the person ' +
+      'applies it on its card. `originCardIndex` names the answer’s card that shows it; the same card again ' +
+      'returns the first proposal. Answers `{ id, status }`. Only in a turn of a conversation in a project.',
+    method: 'POST',
+    path: '/api/proposals',
+    body: createProposalRequestSchema,
     load: () => import('@/app/api/proposals/route'),
   },
   {

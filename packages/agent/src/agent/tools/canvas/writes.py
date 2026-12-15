@@ -10,9 +10,9 @@ from agent.common.steering import hold_for_steer
 from agent.common.turn_file_kinds import turn_states
 
 from .calls import Refused
-from .calls import call
 from .calls import document_of
 from .calls import envelope
+from .calls import list_marks
 from .marks import MEASURE_SHAPES
 from .marks import annotation_entry
 from .marks import annotation_number
@@ -211,7 +211,7 @@ async def _resolved(given: dict[str, Any]) -> tuple[dict[str, Any], dict[str, st
         target = await resolve_target(named, signed)
         if isinstance(target, Unresolved):
             _refuse(target.message)
-        listing = await call({"op": "list"}, target, signed)
+        listing = await list_marks(target)
     except Refused as refused:
         _refuse(refused.message)
     return listing, document_of(listing, target)

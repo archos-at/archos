@@ -1816,7 +1816,7 @@
             }
           ],
           "default": null,
-          "description": "The server proposal this card shows (POST /api/internal/proposals). Absent: the proposal was not stored, and the card is a read-only notice that nothing was proposed",
+          "description": "The server proposal this card shows (proposal-create). Absent: the proposal was not stored, and the card is a read-only notice that nothing was proposed",
           "title": "Proposal Id"
         },
         "title": {
@@ -3231,7 +3231,7 @@
             }
           ],
           "default": null,
-          "description": "The server proposal this card shows (POST /api/internal/proposals). Absent: the browser writes the note through the reader's own session, as before proposals were server objects",
+          "description": "The server proposal this card shows (proposal-create). Absent: the browser writes the note through the reader's own session, as before proposals were server objects",
           "title": "Proposal Id"
         },
         "supersedes": {
@@ -3437,7 +3437,7 @@
             }
           ],
           "default": null,
-          "description": "The server proposal this card shows (POST /api/internal/proposals), set where the answer's cards become final and never by the model. Absent: the browser applies the patch, as before proposals were server objects",
+          "description": "The server proposal this card shows (proposal-create), set where the answer's cards become final and never by the model. Absent: the browser applies the patch, as before proposals were server objects",
           "title": "Proposal Id"
         },
         "rationale": {

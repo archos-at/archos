@@ -134,6 +134,11 @@ def current_turn_decision() -> TurnDecision | None:
     return bound if isinstance(bound, TurnDecision) else None
 
 
+def focused_document_id() -> str | None:
+    decision = current_turn_decision()
+    return decision.focus.document_id if decision is not None and decision.focus is not None else None
+
+
 def decision_missing() -> bool:
     return isinstance(_bound.get(), _Missing)
 

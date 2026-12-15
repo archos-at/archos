@@ -84,6 +84,26 @@ describe('decideTurn', () => {
       expect(getAccessibleDocument).not.toHaveBeenCalled()
     })
 
+    it('signs the conversation’s subject document when the turn names no focus, so the agent need not carry it', async () => {
+      conversation.mockResolvedValue({ subjectResourceType: 'document', subjectResourceId: DOC })
+
+      for (const named of [undefined, null]) {
+        const answer = await decideTurn(session, envelope, ANSWER, NOW, named)
+        expect(answer.body.focus).toEqual({ documentId: DOC, versionId: null, region: null })
+        expect(verifyDecision(answer.decision, answer.signature, SECRET, NOW)).toEqual(answer.body)
+      }
+      expect(getAccessibleDocument).toHaveBeenCalledWith(session, DOC, 'read')
+    })
+
+    it('signs no subject the asker may no longer read, and never trades a named focus for the subject', async () => {
+      conversation.mockResolvedValue({ subjectResourceType: 'document', subjectResourceId: DOC })
+      vi.mocked(getAccessibleDocument).mockRejectedValueOnce(new NotFoundError())
+      expect(await decideTurn(session, envelope, ANSWER, NOW)).not.toHaveProperty('body.focus')
+
+      vi.mocked(getAccessibleDocument).mockRejectedValueOnce(new NotFoundError())
+      expect((await decideTurn(session, envelope, ANSWER, NOW, { documentId: VERSION })).body.focus).toBeNull()
+    })
+
     it('signs a document the asker may read and the turn may draw on, with its version and region', async () => {
       const answer = await decideTurn(session, envelope, ANSWER, NOW, { documentId: DOC, versionId: VERSION, region })
 

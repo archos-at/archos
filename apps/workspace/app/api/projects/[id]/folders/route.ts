@@ -1,5 +1,5 @@
 import { apiRoute, parseQuery } from '@/lib/api/handler'
-import { createFolderHandler } from '@/lib/documents/folder-route-handlers'
+import { createFolderHandler, foldersForReader } from '@/lib/documents/folder-route-handlers'
 import { folderListQuerySchema } from '@/lib/documents/folder-wire'
 import { summarizeProjectDocuments } from '@/lib/documents/shelf-summary'
 import { createProjectFolder, listProjectFolders, projectRootAccess } from '@/lib/projects/folder-service'
@@ -10,7 +10,7 @@ export const GET = apiRoute<Params>(
   async ({ session, params, request }) => {
     const { counts } = parseQuery(request, folderListQuerySchema)
     const [folders, rootAccess, summary] = await Promise.all([
-      listProjectFolders(params.id, session),
+      listProjectFolders(params.id, session).then((rows) => foldersForReader(session.organizationId, rows)),
       projectRootAccess(session, params.id),
       counts ? summarizeProjectDocuments(session, params.id) : null,
     ])

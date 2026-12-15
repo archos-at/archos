@@ -14,6 +14,7 @@ from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
 from agent.common.stored_file import AmbiguousDocumentName
 from agent.common.stored_file import ambiguous_name_message
+from agent.common.turn_decision import focused_document_id
 from agent.knowledge.inventory import get_turn_documents
 
 from .client import lookup_document_id
@@ -139,7 +140,7 @@ _CANNOT_NAME = (
 async def resolve_target(document: str, envelope: SignedEnvelope) -> Target | Unresolved:
     named = (document or "").strip()
     if not named:
-        return Target(get_focused_document_id(), get_focused_file_name())
+        return Target(get_focused_document_id() or focused_document_id(), get_focused_file_name())
     if is_uuid(named):
         if (listed := row_with_id(named)) is not None:
             return Target(named, listed.file_name, listed.collection)

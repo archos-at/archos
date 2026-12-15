@@ -11,9 +11,9 @@ from census import timed_out
 from cited_files import cited_families
 from files_eval import recorded_calls
 from fixture_bff import lookups_served
-from fixture_bff import proposals_filed
-from fixture_bff import writes_attempted
 from fixture_door import marks_proposed
+from fixture_door import proposals_filed
+from fixture_door import writes_attempted
 from run_record import Run
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")

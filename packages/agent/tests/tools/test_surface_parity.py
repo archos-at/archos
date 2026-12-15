@@ -1,23 +1,14 @@
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
 
 import pytest
+from agent_testing.exposure import chat_tool_names
 
 ROOT = Path(__file__).resolve().parents[4]
 PARITY = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "surface-parity.json"
 STANDALONE_TOOLS = ("look", "show_in_viewer")
-
-
-def chat_tool_names() -> set[str]:
-    path = Path(__file__).with_name("test_exposure_config.py")
-    spec = importlib.util.spec_from_file_location("_exposure_config_reader", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.chat_tool_names()
 
 
 @pytest.fixture(scope="module")

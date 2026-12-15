@@ -148,7 +148,6 @@ backend:
   - 'apps/workspace/tests/fixtures/conversation-decision.schema.json'
   - 'apps/workspace/tests/fixtures/cross-project.schema.json'
   - 'apps/workspace/tests/fixtures/document-annotations.schema.json'
-  - 'apps/workspace/tests/fixtures/estate-tree.schema.json'
   - 'apps/workspace/tests/fixtures/exposure.json'
   - 'apps/workspace/tests/fixtures/files-changed.json'
   - 'apps/workspace/tests/fixtures/job_fire_headers.json'

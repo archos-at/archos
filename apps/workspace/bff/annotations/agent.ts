@@ -9,7 +9,7 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { admitSubjectRead } from '@/lib/documents/version-content'
 import { type AgentRoomOp, agentPeer, publishAsAgent, roomSnapshot } from '@/lib/realtime/document-channel'
 import type { VerifiedRequestContext } from '@/lib/request-context'
-import { listAnnotationsForAgent } from './service'
+import { listAnnotations } from './service'
 import { isOpenItem, isProposedItem, type InternalAnnotationRequest } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -73,7 +73,7 @@ interface AgentInRoom {
 }
 
 async function readRoom(session: AuthorizedSession, document: AgentDocument, agent: AgentInRoom) {
-  const { annotations } = await listAnnotationsForAgent(session, document.id)
+  const { annotations } = await listAnnotations(session, document.id)
   const numbers = new Map(annotations.map((annotation) => [annotation.id, annotation.number]))
   const self = agentPeer(agent.conversationId, agent.onBehalfOf).peerId
   const peers = (await roomSnapshot(document.id, agent.organizationId)).filter((peer) => peer.peerId !== self)
@@ -111,7 +111,6 @@ export async function runAgentAnnotationRequest(
   if (carriesLabel(request) && !document.personal) {
     await requireNoPersonalShelfEgress({ conversationId: agent.conversationId || null, locale: AGENT_REFUSAL_LOCALE }, agent.organizationId)
   }
-  const documentId = document.id
   switch (request.op) {
     case 'room':
       return readRoom(session, document, agent)
@@ -150,7 +149,5 @@ export async function runAgentAnnotationRequest(
         { op: 'activity', state: 'idle' },
         { op: 'presence', state: 'gone' },
       ])
-    case 'list':
-      return { ...(await listAnnotationsForAgent(session, documentId)), ...named(document) }
   }
 }

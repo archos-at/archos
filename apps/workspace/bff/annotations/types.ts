@@ -441,7 +441,6 @@ const internalOpBase = {
 }
 
 export const internalAnnotationRequestSchema = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('list'), ...internalOpBase }).strict(),
   z.object({ op: z.literal('room'), ...internalOpBase }).strict(),
   z
     .object({
@@ -479,40 +478,3 @@ export const internalAnnotationRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('leave'), ...internalOpBase }).strict(),
 ])
 export type InternalAnnotationRequest = z.input<typeof internalAnnotationRequestSchema>
-
-export const internalAnnotationSchema = z.object({
-  id: z.string(),
-  number: z.number().int(),
-  page: z.number().int(),
-  shape: z.enum(ANNOTATION_SHAPES),
-  box: z.tuple([z.number(), z.number(), z.number(), z.number()]),
-  points: measurePointsSchema.nullable().optional(),
-  reading: keptReadingSchema.nullable().optional(),
-  kind: z.enum(ANNOTATION_KINDS),
-  status: z.enum(ANNOTATION_STATUSES),
-  authorKind: z.enum(ANNOTATION_AUTHORS),
-  body: z.string(),
-  basis: z.string().nullable(),
-  finding: z.enum(FINDING_STATES).nullable().optional(),
-  passage: z.string().nullable().optional(),
-  alsoIn: z.array(z.object({ documentName: z.string(), number: z.number().int(), page: z.number().int() })).optional(),
-  assigneeName: z.string().nullable(),
-  dueOn: z.string().nullable(),
-  onCurrentRevision: z.boolean(),
-  createdByName: z.string().nullable(),
-  createdAt: z.string(),
-  replies: z.array(
-    z.object({
-      authorKind: z.enum(ANNOTATION_AUTHORS),
-      body: z.string(),
-      createdByName: z.string().nullable(),
-    })
-  ),
-})
-export type InternalAnnotation = z.infer<typeof internalAnnotationSchema>
-
-export const internalAnnotationListResponseSchema = z.object({
-  documentId: z.string(),
-  documentName: z.string(),
-  annotations: z.array(internalAnnotationSchema),
-})

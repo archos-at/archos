@@ -41,12 +41,14 @@ const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }
     reason: 'a proxied search; the person has a browser',
   },
   propose_file_change: {
-    category: 'owed',
-    reason: 'move, rename, folder: bind it to the document and folder operations',
+    category: 'agent-mechanics',
+    reason:
+      'drafts a change card the agent may not make itself; proposal-create stores it on the door and the person ' +
+      'applies it with proposal-apply, or moves, renames and files with the document and folder operations',
   },
 }
 
-const OWED_AT_MOST = 1
+const OWED_AT_MOST = 0
 
 function nativeTools(): Set<string> {
   const tools = new Set<string>()

@@ -109,6 +109,7 @@ def turn(monkeypatch):
     monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: (HEADER, SIGNATURE))
     monkeypatch.setattr(project_context, "get_conversation_id_from_context", lambda: "s_conv_1")
     monkeypatch.setattr(project_context, "get_user_message_id_from_context", lambda: "m_user_7")
+    monkeypatch.setattr(canvas_target, "focused_document_id", lambda: DOCUMENT)
     set_turn_documents(INVENTORY)
     set_turn_intent()
     bind_restricted_use(None)
@@ -146,5 +147,9 @@ def answering(monkeypatch: pytest.MonkeyPatch, calls: Calls, *bodies: dict[str, 
             raise body
         return body
 
+    async def listing(document_id: str) -> dict[str, Any]:
+        return fake({"op": "list", "documentId": document_id}, SignedEnvelope(header=HEADER, signature=SIGNATURE))
+
     monkeypatch.setattr(canvas_calls, "post_canvas", fake)
+    monkeypatch.setattr(canvas_calls, "fetch_listing", listing)
     monkeypatch.setattr(presence, "post_canvas", fake)

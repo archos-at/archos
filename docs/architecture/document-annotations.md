@@ -1327,17 +1327,23 @@ pinned as the tool `ops__annotation_create` (ADR-0221), and `annotation-update`,
 `workspace__call`, each writing directly (`agentWrites: 'direct'`) and held for a steer like a
 write tool (`steering.hold_for_steer`). The routes read the agent from `actingReaderIsAgent()` and
 run `bff/annotations/agent-acts.ts`. Their presenter (`tools/canvas/writes.py`,
-`tools/canvas/written.py`) resolves the document and a mark's number through the
-`list` op and words what landed. The `canvas` function group
-(`packages/agent/src/agent/tools/canvas/`) keeps the agent's own mechanics on
-`/api/internal/document-annotations`: `canvas__marks` (`list`) and `canvas__room`, which reads
-the room (`room`) without a place and makes the gestures with one: a pointer (`point`) at
-`page`, `x`, `y`, a labelled frame (`highlight`) with `w` and `h` as well.
+`tools/canvas/written.py`) resolves the document and a mark's number through
+`annotation-list` and `document-get` on the door (`list_marks` in
+`tools/canvas/calls.py`, which shapes each mark for the model) and words what
+landed; `canvas__marks` reads the same way. The `canvas` function group
+(`packages/agent/src/agent/tools/canvas/`) keeps only the agent's presence on
+`/api/internal/document-annotations`, a runtime route: `canvas__room`, which
+reads the room (`room`) without a place and makes the gestures with one: a
+pointer (`point`) at `page`, `x`, `y`, a labelled frame (`highlight`) with `w`
+and `h` as well; and `look` and `leave`. In a shared conversation
+`annotation-list` is one of the door's audience reads (`AUDIENCE_READS` in
+`bff/agent-api/read-gate.ts`): a document's Anmerkungen are what every reader of
+it sees.
 `look` (`packages/agent/src/agent/tools/look/`, ADR-0128), a tool of its own bound in every
 context, renders the page or a box on it and makes the box glow here. The turn sends `leave` when it ends, so the agent's cursor goes with it.
 
-- A tool may name a document (`document`, or `params.id` on a pinned operation: a file name from the turn's inventory, its folder path `Ordner/Name` (`/Name` at the top level), or an id); the name is resolved against the inventory, whose row carries the document's id, and only a row without one has its id read from `GET /api/internal/document-file` with the envelope echoed. A name two documents share is a question naming each folder and id, and a name the BFF finds twice (`409`, `ambiguous_name`) is the same question, never the newest of them. Without one it acts on the document open on the canvas (`focus_document_id`), then on the conversation's *subject*. The server checks a named document against the asker's access and the turn's signed scope (`apps/workspace/bff/annotations/agent.ts`).
-- With no document named and no subject, the tool gets a typed 422 and asks which document is meant.
+- A tool may name a document (`document`, or `params.id` on a pinned operation: a file name from the turn's inventory, its folder path `Ordner/Name` (`/Name` at the top level), or an id); the name is resolved against the inventory, whose row carries the document's id, and only a row without one has its id read from `GET /api/internal/document-file` with the envelope echoed. A name two documents share is a question naming each folder and id, and a name the BFF finds twice (`409`, `ambiguous_name`) is the same question, never the newest of them. Without one it acts on the document open on the canvas (`focus_document_id`), then on the focus the turn decision signs, which is the conversation's *subject* when the turn names none (`decideTurn`). The server checks a named document against the asker's access and the turn's signed scope (`apps/workspace/bff/annotations/agent.ts`).
+- With no document named and no subject, the tool asks which document is meant (the presence route answers a typed 422; the marks are not read at all).
 - A reply, a proposal, a highlight and a labelled pointer are seen by everyone who opens the document, so a conversation that drew on a restricted folder, another project or the personal shelf may write none of them (`tools/canvas/policy.py` for the gestures, `bff/agent-api/write-gate.ts` for the marks).
 - A held upload reaches no model.
 - A subject in a restricted folder is admitted against the conversation first.

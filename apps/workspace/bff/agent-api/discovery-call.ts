@@ -189,7 +189,7 @@ export async function runOperation(ctx: McpCallContext, name: string, input: Ope
   }
   const outcome = await executeOperation(ctx, op, input, startedAt)
   if ('refusal' in outcome) return outcome.refusal
-  const presented = audienceOf(ctx.principal) === 'agent' && isPinnedForAgent(op.name)
+  const presented = audienceOf(ctx.principal) === 'agent'
   return fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx), presented)
 }
 

@@ -2307,6 +2307,15 @@
    "describe": "{\"name\":\"personal-memory-update\",\"domain\":\"collaboration\",\"summary\":\"Edit a personal memory note\",\"description\":\"Changes any of a personal note’s kind, content, pinned flag or `topic`; at least one field. `itemId` is from personal-memory-list. 409 when another note of the person already says the new content. Answers `{ item }`.\",\"annotations\":{\"title\":\"Edit a personal memory note\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"itemId\":{\"type\":\"string\",\"description\":\"The personal memory note id (a UUID), from personal-memory-list.\"}},\"required\":[\"itemId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"preference\",\"profile\"],\"description\":\"`preference`: how the person wants the agent to work. `profile`: their role, responsibilities and recurring topics.\"},\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"description\":\"One self-contained sentence about the person, max 2000 characters.\"},\"pinned\":{\"type\":\"boolean\"},\"topic\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":200},{\"type\":\"null\"}],\"description\":\"1–3 words in the person's language; reuse a topic. null: none.\"}}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
+   "name": "proposal-create",
+   "domain": "collaboration",
+   "summary": "Propose a change the person accepts on its card",
+   "description": "Stores a change the agent suggests in this conversation: a file operation (`file_operation`), a note to keep (`memory`) or a profile change (`project_profile`), each with its `payload`. Nothing changes until the person applies it on its card. `originCardIndex` names the answer’s card that shows it; the same card again returns the first proposal. Answers `{ id, status }`. Only in a turn of a conversation in a project.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"proposal-create\",\"domain\":\"collaboration\",\"summary\":\"Propose a change the person accepts on its card\",\"description\":\"Stores a change the agent suggests in this conversation: a file operation (`file_operation`), a note to keep (`memory`) or a profile change (`project_profile`), each with its `payload`. Nothing changes until the person applies it on its card. `originCardIndex` names the answer’s card that shows it; the same card again returns the first proposal. Answers `{ id, status }`. Only in a turn of a conversation in a project.\",\"annotations\":{\"title\":\"Propose a change the person accepts on its card\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"originCardIndex\":{\"type\":\"integer\",\"minimum\":0},\"kind\":{\"const\":\"file_operation\"},\"payload\":{\"type\":\"object\",\"properties\":{\"operation\":{\"type\":\"string\",\"enum\":[\"move\",\"rename\",\"create_folder\",\"assign\"]},\"operations\":{\"minItems\":1,\"maxItems\":8,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"document\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":512},{\"type\":\"null\"}]},\"document_id\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]},\"source\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"project\",\"office\"]},{\"type\":\"null\"}]},\"current\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":512},{\"type\":\"null\"}]},\"target_folder\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":1024},{\"type\":\"null\"}]},\"new_display_name\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":512},{\"type\":\"null\"}]},\"folder_name\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":256},{\"type\":\"null\"}]},\"parent_folder\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":1024},{\"type\":\"null\"}]},\"member\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":256},{\"type\":\"null\"}]},\"reason\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":300},{\"type\":\"null\"}]}},\"additionalProperties\":false}},\"note\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":500},{\"type\":\"null\"}]},\"new_folder\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":1024},\"description\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":500},{\"type\":\"null\"}]}},\"required\":[\"path\"],\"additionalProperties\":false},{\"type\":\"null\"}]},\"basis\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"name\",\"content\"]},{\"type\":\"null\"}]}},\"required\":[\"operation\",\"operations\"],\"additionalProperties\":false}},\"required\":[\"kind\",\"payload\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"originCardIndex\":{\"type\":\"integer\",\"minimum\":0},\"kind\":{\"const\":\"memory\"},\"payload\":{\"type\":\"object\",\"properties\":{\"scope\":{\"type\":\"string\",\"enum\":[\"project\",\"organization\"]},\"kind\":{\"type\":\"string\",\"enum\":[\"decision\",\"constraint\",\"open_question\",\"derived_fact\",\"preference\"]},\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":500},\"confidence\":{\"type\":\"string\",\"enum\":[\"low\",\"medium\",\"high\"]},\"supersedes\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":500},{\"type\":\"null\"}]},\"topic\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":200},{\"type\":\"null\"}],\"description\":\"1–3 words in the person's language; reuse a topic. null: none.\"}},\"required\":[\"scope\",\"kind\",\"content\",\"confidence\"],\"additionalProperties\":false}},\"required\":[\"kind\",\"payload\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"originCardIndex\":{\"type\":\"integer\",\"minimum\":0},\"kind\":{\"const\":\"project_profile\"},\"payload\":{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"rationale\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":600},{\"type\":\"null\"}]},\"patch\":{\"minItems\":1,\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"op\":{\"type\":\"string\",\"enum\":[\"add\",\"replace\",\"remove\"]},\"path\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"op\",\"path\"]}}},\"required\":[\"title\",\"patch\"],\"additionalProperties\":false}},\"required\":[\"kind\",\"payload\"],\"additionalProperties\":false}],\"discriminator\":{\"propertyName\":\"kind\"}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
+  },
+  {
    "name": "proposal-get",
    "domain": "collaboration",
    "summary": "Read one proposed change",
@@ -3091,8 +3100,8 @@
    "base-knowledge-edition-add",
    "project-record-get",
    "task-run-document-add",
-   "project-profile-patch",
-   "organization-member-list"
+   "organization-member-list",
+   "project-profile-patch"
   ],
   "Mitglied zu Projekt hinzufügen": [
    "project-person-add",
@@ -3103,8 +3112,8 @@
    "base-knowledge-edition-add",
    "project-record-get",
    "task-run-document-add",
-   "project-profile-patch",
-   "organization-member-list"
+   "organization-member-list",
+   "project-profile-patch"
   ],
   "list project members": [
    "project-member-list",
@@ -3349,16 +3358,17 @@
    "proposal-list",
    "annotation-list",
    "site-photo-proposal-decide",
+   "proposal-create",
    "proposal-get",
    "review-meeting-proposal-get",
    "project-list",
    "project-member-list",
    "document-list",
-   "quarantine-list",
-   "office-shelf-folder-list"
+   "quarantine-list"
   ],
   "offene Vorschläge": [
    "site-photo-proposal-decide",
+   "proposal-create",
    "proposal-get",
    "proposal-list",
    "review-meeting-proposal-get",
@@ -3366,8 +3376,7 @@
    "project-cleanup-propose",
    "annotation-list",
    "review-meeting-start",
-   "conversation-message-update",
-   "base-knowledge-recognize"
+   "conversation-message-update"
   ],
   "assign document responsible": [
    "assignment-candidate-list",
