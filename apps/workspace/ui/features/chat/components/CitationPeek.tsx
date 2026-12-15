@@ -218,8 +218,8 @@ const OlderRevisionLine: FC<{ current: RevisionRef }> = ({ current }) => {
 const CitedVersionLine: FC<{ document: CitedDocument }> = ({ document }) => {
   const t = useTranslations(chatCopy)
   const openCurrent = useOpenCurrentRevision()
-  const { cited, newerThanCited } = useCitedVersion(document)
-  if (!cited || !newerThanCited) return null
+  const { cited, newerThanCited, citedNumber } = useCitedVersion(document)
+  if (!cited || !newerThanCited || citedNumber === null) return null
   const current = { id: cited.documentId, filename: document.fileName ?? document.title }
   return (
     <p
@@ -227,7 +227,7 @@ const CitedVersionLine: FC<{ document: CitedDocument }> = ({ document }) => {
       className="flex flex-wrap items-baseline gap-x-1 text-xs leading-relaxed text-muted-foreground"
     >
       <History aria-hidden="true" className="size-3.5 shrink-0 self-center" />
-      <span>{t('citationPeek.citedVersion', { number: cited.number })}</span>
+      <span>{t('citationPeek.citedVersion', { number: citedNumber })}</span>
       <button data-attr="chat-open-current-version"
         type="button"
         onClick={() => void openCurrent(current)}

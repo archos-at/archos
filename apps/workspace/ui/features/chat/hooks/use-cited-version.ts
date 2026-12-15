@@ -6,6 +6,7 @@ import { documentLifecycleClient } from '@/lib/documents/lifecycle-client'
 import type { DocumentVersionListResponse } from '@/lib/documents/lifecycle-types'
 import {
   CITED_AS_TODAY,
+  citedVersionKey,
   citedVersionOf,
   citedVersionStanding,
   type CitedVersion,
@@ -47,7 +48,7 @@ export interface CitedVersionState extends CitedVersionStanding {
 export const useCitedVersion = (doc: CitedDocument): CitedVersionState => {
   const cited = citedVersionOf(doc)
   const generation = useDocumentsGeneration()
-  const key = cited ? `${generation}:${cited.documentId}:${cited.id}` : null
+  const key = cited ? `${generation}:${cited.documentId}:${citedVersionKey(cited)}` : null
   const [known, setKnown] = useState<{ key: string; standing: CitedVersionStanding } | null>(null)
 
   useEffect(() => {

@@ -657,8 +657,13 @@ the hit's `Fassung: v2 (version_id …, content hash …)` line, both read-backs
 (`citations/extraction.py`, `citations/grounding_text.py`) put it on the
 `SourceEntry`, and the wire sends it as the citation line's `version`
 (`citations/wire.py`, `shared/citation-line.ts`), so the stored answer keeps it.
-A passage from the search index carries none: the index holds the current
-version as last indexed, not a version the read was served.
+A passage from the search index carries only the content hash of the file the
+indexer read (`content_hash` on each passage, written by `write()` in
+`apps/files/service/src/outside/index.rs`, never restamped by `place()`), read as
+`SourceVersion.indexed` and shown as `Fassung: as last indexed (content hash …)`;
+the peek finds the version with that `contentHash` in the listing it loads. A
+passage indexed before the hash was written, or a hash no version has, opens as
+before.
 
 The peek opens the cited version, not whatever is current now. Opening asks the
 document's versions (`GET /api/documents/{id}/versions`) and, when the cited one

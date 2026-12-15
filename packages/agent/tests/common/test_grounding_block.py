@@ -774,3 +774,29 @@ class TestTheVersionLine:
             if token is not None:
                 end_grounding_capture(token)
         assert (entry.version_id, entry.version_number, entry.content_hash) == (self.VERSION.id, 4, None)
+
+
+class TestTheIndexedVersionLine:
+    CONTENT_HASH = "sha256:" + "ab" * 32
+
+    def test_a_search_hit_names_the_hash_the_indexer_read(self):
+        text = TestTheVersionLine()._render("knowledge_search", version=SourceVersion(content_hash=self.CONTENT_HASH))
+
+        assert f"\nFassung: as last indexed (content hash {self.CONTENT_HASH})\n" in text
+
+    @pytest.mark.parametrize("reader", ["records", "text"])
+    def test_both_readers_read_the_hash_back_without_a_version_id(self, reader):
+        text = TestTheVersionLine()._render("knowledge_search", version=SourceVersion(content_hash=self.CONTENT_HASH))
+        token = begin_grounding_capture() if reader == "records" else None
+        try:
+            (entry,) = extract_sources_from_tool_result("knowledge_search", text)
+        finally:
+            if token is not None:
+                end_grounding_capture(token)
+        assert (entry.version_id, entry.version_number, entry.content_hash) == (None, None, self.CONTENT_HASH)
+
+    def test_a_version_names_its_id_or_its_hash(self):
+        with pytest.raises(ValueError):
+            SourceVersion()
+        with pytest.raises(ValueError):
+            SourceVersion(id="cccccccc-0000-4000-8000-00000000000c")

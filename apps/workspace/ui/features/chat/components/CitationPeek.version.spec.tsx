@@ -89,6 +89,38 @@ describe('a citation of a version that is no longer current', () => {
   })
 })
 
+describe('a passage found through the search, named by the hash it was read from', () => {
+  const INDEXED_V2 = 'bbbbbbbb-0000-4000-8000-00000000000e'
+  const UNKNOWN_HASH = 'bbbbbbbb-0000-4000-8000-00000000000f'
+  const hashed = (id: string, versionNumber: number, state: DocumentVersionView['state']) => ({
+    ...version(id, versionNumber, state),
+    contentHash: `sha256:${versionNumber}`,
+  })
+  const v3Published = (documentId: string): DocumentVersionListResponse => ({
+    documentId,
+    lifecycle: 'active',
+    publishedVersionId: V3,
+    versions: [hashed(V3, 3, 'published'), hashed(V2, 2, 'superseded')],
+  })
+
+  test('says it quoted v2 when the hash is v2’s and v3 is published', async () => {
+    lifecycle.listVersions.mockResolvedValue(v3Published(INDEXED_V2))
+
+    render(<CitationPeek citation={citationWith({ line: { version: { content_hash: 'sha256:2' } } }, INDEXED_V2)} />)
+
+    expect(await screen.findByText('Quoted from version v2. There is a newer version now.')).toBeInTheDocument()
+  })
+
+  test('says nothing when no version has the hash', async () => {
+    lifecycle.listVersions.mockResolvedValue(v3Published(UNKNOWN_HASH))
+
+    render(<CitationPeek citation={citationWith({ line: { version: { content_hash: 'sha256:9' } } }, UNKNOWN_HASH)} />)
+
+    await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalledWith(UNKNOWN_HASH))
+    expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+  })
+})
+
 describe('a citation stored before versions were cited', () => {
   test('asks for no versions and shows the peek as before', () => {
     render(<CitationPeek citation={citationWith({})} />)

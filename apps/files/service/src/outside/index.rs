@@ -70,6 +70,7 @@ return value";
 const TENANT_FIELD: &str = "scope";
 const TEXT_FIELD: &str = "text";
 const STEMMED_FIELD: &str = "text_stem";
+const CONTENT_HASH_FIELD: &str = "content_hash";
 const STEMMER_LANGUAGE: &str = "german";
 const KEYWORD_FIELDS: [&str; 51] = [
     "approved_by",
@@ -385,7 +386,7 @@ impl Index {
         let mut points = Vec::with_capacity(passages.len());
         for ((ordinal, passage), vector) in passages.iter().enumerate().map(|(at, passage)| (from + at, passage)).zip(vectors) {
             let id = passage_id(entry.scope.as_str(), &document, &version, ordinal, &passage.text);
-            let payload = Payload::try_from(Value::Object(passage_fields(passage, ordinal, id, &shared)))?;
+            let payload = Payload::try_from(Value::Object(passage_fields(passage, ordinal, id, &version, &shared)))?;
             let mut named = NamedVectors::default().add_vector(DENSE, vector);
             if !passage.text.trim().is_empty() {
                 named = named.add_vector(LEXICAL, Vector::from(DocumentBuilder::new(passage.text.as_str(), BM25_MODEL).options(bm25.clone()).build()));
@@ -680,8 +681,9 @@ fn embedded_fields(passage: &Passage, shared: &Map<String, Value>) -> Map<String
     fields
 }
 
-fn passage_fields(passage: &Passage, ordinal: usize, id: Uuid, shared: &Map<String, Value>) -> Map<String, Value> {
+fn passage_fields(passage: &Passage, ordinal: usize, id: Uuid, file_version: &str, shared: &Map<String, Value>) -> Map<String, Value> {
     let mut fields = embedded_fields(passage, shared);
+    fields.insert(CONTENT_HASH_FIELD.to_owned(), json!(format!("sha256:{file_version}")));
     fields.insert("text_stem".to_owned(), json!(passage.text));
     fields.insert("chunk_id".to_owned(), json!(id.to_string()));
     fields.insert("reading_order".to_owned(), json!(passage.page));
@@ -840,6 +842,29 @@ mod index_rules {
                 assert!(EMBEDDED_FROM.contains(&field), "{field} is part of what a passage is embedded from, so a vector kept for it is compared on it");
             }
         }
+    }
+
+    #[test]
+    fn a_passage_names_the_version_it_was_read_from_as_documents_name_it() -> Result<(), Box<dyn std::error::Error>> {
+        let (org, scope, facts) = (Org::parse("org_example")?, Scope::parse("proj_example")?, Facts::default());
+        let sha256 = Digest(Sha256::digest(b"%PDF-example").to_vec());
+        let entry = Entry {
+            id: DocumentId(Uuid::nil()),
+            org: &org,
+            scope: &scope,
+            name: "Plan.pdf",
+            folder: "",
+            size: 1,
+            sha256: &sha256,
+            facts: &facts,
+            learned: None,
+        };
+        let passage = Passage { text: "Der erste Rettungsweg fuehrt ins Freie.".to_owned(), page: 1, place: passages::Place::Page { page: 1 } };
+        let file_version = hex::encode(&sha256.0);
+        let fields = passage_fields(&passage, 0, Uuid::nil(), &file_version, &written(document_fields(entry, 0)));
+        assert_eq!(fields.get(CONTENT_HASH_FIELD), Some(&json!(format!("sha256:{file_version}"))));
+        assert!(!document_fields(entry, 0).contains_key(CONTENT_HASH_FIELD), "a declaration restamps document fields onto passages read from an older version");
+        Ok(())
     }
 
     #[test]

@@ -447,6 +447,7 @@ async def _verify(
             file_name=group.file_name,
             shelf=group.shelf,
             file=by_key.get((group.collection, group.file_name)),
+            version=_indexed_version(group.chunks),
         )
         for chunk in group.chunks:
             own = group.own.get(chunk.chunk_id)
@@ -462,6 +463,11 @@ async def _verify(
     if not query.stemmed:
         docs = await _verify_on_stored(docs, query, backend)
     return docs
+
+
+def _indexed_version(chunks: Sequence[Any]) -> SourceVersion | None:
+    versions = {SourceVersion.indexed(getattr(chunk, "metadata", None)) for chunk in chunks}
+    return versions.pop() if len(versions) == 1 else None
 
 
 async def _verify_on_stored(docs: list[DocumentMatches], query: Query, backend: Any) -> list[DocumentMatches]:

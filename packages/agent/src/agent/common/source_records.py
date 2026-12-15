@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import math
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
+from pydantic import model_validator
 
 if TYPE_CHECKING:
     from agent.common.version_ref import ServedVersion
@@ -46,12 +49,32 @@ class SourceRevision(BaseModel):
     date: str | None = None
 
 
+INDEXED_CONTENT_HASH_FIELD = "content_hash"
+
+_CONTENT_HASH = re.compile(r"^sha256:[0-9a-f]{64}$")
+
+
 class SourceVersion(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    id: str
-    number: int
+    id: str | None = None
+    number: int | None = None
     content_hash: str | None = None
+
+    @model_validator(mode="after")
+    def _names_a_version(self) -> SourceVersion:
+        if self.id is None and self.content_hash is None:
+            raise ValueError("a version is named by its id or its content hash")
+        if (self.id is None) != (self.number is None):
+            raise ValueError("a version's id and number come together")
+        return self
+
+    @classmethod
+    def indexed(cls, metadata: Mapping[str, object] | None) -> SourceVersion | None:
+        content_hash = (metadata or {}).get(INDEXED_CONTENT_HASH_FIELD)
+        if not isinstance(content_hash, str) or not _CONTENT_HASH.match(content_hash):
+            return None
+        return cls(content_hash=content_hash)
 
     @classmethod
     def of(cls, served: ServedVersion | None) -> SourceVersion | None:

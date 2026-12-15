@@ -33,6 +33,12 @@ def _merge_regions(entry: SourceEntry, regions: list[SourceRegion]) -> None:
             entry.regions.append(region)
 
 
+def _names_a_closer_version(existing: SourceEntry, entry: SourceEntry) -> bool:
+    if existing.version_id is not None:
+        return False
+    return entry.version_id is not None or (existing.content_hash is None and entry.content_hash is not None)
+
+
 def _merge_passage(existing: SourceEntry, entry: SourceEntry) -> None:
     if entry.chunk_text:
         if not existing.chunk_text:
@@ -45,7 +51,7 @@ def _merge_passage(existing: SourceEntry, entry: SourceEntry) -> None:
     existing.edition_id = existing.edition_id or entry.edition_id
     existing.public_url = existing.public_url or entry.public_url
     existing.revision_date = existing.revision_date or entry.revision_date
-    if existing.version_id is None and entry.version_id is not None:
+    if _names_a_closer_version(existing, entry):
         existing.version_id, existing.version_number, existing.content_hash = (
             entry.version_id,
             entry.version_number,

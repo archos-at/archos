@@ -724,3 +724,47 @@ class TestAReadVersionReachesTheWire:
 
         (kept,) = [entry for entry in registry._all if entry.citation_key == "Plan.pdf, p.2"]
         assert (kept.version_id, kept.version_number) == (self.VERSION_ID, 2)
+
+
+class TestAnIndexedVersionReachesTheWire:
+    DOCUMENT_ID = "bbbbbbbb-0000-4000-8000-00000000000b"
+    CONTENT_HASH = "sha256:" + "ab" * 32
+
+    def _searched(self, reader: str, **metadata) -> SourceEntry:
+        chunk = Hit(file_name="einreichplan_og.pdf", page=4, collection="proj_abc").chunk()
+        chunk.metadata.update({"document_id": self.DOCUMENT_ID, **metadata})
+        token = begin_grounding_capture() if reader == "records" else None
+        try:
+            text = format_results(SimpleNamespace(success=True, error_message=None, chunks=[chunk]), "Fluchtwege")
+            (entry,) = extract_sources_from_tool_result("knowledge_search", text)
+        finally:
+            if token is not None:
+                end_grounding_capture(token)
+        return entry
+
+    @pytest.mark.parametrize("reader", ["records", "text"])
+    def test_a_search_hit_names_the_version_the_indexer_read(self, reader):
+        entry = self._searched(reader, content_hash=self.CONTENT_HASH)
+
+        assert source_entry_to_wire(entry)["version"] == {"content_hash": self.CONTENT_HASH}
+
+    @pytest.mark.parametrize("reader", ["records", "text"])
+    def test_a_passage_indexed_before_versions_were_named_wires_no_version(self, reader):
+        assert "version" not in source_entry_to_wire(self._searched(reader))
+
+    def test_a_malformed_hash_is_not_a_version(self):
+        assert "version" not in source_entry_to_wire(self._searched("records", content_hash="ab12"))
+
+    def test_a_read_of_the_same_page_names_the_version_more_closely(self):
+        from agent.common.source_records import SourceVersion
+
+        read = TestAReadVersionReachesTheWire()
+        searched = self._searched("records", content_hash=self.CONTENT_HASH)
+        searched.citation_key = "Plan.pdf, p.2"
+        registry = SourceRegistry()
+        registry.add(searched)
+        version_id = TestAReadVersionReachesTheWire.VERSION_ID
+        registry.add(read._entry("records", SourceVersion(id=version_id, number=2, content_hash=self.CONTENT_HASH)))
+
+        kept = [entry for entry in registry._all if entry.citation_key == "Plan.pdf, p.2"]
+        assert [(entry.version_id, entry.version_number) for entry in kept] == [(version_id, 2)]
