@@ -5380,6 +5380,10 @@
     "de": "Beim Scrollen über das Modell wird jetzt auf den Bereich unter dem Mauszeiger gezoomt; sobald Sie aufhören, stoppt der Zoom. Mit einer Pinch-Geste auf dem Trackpad zoomen Sie entsprechend dem Abstand Ihrer Finger."
   },
   {
+    "en": "Scrolling to zoom after panning, or while the pointer drifts slowly, now zooms into what is under the pointer rather than where it was a moment ago.",
+    "de": "Wenn Sie nach dem Verschieben oder bei langsamer Zeigerbewegung scrollen, wird jetzt auf die Stelle unter dem Zeiger gezoomt und nicht mehr auf die Stelle, an der er kurz zuvor war."
+  },
+  {
     "en": "Search finds anything the office holds, from anywhere with Ctrl+K: documents by their name, by what they are and by what they say, with the matching passage and page, plus annotations, folders, projects and conversations. It searches every project and the office shelf at once, or inside one project or folder.",
     "de": "Die Suche findet alles, was das Büro hat, von überall mit Strg+K: Dokumente nach ihrem Namen, nach ihrer Art und nach ihrem Inhalt, mit der passenden Fundstelle und Seite, dazu Anmerkungen, Ordner, Projekte und Unterhaltungen. Sie durchsucht alle Projekte und die Büroablage auf einmal oder nur ein Projekt oder einen Ordner."
   },
