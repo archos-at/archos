@@ -83,6 +83,7 @@ backend:
   - 'packages/document-design/**'
   # Read as source by this tier's tests (scripts/check_ci_filter_reads.py --fix writes it):
   - '.github/filters.yml'
+  - 'apps/code-runner/README.md'
   - 'apps/files/openapi.json'
   - 'apps/files/service/src/observe/meters.rs'
   - 'apps/website/package.json'
