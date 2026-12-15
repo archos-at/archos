@@ -409,6 +409,10 @@ export const bim = {
       clear: 'Clear measurements',
       count: '{count} measurements',
       countOne: '1 measurement',
+      chip: {
+        first: 'Click the first point',
+        second: 'Click the second point',
+      },
     },
     unavailable: {
       title: 'The 3D view could not be loaded',

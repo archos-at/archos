@@ -34,6 +34,18 @@ export function defaultCutForStorey(elevationMetres: number | null | undefined):
   return round(elevationMetres + FLOOR_PLAN_CUT_ABOVE_FLOOR_M)
 }
 
+export function defaultCut(
+  storeyElevation: number | null,
+  bounds: { minMetres: number; maxMetres: number; storeyBaseMetres?: number } | null
+): number {
+  if (storeyElevation !== null) {
+    const cut = defaultCutForStorey(storeyElevation + (bounds?.storeyBaseMetres ?? 0))
+    if (cut !== null) return cut
+  }
+  if (!bounds) return 0
+  return round(bounds.minMetres + (bounds.maxMetres - bounds.minMetres) / 3)
+}
+
 function round(metres: number): number {
   return Math.round(metres * 100) / 100
 }
