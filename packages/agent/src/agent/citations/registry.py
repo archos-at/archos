@@ -76,7 +76,7 @@ def _passage_key(entry: SourceEntry) -> tuple[str | None, ...] | None:
         return (
             "key",
             document,
-            entry.version_id,
+            _version(entry),
             entry.citation_key.strip().lower(),
             _folder_key(entry),
             entry.clause,
@@ -85,6 +85,10 @@ def _passage_key(entry: SourceEntry) -> tuple[str | None, ...] | None:
     if entry.url:
         return ("url", normalize_url(entry.url), digest)
     return None
+
+
+def _version(entry: SourceEntry) -> str | None:
+    return entry.version_id or entry.content_hash
 
 
 def _folder_key(entry: SourceEntry) -> str:
@@ -132,10 +136,10 @@ class SourceRegistry:
 
     def _held(self, entry: SourceEntry) -> SourceEntry | None:
         identity = self._identity(entry)
-        named = [existing for existing in self._by_name.get(identity, []) if existing.version_id == entry.version_id]
+        named = [existing for existing in self._by_name.get(identity, []) if _version(existing) == _version(entry)]
         folder = _folder_key(entry)
         if entry.document_id:
-            held = self._by_document.get((entry.document_id, entry.version_id, identity[2]))
+            held = self._by_document.get((entry.document_id, _version(entry), identity[2]))
             unclaimed = (
                 existing
                 for existing in named
@@ -150,7 +154,7 @@ class SourceRegistry:
         if not any(existing is entry for existing in named):
             named.append(entry)
         if entry.document_id:
-            self._by_document.setdefault((entry.document_id, entry.version_id, identity[2]), entry)
+            self._by_document.setdefault((entry.document_id, _version(entry), identity[2]), entry)
 
     def add(self, entry: SourceEntry) -> SourceEntry | None:
         added = False

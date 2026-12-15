@@ -218,8 +218,8 @@ const OlderRevisionLine: FC<{ current: RevisionRef }> = ({ current }) => {
 const CitedVersionLine: FC<{ citation: CitationRef }> = ({ citation }) => {
   const t = useTranslations(chatCopy)
   const openCurrent = useOpenCurrentRevision()
-  const { cited, newerThanCited, draftCited } = useCitedVersion(citation)
-  if (!cited || (!newerThanCited && !draftCited)) return null
+  const { cited, newerThanCited, draftCited, citedNumber } = useCitedVersion(citation)
+  if (!cited || citedNumber === null || (!newerThanCited && !draftCited)) return null
   const { document } = citation
   const current = { id: cited.documentId, filename: document.fileName ?? document.title }
   return (
@@ -230,10 +230,10 @@ const CitedVersionLine: FC<{ citation: CitationRef }> = ({ citation }) => {
       <History aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
         {draftCited ? (
-          <span>{t('citationPeek.citedDraftVersion', { number: cited.number })}</span>
+          <span>{t('citationPeek.citedDraftVersion', { number: citedNumber })}</span>
         ) : (
           <>
-            <span>{t('citationPeek.citedVersion', { number: cited.number })}</span>
+            <span>{t('citationPeek.citedVersion', { number: citedNumber })}</span>
             <button data-attr="chat-open-current-version"
               type="button"
               onClick={() => void openCurrent(current)}

@@ -47,6 +47,16 @@ describe('the version a passage was read from travels with its citation', () => 
     expect(citation.storedDocumentId).toBe(READ.stored_document_id)
   })
 
+  test('a version named only by the hash the search read keeps that hash', () => {
+    const indexed = { content_hash: 'sha256:ab12' }
+    expect(citationFromWire({ ...READ, version: indexed }).line?.version).toEqual(indexed)
+  })
+
+  test('a version with a number but neither id nor hash is dropped', () => {
+    const bent = { ...READ, version: { number: 2 } } as unknown as WireCitationSource
+    expect(citationFromWire(bent).line?.version).toBeUndefined()
+  })
+
   test('a citation stored before versions were cited carries none', () => {
     expect(citationFromWire({ ...READ, version: undefined }).line).toBeUndefined()
   })

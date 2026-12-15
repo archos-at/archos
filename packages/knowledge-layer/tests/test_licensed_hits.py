@@ -165,3 +165,21 @@ def test_a_document_with_no_point_answers_what_its_caller_says_an_unindexed_one_
 
     assert document_licence("office-org-a", "norm.pdf") is None
     assert document_licence("office-org-a", "norm.pdf", unindexed="closed") == "closed"
+
+
+def test_a_search_hit_and_an_index_backed_read_name_the_version_the_indexer_read():
+    from agent.common.source_records import SourceVersion
+
+    indexed = "sha256:" + "ab" * 32
+    assert _hit(_chunk(content_hash=indexed)).version == SourceVersion(content_hash=indexed)
+    assert _hit(_chunk()).version is None
+    chunk = SimpleNamespace(
+        page_number=12, content=NORM_LINE, metadata={"content_hash": indexed}, content_type=ContentType.TEXT
+    )
+    assert _chunk_hit(_file(), chunk).version == SourceVersion(content_hash=indexed)
+
+
+def test_a_shared_corpus_hit_names_no_indexed_version_as_no_office_document_has_one():
+    indexed = "sha256:" + "ab" * 32
+    assert _hit(_chunk(content_hash=indexed, shelf="base", collection="base_corpus")).version is None
+    assert _hit(_chunk(content_hash=indexed, shelf=None)).version is None

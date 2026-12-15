@@ -48,12 +48,14 @@ def test_answers_the_sample_the_skill_script_made_with_the_design_system_mounted
 ):
     seen: dict[str, Any] = {}
 
-    async def make_sample(runner_url: str, fmt: str, design: DesignSystem, skill: dict[str, bytes]):
-        seen.update(runner_url=runner_url, fmt=fmt, design=design, skill=skill)
+    async def make_sample(
+        runner_url: str, fmt: str, design: DesignSystem, skill: dict[str, bytes], imports: dict[str, dict[str, bytes]]
+    ):
+        seen.update(runner_url=runner_url, fmt=fmt, design=design, skill=skill, imports=imports)
         return preview.Sample(format=fmt, name="File-note.pdf", media_type="application/pdf", body=b"%PDF-1.7")
 
     monkeypatch.setattr(design_preview, "make_sample", make_sample)
-    response = _post(client)
+    response = _post(client, imports=[{"name": "document-design", "files": SKILL}])
 
     assert response.status_code == 200
     assert response.json() == {
@@ -65,6 +67,7 @@ def test_answers_the_sample_the_skill_script_made_with_the_design_system_mounted
     assert seen["runner_url"] == "http://code-runner:8080"
     assert seen["design"].mounted() == {"/workspace/design/design.json": b"{}"}
     assert seen["skill"] == {"scripts/memo.js": b"export default () => 1"}
+    assert seen["imports"] == {"document-design": {"scripts/memo.js": b"export default () => 1"}}
 
 
 def test_refuses_a_caller_without_the_internal_token(client: TestClient):
@@ -98,3 +101,4 @@ def test_a_malformed_design_or_format_is_refused_before_anything_runs(client: Te
     assert _post(client, design={"name": "x"}).status_code == 400
     assert _post(client, format="odt").status_code == 422
     assert _post(client, skill=[{"path": "scripts/memo.js", "base64": "%%%"}]).status_code == 400
+    assert _post(client, imports=[{"name": "../design", "files": SKILL}]).status_code == 422

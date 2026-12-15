@@ -12,10 +12,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/document-design/preview-client', () => ({ makeDesignSample: vi.fn() }))
 vi.mock('@/lib/skills/platform-repository', () => ({
   findPlatformSkillRowByName: vi.fn(async (name: string) => ({ id: `skill-${name}`, name, published: name !== 'unpublished' })),
-  listPlatformSkillFiles: vi.fn(async (id: string) => [
-    { path: 'SKILL.md', content: Buffer.from(`# ${id}`) },
-    { path: 'scripts/sample.js', content: Buffer.from('export default () => 1') },
-  ]),
+  listPlatformSkillFiles: vi.fn(async (id: string) =>
+    id === 'skill-document-design'
+      ? [{ path: 'scripts/chart.js', content: Buffer.from('export const toSvg = () => "<svg/>"') }]
+      : [
+          { path: 'SKILL.md', content: Buffer.from(`# ${id} reads /workspace/skills/pptx/ in prose`) },
+          {
+            path: 'scripts/sample.js',
+            content: Buffer.from(
+              'import { toSvg } from "/workspace/skills/document-design/scripts/chart.js";\n' +
+                'import "/workspace/skills/unpublished/x.js";\nexport default () => 1'
+            ),
+          },
+        ]
+  ),
 }))
 vi.mock('@/lib/document-design/repository', () => ({
   findDesignSystemRow: vi.fn(async () => null),
@@ -79,7 +89,7 @@ beforeEach(() => {
 })
 
 describe('design-system-preview through the door', () => {
-  it('answers one file per format, made with the system mounted and that format skill’s own folder', async () => {
+  it('answers one file per format, made with the system mounted, that format skill’s folder and the published skills its scripts import', async () => {
     for (const format of ['pdf', 'docx', 'xlsx', 'pptx'] as const) {
       const result = await preview('platform-default', format)
       expect(result.status).toBe(200)
@@ -98,7 +108,10 @@ describe('design-system-preview through the door', () => {
     })
     expect(first.design.revision).toMatch(/^[0-9a-f]{64}$/)
     expect(first.skill.map((file) => file.path)).toEqual(['SKILL.md', 'scripts/sample.js'])
-    expect(Buffer.from(first.skill[0].base64, 'base64').toString()).toBe('# skill-pdf')
+    expect(Buffer.from(first.skill[0].base64, 'base64').toString()).toMatch(/^# skill-pdf/)
+    expect(first.imports.map((skill) => [skill.name, skill.files.map((file) => file.path)])).toEqual([
+      ['document-design', ['scripts/chart.js']],
+    ])
   })
 
   it('says when no sample can be made right now, and refuses an unknown system or format', async () => {

@@ -229,10 +229,11 @@ fallback face, as on any computer without it.
 - **`pdf`, `docx`, `xlsx`, `pptx`** replace `office-pdf`, `office-word`,
   `office-excel` and `office-powerpoint`. Each holds its libraries, their pitfalls,
   its scripts, and how its format reads `/workspace/design/`: the theme part for the
-  three Office formats (a script `apply-theme.js` replaces `theme1.xml` with
+  three Office formats (`document-design`'s `apply-theme.js` replaces `theme1.xml` with
   `build/office-theme.xml` through JSZip after writing), `build/word-styles.json`
   for Word, and `build/print.css` or `build/typst.typ` for PDF. None has a colour,
-  a font or a layout of its own. `pptx` (migrations 0329, 0330, 0332, 0334 and 0335) teaches composing a deck
+  a font or a layout of its own. `docx`, `xlsx` and `pdf` are written in the model's
+  own terms and end on a completion criterion (migration 0338). `pptx` (migrations 0329, 0330, 0332, 0334 and 0335) teaches composing a deck
   rather than handing over layouts, in terms the model already knows (assertion-evidence,
   answer first, chartjunk): how each slot reads on a slide, what makes a slide good, and
   when the deck is done. What code can hold, `deck.js` holds instead of a rule: the design
@@ -267,7 +268,16 @@ fallback face, as on any computer without it.
   0335): `series` is for colour that only tells series apart. It gives the goal, the reasons and the completion criterion, with no fixed
   steps and no boosters, as the harness post asks. The completion criterion is that
   page 1 was looked at once and fixed once; a deck is seen whole on a contact
-  sheet, as `pptx` asks for every slide.
+  sheet, as `pptx` asks for every slide. Its `scripts/` hold what every format
+  shares (migration 0338): `apply-theme.js` and `chart.js` (`toSvg`, a Vega-Lite
+  spec as SVG in the design system's config and locale) with `references/charts.md`.
+  A format skill's script imports them by path, and a run mounts each skill its
+  code or a mounted script imports (`agent.skills.runtime.run_folders`). Layout
+  helpers stay in `pptx`'s `deck.js` until a second format places boxes. Each
+  format's example opens as the deck and the memo do (migration 0338): Word's
+  `report.js` exports `figures` (key figures on the band) and `finding` (the
+  accent's one place), and Excel's `room-schedule.js` puts a title, a `note` line
+  and `figures` above the table, each figure a formula over it.
 - **`execute`** names `/workspace/design/` and the report line.
 
 ## Look once
@@ -548,7 +558,7 @@ form (keys sorted), so a database's key order does not change it.
 
 | File | What it holds | Read by |
 |---|---|---|
-| `office-theme.xml` | A complete `a:theme` part: `clrScheme` (`dk1` ink, `lt1` paper, `dk2` text, `lt2` band, `accent1` accent, `accent2` to `accent6` the series and then `muted`, `hlink` ink, `folHlink` muted) and `fontScheme` (major heading, minor body, Latin only) | `docx`, `xlsx`, `pptx` through `apply-theme.js` |
+| `office-theme.xml` | A complete `a:theme` part: `clrScheme` (`dk1` ink, `lt1` paper, `dk2` text, `lt2` band, `accent1` accent, `accent2` to `accent6` the series and then `muted`, `hlink` ink, `folHlink` muted) and `fontScheme` (major heading, minor body, Latin only) | `docx`, `xlsx`, `pptx` through `document-design`'s `apply-theme.js` |
 | `word-styles.json` | The `styles` option of the `docx` library: `default.document`, Title, Heading1 to Heading3, Normal, Caption, and the paragraph styles `TableHead`, `TableText` and `TableTotal` for text in a table (the library's `styles` takes no table style; a table's rules come from `line`, `lineStrong` and `ink`); sizes in half-points, colours without `#` | `docx` |
 | `xlsx-styles.json` | ExcelJS cell styles `header`, `cell`, `number`, `total`, `note`: font, fill, border, alignment, `numFmt` left out (the locale sets it) | `xlsx` |
 | `print.css` | `:root` custom properties named `--paper`, `--ink`, `--text`, `--muted`, `--faint`, `--line`, `--line-strong`, `--band`, `--accent`, `--accent-soft`, `--series-1` to `--series-5`, `--font-heading`, `--font-body`, `--font-mono`; `@font-face` for every font file that may be embedded, as a data: URL; `@page` with size and margins; base rules for body, h1 to h3, table, caption | `pdf` through the browser |

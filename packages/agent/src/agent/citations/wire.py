@@ -99,12 +99,12 @@ def _wire_revision(entry: SourceEntry) -> dict[str, str] | None:
 
 
 def _wire_version(entry: SourceEntry) -> dict[str, object] | None:
-    if not entry.version_id or entry.version_number is None:
-        return None
-    version: dict[str, object] = {"id": entry.version_id, "number": entry.version_number}
+    version: dict[str, object] = {}
+    if entry.version_id and entry.version_number is not None:
+        version = {"id": entry.version_id, "number": entry.version_number}
     if entry.content_hash:
         version["content_hash"] = entry.content_hash
-    return version
+    return version or None
 
 
 def _wire_project(entry: SourceEntry) -> dict[str, str] | None:

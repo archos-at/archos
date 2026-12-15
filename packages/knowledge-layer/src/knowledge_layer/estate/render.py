@@ -252,6 +252,7 @@ def _chunk_hit(file: EstateFile, chunk: Any) -> Any:
     from agent.common.grounding_block import GroundingHit
     from agent.common.licensed_text import licence_from_metadata
     from agent.common.source_kinds import parse_shelf
+    from agent.common.source_records import SourceVersion
     from knowledge_layer.search import _CHUNK_TRUNCATE_CHARS
     from knowledge_layer.search import _citation_key_for
     from knowledge_layer.search import _hit_provenance
@@ -281,6 +282,7 @@ def _chunk_hit(file: EstateFile, chunk: Any) -> Any:
         body_truncated=truncated,
         path=file.path,
         licence=licence_from_metadata(chunk.metadata) or file_licence(file.row),
+        version=SourceVersion.indexed(chunk.metadata, shelf),
     )
 
 
