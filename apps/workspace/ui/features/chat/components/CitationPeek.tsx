@@ -225,23 +225,25 @@ const CitedVersionLine: FC<{ citation: CitationRef }> = ({ citation }) => {
   return (
     <p
       {...(draftCited ? { 'data-citation-draft-version': '' } : { 'data-citation-newer-version': '' })}
-      className="flex flex-wrap items-baseline gap-x-1 text-xs leading-relaxed text-muted-foreground"
+      className="flex items-start gap-1 text-xs leading-relaxed text-muted-foreground"
     >
-      <History aria-hidden="true" className="size-3.5 shrink-0 self-center" />
-      {draftCited ? (
-        <span>{t('citationPeek.citedDraftVersion', { number: citedNumber })}</span>
-      ) : (
-        <>
-          <span>{t('citationPeek.citedVersion', { number: citedNumber })}</span>
-          <button data-attr="chat-open-current-version"
-            type="button"
-            onClick={() => void openCurrent(current)}
-            className={cn(PEEK_ACTION_CLASSES, 'text-foreground underline')}
-          >
-            {t('citationPeek.openCurrentVersion')}
-          </button>
-        </>
-      )}
+      <History aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
+        {draftCited ? (
+          <span>{t('citationPeek.citedDraftVersion', { number: citedNumber })}</span>
+        ) : (
+          <>
+            <span>{t('citationPeek.citedVersion', { number: citedNumber })}</span>
+            <button data-attr="chat-open-current-version"
+              type="button"
+              onClick={() => void openCurrent(current)}
+              className={cn(PEEK_ACTION_CLASSES, 'text-foreground underline')}
+            >
+              {t('citationPeek.openCurrentVersion')}
+            </button>
+          </>
+        )}
+      </span>
     </p>
   )
 }

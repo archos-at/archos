@@ -6,6 +6,7 @@ import { AgentResponse } from '@/features/chat/components/AgentResponse'
 import { CitationPeek } from '@/features/chat/components/CitationPeek'
 import { buildCitationModel } from '@/features/chat/lib/citations'
 import type { CitationSource } from '@/features/chat/types'
+import type { DocumentVersionListResponse, DocumentVersionView } from '@/lib/documents/lifecycle-types'
 
 const at = new Date('2026-07-28T14:30:00')
 const OIB = 'oib-rl_2.1_ausgabe_mai_2023.pdf'
@@ -91,12 +92,91 @@ const olderRevisionRef = () => {
   return document ? { document, locus: document.loci[0] } : null
 }
 
-const Block: FC<{ title: string; note: string; children: ReactNode }> = ({
+const PLAN = 'EG_Grundriss.pdf'
+const PLAN_DOCUMENT = '6f1d2c34-0000-4000-8000-000000000001'
+
+const planVersion = (number: number, state: DocumentVersionView['state']): DocumentVersionView => ({
+  id: `6f1d2c34-0000-4000-8000-00000000000${number}`,
+  documentId: PLAN_DOCUMENT,
+  versionNumber: number,
+  state,
+  contentType: 'application/pdf',
+  fileSize: null,
+  contentHash: null,
+  submittedBy: null,
+  submittedAt: null,
+  reviewedBy: null,
+  reviewedAt: null,
+  approvedBy: null,
+  approvedAt: null,
+  publishedBy: null,
+  publishedAt: null,
+  reviewComment: null,
+  createdBy: 'user_preview',
+  createdAt: at.toISOString(),
+  updatedAt: at.toISOString(),
+  bytesReadable: true,
+})
+
+const SUPERSEDED = planVersion(2, 'superseded')
+const CURRENT = planVersion(3, 'published')
+const DRAFT = planVersion(4, 'draft')
+
+const PLAN_VERSIONS: DocumentVersionListResponse = {
+  documentId: PLAN_DOCUMENT,
+  lifecycle: 'active',
+  publishedVersionId: CURRENT.id,
+  versions: [DRAFT, CURRENT, SUPERSEDED],
+}
+
+const planRef = ({ id, versionNumber }: DocumentVersionView) => {
+  const [document] = buildCitationModel({
+    citations: [
+      {
+        id: `plan-v${versionNumber}`,
+        content: `[KB] ${PLAN}, p.1`,
+        citationKey: `${PLAN}, p.1`,
+        fileName: PLAN,
+        storedDocumentId: PLAN_DOCUMENT,
+        line: { version: { id, number: versionNumber } },
+        collection: 'proj_1',
+        title: 'EG Grundriss',
+        origin: 'kb',
+        kind: 'project',
+        shelf: 'project',
+        page: 1,
+        number: 1,
+        isCited: true,
+        timestamp: at,
+      },
+    ],
+  })
+  return document ? { document, locus: document.loci[0] } : null
+}
+
+const VersionPeek: FC<{ label: string; version: DocumentVersionView; snippet: string }> = ({
+  label,
+  version,
+  snippet,
+}) => {
+  const ref = planRef(version)
+  return ref ? (
+    <div className="flex w-80 flex-col gap-1">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <div className="rounded-lg border bg-popover p-3">
+        <CitationPeek citation={ref} snippet={snippet} onOpen={() => {}} />
+      </div>
+    </div>
+  ) : null
+}
+
+const Block: FC<{ title: string; note: string; children: ReactNode; testId?: string }> = ({
   title,
   note,
   children,
+  testId,
 }) => (
-  <section className="flex flex-col gap-2">
+  <section data-testid={testId} className="flex flex-col gap-2">
     <div>
       <h2 className="text-sm font-semibold text-foreground">{title}</h2>
       <p className="max-w-2xl text-xs text-muted-foreground">{note}</p>
@@ -139,12 +219,16 @@ const OpenOnLoad: FC = () => {
   return null
 }
 
-const CorpusListing: FC = () => {
+const FixtureListings: FC = () => {
   useEffect(() => {
     const real = window.fetch
+    const answers: Record<string, unknown> = {
+      '/api/knowledge-base': { files: [{ fileName: OIB, state: 'ingested' }] },
+      [`/api/documents/${PLAN_DOCUMENT}/versions`]: PLAN_VERSIONS,
+    }
     window.fetch = (input, init) =>
-      String(input) === '/api/knowledge-base'
-        ? Promise.resolve(Response.json({ files: [{ fileName: OIB, state: 'ingested' }] }))
+      String(input) in answers
+        ? Promise.resolve(Response.json(answers[String(input)]))
         : real(input, init)
     return () => {
       window.fetch = real
@@ -159,7 +243,7 @@ export default function CitationInteractionPreview() {
       data-testid="citation-interaction-preview"
       className="mx-auto flex w-full max-w-4xl flex-col gap-8 p-8"
     >
-      <CorpusListing />
+      <FixtureListings />
       <OpenOnLoad />
       <Block
         title="Inline markers are citations"
@@ -189,6 +273,30 @@ export default function CitationInteractionPreview() {
               />
             ) : null
           })()}
+        </div>
+      </Block>
+
+      <Block
+        testId="cited-version-peeks"
+        title="A citation of a quoted version"
+        note="A passage read from a stored file carries the Fassung it was read from. The peek says nothing while that is still the current one; it names an older one and offers the current one; a quoted draft is said to be a draft."
+      >
+        <div className="flex flex-wrap items-start gap-4">
+          <VersionPeek
+            label="Current version v3"
+            version={CURRENT}
+            snippet="Die Wand in Achse 3 liegt 12 cm weiter westlich."
+          />
+          <VersionPeek
+            label="Older version v2, v3 is current"
+            version={SUPERSEDED}
+            snippet="Die Wand in Achse 3 liegt in der Flucht der Stütze."
+          />
+          <VersionPeek
+            label="Draft v4, not signed off"
+            version={DRAFT}
+            snippet="Die Wand in Achse 3 entfällt."
+          />
         </div>
       </Block>
 
