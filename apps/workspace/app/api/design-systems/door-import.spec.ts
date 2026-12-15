@@ -248,6 +248,8 @@ describe('design-system-import proposes the office’s look from its own files',
     expect(proposal.design.page).toEqual({ size: 'A4', margin: { top: 40, side: 22.5, bottom: 25 } })
 
     expect(sourceOf(proposal, 'color.accent')).toEqual({ slot: 'color.accent', value: '#1f4e8c', source: 'Briefpapier.docx › word/theme/theme1.xml › accent1' })
+    expect(proposal.design.color.accentSoft.value).toBe('#e9edf4')
+    expect(sourceOf(proposal, 'color.accentSoft')?.source).toBe('Briefpapier.docx › word/theme/theme1.xml › accent1, mixed onto paper')
     expect(sourceOf(proposal, 'type.print.heading.size')?.source).toBe('Briefpapier.docx › word/styles.xml › heading 1')
     expect(sourceOf(proposal, 'color.muted')).toMatchObject({ source: null })
     expect(sourceOf(proposal, 'type.print.figure.size')).toMatchObject({ source: null, value: 20 })
