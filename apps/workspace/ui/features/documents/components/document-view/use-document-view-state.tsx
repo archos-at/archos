@@ -45,11 +45,19 @@ import { dropAskedArea } from '@/features/chat/asked-area'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { askInDocumentConversation } from '../../lib/ask-in-document'
+import { askAboutFile } from '../../lib/ask-about-file'
+import type { OutsideProjectShelf } from '../../lib/document-question'
+import type { DocumentScope } from '../document-actions'
 import { useModelViewController, type ModelLinkRoute, type ModelTool } from '@/features/bim/model-view'
 import { handModelView, type BimModelHeaderView, type BimModelView } from '@/features/bim/model-handoff'
 import { openModel as openModelBeside } from '../../open-model'
 
 const PREVIEW_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
+
+export function outsideProjectShelfOf(scope: DocumentScope): OutsideProjectShelf | null {
+  if (scope === 'officeShelf') return 'office_shelf'
+  return scope === 'personal' ? 'personal' : null
+}
 
 const VISUAL_CONTENT_TYPES = ['drawing', 'image', 'chart']
 
@@ -219,7 +227,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const router = useRouter()
   const mayChat = lifecyclePermissions ? lifecyclePermissions.includes('project:chat') : true
   const canAsk = reviewEnabled && !isImage && !isHeld && mayChat && (chatHosted || Boolean(projectId))
-  const canAskDocument = !isHeld && mayChat && Boolean(projectId)
+  const askShelf = projectId ? null : outsideProjectShelfOf(scope)
+  const canAskDocument = !isHeld && mayChat && (Boolean(projectId) || askShelf !== null)
   const askRefusal = canAsk && !review.revisions.isCurrent ? t('preview.drawingTools.askOnlyCurrent') : null
   const shownVersion = review.revisions.shown?.versionId ?? null
   const askAbout = useCallback(
@@ -230,7 +239,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
         if (drawn) holdAskFrame(file.id, drawn)
         return
       }
-      if (!projectId) return
+      if (!projectId) {
+        if (askShelf && !drawn) askAboutFile({ projectId: null, shelf: askShelf, file, navigate: (href) => router.push(href) })
+        return
+      }
       void askInDocumentConversation({ projectId, file, scope, frame: drawn, navigate: (href) => router.push(href) }).then(
         (outcome) => {
           if (outcome === 'refused') toast.error(t('preview.view.askRefused'))
@@ -238,7 +250,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
         }
       )
     },
-    [chatHosted, file, projectId, router, scope, shownVersion, t]
+    [askShelf, chatHosted, file, projectId, router, scope, shownVersion, t]
   )
   const parked = useFilePreviewStore((state) => state.file?.id === file.id && state.hidden)
   useEffect(() => {

@@ -98,6 +98,13 @@ describe('file-preview-store', () => {
     expect(useFilePreviewStore.getState().file).toBeNull()
   })
 
+  it('shows a file with the context of the place that shows it, never another place’s', () => {
+    useFilePreviewStore.getState().reveal(FILE, { scope: 'officeShelf', shelf: 'office_shelf', detailsLead: 'Norm' })
+    useFilePreviewStore.getState().reveal({ ...FILE, id: 'doc-2' }, { scope: 'personal', shelf: null })
+
+    expect(useFilePreviewStore.getState().context).toEqual({ scope: 'personal', shelf: null })
+  })
+
   it('keeps the place the agent pointed at when a parked file is shown', () => {
     const target = { fileId: 'doc-1', page: 2, passage: null, regions: null, key: 'k1' }
     useFilePreviewStore.getState().open(FILE, 'peek')

@@ -34,6 +34,7 @@ import { takeAskFrame } from '../ask-frame'
 import { keepAskedArea } from '../asked-area'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { AnswerExcerpt, ChatMessage, Conversation, PendingInteraction } from '../types'
+import { focusShelfOf } from '../composer-types'
 import { createTurnDriver, type ConnectionFailure, type DriverHooks, type TurnDriver, type UserMessage } from '../lib/turn-driver'
 import { createDriverPool, type DriverPool } from '../lib/turn-driver-pool'
 import type { TurnView } from '@/lib/turns/turn-fold'
@@ -422,7 +423,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         text: content,
         data_sources: dataSourcesForMessage,
         focus_file_name: canvas ? canvas.fileName : subjectName || null,
-        focus_shelf: canvas ? canvas.shelf : (subject?.shelf ?? null),
+        focus_shelf: canvas ? canvas.shelf : focusShelfOf(subject?.shelf),
         focus_document_id: canvas ? canvas.documentId : (subject?.resourceId ?? null),
         focus_version_id: canvas ? canvas.versionId : (subject?.versionId ?? null),
         focus_version_state: openVersionState(canvas ? canvas.versionState : subject?.versionState),

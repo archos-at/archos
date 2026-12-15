@@ -12,6 +12,7 @@ import { installConnectionHealthFake } from '../_fixtures/connection-health'
 import { installInboxBadgeFake } from '../_fixtures/inbox-badge'
 import { I18nProvider } from '@/i18n'
 import { DevRailChats } from '../_fixtures/rail-chats'
+import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'
 
 installInboxBadgeFake(2)
 installConnectionHealthFake()
@@ -102,7 +103,11 @@ function PersonalAreaPreview(): JSX.Element {
           showAutomation
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          {!project && <PersonalShelfWorkspace userId="dev-user" />}
+          {!project && (
+            <FilePreviewBridge>
+              <PersonalShelfWorkspace userId="dev-user" />
+            </FilePreviewBridge>
+          )}
         </div>
       </div>
     </DevRailChats>

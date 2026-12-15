@@ -509,16 +509,15 @@ A preview that is not a PDF (an image, a text file) ignores both.
 A document hit also leads on, through its ⋯ in the list, the register and the
 phone's stack (the house's `ActionMenu`, `features/search/components/hit-actions-menu.tsx`),
 in the order and the words of a Dateien row's ⋯: „Öffnen" goes where the
-row's link goes, at the passage; „Den Agenten fragen" starts a chat about the file in its project through the one
-ask (`askAboutFile`), the question prefilled with the passage's page when the
+row's link goes, at the passage; „Den Agenten fragen" starts a chat about the file through the one
+ask (`askAboutFile`): in its project, or for a file of the Bürobibliothek or Meine Ablage a new personal chat, the question prefilled with the passage's page when the
 hit was found by one; „Aktuelle Fassung öffnen", on a superseded hit, asks the
 document's status for the newer Fassung this reader may open (the hit carries
 only that one exists) and opens it on the same shelf; „Offene Punkte" opens
 the document's Prüfansicht, and closing it returns to the search; „Im Ordner
 zeigen" opens the folder it lies in on its shelf; „Link kopieren" puts the
 document's own absolute address on the clipboard (without the passage or the
-way back, which are this reader's), and a toast says it did. A
-Bürobibliothek document has no chat to start, so it offers no „Den Agenten fragen".
+way back, which are this reader's), and a toast says it did.
 With a row marked, Shift+F10 or the menu key opens its ⋯ while the focus
 stays in the field. Each action is an operation that already exists
 (`agent-ask-create`, `document-status`, `annotation-list`); none is new.

@@ -779,6 +779,13 @@ conversation ⋯ carries the same, „In neuem Tab öffnen“ above all. When th
 is narrow the name gives way first and ends in „…“; the controls stay inside,
 Details becomes its icon, the people in the document fold to one face and +n,
 and a closed project keeps its icon.
+A file of a project, of the Bürobibliothek, of the Grundlagen and of Meine Ablage
+opens in this same view, and **ARCHOS fragen** is in its head on each of them.
+Outside a project it starts a new chat under „Persönlich“ about that file, the
+file beside it: that chat reads the Bürobibliothek and your own Meine Ablage,
+and is listed among your personal chats. A file the content check held back
+offers no **ARCHOS fragen**, nor does a project file for someone who may not
+chat in that project.
 Under it is the document itself. A line above the document
 speaks only when ARCHOS cannot quote it yet: while it is read, when reading
 failed and when the content check held it back, the last two with „Details“ to

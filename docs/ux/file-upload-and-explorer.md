@@ -354,6 +354,20 @@ no measuring (`measuresOn`).
   Tab öffnen, Link kopieren, Umbenennen, Löschen), ⤢ beside the conversation,
   ×. There is no separate Download press and no enlarged viewer: the plan in
   the view zooms.
+- **Every shelf opens it the same way.** A file in a project's Dateien, the
+  Bürobibliothek, the Grundlagen (`/app/base-knowledge`, its facts first in
+  Details through `detailsLead`) and Meine Ablage opens as this page through
+  the preview store (`useFilePreviewStore.reveal`) and `FilePreviewHost`; each
+  of those places renders `FilePreviewBridge` in its route's layout, and a page
+  left behind closes when its place does. Only a chat's own attachments (the
+  input area, Dateien verwalten) open in `FilePreviewDialog`;
+  `documents/one-document-view.spec.ts` holds the list. „{productName} fragen“
+  in a project opens the document's own conversation (`askInDocumentConversation`);
+  on a shelf outside a project it starts a new chat under Persönlich with the
+  document as its subject and its shelf (`askAboutFile`,
+  `/app/personal/chat?new=1&doc=…&shelf=office_shelf|personal`), which reads
+  the Bürobibliothek and the asker's own Meine Ablage (ADR-0193). A held file
+  offers none, and neither does a project file without `project:chat`.
 - **Details are closed at first, at every width** (`view-details.tsx`). The
   head's word opens them: a 320 px column beside the plan when the view is
   wide, a sheet over its lower part when narrow. Escape and × close them and

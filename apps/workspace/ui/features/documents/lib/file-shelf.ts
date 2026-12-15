@@ -63,7 +63,7 @@ export interface FileShelf {
   probeNames: (names: readonly string[]) => Promise<DocumentNameMatch[]>
   probeRevisions: (names: readonly string[], landsIn: ReadonlyMap<string, string | null>) => Promise<RevisionCandidateMatch[]>
   handoverKey?: string
-  preview: { kind: 'dialog' } | { kind: 'store'; projectName: string }
+  projectName?: string
   messages: {
     dropToUpload: string
     ingestionComplete: (name: string) => string

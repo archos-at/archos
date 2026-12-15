@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { create } from 'zustand'
 import { useChatStore } from '@/features/chat/store'
 import { PHONE_ON_ITS_SIDE_QUERY } from '@/hooks/phone-on-its-side'
@@ -88,6 +89,7 @@ export interface FilePreviewContext {
   showModels?: boolean
   lifecyclePermissions?: readonly DocumentLifecyclePermission[]
   viewerUserId?: string | null
+  detailsLead?: ReactNode
   onRenamed?: (fileId: string, displayName: string | null) => void
   onDeleted?: (fileId: string) => void
   onReingested?: (fileId: string, status: string) => void
@@ -121,7 +123,7 @@ interface FilePreviewState {
   ownPeekWidth: number
   context: FilePreviewContext
   open: (file: FileItem, mode: FilePreviewMode, context?: FilePreviewContext) => void
-  /** Shows a file in the Ablage; closing it there keeps what the chat asks about. */
+  /** Shows a file as a page in the place that lists it, with that place's whole context; closing it there keeps what the chat asks about. */
   reveal: (file: FileItem, context: FilePreviewContext) => void
   peek: () => void
   expand: () => void
@@ -167,7 +169,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
       hidden: false,
       keepsSubject: true,
       viewerTarget: same ? viewerTarget : null,
-      context: { ...get().context, ...context },
+      context,
     })
   },
 

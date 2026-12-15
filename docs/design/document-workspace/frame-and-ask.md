@@ -30,8 +30,9 @@ the plan itself, without a second door, a mode or a column.
 ### What stays
 
 **One view, every host.** Every document opens in the one view: from the file
-preview host (modal, peek, expanded, split) and from `FilePreviewDialog` (the
-shelves, base knowledge, sources, the input area). A click in the Ablage opens
+preview host (modal, peek, expanded, split), which the shelves and the base
+knowledge open it in as a project does, and from `FilePreviewDialog` (a chat's
+attachments: sources, the input area). A click in the Ablage opens
 it as the page; a chat card or a citation opens it beside the chat. The sidebar
 is the same view, narrower. A source of an answer (its chip, a look's crop, a
 page place in a work list) that is a project document opens the same view at
@@ -70,7 +71,7 @@ drop their glyphs.
 | Part | Does |
 |---|---|
 | „← Ablage“ · the name | back to the folder; the drawing's name („Einreichplan_Grundriss_EG.pdf“) |
-| „{productName} fragen“ | on the page, opens the person's conversation about this document beside the view, and the view narrows; beside a chat, the chat is already there |
+| „{productName} fragen“ | on the page, opens the person's conversation about this document beside the view, and the view narrows; outside a project (Bürobibliothek, Grundlagen, Meine Ablage) a new personal chat with the document as its subject; beside a chat, the chat is already there |
 | Details | opens the index of what this document has |
 | ⋯ | today's menu: „Im Dokument suchen“ (a paged document with text), Herunterladen, „In neuem Tab öffnen“, Einladen, the Protokoll export |
 | ⤢, close | in the sidebar only: open as the page, or close |
