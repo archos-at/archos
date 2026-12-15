@@ -126,6 +126,7 @@ def grounding_hit(
     from agent.common.grounding_block import GroundingHit
     from agent.common.licensed_text import EDITION_KEY
     from agent.common.licensed_text import licence_from_metadata
+    from agent.common.source_records import SourceVersion
 
     metadata = chunk.metadata or {}
     shelf = _chunk_shelf(chunk)
@@ -159,6 +160,7 @@ def grounding_hit(
         revision=_hit_revision(chunk.file_name, shelf),
         edition_id=_metadata_text(metadata.get(EDITION_KEY)),
         document_id=_metadata_text(metadata.get(DOCUMENT_ID_FIELD)),
+        version=SourceVersion.indexed(metadata, shelf),
     )
 
 

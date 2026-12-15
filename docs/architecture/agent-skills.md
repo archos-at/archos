@@ -461,7 +461,8 @@ an in-memory, read-only filesystem mounted at `/skills/` behind a
   on. A binary file reads as one line: its path, its size, and that execute has it at
   `/workspace/skills/<name>/<path>`.
 - **The mount in execute.** A run receives the folders of the platform skills this turn
-  read or pinned, at `/workspace/skills/<name>/`, and drops whatever it writes there
+  read or pinned, and of those its code or a mounted script names by path
+  (`runtime.run_folders`), at `/workspace/skills/<name>/`, and drops whatever it writes there
   ([`agent-code-execution.md`](../design/agent-code-execution.md#one-run)). The turn's
   runtime reaches the tool through a `ContextVar` (`skills.runtime.bound_skills`), set by
   `ToolGuardMiddleware.awrap_tool_call` around every tool call.
@@ -1387,7 +1388,8 @@ history surfaces, and the run-history link and job-glyph rendering that
   token header, both param cases), and the rule that nothing may require a
   skill: `test_runtime.py` pins the catalog the middleware renders, that only a
   read body (or a pinned one the envelope named) counts as activated, and that
-  the runtime offers and cannot require; `test_backend.py` pins the backend:
+  the runtime offers and cannot require, and that a skill the run's code or a
+  mounted script imports goes into the run with it; `test_backend.py` pins the backend:
   read-only, what it serves parses back as the skill, an office skill is
   visible only to its organization, and a platform skill's files are served and
   mounted in a run only when read or pinned this turn.

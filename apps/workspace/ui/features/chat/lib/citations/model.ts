@@ -35,10 +35,7 @@ export interface CitationLocus {
   version?: LocusVersion
 }
 
-export interface LocusVersion {
-  id: string
-  number: number
-}
+export type LocusVersion = { id: string; number: number } | { contentHash: string }
 
 export type LocusObservation = Omit<CitationLocus, 'key' | 'isCited'> & { isCited?: boolean }
 
@@ -211,8 +208,14 @@ const lineWithoutVersion = (line: CitationLineWire | undefined): CitationLineWir
   return Object.keys(rest).length ? rest : undefined
 }
 
-export const locusVersionOf = (line: CitationLineWire | undefined): LocusVersion | undefined =>
-  line?.version ? { id: line.version.id, number: line.version.number } : undefined
+export const locusVersionOf = (line: CitationLineWire | undefined): LocusVersion | undefined => {
+  const version = line?.version
+  if (version?.id !== undefined && version.number !== undefined) return { id: version.id, number: version.number }
+  return version?.content_hash !== undefined ? { contentHash: version.content_hash } : undefined
+}
+
+export const locusVersionKey = (version: LocusVersion | undefined): string | undefined =>
+  version === undefined ? undefined : 'id' in version ? version.id : `hash:${version.contentHash}`
 
 export const stripOriginToken = (text: string): string =>
   text.replace(/^\s*\[(KB|Web|RIS)\]\s*/i, '').trim()
@@ -442,7 +445,7 @@ export class CitationAccumulator {
       typeof locus.page === 'number' && Number.isFinite(locus.page) ? locus.page : undefined
     const score =
       typeof locus.score === 'number' && Number.isFinite(locus.score) ? locus.score : undefined
-    const key = locusKey(page, locus.citationKey, locus.version?.id)
+    const key = locusKey(page, locus.citationKey, locusVersionKey(locus.version))
     const existing = doc.loci.find((candidate) => candidate.key === key)
     if (existing) {
       existing.isCited = existing.isCited || !!locus.isCited
@@ -571,7 +574,7 @@ const FILENAME_LIKE_RE = /^\S*\.\w{2,5}$/
 const looksLikeFilename = (value: string): boolean => FILENAME_LIKE_RE.test(value.trim())
 
 export const locusOf = (citation: CitationSource): CitationLocus => ({
-  key: locusKey(citation.page, citation.citationKey, citation.line?.version?.id),
+  key: locusKey(citation.page, citation.citationKey, locusVersionKey(locusVersionOf(citation.line))),
   page: typeof citation.page === 'number' ? citation.page : undefined,
   clause: citation.clause?.trim() || undefined,
   score: typeof citation.score === 'number' ? citation.score : undefined,
@@ -579,5 +582,5 @@ export const locusOf = (citation: CitationSource): CitationLocus => ({
   isCited: !!citation.isCited,
   citationKey: citation.citationKey?.trim() || undefined,
   regions: citation.regions,
-  ...(citation.line?.version ? { version: locusVersionOf(citation.line) } : {}),
+  ...(locusVersionOf(citation.line) ? { version: locusVersionOf(citation.line) } : {}),
 })

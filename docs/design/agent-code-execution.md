@@ -56,7 +56,9 @@ Start here; each row names the code and the page that owns its detail.
    A document past the tenth is named as not loaded; a document over 32 MiB, or one the remaining
    budget cannot take, is refused by name and size before anything runs.
    Each platform skill the turn read any file of, or pinned, goes in whole, read-only, at
-   `/workspace/skills/<name>/<path>` (ADR-0206), fetched
+   `/workspace/skills/<name>/<path>` (ADR-0206), and so does each platform skill the run's code
+   or a mounted skill's script names by that path, so one skill's script imports another's
+   (`document-design/scripts/apply-theme.js` serves every Office format). Each is fetched
    from `GET /api/internal/skills/files` through the `skillfiles:{id}:{revision}` cache. An office,
    person or project skill never goes in. A folder the 50 MB budget cannot take, or whose files
    could not be fetched, is named on a `skill not in the run:` line and the run goes ahead. A run
@@ -232,7 +234,9 @@ and answers per proposal (`OperationProposalGroup.tsx`, `bff/proposals/apply-man
   The BFF never calls it. The one run that starts without a conversation, the design system's
   preview, asks the chat tier: `POST /v1/internal/design-preview` (chat role, internal token,
   `apps/agent-host/src/agent_host/routes/design_preview.py`) runs a format skill's own sample
-  script through `run_code` with the system mounted as a run gets it (`agent.tools.execute.preview`).
+  script through `run_code` with the system mounted as a run gets it, beside the published
+  platform skills its scripts import by path, which the BFF sends as `imports`
+  (`agent.tools.execute.preview`).
 - **The libraries** are a fixed manifest (`libraries.json`): docx, exceljs, pdf-lib, unpdf, pptxgenjs,
   vega with vega-lite and vega-interpreter, mathjs, decimal.js, papaparse, date-fns, jszip, marked,
   Forme, and Typst 0.14.2 as WebAssembly with its fonts and diagram packages (fletcher, timeliney,

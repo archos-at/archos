@@ -9,6 +9,7 @@ const REQUEST: DesignSampleRequest = {
   format: 'pdf',
   design: { name: 'Büro Berger', scope: 'organization', revision: 'a'.repeat(64), files: [] },
   skill: [{ path: 'scripts/memo.js', base64: 'eA==' }],
+  imports: [],
 }
 
 const SECRET = 'preview-client-secret' // pragma: allowlist secret

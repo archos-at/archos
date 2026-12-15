@@ -292,6 +292,30 @@ class TestWhatARunReceives:
         assert "SKILL.md" in folders["docx"]
         assert failed == {}
 
+    def test_a_skill_the_code_or_a_mounted_script_imports_goes_into_the_run_with_it(self) -> None:
+        from agent_testing.skill_folders import platform_skill
+
+        shared = platform_skill("document-design", {"SKILL.md": b"d", "scripts/design.js": b"export const x = 1;\n"})
+        word = platform_skill(
+            "docx",
+            {
+                "SKILL.md": b"w",
+                "scripts/memo.js": b'import { x } from "/workspace/skills/document-design/scripts/design.js";\n',
+            },
+        )
+        sheet = platform_skill(
+            "xlsx", {"SKILL.md": b"x", "assets/note.txt": b"/workspace/skills/pdf/ is not an import"}
+        )
+        pdf = platform_skill("pdf", {"SKILL.md": b"p"})
+        office = Skill(name="ours", description="Unser Ablauf.", body="ours body", origin="org", scope="organization")
+        runtime = SkillRuntime((shared, word, sheet, pdf, office))
+        _read(runtime, "xlsx")
+        folders, failed = runtime.run_folders(
+            'import "/workspace/skills/docx/scripts/memo.js"; "/workspace/skills/ours/"'
+        )
+        assert list(folders) == ["xlsx", "docx", "document-design"]
+        assert failed == {}
+
     def test_a_folder_that_cannot_be_fetched_is_named_with_its_reason(self, monkeypatch) -> None:
         from agent_testing.bff import fake_bff
 

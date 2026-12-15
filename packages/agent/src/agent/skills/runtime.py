@@ -3,6 +3,7 @@ from __future__ import annotations
 import functools
 import html
 import logging
+import re
 from collections.abc import Generator
 from collections.abc import Sequence
 from contextlib import contextmanager
@@ -13,6 +14,7 @@ from deepagents.backends import CompositeBackend
 from deepagents.middleware.skills import SkillsMiddleware
 from langchain.agents.middleware.types import ModelRequest
 
+from .backend import RUN_SKILLS_ROOT
 from .backend import SKILLS_ROOT
 from .backend import SkillsBackend
 from .backend import mounted_path
@@ -53,6 +55,18 @@ _CARDS_DOCTRINE = (
 
 
 CATALOG_SOURCE = (SKILLS_ROOT, "Office")
+
+_NAMED_SKILL = re.compile(re.escape(RUN_SKILLS_ROOT) + r"([A-Za-z0-9][A-Za-z0-9_-]*)/")
+_SCRIPT_SUFFIXES = (".js", ".mjs", ".ts", ".py")
+
+
+def named_skills(text: str) -> list[str]:
+    return list(dict.fromkeys(_NAMED_SKILL.findall(text)))
+
+
+def imported_skills(files: dict[str, bytes]) -> list[str]:
+    scripts = (body.decode("utf-8", "replace") for path, body in files.items() if path.endswith(_SCRIPT_SUFFIXES))
+    return named_skills("\n".join(scripts))
 
 
 def skills_middleware(backend: Any) -> SkillsMiddleware:
@@ -165,17 +179,20 @@ class SkillRuntime:
             accepted.append(name)
         return tuple(accepted)
 
-    def run_folders(self) -> tuple[dict[str, dict[str, bytes]], dict[str, str]]:
+    def run_folders(self, code: str = "") -> tuple[dict[str, dict[str, bytes]], dict[str, str]]:
         folders: dict[str, dict[str, bytes]] = {}
         failed: dict[str, str] = {}
-        for name in dict.fromkeys((*self._activated, *self._pinned)):
-            skill = self._by_name[name]
-            if not platform_authored(skill):
+        wanted = [*self._activated, *self._pinned, *named_skills(code)]
+        while wanted:
+            skill = find_skill(self._by_name, wanted.pop(0))
+            if skill is None or skill.name in folders or skill.name in failed or not platform_authored(skill):
                 continue
             try:
-                folders[name] = self._folders.folder(skill)
+                folders[skill.name] = self._folders.folder(skill)
             except SkillFilesUnavailable as exc:
-                failed[name] = str(exc)
+                failed[skill.name] = str(exc)
+                continue
+            wanted.extend(imported_skills(folders[skill.name]))
         return folders, failed
 
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from agent.observability.direct_trace import observed_span
@@ -49,11 +50,19 @@ def _made(files: dict[str, bytes], extension: str) -> tuple[str, bytes]:
     return made[0]
 
 
-async def make_sample(runner_url: str, fmt: str, design: DesignSystem, skill: dict[str, bytes]) -> Sample:
+async def make_sample(
+    runner_url: str,
+    fmt: str,
+    design: DesignSystem,
+    skill: dict[str, bytes],
+    imports: Mapping[str, dict[str, bytes]] | None = None,
+) -> Sample:
     script = skill.get(SAMPLE_SCRIPTS[fmt])
     if script is None:
         raise SampleFailed(f"the {fmt} skill holds no {SAMPLE_SCRIPTS[fmt]}")
     files = {**design.mounted(), **mounted_skill(fmt, skill)}
+    for name, folder in (imports or {}).items():
+        files.update(mounted_skill(name, folder))
     with observed_span("design-preview", metadata={"format": fmt, **design.trace()}) as recorder:
         result = await run_code(
             runner_url, script.decode("utf-8"), language="ts", files=files, timeout_ms=SAMPLE_TIMEOUT_MS

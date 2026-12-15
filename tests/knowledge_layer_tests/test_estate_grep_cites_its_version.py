@@ -23,6 +23,7 @@ SERVED = ServedVersion(
     count=3,
 )
 PINNED = SourceVersion(id=VERSION_ID, number=2, content_hash="sha256:ab12")
+INDEXED = "sha256:" + "ab" * 32
 
 
 class TestGrep:
@@ -38,4 +39,18 @@ class TestGrep:
 
     async def test_a_match_read_only_from_the_index_pins_no_version(self) -> None:
         result = await _backend(Retriever({COLLECTION: _chunks()})).grep("Fluchtweg", output_mode="content")
+        assert result.hits and all(hit.version is None for hit in result.hits)
+
+    async def test_a_match_read_only_from_the_index_names_the_version_the_indexer_read(self) -> None:
+        chunks = _chunks()
+        for chunk in chunks:
+            chunk.metadata["content_hash"] = INDEXED
+        result = await _backend(Retriever({COLLECTION: chunks})).grep("Fluchtweg", output_mode="content")
+        assert result.hits and all(hit.version == SourceVersion(content_hash=INDEXED) for hit in result.hits)
+
+    async def test_a_file_half_read_again_names_no_version(self) -> None:
+        chunks = _chunks()
+        for at, chunk in enumerate(chunks):
+            chunk.metadata["content_hash"] = f"sha256:{at:064x}"
+        result = await _backend(Retriever({COLLECTION: chunks})).grep("Fluchtweg", output_mode="content")
         assert result.hits and all(hit.version is None for hit in result.hits)
