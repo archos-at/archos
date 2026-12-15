@@ -1,12 +1,15 @@
 import 'server-only'
-import { ForbiddenError, UnauthorizedError } from '@/lib/api/errors'
+import { ForbiddenError, UnauthorizedError, isApiError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { findConversationTenancy } from '@/lib/conversations/repository'
+import { findConversationInOrg, findConversationTenancy } from '@/lib/conversations/repository'
+import { getAccessibleDocument } from '@/lib/documents/access'
+import { findDocumentVersion } from '@/lib/documents/version-repository'
 import { personalShelfCollectionName } from '@/lib/personal-shelf/collection'
 import { findProjectCollectionName } from '@/lib/projects/repository'
 import type { VerifiedRequestContext } from '@/lib/request-context'
 import { resolveConversationContext } from './resolve'
-import { decisionOf, signDecision, type ConversationDecision } from './wire'
+import type { ConversationContext } from './types'
+import { decisionOf, signDecision, type ConversationDecision, type TurnFocus, type TurnFocusRequest } from './wire'
 
 export interface TurnDecisionResponse {
   decision: string
@@ -37,11 +40,39 @@ async function assertStaysOnItsSide(body: ConversationDecision): Promise<void> {
   if (projectShelves.some((collection) => !allowed.has(collection))) throw new DecisionLeavesItsSideError()
 }
 
+async function isSubject(conversationId: string | null, documentId: string, organizationId: string): Promise<boolean> {
+  if (!conversationId) return false
+  const conversation = await findConversationInOrg(conversationId, organizationId)
+  return conversation?.subjectResourceType === 'document' && conversation.subjectResourceId === documentId
+}
+
+async function focusInScope(
+  session: AuthorizedSession,
+  context: ConversationContext,
+  requested: TurnFocusRequest,
+): Promise<TurnFocus | null> {
+  let document
+  try {
+    document = await getAccessibleDocument(session, requested.documentId, 'read')
+  } catch (error) {
+    if (isApiError(error)) return null
+    throw error
+  }
+  const scope = new Set([...context.may.shelves.map((entry) => entry.collection), ...context.may.restrictedCollections])
+  if (!scope.has(document.collectionName) && !(await isSubject(context.conversationId, document.id, session.organizationId))) {
+    return null
+  }
+  const versionId = requested.versionId ?? null
+  if (versionId && !(await findDocumentVersion(versionId, document.id, session.organizationId))) return null
+  return { documentId: document.id, versionId, region: requested.region ?? null }
+}
+
 export async function decideTurn(
   session: AuthorizedSession,
   envelope: Pick<VerifiedRequestContext, 'organizationId' | 'userId' | 'conversationId' | 'projectId' | 'contextKind'>,
   answerMessageId: string | null,
   now: number = Date.now(),
+  focus?: TurnFocusRequest | null,
 ): Promise<TurnDecisionResponse> {
   const secret = process.env.INTERNAL_API_TOKEN
   if (!secret) throw new UnauthorizedError('No internal token is configured to sign the turn decision')
@@ -50,7 +81,8 @@ export async function decideTurn(
     projectId: envelope.projectId ?? undefined,
     kind: envelope.contextKind,
   })
-  const body = decisionOf(context, envelope, answerMessageId, now)
+  const decided = decisionOf(context, envelope, answerMessageId, now)
+  const body = focus === undefined ? decided : { ...decided, focus: focus ? await focusInScope(session, context, focus) : null }
   await assertStaysOnItsSide(body)
   const signed = signDecision(body, secret)
   return { decision: signed.header, signature: signed.signature, body }

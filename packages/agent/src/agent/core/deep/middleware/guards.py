@@ -25,6 +25,7 @@ from agent.common.model_vision import model_name_of
 from agent.common.steering import HELD_FOR_STEER
 from agent.common.steering import current_steer_inbox
 from agent.common.steering import is_write_call
+from agent.common.tool_call_scope import tool_call_scope
 from agent.common.tool_errors import render_tool_error
 from agent.common.turn_notices import emit_refused_source
 from agent.common.turn_notices import emit_steered_writes
@@ -121,6 +122,7 @@ class ToolGuardMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
             retrieval_round_scope(executing),
             chat_model_scope(model_name_of(turn_model(request.runtime.context))),
             bound_skills(turn_skills(request.runtime.context)),
+            tool_call_scope(request.tool_call.get("id")),
             nested_calls.refusing(lambda name, args: refusal({"name": name, "args": args})),
         ):
             return await report_collections_read(request, handler)

@@ -391,6 +391,27 @@
     "members": []
   },
   {
+    "name": "ops",
+    "nat_type": "workspace_operations",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "workspace operations pinned as named tools: each runs one operation through the agent's own MCP door as the asker; its results are records of the office's own state, like workspace__call's"
+    },
+    "corpus": null,
+    "status": null,
+    "step": null,
+    "writes_project_state": false,
+    "needs": [
+      "person"
+    ],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "returns workspace records and proposals, not passages; the BFF catalog owns the restricted-folder gate"
+    },
+    "members": []
+  },
+  {
     "name": "present_draft",
     "nat_type": "present_draft",
     "chat": true,

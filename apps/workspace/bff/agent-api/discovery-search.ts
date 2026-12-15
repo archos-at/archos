@@ -7,6 +7,7 @@ import { type SearchableOperation, operationScorer } from '@/lib/text/operation-
 import { AGENT_OPERATIONS } from './catalog'
 import { failure, success } from './discovery-results'
 import { annotationsOf } from './operation'
+import { audienceOf, isPinnedForAgent } from './exposure'
 import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
@@ -24,13 +25,23 @@ interface Hit {
   score: number
 }
 
+function searchable(principal: AgentPrincipal) {
+  const unpinned = (op: { readonly name: string }) => audienceOf(principal) !== 'agent' || !isPinnedForAgent(op.name)
+  return {
+    catalog: visibleOperations(principal).filter(unpinned),
+    backend: visibleBackendOperations(principal).filter(unpinned),
+  }
+}
+
 function scorerFor(ctx: McpCallContext, query: string): (op: SearchableOperation) => number {
-  return operationScorer(query, [...visibleOperations(ctx.principal), ...visibleBackendOperations(ctx.principal)])
+  const { catalog, backend } = searchable(ctx.principal)
+  return operationScorer(query, [...catalog, ...backend])
 }
 
 export function rank(ctx: McpCallContext, query: string, domain: string | undefined): Hit[] {
   const score = scorerFor(ctx, query)
-  const catalog: Hit[] = visibleOperations(ctx.principal)
+  const offered = searchable(ctx.principal)
+  const catalog: Hit[] = offered.catalog
     .filter((op) => !domain || op.domain === domain)
     .map((op) => {
       const annotations = annotationsOf(op)
@@ -43,7 +54,7 @@ export function rank(ctx: McpCallContext, query: string, domain: string | undefi
         score: score(op),
       }
     })
-  const backend: Hit[] = visibleBackendOperations(ctx.principal)
+  const backend: Hit[] = offered.backend
     .filter((op) => !domain || op.domain === domain)
     .map((op) => ({
       name: op.name,

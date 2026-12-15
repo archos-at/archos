@@ -59,6 +59,13 @@ describe('callDecision', () => {
     expect(callDecision(inProduct, op('project-delete'))).toBe('propose')
     expect(callDecision(inProduct, op('project-folder-access-set'))).toBe('propose')
   })
+
+  it('runs a write the exposure config lets the in-product agent make directly (agentWrites: direct)', () => {
+    const mark = { ...op('project-member-add'), name: 'annotation-create' }
+    expect(callDecision(inProduct, mark)).toBe('run')
+    expect(callDecision(person(), mark)).toBe('run')
+    expect(callDecision(inProduct, { ...mark, name: 'task-create' })).toBe('propose')
+  })
 })
 
 describe('visibleOperations', () => {

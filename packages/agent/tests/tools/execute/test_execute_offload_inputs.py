@@ -16,6 +16,7 @@ from agent.tools.documents.scratch import read_scratch
 from agent.tools.documents.scratch import write_scratch
 from agent.tools.execute import run
 from agent.tools.execute import runner_client
+from agent.tools.workspace import presenters as workspace_presenters
 from agent.tools.workspace import register as workspace_register
 from agent.tools.workspace.client import ToolResult
 
@@ -74,7 +75,7 @@ def _workspace_answers(monkeypatch: pytest.MonkeyPatch, structured: dict[str, An
         "call_tool_result",
         lambda *_, **__: ToolResult(text="3 Projekte", structured=structured, is_error=False),
     )
-    monkeypatch.setattr(workspace_register, "_record_read", lambda *_: None)
+    monkeypatch.setattr(workspace_presenters, "_record_read", lambda *_: None)
 
 
 def _path_in(text: str) -> str:

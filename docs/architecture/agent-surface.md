@@ -42,8 +42,11 @@ flowchart LR
    membership, role and permissions are resolved on every call with
    `resolvePinnedRequesterSession` (ADR-0108). Then the request is charged one
    unit of `mcp-request` (`lib/limits/rules.js`: 600 per ten minutes, 30 per five
-   seconds, per member, shared by every client of that person); a spent budget
-   answers 429 with `Retry-After` before any tool runs. One POST carries one
+   seconds, per member, shared by every outside client of that person), or, for
+   the agent in-product, of its own `agent-mcp-request` (1,500 per ten minutes,
+   60 per five seconds, per member), so an outside client cannot spend a turn's
+   budget (ADR-0221); a spent budget answers 429 with `Retry-After` before any
+   tool runs. One POST carries one
    JSON-RPC message: a batch (a body that is an array, dropped from MCP in its
    2025-06-18 revision) is refused with 400 before the caller is resolved, so
    one charge cannot cover a hundred calls. When WorkOS cannot answer who is
@@ -53,8 +56,9 @@ flowchart LR
    this door is an unknown name (`isOnDoor`), and one it does not offer this
    caller is hidden from it (`canSee`). The organization needs the `agent-mcp` flag
    for an external agent. The agent in-product has no
-   such flag, but its writes never run directly, and its reads are held to the
-   conversation's audience (see below).
+   such flag, but its writes are proposals unless the exposure config says
+   `agentWrites: 'direct'`, and its reads are held to the conversation's
+   audience (see below).
 4. **Dispatch.** `dispatch.ts` builds a `Request` from the operation's method and
    path and calls the route's exported handler in-process, inside
    `runAsActingSession`. The handler's factory then resolves the session (now the
@@ -79,7 +83,10 @@ leak its person into the next one.
 The binding also says how the call reached the route. `actingReaderIsAgent()`
 is true for a call whose answer a model reads, and `actingProposalId()` names
 the agent's proposal whose acceptance the call applies (set by the proposal
-applier through `callOperation`'s `origin`). A route that records how a person
+applier through `callOperation`'s `origin`). `actingTurn()` names the turn an
+agent call belongs to: its conversation, the answer it writes and the turn's
+focus (the document, version and region the person has open, signed in the turn
+decision, ADR-0221). A route that records how a person
 decided reads them: an E-Mail-Eingang decision's `via` is `agent_proposal`,
 `agent` or `app` from these, never from the body an agent writes
 (`decisionActor`, `lib/inbound-mail/service.ts`), and a card may then carry no
@@ -103,7 +110,7 @@ is how old the answers about the person may be:
 | Client | A read | A write |
 |---|---|---|
 | External agent | Runs | The client asks its user, driven by the tool annotations. On a 2026-07-28 request from a client that declares form elicitation, the door asks the person itself before a destructive write, and before deciding a proposal (`proposal-apply`, `proposal-dismiss`: `personDecides`), whatever the proposal changes (below). An operation marked `requiresPersonConfirmation` runs only on that yes, and is refused with a link for every client that cannot give it (below) |
-| The agent in-product, in a conversation that is the person's alone | Runs if what it names lies in a project the person may chat in, after what it may carry is recorded on the conversation (below) | Becomes an `operation` proposal. The person accepts it (it runs as them) or dismisses it (ADR-0105). |
+| The agent in-product, in a conversation that is the person's alone | Runs if what it names lies in a project the person may chat in, after what it may carry is recorded on the conversation (below) | Becomes an `operation` proposal. The person accepts it (it runs as them) or dismisses it (ADR-0105). A write marked `agentWrites: 'direct'` runs, past the write gate (below) |
 | The agent in-product, in a shared conversation | Runs only a document's content or a project's facts (`AUDIENCE_READS`), of the conversation's own project or one every reader may open, never of a restricted folder, recorded first; every other read is refused with a sentence the model relays | As above, refused when it names a project outside the audience's reach |
 
 #### The person confirms in their own chat
@@ -270,7 +277,11 @@ A write is a proposal wherever it is made. In a shared conversation it is
 refused when it names a project outside the audience's reach
 (`proposalReachRefusal`): its card, and what the change returns, sit where every
 reader reads them. In a solo conversation the confused-deputy check (the
-requester may read every target) is the whole check.
+requester may read every target) is the whole check. A write the agent makes
+directly (`agentWrites: 'direct'`) passes the same two checks in `write-gate.ts`
+instead of the read gate, and a canvas write everyone who opens the document
+sees (`SHARED_WRITES`) is refused once the conversation recorded a restricted
+folder, another project or the owner's shelf.
 
 `read-gate.spec.ts` walks the real catalog and every backend operation with the
 real judge, and fails if any read outside `AUDIENCE_READS` reaches
@@ -563,7 +574,8 @@ is no operation, or an operation without an entry, does not compile (the object
 | Field | Audience | Values |
 |---|---|---|
 | `external` | an outside agent on an office door (`/api/mcp`, `/api/a2a`), and the OpenAPI document | `true` / `false` |
-| `agent` | the in-product agent on its workspace door | `true`; `false`; `'native:<tool>'`: the agent does it with that native tool, so the door hides the operation from it |
+| `agent` | the in-product agent on its workspace door | `true`; `false`; `'tool'`: served to it as a named tool (`pinned_tools.json`, written by `pinned-tools.spec.ts`), so its search and describe hide it and `call-operation` still runs it; `'native:<tool>'`: the agent does it with that native tool, so the door hides the operation from it |
+| `agentWrites` | how a write by the in-product agent runs | `'propose'` (the default) or `'direct'`, with the `reason`; seeded with the writes its native tools already make directly (the canvas marks and replies, `remember`) (ADR-0221) |
 | `platform` | platform staff on the platform door (ADR-0126) | `true` for the `platform` domain, absent elsewhere |
 | `app` | an MCP Apps view in an outside agent's host (ADR-0142) | `true` on an app-only tool (`catalog/app-views.ts`) only, with `external` and `piloti` false: a card's button, listed with `_meta.ui.visibility: ["app"]` |
 | `withheld` | nobody | `{ category, reason }`: `external-service`, `product-config`, `model-compute`, `ui-state`, `evidence`, `tenant-content` (a console operation that reads what offices wrote, ADR-0160) |
@@ -591,7 +603,8 @@ ceiling.
 **Changing an entry.**
 
 1. Edit the entry, with a `reason` unless it becomes `OFFERED`.
-2. `task generate` rewrites `tests/fixtures/exposure.json` (the docs' and Python's copy) and the
+2. `task generate` rewrites `tests/fixtures/exposure.json` (the docs' and Python's copy),
+   `packages/agent/src/agent/tools/workspace/pinned_tools.json` (the `'tool'` entries) and the
    workspace eval's catalog (what the agent sees).
 3. `.venv/bin/pytest packages/agent/tests/tools/test_exposure_config.py` checks that
    every `native:<tool>` is a tool the agent has.
@@ -1308,8 +1321,13 @@ And two PostHog events, sent through the collector (ADR-0119):
 The agent reaches the workspace through the same server, as one more client. In a
 turn it echoes the turn's signed request-context envelope; the BFF resolves the
 person it names and builds the pinned session. Python never signs an envelope. A
-read runs when what it names lies in the conversation audience's reach ([above](#reads-in-a-conversation)). A
-write never runs: it becomes an `operation` proposal, shown as a card,
+read runs when what it names lies in the conversation audience's reach ([above](#reads-in-a-conversation)).
+A read of an engine in the agent host (`callBackendOperation`) of the turn's own
+project carries the turn's own envelope and decision, unchanged, so it keeps the
+conversation's shelves; any other is signed afresh for its project, without the
+conversation. Its text reaches the agent as the tool wrote it; only an outside
+agent's is renamed and fitted (`withDoorText`). A
+write runs only when its entry says `agentWrites: 'direct'`; any other becomes an `operation` proposal, shown as a card,
 that the person accepts or dismisses (ADR-0105). The accepting person's session is
 the one the operation runs in. A turn in no project files the proposal on the
 organization, and the same call repeated for the same person while its proposal

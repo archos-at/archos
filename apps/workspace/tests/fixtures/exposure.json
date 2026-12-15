@@ -1,5 +1,5 @@
 {
- "comment": "Who sees each capability: apps/workspace/bff/agent-api/exposure.config.ts, written by exposure.config.spec.ts (`task generate`). `agent` is true, false or \"native:<tool>\" (the in-product agent uses that tool; the door hides the operation from it). `appTools` are the MCP Apps views’ app-only tools (ADR-0142), each running the operation it names.",
+ "comment": "Who sees each capability: apps/workspace/bff/agent-api/exposure.config.ts, written by exposure.config.spec.ts (`task generate`). `agent` is true, false, \"tool\" (served to the in-product agent as a named tool, pinned_tools.json) or \"native:<tool>\" (the in-product agent uses that tool; the door hides the operation from it). `agentWrites` is how a write by the in-product agent runs: \"direct\", or null for a proposal. `appTools` are the MCP Apps views’ app-only tools (ADR-0142), each running the operation it names.",
  "operations": {
   "classification-evaluate": {
    "kind": "catalog",
@@ -7,6 +7,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -17,6 +18,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "which base a project’s answers rest on is the person’s confirmation; the agent shows the base, the person confirms it"
@@ -27,6 +29,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -37,6 +40,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -47,6 +51,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -57,6 +62,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -67,6 +73,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -77,6 +84,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -87,6 +95,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -97,6 +106,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -107,6 +117,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -117,6 +128,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -127,6 +139,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -137,6 +150,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -147,6 +161,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -157,6 +172,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -167,6 +183,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -177,6 +194,7 @@
    "sensitivity": "access",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -187,6 +205,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -197,6 +216,7 @@
    "sensitivity": "access",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -207,6 +227,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:remember",
+   "agentWrites": "direct",
    "platform": false,
    "withheld": null,
    "reason": "The agent keeps a note with its own `remember`, which records where the finding came from and keeps a restricted one in its project"
@@ -217,6 +238,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -227,6 +249,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -237,6 +260,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -247,6 +271,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -257,6 +282,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -267,6 +293,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -277,6 +304,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -287,6 +315,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -297,6 +326,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -307,6 +337,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -317,6 +348,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -327,6 +359,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -337,6 +370,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -347,6 +381,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -357,6 +392,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -367,6 +403,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -377,6 +414,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -387,6 +425,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -397,6 +436,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -407,6 +447,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -417,6 +458,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -430,6 +472,7 @@
    "sensitivity": "control",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -443,6 +486,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -453,6 +497,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -463,6 +508,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -473,6 +519,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -483,6 +530,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -493,6 +541,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -503,6 +552,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -513,6 +563,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -523,6 +574,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -533,6 +585,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -543,6 +596,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -553,6 +607,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -563,6 +618,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -573,6 +629,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -583,6 +640,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -593,6 +651,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -603,6 +662,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -613,6 +673,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -623,6 +684,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -633,6 +695,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -643,6 +706,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -653,6 +717,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -663,6 +728,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -673,6 +739,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -683,6 +750,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -693,6 +761,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -703,6 +772,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -713,6 +783,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -723,6 +794,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -733,6 +805,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -743,6 +816,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -753,6 +827,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -763,6 +838,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -773,6 +849,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -783,6 +860,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -793,6 +871,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -803,6 +882,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -816,6 +896,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -826,6 +907,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -836,6 +918,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -846,6 +929,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -856,6 +940,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -866,6 +951,7 @@
    "sensitivity": "control",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -876,6 +962,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -886,6 +973,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -896,6 +984,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -906,6 +995,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -916,6 +1006,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -926,6 +1017,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -936,6 +1028,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -946,6 +1039,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -956,6 +1050,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -966,6 +1061,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -976,6 +1072,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -986,6 +1083,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -996,6 +1094,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1006,6 +1105,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1016,6 +1116,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1026,6 +1127,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1036,6 +1138,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1046,6 +1149,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1056,6 +1160,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1066,6 +1171,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1076,6 +1182,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1086,6 +1193,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1096,6 +1204,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1106,6 +1215,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "whether a file in an ordinary folder becomes a norm the office relies on, or stays an ordinary file for good, is the person’s decision"
@@ -1116,6 +1226,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1126,6 +1237,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1136,6 +1248,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1146,6 +1259,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1156,6 +1270,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1166,6 +1281,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1176,6 +1292,7 @@
    "sensitivity": "access",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -1186,6 +1303,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1196,6 +1314,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1206,6 +1325,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1216,6 +1336,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1226,6 +1347,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1236,6 +1358,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1246,6 +1369,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1256,6 +1380,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1266,6 +1391,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1276,6 +1402,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1286,6 +1413,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1296,6 +1424,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1306,6 +1435,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1316,6 +1446,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1326,6 +1457,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1336,6 +1468,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1346,6 +1479,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1356,6 +1490,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1366,6 +1501,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1376,6 +1512,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1386,6 +1523,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1396,6 +1534,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1406,6 +1545,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1416,6 +1556,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "evidence",
@@ -1429,6 +1570,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "held mail is unconfirmed third-party content nobody has filed yet; the agent reads it once a person filed it into the project"
@@ -1439,6 +1581,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "warns colleagues in their inbox that a mail is fraud; only a person who read the mail makes that call, never an agent or an outside one a mail could steer"
@@ -1449,6 +1592,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1459,6 +1603,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "held mail is unconfirmed third-party content nobody has filed yet; the agent reads it once a person filed it into the project"
@@ -1469,6 +1614,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1479,6 +1625,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent holds no Outlook archive: the bytes come from the person’s disk, and a part is larger than any proposal a person can read"
@@ -1489,6 +1636,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1499,6 +1647,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1509,6 +1658,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent holds no Outlook archive: the bytes come from the person’s disk, and a part is larger than any proposal a person can read"
@@ -1519,6 +1669,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent holds no Outlook archive: the bytes come from the person’s disk, and a part is larger than any proposal a person can read"
@@ -1529,6 +1680,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1539,6 +1691,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "evidence",
@@ -1552,6 +1705,7 @@
    "sensitivity": "control",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -1562,6 +1716,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1572,6 +1727,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1582,6 +1738,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "a standing decision is the person’s own; the agent neither makes nor ends it"
@@ -1592,6 +1749,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1602,6 +1760,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:canvas__mark",
+   "agentWrites": "direct",
    "platform": false,
    "withheld": null,
    "reason": "The agent marks a document, and answers in a mark’s thread, with its own canvas tools, anchored where it looked"
@@ -1612,6 +1771,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:canvas__delete",
+   "agentWrites": "direct",
    "platform": false,
    "withheld": null,
    "reason": "The agent marks a document, and answers in a mark’s thread, with its own canvas tools, anchored where it looked"
@@ -1622,6 +1782,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1632,6 +1793,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1642,6 +1804,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1652,6 +1815,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1662,6 +1826,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "a photo comes from a person’s camera or disk into the item they write; the agent marks and replies with its own canvas tools, which carry none"
@@ -1672,6 +1837,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1682,6 +1848,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1692,6 +1859,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:canvas__reply",
+   "agentWrites": "direct",
    "platform": false,
    "withheld": null,
    "reason": "The agent marks a document, and answers in a mark’s thread, with its own canvas tools, anchored where it looked"
@@ -1702,6 +1870,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1712,6 +1881,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1722,6 +1892,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1732,6 +1903,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1742,6 +1914,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1752,6 +1925,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:canvas__update",
+   "agentWrites": "direct",
    "platform": false,
    "withheld": null,
    "reason": "The agent marks a document, and answers in a mark’s thread, with its own canvas tools, anchored where it looked"
@@ -1762,6 +1936,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1772,6 +1947,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:drawing_measure",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
@@ -1782,6 +1958,7 @@
    "sensitivity": "control",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -1792,6 +1969,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1802,6 +1980,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1812,6 +1991,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1822,6 +2002,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1832,6 +2013,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1842,6 +2024,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1852,6 +2035,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1862,6 +2046,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1872,6 +2057,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1882,6 +2068,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1892,6 +2079,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1902,6 +2090,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "a person undoes their own correction of a room outline; the agent never redraws or restores one for them"
@@ -1912,6 +2101,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "a person corrects a room outline they see on the sheet; the agent reports the rooms it read and never redraws one for them"
@@ -1922,6 +2112,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1932,6 +2123,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1942,6 +2134,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1952,6 +2145,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1962,6 +2156,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1972,6 +2167,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1982,6 +2178,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -1992,6 +2189,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2002,6 +2200,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2012,6 +2211,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2022,6 +2222,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2032,6 +2233,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2042,6 +2244,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2052,6 +2255,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2062,6 +2266,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2072,6 +2277,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2082,6 +2288,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2092,6 +2299,7 @@
    "sensitivity": null,
    "external": false,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
@@ -2102,6 +2310,7 @@
    "sensitivity": null,
    "external": false,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
@@ -2112,6 +2321,7 @@
    "sensitivity": null,
    "external": false,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
@@ -2122,6 +2332,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2132,6 +2343,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2142,6 +2354,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them"
@@ -2152,6 +2365,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2162,6 +2376,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2172,6 +2387,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2182,6 +2398,7 @@
    "sensitivity": "control",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -2192,6 +2409,7 @@
    "sensitivity": "access",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -2202,6 +2420,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2212,6 +2431,7 @@
    "sensitivity": "access",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -2222,6 +2442,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2232,6 +2453,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2242,6 +2464,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2252,6 +2475,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2262,6 +2486,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2272,6 +2497,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2282,6 +2508,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2292,6 +2519,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2302,6 +2530,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2312,6 +2541,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2322,6 +2552,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2332,6 +2563,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2342,6 +2574,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2352,6 +2585,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2362,6 +2596,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2372,6 +2607,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)"
@@ -2382,6 +2618,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)"
@@ -2392,6 +2629,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)"
@@ -2402,6 +2640,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with its canvas tools while it answers"
@@ -2412,6 +2651,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with its canvas tools while it answers"
@@ -2422,6 +2662,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2432,6 +2673,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2442,6 +2684,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2452,6 +2695,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "model-compute",
@@ -2465,6 +2709,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2475,6 +2720,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2485,6 +2731,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2495,6 +2742,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2505,6 +2753,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2515,6 +2764,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2525,6 +2775,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2535,6 +2786,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2545,6 +2797,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2555,6 +2808,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2565,6 +2819,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2575,6 +2830,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2585,6 +2841,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2595,6 +2852,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2605,6 +2863,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2615,6 +2874,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2625,6 +2885,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2635,6 +2896,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -2648,6 +2910,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -2661,6 +2924,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "model-compute",
@@ -2674,6 +2938,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2684,6 +2949,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2694,6 +2960,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2704,6 +2971,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2714,6 +2982,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2724,6 +2993,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2734,6 +3004,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2744,6 +3015,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them"
@@ -2754,6 +3026,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2764,6 +3037,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2774,6 +3048,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2784,6 +3059,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2794,6 +3070,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2804,6 +3081,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2814,6 +3092,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -2827,6 +3106,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -2840,6 +3120,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -2853,6 +3134,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -2866,6 +3148,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -2879,6 +3162,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2889,6 +3173,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -2902,6 +3187,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2912,6 +3198,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -2925,6 +3212,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2935,6 +3223,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2945,6 +3234,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:remember",
+   "agentWrites": "direct",
    "platform": false,
    "withheld": null,
    "reason": "The agent keeps a note about the person with its own `remember` (scope `personal`), which records the conversation it came from"
@@ -2955,6 +3245,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2965,6 +3256,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2975,6 +3267,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2985,6 +3278,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -2995,6 +3289,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3005,6 +3300,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them"
@@ -3015,6 +3311,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them"
@@ -3025,6 +3322,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3035,6 +3333,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3045,6 +3344,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -3058,6 +3358,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -3071,6 +3372,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -3084,6 +3386,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -3097,6 +3400,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3107,6 +3411,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3117,6 +3422,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3127,6 +3433,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3137,6 +3444,7 @@
    "sensitivity": "access",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -3147,6 +3455,7 @@
    "sensitivity": "access",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -3157,6 +3466,7 @@
    "sensitivity": "access",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -3167,6 +3477,7 @@
    "sensitivity": "access",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -3177,6 +3488,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -3190,6 +3502,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -3203,6 +3516,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3213,6 +3527,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:create_task",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent proposes a task, or commissions a run, with its own `create_task`, whose card the person confirms"
@@ -3223,6 +3538,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3233,6 +3549,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3243,6 +3560,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3253,6 +3571,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3263,6 +3582,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3273,6 +3593,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3283,6 +3604,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3293,6 +3615,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3303,6 +3626,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3313,6 +3637,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3323,6 +3648,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3333,6 +3659,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3343,6 +3670,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3353,6 +3681,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3363,6 +3692,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3373,6 +3703,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -3386,6 +3717,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3396,6 +3728,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent is given the office’s skills at turn start and reads one with its own `read_file`, which the turn records; the door offers them to outside agents"
@@ -3406,6 +3739,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3416,6 +3750,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3426,6 +3761,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "model-compute",
@@ -3439,6 +3775,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent is given the office’s skills at turn start and reads one with its own `read_file`, which the turn records; the door offers them to outside agents"
@@ -3449,6 +3786,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3459,6 +3797,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "external-service",
@@ -3472,6 +3811,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3482,6 +3822,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3492,6 +3833,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "which documents the office relies on in its answers is the person’s decision; the agent proposes, the person confirms"
@@ -3502,6 +3844,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3512,6 +3855,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3522,6 +3866,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3532,6 +3877,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3542,6 +3888,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3552,6 +3899,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "whether a licensed copy’s text may reach a model is the office’s statement about its own licence; only the person makes it"
@@ -3562,6 +3910,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3572,6 +3921,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3582,6 +3932,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3592,6 +3943,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3602,6 +3954,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3612,6 +3965,7 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "which documents the office relies on in its answers is the person’s decision; the agent proposes, the person confirms"
@@ -3622,6 +3976,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3632,6 +3987,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3642,6 +3998,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3652,6 +4009,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3662,6 +4020,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3672,6 +4031,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3682,6 +4042,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3692,6 +4053,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3702,6 +4064,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3712,6 +4075,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3722,6 +4086,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "external-service",
@@ -3735,6 +4100,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3745,6 +4111,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3755,6 +4122,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3765,6 +4133,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3775,6 +4144,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3785,6 +4155,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3795,6 +4166,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3805,6 +4177,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3815,6 +4188,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:ifc_query",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent counts and reads the model with its own `ifc_query`, which says what the export cannot answer"
@@ -3825,6 +4199,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3835,6 +4210,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3845,6 +4221,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3855,6 +4232,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3865,6 +4243,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3875,6 +4254,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3885,6 +4265,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3895,6 +4276,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3905,6 +4287,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3915,6 +4298,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3925,6 +4309,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3935,6 +4320,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3945,6 +4331,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3955,6 +4342,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3965,6 +4353,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -3975,6 +4364,7 @@
    "sensitivity": "secret",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "external-service",
@@ -3988,6 +4378,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4001,6 +4392,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4014,6 +4406,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4027,6 +4420,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4040,6 +4434,7 @@
    "sensitivity": "control",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4053,6 +4448,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -4063,6 +4459,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4076,6 +4473,7 @@
    "sensitivity": "control",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4089,6 +4487,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -4099,6 +4498,7 @@
    "sensitivity": "control",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4112,6 +4512,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -4122,6 +4523,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4135,6 +4537,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4148,6 +4551,7 @@
    "sensitivity": "secret",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4161,6 +4565,7 @@
    "sensitivity": "secret",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4174,6 +4579,7 @@
    "sensitivity": "secret",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4187,6 +4593,7 @@
    "sensitivity": "secret",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4200,6 +4607,7 @@
    "sensitivity": "secret",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4213,6 +4621,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -4223,6 +4632,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:remember",
+   "agentWrites": "direct",
    "platform": false,
    "withheld": null,
    "reason": "The agent keeps a note with its own `remember`, which records where the finding came from and keeps a restricted one in its project"
@@ -4233,6 +4643,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -4243,6 +4654,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -4253,6 +4665,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -4263,6 +4676,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4276,6 +4690,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4289,6 +4704,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4302,6 +4718,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4315,6 +4732,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4328,6 +4746,7 @@
    "sensitivity": "access",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -4338,6 +4757,7 @@
    "sensitivity": "access",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -4348,6 +4768,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -4358,6 +4779,7 @@
    "sensitivity": "access",
    "external": true,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
@@ -4368,6 +4790,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4381,6 +4804,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4394,6 +4818,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -4404,6 +4829,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4417,6 +4843,7 @@
    "sensitivity": "control",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4430,6 +4857,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4443,6 +4871,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4456,6 +4885,7 @@
    "sensitivity": "control",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "external-service",
@@ -4469,6 +4899,7 @@
    "sensitivity": "control",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -4482,6 +4913,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -4492,6 +4924,7 @@
    "sensitivity": null,
    "external": true,
    "agent": true,
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": null
@@ -4502,6 +4935,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -4515,6 +4949,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -4528,6 +4963,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -4541,6 +4977,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "ui-state",
@@ -4554,6 +4991,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content"
@@ -4564,6 +5002,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content"
@@ -4574,6 +5013,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content"
@@ -4584,6 +5024,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content"
@@ -4594,6 +5035,7 @@
    "sensitivity": "secret",
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4604,6 +5046,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4614,6 +5057,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -4627,6 +5071,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -4640,6 +5085,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -4653,6 +5099,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -4666,6 +5113,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -4679,6 +5127,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -4692,6 +5141,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -4705,6 +5155,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4715,6 +5166,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4725,6 +5177,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4735,6 +5188,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4745,6 +5199,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4755,6 +5210,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4765,6 +5221,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4775,6 +5232,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4785,6 +5243,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4795,6 +5254,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4805,6 +5265,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4815,6 +5276,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4825,6 +5287,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4835,6 +5298,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4845,6 +5309,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4855,6 +5320,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4865,6 +5331,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4875,6 +5342,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4885,6 +5353,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4895,6 +5364,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4905,6 +5375,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4915,6 +5386,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4925,6 +5397,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4935,6 +5408,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4945,6 +5419,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4955,6 +5430,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4965,6 +5441,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4975,6 +5452,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4985,6 +5463,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -4995,6 +5474,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5005,6 +5485,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5015,6 +5496,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5025,6 +5507,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5035,6 +5518,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5045,6 +5529,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5055,6 +5540,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5065,6 +5551,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5075,6 +5562,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -5088,6 +5576,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -5101,6 +5590,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -5114,6 +5604,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -5127,6 +5618,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5137,6 +5629,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5147,6 +5640,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5157,6 +5651,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5167,6 +5662,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "product-config",
@@ -5180,6 +5676,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5190,6 +5687,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5200,6 +5698,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5210,6 +5709,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5220,6 +5720,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5230,6 +5731,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5240,6 +5742,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5250,6 +5753,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5260,6 +5764,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5270,6 +5775,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -5283,6 +5789,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5293,6 +5800,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5303,6 +5811,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5313,6 +5822,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5323,6 +5833,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -5336,6 +5847,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -5349,6 +5861,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -5362,6 +5875,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5372,6 +5886,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5382,6 +5897,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5392,6 +5908,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5402,6 +5919,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5412,6 +5930,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5422,6 +5941,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5432,6 +5952,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5442,6 +5963,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5452,6 +5974,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5462,6 +5985,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5472,6 +5996,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5482,6 +6007,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5492,6 +6018,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5502,6 +6029,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5512,6 +6040,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5522,6 +6051,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5532,6 +6062,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
@@ -5542,6 +6073,7 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
+   "agentWrites": null,
    "platform": false,
    "withheld": {
     "category": "tenant-content",
@@ -5555,6 +6087,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:knowledge_search",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
@@ -5565,6 +6098,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:read_file",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
@@ -5575,6 +6109,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:list_files",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
@@ -5585,6 +6120,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:look",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
@@ -5595,6 +6131,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:ifc_measure",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
@@ -5605,6 +6142,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:drawing_measure",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
@@ -5615,6 +6153,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:dxf_measure",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
@@ -5625,6 +6164,7 @@
    "sensitivity": null,
    "external": true,
    "agent": "native:law_lookup",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
    "reason": "The agent reads with this native tool itself; the door offers it to outside agents"

@@ -18,7 +18,16 @@ from pydantic_core import to_jsonable_python
 from agent.common.backend_tools import is_backend_read_tool
 from agent.common.backend_tools import reading_only
 from agent.common.grounding_block import strip_trace_lanes
+from agent.common.turn_decision import DECISION_HEADER
+from agent.common.turn_decision import SIGNATURE_HEADER
+from agent.common.turn_decision import TurnDecision
+from agent.common.turn_decision import bind_turn_decision
+from agent.common.turn_decision import reset_turn_decision
+from agent.common.turn_decision import verify_decision
 from agent.common.turn_file_kinds import stating
+from agent.knowledge.restricted_use import bind_restricted_use
+from agent.knowledge.restricted_use import reset_restricted_use
+from agent.knowledge.restricted_use import restricted_use_from_decision
 from agent.project_context import ORGANIZATION_ID_HEADER
 from agent.project_context import PROJECT_ID_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
@@ -87,6 +96,40 @@ def _turn_headers(request: Request, context: RequestContext) -> Iterator[None]:
         state.metadata.reset(token)
 
 
+def _forwarded_decision(request: Request, context: RequestContext) -> TurnDecision | None:
+    header, signature = request.headers.get(DECISION_HEADER), request.headers.get(SIGNATURE_HEADER)
+    if not header and not signature:
+        return None
+    decision = verify_decision(header, signature, os.environ.get("INTERNAL_API_TOKEN"))
+    if (
+        decision is None
+        or decision.user_id != context.user_id
+        or decision.organization_id != context.organization_id
+        or (context.conversation_id is not None and decision.conversation_id != context.conversation_id)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail={"error": "turn_decision_invalid", "detail": "a signed, current decision for this envelope's turn"},
+        )
+    return decision
+
+
+@contextmanager
+def _turn_decision(decision: TurnDecision | None, context: RequestContext) -> Iterator[None]:
+    if decision is None:
+        yield
+        return
+    bound = bind_turn_decision(decision)
+    use = bind_restricted_use(
+        restricted_use_from_decision(decision, context, answer_message_id=decision.answer_message_id)
+    )
+    try:
+        yield
+    finally:
+        reset_restricted_use(use)
+        reset_turn_decision(bound)
+
+
 @contextmanager
 def _metered_call() -> Iterator[None]:
     from agent.common.cost_tracking import track_llm_costs
@@ -128,6 +171,7 @@ def add_internal_tool_routes(router: APIRouter) -> None:
         if not is_backend_read_tool(name):
             raise HTTPException(status_code=404, detail={"error": "unknown_tool", "tool": name})
         context = _verified_context(request)
+        decision = _forwarded_decision(request, context)
 
         builder = get_active_builder()
         if builder is None:
@@ -144,7 +188,13 @@ def add_internal_tool_routes(router: APIRouter) -> None:
                 detail={"error": "invalid_arguments", "tool": name, "issues": exc.errors(include_input=False)},
             ) from exc
 
-        with _turn_headers(request, context), _stated(call.stated_kinds), _metered_call(), reading_only():
+        with (
+            _turn_headers(request, context),
+            _turn_decision(decision, context),
+            _stated(call.stated_kinds),
+            _metered_call(),
+            reading_only(),
+        ):
             try:
                 result = await function.ainvoke(arguments)
             except Exception as exc:

@@ -19,7 +19,6 @@ from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
-from agent.common.turn_status import record_lane_hit
 from agent.observability.langfuse_trace_attributes import add_trace_tag
 from agent.observability.retrieval_trace import emit_step_span
 from agent.turn.response import turn_answer_message_id
@@ -28,23 +27,15 @@ from nat.plugin_api import FunctionGroup
 from nat.plugin_api import FunctionGroupBaseConfig
 from nat.plugin_api import register_function_group
 
-from ..execute.tool_data import WORKSPACE_ABOUT
-from ..execute.tool_data import ToolData
-from ..execute.tool_data import keep_tool_data
-from .cards import REVISION_COMPARE_OPERATION
-from .cards import emit_operation_proposal_card
-from .cards import emit_revision_compare_card
-from .cards import proposal_from
 from .client import CALL_OPERATION
 from .client import ToolResult
 from .client import WorkspaceError
 from .client import call_tool_result
+from .presenters import presenter_for
 
 logger = logging.getLogger(__name__)
 
 FEATURE_TAG = "feature:workspace-mcp"
-
-WORKSPACE_SHELF = "workspace"
 
 SERVER_TOOLS = {
     "search": "search-operations",
@@ -146,6 +137,9 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         outcome.failed = True
         _observe(step, {"tool": SERVER_TOOLS[step]}, {"refused": "no_envelope"})
         return _NO_ENVELOPE
+    presenter = presenter_for(str(arguments.get("name") or "")) if step == "call" else None
+    if presenter is not None:
+        arguments = await presenter.prepare(arguments)
     try:
         result = await asyncio.to_thread(
             call_tool_result, SERVER_TOOLS[step], arguments, envelope, answer_message_id=_answer_message_id()
@@ -165,57 +159,10 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
     if result.is_error and _ROUTE_RATE_LIMITED.search(text):
         _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"status": 429})
         return RATE_LIMITED
-    if step == "call":
-        text = _show_proposal(result.structured, arguments, text, observed)
-        if arguments.get("name") == REVISION_COMPARE_OPERATION:
-            number = emit_revision_compare_card(result.structured, arguments.get("input"))
-            observed["compare_card"] = number
-            if number is not None:
-                text = f"{text}\n\nThe person sees both pages side by side, the changes boxed: [[card:{number}]]."
-        _record_read(result, arguments, observed)
-        handed = await _hand_over_read(result, arguments, observed)
-        text = f"{text}\n\n{handed}" if handed else text
+    if presenter is not None:
+        text = await presenter.present(result, arguments, observed)
     _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, observed)
     return text
-
-
-async def _hand_over_read(result: Any, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:
-    structured = result.structured
-    operation = str(arguments.get("name") or "").strip()
-    if "proposed" in outcome or result.is_error or not structured or not operation:
-        return ""
-    return await keep_tool_data(
-        ToolData(
-            tool="workspace",
-            operation=operation,
-            about=WORKSPACE_ABOUT.get(operation, operation),
-            content=structured,
-            provenance="As the workspace answered the operation for the signed-in person; nothing was computed.",
-        )
-    )
-
-
-def _record_read(result: Any, arguments: dict[str, Any], outcome: dict[str, Any]) -> None:
-    if "proposed" in outcome or result.is_error:
-        return
-    operation = str(arguments.get("name") or "").strip()
-    if operation:
-        record_lane_hit(operation, shelf=WORKSPACE_SHELF)
-
-
-_PROPOSED_WITHOUT_CARD = " The card could not be shown in this run; the proposal waits in the person's inbox."
-
-
-def _show_proposal(
-    structured: dict[str, Any] | None, arguments: dict[str, Any], text: str, outcome: dict[str, Any]
-) -> str:
-    proposal = proposal_from(structured)
-    if proposal is None:
-        return text
-    shown = emit_operation_proposal_card(proposal, arguments.get("input"))
-    outcome.update({"proposed": proposal.operation, "card": shown})
-    text = f"{text} Proposal {proposal.proposal_id}: {proposal.summary.rstrip('.')}."
-    return text if shown else text + _PROPOSED_WITHOUT_CARD
 
 
 async def read_operation(name: str, input: dict[str, Any]) -> dict[str, Any] | None:  # noqa: A002 - the server's own argument name
