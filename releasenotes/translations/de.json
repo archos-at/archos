@@ -484,6 +484,10 @@
     "de": "Ein Dokument, auf das Sie nur Lesezugriff haben, zeigt unter dem Plan keinen leeren Punkt mehr an, und der Zoom wird auf Deutsch als „125 %“ angezeigt."
   },
   {
+    "en": "A document {productName} filed now takes a new Fassung the way any other does: upload a file under the same name and choose „Ersetzen“. Before, the upload was refused or left a second document of that name beside the first.",
+    "de": "Ein in {productName} abgelegtes Dokument erhält jetzt wie jedes andere eine neue Fassung: Laden Sie eine Datei mit demselben Namen hoch und wählen Sie „Ersetzen“. Bisher wurde der Upload abgelehnt oder ein zweites Dokument mit demselben Namen neben dem ersten abgelegt."
+  },
+  {
     "en": "A document's \"…\" menu no longer offers \"Erneut lesen\" for a file that would fail the same way again; it now agrees with the preview, which asks you to upload a new version instead.",
     "de": "Für eine Datei, bei der derselbe Fehler erneut auftreten würde, bietet das Menü „…“ eines Dokuments nicht mehr „Erneut lesen“ an; es stimmt nun mit der Vorschau überein, die Sie stattdessen zum Upload einer neuen Version auffordert."
   },
