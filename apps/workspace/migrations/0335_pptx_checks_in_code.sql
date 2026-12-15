@@ -8,18 +8,21 @@
 -- returns what it measured: overlaps, leftover placeholder text and orphans (a
 -- last line of one word). columns(), rows() and inset() split a box, and the
 -- slide's margins and gap are the design system's slide slot when it has one.
+-- document-design and the pptx skill let a chart take the colours of a
+-- convention the reader reads as meaning (existing, demolished and new work,
+-- energy classes, status), as the brand default's README now says.
 --
 -- Generated through `bff/skills/folder.ts` as 0334 was: the folder is
 -- validated as a platform skill, and name, description, metadata, body and
--- `revision` are what folder.ts derives. An edit to pptx made in
--- Platform -> Skills is overwritten.
+-- `revision` are what folder.ts derives. An edit to pptx or
+-- document-design made in Platform -> Skills is overwritten.
 
--- pptx: 8 files, revision 7137d5d237a7ffda3117605a088b5ece2bb00f2f2d6d46d2870c3bcd08c2bee7
+-- pptx: 8 files, revision cb08153d3eec9cb3c2ed328930ce5a82cd940a7555ef0da9feee43e60afd828a
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'pptx',
   $s_fa5785d8$Making a PowerPoint deck? Slides people respect, one idea each, composed in the office's design system and looked at slide by slide.$s_fa5785d8$,
-  $s_ca3f3389$# A PowerPoint deck
+  $s_c008282d$# A PowerPoint deck
 
 An architect judges a deck slide by slide, in the first seconds. The goal: the
 person presents it as the office's own without touching it.
@@ -156,8 +159,8 @@ is the floor).
   `[top, right, bottom, left]`, each
   `{ type: "solid", pt, color }` or `{ type: "none" }`. A long table runs off
   the slide: split it.
-- **Charts** stay native (`addChart`), in the design system's series, faces
-  and quiet axes. Values on the bars are `showValue` with `dataLabelPosition`
+- **Charts** stay native (`addChart`), in the design system's faces and quiet
+  axes, coloured by `series` or by the convention the colour means (README). Values on the bars are `showValue` with `dataLabelPosition`
   and `dataLabelFormatCode`, then `valAxisHidden`; `showLegend: false` for one
   series. One series with a `chartColors` entry per bar colours bar by bar:
   `accent` on the one that matters. A format code follows the viewer's Office
@@ -191,9 +194,9 @@ page 1.
    sentence. A deck held back reaches nobody.
 
 The preview has the design system's faces installed. A face that is only named
-shows a fallback there: give its boxes a tenth more room.$s_ca3f3389$,
+shows a fallback there: give its boxes a tenth more room.$s_c008282d$,
   $s_74b6d0cf${"agents":"researcher","title":"PowerPoint decks"}$s_74b6d0cf$::jsonb,
-  true, 'always', '7137d5d237a7ffda3117605a088b5ece2bb00f2f2d6d46d2870c3bcd08c2bee7', 'migration'
+  true, 'always', 'cb08153d3eec9cb3c2ed328930ce5a82cd940a7555ef0da9feee43e60afd828a', 'migration'
 )
 ON CONFLICT ("name") DO UPDATE SET
   "description" = EXCLUDED."description",
@@ -257,7 +260,7 @@ They learned from these sources, read on 2026-11-18; no text or code was copied:
   MIT License. Taken as structure only: a description that says when to use the
   skill, and short, focused skills instead of one long one.
 $f_a612fba9$, 'UTF8'), 3093, 'a612fba9fe11d274b925fa6174ed9e91688dcbcab944443a143c62c262c69346', true),
-  ('SKILL.md', convert_to($f_b4c90ab6$---
+  ('SKILL.md', convert_to($f_1a4d1f90$---
 name: pptx
 description: Making a PowerPoint deck? Slides people respect, one idea each, composed in the office's design system and looked at slide by slide.
 license: Proprietary. Attribution in NOTICE.
@@ -403,8 +406,8 @@ is the floor).
   `[top, right, bottom, left]`, each
   `{ type: "solid", pt, color }` or `{ type: "none" }`. A long table runs off
   the slide: split it.
-- **Charts** stay native (`addChart`), in the design system's series, faces
-  and quiet axes. Values on the bars are `showValue` with `dataLabelPosition`
+- **Charts** stay native (`addChart`), in the design system's faces and quiet
+  axes, coloured by `series` or by the convention the colour means (README). Values on the bars are `showValue` with `dataLabelPosition`
   and `dataLabelFormatCode`, then `valAxisHidden`; `showLegend: false` for one
   series. One series with a `chartColors` entry per bar colours bar by bar:
   `accent` on the one that matters. A format code follows the viewer's Office
@@ -439,7 +442,7 @@ page 1.
 
 The preview has the design system's faces installed. A face that is only named
 shows a fallback there: give its boxes a tenth more room.
-$f_b4c90ab6$, 'UTF8'), 10548, 'b4c90ab684f793ddfc917e1f6fcb00e718a8fce66af5615bb89a3251819138c4', true),
+$f_1a4d1f90$, 'UTF8'), 10609, '1a4d1f905e50f6850fc6582fffee55d3ba27eab1c2b88823adf353f1c2583c7f', true),
   ('references/editing.md', convert_to($f_0210d8a1$# Changing a deck someone sent
 
 `pptxgenjs` writes new decks and cannot open one. A deck the person sent is a
@@ -1522,13 +1525,201 @@ WHERE "name" = 'pptx'
       AND "platform_skill_audit"."revision" = "platform_skills"."revision"
   );
 --> statement-breakpoint
+-- document-design: 2 files, revision a5d93d68c796de4a71aa0d24483c2ee6eeb0283d877b66df7e11e069b7618437
+INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
+VALUES (
+  'document-design',
+  $s_948fc950$A file others will read? How a good office composes it, and the one look before you hand it over.$s_948fc950$,
+  $s_61eb26f4$# Composing a document
+
+The goal: the person can send the file on as the office's own work without
+touching it. An architect judges a document by its first page before reading a
+line, and a page that needs reworking costs them more than writing it
+themselves.
+
+## Where the look comes from
+
+Every run holds the office's design system at `/workspace/design/`.
+`README.md` there holds its rules in words; `design.json` its colours, type and
+page, each with a line that says what it is for; `build/` the same compiled for
+each format, which the `pdf`, `docx`, `xlsx` and `pptx` skills read. The look
+is decided there, so a file takes no colour, face or size from anywhere else,
+save the colours of a convention the reader reads as meaning (the README names
+them). A template or a look the person hands over in the conversation wins over
+it.
+
+## How a good office composes a page
+
+- **The conclusion first**, because most readers stop after the first lines:
+  then what the reader must decide or do, then the key figures, then the
+  evidence.
+- **Headings state their point** ("The cost estimate is 9 % over budget", not
+  "Costs"), so the headings alone tell the story.
+- **One graphic** per page, the one that carries the finding. A table when the
+  reader needs the values, a chart when they need the comparison.
+- **Numbers right-aligned with their unit**, formatted for the office's locale,
+  so columns can be compared at a glance.
+- **The accent appears once, on the finding**, beside a word that says what it
+  is; used twice, it no longer points anywhere.
+- **A source line closes the page**: where every number comes from, so the
+  reader can check it and the office can stand behind it.
+- **A deck says one thing per slide**, its title that thing as a sentence.
+
+## What stays out, and why
+
+Each of these makes a file look generated and gets it redone by hand:
+decoration, numbered eyebrows above headings, icons and emoji, pictures nobody
+supplied, boxes around text, more than three series told apart by colour alone,
+a 3D chart, a coloured word in a title, a logo the office did not supply.
+
+## Done
+
+The file is done when its first page was looked at once and what was wrong on
+it was fixed once. Look with `look` on the draft's path (`/workspace/<Name>`
+or `/drafts/<Name>`): page 1 of a PDF or Word file, the first sheet of a
+workbook. A deck is the exception: every slide is looked at, all of them on one
+contact sheet (`contact_sheet=true`), and again after the fix, as `pptx`
+says. An HTML page or an SVG cannot be looked at directly: screenshot it to a
+PNG in a run and look at the PNG. Fix what you saw in one more run: text that
+runs out of its box, a heading that wraps badly, a table that breaks, a figure
+that does not read, anything the rules above or the design system's README
+name. Then hand the file over; a document needs no second look.$s_61eb26f4$,
+  $s_2b8c44d5${"agents":"researcher","title":"Composing a document"}$s_2b8c44d5$::jsonb,
+  true, 'always', 'a5d93d68c796de4a71aa0d24483c2ee6eeb0283d877b66df7e11e069b7618437', 'migration'
+)
+ON CONFLICT ("name") DO UPDATE SET
+  "description" = EXCLUDED."description",
+  "body" = EXCLUDED."body",
+  "metadata" = EXCLUDED."metadata",
+  "published" = true,
+  "delivery" = 'always',
+  "revision" = EXCLUDED."revision",
+  "updated_at" = now();
+--> statement-breakpoint
+DELETE FROM "platform_skill_files"
+WHERE "skill_id" = (SELECT "id" FROM "platform_skills" WHERE "name" = 'document-design');
+--> statement-breakpoint
+INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha256", "is_text")
+SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
+FROM "platform_skills"
+CROSS JOIN (VALUES
+  ('NOTICE', convert_to($f_a04dc56e$The file skills (execute, document-design, docx, xlsx, pptx, pdf) and their
+scripts are our own text and code.
+
+They learned from these sources, read on 2026-11-18; no text or code was copied:
+
+- Anthropic's document skills docx, xlsx, pptx and pdf,
+  https://github.com/anthropics/skills (skills/docx, skills/xlsx, skills/pptx,
+  skills/pdf), Apache License 2.0. Taken as ideas and rewritten for a
+  JavaScript sandbox without Python, LibreOffice, a shell or a network: the
+  library pitfalls of docx and pptxgenjs (dual table widths, clear shading,
+  numbering instead of typed bullets, styled heading levels, hex colours
+  without a hash, fresh option objects, native charts and the stacked-label
+  position), filling a template by editing word/document.xml with placeholders
+  split across runs, spreadsheet rules (formulas over typed results, inputs in
+  their own cells, functions every Excel has, a format on every formula cell,
+  the template's conventions first), deck rules (one message per slide, type
+  sizes, no text overflow), the content check for leftover placeholders, and
+  filling PDF form fields after listing them. Where they recalculate or render
+  with LibreOffice, these skills compute every result in the run and read the
+  file back instead.
+- Anthropic's document skills as of 2026-12-15 and its Design System, Slides
+  and Data artifact types, read 2026-12-15: taken as structure only. Format
+  skills carry no look of their own; the look is a design system the run is
+  given (rules in words, tokens with a usage line each, font files), bound
+  into each format after the file is written, and the result is looked at
+  once.
+- pstack by Lauren Tan, https://github.com/cursor/plugins/tree/main/pstack/skills,
+  MIT License. Taken as structure only: a description that says when to use the
+  skill, and short, focused skills instead of one long one.
+$f_a04dc56e$, 'UTF8'), 1877, 'a04dc56e7379ba4e02bc30748be935e205feb8134234d051a8228781f95428e5', true),
+  ('SKILL.md', convert_to($f_0337103e$---
+name: document-design
+description: A file others will read? How a good office composes it, and the one look before you hand it over.
+license: Proprietary. Attribution in NOTICE.
+metadata:
+  agents: researcher
+  title: Composing a document
+---
+
+# Composing a document
+
+The goal: the person can send the file on as the office's own work without
+touching it. An architect judges a document by its first page before reading a
+line, and a page that needs reworking costs them more than writing it
+themselves.
+
+## Where the look comes from
+
+Every run holds the office's design system at `/workspace/design/`.
+`README.md` there holds its rules in words; `design.json` its colours, type and
+page, each with a line that says what it is for; `build/` the same compiled for
+each format, which the `pdf`, `docx`, `xlsx` and `pptx` skills read. The look
+is decided there, so a file takes no colour, face or size from anywhere else,
+save the colours of a convention the reader reads as meaning (the README names
+them). A template or a look the person hands over in the conversation wins over
+it.
+
+## How a good office composes a page
+
+- **The conclusion first**, because most readers stop after the first lines:
+  then what the reader must decide or do, then the key figures, then the
+  evidence.
+- **Headings state their point** ("The cost estimate is 9 % over budget", not
+  "Costs"), so the headings alone tell the story.
+- **One graphic** per page, the one that carries the finding. A table when the
+  reader needs the values, a chart when they need the comparison.
+- **Numbers right-aligned with their unit**, formatted for the office's locale,
+  so columns can be compared at a glance.
+- **The accent appears once, on the finding**, beside a word that says what it
+  is; used twice, it no longer points anywhere.
+- **A source line closes the page**: where every number comes from, so the
+  reader can check it and the office can stand behind it.
+- **A deck says one thing per slide**, its title that thing as a sentence.
+
+## What stays out, and why
+
+Each of these makes a file look generated and gets it redone by hand:
+decoration, numbered eyebrows above headings, icons and emoji, pictures nobody
+supplied, boxes around text, more than three series told apart by colour alone,
+a 3D chart, a coloured word in a title, a logo the office did not supply.
+
+## Done
+
+The file is done when its first page was looked at once and what was wrong on
+it was fixed once. Look with `look` on the draft's path (`/workspace/<Name>`
+or `/drafts/<Name>`): page 1 of a PDF or Word file, the first sheet of a
+workbook. A deck is the exception: every slide is looked at, all of them on one
+contact sheet (`contact_sheet=true`), and again after the fix, as `pptx`
+says. An HTML page or an SVG cannot be looked at directly: screenshot it to a
+PNG in a run and look at the PNG. Fix what you saw in one more run: text that
+runs out of its box, a heading that wraps badly, a table that breaks, a figure
+that does not read, anything the rules above or the design system's README
+name. Then hand the file over; a document needs no second look.
+$f_0337103e$, 'UTF8'), 3114, '0337103edaa4030062d274b84263e3c132fc849ce82aaaa6f90fca91551a48fb', true)
+) AS "file"("path", "content", "size", "sha256", "is_text")
+WHERE "platform_skills"."name" = 'document-design';
+--> statement-breakpoint
+INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
+SELECT "id", "name", 'import', "revision", 'always', true, 'migration'
+FROM "platform_skills"
+WHERE "name" = 'document-design'
+  AND NOT EXISTS (
+    SELECT 1 FROM "platform_skill_audit"
+    WHERE "platform_skill_audit"."skill_id" = "platform_skills"."id"
+      AND "platform_skill_audit"."action" = 'import'
+      AND "platform_skill_audit"."actor" = 'migration'
+      AND "platform_skill_audit"."revision" = "platform_skills"."revision"
+  );
+--> statement-breakpoint
 DO $$
 DECLARE
   missing text;
 BEGIN
   SELECT string_agg("expected"."name", ', ') INTO missing
   FROM (VALUES
-    ('pptx', '7137d5d237a7ffda3117605a088b5ece2bb00f2f2d6d46d2870c3bcd08c2bee7', 8)
+    ('pptx', 'cb08153d3eec9cb3c2ed328930ce5a82cd940a7555ef0da9feee43e60afd828a', 8),
+    ('document-design', 'a5d93d68c796de4a71aa0d24483c2ee6eeb0283d877b66df7e11e069b7618437', 2)
   ) AS "expected"("name", "revision", "files")
   WHERE NOT EXISTS (
     SELECT 1 FROM "platform_skills"

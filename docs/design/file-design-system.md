@@ -255,8 +255,11 @@ fallback face, as on any computer without it.
   decide or do, the key figures, one graphic, and headings that state their point.
   Numbers are right-aligned with their unit, and the accent appears once, on the
   finding. A source line closes the page. It also lists what to leave out:
-  decoration, numbered eyebrows, icons, more than three series, a coloured word in a
-  title. It gives the goal, the reasons and the completion criterion, with no fixed
+  decoration, numbered eyebrows, icons, more than three series told apart by colour
+  alone, a coloured word in a title. A colour the reader reads as meaning (existing,
+  demolished and new work, energy classes, a zoning plan, status) keeps its
+  convention's colour in every format, as the brand default's README says (migration
+  0335): `series` is for colour that only tells series apart. It gives the goal, the reasons and the completion criterion, with no fixed
   steps and no boosters, as the harness post asks. The completion criterion is that
   page 1 was looked at once and fixed once; a deck is seen whole on a contact
   sheet, as `pptx` asks for every slide.
