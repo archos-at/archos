@@ -6,6 +6,8 @@ from agent.common import bff_http
 from agent.knowledge.project_memory import insert_memory_item
 from agent.knowledge.project_memory import looks_like_personal_data
 
+ENVELOPE = bff_http.SignedEnvelope(header="h", signature="s")
+
 
 @pytest.mark.parametrize(
     "content",
@@ -42,6 +44,7 @@ def test_insert_refuses_personal_data_before_any_request(monkeypatch):
     monkeypatch.setattr(bff_http._opener, "open", _no_request)
     assert (
         insert_memory_item(
+            envelope=ENVELOPE,
             scope="project",
             project_id="proj-1",
             organization_id="org-1",

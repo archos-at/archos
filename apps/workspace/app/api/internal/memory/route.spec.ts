@@ -49,19 +49,28 @@ import {
   organizationExists,
 } from '@/lib/projects/memory-service'
 import { recordMemoryJudgeVerdict, recordRefusedMemoryJudgeVerdict } from '@/lib/projects/memory-judge-audit'
+import { findProjectTenancy } from '@/lib/projects/repository'
 import { POST } from './route'
 import { makeMemoryItem } from '@/test-utils/db-fixtures'
+import { buildRequestContextEnvelopeHeaders, type RequestContextInput } from '@/lib/request-context'
 
 const DEV_DEFAULT_TOKEN = 'grid-internal-dev-token'
 const REAL_TOKEN = 'a-real-secret-token'
 const PROJECT_ID = '4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f'
 
-const makeRequest = (body: unknown, token?: string) =>
+const signedHeaders = (envelope: RequestContextInput) =>
+  buildRequestContextEnvelopeHeaders(
+    { organizationId: 'org_1', userId: 'user_1', projectId: PROJECT_ID, issuedAt: Date.now(), contextTransport: 'bff', ...envelope },
+    REAL_TOKEN
+  )
+
+const makeRequest = (body: unknown, token?: string, envelope: RequestContextInput | null = {}) =>
   new Request('https://example.test/api/internal/memory', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       ...(token ? { 'x-internal-token': token } : {}),
+      ...(envelope ? signedHeaders(envelope) : {}),
     },
     body: JSON.stringify(body),
   })
@@ -267,7 +276,7 @@ describe('POST /api/internal/memory', () => {
       makeRequest(
         {
           scope: 'organization',
-          organizationId: 'org-1',
+          organizationId: 'org_1',
           kind: 'preference',
           content: 'Prefer metric units.',
         },
@@ -295,7 +304,8 @@ describe('POST /api/internal/memory', () => {
           kind: 'preference',
           content: 'Prefer metric units.',
         },
-        REAL_TOKEN
+        REAL_TOKEN,
+        { organizationId: 'org-unknown', projectId: null }
       )
     )
 
@@ -317,7 +327,7 @@ describe('POST /api/internal/memory', () => {
       makeRequest(
         {
           scope: 'organization',
-          organizationId: 'org-1',
+          organizationId: 'org_1',
           kind: 'preference',
           content: 'Prefer metric units.',
         },
@@ -326,9 +336,9 @@ describe('POST /api/internal/memory', () => {
     )
 
     expect(response.status).toBe(201)
-    expect(organizationExists).toHaveBeenCalledWith('org-1')
+    expect(organizationExists).toHaveBeenCalledWith('org_1')
     expect(createProjectMemoryItem).toHaveBeenCalledWith(
-      expect.objectContaining({ scope: 'organization', organizationId: 'org-1', projectId: null }),
+      expect.objectContaining({ scope: 'organization', organizationId: 'org_1', projectId: null }),
       expect.objectContaining({ supersedesContent: undefined })
     )
   })
@@ -389,7 +399,7 @@ describe('restricted memory', () => {
       makeRequest(
         {
           scope: 'organization',
-          organizationId: 'org-1',
+          organizationId: 'org_1',
           kind: 'preference',
           content: 'Honorare immer netto angeben.',
           sourceConversationId: 'conv-1',
@@ -401,7 +411,7 @@ describe('restricted memory', () => {
 
     expect(response.status).toBe(403)
     expect(recordRefusedMemoryJudgeVerdict).toHaveBeenCalledWith(
-      { organizationId: 'org-1', provenanceType: 'agent', sourceConversationId: 'conv-1' },
+      { organizationId: 'org_1', provenanceType: 'agent', sourceConversationId: 'conv-1' },
       restrictionJudge
     )
     expect(createProjectMemoryItem).not.toHaveBeenCalled()
@@ -415,7 +425,8 @@ describe('restricted memory', () => {
     const response = await POST(
       makeRequest(
         { scope: 'organization', organizationId: 'org-x', kind: 'preference', content: 'x', restrictionJudge },
-        REAL_TOKEN
+        REAL_TOKEN,
+        { organizationId: 'org-x', projectId: null }
       )
     )
 
@@ -476,5 +487,75 @@ describe('restricted memory', () => {
 
     expect(response.status).toBe(400)
     expect(createProjectMemoryItemForProject).not.toHaveBeenCalled()
+  })
+})
+
+describe('POST /api/internal/memory — the signed request context names the office', () => {
+  it('refuses a write without a verified envelope (401), whatever the body names', async () => {
+    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
+
+    const unsigned = await POST(makeRequest(validProjectPayload, REAL_TOKEN, null))
+    const forged = await POST(
+      new Request('https://example.test/api/internal/memory', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-internal-token': REAL_TOKEN,
+          ...buildRequestContextEnvelopeHeaders({ organizationId: 'org_1', userId: 'user_1', issuedAt: Date.now() }, 'another-secret'),
+        },
+        body: JSON.stringify(validProjectPayload),
+      })
+    )
+
+    expect(unsigned.status).toBe(401)
+    expect(forged.status).toBe(401)
+    expect(createProjectMemoryItemForProject).not.toHaveBeenCalled()
+  })
+
+  it("refuses another office's organization, project or conversation (400) before anything is written", async () => {
+    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
+    vi.stubEnv('ALLOW_AGENT_ORG_MEMORY', 'true')
+    vi.mocked(organizationExists).mockResolvedValue(true)
+
+    const organization = await POST(
+      makeRequest({ scope: 'organization', organizationId: 'org_other', kind: 'preference', content: 'x' }, REAL_TOKEN)
+    )
+    const project = await POST(
+      makeRequest({ ...validProjectPayload, projectId: '5f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f' }, REAL_TOKEN)
+    )
+    const conversation = await POST(
+      makeRequest({ ...validProjectPayload, sourceConversationId: 's_other' }, REAL_TOKEN, { conversationId: 's_mine' })
+    )
+
+    expect([organization.status, project.status, conversation.status]).toEqual([400, 400, 400])
+    expect(createProjectMemoryItemForProject).not.toHaveBeenCalled()
+    expect(createProjectMemoryItem).not.toHaveBeenCalled()
+  })
+
+  it("answers 404 for a project of another office the envelope does not pin", async () => {
+    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
+    vi.mocked(findProjectTenancy).mockResolvedValueOnce({ organizationId: 'org_other', deletedAt: null, status: 'active' } as never)
+
+    const response = await POST(makeRequest(validProjectPayload, REAL_TOKEN, { projectId: null }))
+
+    expect(response.status).toBe(404)
+    expect(createProjectMemoryItemForProject).not.toHaveBeenCalled()
+  })
+
+  it("writes organization memory into the envelope's office when the body names none", async () => {
+    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
+    vi.stubEnv('ALLOW_AGENT_ORG_MEMORY', 'true')
+    vi.mocked(organizationExists).mockResolvedValue(true)
+    vi.mocked(createProjectMemoryItem).mockResolvedValue(makeMemoryItem({ scope: 'organization', projectId: null }))
+
+    const response = await POST(
+      makeRequest({ scope: 'organization', kind: 'preference', content: 'Prefer metric units.' }, REAL_TOKEN, { projectId: null })
+    )
+
+    expect(response.status).toBe(201)
+    expect(createProjectMemoryItem).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'organization', organizationId: 'org_1' }),
+      expect.anything()
+    )
   })
 })

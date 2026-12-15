@@ -310,9 +310,13 @@ async def _write_finding(
 ) -> dict[str, str] | None:
     if finding.about == "person":
         return await _write_personal_finding(finding, envelope=envelope, conversation_id=conversation_id)
+    if envelope is None:
+        logger.info("Memory reflection: dropped a project finding; no envelope names the office")
+        return None
     decision = decision or RestrictionDecision(None)
     item_id = await asyncio.to_thread(
         insert_memory_item,
+        envelope=envelope,
         scope="project",
         project_id=project_id,
         organization_id=organization_id,

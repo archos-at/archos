@@ -11,6 +11,7 @@ from agent_testing.file_service import ORGANISATION
 from agent_testing.file_service import TOKEN
 from agent_testing.file_service import stand_in_file_service
 
+from agent.common.bff_http import SignedEnvelope
 from agent.common.files_contract import File
 from agent.knowledge.bim_query import BimQueryRejectedError
 from agent.knowledge.bim_query import BimQueryUnavailableError
@@ -34,6 +35,7 @@ from agent.tools.bim.measure_register import _unrunnable_text
 from agent.tools.bim.measurement_evidence import MEASUREMENT_EVIDENCE_PREFIX
 from agent.tools.bim.measurement_evidence import result_carries_measurement
 
+ENVELOPE = SignedEnvelope(header="envelope-header", signature="envelope-sig")
 MODEL_SOURCE = {"resolved": True, "model": {"modelId": "m1"}, "source": {"fileId": FILE_ID}}
 STORED_MODEL = File(
     id=FILE_ID, created="2026-12-01T00:00:00Z", home="project_p1", media="application/x-step", size=64, sha256="ab" * 32
@@ -885,6 +887,9 @@ class TestAnEngineRefusalKeepsItsReason:
 
         monkeypatch.setattr(measure_register, "get_organization_id_from_context", lambda: "org-1")
         monkeypatch.setattr(measure_register, "get_project_id_from_context", lambda: "proj-1")
+        monkeypatch.setattr(
+            measure_register, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
+        )
         monkeypatch.setattr(client, "_engine", lambda: (None, []))
         monkeypatch.setattr(client, "model_file", lambda *_: STORED_MODEL)
         monkeypatch.setattr(client, "_download", lambda *_: b"")
@@ -1105,7 +1110,7 @@ class TestTheSourceClientDrawsTheSameDistinction:
 
         self._raise(monkeypatch, self._http_error(400, {"error": "modelName must not be empty"}))
         with pytest.raises(BimQueryRejectedError) as caught:
-            resolve_model_source(organization_id="org", project_id="p", model_name=" ")
+            resolve_model_source(organization_id="org", project_id="p", envelope=ENVELOPE, model_name=" ")
         assert "modelName" in str(caught.value)
 
     @pytest.mark.parametrize("status", [401, 403, 429, 500, 503])
@@ -1115,7 +1120,7 @@ class TestTheSourceClientDrawsTheSameDistinction:
 
         self._raise(monkeypatch, self._http_error(status, {"error": "nope"}))
         with pytest.raises(BimQueryUnavailableError):
-            resolve_model_source(organization_id="org", project_id="p")
+            resolve_model_source(organization_id="org", project_id="p", envelope=ENVELOPE)
 
     def test_a_missing_service_token_never_reaches_the_network(self, monkeypatch):
         from agent.knowledge.bim_query import BimQueryUnavailableError
@@ -1123,7 +1128,7 @@ class TestTheSourceClientDrawsTheSameDistinction:
 
         monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
         with pytest.raises(BimQueryUnavailableError):
-            resolve_model_source(organization_id="org", project_id="p")
+            resolve_model_source(organization_id="org", project_id="p", envelope=ENVELOPE)
 
     def test_a_model_is_addressed_by_project_and_file_name_never_by_uuid(self, monkeypatch):
         from agent.knowledge.ifc_spatial_client import resolve_model_source
@@ -1151,12 +1156,14 @@ class TestTheSourceClientDrawsTheSameDistinction:
             type("O", (), {"open": staticmethod(opener)})(),
         )
 
-        result = resolve_model_source(organization_id="org-1", project_id="p-1", model_name="V3")
+        result = resolve_model_source(organization_id="org-1", project_id="p-1", envelope=ENVELOPE, model_name="V3")
 
         assert sent["url"].endswith("/api/internal/bim/source")
         assert sent["body"] == {"organizationId": "org-1", "projectId": "p-1", "modelName": "V3"}
         assert "modelId" not in sent["body"]
         assert sent["headers"]["X-internal-token"] == "test-token"
+        assert sent["headers"]["X-request-context"] == "envelope-header"
+        assert sent["headers"]["X-request-context-sig"] == "envelope-sig"
         assert result["reason"] == "no_models"
 
 
@@ -1177,9 +1184,14 @@ class TestTheModelIsOpenedForTheOfficeThatAsks:
         )
         monkeypatch.setattr(measure_register, "call_spatial_tool", lambda handle, name, args: {"handle": handle})
 
-        source, payload, handle = measure_register._run("org-1", "proj-1", "Haus-A", "briefing", {})
+        source, payload, handle = measure_register._run("org-1", "proj-1", ENVELOPE, "Haus-A", "briefing", {})
 
-        assert asked == {"organization_id": "org-1", "project_id": "proj-1", "model_name": "Haus-A"}
+        assert asked == {
+            "organization_id": "org-1",
+            "project_id": "proj-1",
+            "envelope": ENVELOPE,
+            "model_name": "Haus-A",
+        }
         assert opened == [("org-1", MODEL_SOURCE)]
         assert (source, payload, handle) == (MODEL_SOURCE, {"handle": "h"}, "h")
 
@@ -2056,6 +2068,9 @@ class TestTheToolBody:
 
         monkeypatch.setattr(measure_register, "get_organization_id_from_context", lambda: "org-1")
         monkeypatch.setattr(measure_register, "get_project_id_from_context", lambda: "proj-1")
+        monkeypatch.setattr(
+            measure_register, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
+        )
 
     @staticmethod
     def _measure(monkeypatch, run, **arguments) -> tuple[str, str]:
@@ -2082,6 +2097,16 @@ class TestTheToolBody:
         assert self._measure(monkeypatch, lambda *_: pytest.fail("ran"), operation="briefing") == (
             NO_PROJECT_TEXT,
             "no_project",
+        )
+
+    def test_no_signed_request_context_is_refused_and_traced_before_the_model_is_touched(self, monkeypatch):
+        from agent.tools.bim import measure_register
+        from agent.tools.bim.failures import NO_ENVELOPE_TEXT
+
+        monkeypatch.setattr(measure_register, "get_request_envelope_from_context", lambda: (None, None))
+        assert self._measure(monkeypatch, lambda *_: pytest.fail("ran"), operation="briefing") == (
+            NO_ENVELOPE_TEXT,
+            "no_envelope",
         )
 
     def test_a_call_the_builder_refuses_is_traced_as_rejected(self, monkeypatch):

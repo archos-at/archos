@@ -26,6 +26,7 @@ def _patch_context(monkeypatch, *, project_id="p1", organization_id="o1", conver
     monkeypatch.setattr(pc, "get_project_id_from_context", lambda: project_id)
     monkeypatch.setattr(pc, "get_organization_id_from_context", lambda: organization_id)
     monkeypatch.setattr(pc, "get_conversation_id_from_context", lambda: conversation_id)
+    monkeypatch.setattr(pc, "get_request_envelope_from_context", lambda: ("env-header", "env-signature"))
 
 
 async def _remember(monkeypatch, insert, **kwargs):
@@ -809,17 +810,30 @@ async def test_a_proposal_that_cannot_be_stored_leaves_the_legacy_card(monkeypat
 
 
 @pytest.mark.asyncio
-async def test_a_turn_without_an_envelope_asks_nobody_and_shows_the_legacy_card(monkeypatch, proposals):
+@pytest.mark.parametrize("scope", ["project", "organization"])
+async def test_a_turn_without_an_envelope_writes_nothing_and_asks_nobody(monkeypatch, proposals, scope):
     transport = proposals.install({"id": _PROPOSAL_ID, "status": "proposed"})
     monkeypatch.setattr(pc, "get_request_envelope_from_context", lambda: (None, None))
-    insert = MagicMock(side_effect=pm.OrgMemoryDisabledError("disabled"))
+    insert = MagicMock(return_value="item-1")
 
-    result = await _remember(monkeypatch, insert, scope="organization")
+    result = await _remember(monkeypatch, insert, scope=scope)
 
+    insert.assert_not_called()
     assert transport.requests == []
-    (card,) = proposals.registry.snapshot()
-    assert "proposal_id" not in card
-    assert result == register._CARD_SHOWN_RESULT
+    assert proposals.registry.snapshot() == []
+    assert result == register._SHARED_NO_ENVELOPE_RESULT
+
+
+@pytest.mark.asyncio
+async def test_the_write_forwards_the_turns_signed_envelope(monkeypatch):
+    _patch_context(monkeypatch)
+    insert = MagicMock(return_value="item-1")
+
+    await _remember(monkeypatch, insert)
+
+    assert insert.call_args.kwargs["envelope"] == bff_http.SignedEnvelope(
+        header="env-header", signature="env-signature"
+    )
 
 
 @pytest.mark.asyncio

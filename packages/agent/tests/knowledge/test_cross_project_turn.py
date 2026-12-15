@@ -152,6 +152,7 @@ class TestTheDoorsStayShut:
 
         with pytest.raises(pm.CrossProjectMemoryRefusedError):
             pm.insert_memory_item(
+                envelope=bff_http.SignedEnvelope("h", "s"),
                 scope="project",
                 project_id="p1",
                 organization_id="o1",

@@ -917,6 +917,7 @@ class TestTheToolBody:
 
         monkeypatch.setattr(register, "get_organization_id_from_context", lambda: "org-1")
         monkeypatch.setattr(register, "get_project_id_from_context", lambda: "proj-1")
+        monkeypatch.setattr(register, "get_request_envelope_from_context", lambda: ("envelope-header", "envelope-sig"))
 
     @staticmethod
     def _query(monkeypatch, run, **arguments) -> tuple[str, str]:
@@ -948,6 +949,13 @@ class TestTheToolBody:
 
         monkeypatch.setattr(register, "get_project_id_from_context", lambda: None)
         assert self._query(monkeypatch, lambda **_: pytest.fail("posted"))[0] == NO_PROJECT_TEXT
+
+    def test_no_signed_request_context_never_reaches_the_endpoint(self, monkeypatch):
+        from agent.tools.bim import register
+        from agent.tools.bim.failures import NO_ENVELOPE_TEXT
+
+        monkeypatch.setattr(register, "get_request_envelope_from_context", lambda: (None, None))
+        assert self._query(monkeypatch, lambda **_: pytest.fail("posted"))[0] == NO_ENVELOPE_TEXT
 
     def test_a_query_the_builder_refuses_never_reaches_the_endpoint(self, monkeypatch):
         answer, _ = self._query(monkeypatch, lambda **_: pytest.fail("posted"), operation="count_walls")
@@ -984,5 +992,9 @@ class TestTheToolBody:
         assert seen["query"] == {"op": "elements", "filter": {}, "limit": 25, "offset": 0}
         assert seen["model_name"] == "haus"
         assert seen["compare_with_name"] is None
+        assert seen["envelope"].headers() == {
+            "X-Request-Context": "envelope-header",
+            "X-Request-Context-Sig": "envelope-sig",
+        }
         assert answer == "Model: haus.ifc\n3 Bauteile"
         assert outcome == "resolved"

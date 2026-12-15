@@ -9,6 +9,8 @@ import pytest
 from agent.common import bff_http
 from agent.knowledge import project_memory as pm
 
+ENVELOPE = bff_http.SignedEnvelope(header="eyJvcmdhbml6YXRpb25JZCI6Im8xIn0", signature="c2ln")
+
 
 class _FakeResponse(io.BytesIO):
     def __enter__(self):
@@ -45,16 +47,27 @@ def test_insert_returns_item_id(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
     with _patched_opener(monkeypatch, body={"item": {"id": "item-1"}}) as captured:
         result = pm.insert_memory_item(
-            scope="project", project_id="p1", organization_id=None, kind="derived_fact", content="x"
+            envelope=ENVELOPE, scope="project", project_id="p1", organization_id=None, kind="derived_fact", content="x"
         )
     assert result == "item-1"
     assert captured["method"] == "POST"
+
+
+def test_insert_forwards_the_turns_signed_envelope(monkeypatch):
+    monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
+    with _patched_opener(monkeypatch, body={"item": {"id": "item-1"}}) as captured:
+        pm.insert_memory_item(
+            envelope=ENVELOPE, scope="project", project_id="p1", organization_id="o1", kind="decision", content="x"
+        )
+    assert captured["headers"]["X-request-context"] == ENVELOPE.header
+    assert captured["headers"]["X-request-context-sig"] == ENVELOPE.signature
 
 
 def test_insert_sends_the_supersedes_quote(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
     with _patched_opener(monkeypatch, body={"item": {"id": "item-2"}}) as captured:
         pm.insert_memory_item(
+            envelope=ENVELOPE,
             scope="project",
             project_id="p1",
             organization_id=None,
@@ -69,6 +82,7 @@ def test_insert_omits_the_supersedes_quote_when_absent(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
     with _patched_opener(monkeypatch, body={"item": {"id": "item-3"}}) as captured:
         pm.insert_memory_item(
+            envelope=ENVELOPE,
             scope="project",
             project_id="p1",
             organization_id=None,
@@ -83,7 +97,13 @@ def test_insert_sends_the_topic_trimmed(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
     with _patched_opener(monkeypatch, body={"item": {"id": "item-4"}}) as captured:
         pm.insert_memory_item(
-            scope="project", project_id="p1", organization_id=None, kind="decision", content="x", topic="  Brandschutz "
+            envelope=ENVELOPE,
+            scope="project",
+            project_id="p1",
+            organization_id=None,
+            kind="decision",
+            content="x",
+            topic="  Brandschutz ",
         )
     assert captured["payload"]["topic"] == "Brandschutz"
 
@@ -93,7 +113,13 @@ def test_insert_omits_a_topic_that_is_absent_empty_or_too_long(monkeypatch, topi
     monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
     with _patched_opener(monkeypatch, body={"item": {"id": "item-5"}}) as captured:
         result = pm.insert_memory_item(
-            scope="project", project_id="p1", organization_id=None, kind="decision", content="x", topic=topic
+            envelope=ENVELOPE,
+            scope="project",
+            project_id="p1",
+            organization_id=None,
+            kind="decision",
+            content="x",
+            topic=topic,
         )
     assert result == "item-5"
     assert "topic" not in captured["payload"]
@@ -102,7 +128,9 @@ def test_insert_omits_a_topic_that_is_absent_empty_or_too_long(monkeypatch, topi
 def test_insert_raises_without_token(monkeypatch):
     monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
     with pytest.raises(RuntimeError):
-        pm.insert_memory_item(scope="project", project_id="p1", organization_id=None, kind="derived_fact", content="x")
+        pm.insert_memory_item(
+            envelope=ENVELOPE, scope="project", project_id="p1", organization_id=None, kind="derived_fact", content="x"
+        )
 
 
 def test_org_memory_disabled_raises_typed_error(monkeypatch, caplog):
@@ -112,6 +140,7 @@ def test_org_memory_disabled_raises_typed_error(monkeypatch, caplog):
         with caplog.at_level(logging.INFO, logger=pm.logger.name):
             with pytest.raises(pm.OrgMemoryDisabledError):
                 pm.insert_memory_item(
+                    envelope=ENVELOPE,
                     scope="organization",
                     project_id=None,
                     organization_id="o1",
@@ -130,7 +159,12 @@ def test_bare_403_logs_token_mismatch_and_reraises(monkeypatch, caplog):
         with caplog.at_level(logging.ERROR, logger=pm.logger.name):
             with pytest.raises(bff_http.BffRefusedError):
                 pm.insert_memory_item(
-                    scope="project", project_id="p1", organization_id=None, kind="derived_fact", content="x"
+                    envelope=ENVELOPE,
+                    scope="project",
+                    project_id="p1",
+                    organization_id=None,
+                    kind="derived_fact",
+                    content="x",
                 )
     assert "INTERNAL_API_TOKEN" in caplog.text
     assert "mismatch" in caplog.text
@@ -144,7 +178,12 @@ def test_forbidden_code_403_treated_as_token_mismatch(monkeypatch, caplog):
         with caplog.at_level(logging.ERROR, logger=pm.logger.name):
             with pytest.raises(bff_http.BffRefusedError):
                 pm.insert_memory_item(
-                    scope="project", project_id="p1", organization_id=None, kind="derived_fact", content="x"
+                    envelope=ENVELOPE,
+                    scope="project",
+                    project_id="p1",
+                    organization_id=None,
+                    kind="derived_fact",
+                    content="x",
                 )
     assert "mismatch" in caplog.text
 
@@ -155,7 +194,12 @@ def test_503_logs_disabled_and_reraises(monkeypatch, caplog):
         with caplog.at_level(logging.ERROR, logger=pm.logger.name):
             with pytest.raises(bff_http.BffRefusedError):
                 pm.insert_memory_item(
-                    scope="project", project_id="p1", organization_id=None, kind="derived_fact", content="x"
+                    envelope=ENVELOPE,
+                    scope="project",
+                    project_id="p1",
+                    organization_id=None,
+                    kind="derived_fact",
+                    content="x",
                 )
     assert "503" in caplog.text
 
@@ -164,7 +208,12 @@ def test_404_returns_none(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
     with _patched_opener(monkeypatch, error=_http_error(404, b'{"error":"Unknown project"}')):
         result = pm.insert_memory_item(
-            scope="project", project_id="p-unknown", organization_id=None, kind="derived_fact", content="x"
+            envelope=ENVELOPE,
+            scope="project",
+            project_id="p-unknown",
+            organization_id=None,
+            kind="derived_fact",
+            content="x",
         )
     assert result is None
 
@@ -224,6 +273,7 @@ def test_insert_sends_a_restriction_sorted_and_unique(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
     with _patched_opener(monkeypatch, body={"item": {"id": "item-r"}}) as captured:
         pm.insert_memory_item(
+            envelope=ENVELOPE,
             scope="project",
             project_id="p1",
             organization_id=None,
@@ -239,6 +289,7 @@ def test_insert_sends_the_judge_verdict_for_the_audit_trail(monkeypatch):
     verdict = {"verdict": "none", "judgedCollections": ["proj_p1_raaaaaaaaaaaa"], "drawnCollections": []}
     with _patched_opener(monkeypatch, body={"item": {"id": "item-j"}}) as captured:
         pm.insert_memory_item(
+            envelope=ENVELOPE,
             scope="project",
             project_id="p1",
             organization_id=None,
@@ -252,7 +303,9 @@ def test_insert_sends_the_judge_verdict_for_the_audit_trail(monkeypatch):
 def test_open_memory_sends_no_restriction(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
     with _patched_opener(monkeypatch, body={"item": {"id": "item-o"}}) as captured:
-        pm.insert_memory_item(scope="project", project_id="p1", organization_id=None, kind="decision", content="x")
+        pm.insert_memory_item(
+            envelope=ENVELOPE, scope="project", project_id="p1", organization_id=None, kind="decision", content="x"
+        )
     assert "restrictedCollections" not in captured["payload"]
     assert "restrictionJudge" not in captured["payload"]
 
@@ -263,6 +316,7 @@ def test_a_restricted_write_is_logged_as_restricted_for_the_turn(monkeypatch):
     try:
         with _patched_opener(monkeypatch, body={"item": {"id": "item-r"}}):
             pm.insert_memory_item(
+                envelope=ENVELOPE,
                 scope="project",
                 project_id="p1",
                 organization_id=None,
@@ -271,7 +325,12 @@ def test_a_restricted_write_is_logged_as_restricted_for_the_turn(monkeypatch):
                 restricted_collections=("proj_p1_raaaaaaaaaaaa",),
             )
             pm.insert_memory_item(
-                scope="project", project_id="p1", organization_id=None, kind="decision", content="offen"
+                envelope=ENVELOPE,
+                scope="project",
+                project_id="p1",
+                organization_id=None,
+                kind="decision",
+                content="offen",
             )
         assert pm.turn_memory_writes() == ("geheim", "offen")
         assert pm.turn_restricted_memory_writes() == ("geheim",)
@@ -287,7 +346,12 @@ def test_a_temporary_conversation_raises_its_own_error(monkeypatch):
     with _patched_opener(monkeypatch, error=_http_error(403, body)):
         with pytest.raises(pm.TemporaryConversationError):
             pm.insert_memory_item(
-                scope="project", project_id="p1", organization_id=None, kind="derived_fact", content="x"
+                envelope=ENVELOPE,
+                scope="project",
+                project_id="p1",
+                organization_id=None,
+                kind="derived_fact",
+                content="x",
             )
 
 
@@ -310,6 +374,7 @@ def test_the_secret_shapes_are_the_part_of_the_denylist_personal_memory_keeps(co
 def _insert(monkeypatch, body, **overrides):
     monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
     params = {
+        "envelope": ENVELOPE,
         "scope": "project",
         "project_id": "p1",
         "organization_id": "o1",

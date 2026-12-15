@@ -1378,8 +1378,9 @@ same thing.
 
 The agent reaches the second through the `ifc_query` tool
 (`packages/agent/src/agent/tools/bim/register.py`), which posts to
-`POST /api/internal/bim/query` with the shared service token — the same
-single-writer separation the `remember` tool uses. Models are addressed by
+`POST /api/internal/bim/query` with the shared service token and the turn's
+signed request-context envelope, which names the office, project and person
+the read runs as. Models are addressed by
 project and file name; no UUID travels through a conversation.
 
 ### What a large model costs, and where that cost was removed

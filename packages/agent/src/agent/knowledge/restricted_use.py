@@ -13,6 +13,7 @@ from dataclasses import field
 from typing import Any
 
 from agent.common import bff_http
+from agent.common.bff_http import SignedEnvelope
 from agent.common.turn_decision import TurnDecision
 from agent.knowledge.restricted_collections import is_restricted_collection
 
@@ -36,6 +37,7 @@ class RestrictedUse:
     confined: bool = False
     admitted: set[str] = field(default_factory=set)
     answer_message_id: str | None = None
+    envelope: SignedEnvelope | None = field(default=None, repr=False)
 
     def allows(self, collection: str) -> bool:
         return collection in self.drawable
@@ -105,6 +107,9 @@ def without_restricted(entries: Sequence[Any]) -> list[Any]:
 
 
 def _post(use: RestrictedUse, body: dict[str, Any]) -> dict[str, Any] | None:
+    if use.envelope is None:
+        logger.warning("Restricted use for %s not checked: the turn carries no signed envelope", use.conversation_id)
+        return None
     payload = {"organizationId": use.organization_id, "userId": use.user_id, **body}
     if use.project_id:
         payload["projectId"] = use.project_id
@@ -113,7 +118,10 @@ def _post(use: RestrictedUse, body: dict[str, Any]) -> dict[str, Any] | None:
     conversation = urllib.parse.quote(use.conversation_id, safe="")
     try:
         parsed = bff_http.post_json(
-            f"/api/internal/conversations/{conversation}/restricted-use", payload, timeout=_TIMEOUT_SECONDS
+            f"/api/internal/conversations/{conversation}/restricted-use",
+            payload,
+            timeout=_TIMEOUT_SECONDS,
+            headers=use.envelope.headers(),
         )
     except bff_http.BffNotConfiguredError:
         logger.warning("Restricted use for %s not checked: INTERNAL_API_TOKEN is not set", use.conversation_id)
@@ -146,6 +154,12 @@ def admit(use: RestrictedUse, collections: Sequence[str]) -> set[str]:
     return admitted
 
 
+def _request_envelope(request: Any) -> SignedEnvelope | None:
+    header = getattr(request, "envelope_header", None)
+    signature = getattr(request, "envelope_signature", None)
+    return SignedEnvelope(header=header, signature=signature) if header and signature else None
+
+
 def restricted_use_from_decision(
     decision: TurnDecision, request: Any, *, answer_message_id: str | None = None
 ) -> RestrictedUse | None:
@@ -159,6 +173,7 @@ def restricted_use_from_decision(
         drawable=set(decision.restricted_collections),
         confined=decision.recorded_restricted,
         answer_message_id=answer_message_id,
+        envelope=_request_envelope(request),
     )
 
 
@@ -172,6 +187,7 @@ def nothing_drawable(
         project_id=getattr(request, "project_id", None),
         confined=True,
         answer_message_id=answer_message_id,
+        envelope=_request_envelope(request),
     )
 
 

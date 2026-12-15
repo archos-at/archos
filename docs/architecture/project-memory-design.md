@@ -783,7 +783,11 @@ short form is [`memory/AGENTS.md`](../../packages/agent/src/agent/memory/AGENTS.
 **The backend never writes the app database.** Every write goes through the
 token-guarded internal BFF endpoint, so `app` stays single-writer
 (ADR-0003). A new write path is a new call to that endpoint, not a new
-connection.
+connection. The endpoint also takes the turn's signed envelope and reads the
+office from it, never from the body: a body naming another organization,
+project or conversation is refused, so the internal token alone writes no
+office's memory. Without an envelope the tool says nothing was saved and
+reflection drops the finding.
 
 **Reflection never writes organization scope.** The tool may escalate a
 scopeless project write to the organization; reflection never does. A wrong

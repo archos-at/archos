@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { internalApiRoute, parseJsonBody } from '@/lib/api/handler'
-import { withOptionalTenant, withSystemReader } from '@/lib/db/tenant-context'
+import { requireEnvelopeProject, requireVerifiedContext } from '@/lib/api/internal-envelope'
+import { withTenant, withSystemReader } from '@/lib/db/tenant-context'
 import { BadRequestError, NotFoundError, OrgMemoryDisabledError } from '@/lib/api/errors'
 import { requireMayRememberFrom } from '@/lib/conversations/cross-project-use'
 import { requireConversationKeepsMemory } from '@/lib/conversations/temporary'
@@ -43,17 +44,18 @@ const internalMemorySchema = z
     restrictionJudge: memoryJudgeVerdictSchema.optional(),
     topic: memoryTopicField.optional(),
   })
-  .refine((v) => (v.scope === 'project' ? !!v.projectId : !!v.organizationId), {
-    message: 'project scope requires projectId; organization scope requires organizationId',
+  .refine((v) => v.scope !== 'project' || !!v.projectId, {
+    message: 'project scope requires projectId',
   })
 
 export const POST = internalApiRoute(
   'Internal Memory',
   async ({ request }) => {
+    const context = requireVerifiedContext(request)
     const {
       scope,
       projectId,
-      organizationId,
+      organizationId: claimedOrganizationId,
       kind,
       content,
       confidence,
@@ -69,20 +71,27 @@ export const POST = internalApiRoute(
     if (restrictedCollections && scope !== 'project') {
       throw new BadRequestError('Restricted memory is project memory')
     }
+    if (claimedOrganizationId && claimedOrganizationId !== context.organizationId) {
+      throw new BadRequestError('organizationId does not match the request context envelope')
+    }
+    if (projectId) requireEnvelopeProject(context, projectId)
+    if (sourceConversationId && context.conversationId && sourceConversationId !== context.conversationId) {
+      throw new BadRequestError('sourceConversationId does not match the request context envelope')
+    }
+    const organizationId = context.organizationId
 
-    return withOptionalTenant(
-      organizationId,
-      'project-scoped agent memory addressed by project id; the project row names the tenant',
+    return withTenant(
+      { organizationId },
       async () => {
         if (scope === 'organization') {
           if (!agentOrgMemoryAllowed()) {
             console.warn(
               '[Internal Memory API] Rejected agent org-scoped write (ALLOW_AGENT_ORG_MEMORY not set)'
             )
-            if (restrictionJudge && (await organizationExists(organizationId as string).catch(() => false))) {
+            if (restrictionJudge && (await organizationExists(organizationId).catch(() => false))) {
               await recordRefusedMemoryJudgeVerdict(
                 {
-                  organizationId: organizationId as string,
+                  organizationId,
                   provenanceType,
                   sourceConversationId: sourceConversationId ?? null,
                 },
@@ -91,17 +100,18 @@ export const POST = internalApiRoute(
             }
             throw new OrgMemoryDisabledError('Agent organization-scoped memory is disabled')
           }
-          const known = await organizationExists(organizationId as string)
+          const known = await organizationExists(organizationId)
           if (!known) {
             throw new NotFoundError('Unknown organization')
           }
+        } else if ((await findProjectTenancy(projectId as string))?.organizationId !== organizationId) {
+          throw new NotFoundError('Unknown project')
         }
 
-        const tenant = organizationId ?? (projectId ? (await findProjectTenancy(projectId))?.organizationId : null)
-        if (sourceConversationId && tenant) {
-          await withSystemReader(tenant, 'conversation-memory', async () => {
-            await requireMayRememberFrom(sourceConversationId, tenant)
-            await requireConversationKeepsMemory(sourceConversationId, tenant)
+        if (sourceConversationId) {
+          await withSystemReader(organizationId, 'conversation-memory', async () => {
+            await requireMayRememberFrom(sourceConversationId, organizationId)
+            await requireConversationKeepsMemory(sourceConversationId, organizationId)
           })
         }
         const topic =
@@ -109,7 +119,7 @@ export const POST = internalApiRoute(
             ? undefined
             : scope === 'project'
               ? await resolveTopicForAgentProjectWrite(projectId as string, rawTopic)
-              : await resolveOfficeTopicForWrite(organizationId as string, rawTopic)
+              : await resolveOfficeTopicForWrite(organizationId, rawTopic)
 
         const outcome: { supersededId: string | null } = { supersededId: null }
         const writeOptions = {
@@ -140,7 +150,7 @@ export const POST = internalApiRoute(
                 {
                   scope: 'organization',
                   projectId: null,
-                  organizationId: organizationId as string,
+                  organizationId,
                   kind,
                   content,
                   confidence,
@@ -162,5 +172,5 @@ export const POST = internalApiRoute(
       }
     )
   },
-  { status: 201, tenancy: { fromPayload: 'body.organizationId, else the project row' } }
+  { status: 201, tenancy: { fromPayload: 'the verified X-Request-Context envelope, never the body' } }
 )
