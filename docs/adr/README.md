@@ -291,6 +291,7 @@ Consequences, where a reader looks for them.
 | [0219](0219-a-files-look-is-a-design-system-the-run-is-given.md) | A file's look is a design system the run is given, and the format skills carry none | Accepted |
 | [0220](0220-files-are-set-in-the-brand-face.md) | Files the agent makes are set in the brand face, General Sans | Accepted |
 | [0221](0221-the-agent-gets-every-capability-from-our-mcp-server.md) | The agent gets every workspace capability from our MCP server, and keeps only its own mechanics as native tools | Accepted |
+| [0222](0222-review-is-a-round-and-a-stale-draft-waits-for-a-yes.md) | Review is a round beside the version, and a stale draft waits for a person's yes | Accepted |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

@@ -296,23 +296,50 @@ link was never at risk there (`register` writes only the summary, tags and topic
 Freigabe is about the same-name chain. It says whether anybody stands behind the
 content of a version. It is not the link between two documents.
 
-| State | Meaning |
-|---|---|
-| `draft`, `in_review`, `changes_requested` | Being worked on. At most one open version per document. |
-| `approved` | Only a version approved before approval became one step (ADR-0104): asserted, not yet answering, published by „Veröffentlichen“. Nothing lands here any more. |
-| `published` | The version the index holds. |
-| `superseded` | Replaced by a later published version. Bytes stay. |
-| `rejected` | Closed without publishing. |
+A version is stored in one of four states. Review is not a state: it is the
+`document_version_reviews` round beside the version, and what the list shows is
+the **standing**, derived in one place, `versionStanding` in
+`bff/documents/version-standing.ts` (ADR-0222).
 
+| Stored | Standing | Meaning |
+|---|---|---|
+| `draft` | `draft` | Being worked on. At most one open version per document. |
+| `draft` | `in_review` | A review round is open. Nobody edits it; the requester withdraws it first. |
+| `draft` | `changes_requested` | The latest round asked for changes, and the bytes are still the ones it decided (`decided_content_hash`). |
+| `published` | `published` | The current version, the one the index holds. |
+| `superseded` | `superseded` | Replaced by a later published version. Bytes stay. |
+| `discarded` | `rejected` | Closed by a reviewer's rejection. Bytes stay. |
+| `discarded` | `discarded` | A draft nobody will sign off, discarded by its author. Bytes stay. |
+
+Migration 0335 is the expand step: rows still stored as `in_review`,
+`changes_requested` or `rejected` are read as those standings, and nothing
+writes them any more. `approved` is gone.
+
+- **A stale draft waits for a person's yes.** A draft remembers the version that
+  was current when it began (`base_version_id`). When another version became
+  current since, filing or approving the draft answers 409 `stale_draft` with
+  both versions, and the version list says „Beruht auf Fassung 3; Fassung 4 ist
+  neuer.“ The person's `overNewer: accept` moves the base and publishes; the
+  agent never sends it. Creating, editing and submitting a stale draft go on as
+  before. A person's upload, and a mail filing, that will leave an open draft
+  stale say so. The agent's revision of a person's document checks this before
+  it writes any bytes (`reviseWithAgentWork`).
+- **Withdraw, discard, restore.** The requester withdraws a round; a draft
+  nobody will sign off is discarded; a person restores an older published or
+  superseded version as a new draft based on the current one, and publishing it
+  runs ADR-0216's title-block check (409 `older_title_block`). The agent may
+  withdraw or discard only its own work: a draft it made in this conversation,
+  or a round it opened here.
+- **Every agent write carries `ifMatch`**, the hash it read; without it the
+  write is refused (422 `if-match-required`).
 - **Only a published version is indexed.** The database holds the chain: a version
   that began as a draft (`origin = 'draft'`) may be published only if a person
-  approved it, and only the `upload`, `approve` and `publish` transitions promote
-  a version. `ingestPublished` appears on the `approve` and `publish` rows of the
-  transition table and nowhere else (`lib/documents/lifecycle-types.ts`).
+  approved it, and only the `upload`, `file` and `approve` transitions promote
+  a version. `ingestPublished` appears on the `file` and `approve` rows of the
+  transition table and nowhere else (`lib/documents/lifecycle-transitions.ts`).
 - **„Freigeben“ is one step** (ADR-0104 rule 5). Approving a version in review
   publishes it: it becomes the one the agent answers from, and the open review round
-  is decided in the same transaction. `publish` remains only for a version
-  approved before this.
+  is decided in the same transaction.
 - **A person's upload is born published, and approved by nobody**
   (`origin = 'upload'`, migration 0137). Putting the file there is the assertion;
   no approver column carries the uploader's name. Approval matters for what
@@ -331,8 +358,9 @@ content of a version. It is not the link between two documents.
   Fassung stays indexed, keyed by its id) is accepted and not built: until it
   is, search sees only the current Fassung of a document. Fassungen under
   different file names are both indexed.
-- **Actors.** Approve, request changes, reject and publish are a person's. The agent
-  may create, update and submit.
+- **Actors.** Approve, request changes, reject, restore and replacing a draft's
+  file are a person's. The agent may create, update and submit, files only at a
+  person's request, and withdraws or discards only its own work.
 
 The two notions meet in the timeline, and nowhere else: a Fassung under another
 name shows as „Ersetzt“, while a same-name version shows its approval state.
