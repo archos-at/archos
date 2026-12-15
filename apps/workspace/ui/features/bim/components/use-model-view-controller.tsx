@@ -16,6 +16,8 @@ import { levelElevation, pickStageModel, stageModelMatched } from '../lib/stage-
 import { dropModelView, onModelViewHanded, readModelView } from '../lib/model-view-handoff'
 import { createHoverStore } from '../lib/hover-store'
 import type { BimModelHeaderView } from '../lib/model-header'
+import { modelMenuEntries } from '../lib/model-menu'
+import type { ViewerContextTarget } from './ifc-viewer-canvas-contract'
 
 import {
   useBimElementDetail,
@@ -380,6 +382,53 @@ export function useModelViewController(options: ModelViewOptions) {
     [ask, selected]
   )
 
+  const [menuTarget, setMenuTarget] = useState<ViewerContextTarget | null>(null)
+  const { visibility, measure, setSection, focus, fit, selectInPlace } = viewport
+  const menuEntries = useMemo(() => {
+    const element = menuTarget?.element ?? null
+    const isolated = visibility.isolated
+    return modelMenuEntries(
+      {
+        measuring: measure.active,
+        measurements: measure.measurements.length,
+        edited: visibility.edited,
+        isolatedAlone: isolated && isolated.size === 1 ? ([...isolated][0] ?? null) : null,
+        section: section !== null,
+      },
+      menuTarget,
+      {
+        properties: openProperties,
+        ask:
+          ask && element
+            ? () => ask({ globalId: element.globalId, name: element.name, ifcClass: element.ifcType, storey: element.storeyName })
+            : null,
+        focus,
+        isolate: (expressId) => visibility.isolate([expressId]),
+        hide: (expressId) => {
+          asOneStep(() => {
+            visibility.hide(expressId)
+            setView({ element: undefined })
+          })
+          focusViewport()
+        },
+        cutAt: (atMetres) => setSection({ atMetres: Math.round(atMetres * 100) / 100, flipped: section?.flipped ?? false }),
+        stopMeasuring: () => measure.setActive(false),
+        clearMeasurements: measure.clear,
+        showEverything: visibility.showEverything,
+        removeSection: () => setSection(null),
+        fit,
+      },
+      t
+    )
+  }, [menuTarget, visibility, measure, section, openProperties, ask, focus, asOneStep, setView, focusViewport, setSection, fit, t])
+  const onMenuOpenChange = useCallback(
+    (open: boolean) => {
+      const element = menuTarget?.element
+      if (open && element && !measure.active && element.globalId !== selectedGlobalId) selectInPlace(element)
+    },
+    [menuTarget, measure.active, selectedGlobalId, selectInPlace]
+  )
+
   const stepBack = useCallback((): boolean => {
     if (viewport.measure.active) {
       viewport.measure.setActive(false)
@@ -431,6 +480,9 @@ export function useModelViewController(options: ModelViewOptions) {
     measureKey,
     measureLabels,
     measures,
+    menuEntries,
+    onMenuOpenChange,
+    setMenuTarget,
     model,
     modelId,
     models,

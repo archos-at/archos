@@ -14,6 +14,8 @@ export interface IfcViewerCanvasProps {
   xrayKeepIds?: Set<number> | null
   onSelect?: (element: BimViewerElement | null) => void
   onHover?: (hover: ViewerHover | null) => void
+  /** Where a context menu is about to open: the canvas then lets the menu open, and without this it never does. */
+  onContextTarget?: (target: ViewerContextTarget) => void
   onStatus?: (status: IfcViewerStatus) => void
   view?: BimCameraView
   orthographic?: boolean
@@ -22,6 +24,7 @@ export interface IfcViewerCanvasProps {
   viewNonce?: number
   fitNonce?: number
   zoomToSelection?: boolean
+  focusNonce?: number
   compact?: boolean
   measuring?: boolean
   measurements?: readonly Measurement[]
@@ -31,6 +34,14 @@ export interface IfcViewerCanvasProps {
   onCapture?: (dataUrl: string | null) => void
   bridge?: ViewerBridge
   className?: string
+}
+
+/** What a right-click, a long press or the context-menu key is about: the element under it, and the height it touched. */
+export interface ViewerContextTarget {
+  x: number
+  y: number
+  element: BimViewerElement | null
+  atMetres: number | null
 }
 
 export interface ViewerHover {
