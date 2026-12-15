@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-15
+improvements:
+  - >
+    A PowerPoint deck ARCHOS makes now carries its typeface inside
+    the file, so it looks the same on a computer that does not have the
+    typeface installed. A source on a slide now has its own line at the foot
+    of the slide and no longer runs into the footer.
