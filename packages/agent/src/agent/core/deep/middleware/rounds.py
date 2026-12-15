@@ -84,7 +84,7 @@ def round_of(messages: list[Any]) -> tuple[AIMessage | None, set[str]]:
 
 def turn_input_tokens() -> int:
     tracker = cost_tracker_var.get()
-    return 0 if tracker is None else tracker.prompt_tokens
+    return 0 if tracker is None else tracker.prompt_tokens - tracker.cached_tokens
 
 
 def tool_call_shape(messages: list[Any], *, limit: int = 24) -> list[str]:

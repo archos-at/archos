@@ -39,7 +39,7 @@ the model and the static prompt (`common/prompt_caching.py`), with the conversat
 `session_id`. The turn context's building law resolves on one day; a day the question names is
 read through `project-base-get` with `asOf`.
 
-**What the library does, it does.** A turn is bounded by its input tokens (`RoundBudgetMiddleware`:
+**What the library does, it does.** A turn is bounded by its uncached input tokens (`RoundBudgetMiddleware`:
 past `max_input_tokens_per_turn` the next call is forced to answer, tools still bound with
 `tool_choice="none"`) and by langchain's `ToolCallLimitMiddleware` (`max_tool_calls_per_turn`,
 exit `continue`: a call past it is answered with an error and the model answers from what it
