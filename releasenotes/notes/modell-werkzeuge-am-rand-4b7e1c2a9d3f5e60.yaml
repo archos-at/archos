@@ -1,0 +1,10 @@
+---
+# area: bim
+# date: 2026-12-15
+features:
+  - >
+    In the 3D model, Messen, Schnitt and Anmerkung now stand in a rail at the right edge, as on a
+    plan, and while you measure, what to click next follows your pointer.
+  - >
+    The storeys now stand at the left edge of the 3D model, so one click shows a single floor
+    instead of a trip through Details.

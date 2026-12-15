@@ -46,7 +46,7 @@ Chosen: **review is a round, standing is derived, a stale draft waits for a yes.
 
 * **Stored states** are `draft`, `published`, `superseded`, `discarded`.
   `in_review`, `changes_requested` and `rejected` are still read (the expand
-  step, migration 0335) and never written. `approved` is gone: the migration
+  step, migration 0336) and never written. `approved` is gone: the migration
   moves any row to draft, or to discarded beside an open version.
 * **Standing** is derived in one pure function, `versionStanding`
   (`bff/documents/version-standing.ts`): a draft with an open round is
@@ -64,7 +64,7 @@ Chosen: **review is a round, standing is derived, a stale draft waits for a yes.
 * **`agent_own`**: the agent may withdraw or discard only its own work: it
   discards a draft it made in this conversation (`created_by_actor`,
   `created_in_conversation_id`, both immutable) and withdraws a round it opened
-  here, never a person's round on its own draft. Rows older than migration 0335
+  here, never a person's round on its own draft. Rows older than migration 0336
   count as a person's.
 * **Withdraw keeps sign-off where it was.** A person withdraws a round they
   requested; anyone else needs `project:edit`, the reviewer's permission

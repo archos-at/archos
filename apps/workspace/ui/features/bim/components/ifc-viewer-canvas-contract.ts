@@ -4,6 +4,13 @@ import type { Measurement } from '../lib/viewer-measure'
 import type { LoadFailureCause } from '../lib/load-failure'
 import type { ViewerBridge } from '../lib/viewpoint-bridge'
 
+/** The model's vertical extent in the render frame, and where a storey Elevation of 0 sits in it. */
+export interface ModelHeights {
+  minMetres: number
+  maxMetres: number
+  storeyBaseMetres: number
+}
+
 export interface IfcViewerCanvasProps {
   sourceUrl: string
   elements: readonly BimViewerElement[]
@@ -20,7 +27,7 @@ export interface IfcViewerCanvasProps {
   view?: BimCameraView
   orthographic?: boolean
   section?: BimSection | null
-  onBounds?: (bounds: { minMetres: number; maxMetres: number } | null) => void
+  onBounds?: (bounds: ModelHeights | null) => void
   viewNonce?: number
   fitNonce?: number
   zoomToSelection?: boolean

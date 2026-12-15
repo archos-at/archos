@@ -311,7 +311,7 @@ the **standing**, derived in one place, `versionStanding` in
 | `discarded` | `rejected` | Closed by a reviewer's rejection. Bytes stay. |
 | `discarded` | `discarded` | A draft nobody will sign off, discarded by its author. Bytes stay. |
 
-Migration 0335 is the expand step: rows still stored as `in_review`,
+Migration 0336 is the expand step: rows still stored as `in_review`,
 `changes_requested` or `rejected` are read as those standings, and nothing
 writes them any more. `approved` is gone.
 
@@ -334,7 +334,7 @@ writes them any more. `approved` is gone.
   one, and publishing it runs ADR-0216's title-block check (409
   `older_title_block`). The agent withdraws only a round it opened in this
   conversation, and discards only a draft it made here. Versions older than
-  migration 0335 count as a person's: the agent's own-work rights start with
+  migration 0336 count as a person's: the agent's own-work rights start with
   the drafts made after it.
 - **Every agent write carries `ifMatch`**, the hash it read; without it the
   write is refused (422 `if-match-required`), on approve, reject, request

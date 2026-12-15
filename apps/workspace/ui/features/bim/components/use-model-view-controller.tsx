@@ -12,7 +12,7 @@ import {
   type BimModelTab,
   type BimModelView,
 } from '../lib/model-link'
-import { levelElevation, pickStageModel, stageModelMatched } from '../lib/stage-model'
+import { levelElevation, pickStageModel, stageLevels, stageModelMatched } from '../lib/stage-model'
 import { dropModelView, onModelViewHanded, readModelView } from '../lib/model-view-handoff'
 import { createHoverStore } from '../lib/hover-store'
 import type { BimModelHeaderView } from '../lib/model-header'
@@ -286,6 +286,7 @@ export function useModelViewController(options: ModelViewOptions) {
     [measures, ready, viewport.measure]
   )
 
+  const levels = useMemo(() => stageLevels(model?.summary), [model?.summary])
   const cutDefault = viewport.defaultCut(levelElevation(model?.summary, storey))
   const section = viewport.section
   const toggleSection = useCallback(
@@ -476,6 +477,7 @@ export function useModelViewController(options: ModelViewOptions) {
     history,
     hoverStore,
     legendEntries,
+    levels,
     locale,
     lookup,
     marks,
@@ -509,6 +511,7 @@ export function useModelViewController(options: ModelViewOptions) {
     toggleMeasure,
     toggleSection,
     toolTab,
+    touch,
     view,
     viewport,
     xrayNeedsTarget,

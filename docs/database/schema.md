@@ -457,9 +457,9 @@ reset stays NULL, and stays closed to members.
 
 **Constraints — the ratchet, not decoration:**
 
-- `document_versions_state_known` — `draft | published | superseded | discarded`, plus `in_review | changes_requested | rejected`, which the expand step (migration `0335`, ADR-0222) still reads and no longer writes; generated from `DOCUMENT_VERSION_STATES` so the tuple and the CHECK cannot drift. Review is the round in `document_version_reviews`; the standing a reader shows comes from `versionStanding`.
-- `document_versions_created_by_actor_known` — `human | agent` (migration `0335`). `created_by_actor` and `created_in_conversation_id` record who made the version and in which chat; the trigger `document_version_birth_is_fixed` refuses any update of either. `origin_conversation_id` keeps meaning the last chat that wrote it. Rows older than `0335` keep the default, a person's in no chat: the last writing chat is no record of who made a version.
-- `base_version_id` and `restored_from_version_id` (migration `0335`), each a composite FK `(col, document_id)` → `document_versions (id, document_id)` `ON DELETE SET NULL (col)`. `base_version_id` is the version that was current when a draft began; a draft whose base is no longer current is stale and waits for a person's yes before it becomes current. `restored_from_version_id` is the older version a restored draft copies.
+- `document_versions_state_known` — `draft | published | superseded | discarded`, plus `in_review | changes_requested | rejected`, which the expand step (migration `0336`, ADR-0222) still reads and no longer writes; generated from `DOCUMENT_VERSION_STATES` so the tuple and the CHECK cannot drift. Review is the round in `document_version_reviews`; the standing a reader shows comes from `versionStanding`.
+- `document_versions_created_by_actor_known` — `human | agent` (migration `0336`). `created_by_actor` and `created_in_conversation_id` record who made the version and in which chat; the trigger `document_version_birth_is_fixed` refuses any update of either. `origin_conversation_id` keeps meaning the last chat that wrote it. Rows older than `0336` keep the default, a person's in no chat: the last writing chat is no record of who made a version.
+- `base_version_id` and `restored_from_version_id` (migration `0336`), each a composite FK `(col, document_id)` → `document_versions (id, document_id)` `ON DELETE SET NULL (col)`. `base_version_id` is the version that was current when a draft began; a draft whose base is no longer current is stale and waits for a person's yes before it becomes current. `restored_from_version_id` is the older version a restored draft copies.
 - `document_versions_review_complete` — `(reviewed_by IS NULL) = (reviewed_at IS NULL)`. Copied from `tasks_review_complete` (migration `0075`): a decision is by somebody, at some time, or it is not a decision.
 - `document_versions_published_is_approved` — `state <> 'published' OR origin IN ('upload', 'filing') OR (approved_by IS NOT NULL AND approved_at IS NOT NULL)` (migration `0137`, widened by `0249`). **The publish door.** Only a published version is ever dispatched to the retrieval index, so this makes "indexed ⟹ a person uploaded it, filed it or approved it" a row invariant rather than a predicate in a fail-open retrieval path.
 - `document_versions_origin_known` — `upload | filing | draft` (migration `0137`, `filing` from `0249`, ADR-0104). How the version began: a person's upload, a person's filing of a file the agent made, or a draft that is published only through an approval. Defaults to `draft`, the value that demands an approver, so a writer that names none is refused rather than publishing unreviewed bytes.
@@ -632,13 +632,13 @@ cannot disagree.
 | `requested_at` | `timestamptz` | NOT NULL | |
 | `reviewer_user_ids` | `text[]` | NOT NULL, DEFAULT `'{}'` | Whom the round was sent to; empty means the project's editors |
 | `outcome` | `text` | `requested` \| `approved` \| `changes_requested` \| `rejected` \| `withdrawn` | At most one `requested` per version (partial unique index) |
-| `decided_content_hash` | `text` | | The bytes a `changes_requested` decision was about (migration `0335`): the draft shows „Änderungen angefordert“ while its hash still equals it |
+| `decided_content_hash` | `text` | | The bytes a `changes_requested` decision was about (migration `0336`): the draft shows „Änderungen angefordert“ while its hash still equals it |
 | `requested_in_conversation_id` | `text` | | The chat the agent opened the round in; the agent may withdraw only a round it opened there |
 | `decided_by`, `decided_at` | | Both NULL exactly while `requested` | |
 | `comment` | `text` | NOT NULL for `changes_requested` and `rejected` | |
 
 **Every reader keys review on it** since ADR-0222: an open round is what makes a
-draft `in_review`. Migration `0335` wrote the rounds the first backfill skipped. That backfill
+draft `in_review`. Migration `0336` wrote the rounds the first backfill skipped. That backfill
 recovered the latest round of every version that was ever submitted; a person's
 upload, which was never submitted, has no round, because its approval was the
 synthetic one ADR-0104 stops recording.

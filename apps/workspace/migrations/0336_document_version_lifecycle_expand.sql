@@ -1,4 +1,4 @@
--- 0335: the simpler version lifecycle, expand step (ADR-0222, amends ADR-0054).
+-- 0336: the simpler version lifecycle, expand step (ADR-0222, amends ADR-0054).
 --
 -- A version is stored as draft, published, superseded or discarded. Review is
 -- the `document_version_reviews` round, not a state: an open round on a draft
@@ -81,10 +81,10 @@ DECLARE
   undated_rows integer;
 BEGIN
   SELECT count(*) INTO approved_rows FROM "document_versions" WHERE "state" = 'approved';
-  RAISE NOTICE '0335: % version(s) stored as approved move to draft (or discarded beside an open version)', approved_rows;
+  RAISE NOTICE '0336: % version(s) stored as approved move to draft (or discarded beside an open version)', approved_rows;
   SELECT count(*) INTO undated_rows
     FROM "document_versions" WHERE "state" IN ('published', 'superseded') AND "published_at" IS NULL;
-  RAISE NOTICE '0335: % signed-off version(s) have no published_at; the base backfill dates them by created_at', undated_rows;
+  RAISE NOTICE '0336: % signed-off version(s) have no published_at; the base backfill dates them by created_at', undated_rows;
 END
 $$;
 --> statement-breakpoint

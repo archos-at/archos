@@ -39,19 +39,30 @@ An `.ifc` opens like every other file, in the same view as a plan: click it in
 beside the chat, the building takes the place where a PDF shows its pages,
 turnable, and the view works down to a 320 px wide pane.
 
-The bar under the building carries three words, as the bar under a plan does:
+The tools stand in a rail at the building's right edge, as on a plan:
 
 - **Messen** measures between two points (below). It is not offered on a
-  phone, where a finger covers the point it would snap to.
-- **Schnitt** cuts the building horizontally (below).
+  phone, where a finger covers the point it would snap to. With a mouse, what
+  it waits for, **Ersten Punkt anklicken** or **Zweiten Punkt anklicken**,
+  follows the pointer, with **Esc** beside it; once measurements exist, their
+  count and **Messungen löschen** stand beside the word.
+- **Schnitt** cuts the building horizontally (below); its height slider and
+  **Blick nach unten / oben** stand beside the word.
 - **Anmerkung** annotates the view you are looking at (below), when you may
   annotate.
 
-Beside them, in a pill of their own, sit **Letzte Änderung rückgängig machen**,
+When the properties or the annotations are open, the rail moves to their left.
+In a narrow pane a sheet from the bottom takes the place of the rail until it
+closes.
+
+At the left edge, from a pane of 720 px up, the storeys stand from the top floor
+down, with **Alle Geschoße** under them: one click shows that storey alone, a
+second click or **Alle Geschoße** the whole building again.
+
+Under the building, in a pill of their own, sit **Letzte Änderung rückgängig machen**,
 **Alle Bauteile wieder einblenden** once something is hidden, **Einpassen**, and
 the view menu: Grundriss and the four elevations, Parallel, Durchsichtig,
-**Bild speichern** and **Ansicht kopieren**. Beside a narrow chat the two pills
-stand one above the other, and under 304 px the words drop their icons.
+**Bild speichern** and **Ansicht kopieren**.
 
 Resting the pointer on a component outlines it and says what it is, with its
 storey when the pane is wide enough. A click names it in a small pill above the
@@ -253,10 +264,13 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   actually at, in metres in the model's own coordinates. **Blick nach unten /
   oben** flips which half you keep.
 
-  The cut face is currently **open**, not hatched: you are looking into the
-  rooms rather than at a poché section. A filled cut face needs the exact
-  cut polygons, and computing those is on the list below rather than in the
-  build.
+  The cut face is **filled**, as on a drawn plan: walls, slabs and columns the
+  plane passes through in solid ink, windows and doors in white with their
+  outline, and the element you selected in grey. Rooms are volumes, not
+  solids, so they are never filled. Everything below the cut fades back toward
+  the page, greyer, while the cut is on, so the cut stands out from what you look down on;
+  colours ARCHOS paints on the model itself, such as a check's findings, keep
+  their colour.
 - **Messen** measures between two points. Click the first, click the second;
   Esc drops a half-placed measurement, and the tool stays on so you can take
   the next one. The cursor snaps to corners, edges and faces, and the marker
