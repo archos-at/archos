@@ -13,7 +13,7 @@ import {
 } from '../lib/conversation-records'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 import { titledByFirstMessage } from '../lib/conversation-title'
-import { rememberedOnSide } from '../lib/resume-session'
+import { rememberedOnSide } from '../lib/project-scope'
 
 const withoutOpenConversation = (projectId: string | null) => ({
   projectId,

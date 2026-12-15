@@ -1,4 +1,4 @@
-import { conversationMatchesProject, conversationsOnSide } from './project-scope'
+import { conversationMatchesProject, conversationsOnSide, rememberedOnSide } from './project-scope'
 
 export const RESUME_WINDOW_MS = 12 * 60 * 60 * 1000
 
@@ -46,23 +46,12 @@ export interface ArrivalState {
   lastChatBySide: Readonly<Record<string, string>>
 }
 
-export const sideKeyOf = (side: string | null | undefined): string => side ?? ''
-
 export function openOnSide(
   state: Pick<ArrivalState, 'currentConversation' | 'currentUserId'>,
   side: string | null | undefined
 ): string | null {
   const open = state.currentConversation
   return open && open.userId === state.currentUserId && conversationMatchesProject(open, side) ? open.id : null
-}
-
-export function rememberedOnSide(
-  state: Pick<ArrivalState, 'conversations' | 'currentUserId' | 'lastChatBySide'>,
-  side: string | null | undefined
-): string | null {
-  const remembered = state.lastChatBySide[sideKeyOf(side)]
-  if (!remembered) return null
-  return conversationsOnSide(state.conversations, state.currentUserId, side).some((c) => c.id === remembered) ? remembered : null
 }
 
 export function chatToReopen(state: ArrivalState, side: string | null | undefined, now: number = Date.now()): string | null {
