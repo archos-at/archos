@@ -14,7 +14,7 @@ import {
   type StoredDocumentFile,
   type StoredFileReader,
 } from '@/lib/documents/repository'
-import { listDocumentVersions } from '@/lib/documents/version-repository'
+import { listVersionsToServe } from '@/lib/documents/version-repository'
 import { selectServedVersion, VersionNotServedError, versionHistory, versionSelectorSchema } from '@/lib/documents/served-version'
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
 import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
@@ -119,7 +119,8 @@ async function lookUp(
       ? await findReadableStoredFileById(target.documentId, collection, organizationId, reader)
       : await onlyDocumentNamed(collection, target.filename, organizationId, reader)
   if (!document) throw new NotFoundError('Document not found')
-  const versions = await listDocumentVersions(document.id, document.organizationId)
+  const picks = [...(document.versionId ? [{ id: document.versionId }] : []), ...(version ? [version] : [])]
+  const versions = await listVersionsToServe(document.id, document.organizationId, picks)
   const answer = selectServedVersion(document, versions, version)
   if (answer.kind === 'refused') throw new VersionNotServedError(answer.reason)
   return {

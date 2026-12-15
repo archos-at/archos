@@ -122,7 +122,8 @@ async def _open(document: str) -> Resolved | str:
 
 
 def _lists_file(name: str) -> bool:
-    return not isinstance(match_document(name), Unresolved)
+    match = match_document(name)
+    return not isinstance(match, Unresolved) or match.ambiguous
 
 
 async def resolve_document(document: str) -> Resolved | str:

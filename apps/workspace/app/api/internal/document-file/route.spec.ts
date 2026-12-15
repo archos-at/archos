@@ -12,7 +12,7 @@ vi.mock('@/lib/documents/repository', () => ({
   findReadableStoredFileById: vi.fn(async () => null),
 }))
 
-vi.mock('@/lib/documents/version-repository', () => ({ listDocumentVersions: vi.fn(async () => []) }))
+vi.mock('@/lib/documents/version-repository', () => ({ listVersionsToServe: vi.fn(async () => []) }))
 
 vi.mock('@/lib/drawing-calibrations/page-read', () => ({ activeCalibrationsOfPage: vi.fn() }))
 vi.mock('@/lib/drawing-symbol-sorting/page-read', () => ({ symbolSortingOfPage: vi.fn() }))
@@ -34,7 +34,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
 import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
 import { findReadableStoredFileById, findStoredFilesByCollectionAndFilename } from '@/lib/documents/repository'
-import { listDocumentVersions } from '@/lib/documents/version-repository'
+import { listVersionsToServe } from '@/lib/documents/version-repository'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import { REQUEST_CONTEXT_HEADER_NAMES, buildRequestContextEnvelope } from '@/lib/request-context'
 import { closedContext } from '@/lib/conversation-context/context.fixtures'
@@ -132,7 +132,7 @@ describe('GET /api/internal/document-file', () => {
     vi.clearAllMocks()
     vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([])
     vi.mocked(findReadableStoredFileById).mockResolvedValue(null)
-    vi.mocked(listDocumentVersions).mockResolvedValue([])
+    vi.mocked(listVersionsToServe).mockResolvedValue([])
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
     vi.stubEnv('APP_ENV', 'development')
   })
@@ -200,7 +200,7 @@ describe('GET /api/internal/document-file', () => {
     const OLDER = '66666666-6666-4666-8666-666666666666'
     beforeEach(() => {
       vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([{ ...STORED, versionId: CURRENT }])
-      vi.mocked(listDocumentVersions).mockResolvedValue([
+      vi.mocked(listVersionsToServe).mockResolvedValue([
         versionRow({ id: OLDER, versionNumber: 1, state: 'superseded', fileId: 'ffffffff-ffff-4fff-8fff-ffffffffffff', contentHash: 'h1', screenedHash: 'h1' }),
         versionRow({ id: CURRENT, versionNumber: 2 }),
       ])
@@ -441,7 +441,7 @@ describe('GET /api/internal/document-file', () => {
 
     beforeEach(() => {
       vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([VERSIONED])
-      vi.mocked(listDocumentVersions).mockImplementation(async (documentId) =>
+      vi.mocked(listVersionsToServe).mockImplementation(async (documentId) =>
         documentId === VERSIONED.id ? [versionRow({ id: VERSIONED.versionId })] : []
       )
       vi.mocked(activeCalibrationsOfPage).mockResolvedValue([CALIBRATION])
@@ -476,7 +476,7 @@ describe('GET /api/internal/document-file', () => {
     })
 
     it('keys them on the version it served, not on the current one', async () => {
-      vi.mocked(listDocumentVersions).mockResolvedValue([
+      vi.mocked(listVersionsToServe).mockResolvedValue([
         versionRow({ id: '44444444-4444-4444-8444-444444444444', versionNumber: 1, state: 'superseded', fileId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', contentHash: 'h1', screenedHash: 'h1' }),
         versionRow({ id: VERSIONED.versionId, versionNumber: 2 }),
       ])
@@ -490,7 +490,7 @@ describe('GET /api/internal/document-file', () => {
 
     it('carries none for a document with no version row', async () => {
       vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
-      vi.mocked(listDocumentVersions).mockResolvedValue([])
+      vi.mocked(listVersionsToServe).mockResolvedValue([])
       const res = await GET(request(query, 'test-token', envelope()))
       expect(await res.json()).toMatchObject({ calibrations: [], symbolSorting: null })
       expect(activeCalibrationsOfPage).not.toHaveBeenCalled()

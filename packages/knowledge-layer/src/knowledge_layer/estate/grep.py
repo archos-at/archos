@@ -264,6 +264,9 @@ async def _search_version(
         text = await reader(file.row.collection, file.row.file_name, document_id=file.row.document_id, version=version)
     except stored_pages.StoredReadRefused as refusal:
         return ToolOutput(str(refusal), status="error")
+    except Exception:  # noqa: BLE001 - a failed read is said to the model, never raised through grep
+        logger.warning("grep: %s@%s could not be read", file.path, version.shown(), exc_info=True)
+        text = None
     if text is None:
         return ToolOutput(f"{file.path}@{version.shown()} could not be read right now; try again.", status="error")
     doc = DocumentMatches(file.row.collection, file.row.file_name, file.row.shelf, file, verified_on="stored")
@@ -274,6 +277,10 @@ async def _search_version(
             doc.texts[page.number] = page.text
     where = f"{file.path}@{version.shown()}"
     served = version_line(file.row.file_name, text.served)
+    if doc.pages:
+        from agent.knowledge.restricted_use import note_collections_read
+
+        note_collections_read([doc.collection])
     if not doc.pages:
         return ToolOutput("\n".join(line for line in (_no_match(query, where, 1, []), served) if line), status="ok")
     head = [*_summary(query, where, [doc], 1, []), *([served] if served else [])]

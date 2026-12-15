@@ -120,7 +120,11 @@ def version_line(file_name: str, served: ServedVersion | None) -> str:
     if served is None:
         return ""
     if served.unversioned or served.number is None:
-        return f"Version: {file_name} has no version history; this is its only file."
+        line = f"Version: {file_name} has no version history; this is its only file."
+        if served.newer_draft is None:
+            return line
+        draft = served.newer_draft.number
+        return f"Version: {file_name}, signed off. A newer draft exists, not signed off: {file_name}@v{draft}."
     standing = "current" if served.is_current else _STANDING.get(served.state, served.state)
     parts = [f"Version: {_label(served.number, served.index_code)} of {served.count}, {standing}."]
     if not served.is_current and served.current is not None:

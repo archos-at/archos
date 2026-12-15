@@ -73,6 +73,20 @@ describe('selectServedVersion', () => {
     expect(selectServedVersion(document(), held, { number: 1 })).toEqual({ kind: 'refused', reason: 'version_held' })
   })
 
+  it('serves the published item, not a draft forked from it, when no row is marked published (#2613 review)', () => {
+    const legacy = document({ versionId: null, fileId: 'file-item', contentHash: 'h-item', screenedHash: 'h-item' })
+    const answer = selectServedVersion(legacy, [version(1, 'draft', { fileId: 'file-draft', screenedHash: null })])
+    expect(answer).toMatchObject({
+      kind: 'served',
+      served: { fileId: 'file-item', versionState: 'unversioned', isCurrent: true, newerDraft: { versionNumber: 1 } },
+    })
+  })
+
+  it('takes the newest published row as current when the pointer is missing, never an open draft', () => {
+    const answer = selectServedVersion(document({ versionId: null }), [version(1, 'published'), version(2, 'draft', { screenedHash: null })])
+    expect(answer).toMatchObject({ kind: 'served', served: { versionId: 'v-1', isCurrent: true, newerDraft: { versionNumber: 2 } } })
+  })
+
   it('serves a version an agent wrote: authorship is a label, not an access rule (#2556)', () => {
     const agentFile = document({ versionId: 'v-1', authoredBy: 'agent', screenedHash: null, screeningOutcome: null })
     expect(selectServedVersion(agentFile, [version(1, 'published', { screenedHash: null })])).toMatchObject({ kind: 'served' })

@@ -84,17 +84,45 @@ const refOf = (version: ServableVersion): VersionRef => ({
   versionState: version.state,
 })
 
-function chosen(
+export function currentVersionOf<Version extends ServableVersion>(
   document: ServableDocument,
-  versions: readonly ListedVersion[],
+  ordered: readonly Version[],
+): Version | null {
+  const pointed = ordered.find((version) => version.id === document.versionId)
+  if (pointed) return pointed
+  return [...ordered].reverse().find((version) => version.state === 'published') ?? null
+}
+
+function itemIsSignedOff(document: ServableDocument, ordered: readonly ServableVersion[]): boolean {
+  return document.fileId !== null && !ordered.some((version) => version.fileId === document.fileId)
+}
+
+function chosen(
+  ordered: readonly ListedVersion[],
+  current: ListedVersion | null,
   selector: VersionSelector | undefined,
 ): ListedVersion | null {
   if (selector) {
-    return versions.find((version) => ('id' in selector ? version.id === selector.id : version.versionNumber === selector.number)) ?? null
+    return ordered.find((version) => ('id' in selector ? version.id === selector.id : version.versionNumber === selector.number)) ?? null
   }
-  const current = versions.find((version) => version.id === document.versionId)
-  if (current) return current
-  return [...versions].reverse().find((version) => OPEN.has(version.state)) ?? null
+  return current ?? [...ordered].reverse().find((version) => OPEN.has(version.state)) ?? null
+}
+
+function servedItem(document: ServableDocument, ordered: readonly ListedVersion[], fileId: string): ServedVersion {
+  const newerDraft = [...ordered].reverse().find((version) => OPEN.has(version.state))
+  return {
+    fileId,
+    contentType: document.contentType,
+    contentHash: document.contentHash,
+    versionId: null,
+    versionNumber: null,
+    versionState: 'unversioned',
+    indexCode: null,
+    isCurrent: true,
+    current: null,
+    newerDraft: newerDraft ? refOf(newerDraft) : null,
+    versionCount: ordered.length,
+  }
 }
 
 export function selectServedVersion(
@@ -103,27 +131,12 @@ export function selectServedVersion(
   selector?: VersionSelector,
 ): ServedVersionAnswer {
   const ordered = [...versions].sort((a, b) => a.versionNumber - b.versionNumber)
-  const currentVersion = ordered.find((version) => version.id === document.versionId) ?? null
-  if (ordered.length === 0 && !selector) {
-    if (!document.fileId) return { kind: 'refused', reason: 'no_bytes' }
-    return {
-      kind: 'served',
-      served: {
-        fileId: document.fileId,
-        contentType: document.contentType,
-        contentHash: document.contentHash,
-        versionId: null,
-        versionNumber: null,
-        versionState: 'unversioned',
-        indexCode: null,
-        isCurrent: true,
-        current: null,
-        newerDraft: null,
-        versionCount: 0,
-      },
-    }
+  const currentVersion = currentVersionOf(document, ordered)
+  if (!selector && !currentVersion && itemIsSignedOff(document, ordered)) {
+    return { kind: 'served', served: servedItem(document, ordered, document.fileId as string) }
   }
-  const version = chosen(document, ordered, selector)
+  if (ordered.length === 0 && !selector) return { kind: 'refused', reason: 'no_bytes' }
+  const version = chosen(ordered, currentVersion, selector)
   if (!version) return { kind: 'refused', reason: 'no_such_version' }
   if (!versionBytesPassedScreening(document, version)) return { kind: 'refused', reason: 'version_held' }
   const isCurrent = version.id === currentVersion?.id
@@ -152,12 +165,13 @@ const isoOf = (value: Date | string | null | undefined): string | null =>
   value ? (value instanceof Date ? value.toISOString() : new Date(value).toISOString()) : null
 
 export function versionHistory(document: ServableDocument, versions: readonly ListedVersion[]): VersionHistoryEntry[] {
+  const current = currentVersionOf(document, [...versions].sort((a, b) => a.versionNumber - b.versionNumber))
   return [...versions]
     .sort((a, b) => b.versionNumber - a.versionNumber)
     .map((version) => ({
       ...refOf(version),
-      isCurrent: version.id === document.versionId,
-      readable: versionBytesPassedScreening(document, version) && (version.fileId !== null || version.id === document.versionId),
+      isCurrent: version.id === current?.id,
+      readable: versionBytesPassedScreening(document, version) && (version.fileId !== null || version.id === current?.id),
       indexCode: version.titleBlockCode ?? null,
       signedOffAt: isoOf(version.publishedAt),
       createdAt: isoOf(version.createdAt),

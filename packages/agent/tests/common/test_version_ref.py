@@ -79,3 +79,11 @@ def test_the_history_says_how_to_read_each_version_and_never_offers_a_held_one()
     assert lines[0] == 'Versions of "Plan.pdf", newest first (2):'
     assert lines[1].endswith("Read: Plan.pdf@v2")
     assert lines[2].endswith("not readable by a model (screening)")
+
+
+def test_a_signed_off_item_with_a_draft_beside_it_names_the_draft() -> None:
+    draft = {"versionId": "draft-id", "versionNumber": 1, "versionState": "draft"}
+    served = served_version({"versionState": "unversioned", "isCurrent": True, "newerDraft": draft})
+    assert version_line("Plan.pdf", served) == (
+        "Version: Plan.pdf, signed off. A newer draft exists, not signed off: Plan.pdf@v1."
+    )

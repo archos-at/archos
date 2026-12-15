@@ -275,7 +275,7 @@ class EstateBackend(BackendProtocol):
         if wanted is None:
             first = next((page.number for page in text.pages if page.text.strip()), text.pages[0].number)
             wanted = [first]
-            outline = await self._outline(file)
+            outline = "" if version is not None else await self._outline(file)
         return self._render_pages(file, text, wanted, note=note, extra_note=mapped_note, outline=outline)
 
     def _render_pages(

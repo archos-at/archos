@@ -47,12 +47,10 @@ def resolve_in(files: Sequence[EstateFile], parsed: EstatePath) -> Resolution:
     return Resolution(file=chosen, note=note)
 
 
-def resolve_versioned(
-    files: Sequence[EstateFile], parsed: EstatePath
-) -> tuple[Resolution, VersionSelector | None]:
+def resolve_versioned(files: Sequence[EstateFile], parsed: EstatePath) -> tuple[Resolution, VersionSelector | None]:
     """`Plan.pdf@v3` names version 3 of Plan.pdf, unless a file is literally called `Plan.pdf@v3`."""
     resolution = resolve_in(files, parsed)
-    if resolution.file is not None or parsed.leaf is None:
+    if resolution.file is not None or resolution.question or parsed.leaf is None:
         return resolution, None
     leaf, version = split_version(parsed.leaf)
     if version is None:

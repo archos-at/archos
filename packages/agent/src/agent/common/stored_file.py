@@ -126,6 +126,8 @@ def _reason_of(refusal: bff_http.BffRefusedError) -> Reason:
         return "version_held"
     if refusal.status == 404 and reason == "no_bytes":
         return "missing"
+    if refusal.status >= 500:
+        return "unreachable"
     return "refused"
 
 
