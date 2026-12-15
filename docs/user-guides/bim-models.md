@@ -264,10 +264,13 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   actually at, in metres in the model's own coordinates. **Blick nach unten /
   oben** flips which half you keep.
 
-  The cut face is currently **open**, not hatched: you are looking into the
-  rooms rather than at a poché section. A filled cut face needs the exact
-  cut polygons, and computing those is on the list below rather than in the
-  build.
+  The cut face is **filled**, as on a drawn plan: walls, slabs and columns the
+  plane passes through in solid ink, windows and doors in white with their
+  outline, and the element you selected in grey. Rooms are volumes, not
+  solids, so they are never filled. Everything below the cut fades back toward
+  the page, greyer, while the cut is on, so the cut stands out from what you look down on;
+  colours ARCHOS paints on the model itself, such as a check's findings, keep
+  their colour.
 - **Messen** measures between two points. Click the first, click the second;
   Esc drops a half-placed measurement, and the tool stays on so you can take
   the next one. The cursor snaps to corners, edges and faces, and the marker

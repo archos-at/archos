@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCutForStorey, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, wheelZoomDelta, wheelZooms, type BimViewerCameraState } from './viewer-camera'
+import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCut, defaultCutForStorey, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, wheelZoomDelta, wheelZooms, type BimViewerCameraState } from './viewer-camera'
 
 const roundTrip = (state: BimViewerCameraState): BimViewerCameraState => {
   const params = new URLSearchParams()
@@ -471,5 +471,17 @@ describe('wheelZooms', () => {
     expect(wheelZooms(plain, true, true)).toBe(true)
     expect(wheelZooms({ ctrlKey: true, metaKey: false }, true, false)).toBe(true)
     expect(wheelZooms({ ctrlKey: false, metaKey: true }, true, false)).toBe(true)
+  })
+})
+
+describe('the default cut of a storey', () => {
+  it('lands a metre above the floor where the shifted frame puts it', () => {
+    expect(defaultCut(3.2, { minMetres: -20, maxMetres: 10, storeyBaseMetres: -17.5 })).toBe(-13.3)
+    expect(defaultCut(3.2, { minMetres: 0, maxMetres: 10 })).toBe(4.2)
+  })
+
+  it('takes a third of the building without a storey', () => {
+    expect(defaultCut(null, { minMetres: -3, maxMetres: 9, storeyBaseMetres: 0 })).toBe(1)
+    expect(defaultCut(null, null)).toBe(0)
   })
 })

@@ -20,12 +20,14 @@ import {
 import {
   clampCut,
   defaultCameraState,
+  defaultCut,
   type BimCameraView,
   type BimSection,
   type BimViewerCameraState,
 } from '../lib/viewer-camera'
 import { addMeasurement, type Measurement } from '../lib/viewer-measure'
 import type { IfcViewerCanvasProps, IfcViewerStatus } from '../components/ifc-viewer-canvas'
+import type { ModelHeights } from '../components/ifc-viewer-canvas-contract'
 
 const EMPTY_MEASUREMENTS: readonly Measurement[] = []
 
@@ -71,7 +73,7 @@ export interface ModelViewport {
   webGpu: boolean
   status: IfcViewerStatus
   download: ModelDownload
-  bounds: { minMetres: number; maxMetres: number } | null
+  bounds: ModelHeights | null
   section: BimSection | null
   selectedExpressId: number | null
   selectedElementExpressId: number | null
@@ -131,7 +133,7 @@ export function useModelViewport({
     [cancelled, sourceUrl, onReload]
   )
 
-  const [bounds, setBounds] = useState<{ minMetres: number; maxMetres: number } | null>(null)
+  const [bounds, setBounds] = useState<ModelHeights | null>(null)
 
   const [viewNonce, setViewNonce] = useState(0)
   const [fitNonce, setFitNonce] = useState(0)
@@ -194,13 +196,8 @@ export function useModelViewport({
   const capture = useCallback(() => setCaptureNonce((n) => n + 1), [])
   const focus = useCallback(() => setFocusNonce((n) => n + 1), [])
 
-  const defaultCut = useCallback(
-    (storeyElevation: number | null): number => {
-      if (storeyElevation !== null) return Math.round((storeyElevation + 1) * 100) / 100
-      if (!bounds) return 0
-      const third = bounds.minMetres + (bounds.maxMetres - bounds.minMetres) / 3
-      return Math.round(third * 100) / 100
-    },
+  const cutFor = useCallback(
+    (storeyElevation: number | null): number => defaultCut(storeyElevation, bounds),
     [bounds]
   )
 
@@ -398,7 +395,7 @@ export function useModelViewport({
     setOrthographic,
     fit,
     focus,
-    defaultCut,
+    defaultCut: cutFor,
     measure,
     visibility,
     capture,

@@ -18,6 +18,8 @@ export type RendererLike = Pick<
   | 'enableQuantizedBatches'
   | 'setOverlayTheme'
   | 'consumeRenderRequest'
+  | 'uploadSection2DOverlay'
+  | 'clearSection2DOverlay'
 > & {
   getCamera(): CameraLike
   getScene(): SceneLike
@@ -61,6 +63,7 @@ export type SceneLike = Pick<
   | 'getEntityBoundingBox'
   | 'setLodBuildsEnabled'
   | 'finalizeStreamingAsync'
+  | 'forEachMeshData'
 >
 
 export const HOVER_BUDGET_MS = 24
