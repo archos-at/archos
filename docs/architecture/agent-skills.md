@@ -258,8 +258,9 @@ A published platform skill has one of two audiences, its `delivery`:
 | `always` | Served to every agent of every office, listed in the agent's catalog and read on demand. Never on the Skills tab, never in the `/` menu, search or read-by-name (`resolveSelectableSkills` leaves it out), never switchable (`setCuratedSkillEnabled` 404s it). Its name wins over an office, person or project row of the same name, which is shown `shadowedBy: 'platform'`. |
 | `offer` | Listed on every office's Skills tab with a switch, OFF until the office switches it on. |
 
-The execute and office skills, `ifc-spatial-reasoning` and `excalidraw-sketch`
-are `always` (migration 0278), and so is `reading-drawings` (migration 0291 as
+The execute and format skills (`docx`, `xlsx`, `pptx`, `pdf`, `document-design`;
+migration 0326 renamed the `office-*` rows to them), `ifc-spatial-reasoning` and
+`excalidraw-sketch` are `always` (migration 0278), and so is `reading-drawings` (migration 0291 as
 `plan-checks`; 0315 renamed it and kept four cases when plan checks went): a new
 index, a count, a site photo against the open marks, and the sheet list. The eleven builtins not carried over
 (`requirement-check`, `submission-check`, `existing-building`,
@@ -275,7 +276,12 @@ prompt says and what the activation rows refer to, so a retired name keeps
 resolving to the skill that replaced it for one release: `LEGACY_SKILL_NAMES`
 (`skills/legacy_names.py`, mirrored in `bff/skills/legacy-names.ts` and pinned
 against each other by `legacy-names.spec.ts`) is the one table. Today it holds
-`office-pdf-charts` and `office-html-pdf`, both → `office-pdf`. The pinned skill,
+`office-pdf-charts` and `office-html-pdf`, both → `pdf`, and, until release
+2027-W06, the names 0326 retired: `office-pdf` → `pdf`, `office-word` → `docx`,
+`office-excel` → `xlsx`, `office-powerpoint` → `pptx`, `office-design` →
+`document-design`. Those are `always` skills, but an earlier turn of a
+conversation and the agent's own habit still name them, so a `read_skill` or a
+`/office-word` resolves for one release. The pinned skill,
 the skills a reply reports as followed, the slash chip and menu, a job's skill
 snapshot and the organization's switch all pass a name through
 `canonical_skill_name` / `canonicalSkillName`; nothing writes an old name again.
@@ -926,9 +932,9 @@ priority, the run is recorded `queued`, and the worker's first flush moves it to
 
 Inside the run the worker places the job's project, organization and user
 identity into its request context, the way the WebSocket upgrade does for a
-chat turn, so every project-scoped tool (`remember` included) resolves the
-same project a chat turn would; before this a deep-research run's `remember`
-answered "no project in scope" every time. The reflection pass at the end of
+chat turn, so every project-scoped tool (a project memory note included)
+resolves the same project a chat turn would; before this a deep-research run's
+memory note answered "no project in scope" every time. The reflection pass at the end of
 a deep run compares the report against the live memory digest, and resolves
 the reflection model from the worker's own config — the BFF evaluates the
 flag, the worker knows the model.

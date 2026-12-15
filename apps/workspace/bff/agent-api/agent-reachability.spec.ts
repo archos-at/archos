@@ -408,6 +408,15 @@ describe('what the door offers (ADR-0122, amendments of 2026-10-21)', () => {
     expect(AGENT_OPERATIONS.filter((op) => op.domain === 'platform' && isOnDoor(op.name, 'office')).map((op) => op.name)).toEqual([])
   })
 
+  it('lets the in-product agent write directly, or serves it a named tool, only on an office door operation (ADR-0221)', () => {
+    const named = AGENT_OPERATIONS.filter((op) => entry(op.name).agentWrites === 'direct' || entry(op.name).agent === 'tool')
+    expect(named.length).toBeGreaterThan(0)
+    for (const op of named) {
+      expect(isOnDoor(op.name, 'office'), op.name).toBe(true)
+      expect(op.domain, op.name).not.toBe('platform')
+    }
+  })
+
   it('never sends an agent to a withheld operation: no offered text names one', () => {
     const withheld = AGENT_OPERATIONS.filter((op) => entry(op.name).withheld).map((op) => op.name)
     for (const op of offered) {

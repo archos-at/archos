@@ -79,26 +79,6 @@ class TestRetrieval:
         )
         assert _live(steps)[0].values["corpus"] == "ris"
 
-    def test_a_lookup_in_other_projects_says_where_it_went(self, steps) -> None:
-        retrieval_status.emit_retrieval(
-            [{"name": "project_lookup", "args": {"action": "search", "query": "Traufe Holzbau"}}],
-            round_index=0,
-        )
-        assert _live(steps)[0].values == {"corpus": "otherProjects", "query": "Traufe Holzbau"}
-
-    @pytest.mark.parametrize(
-        "args",
-        [
-            {"action": "brief", "project_id": "b0000000-0000-4000-8000-000000000002"},
-            {"action": "find", "scope": "closed"},
-        ],
-    )
-    def test_a_lookup_without_a_query_never_quotes_its_action_or_id(self, steps, args) -> None:
-        retrieval_status.emit_retrieval([{"name": "project_lookup", "args": args}], round_index=0)
-        payload = _live(steps)[0]
-        assert payload.key == "status.retrieval.plain"
-        assert payload.values == {"corpus": "otherProjects"}
-
     @pytest.mark.parametrize(
         "call",
         [
@@ -233,32 +213,14 @@ class TestRetrieval:
         assert live[0].values == {}
 
     def test_each_annotation_tool_says_which_it_is(self, steps) -> None:
-        calls = [
-            ("marks", {}),
-            ("mark", {}),
-            ("mark", {"open": True}),
-            ("update", {"annotation": "4", "status": "resolved"}),
-            ("delete", {"annotation": "4"}),
-            ("reply", {}),
-            ("room", {}),
-            ("point", {}),
-            ("highlight", {}),
-        ]
-        for index, (tool, args) in enumerate(calls):
-            retrieval_status.emit_retrieval([{"name": f"canvas__{tool}", "args": args}], round_index=index)
-        keys = [payload.key for payload in _live(steps)]
-        assert keys == [
-            "status.action.annotationsRead",
-            "status.action.annotationsPropose",
-            "status.action.annotationsSet",
-            "status.action.annotationsUpdate",
-            "status.action.annotationsDelete",
-            "status.action.annotationsReply",
-        ]
+        for index, tool in enumerate(("marks", "room", "point", "highlight")):
+            retrieval_status.emit_retrieval([{"name": f"canvas__{tool}", "args": {}}], round_index=index)
+        assert [payload.key for payload in _live(steps)] == ["status.action.annotationsRead"]
         assert all(payload.values == {} for payload in _live(steps))
 
-    def test_remember_does_not_steal_the_next_search_slot(self, steps) -> None:
-        assert retrieval_status.emit_retrieval([{"name": "remember", "args": {"text": "x"}}], round_index=0) is False
+    def test_a_memory_write_does_not_steal_the_next_search_slot(self, steps) -> None:
+        written = [{"name": "ops__memory_note_create", "args": {"body": {"scope": "project", "content": "x"}}}]
+        assert retrieval_status.emit_retrieval(written, round_index=0) is False
         assert (
             retrieval_status.emit_retrieval(
                 [{"name": "knowledge_search_tool", "args": {"query": "q"}}],
@@ -267,7 +229,7 @@ class TestRetrieval:
             is True
         )
         assert _started(steps, "status:action") + _started(steps, "status:retrieval") == [
-            "status:action:remember",
+            "status:action:workspaceCall",
             "status:retrieval:0",
         ]
         assert turn_status.current_retrieval_round() == 0
@@ -514,7 +476,6 @@ def _every_live_payload(steps) -> list:
     retrieval_status.emit_retrieval([{"name": "emit_card", "args": {"kind": "x"}}], round_index=3)
     _every_declared_action(start=4)
     _every_file_run()
-    retrieval_status.emit_retrieval([{"name": "canvas__mark", "args": {"open": True}}], round_index=12)
     deep = {"brief": "OIB 2 in Wien", "plan": ["Wiener Abweichungen"]}
     retrieval_status.emit_retrieval([{"name": "deep_research", "args": deep}], round_index=20)
     offloaded = {"file_path": "/large_tool_results/call_1", "offset": 0}

@@ -135,12 +135,12 @@ def render_card_catalog(*, include_model_backed: bool = True, exclude: frozenset
 def _interactive_note() -> str:
     interactive = sorted(INTERACTIVE_CARD_TYPES - SYSTEM_CARD_TYPES)
     return (
-        "\n\nCards that ask the user to CONFIRM something (" + ", ".join(f'"{t}"' for t in interactive) + "):\n"
-        "  These are not presentation — they ask the user to authorize a real, persisted change, and\n"
-        "  their answer is remembered. Emit one only when you have a SPECIFIC change worth interrupting\n"
-        "  for, grounded in something the user actually said in this conversation. At most one per turn.\n"
+        "\n\nCards that ask the user to confirm something (" + ", ".join(f'"{t}"' for t in interactive) + "):\n"
+        "  These are not presentation: they ask the user to authorize a real, persisted change, and\n"
+        "  their answer is remembered. Emit one only for a specific change worth interrupting for,\n"
+        "  grounded in something the user said in this conversation. At most one per turn.\n"
         "  Never emit one speculatively, to ask a question you could ask in prose, or to restate a\n"
-        "  change the user already confirmed."
+        "  change the user already confirmed, because the click itself authorizes the change."
         if interactive
         else ""
     )

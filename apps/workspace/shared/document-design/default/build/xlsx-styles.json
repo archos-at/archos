@@ -1,0 +1,102 @@
+{
+  "header": {
+    "font": {
+      "name": "General Sans Semibold",
+      "size": 10,
+      "color": {
+        "argb": "FF0F0E0D"
+      }
+    },
+    "border": {
+      "bottom": {
+        "style": "thin",
+        "color": {
+          "argb": "FF8A8784"
+        }
+      }
+    },
+    "alignment": {
+      "horizontal": "left",
+      "vertical": "bottom",
+      "wrapText": true
+    }
+  },
+  "cell": {
+    "font": {
+      "name": "General Sans",
+      "size": 10,
+      "color": {
+        "argb": "FF2E2C29"
+      }
+    },
+    "border": {
+      "bottom": {
+        "style": "hair",
+        "color": {
+          "argb": "FFE7E5E3"
+        }
+      }
+    },
+    "alignment": {
+      "horizontal": "left",
+      "vertical": "top",
+      "wrapText": true
+    }
+  },
+  "number": {
+    "font": {
+      "name": "General Sans",
+      "size": 10,
+      "color": {
+        "argb": "FF2E2C29"
+      }
+    },
+    "border": {
+      "bottom": {
+        "style": "hair",
+        "color": {
+          "argb": "FFE7E5E3"
+        }
+      }
+    },
+    "alignment": {
+      "horizontal": "right",
+      "vertical": "top"
+    }
+  },
+  "total": {
+    "font": {
+      "name": "General Sans Semibold",
+      "size": 10,
+      "color": {
+        "argb": "FF0F0E0D"
+      }
+    },
+    "border": {
+      "top": {
+        "style": "thin",
+        "color": {
+          "argb": "FF0F0E0D"
+        }
+      }
+    },
+    "alignment": {
+      "horizontal": "right",
+      "vertical": "top"
+    }
+  },
+  "note": {
+    "font": {
+      "name": "General Sans",
+      "size": 8.5,
+      "color": {
+        "argb": "FF5E5B57"
+      }
+    },
+    "alignment": {
+      "horizontal": "left",
+      "vertical": "top",
+      "wrapText": false
+    }
+  }
+}

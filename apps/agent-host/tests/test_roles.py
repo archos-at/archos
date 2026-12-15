@@ -27,6 +27,7 @@ from agent_host.roles import ROLE_ENV
 from agent_host.roles import WebRole
 from agent_host.roles import web_role
 from agent_host.routes.chat_occupancy import CHAT_OCCUPANCY_PATH
+from agent_host.routes.design_preview import DESIGN_PREVIEW_PATH
 from nat.data_models.config import Config
 from nat.data_models.config import GeneralConfig
 from nat.front_ends.fastapi.fastapi_front_end_config import FastApiFrontEndConfig
@@ -187,7 +188,7 @@ def test_every_route_the_single_process_mounted_is_mounted_by_exactly_one_role(r
 def test_each_role_serves_what_its_deployment_is_there_for(route_sets):
     chat, api = route_sets["chat"], route_sets["api"]
 
-    assert {("WS", plugin.CHAT_SOCKET_PATH), ("GET", CHAT_OCCUPANCY_PATH)} <= chat
+    assert {("WS", plugin.CHAT_SOCKET_PATH), ("GET", CHAT_OCCUPANCY_PATH), ("POST", DESIGN_PREVIEW_PATH)} <= chat
     assert {
         ("POST", "/v1/documents/learned"),
         ("POST", "/v1/jobs/async/submit"),
@@ -200,7 +201,9 @@ def test_each_role_serves_what_its_deployment_is_there_for(route_sets):
     assert not any(path == "/debug" for _, path in api | chat)
     api_only = ("/v1/jobs", "/v1/documents/learned", "/v1/oib", "/v1/admin/oib")
     assert not any(path.startswith(api_only) for _, path in chat)
-    assert not any(path in (plugin.CHAT_SOCKET_PATH, CHAT_OCCUPANCY_PATH, "/generate") for _, path in api)
+    assert not any(
+        path in (plugin.CHAT_SOCKET_PATH, CHAT_OCCUPANCY_PATH, DESIGN_PREVIEW_PATH, "/generate") for _, path in api
+    )
 
 
 def test_every_router_registrar_under_routes_is_assigned_to_exactly_one_role():
@@ -233,6 +236,7 @@ NAT_TURN_PATHS = sorted(
 CHAT_POST_ROUTES = {
     "/executions/{execution_id}/interactions/{interaction_id}/response",
     "/evaluate/item",
+    DESIGN_PREVIEW_PATH,
 }
 
 

@@ -12,7 +12,7 @@ import {
   type PagePoint,
 } from './measure-shapes'
 import { annotationBox } from './region'
-import { annotationProposalSchema, createAnnotationRequestSchema } from './types'
+import { createAnnotationRequestSchema } from './types'
 
 const points = (count: number): PagePoint[] =>
   Array.from({ length: count }, (_, index) => [0.1 + index * 0.01, 0.2] as PagePoint)
@@ -71,12 +71,12 @@ describe('the shapes of a kept measurement', () => {
     expect(accepts(mark('region', undefined))).toBe(false)
   })
 
-  it('is a shape the agent’s canvas tools set too, with its points and no reading', () => {
-    const proposal = { page: 1, shape: 'line', x: 0.1, y: 0.2, points: [[0.1, 0.2], [0.3, 0.2]], kind: 'hint', body: 'A line' }
-    expect(annotationProposalSchema.safeParse(proposal).success).toBe(true)
-    expect(annotationProposalSchema.safeParse({ ...proposal, points: undefined }).success).toBe(false)
+  it('is a shape the agent sets too, as a proposal, with its points and no reading', () => {
+    const proposal = { page: 1, shape: 'line', x: 0.1, y: 0.2, points: [[0.1, 0.2], [0.3, 0.2]], kind: 'hint', body: 'A line', proposed: true }
+    expect(createAnnotationRequestSchema.safeParse(proposal).success).toBe(true)
+    expect(createAnnotationRequestSchema.safeParse({ ...proposal, points: undefined }).success).toBe(false)
     const reading = { value: 4, unit: 'm', low: 3.9, high: 4.1, provenance: 'vector_verified', scaleState: 'verified' }
-    expect(annotationProposalSchema.safeParse({ ...proposal, reading }).success).toBe(false)
+    expect(createAnnotationRequestSchema.safeParse({ ...proposal, reading }).success).toBe(false)
   })
 })
 

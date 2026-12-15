@@ -129,26 +129,64 @@ class FakeIntakeBff:
         return {"status": "ready"}
 
 
+MOVED_OPERATIONS = {
+    "project-intake-reading-needs": "needs",
+    "project-intake-reading-record": "record",
+    "project-intake-reading-withdraw": "withdraw",
+}
+
+
 class FakeIntakeRoute:
     def __init__(self, **answers: Any) -> None:
         self.answers = {"progress": {"filesOpened": 1}, "finish": {"status": "ready"}, **answers}
         self.requests: list[urllib.request.Request] = []
+        self.seen: list[dict[str, Any]] = []
+        self.internal: list[dict[str, Any]] = []
+        self.door: list[tuple[str, dict[str, Any]]] = []
 
     def bodies(self, op: str | None = None) -> list[dict[str, Any]]:
-        bodies = [json.loads(request.data) for request in self.requests]
-        return [body for body in bodies if op is None or body["op"] == op]
+        return [body for body in self.seen if op is None or body["op"] == op]
 
     def __call__(self, request: urllib.request.Request, timeout: float) -> Any:
         self.requests.append(request)
+        if "/api/mcp" in request.full_url:
+            return self._door(request)
         body = json.loads(request.data)
-        answer = self.answers[body["op"]]
-        if callable(answer):
-            answer = answer(body)
-        if isinstance(answer, BaseException):
-            raise answer
+        self.seen.append(body)
+        self.internal.append(body)
+        answer = self._answer(body["op"], body)
         if isinstance(answer, int):
             error = json.dumps({"error": "stale-reading" if answer == 409 else "nope"}).encode()
             raise urllib.error.HTTPError(request.full_url, answer, "refused", {}, io.BytesIO(error))
-        response = MagicMock()
-        response.__enter__.return_value.read.return_value = json.dumps(answer).encode("utf-8")
-        return response
+        return _response(answer)
+
+    def _answer(self, op: str, payload: dict[str, Any]) -> Any:
+        answer = self.answers[op]
+        if callable(answer):
+            answer = answer(payload)
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+    def _door(self, request: urllib.request.Request) -> Any:
+        message = json.loads(request.data)
+        arguments = message["params"]["arguments"]
+        op = MOVED_OPERATIONS[arguments["name"]]
+        self.door.append((arguments["name"], arguments["input"]))
+        payload = {**arguments["input"].get("query", {}), **arguments["input"].get("body", {})}
+        self.seen.append({"op": op, **payload})
+        answer = self._answer(op, payload)
+        if isinstance(answer, int):
+            details = {"reason": "stale-reading"} if answer == 409 else None
+            problem = {"status": answer, "code": "CONFLICT" if answer == 409 else "HTTP", "details": details}
+            text = [{"type": "text", "text": "refused"}]
+            result = {"isError": True, "content": text, "structuredContent": {"problem": problem}}
+        else:
+            result = {"content": [{"type": "text", "text": "ok"}], "structuredContent": answer}
+        return _response({"jsonrpc": "2.0", "id": 1, "result": result})
+
+
+def _response(answer: Any) -> Any:
+    response = MagicMock()
+    response.__enter__.return_value.read.return_value = json.dumps(answer).encode("utf-8")
+    return response

@@ -74,3 +74,23 @@ class TestTheDetailIsReusableWithoutTheFraming:
         assert detail.startswith("document: Field required")
         assert "Fix the arguments" not in detail
         assert "http" not in detail
+
+
+class TestTheDetailCarriesNoSecretAndStaysShort:
+    def test_a_signed_url_and_a_key_are_redacted(self):
+        exc = RuntimeError(
+            "GET https://files.example/x.pdf?X-Amz-Signature=abc123 failed with Bearer eyJhbGciOi.payload "
+            "and sk-or-v1-0123456789abcdef0123"
+        )
+        detail = render_error_detail(exc)
+
+        assert "abc123" not in detail and "eyJhbGciOi" not in detail and "0123456789abcdef" not in detail
+        assert detail.startswith("RuntimeError: GET <presigned-url-redacted> failed")
+
+    def test_a_long_message_is_cut(self):
+        detail = render_error_detail(ValueError("x" * 5_000))
+
+        assert len(detail) < 450 and detail.endswith("…")
+
+    def test_an_empty_message_reads_as_the_class_alone(self):
+        assert render_error_detail(TimeoutError()) == "TimeoutError"

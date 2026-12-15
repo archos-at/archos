@@ -5,8 +5,10 @@ import { z } from 'zod'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { type SearchableOperation, operationScorer } from '@/lib/text/operation-search'
 import { AGENT_OPERATIONS } from './catalog'
+import { describedForSearch } from './discovery-describe'
 import { failure, success } from './discovery-results'
 import { annotationsOf } from './operation'
+import { audienceOf, isPinnedForAgent } from './exposure'
 import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
@@ -24,13 +26,23 @@ interface Hit {
   score: number
 }
 
+function searchable(principal: AgentPrincipal) {
+  const unpinned = (op: { readonly name: string }) => audienceOf(principal) !== 'agent' || !isPinnedForAgent(op.name)
+  return {
+    catalog: visibleOperations(principal).filter(unpinned),
+    backend: visibleBackendOperations(principal).filter(unpinned),
+  }
+}
+
 function scorerFor(ctx: McpCallContext, query: string): (op: SearchableOperation) => number {
-  return operationScorer(query, [...visibleOperations(ctx.principal), ...visibleBackendOperations(ctx.principal)])
+  const { catalog, backend } = searchable(ctx.principal)
+  return operationScorer(query, [...catalog, ...backend])
 }
 
 export function rank(ctx: McpCallContext, query: string, domain: string | undefined): Hit[] {
   const score = scorerFor(ctx, query)
-  const catalog: Hit[] = visibleOperations(ctx.principal)
+  const offered = searchable(ctx.principal)
+  const catalog: Hit[] = offered.catalog
     .filter((op) => !domain || op.domain === domain)
     .map((op) => {
       const annotations = annotationsOf(op)
@@ -43,7 +55,7 @@ export function rank(ctx: McpCallContext, query: string, domain: string | undefi
         score: score(op),
       }
     })
-  const backend: Hit[] = visibleBackendOperations(ctx.principal)
+  const backend: Hit[] = offered.backend
     .filter((op) => !domain || op.domain === domain)
     .map((op) => ({
       name: op.name,
@@ -102,6 +114,14 @@ const CONTENT_READERS = [
   { name: 'agent-ask-create', what: PRODUCT_NAME + ' answers it with sources' },
 ] as const
 
+export function clearMatch(hits: readonly Hit[], query: string): Hit | null {
+  const [first, second] = hits
+  if (!first || query.trim() === '') return null
+  const named = hits.find((hit) => hit.name === query.trim().toLowerCase())
+  if (named) return named
+  return !second || first.score >= 2 * second.score ? first : null
+}
+
 export function searchOperations(ctx: McpCallContext, args: unknown): CallToolResult {
   const startedAt = Date.now()
   const parsed = searchInput(ctx.principal).safeParse(args)
@@ -110,10 +130,19 @@ export function searchOperations(ctx: McpCallContext, args: unknown): CallToolRe
   const hits = rank(ctx, query, domain)
   const shown = hits.slice(0, limit).map(({ score: _score, ...hit }) => hit)
   recordOperationCalled(ctx, { operation: 'search-operations', domain: domain ?? null, decision: 'run', status: 200, startedAt })
+  const clear = clearMatch(hits.slice(0, limit), query)
+  const match = clear ? describedForSearch(ctx, clear.name) : null
   const next =
     shown.length === 0
       ? nothingMatched(ctx)
-      : 'Call call-operation with the name; call describe-operation first when you do not know its input.'
+      : match
+        ? `${clear?.name} clearly matches; its input schema is in match. Call call-operation with it, or describe-operation for another.`
+        : 'Call call-operation with the name; call describe-operation first when you do not know its input.'
   const hidden = query.trim() !== '' && sensitiveMatchOutranks(ctx, query, domain, hits[0]?.score ?? 0)
-  return success({ total: hits.length, operations: shown, next: hidden ? `${SENSITIVE_MATCH_NOTE} ${next}` : next })
+  return success({
+    total: hits.length,
+    operations: shown,
+    ...(match ? { match } : {}),
+    next: hidden ? `${SENSITIVE_MATCH_NOTE} ${next}` : next,
+  })
 }

@@ -1,0 +1,125 @@
+from __future__ import annotations
+
+from typing import Any
+
+from agent import project_context
+from agent.common.estate_paths import is_draft_path
+
+from ..documents.draft_store import DRAFT_ROOT
+from ..documents.draft_store import RUN_WORKSPACE
+from ..documents.draft_store import draft_path
+from ..documents.draft_store import get_draft_backend
+from ..workspace.client import WorkspaceError
+from ..workspace.register import read_operation_result
+
+RENDITION = "conversation-draft-rendition-get"
+
+PDF_MIME = "application/pdf"
+
+OFFICE_SUFFIXES = (".docx", ".xlsx", ".pptx")
+
+PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg")
+
+BROWSER_SUFFIXES = (".html", ".htm", ".svg")
+
+NOT_A_DRAFT = "`{path}` is not a file of the working directory. Name a draft as `" + DRAFT_ROOT + "<name>.<ext>`."
+
+NO_CONVERSATION = "This run belongs to no conversation, so it has no working directory and no draft to look at."
+
+NO_FILE = "There is no file at `{path}`. Use `ls` to see what it is really called."
+
+NOT_DRAWN = (
+    "`{path}` is not a file a look can draw. A look shows PDF, Word, Excel, PowerPoint, PNG and JPEG drafts; "
+    "read any other with `read_file`."
+)
+
+NO_BROWSER = (
+    "`{path}` is drawn by a browser, and none is reachable from here, so no look can show it. Take a PNG "
+    "screenshot of it in a run (`cloudflare-puppeteer`), save it under /workspace/, and look at that PNG."
+)
+
+NOT_NOW = (
+    "The page of `{path}` cannot be shown right now: no PDF of it can be made at the moment. If you hand the "
+    "file over, say that you have not seen it."
+)
+
+NOT_CONVERTIBLE = (
+    "`{path}` cannot be made into a PDF, so no page of it can be shown. The file may be damaged; check it in a "
+    "run before you hand it over."
+)
+
+TOO_LARGE = "`{path}` is too large to be made into a PDF for a look."
+
+NO_ENVELOPE = "This run carries no signed request context, so `{path}` cannot be made into a PDF to look at."
+
+REFUSED = "`{path}` could not be made into a PDF to look at (HTTP {status})."
+
+
+def names_draft(document: str | None) -> bool:
+    candidate = (document or "").strip()
+    return candidate.startswith(RUN_WORKSPACE) or (candidate.startswith("/") and is_draft_path(candidate))
+
+
+async def draft_view(
+    document: str, page: int, region: Any, *, limits: Any, tool: str, contact_sheet: bool = False
+) -> Any:
+    from knowledge_layer.view_image import render_loaded_view
+
+    path = draft_path(document)
+    lowered = path.lower()
+    if not path.startswith(DRAFT_ROOT) or path == DRAFT_ROOT or ".." in path:
+        return NOT_A_DRAFT.format(path=path)
+    if lowered.endswith(BROWSER_SUFFIXES):
+        return NO_BROWSER.format(path=path)
+    if not lowered.endswith((".pdf", *OFFICE_SUFFIXES, *PICTURE_SUFFIXES)):
+        return NOT_DRAWN.format(path=path)
+    conversation_id = project_context.get_conversation_id_from_context()
+    if not conversation_id:
+        return NO_CONVERSATION
+    data = await (await get_draft_backend(conversation_id)).aread_file(path)
+    if data is None:
+        return NO_FILE.format(path=path)
+
+    async def load() -> bytes | str:
+        if lowered.endswith(OFFICE_SUFFIXES):
+            return await _rendition(conversation_id, path)
+        return data
+
+    return await render_loaded_view(
+        f"your draft '{path}'",
+        page,
+        region,
+        load=load,
+        picture=lowered.endswith(PICTURE_SUFFIXES),
+        limits=limits,
+        tool=tool,
+        contact_sheet=contact_sheet,
+    )
+
+
+async def _rendition(conversation_id: str, path: str) -> bytes | str:
+    try:
+        result = await read_operation_result(RENDITION, {"params": {"id": conversation_id}, "query": {"path": path}})
+    except WorkspaceError:
+        return NOT_NOW.format(path=path)
+    if result is None:
+        return NO_ENVELOPE.format(path=path)
+    if result.is_error:
+        return _refusal(result.problem or {}, path)
+    pdf = next((file.data for file in result.attached if file.mime_type == PDF_MIME), None)
+    return pdf if pdf is not None else TOO_LARGE.format(path=path)
+
+
+def _refusal(problem: dict[str, Any], path: str) -> str:
+    status = problem.get("status")
+    details = problem.get("details")
+    reason = details.get("reason") if isinstance(details, dict) else None
+    if status == 404:
+        return NO_FILE.format(path=path)
+    if status == 413:
+        return TOO_LARGE.format(path=path)
+    if status == 502 and reason == "rendition-failed":
+        return NOT_CONVERTIBLE.format(path=path)
+    if status in (502, 503, 429):
+        return NOT_NOW.format(path=path)
+    return REFUSED.format(path=path, status=status if isinstance(status, int) else "?")

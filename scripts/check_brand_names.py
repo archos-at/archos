@@ -46,6 +46,7 @@ EXCLUDED = re.compile(
             r"^scripts/rls-test-db\.sh$",
             r"^apps/workspace/bff/turns/headless-mode\.ts$",
             r"^apps/website/redirects\.mjs$",
+            r"document-design/default/build/print\.css$",  # fonts as base64 data: URLs, which spell anything
         )
     )
 )
@@ -66,7 +67,7 @@ BRAND = re.compile("|".join(BRANDS), re.IGNORECASE)
 TOKEN_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
 WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 CSS_GRID = re.compile(r"^(inline-)?grid(-(cols|rows|flow|area|template|column|row|auto|gap|start|end|span)\b.*)?$")
-CSS_GRID_PROPERTY = re.compile(r"^grid(Template|Column|Row|Area|Auto|Gap)")
+CSS_GRID_PROPERTY = re.compile(r"^grid(Template|Column|Row|Area|Auto|Gap|Color)")
 
 
 def _words(token: str) -> list[str]:

@@ -8,9 +8,9 @@ from agent.common.client_tools import client_tool_declared
 from agent.common.tool_calls import tool_basename
 from agent.project_context import get_project_id_from_context
 
-_PROJECT_MODEL_TOOLS = frozenset({"ifc_query", "ifc_measure"})
+_PROJECT_MODEL_TOOLS = frozenset({"bim_model_query", "ifc_measure"})
 
-_MODEL_KIND_OF_TOOL = {"ifc_query": "ifc", "ifc_measure": "ifc", "dxf_measure": "dxf", "drawing_measure": "pdf"}
+_MODEL_KIND_OF_TOOL = {"bim_model_query": "ifc", "ifc_measure": "ifc", "dxf_measure": "dxf", "drawing_measure": "pdf"}
 
 _KINDS_STATED_ONLY = frozenset({"pdf"})
 

@@ -53,8 +53,10 @@ the view menu: Grundriss and the four elevations, Parallel, Durchsichtig,
 **Bild speichern** and **Ansicht kopieren**. Beside a narrow chat the two pills
 stand one above the other, and under 304 px the words drop their icons.
 
-Resting the pointer on a component says what it is, with its storey when the
-pane is wide enough. A click names it in a small pill and offers
+Resting the pointer on a component outlines it and says what it is, with its
+storey when the pane is wide enough. A click names it in a small pill above the
+bar and offers
+**Fragen** ([below](#asking-questions-in-chat)), **Anmerkung** from a tablet up, and
 **Eigenschaften**, which opens its property sets, quantities, materials and
 the **Ausblenden / Isolieren** switches beside the building, or as a sheet
 from the bottom in a narrow pane. The selected component is drawn and
@@ -62,6 +64,16 @@ outlined in a neutral ink, the page's own in light and dark, never in a person's
 colour or the viewer's blue, so a selection is never mistaken for someone's
 annotation. Esc steps back one layer at a time: the measurement,
 the open tool, the properties, the selection.
+
+A right-click on a component selects it and opens a short menu, also by a long
+press on a tablet or the context-menu key on the selected component:
+**Eigenschaften**, **Fragen**, **Heranzoomen**, **Isolieren** (or **Rest wieder
+zeigen**), **Ausblenden** and **Auf dieser Höhe schneiden**, which puts the
+Schnitt at the height you clicked. Below them, and alone on empty space, sit
+what concerns the whole view: **Alle Bauteile wieder einblenden** and **Schnitt
+entfernen** when you changed them, and **Ganzes Modell einpassen**. While measuring, the menu
+ends the measurement instead. Dragging with the right button still pans; the
+menu opens only when the button is released where it was pressed.
 
 **Details** holds the file and the rarer tools. It leads with **Aus dem
 Modell**: storeys, Bauteile, Räume, the IFC schema, and the net floor area *if
@@ -444,10 +456,11 @@ something the model cannot decide, green for what passes.
 **Element names in an answer are links.** When the assistant names a wall, the
 name is a chip — click it and the model opens with that wall selected,
 highlighted and, where it helps, with everything else ghosted. It goes the other
-way too: with an element's **Eigenschaften** open, **Besprechen**
-starts a chat about exactly that element, carrying its GlobalId so the
-assistant queries the same one you are looking at rather than one it guessed
-from a description.
+way too: **Fragen** in a clicked element's pill asks about exactly that element,
+carrying its GlobalId so the assistant queries the same one you are looking at
+rather than one it guessed from a description. Beside a chat the element waits
+above the composer as „Bauteil · <Name>“ for the question you type; on the page
+it opens your conversation about the model beside it.
 
 The assistant can also answer with a **card**: a Raumbuch for one storey, one
 element with its property sets, or the diff between two revisions. Those cards

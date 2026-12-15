@@ -78,7 +78,7 @@ const READING: TapeMeasurement = {
 
 export function serve(
   marks: AnnotationView[] | 'error',
-  { canAnnotate = true, canMeasure = false, measureNeedsPdf = false, canCalibrate = null as boolean | null, scaled = true } = {}
+  { canAnnotate = true, canMeasure = false, canCalibrate = null as boolean | null, scaled = true } = {}
 ) {
   const calls = { annotations: 0, measured: [] as unknown[] }
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -94,7 +94,7 @@ export function serve(
     if (url.endsWith('/annotations')) {
       calls.annotations += 1
       if (marks === 'error') return json({ error: 'down' }, 500)
-      return json({ annotations: marks, canAnnotate, canMeasure, measureNeedsPdf })
+      return json({ annotations: marks, canAnnotate, canMeasure })
     }
     if (url.endsWith('/preview')) {
       return json(

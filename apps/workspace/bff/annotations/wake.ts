@@ -44,10 +44,10 @@ export function wakesEnabled(session: Pick<AuthorizedSession, 'featureFlags'>): 
 
 export function replyTrigger(
   mark: { authorKind: AnnotationAuthor; kind: AnnotationKind; status: AnnotationStatus },
-  reply: { authorKind: AnnotationAuthor; addressesPiloti: boolean }
+  reply: { authorKind: AnnotationAuthor; addressesAgent: boolean }
 ): AgentWakeTrigger | null {
   if (isAgentKind(reply.authorKind)) return null
-  if (reply.addressesPiloti) return 'thread_mention'
+  if (reply.addressesAgent) return 'thread_mention'
   if (isAgentKind(mark.authorKind) && mark.kind === 'question' && isLive(mark)) return 'thread_reply'
   return null
 }

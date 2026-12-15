@@ -415,7 +415,7 @@ threw the previous bytes away. That was versioning without the history. Now:
 |---|---|
 | a person uploads a file | version 1, `published`, `origin = 'upload'`, `published_by = created_by` and **no approver** (migration `0137`) — the person who uploaded it IS the assertion, and no review round is invented. Rows written before 0137 carried the uploader in `approved_by`; the migration cleared it |
 | a person re-uploads the same name into the same folder (or chooses „Ersetzen“) | version N+1, `published`; version N becomes `superseded` and **keeps its object**, under the `v<n>/` storage prefix it was written to |
-| a person files a file the agent made (its card, or `file_draft` at their request) | version 1, `published`, `origin = 'filing'`, `published_by` = the filer and **no approver** (migration `0249`, ADR-0054 update of 2026-11-18): the person who files it signs it off. Filing it again publishes the next Fassung the same way |
+| a person files a file the agent made (its card, or `conversation_draft_file` at their request) | version 1, `published`, `origin = 'filing'`, `published_by` = the filer and **no approver** (migration `0249`, ADR-0054 update of 2026-11-18): the person who files it signs it off. Filing it again publishes the next Fassung the same way |
 | a background run files its result (a task's report; a deep-research report in the past) | version 1, `draft`, `origin = 'draft'`, which walks `draft → in_review → published` (approving publishes in one step, ADR-0104 rule 5) and can be sent back with `changes_requested` or `rejected`. A version still `approved` from before 0137 is published by `publish` |
 
 `documents.published_version_id` points at the live version and the item's
@@ -1500,7 +1500,7 @@ Its CHECKs and the audience-version triggers are exercised in `scripts/rls-test-
 
 Another project whose content a chat drew on through a cross-project lookup:
 written by the BFF BEFORE a lookup answers (`recordCrossProjectHandOut`, called
-by `POST /api/internal/cross-project/*`), under the same per-conversation lock
+by `POST /api/cross-project/*`), under the same per-conversation lock
 as `conversation_restricted_folders` and every widening of the audience, with
 the check that the audience is still at the `audience_version` the lookup
 searched under (migration 0261). A restricted
@@ -1797,6 +1797,22 @@ row, so no row can break them. The down is a hand-run rollback only: it unlinks 
 (`carried_from_id` null, losing their link to the source), restores the unique
 index over every link, and drops the four columns and their checks; a carried
 mark stays where it went.
+
+## document_annotations: a passage of a text (migration 0328)
+
+A mark on a Markdown, CSV or plain text file sits on its words
+([`document-annotations.md`](../architecture/document-annotations.md#marks-on-a-passage-of-a-text)).
+`anchor` now takes `passage` beside `page` and `view` (`document_annotations_anchor_known`).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `passage_exact` | `text` | 1 to 2000 characters; set exactly when `anchor` is `passage` (`document_annotations_passage_quoted`) | the words the mark is about, as they read on screen |
+| `passage_prefix` | `text` | at most 64 characters; only beside `passage_exact` | what stands just before them, to tell apart words that occur twice |
+| `passage_suffix` | `text` | at most 64 characters; only beside `passage_exact` | what stands just after them |
+
+A passage mark is a point on page 1 and no finding
+(`document_annotations_passage_is_a_pin`). The down deletes every passage mark
+with its thread.
 
 ## document_annotations: the answer it was set from (migration 0321)
 
@@ -2150,6 +2166,18 @@ and what each organization decided about it. Schema:
   `office-pdf`). Its down deletes the seeded rows; the dropped decisions and
   detached skills do not come back.
 
+- **Migration 0326** renames `office-pdf`, `office-word`, `office-excel`,
+  `office-powerpoint` and `office-design` in place (the same id, so the audit
+  history stays) to `pdf`, `docx`, `xlsx`, `pptx` and `document-design`, and
+  writes them and `execute` as the folders that read the design system at
+  `/workspace/design/`, generated through `bff/skills/folder.ts` as 0278 was.
+  An office's decision, a clone that kept the old name, every clone's
+  `cloned_from`, a task definition's attached platform skill and a `/old`
+  token in its prompt move to the new name. Where a row of the new name
+  already exists the old one is dropped, so it applies twice. Its `DO` block
+  raises unless the six folders are at their revision and no retired name is
+  left. Its down gives the 0278 folders back under their old names.
+
 - `platform_skill_audit` (0277): one row per write to a platform skill —
   `skill_id` (no FK, so a deleted skill keeps its history), `skill_name`,
   `action` (CHECK: `create`, `update`, `files`, `import`, `publish`,
@@ -2175,6 +2203,27 @@ one in or out of the boundary. Its `.down.sql` is safe but LOSSY in a way worth
 reading before a rollback — published standard rows become ordinary offers, which
 means they run for nobody until each organization switches them on, and nothing
 records which rows were standard.
+
+## design_systems / design_system_files (migration 0327, ADR-0219)
+
+An office's own design system, for the whole office or for one project
+([file-design-system.md](../design/file-design-system.md)). The brand default is
+no row: it ships with the image as `platform-default`.
+
+- `design_systems`: `id`, `organization_id`, `scope` (`organization` with no
+  `project_id`, or `project` with one; CHECK), `project_id` (FK to
+  `(projects.id, organization_id)`, ON DELETE CASCADE), `name` (1 to 120
+  characters), `revision` (the compiled revision, 64 hex), `design` (the
+  `design.json` object), `readme`, `created_by`, `updated_by`, `created_at`,
+  `updated_at`. One office system per organization and one own system per
+  project (partial unique indexes). `secure_table`.
+- `design_system_files`: `(design_system_id, path)` primary key,
+  `organization_id`, `content` bytea, `size` (equal to the content's length, at
+  most 32 MiB), `sha256`. FK to `(design_systems.id, organization_id)`, ON
+  DELETE CASCADE. Holds the office's own files (fonts, logos, templates) and the
+  compiled `manifest.json` and `build/`, replaced on every save, so a run never
+  compiles. The BFF holds a file to 16 MiB and a system's own files to 24 MiB.
+  `secure_table`.
 
 ## skill_categories (migration 0089)
 

@@ -16,6 +16,10 @@ import { type OperationResult, readResponseBody } from './dispatch'
 import { fittedHits, withOperationNames, withRankedOrderNote, type ToolNames } from './door-text'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
+import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER } from '@/lib/conversation-context/wire'
+import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
+import type { Audience } from './exposure'
+import type { SignedTurn } from './principal'
 
 export type { OperationResult }
 
@@ -60,6 +64,7 @@ interface Entry {
   readonly openWorld?: boolean
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
+  readonly chatOnlyArguments?: readonly string[]
 }
 
 const ENTRIES = [
@@ -152,6 +157,7 @@ const ENTRIES = [
       'once, then at one to three regions; a region costs about as much as a whole page and shows far more. Returns an ' +
       'image content block, or a sentence saying why it could not.',
     needsProject: true,
+    chatOnlyArguments: ['contact_sheet'],
   },
   {
     name: 'ifc-measure',
@@ -319,14 +325,14 @@ function withProjectId(schema: JsonSchemaObject, optional: boolean): JsonSchemaO
   }
 }
 
-const STATUS_ONLY_ARGUMENTS = new Set(['conclusion'])
+const STATUS_ONLY_ARGUMENTS = ['conclusion']
 
-function withoutStatusArguments(schema: JsonSchemaObject): JsonSchemaObject {
+function withoutArguments(schema: JsonSchemaObject, dropped: ReadonlySet<string>): JsonSchemaObject {
   if (!schema.properties) return schema
   return {
     ...schema,
-    properties: Object.fromEntries(Object.entries(schema.properties).filter(([key]) => !STATUS_ONLY_ARGUMENTS.has(key))),
-    ...(schema.required ? { required: schema.required.filter((key) => !STATUS_ONLY_ARGUMENTS.has(key)) } : {}),
+    properties: Object.fromEntries(Object.entries(schema.properties).filter(([key]) => !dropped.has(key))),
+    ...(schema.required ? { required: schema.required.filter((key) => !dropped.has(key)) } : {}),
   }
 }
 
@@ -336,7 +342,8 @@ function build(entry: Entry): BackendOperation {
   )
   if (!tool)
     throw new Error(`backend-tools.schema.json has no tool ${entry.tool} (operation ${entry.name})`)
-  const inputSchema = withoutPythonDocstring(withoutStatusArguments(compacted(glossed(tool.inputSchema))))
+  const dropped = new Set([...STATUS_ONLY_ARGUMENTS, ...(entry.chatOnlyArguments ?? [])])
+  const inputSchema = withoutPythonDocstring(withoutArguments(compacted(glossed(tool.inputSchema)), dropped))
   return {
     name: entry.name,
     domain: entry.domain,
@@ -410,11 +417,24 @@ export function backendRefusal(status: number, body: unknown): OperationResult {
   return refusal(status, `http_${status}`, `The backend answered HTTP ${status}`)
 }
 
+export interface ForwardedTurn {
+  readonly signed: SignedTurn
+  readonly projectId: string | null
+}
+
+function forwardedHeaders({ envelope, decision }: SignedTurn): Record<string, string> {
+  return {
+    [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT.toLowerCase()]: envelope.header,
+    [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG.toLowerCase()]: envelope.signature,
+    ...(decision ? { [TURN_DECISION_HEADER]: decision.header, [TURN_DECISION_SIGNATURE_HEADER]: decision.signature } : {}),
+  }
+}
+
 export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
   session: AuthorizedSession,
-  options: { projectId?: string; kind: ContextKind }
+  options: { projectId?: string; kind: ContextKind; audience?: Audience; turn?: ForwardedTurn }
 ): Promise<OperationResult> {
   const op = findBackendOperation(name)
   if (!op) return refusal(404, 'unknown_operation', `${name} is not a backend operation`)
@@ -446,7 +466,9 @@ export async function callBackendOperation(
   try {
     envelope = await withTenant(tenant, async () => {
       if (projectId) await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
-      return signedEnvelopeHeaders(session, projectId, secret, options.kind)
+      const turn = options.turn
+      if (turn && (turn.projectId ?? undefined) === projectId) return forwardedHeaders(turn.signed)
+      return signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind })
     })
   } catch (error) {
     if (error instanceof TurnBudgetExhaustedError)
@@ -470,7 +492,7 @@ export async function callBackendOperation(
     })
     const body = await readResponseBody(response)
     return response.ok
-      ? { status: response.status, ok: true, body: withDoorText(op, toolArguments, body) }
+      ? { status: response.status, ok: true, body: options.audience === 'agent' ? body : withDoorText(op, toolArguments, body) }
       : backendRefusal(response.status, body)
   } catch (error) {
     const timedOut =

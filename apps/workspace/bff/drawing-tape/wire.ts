@@ -236,8 +236,6 @@ export type MeasureResponse = z.infer<typeof measureResponseSchema>
 
 export const measurePath = (documentId: string) => `/api/documents/${encodeURIComponent(documentId)}/measure`
 
-export const isTapeDocument = (document: { filename: string }) => document.filename.toLowerCase().endsWith('.pdf')
-
 export const MAX_KEPT_ROOMS = MAX_DETECTED_ROOMS
 export const KEEP_SKIP_REASONS = ['not-found', 'changed', 'no-number'] as const
 

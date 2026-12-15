@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 import {
   Camera,
   Eye,
@@ -15,6 +15,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
+import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { FloatingToolbar, TOOLBAR_WORD, ToolbarTextButton } from '@/components/ui/floating-toolbar'
@@ -22,8 +23,7 @@ import { cn } from '@/lib/utils'
 
 import { formatMetresIn } from '../lib/format-value'
 import { measurementText } from '../lib/measure-overlay'
-import { humaniseIfcType } from '../lib/stage-model'
-import type { BimViewerElement } from '../lib/model-index'
+import { elementName } from '../lib/model-menu'
 import type { BimModelTab } from '../lib/model-link'
 
 import { ModelAdvancedSheet } from './model-advanced-sheet'
@@ -34,10 +34,6 @@ import { StageViewMenu } from './stage-view-menu'
 import { visibilityActions } from './model-stage-helpers'
 import type { ModelViewController } from './use-model-view-controller'
 import { ViewerIconButton, ViewerLegend, ViewerSlider, ViewerSurface } from './viewer'
-
-export function elementName(element: Pick<BimViewerElement, 'name' | 'ifcType'>): string {
-  return element.name?.trim() || humaniseIfcType(element.ifcType)
-}
 
 export function ModelView({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element {
   return (
@@ -66,17 +62,26 @@ function ModelCanvasLayer({ model }: { model: ModelViewController }): JSX.Elemen
       <p className="sr-only" role="status" aria-live="polite">
         {newest ? measurementText(newest, measureLabels) : ''}
       </p>
-      <StageCanvas
-        isLoading={lookup.isLoading}
-        error={lookup.error}
-        onRetry={lookup.reload}
-        hasModels={(models?.length ?? 0) > 0}
-        model={shown}
-        source={source}
-        viewport={viewport}
-        bridge={marks.bridge}
-        canvasOverride={{ ...marks.canvasOverride, onHover: hoverStore.set }}
-      />
+      <ActionMenu mode="context" entries={model.menuEntries} onOpenChange={model.onMenuOpenChange} keepHost asChild>
+        <div
+          className="size-full"
+          onContextMenu={(event) => {
+            if (!(event.target instanceof HTMLCanvasElement)) event.preventDefault()
+          }}
+        >
+          <StageCanvas
+            isLoading={lookup.isLoading}
+            error={lookup.error}
+            onRetry={lookup.reload}
+            hasModels={(models?.length ?? 0) > 0}
+            model={shown}
+            source={source}
+            viewport={viewport}
+            bridge={marks.bridge}
+            canvasOverride={{ ...marks.canvasOverride, onHover: hoverStore.set, onContextTarget: model.setMenuTarget }}
+          />
+        </div>
+      </ActionMenu>
     </>
   )
 }
@@ -84,12 +89,7 @@ function ModelCanvasLayer({ model }: { model: ModelViewController }): JSX.Elemen
 function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element | null {
   const { hoverStore, marks, propertiesOpen, selected, stageWarning, t, toolTab, viewport } = model
   const hovered = useSyncExternalStore(hoverStore.subscribe, hoverStore.element, hoverStore.element)
-  const [pillAt, setPillAt] = useState<{ x: number; y: number } | null>(null)
   const selectedId = selected?.globalId ?? null
-  useEffect(() => {
-    const last = hoverStore.last()
-    setPillAt(selectedId && last && last.element.globalId === selectedId ? { x: last.x, y: last.y } : null)
-  }, [selectedId, hoverStore])
 
   const resting = hovered && hovered.globalId !== selectedId && !viewport.measure.active ? hovered : null
   const tooltip = useRef<HTMLSpanElement>(null)
@@ -140,17 +140,16 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
           role="group"
           aria-label={elementName(offered)}
           data-testid="model-element-offer"
-          className={cn(
-            'absolute z-30 flex max-w-[calc(100%-1.5rem)] items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md',
-            pillAt ? '-translate-x-1/2 translate-y-3' : 'bottom-16 left-1/2 -translate-x-1/2'
-          )}
-          style={pillAt ? { left: pillAt.x, top: pillAt.y } : undefined}
+          className="absolute bottom-16 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
         >
           <span className="min-w-0 truncate px-2.5 py-1.5 font-medium">
             {elementName(offered)}
             {!narrow && offered.storeyName ? ` · ${offered.storeyName}` : ''}
           </span>
           <PillWord label={t('view.properties')} data-attr="model-element-properties" onClick={model.openProperties} />
+          {model.askAboutSelected && (
+            <PillWord label={t('view.ask')} data-attr="model-element-ask" onClick={model.askAboutSelected} />
+          )}
           {!narrow && marks.available && marks.review.canAnnotate && (
             <PillWord label={t('view.annotate')} data-attr="model-element-annotate" onClick={marks.startMark} />
           )}
@@ -231,11 +230,7 @@ function ModelBar({ model }: { model: ModelViewController }): JSX.Element {
       <ViewerLegend className="pointer-events-auto self-start" entries={model.legendEntries} />
       {measuring && (
         <ViewerSurface className="pointer-events-auto flex items-center gap-2 px-3 py-1.5" data-testid="model-measure-strip">
-          {viewport.measure.active && (
-            <span className="text-muted-foreground text-xs">
-              {t(viewport.measure.pending ? 'viewer.measure.second' : 'viewer.measure.first')}
-            </span>
-          )}
+          {model.state.wait && <span className="text-muted-foreground text-xs">{t(`viewer.measure.${model.state.wait}`)}</span>}
           {viewport.measure.measurements.length > 0 && (
             <>
               <span className="sr-only">

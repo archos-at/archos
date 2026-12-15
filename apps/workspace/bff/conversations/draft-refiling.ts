@@ -25,6 +25,7 @@ export interface RefilingContext {
   request?: Request
   locale?: Locale
   release?: FilingRelease
+  actingHuman?: false
 }
 
 export interface RefilingInput {
@@ -129,6 +130,7 @@ async function revise(
     agentFiledOnly: input.agentFiledOnly,
     options: {
       request: context.request,
+      actingHuman: context.actingHuman,
       origin: {
         conversationId: context.conversationId,
         locale: context.locale ?? AGENT_REFUSAL_LOCALE,

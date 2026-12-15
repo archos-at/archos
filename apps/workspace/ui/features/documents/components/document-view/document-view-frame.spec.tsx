@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
-import { askFrameOn, dropAskFrame } from '@/features/chat/ask-frame'
+import { askFrameOn, dropAskFrame, regionOf } from '@/features/chat/ask-frame'
 import { useChatStore } from '@/features/chat/store'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
@@ -137,9 +137,20 @@ describe('a frame on the paper (decision 8)', () => {
 
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=conv-doc-1'))
     expect(threads).toEqual(['/api/documents/doc-1/thread'])
-    expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
+    expect(regionOf(askFrameOn('doc-1'))).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
     expect(useFilePreviewStore.getState().mode).toBe('peek')
     expect(framed('asked', 'drag')).toHaveLength(1)
+  })
+
+  it('on Meine Ablage, „Ask" at a frame opens a personal chat about the file, carrying the frame', async () => {
+    const { threads } = serve()
+    render(view({ projectId: undefined, scope: 'personal' }))
+    await drawFrame([100, 200], [400, 300])
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask' }))
+
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith(expect.stringContaining('shelf=personal')))
+    expect(threads).toEqual([])
+    expect(regionOf(askFrameOn('doc-1'))).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
   })
 
   it('beside the chat, „Ask" keeps the frame for the question typed there, and Escape lets it go', async () => {
@@ -150,7 +161,7 @@ describe('a frame on the paper (decision 8)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Ask' }))
 
     expect(nav.push).not.toHaveBeenCalled()
-    expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
+    expect(regionOf(askFrameOn('doc-1'))).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
     expect(await screen.findByRole('img', { name: 'Frame for the next question' })).toHaveAttribute(
       'data-testid',
       'plan-frame-held'
@@ -228,7 +239,7 @@ describe('a frame on the paper (decision 8)', () => {
 
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=conv-doc-1'))
     expect(threads).toEqual(['/api/documents/doc-1/thread'])
-    expect(askFrameOn('doc-1')?.region).toMatchObject({ page: 1, x: 0.1, y: 0.2 })
+    expect(regionOf(askFrameOn('doc-1'))).toMatchObject({ page: 1, x: 0.1, y: 0.2 })
   })
 
   it('on touch „Ask" in the bar asks at once about a frame already standing, with its region', async () => {
@@ -242,7 +253,7 @@ describe('a frame on the paper (decision 8)', () => {
 
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=conv-doc-1'))
     expect(threads).toEqual(['/api/documents/doc-1/thread'])
-    expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
+    expect(regionOf(askFrameOn('doc-1'))).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
     expect(screen.getByTestId('plan-tool-ask')).toHaveAttribute('aria-pressed', 'false')
     expect(framed('asked')).toHaveLength(1)
   })
@@ -320,7 +331,7 @@ describe('the frame, as the review found it should behave', () => {
     expect(askFrameOn('doc-1')).toBeNull()
   })
 
-  it('offers „Ask" only to a person who may chat, never on an image, and beside a chat for an office document too', async () => {
+  it('offers „Ask" only to a person who may chat, on an image as on a PDF, and beside a chat for an office document too', async () => {
     serve()
     const { unmount } = render(view({ lifecyclePermissions: ['project:view', 'project:documents:write'] }))
     await drawFrame([100, 200], [400, 300])
@@ -333,8 +344,7 @@ describe('the frame, as the review found it should behave', () => {
     media((query) => query === '(pointer: coarse)')
     nav.params = new URLSearchParams('doc=img-2')
     const photo = render(view({ file: { ...mockFile, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
-    await screen.findByTestId('inline-annotate')
-    expect(screen.queryByTestId('plan-tool-ask')).toBeNull()
+    expect(await screen.findByTestId('plan-tool-ask')).toBeInTheDocument()
     photo.unmount()
     window.matchMedia = realMatchMedia
 

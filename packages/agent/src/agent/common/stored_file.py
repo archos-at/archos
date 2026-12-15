@@ -8,6 +8,7 @@ from typing import Literal
 
 from agent.common import bff_http
 from agent.common import file_service
+from agent.common.files_contract import RefusalCode
 
 DOCUMENT_FILE_PATH = "/api/internal/document-file"
 
@@ -18,7 +19,15 @@ READ_TIMEOUT_SECONDS = 30.0
 MISSING_FILE_MESSAGE = "The file of '{name}' is missing from storage; ask the person to upload it again."
 
 Reason = Literal[
-    "refused", "unreachable", "missing", "no_store", "no_organization", "too_large", "read_failed", "ambiguous"
+    "refused",
+    "unreachable",
+    "missing",
+    "no_store",
+    "no_organization",
+    "too_large",
+    "read_failed",
+    "ambiguous",
+    "no_pdf_form",
 ]
 
 
@@ -119,6 +128,8 @@ def unavailable(error: file_service.FileServiceError) -> StoredFileUnavailable:
         return StoredFileUnavailable("no_store")
     if isinstance(error, file_service.FileTooLargeError):
         return StoredFileUnavailable("too_large", size=error.size)
+    if isinstance(error, file_service.FileServiceRefusedError) and error.code == RefusalCode.no_such_form:
+        return StoredFileUnavailable("no_pdf_form")
     if isinstance(error, file_service.FileServiceRefusedError) and error.no_such_file:
         return StoredFileUnavailable("missing")
     return StoredFileUnavailable("read_failed")

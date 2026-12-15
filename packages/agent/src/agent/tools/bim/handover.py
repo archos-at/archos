@@ -65,7 +65,7 @@ async def keep_query_result(result: dict[str, Any]) -> str:
     model = (result.get("model") or {}).get("filename")
     return await keep_tool_data(
         ToolData(
-            tool="ifc_query",
+            tool="bim_model_query",
             operation=operation,
             about=about,
             content=result,

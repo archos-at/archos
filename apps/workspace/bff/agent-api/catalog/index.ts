@@ -6,7 +6,9 @@ import { bimOperations } from './bim'
 import { binOperations } from './bins'
 import { collaborationOperations } from './collaboration'
 import { consultOperations } from './consult'
+import { crossProjectOperations } from './cross-project'
 import { conversationsOperations } from './conversations'
+import { designSystemOperations } from './design-systems'
 import { documentRoomOperations } from './document-rooms'
 import { documentsOperations } from './documents'
 import { foldersOperations } from './folders'
@@ -17,6 +19,7 @@ import { platformOperations } from './platform'
 import { platformKnowledgeOperations } from './platform-knowledge'
 import { platformSkillOperations } from './platform-skills'
 import { platformSourceOperations } from './platform-sources'
+import { projectIntakeReadingOperations } from './project-intake-reading'
 import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
@@ -33,6 +36,7 @@ import { tasksOperations } from './tasks'
 
 export type OperationName = (
   | typeof projectsOperations
+  | typeof projectIntakeReadingOperations
   | typeof documentsOperations
   | typeof savedSearchOperations
   | typeof foldersOperations
@@ -48,6 +52,7 @@ export type OperationName = (
   | typeof sitePhotoOperations
   | typeof conversationsOperations
   | typeof consultOperations
+  | typeof crossProjectOperations
   | typeof collaborationOperations
   | typeof tasksOperations
   | typeof skillsOperations
@@ -58,6 +63,7 @@ export type OperationName = (
   | typeof bimOperations
   | typeof modelMarkOperations
   | typeof organizationOperations
+  | typeof designSystemOperations
   | typeof releaseNotesOperations
   | typeof platformOperations
   | typeof platformKnowledgeOperations
@@ -67,6 +73,7 @@ export type OperationName = (
 
 const unordered: readonly AgentOperation[] = [
   ...projectsOperations,
+  ...projectIntakeReadingOperations,
   ...documentsOperations,
   ...savedSearchOperations,
   ...foldersOperations,
@@ -82,6 +89,7 @@ const unordered: readonly AgentOperation[] = [
   ...sitePhotoOperations,
   ...conversationsOperations,
   ...consultOperations,
+  ...crossProjectOperations,
   ...collaborationOperations,
   ...tasksOperations,
   ...skillsOperations,
@@ -92,6 +100,7 @@ const unordered: readonly AgentOperation[] = [
   ...bimOperations,
   ...modelMarkOperations,
   ...organizationOperations,
+  ...designSystemOperations,
   ...releaseNotesOperations,
   ...platformOperations,
   ...platformKnowledgeOperations,

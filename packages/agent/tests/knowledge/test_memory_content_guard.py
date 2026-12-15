@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from agent.common import bff_http
-from agent.knowledge.project_memory import insert_memory_item
 from agent.knowledge.project_memory import looks_like_personal_data
+from agent.memory import notes
 
 
 @pytest.mark.parametrize(
@@ -34,17 +33,14 @@ def test_contact_details_and_secrets_are_not_recorded(content):
 
 
 def test_insert_refuses_personal_data_before_any_request(monkeypatch):
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "a-real-secret-token")
-
-    def _no_request(*args, **kwargs):  # pragma: no cover - the assertion is that this is never reached
+    def _no_request(*args, **kwargs):
         raise AssertionError("a personal-data finding must never reach the BFF")
 
-    monkeypatch.setattr(bff_http._opener, "open", _no_request)
+    monkeypatch.setattr(notes, "call_tool_result", _no_request)
     assert (
-        insert_memory_item(
-            scope="project",
+        notes.insert_memory_item(
+            envelope=("header", "signature"),
             project_id="proj-1",
-            organization_id="org-1",
             kind="derived_fact",
             content="Bauherr erreichbar unter +43 664 1234567",
         )

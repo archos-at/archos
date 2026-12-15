@@ -183,7 +183,8 @@ describe("the CMS, switched on", () => {
   });
 
   it("runs no config Job: the CMS migrates and provisions itself on start", () => {
-    expect(RESOURCES.some((r) => r.type === "kubernetes:batch/v1:Job" && r.name.startsWith("cms-"))).toBe(false);
+    const configJobs = RESOURCES.filter((r) => r.type === "kubernetes:batch/v1:Job" && r.name.startsWith("cms-"));
+    expect(configJobs.map((r) => r.name), "only its database's volume move").toEqual(["cms-pg-volume-move"]);
   });
 
   it("scopes the cms S3 identity to its bucket and keeps the bucket from the app's identity", () => {

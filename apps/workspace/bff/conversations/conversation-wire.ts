@@ -185,6 +185,13 @@ export const fileDraftBodySchema = z
       .nullable()
       .optional()
       .describe('The folder to file into, from project-folder-list; null files at the project root; omit for the default folder.'),
+    folder: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .optional()
+      .describe('The folder to file into, by the name or path a person used; instead of `folderId`. An unknown name is refused and lists the folders.'),
     name: z
       .string()
       .min(1)

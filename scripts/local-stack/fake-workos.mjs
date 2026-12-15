@@ -30,7 +30,7 @@ const USERS = {
 }
 const ORG_PERMISSIONS = [
   'org:archiv:manage', 'org:audit:view', 'org:budgets:manage', 'org:compliance:manage', 'org:downloads:view',
-  'org:members:manage', 'org:models:manage', 'org:office_shelf:manage', 'org:projects:administer',
+  'org:design-systems:manage', 'org:members:manage', 'org:models:manage', 'org:office_shelf:manage', 'org:projects:administer',
   'org:projects:create', 'org:settings:manage', 'org:skills:manage',
 ]
 const RESOURCE_PERMISSIONS = [

@@ -120,6 +120,7 @@ there is a golden case that depends on the line.
 | A search hit is a retrieved passage: cite it by its id, open its file only for text the hit cut off | In the A/B runs of 2026-12-01 `at-b10` took 7 to 9 rounds: the model searched, then globbed, listed and grepped `/law/` and read the table it had already been handed |
 | Answer under the likelier assumption and name it; when to ask | Our threshold for interrupting the person |
 | Compute with `execute` from the data a tool returned | The sandbox exists and receives tool results by reference (`pw01`, `pw15`, `pw19`, `at-m5`) |
+| Except a quantity the model declares: read the declared total, never sum its parts | D summed room values where three project-work cases expect the declared total (see "D on dev"); `ifc_measure`'s description says the same, so the prompt and the tool no longer disagree |
 | Answer about this building from its model or drawings; keep provenance; not published is not zero | Our measurement tools label each value, and an export that omits a property reads as empty (`pw06`, `pw07`, `pw18`) |
 | A change is a proposal until accepted; done only on a tool's confirmation | Every write in the product is a proposal. The wording of the reply is the prompt's |
 | A lasting fact goes into a `project_profile_patch` card | The card index says what the card is, not when to write one |
@@ -338,7 +339,7 @@ the final replies to nine scenarios built from the failures; a grader scored the
 | Reach for blocks first, with a map from content shape to block | Freedom alone produced no block; the map produced `:::cases` and `:::check` in every scenario that has the shape |
 | The person never saw your tools: class and property names, identifiers, paths, context-file names and remarks about how the platform keeps its records stay in the tool calls | The top point-loser; naming the platform's data in the prompt ("record") had seeded the leaked words |
 | Report what you found; how you looked stays in the tool calls | Narrated searches and cards |
-| Values within rounding or tolerance are one figure | The rounding note survived every earlier wording |
+| Values within rounding or tolerance are one figure, the declared one where the model declares one | The rounding note survived every earlier wording; the figure is named since 2026-12-15 ("D on dev") |
 | A threshold the person sets in the question needs no source | The weaker model added "no legal basis for 0,90 m" to a model question |
 | Cite the binding act only if one lookup returns it | C's 2-3x rounds on binding-edition cases |
 
@@ -370,7 +371,8 @@ gives that citation in one lookup. The chat model on dev used one rich block in
 scenario with that shape: the shape-to-block map moves some models and barely
 this one. In three project-work cases D gave the sum of the room values where the
 case expects the model's declared total, after "values within rounding are one
-figure"; the line should say which figure.
+figure"; the line should say which figure. Since 2026-12-15 it does: the declared
+one, and a declared total is never summed from its parts.
 
 Tried and dropped: a "what you work with" paragraph defining project facts, legal
 basis, draft, proposal, task, card and skill (v7). Both models repeated the

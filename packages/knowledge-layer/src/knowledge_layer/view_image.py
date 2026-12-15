@@ -3,6 +3,8 @@ import base64
 import io
 import logging
 import os
+from collections.abc import Awaitable
+from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import replace
 from functools import partial
@@ -10,8 +12,10 @@ from functools import partial
 from agent.common import bff_http
 from agent.common import file_service
 from agent.common.files_contract import PageWords
+from agent.common.image_view_budget import MAX_CONTACT_SHEETS_PER_TURN
 from agent.common.image_view_budget import MAX_IMAGE_VIEWS_PER_TURN
 from agent.common.image_view_budget import MAX_OVERVIEW_VIEWS_PER_TURN
+from agent.common.image_view_budget import ViewKind
 from agent.common.image_view_budget import get_image_view_budget
 from agent.common.image_view_budget import note_region_viewed
 from agent.common.image_view_budget import remaining_views_text
@@ -25,12 +29,15 @@ from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
 from agent.knowledge.restricted_use import note_collections_read
 
+from .contact_sheet import ContactSheet
+from .contact_sheet import render_pdf_contact_sheet
 from .sheet.crop_text import CropText
 from .sheet.crop_text import printed_text
 from .view_regions import Region
 from .view_regions import parse_region
 from .view_rendering import _crop_image_region
 from .view_rendering import _normalize_image_to_jpeg
+from .view_rendering import render_pdf_page
 
 logger = logging.getLogger(__name__)
 
@@ -371,8 +378,13 @@ async def _stored_page(
     return result
 
 
-def _spent(tool: str) -> str:
+def _spent(tool: str, kind: ViewKind) -> str:
     budget = get_image_view_budget()
+    if kind == "contact_sheet" and budget is not None and budget.remaining > 0:
+        return (
+            f"[{tool}] Contact-sheet cap reached: at most {MAX_CONTACT_SHEETS_PER_TURN} contact sheets per turn. "
+            f"Look at the pages you changed one by one instead; {budget.remaining_text()}"
+        )
     if budget is not None and budget.remaining > 0:
         return (
             f"[{tool}] Whole-page cap reached: at most {MAX_OVERVIEW_VIEWS_PER_TURN} whole pages per turn. "
@@ -385,7 +397,7 @@ def _spent(tool: str) -> str:
 
 
 async def _gate(
-    collection: str, file_name: str, region: object, tool: str, *, overview: bool, counted: bool = True
+    collection: str, file_name: str, region: object, tool: str, *, kind: ViewKind, counted: bool = True
 ) -> tuple[Region | None, str | None]:
     if not _is_enabled():
         return None, f"[{tool}] Image viewing is disabled ({_VIEW_IMAGES_ENABLED_ENV} is off)."
@@ -395,8 +407,8 @@ async def _gate(
         return None, f"[{tool}] Invalid region {region!r}: {exc}."
     if collection and not _may_read(collection):
         return None, _out_of_scope(file_name)
-    if counted and not try_consume_image_view("overview" if overview else "region"):
-        return None, _spent(tool)
+    if counted and not try_consume_image_view(kind):
+        return None, _spent(tool, kind)
     try:
         from knowledge_layer.vision_credentials import vlm_configured
 
@@ -424,7 +436,8 @@ async def render_view(
 ) -> View | str:
     limits = limits or ViewLimits()
     collection = (collection or "").strip()
-    parsed, refusal = await _gate(collection, file_name, region, tool, overview=region is None, counted=counted)
+    kind: ViewKind = "overview" if region is None else "region"
+    parsed, refusal = await _gate(collection, file_name, region, tool, kind=kind, counted=counted)
     if refusal is not None:
         return refusal
     if page_number < 1:
@@ -434,6 +447,90 @@ async def render_view(
     except AmbiguousDocumentName:
         return f"[{tool}] {ambiguous_name_message(file_name)}"
     return _with_remaining(viewed)
+
+
+async def render_loaded_view(
+    what: str,
+    page_number: int = 1,
+    region: object = None,
+    *,
+    load: Callable[[], Awaitable[bytes | str]],
+    picture: bool,
+    limits: ViewLimits | None = None,
+    tool: str = "look",
+    contact_sheet: bool = False,
+) -> View | str:
+    limits = limits or ViewLimits()
+    if page_number < 1:
+        return f"[{tool}] Invalid page number {page_number}: pages are 1-based."
+    if picture and page_number != 1:
+        return f"[{tool}] {_capital(what)} is one image; it has no page {page_number}."
+    if picture and contact_sheet:
+        return f"[{tool}] {_capital(what)} is one image, not pages to tile: look at it without `contact_sheet`."
+    if contact_sheet and region is not None:
+        return f"[{tool}] A contact sheet shows whole pages: drop `region`, or look at one page with it."
+    kind: ViewKind = "contact_sheet" if contact_sheet else "overview" if region is None else "region"
+    parsed, refusal = await _gate("", what, region, tool, kind=kind)
+    if refusal is not None:
+        return refusal
+    loaded = await load()
+    if isinstance(loaded, str):
+        return loaded
+    if contact_sheet:
+        viewed = await _sheet_view(loaded, page_number, limits, what, tool)
+    elif picture:
+        describe = _capital(what).replace("{", "{{").replace("}", "}}") + " ({size})."
+        viewed = await _raster_view(loaded, parsed, limits, describe, what, tool)
+    else:
+        viewed = await _pdf_view(loaded, page_number, parsed, limits, what, tool)
+    return _with_remaining(viewed)
+
+
+def _capital(what: str) -> str:
+    return what[:1].upper() + what[1:]
+
+
+async def _pdf_view(
+    pdf: bytes, page_number: int, region: Region | None, limits: ViewLimits, what: str, tool: str
+) -> View | str:
+    try:
+        drawn = await _off_loop(limits.timeout, render_pdf_page, pdf, page_number, region, limits.max_dim)
+    except Exception as e:  # noqa: BLE001 - fail-open contract
+        logger.warning("look: page %d of %s could not be drawn: %s", page_number, what, e)
+        return f"[{tool}] Could not draw page {page_number} of {what}: {type(e).__name__}."
+    if isinstance(drawn, int):
+        return f"[{tool}] {_capital(what)} has no page {page_number}; it has {drawn}."
+    jpeg, width, height, pages = drawn
+    if region is None:
+        return View(f"Page {page_number} of {pages} of {what} ({width}x{height}px).", jpeg, width, height)
+    note_region_viewed()
+    shown = f"page {page_number} of {pages} of {what}"
+    return View(_region_text(shown, region, width, height, False), jpeg, width, height, region, what=shown)
+
+
+async def _sheet_view(pdf: bytes, first: int, limits: ViewLimits, what: str, tool: str) -> View | str:
+    try:
+        drawn = await _off_loop(limits.timeout, render_pdf_contact_sheet, pdf, first, limits.max_dim)
+    except Exception as e:  # noqa: BLE001 - fail-open contract
+        logger.warning("look: no contact sheet of %s from page %d: %s", what, first, e)
+        return f"[{tool}] Could not draw a contact sheet of {what}: {type(e).__name__}."
+    if isinstance(drawn, int):
+        return f"[{tool}] {_capital(what)} has no page {first}; it has {drawn}."
+    return View(_sheet_text(drawn, what), drawn.jpeg, drawn.width, drawn.height)
+
+
+def _sheet_text(sheet: ContactSheet, what: str) -> str:
+    rest = (
+        f" Pages {sheet.last + 1} to {sheet.pages} are not on it: take the next sheet with `page={sheet.last + 1}`."
+        if sheet.last < sheet.pages
+        else ""
+    )
+    return (
+        f"Contact sheet of pages {sheet.first} to {sheet.last} of {sheet.pages} of {what} "
+        f"({sheet.width}x{sheet.height}px): {sheet.columns} to a row, each about {sheet.tile_width}px wide, "
+        f"its number above it, on grey so every page's edge shows. Small print may not be legible at this size: "
+        f"look at one page, or a `region` of it, where something seems off.{rest}"
+    )
 
 
 async def view_image(

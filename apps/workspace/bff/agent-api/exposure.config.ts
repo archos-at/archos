@@ -6,16 +6,22 @@ import {
   APP_ONLY,
   ASK,
   CANVAS,
+  CROSS_PROJECT,
   DECISION,
   externalOnly,
   DRAWING_CALIBRATION,
+  INTAKE_READING,
   MEMORY,
+  MEMORY_BY_SCOPE,
+  MEMORY_NOTE_TOOL,
   PERSONAL_MEMORY,
+  PROPOSAL_CREATE,
   NATIVE_READ,
   OFFERED,
   SENSITIVE,
   SKILL_READ,
   TASK,
+  TASK_CREATE,
 } from './exposure-presets'
 import { MAIL_EXPOSURE } from './exposure-mail'
 import { BASE_KNOWLEDGE_EXPOSURE } from './exposure-base-knowledge'
@@ -40,9 +46,12 @@ export interface Withholding {
 
 export type NativeTool = `native:${string}`
 
+export type AgentWrites = 'propose' | 'direct'
+
 export interface Exposure {
   readonly external: boolean
-  readonly agent: boolean | NativeTool
+  readonly agent: boolean | NativeTool | 'tool'
+  readonly agentWrites?: AgentWrites
   readonly platform?: true
   readonly app?: true
   readonly withheld?: Withholding
@@ -65,12 +74,15 @@ export const EXPOSURE = {
   'project-intake-decide': OFFERED,
   'project-intake-definition-get': OFFERED,
   'project-intake-get': OFFERED,
+  'project-intake-reading-needs': { external: false, agent: true, reason: INTAKE_READING },
+  'project-intake-reading-record': { external: false, agent: true, agentWrites: 'direct', reason: INTAKE_READING },
+  'project-intake-reading-withdraw': { external: false, agent: true, agentWrites: 'direct', reason: INTAKE_READING },
   'project-intake-start': OFFERED,
   'project-list': OFFERED,
   'project-member-add': SENSITIVE,
   'project-member-list': OFFERED,
   'project-member-remove': SENSITIVE,
-  'project-memory-create': { external: true, agent: 'native:remember', reason: MEMORY },
+  'project-memory-create': { external: false, agent: MEMORY_NOTE_TOOL, reason: MEMORY_BY_SCOPE },
   'project-memory-delete': OFFERED,
   'project-memory-list': OFFERED,
   'project-memory-topic-rename': OFFERED,
@@ -89,6 +101,9 @@ export const EXPOSURE = {
   'project-rename': OFFERED,
   'project-restore': OFFERED,
   'project-same-address-list': OFFERED,
+  'cross-project-brief': { external: false, agent: 'tool', reason: CROSS_PROJECT },
+  'cross-project-projects': { external: false, agent: true, reason: CROSS_PROJECT },
+  'cross-project-search': { external: false, agent: 'tool', reason: CROSS_PROJECT },
   'project-status-set': OFFERED,
   'project-summary-generate': OFFERED,
   'project-upload-screening-get': withheld('product-config', 'a project’s upload screening override; how the agent treats uploads, set by a person'),
@@ -196,16 +211,16 @@ export const EXPOSURE = {
   ...MAIL_EXPOSURE,
   ...BASE_KNOWLEDGE_EXPOSURE,
 
-  'annotation-batch-create': OFFERED,
-  'annotation-create': { external: true, agent: 'native:canvas__mark', reason: CANVAS },
-  'annotation-delete': { external: true, agent: 'native:canvas__delete', reason: CANVAS },
+  'annotation-batch-create': { external: true, agent: true, agentWrites: 'direct', reason: CANVAS },
+  'annotation-create': { external: true, agent: 'tool', agentWrites: 'direct', reason: CANVAS },
+  'annotation-delete': { external: true, agent: true, agentWrites: 'direct', reason: CANVAS },
   'annotation-get': OFFERED,
   'annotation-list': OFFERED,
   'annotation-recheck': OFFERED,
   'site-photo-check': OFFERED,
   'site-photo-check-get': OFFERED,
   'site-photo-proposal-decide': OFFERED,
-  'annotation-reply-create': { external: true, agent: 'native:canvas__reply', reason: CANVAS },
+  'annotation-reply-create': { external: true, agent: true, agentWrites: 'direct', reason: CANVAS },
   'annotation-reply-delete': OFFERED,
   'annotation-reply-update': OFFERED,
   'annotation-photo-upload': externalOnly(
@@ -215,7 +230,7 @@ export const EXPOSURE = {
   'annotation-photo-delete': OFFERED,
   'annotation-set-aside': OFFERED,
   'annotation-set-aside-undo': OFFERED,
-  'annotation-update': { external: true, agent: 'native:canvas__update', reason: CANVAS },
+  'annotation-update': { external: true, agent: true, agentWrites: 'direct', reason: CANVAS },
   'document-annotations-export': OFFERED,
   'document-measure': { external: true, agent: 'native:drawing_measure', reason: NATIVE_READ },
   'document-rooms-keep': OFFERED,
@@ -293,7 +308,13 @@ export const EXPOSURE = {
   'conversation-delete-all': OFFERED,
   'conversation-draft-delete': OFFERED,
   'conversation-draft-download': OFFERED,
-  'conversation-draft-file': OFFERED,
+  'conversation-draft-file': {
+    external: true,
+    agent: 'tool',
+    agentWrites: 'direct',
+    reason:
+      'The agent already files a draft straight into the project through its internal route when the person asks, marked as made by it; its filing is not a proposal the person accepts, so the door keeps that behaviour',
+  },
   'conversation-draft-get': OFFERED,
   'conversation-draft-rendition-get': OFFERED,
   'conversation-get': OFFERED,
@@ -336,6 +357,7 @@ export const EXPOSURE = {
   'mention-request-release': OFFERED,
   'agent-change-undo': DECISION,
   'proposal-apply': DECISION,
+  'proposal-create': { external: false, agent: true, agentWrites: 'direct', reason: PROPOSAL_CREATE },
   'proposal-dismiss': DECISION,
   'proposal-get': OFFERED,
   'proposal-list': OFFERED,
@@ -352,8 +374,10 @@ export const EXPOSURE = {
   'sharing-grant-update': SENSITIVE,
   'sharing-visibility-set': SENSITIVE,
   'personal-memory-clear': OFFERED,
-  'personal-memory-create': { external: true, agent: 'native:remember', reason: PERSONAL_MEMORY },
+  'memory-note-create': { external: true, agent: 'tool', agentWrites: 'direct', reason: MEMORY },
+  'personal-memory-create': { external: false, agent: MEMORY_NOTE_TOOL, reason: MEMORY_BY_SCOPE },
   'personal-memory-delete': OFFERED,
+  'personal-memory-forget': { external: true, agent: true, agentWrites: 'direct', reason: PERSONAL_MEMORY },
   'personal-memory-list': OFFERED,
   'personal-memory-topic-delete': OFFERED,
   'personal-memory-topic-rename': OFFERED,
@@ -362,7 +386,8 @@ export const EXPOSURE = {
   'user-preference-update': withheld('ui-state', 'the person’s interface preferences (language, active project); screen state'),
 
   'project-task-run-list': OFFERED,
-  'task-create': { external: true, agent: 'native:create_task', reason: TASK },
+  'task-create': { external: true, agent: false, reason: TASK_CREATE },
+  'task-delegate': { external: true, agent: 'tool', agentWrites: 'direct', reason: TASK },
   'task-delete': OFFERED,
   'task-get': OFFERED,
   'task-list': OFFERED,
@@ -407,8 +432,8 @@ export const EXPOSURE = {
   'bim-model-list': OFFERED,
   'bim-model-query': {
     external: true,
-    agent: 'native:ifc_query',
-    reason: 'The agent counts and reads the model with its own `ifc_query`, which says what the export cannot answer',
+    agent: 'tool',
+    reason: 'The agent counts and reads the model as a named tool, so the answer carries its provenance and says what the export cannot answer',
   },
   'bim-model-source-get': OFFERED,
   'diagram-file': OFFERED,
@@ -425,6 +450,18 @@ export const EXPOSURE = {
   'organization-download-log-retention-set': withheld('product-config', 'how long the agent keeps the download log; a retention policy a person sets'),
   'office-conventions-decide': OFFERED,
   'office-conventions-list': OFFERED,
+  'design-system-check': OFFERED,
+  'design-system-create': OFFERED,
+  'design-system-delete': OFFERED,
+  'design-system-file-delete': OFFERED,
+  'design-system-file-put': OFFERED,
+  'design-system-get': OFFERED,
+  'design-system-import': OFFERED,
+  'design-system-list': OFFERED,
+  'design-system-preview': OFFERED,
+  'design-system-resolve': OFFERED,
+  'design-system-update': OFFERED,
+  'project-design-system-set': OFFERED,
   'organization-failed-document-reingest': OFFERED,
   'organization-instructions-get': withheld('product-config', 'the standing instructions shape every answer of the agent; they configure the product, and the agent already reads them'),
   'organization-instructions-set': withheld('product-config', 'the standing instructions shape every answer of the agent; configuring the product is a person’s act'),
@@ -434,7 +471,7 @@ export const EXPOSURE = {
   'organization-llm-credential-verify': withheld('product-config', 'the LLM provider keys the agent runs on; product configuration and a credential'),
   'organization-llm-provider-mode-set': withheld('product-config', 'whether the agent runs on the platform’s or the office’s provider key; product configuration'),
   'organization-member-list': OFFERED,
-  'organization-memory-create': { external: true, agent: 'native:remember', reason: MEMORY },
+  'organization-memory-create': { external: false, agent: MEMORY_NOTE_TOOL, reason: MEMORY_BY_SCOPE },
   'organization-memory-delete': OFFERED,
   'organization-memory-list': OFFERED,
   'organization-memory-update': OFFERED,

@@ -47,11 +47,12 @@ class ResearchAgentConfig(FunctionBaseConfig, name="research_agent"):
     max_input_tokens_per_turn: int = Field(
         default=600_000,
         description=(
-            "Cumulative INPUT tokens one turn may spend before synthesis is forced, read off the "
+            "Cumulative UNCACHED input tokens one turn may spend before synthesis is forced, read off the "
             "cost tracker that already meters every call. The bound that protects the person paying, "
             "since rounds no longer do: a round is one decision however many calls it fans out into. "
-            "Sized well above the worst turn measured (~289k prompt tokens over eight calls), because "
-            "a bound that fires on a hard question is a hobble — this one is here to stop a runaway. "
+            "A cached read costs a tenth and grows with every round of a long turn, so counting it "
+            "would stop a deep turn on tokens nobody pays for. Sized well above the worst turn measured "
+            "(~289k prompt tokens over eight calls, cached included): this bound stops a runaway. "
             "0 disables it."
         ),
     )

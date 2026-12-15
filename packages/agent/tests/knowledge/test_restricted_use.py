@@ -27,6 +27,7 @@ from agent.project_context import RequestContext
 VERTRAEGE = "proj_p1_r0123456789ab"
 PERSONAL = "proj_p1_rbbbbbbbbbbbb"
 SCOPE = ["base_corpus", "proj_p1", VERTRAEGE, PERSONAL]
+ENVELOPE = bff_http.SignedEnvelope(header="eyJ0dXJuIjoxfQ", signature="c2ln")
 
 
 class Bff:
@@ -55,7 +56,7 @@ def bound(use: RestrictedUse | None) -> Iterator[RestrictedUse | None]:
         reset_restricted_use(token)
 
 
-def _use(drawable=(), confined=False) -> RestrictedUse:
+def _use(drawable=(), confined=False, envelope=ENVELOPE) -> RestrictedUse:
     return RestrictedUse(
         organization_id="org",
         user_id="u1",
@@ -63,6 +64,7 @@ def _use(drawable=(), confined=False) -> RestrictedUse:
         project_id="p1",
         drawable=set(drawable),
         confined=confined,
+        envelope=envelope,
     )
 
 
@@ -83,6 +85,13 @@ class TestTurnStart:
         use = restricted_use_from_decision(decision, _request(), answer_message_id="answer-1")
         assert use is not None and use.drawable == {VERTRAEGE} and use.confined is True
         assert bff.asked == []
+
+    def test_the_turns_signed_envelope_travels_with_the_use(self):
+        decision = signed_decision(may={"restrictedCollections": [VERTRAEGE]})
+        request = _request(envelope_header=ENVELOPE.header, envelope_signature=ENVELOPE.signature)
+        assert restricted_use_from_decision(decision, request).envelope == ENVELOPE
+        assert nothing_drawable(request, "c1").envelope == ENVELOPE
+        assert nothing_drawable(_request(), "c1").envelope is None
 
 
 class TestTheAnswerTravels:
@@ -108,7 +117,7 @@ class TestTheAnswerTravels:
 
         class _Opener:
             def open(self, request, timeout=None):  # noqa: ANN001, ARG002
-                seen.append(json.loads(request.data))
+                seen.append({**json.loads(request.data), "headers": dict(request.header_items())})
                 return _Response()
 
         monkeypatch.setattr(bff_http, "_opener", _Opener())
@@ -123,6 +132,15 @@ class TestTheAnswerTravels:
     def test_no_answer_to_name_sends_none(self, posted):
         ru.admit(_use(), [VERTRAEGE])
         assert "answerMessageId" not in posted[0]
+
+    def test_every_admission_forwards_the_turns_signed_envelope(self, posted):
+        ru.admit(_use(), [VERTRAEGE])
+        assert posted[0]["headers"]["X-request-context"] == ENVELOPE.header
+        assert posted[0]["headers"]["X-request-context-sig"] == ENVELOPE.signature
+
+    def test_without_an_envelope_nothing_is_asked_and_nothing_admitted(self, posted):
+        assert ru.admit(_use(envelope=None), [VERTRAEGE]) == set()
+        assert posted == []
 
 
 class TestTheScopeEveryReadPathTakes:

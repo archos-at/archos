@@ -53,7 +53,7 @@ class TestWhichFile:
         assert isinstance(result, list) and result[0]["text"].startswith("Region [x=0.100")
         assert "from collection 'proj_1'" in result[0]["text"]
 
-    async def test_the_subject_is_named_by_the_bff_when_the_turn_does_not_know_its_file(
+    async def test_the_subject_the_decision_signs_is_read_when_the_turn_does_not_know_its_file(
         self, stored, monkeypatch, calls
     ) -> None:
         answering(monkeypatch, calls, LIST_BODY)
@@ -61,7 +61,7 @@ class TestWhichFile:
         result = await run_look(page=1)
 
         assert sorted(payload["op"] for payload, _ in calls) == ["list", "look"]
-        assert {"op": "look", "page": 1} in [payload for payload, _ in calls]
+        assert {"op": "look", "page": 1, "documentId": DOCUMENT} in [payload for payload, _ in calls]
         assert isinstance(result, list) and "Rendered page 1 of 'Grundriss_EG.pdf'" in result[0]["text"]
 
     async def test_a_base_corpus_file_needs_no_envelope_and_glows_nowhere(self, stored, monkeypatch, calls) -> None:
@@ -165,12 +165,14 @@ class TestTheBudget:
         finally:
             image_view_budget.end_image_view_budget(token)
 
-        assert isinstance(first, list) and first[0]["text"].endswith("5 looks left this turn (1 of them whole pages).")
-        assert isinstance(second, list) and second[0]["text"].endswith("(0 of them whole pages).")
+        assert isinstance(first, list) and first[0]["text"].endswith(
+            "5 looks left this turn (1 of them whole pages, 3 contact sheets)."
+        )
+        assert isinstance(second, list) and second[0]["text"].endswith("(0 of them whole pages, 3 contact sheets).")
         assert isinstance(third, str) and third.startswith("[look] Whole-page cap reached")
         assert "region=[x, y, w, h]" in third and "4 looks left this turn" in third
         assert isinstance(region, list)
-        assert region[0]["text"].endswith("3 looks left this turn (0 of them whole pages).")
+        assert region[0]["text"].endswith("3 looks left this turn (0 of them whole pages, 3 contact sheets).")
 
     async def test_the_sixth_look_is_the_last(self, stored) -> None:
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)

@@ -169,6 +169,28 @@ it follows.
   role, a chat turn's trace in Langfuse (its question and answer, for 30 days)
   and a voted answer in the platform's answer feedback.
 
+### Amendment, 2026-12-15: A file on the shelf is measured and answered where it lies
+
+The product owner's decision: a file on „Meine Ablage“ gets what a project's
+file gets, Messen and an answer from the agent in its Anmerkungen, for its
+owner alone. The rule stays the same; two places now meet it.
+
+* **A file's thread.** A document's annotation thread answers every reader of
+  the document. For a file on its owner's shelf that is the owner alone, and
+  its thread is started in Persönlich, so it draws on the shelf like a solo
+  personal chat (`!unplaced` decides it, in the decision and at admission; the
+  separate exclusion of every thread with a subject is gone). The thread of a
+  file elsewhere without a project stays unplaced and does not draw on it. A
+  file on the shelf moves only between its own folders; filing it into a
+  project (rule 4's explicit act) must answer for its thread when it comes.
+* **A call about the file.** The tape, its snap targets and rooms name one file
+  and name no chat. Its envelope carries the owner's shelf only when that file
+  lies on it (`ContextRequest.document`), and the file route serves the owner's
+  own shelf to an envelope without a chat, as its answer goes to the caller
+  alone and there is no chat to record a read on or to widen later. Every
+  other call without a chat, the agent's own operations among them, still
+  carries no personal shelf.
+
 ### Confirmation
 
 Specs hold each rule: the personal shelf refuses every reader but its owner

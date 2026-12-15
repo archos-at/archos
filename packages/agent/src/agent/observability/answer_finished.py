@@ -43,7 +43,7 @@ class TurnOrigin:
 
 
 TYPED_IN_CHAT: Final = TurnOrigin(door="chat", session_source="ui", trigger=None)
-Focus = Literal["region", "document"]
+Focus = Literal["region", "element", "passage", "document"]
 UNKNOWN: Final = TurnOrigin(door=None, session_source=None, trigger=None)
 
 
@@ -95,6 +95,10 @@ def is_sign_of_work(body: Any) -> bool:
 def focus_of(message: Any) -> Focus | None:
     if getattr(message, "focus_region", None) is not None:
         return "region"
+    if getattr(message, "focus_element", None) is not None:
+        return "element"
+    if getattr(message, "focus_passage", None) is not None:
+        return "passage"
     if getattr(message, "focus_document_id", None) or getattr(message, "focus_file_name", None):
         return "document"
     return None

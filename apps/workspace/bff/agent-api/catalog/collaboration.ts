@@ -14,15 +14,18 @@ import {
 } from '@/lib/inbox/inbox-wire'
 import { pushPreferencesPatchSchema } from '@/lib/inbox/push-categories'
 import {
+  agentPersonalMemoryBodySchema,
   createPersonalMemorySchema,
+  forgetPersonalMemorySchema,
   deletePersonalMemoryTopicSchema,
   listPersonalMemoryQuerySchema,
   patchPersonalMemorySchema,
   renamePersonalMemoryTopicSchema,
 } from '@/lib/personal-memory/wire'
+import { agentMemoryNoteBodySchema, memoryNoteBodySchema } from '@/lib/memory-notes/wire'
 import { grantPostSchema, roleChangeSchema, visibilitySchema } from '@/lib/sharing/sharing-wire'
 import { SHAREABLE_RESOURCE_TYPES } from '@/lib/sharing/sharing-vocabulary'
-import { applyProposalRequestSchema, proposalListQueryShape } from '@/lib/proposals/types'
+import { applyProposalRequestSchema, createProposalRequestSchema, proposalListQueryShape } from '@/lib/proposals/types'
 import { listSessionDocumentsQuerySchema } from '@/lib/session-documents/session-documents-wire'
 import { updatePreferencesSchema } from '@/lib/user-preferences/preferences-wire'
 import type { AgentOperation } from '../operation'
@@ -389,6 +392,20 @@ export const collaborationOperations = [
     load: () => import('@/app/api/proposals/route'),
   },
   {
+    name: 'proposal-create',
+    domain: 'collaboration',
+    summary: 'Propose a change the person accepts on its card',
+    description:
+      'Stores a change the agent suggests in this conversation: a file operation (`file_operation`), a note to keep ' +
+      '(`memory`) or a profile change (`project_profile`), each with its `payload`. Nothing changes until the person ' +
+      'applies it on its card. `originCardIndex` names the answer’s card that shows it; the same card again ' +
+      'returns the first proposal. Answers `{ id, status }`. Only in a turn of a conversation in a project.',
+    method: 'POST',
+    path: '/api/proposals',
+    body: createProposalRequestSchema,
+    load: () => import('@/app/api/proposals/route'),
+  },
+  {
     name: 'proposal-get',
     domain: 'collaboration',
     summary: 'Read one proposed change',
@@ -476,15 +493,44 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Add a personal memory note',
     description:
-      'Keeps one note about the person themself: `kind` and `content`, optional `pinned` and `topic`; a note about ' +
+      'Keeps one note about the person themself, which only they read, without their name or the third person: `kind` and `content`, ' +
+      'optional `pinned` and `topic`. A preference that may be the person’s or the team’s is the person’s; a note about ' +
       'a project goes to project-memory-create. A note saying what one already says returns that one: `{ item, ' +
       'created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, ' +
-      'API key, account or identity number) or no letter or digit.',
+      'API key, account or identity number) or no letter or digit. To correct a note, remove it with personal-memory-forget first.',
     method: 'POST',
     path: '/api/user/memory',
     body: createPersonalMemorySchema,
+    agentBody: agentPersonalMemoryBodySchema,
     idempotent: true,
     load: () => import('@/app/api/user/memory/route'),
+  },
+  {
+    name: 'memory-note-create',
+    domain: 'collaboration',
+    summary: 'Remember a note in project, personal or organization memory',
+    description:
+      'Writes one memory note; `scope` decides who reads it. Answers `{ item, created }`: a personal note saying what one ' +
+      'already says returns that one (200, created false). 400 when the content holds a secret.',
+    method: 'POST',
+    path: '/api/memory/notes',
+    body: memoryNoteBodySchema,
+    agentBody: agentMemoryNoteBodySchema,
+    load: () => import('@/app/api/memory/notes/route'),
+  },
+  {
+    name: 'personal-memory-forget',
+    domain: 'collaboration',
+    summary: 'Forget a personal memory note by what it says',
+    description:
+      'Removes the person’s own note that says `content`. Answers `{ removedId, refused: null }`, or `{ removedId: null, refused }`: ' +
+      '`not_found` when no note says it, `curated` when the person wrote or pinned the note themself, which only they remove, ' +
+      'in their personal memory settings. Never write a contradicting note in place of one that stays.',
+    method: 'POST',
+    path: '/api/user/memory/forget',
+    body: forgetPersonalMemorySchema,
+    destructive: true,
+    load: () => import('@/app/api/user/memory/forget/route'),
   },
   {
     name: 'personal-memory-update',

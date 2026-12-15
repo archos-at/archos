@@ -190,7 +190,7 @@ async def _assign(document: str, member: str, reason: str = "") -> str:
 
 
 _DESCRIPTION = (
-    "PROPOSES a change to the project's files — changes nothing itself. A card is created that the "
+    "Proposes a change to the project's files and changes nothing itself. A card is created that the "
     "user accepts or dismisses; only then is it carried out, in their own session. "
     "Propose only when the user asks for it („leg die Einreichunterlagen in einen Ordner“, "
     "„benenn das um“, „gib das Anna“) or a name is demonstrably wrong.\n"
@@ -198,19 +198,19 @@ _DESCRIPTION = (
     "- `move`: `document` into the existing folder `target_folder` (path like 'Einreichung/Akten', "
     "empty = top level).\n"
     "- `rename`: `document` gets the display name `new_name` (the stored file name stays).\n"
-    "- `create_folder`: new folder `new_name` (ONE segment, no slashes) under "
+    "- `create_folder`: new folder `new_name` (one segment, no slashes) under "
     "`target_folder` (empty = top level). `move` can put files into it afterwards; the user accepts the "
     "cards in that order.\n"
     "- `assign`: `document` to the person `member`, as the user named them (name or "
     "email) — not checked here, but resolved against the project members on acceptance. Propose only "
     "when the user named the person themselves, and take the name over unchanged; "
     "never infer a person from context.\n"
-    "`reason` (for every operation, keep it short): ONE sentence, at most 200 characters, that the person reads on the "
+    "`reason` (for every operation, keep it short): one sentence, at most 200 characters, that the person reads on the "
     "card — why exactly this change („gehört zum Bescheid vom 12. März“). Only what you can substantiate from "
     "the file name, content or conversation; nothing invented. The reason is stored with the proposal and "
     "appears among the decisions in later turns.\n"
     "`document` is the file name exactly as the overview or a listing shows it, or for two files of one name its "
-    "folder path or document id. One call proposes ONE change; several files are several calls."
+    "folder path or document id. One call proposes one change; several files are several calls."
 )
 
 _OPERATIONS = ("move", "rename", "create_folder", "assign")

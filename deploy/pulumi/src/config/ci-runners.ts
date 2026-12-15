@@ -1,5 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
 import { bool, nodeGroup, num } from "./readers";
+import { storageClass } from "./storage-class";
 
 export interface CiRunnersConfig {
   enabled: boolean;
@@ -41,7 +42,7 @@ export function loadCiRunners(cfg: pulumi.Config): CiRunnersConfig {
       },
     },
     scratch: {
-      storageClass: cfg.get("ciRunnersScratchStorageClass") ?? cfg.require("storageClass"),
+      storageClass: storageClass(cfg, "ciRunnersScratchStorageClass", "storageClass"),
       size: cfg.get("ciRunnersScratchSize") ?? "15Gi",
     },
     nodeGroup: nodeGroup(cfg, "ciRunnersNodeGroup"),

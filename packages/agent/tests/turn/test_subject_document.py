@@ -6,9 +6,11 @@ from typing import Any
 import pytest
 from langgraph.store.memory import InMemoryStore
 
+from agent import project_context
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
+from agent.common.bff_http import SignedEnvelope
 from agent.common.wire_v2 import StatusStep
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import bind_restricted_use
@@ -44,6 +46,15 @@ BODY: dict[str, Any] = {
 OPEN = SubjectVersion(document_id="doc-9", version_id="ver-9", state="draft")
 PUBLISHED = SubjectVersion(document_id="doc-9", version_id="ver-9", state="published")
 
+ENVELOPE = SignedEnvelope(header="envelope-header", signature="envelope-sig")
+
+
+@pytest.fixture(autouse=True)
+def envelope(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        project_context, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
+    )
+
 
 @pytest.fixture
 def store(monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
@@ -57,17 +68,18 @@ def store(monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
 
 
 @pytest.fixture
-def reads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str, str | None, str | None]]:
-    seen: list[tuple[str, str, str, str | None, str | None]] = []
+def reads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str, SignedEnvelope, str | None, str | None]]:
+    seen: list[tuple[str, str, str, SignedEnvelope, str | None, str | None]] = []
 
     def _read(
         version_id: str,
         organization_id: str,
         conversation_id: str,
+        envelope: SignedEnvelope,
         user_id: str | None = None,
         answer_message_id: str | None = None,
     ) -> dict[str, Any]:
-        seen.append((version_id, organization_id, conversation_id, user_id, answer_message_id))
+        seen.append((version_id, organization_id, conversation_id, envelope, user_id, answer_message_id))
         return dict(BODY)
 
     monkeypatch.setattr(subject_document, "get_document_version_content", _read)
@@ -115,7 +127,7 @@ class TestAnUnpublishedSubject:
             },
         )
         path = "/drafts/Befund Fluchtwege.md"
-        assert reads == [("ver-9", ORGANIZATION, CONVERSATION, ASKER, answer_message_id(CONVERSATION, None))]
+        assert reads == [("ver-9", ORGANIZATION, CONVERSATION, ENVELOPE, ASKER, answer_message_id(CONVERSATION, None))]
         assert _stored(store, path)["content"] == TEXT
 
     async def test_the_filing_record_names_the_document_and_the_version(self, store, reads) -> None:
@@ -191,6 +203,7 @@ class TestWhenTheBytesDoNotArrive:
             version_id: str,
             organization_id: str,
             conversation_id: str,
+            envelope: SignedEnvelope,
             user_id: str | None = None,
             answer_message_id: str | None = None,
         ) -> dict[str, Any]:
@@ -208,6 +221,7 @@ class TestWhenTheBytesDoNotArrive:
             version_id: str,
             organization_id: str,
             conversation_id: str,
+            envelope: SignedEnvelope,
             user_id: str | None = None,
             answer_message_id: str | None = None,
         ) -> dict[str, Any]:
@@ -227,6 +241,7 @@ class TestWhenTheBytesDoNotArrive:
             version_id: str,
             organization_id: str,
             conversation_id: str,
+            envelope: SignedEnvelope,
             user_id: str | None = None,
             answer_message_id: str | None = None,
         ) -> dict[str, Any]:
@@ -240,6 +255,11 @@ class TestWhenTheBytesDoNotArrive:
             await subject_document.load_subject_document(OPEN, conversation_id=None, organization_id=ORGANIZATION)
             is None
         )
+        assert reads == []
+
+    async def test_a_turn_with_no_signed_request_context_reads_nothing(self, store, reads, monkeypatch) -> None:
+        monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: (None, None))
+        assert await _miss(OPEN) == "refused"
         assert reads == []
 
     async def test_a_run_with_no_organization_does_not_read(self, store, reads) -> None:
@@ -279,6 +299,7 @@ class TestTheReadIsScopedToTheConversation:
             version_id: str,
             organization_id: str,
             conversation_id: str,
+            envelope: SignedEnvelope,
             user_id: str | None = None,
             answer_message_id: str | None = None,
         ) -> dict[str, Any]:

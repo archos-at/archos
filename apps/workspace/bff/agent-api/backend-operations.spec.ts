@@ -117,9 +117,19 @@ describe('the operations', () => {
       expect(op?.description.length).toBeGreaterThan(200)
       expect(op?.description).not.toBe(tool.description)
       const own = Object.keys(op?.inputSchema.properties ?? {}).filter((key) => key !== 'projectId')
-      expect(own).toEqual(Object.keys(tool.inputSchema.properties ?? {}).filter((key) => key !== 'conclusion'))
+      const chatOnly = op?.name === 'document-look' ? ['contact_sheet'] : []
+      expect(own).toEqual(
+        Object.keys(tool.inputSchema.properties ?? {}).filter((key) => key !== 'conclusion' && !chatOnly.includes(key))
+      )
       expect(op?.inputSchema.required ?? []).not.toContain('conclusion')
     }
+  })
+
+  it('leave out what only a chat has: a contact sheet tiles a chat’s drafts, which the door has none of', () => {
+    const look = BACKEND_OPERATIONS.find((op) => op.name === 'document-look')
+
+    expect(look?.inputSchema.properties).toHaveProperty('region')
+    expect(look?.inputSchema.properties).not.toHaveProperty('contact_sheet')
   })
 
   it('are all reads, and ask for the project the person works in, except the law lookup', () => {
@@ -236,6 +246,56 @@ describe('callBackendOperation', () => {
       { projectId: PROJECT, kind: 'external' }
     )
     expect((literal.body as { result: string }).result).not.toContain('final order')
+  })
+
+  describe('for the in-product agent, the turn’s own signed envelope (ADR-0221)', () => {
+    const signed = { envelope: { header: 'turn-env', signature: 'turn-sig' }, decision: { header: 'turn-dec', signature: 'turn-dsig' } }
+    const sentHeaders = () => (fetchMock.mock.calls[0] as [string, RequestInit])[1].headers as Record<string, string>
+
+    it('goes on unchanged, with the turn decision, for a read of the turn’s own project, after the project check', async () => {
+      await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
+        projectId: PROJECT,
+        kind: 'chat',
+        audience: 'agent',
+        turn: { signed, projectId: PROJECT },
+      })
+
+      expect(requireProjectAccess).toHaveBeenCalledWith(session, PROJECT, expect.arrayContaining(['project:chat']))
+      expect(resolveTurnContext).not.toHaveBeenCalled()
+      expect(sentHeaders()).toMatchObject({
+        'x-request-context': 'turn-env',
+        'x-request-context-sig': 'turn-sig',
+        'x-turn-decision': 'turn-dec',
+        'x-turn-decision-signature': 'turn-dsig',
+      })
+    })
+
+    it('is not carried to another project: that read is signed for its own project, without the turn decision', async () => {
+      await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
+        projectId: PROJECT,
+        kind: 'chat',
+        audience: 'agent',
+        turn: { signed, projectId: 'proj_turn' },
+      })
+
+      expect(resolveTurnContext).toHaveBeenCalledWith(session, { projectId: PROJECT, kind: 'chat' })
+      expect(sentHeaders()['x-request-context']).not.toBe('turn-env')
+      expect(sentHeaders()).not.toHaveProperty('x-turn-decision')
+    })
+
+    it('leaves the agent’s text as the tool wrote it, unclipped and unrenamed', async () => {
+      const raw = 'Found 3 relevant document(s):\n\nOpen with `read_passage(document=…, page=…)`.'
+      backendAnswers(200, { tool: 'knowledge_search', result: raw })
+
+      const result = await callBackendOperation('knowledge-search', { query: 'x' }, session, {
+        projectId: PROJECT,
+        kind: 'chat',
+        audience: 'agent',
+        turn: { signed, projectId: PROJECT },
+      })
+
+      expect((result.body as { result: string }).result).toBe(raw)
+    })
   })
 
   it('refuses a project the person may not chat in, before anything is signed or sent', async () => {

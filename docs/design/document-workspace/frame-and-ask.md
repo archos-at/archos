@@ -58,10 +58,14 @@ Stelle.“ on touch (Messen: „… auf den ersten Punkt.“), until the first p
 set. On a page with no scale, where a click sets no point, it says „Kein
 Maßstab gefunden“ and where to set it ([Messen](flaechen-und-messen.md#messen)).
 The line is a live region that stays in place, empty while nothing waits, so a
-screen reader hears each line. Nothing else shows until something calls it: the page turning, the way
-back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms, the
-press that fits the page again („Einpassen 125 %“, the percent in muted ink) stand in one row over the
-words, in the same place at every width and on every device. While a sheet
+screen reader hears each line. With a mouse or trackpad (`pointer: fine`, not
+`coarse`) the zoom steps „−“ and „+“ stand in one row over the words, since
+without them a reader with a mouse has no visible way to zoom; touch pinches
+and gets none. Nothing else shows until something calls it: the page turning,
+the way back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms,
+the press that fits the page again („Einpassen 125 %“, the percent in muted
+ink, between − and +) join that row, in the same place at every width and on
+every device. While a sheet
 covers the stage's foot the bar steps back under it, never peeking out. Finding text is
 in ⋯. From 280 px up the bar fits without scrolling; under 304 px the words
 drop their glyphs.
@@ -140,16 +144,25 @@ gets everything, with no target under 44 px.
 
 | Kind | The view |
 |---|---|
-| vector PDF, DXF | everything |
-| Office file | served as a PDF, and behaves like any paged document |
+| vector PDF | everything |
+| Office file, DXF | its PDF pages, with everything a PDF has; Messen once a person sets a scale at a known length, as the page's own figures seldom confirm one |
 | scanned PDF | Anmerkung and asking (read from the image); the Index chip says „nicht verglichen“; no rooms |
-| image, site photo | Anmerkung only |
+| image, site photo | a scanned page: Messen once a person sets its scale at a known length, Anmerkung and asking; no rooms |
 | text, HTML | no bar |
-| IFC | the model ([Models](#models)) |
+| IFC | the model: asking about an element, Anmerkung on a view ([Models](#models)) |
 | a held file | a notice |
 | a mail thread | keeps its rail |
 
-A tool the kind cannot use is not drawn.
+A tool the kind cannot use is not drawn. Which row a file takes is one rule,
+`surfaceOf` (`apps/workspace/bff/documents/file-surface.ts`), which the view and
+the tape both read.
+
+**Every shelf.** A document of a project, the Bürobibliothek, the Grundlagen
+or Meine Ablage carries the same words; what the person may do decides them,
+never where the file lies: write sets an Anmerkung, chat asks, and a frame
+offers whichever of the two they may. Messen and a wake of {productName} reach
+Meine Ablage too: its owner alone reads a file there, its thread and what the
+tape says about it (ADR-0193, amendment of 2026-12-15).
 
 **Live faces.** The faces of who is here show only when a second person has
 the document open, behind `collaboration`, oneself first.
@@ -201,9 +214,9 @@ The Prüfansicht's drawing layer (`components/review/`, 118 files, about 16,600
 lines) moves into the view and is rebuilt there for 280 to 960 px, not wrapped.
 `document-review.tsx` is deleted with the mode. The view is one shell under
 `ui/features/documents/`: one component mounts the header, the plan, the bar
-and the card slot; one hook holds the frame and the Escape chain; one function
-of the view's width and the device decides the layout. Each card reads its own
-operation. No file passes 600 lines.
+and the card slot; one state holds the tool, its wait and the Escape order
+(`lib/file-view-machine.ts`); one function of the view's width and the device
+decides the layout. Each card reads its own operation. No file passes 600 lines.
 
 ### Edge cases
 
@@ -237,8 +250,8 @@ operation. No file passes 600 lines.
 
 ### Job
 
-Look at a building model beside the chat or on the page, name an element, and
-set an Anmerkung on a view, with the same gestures as a plan.
+Look at a building model beside the chat or on the page, name an element, ask
+about it, and set an Anmerkung on a view, with the same gestures as a plan.
 
 ### Evidence
 
@@ -257,8 +270,23 @@ Schnitt, Anmerkung, and nothing else in words: the camera (back, show
 everything, fit, the view menu) stands in a pill of glyphs beside them. As on a
 plan, the bar wraps rather than scrolling from 280 px up, and under 304 px the
 words drop their glyphs. Resting on an element names it; a click names it and
-offers „Eigenschaften“, and the element is outlined in the page's ink in both
-themes, never in a colour. Details lists Struktur (the explorer), Tabellen, Modell prüfen,
+offers „Eigenschaften“, „Fragen“ where the person may ask, and „Anmerkung“ from a
+tablet up; the element is outlined in the page's ink in both themes, never in a
+colour. „Fragen“ asks about the element as a frame asks about a place: beside a
+chat it waits above the composer as „Bauteil · <Name>“ for the question typed
+there, and on the page it opens the person's conversation about the model
+beside it. The question carries the element by its GlobalId (`focus_element`,
+[websocket-protocol.md](../../api/websocket-protocol.md#an-element-of-the-model-focus_element)),
+and the agent reads it with `ifc_query` before it answers. A text file
+(Markdown, CSV, plain text) takes both the same way over a selected passage:
+„Anmerkung · Fragen“ stands above the selection as above a frame. „Fragen“
+holds it as „Textstelle · „…““ and the question carries its words
+(`focus_passage`,
+[websocket-protocol.md](../../api/websocket-protocol.md#a-passage-of-a-text-focus_passage)).
+„Anmerkung“ sets the mark on the words, shaded in the page's ink with its pin
+at their end
+([document-annotations.md](../../architecture/document-annotations.md#marks-on-a-passage-of-a-text)).
+Details lists Struktur (the explorer), Tabellen, Modell prüfen,
 and BCF Importieren and Exportieren. An Anmerkung on a model keeps its view, as
 built (BCF viewpoint). A phone has no Messen here either.
 
@@ -336,7 +364,7 @@ in the evidence ink on the place; with none free near, it stays on the place.
 Letters are laid out before pins, so a pin steps aside for a letter, and while
 an answer's places show every pin but the open one steps back to 40 %
 ([Anmerkungen](anmerkungen.md#the-list)). They stay with the message when the chat is reopened.
-The agent writes each place it shows the person into the answer as `:place`, and says a spot is marked on the plan only where one stands; `canvas__highlight` and `canvas__point` point the others in the document while it answers and go with the answer. An answer that wrote no `:place` keeps the page spots it showed as its letters, so „im Plan markiert“ never stands over an empty plan.
+The agent writes each place it shows the person into the answer as `:place`, and says a spot is marked on the plan only where one stands; `canvas__room`'s pointer and frame point the others in the document while it answers and go with the answer. An answer that wrote no `:place` keeps the page spots it showed as its letters, so „im Plan markiert“ never stands over an empty plan.
 The frame a question asked about stays on the plan with that answer's letters,
 dashed in neutral ink, on the Fassung it was drawn on, while the answer streams
 and after, until Escape, a new frame on any document or a new question. It never
@@ -368,7 +396,7 @@ and they have none.
 `surface:document-workspace`, which replaces `surface:review-canvas`
 (`REVIEW_CANVAS_TAG` in `packages/agent/src/agent/observability/langfuse_trace_attributes.py`).
 `turn_surface` (`packages/agent/src/agent/turn/payload.py`) gains
-`document_question`. `answer_finished` gains `focus` (`region`, `document`).
+`document_question`. `answer_finished` gains `focus` (`region`, `element`, `passage`, `document`).
 
 ### What is cut
 

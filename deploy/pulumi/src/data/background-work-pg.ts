@@ -11,10 +11,12 @@ import { hardenedJobSecurityContext } from "../platform/security";
 import { onNodeGroup } from "../platform/scheduling";
 import { BOOTSTRAP_JOB_RESOURCES, JOB_DEFAULTS, KEDA_SCALER_CONNECTION_LIMIT, KEDA_SCALER_ROLE, PORT } from "../constants";
 import { cnpgClusterSpec, installBackupSecret, installCnpgScheduledBackup } from "./cnpg";
+import { moveVolumesToConfigured } from "./volume-move";
 import { scaledCpuRequest } from "../config/cpu-requests";
 
 export interface BackgroundWorkPostgres {
   cluster: k8s.apiextensions.CustomResource;
+  ready: pulumi.Resource[];
   ownerDsn: pulumi.Output<string>;
   scalerDsn: pulumi.Output<string>;
   grants: (dependsOn: pulumi.Resource[]) => k8s.batch.v1.Job;
@@ -122,19 +124,29 @@ export function installBackgroundWorkPostgres(
     },
   );
 
+  const move = moveVolumesToConfigured(cfg, provider, {
+    namespace: BACKGROUND_WORK.namespace,
+    workload: cluster,
+    name: BACKGROUND_WORK.cluster,
+    replicas: pg.instances,
+    size: pg.storageSize,
+    kind: "cnpg",
+  });
+  const ready: pulumi.Resource[] = [cluster, move];
+
   if (pg.backups.enabled) {
     installCnpgScheduledBackup(
       "background-work-pg-scheduled-backup",
       { name: `${BACKGROUND_WORK.cluster}-nightly`, cluster: BACKGROUND_WORK.cluster, schedule: pg.backups.schedule },
       provider,
       BACKGROUND_WORK.namespace,
-      [cluster],
+      ready,
     );
   }
 
   const ownerDsn = dsn(BACKGROUND_WORK.owner, pg.password);
-  const grants = (deps: pulumi.Resource[]) => installGrantsJob(cfg, provider, ownerDsn, [cluster, ...deps]);
-  return { cluster, ownerDsn, scalerDsn: dsn(KEDA_SCALER_ROLE, pg.scalerPassword), grants };
+  const grants = (deps: pulumi.Resource[]) => installGrantsJob(cfg, provider, ownerDsn, [...ready, ...deps]);
+  return { cluster, ready, ownerDsn, scalerDsn: dsn(KEDA_SCALER_ROLE, pg.scalerPassword), grants };
 }
 
 function installGrantsJob(

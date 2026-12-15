@@ -117,3 +117,32 @@ class TestTheTurnsSkills:
 
         assert SKILLS_SEEN == [runtime]
         assert current_skills() is None
+
+
+KEYS_SEEN: list[str | None] = []
+
+
+@tool(description="Add a member.")
+def add_member(member: str) -> str:
+    from agent.common.tool_call_scope import next_call_key
+
+    KEYS_SEEN.append(next_call_key())
+    return "added"
+
+
+class TestTheToolCall:
+    async def test_a_tool_reads_its_own_call_id_and_nothing_after(self):
+        from agent.common.tool_call_scope import next_call_key
+
+        KEYS_SEEN.clear()
+        model = ScriptedChatModel(
+            script=[
+                batch(call("add_member", "a1", member="Anna"), call("add_member", "a2", member="Ben")),
+                AIMessage(content="Fertig."),
+            ]
+        )
+
+        await DeepRounds(model, [add_member]).turn("Füge Anna und Ben hinzu.")
+
+        assert sorted(KEYS_SEEN) == ["a1:1", "a2:1"]
+        assert next_call_key() is None

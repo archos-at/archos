@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type RefObject } from 'react'
 import { useAnswerOnPlan } from '@/features/chat/answer-on-plan'
-import { askFrameOn, dropAskFrame, useAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { askFrameOn, dropAskFrame, regionOf, useAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { askedAreaShown, dropAskedArea, useAskedArea } from '@/features/chat/asked-area'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
@@ -36,7 +36,7 @@ export interface PlanFrame {
   ask: (region: FramedRegion, started?: FrameStart) => void
   annotate: (region: FramedRegion) => void
   drawnWithWord: (outcome: Exclude<FrameOutcome, 'abandoned'>, region: FramedRegion) => void
-  stepBack: () => boolean
+  dropOffered: () => void
   dropHeld: () => boolean
   frameKey: (key: string) => boolean
 }
@@ -72,7 +72,7 @@ export function usePlanFrame({
   onAsk: (region: FramedRegion) => void
 }): PlanFrame {
   const [offered, setOffered] = useState<FramedRegion | null>(null)
-  const held = useAskFrame((state) => (state.frame?.documentId === documentId ? state.frame.region : null))
+  const held = useAskFrame((state) => (state.frame?.documentId === documentId ? regionOf(state.frame) : null))
   const offeredAt = useRef(0)
   const canAnnotate = review.canAnnotate
 
@@ -151,11 +151,10 @@ export function usePlanFrame({
     },
     [record]
   )
-  const stepBack = useCallback((): boolean => {
-    if (!shown) return false
+  const dropOffered = useCallback(() => {
+    if (!shown) return
     record('abandoned', shown, 'drag')
     setOffered(null)
-    return true
   }, [record, shown])
   const dropHeld = useCallback((): boolean => {
     if (askFrameOn(documentId)) {
@@ -187,7 +186,7 @@ export function usePlanFrame({
     ask,
     annotate,
     drawnWithWord,
-    stepBack,
+    dropOffered,
     dropHeld,
     frameKey,
   }

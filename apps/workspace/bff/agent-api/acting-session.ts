@@ -2,9 +2,16 @@ import 'server-only'
 
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import type { TurnFocus } from '@/lib/conversation-context/wire'
 import type { CallDoor, SessionSource } from './call-door'
 
 export type ActingReader = 'agent' | 'person'
+
+export interface ActingTurn {
+  readonly conversationId: string
+  readonly answerMessageId: string | null
+  readonly focus: TurnFocus | null
+}
 
 interface ActingCall {
   readonly session: AuthorizedSession
@@ -15,6 +22,7 @@ interface ActingCall {
   readonly door?: CallDoor
   readonly sessionSource?: SessionSource
   readonly ownShelfReadable?: boolean
+  readonly turn?: ActingTurn
 }
 
 export type ActingDecisionSource = 'elicitation' | 'app' | 'app-unverified'
@@ -26,6 +34,7 @@ export interface ActingOrigin {
   readonly door?: CallDoor
   readonly sessionSource?: SessionSource
   readonly ownShelfReadable?: boolean
+  readonly turn?: ActingTurn
 }
 
 const acting = new AsyncLocalStorage<ActingCall>()
@@ -46,6 +55,7 @@ export function runAsActingSession<T>(
       ...(origin.door ? { door: origin.door } : {}),
       ...(origin.sessionSource ? { sessionSource: origin.sessionSource } : {}),
       ...(origin.ownShelfReadable ? { ownShelfReadable: true } : {}),
+      ...(origin.turn ? { turn: origin.turn } : {}),
     },
     fn,
   )
@@ -61,6 +71,10 @@ export function actingReaderIsAgent(): boolean {
 
 export function actingOwnShelfReadable(): boolean {
   return acting.getStore()?.ownShelfReadable === true
+}
+
+export function actingTurn(): ActingTurn | undefined {
+  return acting.getStore()?.turn
 }
 
 export function actingProposalId(): string | undefined {

@@ -1,5 +1,5 @@
 {
- "comment": "Where each canvas capability is shown: apps/workspace/bff/surface-parity/parity.config.ts, written by parity.config.spec.ts (`task generate`). `tool` is the name the model binds (`canvas__mark`, `look`).",
+ "comment": "Where each canvas capability is shown: apps/workspace/bff/surface-parity/parity.config.ts, written by parity.config.spec.ts (`task generate`). `tool` is the name the model binds (`canvas__marks`, `ops__annotation_create`, `look`).",
  "capabilities": {
   "look": {
    "summary": "Look at a page or a box on it, then answer from what was seen",
@@ -23,7 +23,7 @@
   },
   "point": {
    "summary": "Move ARCHOS’s pointer to a place on a page for everyone in the document",
-   "tool": "canvas__point",
+   "tool": "canvas__room",
    "annotationOp": "point",
    "operations": [],
    "canvas": {
@@ -41,7 +41,7 @@
   },
   "highlight": {
    "summary": "Show everyone a labelled box on a page for what the answer refers to",
-   "tool": "canvas__highlight",
+   "tool": "canvas__room",
    "annotationOp": "highlight",
    "operations": [],
    "canvas": {
@@ -59,9 +59,11 @@
   },
   "propose": {
    "summary": "Propose marks a person takes over or dismisses",
-   "tool": "canvas__mark",
-   "annotationOp": "propose",
-   "operations": [],
+   "tool": "ops__annotation_create",
+   "annotationOp": null,
+   "operations": [
+    "annotation-create"
+   ],
    "canvas": {
     "kind": "rendering",
     "component": "features/documents/components/review/mark-row.tsx",
@@ -77,8 +79,8 @@
   },
   "createMark": {
    "summary": "Set a mark open, in the person’s name, when they asked for exactly that mark",
-   "tool": "canvas__mark",
-   "annotationOp": "create",
+   "tool": "ops__annotation_create",
+   "annotationOp": null,
    "operations": [
     "annotation-create"
    ],
@@ -97,8 +99,8 @@
   },
   "updateMark": {
    "summary": "Change a mark: status, assignee, due date, kind, text",
-   "tool": "canvas__update",
-   "annotationOp": "update",
+   "tool": "workspace__call",
+   "annotationOp": null,
    "operations": [
     "annotation-update"
    ],
@@ -117,8 +119,8 @@
   },
   "deleteMark": {
    "summary": "Delete a mark a person set",
-   "tool": "canvas__delete",
-   "annotationOp": "delete",
+   "tool": "workspace__call",
+   "annotationOp": null,
    "operations": [
     "annotation-delete"
    ],
@@ -137,8 +139,8 @@
   },
   "replyToMark": {
    "summary": "Reply in a mark’s thread",
-   "tool": "canvas__reply",
-   "annotationOp": "reply",
+   "tool": "workspace__call",
+   "annotationOp": null,
    "operations": [
     "annotation-reply-create"
    ],
@@ -216,7 +218,7 @@
   "readMarks": {
    "summary": "Read the marks of a document or a project",
    "tool": "canvas__marks",
-   "annotationOp": "list",
+   "annotationOp": null,
    "operations": [
     "annotation-list",
     "annotation-get",

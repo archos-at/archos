@@ -52,6 +52,7 @@ class RunFacts:
     tool_failures: int = 0
     tool_proposals: int = 0
     sources: list[str] = field(default_factory=list)
+    design_system: dict[str, str] | None = None
 
     @classmethod
     def of(cls, code: str, documents: list[str] | None, data: list[str] | None = None) -> RunFacts:
@@ -96,7 +97,7 @@ def stderr_first_line(stderr: str) -> str | None:
 
 
 def span_input(facts: RunFacts, run: int) -> dict[str, Any]:
-    return {
+    span: dict[str, Any] = {
         "run": run,
         "code_chars": facts.code_chars,
         "code_sha256": facts.code_sha256,
@@ -107,6 +108,9 @@ def span_input(facts: RunFacts, run: int) -> dict[str, Any]:
         "input_bytes": facts.input_bytes,
         "timeout_s": facts.timeout_s,
     }
+    if facts.design_system is not None:
+        span["design_system"] = facts.design_system
+    return span
 
 
 def span_output(facts: RunFacts, ended_at: float) -> dict[str, Any]:

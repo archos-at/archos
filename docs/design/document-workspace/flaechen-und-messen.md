@@ -331,14 +331,27 @@ something there are.
 
 **The ruler.** Messen is one of the two words on the plan, always there on a
 desktop and a tablet, and it works the moment a file opens, with no mode and no
-calibration first. Two clicks make a length; Enter or a double click ends;
-three or more points, or closing the shape, make an area. Escape takes back the
-last point. Points snap to wall faces. The value sits at the line, at the
-page's scale, and goes when the next measurement starts or the tool is left.
-On a page with no scale a click sets no point, and the line over the bar says
-so and how to set one: „Kein Maßstab gefunden: Legen Sie ihn unter „Maßstab
-prüfen“ an einer bekannten Strecke fest.“, or to a reader who may not, who
-may.
+calibration first. Each click adds a point to one line, and the live value is
+its whole length, the leg to the pointer included; from two legs on, each leg
+shows its own length. Enter or a double click (on a tablet „Fertig“) ends it as
+a length, measured by the engine as a distance or, past two points, a path. A
+click back on the first point (on a tablet „Fläche schließen“) closes it into
+an area: while the pointer rests there the value is already the area. A mouse
+press dragged more than 6 px draws a rectangle from the press to the pointer,
+its corners snapped, its area and sides live, measured as an area on release;
+on touch a drag still pans. More points never make an area by themselves.
+While a line is drawn its value stands just above and beside its live end, the
+snap's word just under it, so neither covers a leg; a leg shorter than 56 px
+shows no length. While Messen is in hand a „?“ beside it (and the key `?`)
+opens „So messen Sie“: Strecke, Fläche and Rechteck, each with a small
+drawing and its gesture, the keys (Strg/⌘, ⌫, Esc) on a computer, and on a
+page without a scale where it measures. Backspace takes back the last point.
+Points snap to wall faces. The value sits at the line, at the page's scale, and
+goes when the next measurement starts or the tool is left. On a page with no
+scale the line still measures, on the sheet itself in its millimetres
+(„126 mm auf dem Blatt“, an area in cm²), without asking the engine; the line
+over the bar says so, and „Maßstab prüfen“ still sets the scale. Only a room
+needs the scale: there a click sets no point and the line says how to set one.
 
 Only then, beside the value, „Als Anmerkung“ shows: it writes the value as text
 („Strecke 3,52 m“, „Fläche 13,10 m²“) into an ordinary Anmerkung at the

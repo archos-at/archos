@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 import { EXPOSURE } from './exposure.config'
+import { pinnedToolName } from './exposure'
 
 // Nothing for the agent alone (headless-first.md): every bound tool names its operation, or why no person needs it.
 type Category = 'agent-mechanics' | 'external-service' | 'owed'
@@ -22,17 +23,11 @@ const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }
   edit_file: { category: 'agent-mechanics', reason: "the agent's own working directory of drafts" },
   present_draft: { category: 'agent-mechanics', reason: 'shows a draft as a card in the answer' },
   show_view: { category: 'agent-mechanics', reason: 'shows an HTML view in the answer' },
-  view_guide: {
-    category: 'agent-mechanics',
-    reason: 'the agent reads how to draw a view; a person sees the view itself',
-  },
   surface_documents: { category: 'agent-mechanics', reason: 'shows files as cards in the answer' },
-  point: { category: 'agent-mechanics', reason: "points at a place on the person's open page" },
-  highlight: {
+  room: {
     category: 'agent-mechanics',
-    reason: "highlights a place on the person's open page",
+    reason: "reads who is on the review canvas with the agent, and points or frames a place on the others' open page",
   },
-  room: { category: 'agent-mechanics', reason: 'reads who is on the review canvas with the agent' },
   marks: {
     category: 'agent-mechanics',
     reason: 'reads the marks of the open document; annotation-list is its operation',
@@ -45,26 +40,21 @@ const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }
     category: 'external-service',
     reason: 'a proxied search; the person has a browser',
   },
-  file_draft: {
-    category: 'owed',
-    reason: 'filing a draft into the project: bind it to document-version creation',
-  },
   propose_file_change: {
-    category: 'owed',
-    reason: 'move, rename, folder: bind it to the document and folder operations',
-  },
-  project_lookup: {
-    category: 'owed',
-    reason: 'reading another project: bind it to the cross-project search operation',
+    category: 'agent-mechanics',
+    reason:
+      'drafts a change card the agent may not make itself; proposal-create stores it on the door and the person ' +
+      'applies it with proposal-apply, or moves, renames and files with the document and folder operations',
   },
 }
 
-const OWED_AT_MOST = 3
+const OWED_AT_MOST = 0
 
 function nativeTools(): Set<string> {
   const tools = new Set<string>()
-  for (const exposure of Object.values(EXPOSURE)) {
+  for (const [name, exposure] of Object.entries(EXPOSURE)) {
     const agent = (exposure as { agent?: unknown }).agent
+    if (agent === 'tool') tools.add(pinnedToolName(name))
     if (typeof agent === 'string' && agent.startsWith('native:')) {
       tools.add(agent.slice('native:'.length).replace(/^canvas__/, ''))
     }
@@ -80,7 +70,7 @@ describe('nothing for the agent alone', () => {
     )
     expect(
       unexplained,
-      'bind each to its operation (agent: native:<tool>) or list it in AGENT_ONLY'
+      'pin its operation (agent: \'tool\'), bind it (agent: native:<tool>) or list it in AGENT_ONLY'
     ).toEqual([])
   })
 

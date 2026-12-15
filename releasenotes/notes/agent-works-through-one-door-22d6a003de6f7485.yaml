@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-15
+improvements:
+  - >
+    The assistant now does its work in the workspace, such as notes, tasks,
+    marks on a plan and model questions, through the same operations an outside
+    agent uses. What it may do for you is checked in one place, with the same
+    permissions as everyone else.

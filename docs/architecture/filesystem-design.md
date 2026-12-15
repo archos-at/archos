@@ -113,7 +113,7 @@ exists only as a stream.
 | 1 | **The estate** — `documents` + `project_folders` + SeaweedFS + Chroma + `document_metadata` | the user, through the BFF | read, and only through retrieval (`knowledge_search`) or `surface_documents` | permanent | yes — the Files/Archiv panes |
 | 2 | **Run scratch** — DeepAgents `StateBackend` | the deep researcher (retired, ADR-0201) | full read/write | the run | no |
 | 3 | **Skills mount** — `SkillsBackend` at `/skills/` (ADR-0135): one run's resolved skills, builtin files and the `skills` table's rows, in memory and read-only (until 2026-10-27 a `FilesystemBackend(/skills/, virtual_mode=True)` over the builtins alone) | this repository / an org admin | read | permanent | partly (org rows) |
-| 4 | **Memory** — `project_memory` rows | agent (`remember`), user | insert, never update | permanent | yes — memory panels |
+| 4 | **Memory** — `project_memory` rows | agent (its memory operations, as the person), user | insert, never update | permanent | yes — memory panels |
 | 5 | **Work products** — BCF export, Raumbuch, Massenermittlung, the deep-research report, every card | the agent, per request | writes them to a *stream* | **none** | for one screenful |
 
 Three properties fall out of that table and they are the whole problem:
@@ -226,7 +226,7 @@ context (`X-Request-Context`, `backend-deep-dive.md` §2b):
 | `run:/` | **owned** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 ¹ organizing and trashing *user* files is a proposal, never an application (§6).
-² writes land as `remember` does today — a row, through the BFF; the mount reads.
+² writes land as the agent's memory notes do today — a row, through the BFF; the mount reads.
 ³ an agent may propose a skill; it may never write its own instructions (§8).
 
 **Owned** means this substrate is the system of record — three mounts, all of
@@ -688,10 +688,12 @@ set actually is.
 This section claimed the agent holds a *narrower* principal than the user. It
 does not. It holds the shared `INTERNAL_API_TOKEN`, and the internal memory
 route says so itself: *"this service-token endpoint cannot verify the human's
-org role"* (`app/api/internal/memory/route.ts`). The org-memory denial is one
+org role"* (`app/api/projects/[id]/memory/route.ts`). The org-memory denial is one
 env flag (`ALLOW_AGENT_ORG_MEMORY`) on one endpoint, not a principal;
 project-scoped writes resolve through `withOptionalTenant(undefined)` →
-`withPlatformAccess`. The agent's principal is **wider**.
+`withPlatformAccess`. The agent's principal is **wider**. (Since ADR-0221
+step 4 that route is gone: the agent's memory writes are the person's own
+operations over the MCP door, with the person's permission.)
 
 The correct conclusion is therefore the opposite of the one drawn here: do not
 give the agent a write path at all. The BFF already proxies the finished report

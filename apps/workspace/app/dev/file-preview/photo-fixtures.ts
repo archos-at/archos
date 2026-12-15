@@ -154,5 +154,5 @@ const photoMarks = (documentId: string): AnnotationView[] => [
 
 export function photoAnnotationsAnswer(url: string): Response | null {
   const match = /\/api\/documents\/(dev-photo[a-z-]*)\/annotations$/.exec(url)
-  return match ? Response.json({ annotations: photoMarks(match[1]), canAnnotate: true }) : null
+  return match ? Response.json({ annotations: photoMarks(match[1]), canAnnotate: true, canMeasure: true }) : null
 }

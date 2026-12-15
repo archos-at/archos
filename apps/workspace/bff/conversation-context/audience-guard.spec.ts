@@ -18,7 +18,7 @@ const RATCHET: Readonly<Record<string, number>> = {
   'bff/conversations/personal-shelf-use.ts': 1,
   'bff/conversations/restricted-use.ts': 8,
   'bff/agent-api/conversation-audience.ts': 2,
-  'bff/cross-project/audience-reach.ts': 1,
+  'bff/cross-project/audience-reach.ts': 2,
   'bff/retrieval-scope/collection-scope-request.ts': 1,
 }
 

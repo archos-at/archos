@@ -116,7 +116,7 @@ flowchart TB
     AGENT <--> QDRANT
     AGENT -->|"job store / checkpoints"| PG
     BFF -.->|"internal memory write API (token)"| BFF
-    AGENT -.->|"remember tool → internal API"| BFF
+    AGENT -.->|"memory notes → MCP door, as the person"| BFF
     PURGER --> PG
     PURGER --> SEAWEED
     PURGER -->|"purge-project-resources"| API
@@ -153,9 +153,9 @@ This is the decision everything else hangs off (ADR 0003).
   (collection scope) and *what it knows* (project context + memory) as headers,
   does its work, and returns. Its only durable stores are the vector index and
   its own job/checkpoint DBs — not tenant data.
-- **The one exception, made explicit:** the agent's `remember` tool must persist
-  memory into `app`. Rather than give the backend a database connection, it
-  calls a **token-guarded internal BFF endpoint**. The single-writer rule holds;
+- **The one exception, made explicit:** the agent must persist memory into
+  `app`. Rather than give the backend a database connection, it calls the
+  person's own memory operations over the MCP door (ADR-0221). The single-writer rule holds;
   the boundary is an HTTP call, not a shared DB. (ADR 0008.)
 
 Why: the AI tier can scale, restart, or be swapped without touching tenant data

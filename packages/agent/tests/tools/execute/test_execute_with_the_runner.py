@@ -5,38 +5,35 @@ import hashlib
 import hmac
 import io
 import json
-import os
 import re
-import shutil
-import subprocess
-import threading
 import time
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import httpx
 import openpyxl
 import pytest
+from pydantic import BaseModel
 
 from agent import project_context
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.common import bff_http
-from agent.tools.bim import register as ifc_query
+from agent.tools.bim import model_query
 from agent.tools.documents import draft_store
 from agent.tools.documents import register as filing_tools
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import draft_namespace
 from agent.tools.execute.run import execute
+from agent.tools.workspace.client import ToolResult
 
 pytestmark = pytest.mark.code_runner
 
-REPO = Path(__file__).resolve().parents[5]
-RUNNER_DIR = REPO / "apps" / "code-runner"
+RUNNER_DIR = Path(__file__).resolve().parents[5] / "apps" / "code-runner"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
+DEFAULT_DESIGN = Path(__file__).resolve().parents[5] / "apps" / "workspace" / "shared" / "document-design" / "default"
 
 MEMO = FIXTURES / "memo.mjs"
 AREA_SCHEDULE = FIXTURES / "area-schedule.mjs"
@@ -72,7 +69,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import ExcelJS from "exceljs";
 
 export default async function () {
-  const [handed] = (await readdir("/workspace/in")).filter((name) => name.startsWith("ifc_query-"));
+  const [handed] = (await readdir("/workspace/in")).filter((name) => name.startsWith("bim_model_query-"));
   const data = JSON.parse(await readFile(`/workspace/in/${handed}`, "utf8"));
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Raumbuch");
@@ -94,16 +91,6 @@ export default async function () {
   return { rooms: last - 1, total: total / 100, perStorey };
 }
 """
-
-
-def _missing_toolchain() -> str | None:
-    if shutil.which("node") is None:
-        return "node is not on the PATH"
-    if not (RUNNER_DIR / "node_modules" / "workerd").is_dir():
-        return "the code runner's toolchain is not installed (task runner:install)"
-    if not (RUNNER_DIR / "dist" / "worker.js").is_file():
-        return "the code runner is not built (task runner:build)"
-    return None
 
 
 def _envelope() -> tuple[str, str]:
@@ -138,58 +125,6 @@ class _Context:
             },
         )()
         self.conversation_id = CONVERSATION
-
-
-def _wait_for_port(process: subprocess.Popen[str]) -> int:
-    assert process.stdout is not None
-    line = process.stdout.readline()
-    if not line:
-        raise RuntimeError(f"the code runner exited before listening (code {process.wait()})")
-    threading.Thread(target=process.stdout.read, daemon=True).start()
-    return int(json.loads(line)["port"])
-
-
-def _wait_healthy(url: str) -> None:
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        try:
-            if httpx.get(f"{url}/health", timeout=2).status_code == 200:
-                return
-        except httpx.HTTPError:
-            pass
-        time.sleep(0.1)
-    raise RuntimeError("the code runner did not become healthy in 30 s")
-
-
-@pytest.fixture(scope="module")
-def runner_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
-    missing = _missing_toolchain()
-    if missing:
-        pytest.skip(missing)
-    env = {
-        **os.environ,
-        "PORT": "0",
-        "HOST": "127.0.0.1",
-        "CODE_RUNNER_SLOTS": "2",
-        "CODE_RUNNER_STORAGE_DIR": str(tmp_path_factory.mktemp("code-runner-do")),
-    }
-    process = subprocess.Popen(  # noqa: S603 - fixed argv, the repository's own server
-        ["node", "bin/server.mjs"],  # noqa: S607 - node from the PATH, as task runner:serve runs it
-        cwd=RUNNER_DIR,
-        env=env,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    try:
-        url = f"http://127.0.0.1:{_wait_for_port(process)}"
-        _wait_healthy(url)
-        yield url
-    finally:
-        process.terminate()
-        try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
 
 
 @pytest.fixture
@@ -230,19 +165,6 @@ def _sheet(data: bytes) -> list[tuple[Any, ...]]:
     return list(workbook["Flächen"].iter_rows(values_only=True))
 
 
-def _bff(posted: list[tuple[dict[str, Any], dict[str, str]]]) -> Any:
-    def post_json(path: str, body: Any, *, timeout: float, headers: dict[str, str] | None = None) -> Any:
-        assert path == "/api/internal/document-versions"
-        posted.append((body, dict(headers or {})))
-        number = len(posted)
-        return {
-            "documentId": f"doc-{number}",
-            "version": {"id": f"ver-{number}", "documentId": f"doc-{number}", "state": "draft", "contentHash": "h"},
-        }
-
-    return post_json
-
-
 def _presenting(script: Path) -> str:
     code = script.read_text(encoding="utf-8").replace("export default async function ()", "async function make()", 1)
     return (
@@ -265,13 +187,29 @@ def _present_tool() -> dict[str, Any]:
     return {"present_draft": tool}
 
 
+def _default_design() -> dict[str, Any]:
+    files = []
+    for path in sorted(DEFAULT_DESIGN.rglob("*")):
+        if not path.is_file():
+            continue
+        body = path.read_bytes()
+        if path.name == "manifest.json":
+            body = json.dumps({**json.loads(body), "locale": "de"}).encode("utf-8")
+        files.append(
+            {"path": path.relative_to(DEFAULT_DESIGN).as_posix(), "base64": base64.b64encode(body).decode("ascii")}
+        )
+    return {"name": "brand default", "scope": "platform", "revision": "d" * 64, "files": files}
+
+
 def _draft_cards(registry: CardRegistry) -> list[dict[str, Any]]:
     return [card for card in registry.snapshot() if card["type"] == "document_draft"]
 
 
-async def test_office_files_made_in_a_run_land_in_the_drafts_and_file_into_the_project(
+async def test_office_files_made_in_a_run_land_in_the_drafts(
     runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    design = _default_design()
+    monkeypatch.setattr(bff_http, "get_json", lambda path, **_: design)
     timings: dict[str, float] = {}
     reports: dict[str, str] = {}
     for name, script in (("memo", MEMO), ("area schedule", AREA_SCHEDULE), ("chart", CHART)):
@@ -294,6 +232,7 @@ async def test_office_files_made_in_a_run_land_in_the_drafts_and_file_into_the_p
     for text in ("Aktenvermerk", "Küche", "Zimmer 1", "58,45", "Nächste Schritte"):
         assert text in document
     assert "Musterstraße 12" in _zip_text(_bytes(memo), "word/header1.xml")
+    assert 'w:ascii="General Sans"' in _zip_text(_bytes(memo), "word/styles.xml")
 
     schedule = await _stored(XLSX)
     assert schedule["encoding"] == "base64"
@@ -325,26 +264,6 @@ async def test_office_files_made_in_a_run_land_in_the_drafts_and_file_into_the_p
     assert _sheet(_bytes(rewritten))[3] == ("OG", "Zimmer 2", 14.85)
     assert (await _stored(DOCX))[draft_store.VERSION_KEY] == 1
     assert {card["path"]: card["version"] for card in _draft_cards(conversation)} == {DOCX: 1, XLSX: 2, SVG: 1}
-
-    posted: list[tuple[dict[str, Any], dict[str, str]]] = []
-    monkeypatch.setattr(bff_http, "post_json", _bff(posted))
-    kinds = {
-        DOCX: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        XLSX: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        SVG: "image/svg+xml",
-    }
-    for path in kinds:
-        answer = await filing_tools.run_file_draft(path)
-        assert answer.startswith("Filed in the project"), answer
-
-    for (payload, headers), (path, kind) in zip(posted, kinds.items(), strict=True):
-        assert payload["op"] == "create_file"
-        assert payload["projectId"] == PROJECT
-        assert payload["filename"] == path.rsplit("/", 1)[-1]
-        assert payload["contentType"] == kind
-        assert base64.b64decode(payload["contentBase64"]) == _bytes(await _stored(path))
-        assert headers == bff_http.SignedEnvelope(header=ENVELOPE_HEADER, signature=ENVELOPE_SIG).headers()
-    assert _sheet(base64.b64decode(posted[1][0]["contentBase64"]))[3][1] == "Zimmer 2"
 
     print("runner e2e timings (s):", {name: round(seconds, 2) for name, seconds in timings.items()})
 
@@ -393,18 +312,22 @@ def _three_hundred_rooms() -> dict[str, Any]:
     return {"resolved": True, "op": "schedule", "model": {"filename": "Wohnbau.ifc"}, "schedule": {"storeys": storeys}}
 
 
+async def _answer_of(result: dict[str, Any]) -> str:
+    structured = {key: value for key, value in result.items() if key != "resolved"}
+    arguments = {"name": "bim-model-query", "input": {"body": {"op": result["op"]}}}
+    return await model_query.present(ToolResult(text="", structured=structured), arguments, {})
+
+
 async def test_a_raumbuch_of_300_rooms_is_built_from_a_handed_over_model_result(
     runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from decimal import Decimal
 
     result = _three_hundred_rooms()
-    monkeypatch.setattr(ifc_query, "get_organization_id_from_context", lambda: "org_e2e")
-    monkeypatch.setattr(ifc_query, "get_project_id_from_context", lambda: PROJECT)
-    monkeypatch.setattr(ifc_query, "run_bim_query", lambda **_: result)
-    answer = await ifc_query._query(ifc_query.IfcQueryInput(operation="schedule"), 25)
+    monkeypatch.setattr(model_query, "get_project_id_from_context", lambda: PROJECT)
+    answer = await _answer_of(result)
     kept = re.search(
-        r"Full result \(300 rooms, [^)]*\) at (/large_tool_results/ifc_query-schedule-[0-9a-f]+\.json)", answer
+        r"Full result \(300 rooms, [^)]*\) at (/large_tool_results/bim_model_query-schedule-[0-9a-f]+\.json)", answer
     )
     assert kept is not None, answer
     path = kept.group(1)
@@ -433,13 +356,17 @@ async def test_a_raumbuch_of_300_rooms_is_built_from_a_handed_over_model_result(
     assert _draft_cards(conversation) == [], "a file the run kept but never presented showed a card"
 
 
+class _QueryInput(BaseModel):
+    body: dict[str, Any]
+
+
 PER_STOREY = """
 import tools from "agent-tools";
 
 export default async function () {
-  const overview = await tools.ifc_query({ operation: "schedule" });
+  const overview = await tools.bim_model_query({ body: { op: "schedule" } });
   const storeys = overview.data.result.schedule.storeys.map((storey) => storey.storeyName);
-  const again = await Promise.all(storeys.map(() => tools.ifc_query({ operation: "schedule" })));
+  const again = await Promise.all(storeys.map(() => tools.bim_model_query({ body: { op: "schedule" } })));
   const small = overview.data.result.schedule.storeys
     .flatMap((storey) => storey.rooms.map((room) => ({ storey: storey.storeyName, room })))
     .filter(({ room }) => room.netFloorArea < 10).length;
@@ -449,34 +376,31 @@ export default async function () {
 """
 
 
-async def test_a_script_calls_ifc_query_itself_and_computes_on_each_answer(
+async def test_a_script_calls_the_model_query_itself_and_computes_on_each_answer(
     runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from langchain_core.tools import StructuredTool
 
     result = _three_hundred_rooms()
-    monkeypatch.setattr(ifc_query, "get_organization_id_from_context", lambda: "org_e2e")
-    monkeypatch.setattr(ifc_query, "get_project_id_from_context", lambda: PROJECT)
+    monkeypatch.setattr(model_query, "get_project_id_from_context", lambda: PROJECT)
     answered = iter(range(4))
 
-    def run_bim_query(**_: Any) -> dict[str, Any]:
+    def answer(_call: int) -> dict[str, Any]:
         keep = 3 - next(answered)
         schedule = {**result["schedule"], "storeys": result["schedule"]["storeys"][: max(keep, 1)]}
         return {**result, "schedule": schedule}
 
-    monkeypatch.setattr(ifc_query, "run_bim_query", run_bim_query)
-
-    async def query(**kwargs: Any) -> str:
-        return await ifc_query._query(ifc_query.IfcQueryInput(**kwargs), 25)
+    async def query(body: dict[str, Any]) -> str:
+        return await _answer_of(answer(0))
 
     tool = StructuredTool.from_function(
-        coroutine=query, name="ifc_query", description="ifc_query", args_schema=ifc_query.IfcQueryInput
+        coroutine=query, name="bim_model_query", description="bim_model_query", args_schema=_QueryInput
     )
 
-    report = await execute(runner_url, PER_STOREY, tools={"ifc_query": tool})
+    report = await execute(runner_url, PER_STOREY, tools={"bim_model_query": tool})
 
     assert report.startswith("status: ok"), report
-    assert "tools called: 4 (ifc_query ×4)" in report
+    assert "tools called: 4 (bim_model_query ×4)" in report
     value = json.loads(report.split("value: ", 1)[1].splitlines()[0])
     small = sum(1 for storey in result["schedule"]["storeys"] for room in storey["rooms"] if room["netFloorArea"] < 10)
     assert value == {
@@ -580,3 +504,33 @@ async def test_a_script_compares_two_states_and_both_passages_are_registered_to_
         "Bauordnung für Wien, § 106",
         "Steiermärkisches Baugesetz, § 30",
     ]
+
+
+THIN_FACE = RUNNER_DIR / "node_modules/@expo-google-fonts/hanken-grotesk/100Thin/HankenGrotesk_100Thin.ttf"
+
+SET_IN_THE_MOUNTED_FACE = """
+import { readFile, writeFile } from "node:fs/promises";
+import { compile } from "typst";
+
+export default async function () {
+  const rules = await readFile("/workspace/design/README.md", "utf8");
+  const pdf = await compile('#set text(font: "Hanken Grotesk", weight: 100)\\n' + rules);
+  await writeFile("/workspace/Gestaltung.pdf", pdf);
+}
+"""
+
+
+async def test_a_run_gets_the_design_system_and_typst_sets_text_in_its_face(
+    runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = {"README.md": b"Akzent nur auf dem Befund.", "fonts/HankenGrotesk-Thin.ttf": THIN_FACE.read_bytes()}
+    files = [{"path": path, "base64": base64.b64encode(body).decode("ascii")} for path, body in folder.items()]
+    answer = {"name": "fixture default", "scope": "platform", "revision": "c0ffee00" + "0" * 56, "files": files}
+    monkeypatch.setattr(bff_http, "get_json", lambda path, **_: answer)
+
+    report = await execute(runner_url, SET_IN_THE_MOUNTED_FACE)
+
+    assert report.startswith("status: ok"), report
+    assert "design system in the run: fixture default (r c0ffee00) at /workspace/design/" in report
+    pdf = _bytes(await _stored(f"{DRAFT_ROOT}Gestaltung.pdf")).decode("latin-1")
+    assert re.findall(r"/FontName\s*/[A-Z]{6}\+(\S+)", pdf) == ["HankenGrotesk-Thin"]

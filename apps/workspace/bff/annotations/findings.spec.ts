@@ -5,12 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { UnprocessableError } from '@/lib/api/errors'
 import { findingChanges, findingLinkGroupId, findingOf } from './mark-values'
 import { findingProblem, showsUnderFindingFilter } from './finding'
-import {
-  annotationProposalSchema,
-  createAnnotationRequestSchema,
-  internalAnnotationRequestSchema,
-  updateAnnotationRequestSchema,
-} from './types'
+import { createAnnotationRequestSchema, updateAnnotationRequestSchema } from './types'
 
 const GROUP = '7d1b2c3e-0000-4000-8000-000000000001'
 const region = { page: 1, shape: 'region' as const, x: 0.1, y: 0.1, w: 0.2, h: 0.2, kind: 'defect' as const, body: 'Balcony' }
@@ -38,15 +33,14 @@ describe('what a finding may be (the rules 0286 holds in the database)', () => {
     expect(createAnnotationRequestSchema.safeParse({ ...point, finding: 'not_read' }).success).toBe(false)
     expect(createAnnotationRequestSchema.safeParse({ ...point, findingGroupId: GROUP }).success).toBe(false)
     expect(createAnnotationRequestSchema.safeParse({ ...point, finding: 'broken' }).success).toBe(false)
-    expect(annotationProposalSchema.safeParse({ ...region, finding: 'undecidable' }).success).toBe(true)
+    expect(createAnnotationRequestSchema.safeParse({ ...region, finding: 'undecidable', proposed: true }).success).toBe(true)
     expect(updateAnnotationRequestSchema.safeParse({ finding: 'met' }).success).toBe(true)
     expect(createAnnotationRequestSchema.safeParse({ ...region, finding: 'deviation', subject: 'Room 0.12' }).success).toBe(true)
     expect(createAnnotationRequestSchema.safeParse({ ...region, subject: 'Room 0.12' }).success).toBe(false)
   })
 
   it('takes a link label from the agent only with a finding, and never beside a group', () => {
-    const propose = (proposal: object) =>
-      internalAnnotationRequestSchema.safeParse({ op: 'propose', proposals: [proposal] }).success
+    const propose = (proposal: object) => createAnnotationRequestSchema.safeParse(proposal).success
     expect(propose({ ...region, finding: 'deviation', link: 'balcony-east' })).toBe(true)
     expect(propose({ ...region, link: 'balcony-east' })).toBe(false)
     expect(propose({ ...region, finding: 'deviation', link: 'balcony-east', findingGroupId: GROUP })).toBe(false)

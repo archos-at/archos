@@ -2,9 +2,10 @@ import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from "../config";
 import { BACKGROUND_WORK } from "../config/background-work";
-import { NODE_GROUP_LABEL } from "../constants";
+import { NODE_GROUP_LABEL, RABBITMQ_CLUSTER } from "../constants";
 import { scrapeAnnotations } from "./scrape";
 import { scaledCpuRequest } from "../config/cpu-requests";
+import { moveVolumesToConfigured } from "../data/volume-move";
 
 // Not the Bitnami chart: its images moved behind a paid catalogue in 2025.
 export const RABBITMQ_OPERATOR_VERSION = "2.23.2";
@@ -13,7 +14,7 @@ export const RABBITMQ_IMAGE = "rabbitmq:4.2.9-management@sha256:7fa20d0d23d63ed9
 export const RABBITMQ_OPERATOR_NAMESPACE = "rabbitmq-system";
 
 export const RABBITMQ = {
-  cluster: "hatchet-rabbitmq",
+  cluster: RABBITMQ_CLUSTER,
   podLabel: { "background-work/component": "rabbitmq" } as Record<string, string>,
   replicas: 3,
   resources: { requests: { cpu: "270m", memory: "512Mi" }, limits: { cpu: "1", memory: "512Mi" } },
@@ -79,7 +80,7 @@ export function installRabbitmq(
   cfg: DeployConfig,
   provider: k8s.Provider,
   dependsOn: pulumi.Resource[],
-): { cluster: k8s.apiextensions.CustomResource; pdb: k8s.policy.v1.PodDisruptionBudget } {
+): { cluster: k8s.apiextensions.CustomResource; pdb: k8s.policy.v1.PodDisruptionBudget; ready: pulumi.Resource[] } {
   const cluster = new k8s.apiextensions.CustomResource(
     RABBITMQ.cluster,
     {
@@ -98,5 +99,13 @@ export function installRabbitmq(
     },
     { provider, dependsOn: [cluster] },
   );
-  return { cluster, pdb };
+  const move = moveVolumesToConfigured(cfg, provider, {
+    namespace: BACKGROUND_WORK.namespace,
+    workload: cluster,
+    name: RABBITMQ.cluster,
+    replicas: RABBITMQ.replicas,
+    size: cfg.backgroundWork.rabbitmq.storageSize,
+    kind: "rabbitmq",
+  });
+  return { cluster, pdb, ready: [cluster, move] };
 }

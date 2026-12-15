@@ -471,7 +471,7 @@ describe('ChatArea — the jump-to-latest button', () => {
     }
   })
 
-  test('stands in its own band down to the composer card’s top, the thread fading out under it, never on a line of text', () => {
+  test('floats over the thread above the composer as a small sheet in a soft halo, with no band to cut the answer off', () => {
     const restore = withGeometry()
     try {
       vi.mocked(useChatStore).mockImplementation(
@@ -482,13 +482,17 @@ describe('ChatArea — the jump-to-latest button', () => {
       contentEnd = 1200
       readerScrolls(screen.getByRole('region', { name: 'Chat messages' }))
 
-      const band = screen.getByTestId('chat-scroll-to-latest-dock')
-      expect(band).toContainElement(screen.getByRole('button', { name: 'Scroll to latest' }))
-      expect(band.className).toMatch(/\bbg-gradient-to-t\b/)
-      expect(band.className).toMatch(/\bfrom-background\b/)
-      expect(band.className).toContain('bottom-[calc(var(--composer-h,11rem)_-_var(--composer-lead,0px))]')
-      expect(band).toHaveClass('pb-[calc(var(--composer-lead,0px)_+_1rem)]', 'z-10')
-      expect(screen.getByTestId('thread-status-dock')).toHaveClass('z-20')
+      const dock = screen.getByTestId('chat-scroll-to-latest-dock')
+      const button = screen.getByRole('button', { name: 'Scroll to latest' })
+      expect(dock).toContainElement(button)
+      expect(dock.className).not.toMatch(/\bbg-|\bfrom-|\bto-/)
+      expect(dock).toHaveClass('bottom-[calc(var(--composer-h,11rem)+1rem)]')
+      expect(button).toHaveClass('bg-popover', 'shadow-md', 'relative')
+      const halo = screen.getByTestId('chat-scroll-to-latest-halo')
+      expect(halo).toHaveAttribute('aria-hidden', 'true')
+      expect(halo.className).toMatch(/\bbackdrop-blur-/)
+      expect(halo.className).toContain('[mask-image:radial-gradient(')
+      expect(halo.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     } finally {
       restore()
     }

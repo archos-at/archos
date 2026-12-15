@@ -411,5 +411,6 @@ not shown, since the tape ships dark
 in Production only once the promotion step grants `drawing-measure` to every
 office, as was done for `agent-thread-replies`. That grant is a Production
 write and is asked for at promotion. Where the office holds it and the file is
-a DXF, Messen stays in the bar and says it measures on PDF plans; a photo or an
-office file carries Anmerkung only.
+a DXF, Messen stays in the bar and says it measures on PDF plans; an office
+file carries no Messen, and a photo or another picture is measured as a scanned
+page, on a scale set at a known length.

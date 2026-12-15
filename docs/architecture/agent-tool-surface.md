@@ -40,17 +40,14 @@ model to do next.
 
 ## 2. The surface today
 
-A project turn binds 32 tools, about 17.9k tokens (the workspace group added four, 635; the canvas group replaced
-the one `document_annotations` tool, 940 tokens, with seven, 1,625; parity with
-a person, 2026-10-13, added `canvas__update` and `canvas__delete` and `mark`'s
-`open`, +502, to nine and 2,127; marks on a model's `elements`, 2026-12-06, +85
-on `canvas__mark`). Tool schemas were 38 % of a
+A project turn binds 25 tools, about 21.3k tokens (o200k, `execute` with its per-turn tools sentence;
+`test_static_prefix_size.py` prints each tool's cost and holds the total under `TOOLS_CEILING`). Tool schemas were 38 % of a
 research call's input ([turns audit](../audit/turns-per-answer-audit-2026-09.md)).
 
 | Tool | What it does | ~Tokens | Owner |
 |---|---|---|---|
 | `ifc_measure` | Runs IfcOpenShell/OCCT over the model's bytes: areas, heights, clearances | 6,350 | `packages/agent/src/agent/tools/bim/measure_register.py` |
-| `ifc_query` | Reads the extracted IFC index | 2,300 | `packages/agent/src/agent/tools/bim/register.py` |
+| `ops__bim_model_query` | Reads the extracted IFC index (the operation `bim-model-query`, pinned) | 3,900 | `packages/agent/src/agent/tools/bim/model_query.py` |
 | `dxf_measure` | Measures a DXF as a site: parcels, boundaries, setbacks, what remains buildable (ADR-0153) | 1,160 (o200k, 2026-11-04) | `packages/agent/src/agent/tools/drawings/register.py` |
 | `knowledge_search` | On the agent's chat (ADR-0133 slice 6): ranked search only, with `path=` for scope and the result budget in its description; `folder`, `shelf`, `file_name` stay accepted, hidden, for one release, and a `match=` call is rejected naming the `grep` call that replaces it (`common/retired_calls.py`); only where `filesystem` is configured. For deep research, intake and the door, the full contract: ranked search; `match="exact"` is Ctrl+F across the files, `match="regex"` is grep (Python syntax, case-insensitive, needs a literal word or `folder`/`file_name`/`doc_class`, refused when it backtracks), `context=0..3` adds lines around each hit, and a scan that hits its 500-passage limit says its counts are lower bounds with a per-file upper bound from one Qdrant facet; `stemmed=true` (exact only) adds the inflected forms through a German-stemmed full-text index on a second text field (`text_stem`), the literal matches kept. `group_by="document"` (ranked only) returns one entry per document keyed by `grid_document_id`: its best passage, and a trailer table of passages in the ranked pool and pages, grouped client-side because a fused query cannot be grouped by Qdrant. For an organization with the `folder-cards` flag, one dense query over the folder card points (`kind=folder`) prints up to three `Folder:` lines after the passages, never a citation | 650 on the agent's chat (o200k, 2026-10-27); 1,450 with the literal modes | `packages/knowledge-layer/src/knowledge_layer/register.py`, the agent's contract `packages/knowledge-layer/src/knowledge_layer/chat_binding.py` |
 | `drawing_measure` | Reads and measures a page of a PDF drawing from the file itself: printed figures and room stamps as text, each region's scale with its state, a clearance, distance, path or area the engine computes between linework it tied the caller's points to, the room around one point (its walls, door openings closed, with the room stamp inside), every room of the page in one pass (`rooms_detected`: outlines, areas, stamps, the total, and each room's name from the sheet's legend as the decision model reads the whole page, ADR-0064 use 14; a room whose walls do not close is listed without an area), and a count of one kind of symbol in an area, pointed at or named in words, with the sure and the unsure places apart and never refused; a count says what it can miss (legend samples left out, symbols drawn at another size or turned, symbols on top of each other), and once the answer states the number its places are kept on the answer's look card, for the plan to ring (`tools/look/counts.py`). A number carries its interval, provenance and scale; an uncalibrated region gives none (ADR-0190). Bound only where the organization holds `drawing-measure` and the project holds a PDF | 1,623 with its schema as sent (o200k, 2026-12-03) | `packages/agent/src/agent/tools/drawings/measure_register.py` (the sheet and its cache `sheet_source.py`, the engine `packages/agent/src/agent/drawings/sheet_*.py`) |
@@ -59,18 +56,19 @@ research call's input ([turns audit](../audit/turns-per-answer-audit-2026-09.md)
 | `list_files` | Browse: folder, name, Dokumentart, date, paged, uncapped; opens with the selection's document types (`Dokumentart (assigned by Piloti): …`); output labels are English, domain words (Dokumentart, Fassung, Plankopf) and file names stay. `view="tree"` (`depth` 1-4) returns a tier-0 card per folder instead (direct and subtree counts, Dokumentart mix, pages, dates, current Fassung per series), bounded at 30 cards, and rows show page counts when stored and closes by saying unreadable files are not listed (they are in `documents_unreadable:`). `revisions_of=<file name>` returns one document's chain of Fassungen instead, and with `compare_to=` what changed between two of them; where two files share a name, the folder path, the `Document-ID` (each row of a shared name prints it) or `folder=` picks one, and an ambiguous name is refused with each in a form that reaches it. On the agent's chat the tree view is left out (`ls(depth=…)` draws the tree); the date filter, paging and Fassungen stay | 770 | `packages/knowledge-layer/src/knowledge_layer/browse/tool.py` |
 | `surface_documents` | Shows a file or a 1–3 thumbnail choice | 510 | `packages/agent/src/agent/cards/surface_documents.py` |
 | `ask_user` | Blocking multiple-choice question | 490 | `packages/agent/src/agent/core/ask_user.py` |
-| `remember` | Project memory capture | 420 | `packages/agent/src/agent/memory/register.py` |
-| `create_task` | Delegates work as a task | 400 | `packages/agent/src/agent/tools/tasks/register.py` |
+| `ops__memory_note_create` | One memory note, as the person: `scope` `personal`, `project` or `organization` says who reads it (2026-12-15: replaced `ops__project_memory_create`, `ops__organization_memory_create`, `ops__personal_memory_create`; forgetting a personal note is `personal-memory-forget` through `workspace__call`) | 648 (o200k, 2026-12-15; the four memory tools it replaced were 1,320) | `apps/workspace/app/api/memory/notes/route.ts`, `apps/workspace/bff/memory-notes/` (pinned, ADR-0221), presenters `packages/agent/src/agent/memory/scoped_notes.py`, `presenting.py` |
+| `ops__cross_project_search`, `ops__cross_project_brief` | Reads the office's other projects as the conversation's audience (ADR-0094): passages and permits, or one project's key facts, each a citable grounding block. The project list (`cross-project-projects`) runs through `workspace__call` since 2026-12-15: it is an index of names and ids and cites nothing | 1,177 / 209 (o200k, 2026-12-15; 2,156 with the project list) | `apps/workspace/bff/agent-api/catalog/cross-project.ts` (pinned), presenter `packages/agent/src/agent/tools/cross_project/` |
+| `task-delegate` (was `create_task`) | Delegates work as a task | 400 | `apps/workspace/bff/agent-api/catalog/tasks.ts` (pinned, ADR-0221) |
 | `propose_file_change` | Move, rename, create folder, assign; proposes only | 390 | `packages/agent/src/agent/tools/files/register.py` |
-| `canvas__room`, `canvas__point`, `canvas__highlight`, `canvas__marks`, `canvas__mark`, `canvas__update`, `canvas__delete`, `canvas__reply` | The review canvas, one runtime function group (looking is `look`, below): who is in the document and where, point and highlight for everyone, read Anmerkungen, propose one (a person takes it over) or, with `open=true`, set one the person asked for, change one (status, assignee, date, kind, text, with a required `note` posted in its thread) or delete one when the person asks, answer in a thread. Each takes an optional `document`; the default is the document open on the canvas, then the conversation's subject | 217 / 161 / 184 / 216 / 140 / 578 / 303 / 141 / 187 (2,127) | `packages/agent/src/agent/tools/canvas/register.py` |
-| `workspace__search`, `workspace__describe`, `workspace__call`, `workspace__report_missing` | The agent as a client of its own MCP server (ADR-0122), the same four meta-tools an external agent gets in `search` mode: find an operation, read its schema, call it as the asker (a write comes back as a proposal), or report a missing operation. Four tools instead of the hundreds of operations behind them. Each call echoes the turn's envelope. English since October 2026, like everything an agent reads | ~200 / ~120 / ~160 / ~105 (~585, estimated from length after the English rewrite, not re-measured) | `packages/agent/src/agent/tools/workspace/register.py` |
+| `canvas__room`, `canvas__marks` | The review canvas's mechanics, one runtime function group (looking is `look`, below). `canvas__room` is the document's live room: without a place it reads who is in the document and where, with `page`, `x`, `y` it moves the agent's pointer for everyone, with `w`, `h` and `label` as well it shows them a frame (it was three tools, `room`, `point` and `highlight`, until 2026-12-15). `canvas__marks` reads Anmerkungen and says how to change, delete or answer one through `workspace__call`. Each takes an optional `document`; the default is the document open on the canvas, then the conversation's subject | 477 / 269 (o200k, 2026-12-15) | `packages/agent/src/agent/tools/canvas/register.py` |
+| `ops__annotation_create` | The person's mark operation pinned as a tool (ADR-0221): propose a mark (a person takes it over) or, with `proposed` false, set one the person asked for. Changing one (`annotation-update`, with a required `note` posted in its thread), deleting one (`annotation-delete`) and answering in a thread (`annotation-reply-create`) go through `workspace__call` since 2026-12-15, writing directly as before (`agentWrites: 'direct'`) and shown by the same presenters; there too `params.id` takes a file name or is left out, `params.annotationId` a mark's number | 1,048 (o200k, 2026-12-15) | `apps/workspace/bff/annotations/agent-acts.ts`; presenter `packages/agent/src/agent/tools/canvas/writes.py`, `written.py` |
+| `workspace__search`, `workspace__call` | The agent as a client of its own MCP server (ADR-0122): find an operation, call it as the asker (a write comes back as a proposal). A search that clearly matches one operation returns its input schema as `match`; describing another operation and reporting a missing one are the names `describe-operation` and `report-missing-operation` given to `workspace__call` (2026-12-15: two tools instead of four; an outside client keeps all four). Each call echoes the turn's envelope | 194 / 298 (o200k, 2026-12-15; the four tools were 695) | `packages/agent/src/agent/tools/workspace/register.py` |
 | `look` | Shows a page or a region of it to the model, in every context (ADR-0128) | 300 | `packages/agent/src/agent/tools/look/register.py` (renderer `packages/knowledge-layer/src/knowledge_layer/view_image.py`) |
 | `ls`, `read_file`, `glob`, `grep` | The filesystem verbs over one namespace (ADR-0133, [`agent-filesystem.md`](agent-filesystem.md)): the office's documents under `/project/`, `/office/`, `/chat/`, `/law/oib/` (read-only, `read_file` and `grep(output_mode="content")` return grounding blocks, one per page, citing `file, p.N`), the drafts under `/drafts/` (stock DeepAgents) and the turn's skills under `/skills/` (ADR-0135, `read_file` only, read-only). `grep` is literal by default, `mode="regex"` opts in, and an incomplete search is never a no. Bound on every turn with `filesystem: knowledge_search`, in place of `read_passage` and the literal `knowledge_search` (slice 6). Each description is a contract and the schema fields are bare, apart from `conclusion` on `grep` and `read_file`. Without an estate backend the drafts' four verbs and the skills' `read_file` are bound as before | 229 / 390 / 187 / 586 (o200k, description and schema, 2026-10-27; 348 / 648 / 370 / 823 as OpenAI tool JSON / 4 before slice 6) | `packages/agent/src/agent/tools/documents/filesystem.py`, `packages/knowledge-layer/src/knowledge_layer/estate*.py` |
 | `write_file`, `edit_file` | Draft working directory (DeepAgents stock), `/drafts/` only, write-once | 160 / 176 (o200k, 2026-10-27) | `packages/agent/src/agent/tools/documents/tools.py` |
-| `file_draft` | Files a draft; `submit=True` sends it for review | 190 | `packages/agent/src/agent/tools/documents/register.py` |
+| `conversation_draft_file` | Pinned catalog operation: file a draft into the project. Sending the version for review is `document-version-submit` through `workspace__call`, a proposal the person confirms | not measured | `packages/agent/src/agent/tools/documents/filing_door.py` |
 | `present_draft` | Shows one working-directory file to the person as its `document_draft` card; nothing written is shown before. Callable from an `execute` run, held until the run's files are kept | not measured | `packages/agent/src/agent/tools/documents/register.py` |
-| `show_view` | Writes a self-contained HTML page to `/drafts/<slug>.html` and presents it as a live view in the answer, in a sandboxed frame with no network; its result hands over the view's `[[card:N]]` marker; refuses viewport-height units and literal colours, naming the theme variable to use | 260 (o200k, 2026-12-02) | `packages/agent/src/agent/tools/documents/views.py` |
-| `view_guide` | Returns the design guide for views (`documents/view_guide.md`): when a view earns its place, placement, theme variables, kit classes, libraries, paired examples; `form` keeps one form's library notes | 164 (o200k, 2026-12-02) | `packages/agent/src/agent/tools/documents/views.py` |
+| `show_view` | Writes a self-contained HTML page to `/drafts/<slug>.html` and presents it as a live view in the answer, in a sandboxed frame with no network; its result hands over the view's `[[card:N]]` marker; refuses viewport-height units and literal colours, naming the theme variable to use. Called with only `guide` (`all` or one form) it returns the design guide for views (`documents/view_guide.md`) instead, which was the tool `view_guide` until 2026-12-15 | 327 (o200k, 2026-12-15) | `packages/agent/src/agent/tools/documents/views.py` |
 | web search, advanced web search | Tavily | ~400 together | `packages/tavily-web-search/src/tavily_web_search/register.py` |
 
 The `ifc_*` pair is 8.65k of the 17.3k (the turns audit measured ~8.2k).
@@ -84,7 +82,7 @@ flowchart LR
   R --> V[look<br/>look at the page]
   R --> P[propose_file_change<br/>tidy, card only]
   R --> W[write_file / edit_file<br/>draft]
-  W --> F[file_draft<br/>file or submit]
+  W --> F[conversation_draft_file<br/>file, then submit]
 ```
 
 The first three steps are the list, search and read split that OpenAI's deep
@@ -92,6 +90,32 @@ research connectors ([search/fetch][oai-mcp]), Glean ([Read
 Document][glean-read]) and Claude Code ([tools reference][cc-tools]) all
 converge on. Writes are proposals a person accepts, as the MCP filesystem
 server's `dryRun` is ([servers][mcp-fs]).
+
+### What keeps a tool of its own
+
+A tool of its own costs every turn its schema, and two tools for one job make the model weigh them.
+A capability keeps its own tool only when the agent uses it often and needs its schema up front, or
+when the tool enforces a boundary; everything else is an operation behind `workspace__call`
+(`agent: true` in `exposure.config.ts`), or one field of a tool that already does the job. The
+review of 2026-12-15 kept, for these reasons:
+
+- `ops__annotation_create`: the agent's most frequent canvas write, whose shaped schema (a place or
+  `elements`, the proposal rule) it needs before the first call.
+- `canvas__marks` and `canvas__room`: read on nearly every canvas turn; `canvas__room`'s gestures
+  call `policy.shared_write_refusal()` first, the fence of a confined conversation.
+- `show_in_viewer`: a frontend tool the asker's page declares (ADR-0144), once per answer; folding it
+  into another tool would change the client tool the page declares.
+- `show_view`, `present_draft`, `surface_documents`: each puts something in front of the person, but
+  each emits its own status line and step kind (`view`, `draft`, `documents`) and its own card; one
+  tool would change what the UI receives.
+- `propose_file_change`: a file proposal card with its name-conflict checks; the door's generic
+  operation proposal is another card.
+- `write_file`, `edit_file`: the DeepAgents verbs of the working directory, used in every drafting turn.
+- `ops__conversation_draft_file`: the one way a draft reaches the project, the write fence of the
+  working directory.
+
+A direct write through `workspace__call` is held for a steer like a write tool when its operation is
+registered with `steering.hold_for_steer` (the canvas writes are, in `tools/canvas/writes.py`).
 
 ### How to add a tool
 
@@ -129,7 +153,7 @@ A tool in a new module also needs that module's `nat.plugins` entry point in its
   They shared the card, resolver and refusals, and cost ~760 tokens for one act
   (`packages/agent/src/agent/tools/files/register.py`). The card's `operation`
   vocabulary is unchanged, so stored cards still read.
-- `submit_draft` became `file_draft(submit=…)` (`packages/agent/src/agent/tools/documents/register.py`).
+- `submit_draft` became `file_draft(submit=…)`, which later became the pinned `conversation_draft_file`, with the submit a separate `document-version-submit` proposal.
 - Exact search is `knowledge_search(match="exact")`, not a `find_in_files` tool:
   same verb, same scope, same narrowing arguments, and the same base-corpus store
   filter (`_base_collection_filters`: no excluded edition, no cover page), so both
@@ -170,9 +194,45 @@ A tool in a new module also needs that module's `nat.plugins` entry point in its
 - Earlier: `emit_card` left chat, `ris_lookup` collapsed, parallel calls are
   capped at 12, and errors teach (`packages/agent/src/agent/common/tool_errors.py`).
 
+**Merged on 2026-12-15** (narrow overlapping tools cost the model a choice; a narrow
+tool keeps its slot only where the model uses it often and needs its schema up
+front, or where it enforces a boundary):
+
+- The three memory writes became `ops__memory_note_create`, one operation
+  (`memory-note-create`) with a `scope`. The routes differ in kind vocabulary,
+  fields and answer, but a note is one act, and the model's error to prevent is
+  the wrong scope: a preference of the person's written to a project its team
+  reads. The route hands each scope to the path and permission check it always
+  had; the single-scope operations stay for outside agents.
+  `personal-memory-forget` is rare and runs through `workspace__call`.
+- `workspace__describe` and `workspace__report_missing` are names
+  `workspace__call` takes; a search with a clear match carries the schema.
+- `ops__cross_project_projects` runs through `workspace__call`: its answer is a
+  list of names and ids, not evidence. The search and the brief keep their slots
+  because their grounding blocks are what the answer cites, and a citation
+  registers only from a named tool.
+- Together: 37 chat tools at 23,864 tokens became 31 at 22,219 (o200k, the
+  measure of `packages/agent/tests/core/test_static_prefix_size.py`); the system
+  prompt stayed at 3,732.
+
 **Kept separate.**
 
-- `ifc_query` and `ifc_measure`: separate entry points so `ifc_query` works
+- `law_lookup` and `knowledge_search` (checked 2026-12-15): `law_lookup` reads
+  the official source live (its own client, planner and picker models, a
+  version as of a day, up to six instruments cut out by number), while
+  `knowledge_search` ranks the indexed corpus in `knowledge_layer`, which may
+  not import the agent's law client. A citation field on `knowledge_search`
+  would carry a second backend behind one schema and lose the deterministic
+  cut by number. The door keeps them apart too (`law-lookup`, `knowledge-search`).
+- `list_files` beside `ls` and `glob` (checked 2026-12-15): only `list_files`
+  gives a document's chain of Fassungen (`revisions_of`) and what changed
+  between two of them or two files (`compare_to`), filters across every shelf
+  by upload date (`added_since`, `sort=newest`), Dokumentart and recognised
+  topic, pages through a folder past `ls`'s 40 files, and prints each file's
+  one-line summary and topics. `ls` and `glob` give names, pages, Dokumentart,
+  Plankopf index and date per folder or pattern.
+
+- `ops__bim_model_query` and `ifc_measure`: separate entry points so the query works
   where IfcOpenShell and shapely are not installed (`pyproject.toml`,
   `bim_measure`). The cost fix is scope (§5 row 2), not a merge.
 - `knowledge_search` and `read_passage`: the search and read split above.
@@ -239,7 +299,7 @@ LLM events for 30 days, so there is no per-tool usage or error rate.
 |---|---|---|---|---|---|
 | 1 | Project-file eval fixture with `expect.tools` (`must`, `must_not`, `max_research_calls`) | 2 of 29 loop-eval rows are own-file, both skipped; `Run.tool_calls` is already recorded | `tests/fixtures/derivation/loop_eval_questions.yaml`, `scripts/turn_census/suite.py`, `evals/oib-retrieval` | S–M | ~20 `pf-*` rows: pass rate, research calls, `status:repeat`/`width`/`budget` = 0 |
 | 2 | Bind `ifc_*` only when the project has a readable model | −8.2k tokens and a distractor; outside that scope both return "no model" | `packages/agent/src/agent/common/tool_scope.py` (`scope_refusals`), BFF project context | S–M | Input tokens per call by scope; model questions in the answer suite; a model uploaded mid-conversation binds next turn |
-| 3 | Prefetch the IFC `briefing` in round 0 | `modell` prefetches nothing while the tool says "CALL 'briefing' FIRST"; a taught sequence is an incomplete contract ([ADR-0060](../adr/0060-three-instruction-layers-and-tools-that-answer.md)); OpenAI: combine sequential calls | the turn decision (retired with ADR-0201), `packages/agent/src/agent/tools/bim/measure_register.py` | S–M | Rounds on model questions |
+| 3 | Prefetch the IFC `briefing` in round 0 | `modell` prefetches nothing while the tool says "Call 'briefing' first"; a taught sequence is an incomplete contract ([ADR-0060](../adr/0060-three-instruction-layers-and-tools-that-answer.md)); OpenAI: combine sequential calls | the turn decision (retired with ADR-0201), `packages/agent/src/agent/tools/bim/measure_register.py` | S–M | Rounds on model questions |
 | 4 | Read page ranges (built: `pages`, `cursor`), and whole documents under ~15–25k tokens | A printed page ≠ stored page cost two extra rounds; Claude Code `Read(pages)`; long context beats RAG when affordable ([Li et al.][li-2024], [contextual retrieval][a-cr]) | `packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py`, a per-page store at ingest, decided in [ADR-0134](../adr/0134-extracted-page-text-is-stored-per-version.md) and read through `read_file` ([`agent-filesystem.md`](agent-filesystem.md)) | M | Rounds and truncation on outline and page rows |
 | 5 | Truncation notes that name the next call | Grounding hits end in a bare `[truncated]` (`packages/agent/src/agent/common/grounding_block.py`), BIM lists say "N weitere" (`packages/agent/src/agent/tools/bim/rendering.py`); `list_files` already names `offset=` | those two, `packages/ris-adapter/src/ris_adapter/lookup/grammar.py` | S | Re-fetches of the same document per turn |
 | 6 | Count argument rejections per tool, then `Literal` enums for fixed-value parameters | `is_argument_rejection` only sets a log level (`packages/agent/src/agent/common/callbacks.py`); the runtime drops `Args:`; OpenAI: enums | `packages/agent/src/agent/common/callbacks.py`, tool input models | S, then M | `status:tool_rejected:<tool>`; schema work above ~2 % |

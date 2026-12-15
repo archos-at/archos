@@ -33,7 +33,9 @@ vi.mock('@/lib/documents/agent-file-revision', () => ({
 }))
 
 vi.mock('@/lib/documents/agent-folder', () => ({
-  folderOfSource: vi.fn(async () => 'folder-source'),
+  agentDestination: vi.fn(async (_session: unknown, _projectId: string, named: { sourceDocumentId?: string }) =>
+    named.sourceDocumentId === undefined ? undefined : 'folder-source',
+  ),
 }))
 
 vi.mock('@/lib/documents/access', () => ({

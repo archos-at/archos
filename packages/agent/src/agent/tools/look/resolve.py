@@ -13,8 +13,8 @@ from agent.common.stored_file import AmbiguousDocumentName
 from agent.common.stored_file import ambiguous_name_message
 
 from ..canvas import target as canvas_target
-from ..canvas.calls import call
 from ..canvas.calls import envelope
+from ..canvas.calls import list_marks
 from ..canvas.target import Target
 from ..canvas.target import Unresolved
 from ..canvas.target import collection_of
@@ -80,10 +80,10 @@ async def _collection(file_name: str, known: str | None, document_id: str | None
     return await _probe(file_name, document_id)
 
 
-async def _file_name(target: Target, signed: SignedEnvelope) -> str | None:
+async def _file_name(target: Target) -> str | None:
     if target.file_name:
         return target.file_name
-    body = await call({"op": "list"}, target, signed)
+    body = await list_marks(target)
     name = body.get("documentName")
     return name if isinstance(name, str) and name else None
 
@@ -110,7 +110,7 @@ async def _open(document: str) -> Resolved | str:
     if isinstance(target, Unresolved):
         return target.message
     read_by_bff = not target.file_name
-    file_name = await _file_name(target, signed)
+    file_name = await _file_name(target)
     if not file_name:
         return NO_FILE
     collection = await _collection(file_name, target.collection, target.document_id)

@@ -1,0 +1,53 @@
+{
+  "name": "ARCHOS Design",
+  "scope": "platform",
+  "revision": "93de3bd6321679af07fec723ad4a053a5c9239c1063381530e5f79341733c491",
+  "fonts": [
+    {
+      "file": "fonts/GeneralSans-Italic.ttf",
+      "family": "General Sans",
+      "weight": 400,
+      "style": "italic",
+      "office": "General Sans",
+      "licence": "ITF FFL 2.0",
+      "embed": true
+    },
+    {
+      "file": "fonts/GeneralSans-Medium.ttf",
+      "family": "General Sans",
+      "weight": 500,
+      "style": "normal",
+      "office": "General Sans Medium",
+      "licence": "ITF FFL 2.0",
+      "embed": true
+    },
+    {
+      "file": "fonts/GeneralSans-Regular.ttf",
+      "family": "General Sans",
+      "weight": 400,
+      "style": "normal",
+      "office": "General Sans",
+      "licence": "ITF FFL 2.0",
+      "embed": true
+    },
+    {
+      "file": "fonts/GeneralSans-Semibold.ttf",
+      "family": "General Sans",
+      "weight": 600,
+      "style": "normal",
+      "office": "General Sans Semibold",
+      "licence": "ITF FFL 2.0",
+      "embed": true
+    },
+    {
+      "file": "fonts/SourceCodePro-Regular.ttf",
+      "family": "Source Code Pro",
+      "weight": 400,
+      "style": "normal",
+      "office": "Source Code Pro",
+      "licence": "OFL-1.1",
+      "embed": true
+    }
+  ],
+  "lifted": []
+}

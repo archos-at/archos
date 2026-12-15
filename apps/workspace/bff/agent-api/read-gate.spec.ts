@@ -46,7 +46,7 @@ import { callDecision, visibleOperations } from './policy'
 import { callOperation } from './dispatch'
 import { admitPersonalShelfRead } from './personal-shelf-read'
 import { runBackendOperation, runOperation } from './discovery'
-import type { AgentOperation } from './operation'
+import { type AgentOperation, annotationsOf } from './operation'
 import { proposeOperation } from './operation-proposals'
 import { KEY_TARGETS, placesOf } from './operation-targets'
 import type { AgentPrincipal } from './principal'
@@ -103,8 +103,8 @@ describe('in a shared conversation', () => {
     vi.mocked(conversationAudienceOf).mockResolvedValue(audienceOf(false))
   })
 
-  const reads = visibleOperations(inProduct()).filter((op) => callDecision(inProduct(), op) === 'run')
-  const unlisted = reads.filter((op) => !AUDIENCE_READS[op.name])
+  const reads = visibleOperations(inProduct()).filter((op) => annotationsOf(op).readOnlyHint && callDecision(inProduct(), op) === 'run')
+  const unlisted = reads.filter((op) => !AUDIENCE_READS[op.name] && !op.selfJudged)
 
   it('has reads to hold (the walk below is not vacuous)', () => {
     expect(unlisted.length).toBeGreaterThan(50)
@@ -208,6 +208,38 @@ describe('in a shared conversation', () => {
   })
 })
 
+describe('a read that judges its own reach', () => {
+  const selfJudged = AGENT_OPERATIONS.filter((op) => op.selfJudged)
+
+  it('is exactly the cross-project lookups, each a read whose route records its own hand-out', () => {
+    expect(selfJudged.map((op) => op.name).sort()).toEqual(['cross-project-brief', 'cross-project-projects', 'cross-project-search'])
+    for (const op of selfJudged) {
+      expect(annotationsOf(op).readOnlyHint, op.name).toBe(true)
+      expect(op.spansProjects, op.name).toBe('always')
+    }
+  })
+
+  it.each([
+    ['a shared conversation', false],
+    ['a conversation that is the requester’s alone', true],
+  ])('runs in %s of a project, unjudged and unrecorded by the gate', async (_label, solo) => {
+    vi.mocked(conversationAudienceOf).mockResolvedValue(audienceOf(solo))
+    for (const op of selfJudged) {
+      const result = await runOperation(ctx(inProduct()), op.name, { body: { projectId: '33333333-3333-4333-8333-333333333333', query: 'Traufe' } })
+      expect(result.isError, op.name).toBeUndefined()
+    }
+    expect(callOperation).toHaveBeenCalledTimes(selfJudged.length)
+    expect(recordWorkspaceHandOut).not.toHaveBeenCalled()
+    expect(shelfUseSinceJudged).not.toHaveBeenCalled()
+  })
+
+  it('leaves every other read that spans projects refused in a project conversation', async () => {
+    vi.mocked(conversationAudienceOf).mockResolvedValue(audienceOf(true))
+    expect(text(await runOperation(ctx(inProduct()), 'project-list', {}))).toBe(READ_REFUSALS.spansProjects)
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+})
+
 describe('in a conversation that is the requester’s alone', () => {
   beforeEach(() => {
     vi.mocked(conversationAudienceOf).mockResolvedValue(audienceOf(true))
@@ -268,6 +300,23 @@ describe('in a conversation that is the requester’s alone', () => {
     expect(audienceReachAmong).toHaveBeenCalledWith(session, 'conv_1', audienceOf(true).row, ['proj_b'])
   })
 
+  it('judges each stored document design-system-import names in `files` as any named document, and reads no other', async () => {
+    const letterhead = '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11'
+    const input = { body: { files: [{ name: 'Studie.pdf', contentBase64: 'JVBERi0=' }, { documentId: letterhead }] } }
+    const filedIn = (projectId: string) => [{ projectId, conversationId: null, document: { folderId: null, passedScreening: true } }]
+
+    vi.mocked(placesOf).mockResolvedValue(filedIn('proj_b'))
+    vi.mocked(audienceReachAmong).mockResolvedValue(reachOf([], true))
+    expect(text(await runOperation(ctx(inProduct()), 'design-system-import', input))).toBe(READ_REFUSALS.outsideReach)
+    expect(placesOf).toHaveBeenCalledWith('org_1', 'user_1', [{ type: 'document', id: letterhead }])
+    expect(callOperation).not.toHaveBeenCalled()
+
+    vi.mocked(placesOf).mockResolvedValue(filedIn('proj_1'))
+    expect((await runOperation(ctx(inProduct()), 'design-system-import', input)).isError).toBeUndefined()
+    expect(recordWorkspaceHandOut).toHaveBeenCalledWith(expect.anything(), audienceOf(true), { projectIds: [], folderIds: ['folder_own'] })
+    expect(callOperation).toHaveBeenCalledTimes(1)
+  })
+
   it('runs nothing outside the reach, and relays the refusal', async () => {
     vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_b', conversationId: null }])
     vi.mocked(audienceReachAmong).mockResolvedValue(reachOf([], true))
@@ -281,6 +330,19 @@ describe('in a conversation that is the requester’s alone', () => {
     const result = await runOperation(ctx(inProduct()), 'inbox-summary-get', {})
     expect(text(result)).toBe(READ_REFUSALS.audienceChanged)
     expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('hands a backend read the turn’s own signed envelope, after recording it, so the read keeps the conversation (ADR-0221)', async () => {
+    const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: null }
+    const op = BACKEND_OPERATIONS.find((candidate) => candidate.name === 'knowledge-search')!
+
+    await runBackendOperation(ctx({ ...inProduct(), signedTurn }), op, { projectId: 'proj_1', query: 'Brandschutz' })
+
+    expect(recordWorkspaceHandOut).toHaveBeenCalled()
+    expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3]).toMatchObject({
+      audience: 'agent',
+      turn: { signed: signedTurn, projectId: 'proj_1' },
+    })
   })
 
   it('runs nothing when the record cannot be written', async () => {
@@ -318,6 +380,12 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'organization-member-list': 'the organization’s members, which every member sees',
   'organization-role-list': 'the organization’s roles',
   'organization-memory-list': 'the knowledge shared by every project, which every member reads',
+  'design-system-list':
+    'the office’s design systems (an id, a name, a revision); a project’s own system only where the person may view that project, and never its content',
+  'design-system-check': 'the compiler’s verdict on a proposed look, read against the office’s or the brand default’s files; no project’s content',
+  'design-system-import':
+    'the files the request carries, read against the brand default; a stored document only where `files[].documentId` names one, which the gate judges as any named document',
+  'design-system-resolve': 'which look a project’s files take (an id, a name, a revision), never a project’s content; project:view is checked first',
   'office-conventions-list': 'the office’s conventions, counted as patterns over several projects and shown as shapes; every member reads them',
   'organization-storage-get': 'storage totals of the organization',
   'organization-countries-get': 'the organization’s home country and the countries it is entitled to',
@@ -341,7 +409,7 @@ describe('every read of no named place either spans projects or carries no proje
     )
   }
   const unscoped = visibleOperations(inProduct()).filter(
-    (op) => callDecision(inProduct(), op) === 'run' && !op.spansProjects && !namesSomething(op),
+    (op) => annotationsOf(op).readOnlyHint && callDecision(inProduct(), op) === 'run' && !op.spansProjects && !namesSomething(op),
   )
 
   it.each(unscoped.map((op) => [op.name]))('%s is listed with the reason it carries no project’s content', (name) => {
