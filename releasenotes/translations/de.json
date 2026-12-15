@@ -5524,6 +5524,10 @@
     "de": "Zeichnungsblätter, auf denen mehrere Zeichnungen gleichzeitig zu sehen sind, etwa zwei Grundrisse nebeneinander, werden jetzt Zeichnung für Zeichnung gelesen statt als eine zusammengeführte Beschreibung. Die Detailansicht zeigt außerdem, welche Zeichnung des Blatts jeder Eintrag beschreibt."
   },
   {
+    "en": "Shift-click in the model viewer adds components to the selection, and the pill above the bar isolates or hides them all at once.",
+    "de": "Shift-Klick im Modellviewer fügt Komponenten zur Auswahl hinzu; mit der Schaltfläche über der Leiste können Sie alle auf einmal isolieren oder ausblenden."
+  },
+  {
     "en": "Shorter answers keep their cards. A reply of about three sentences with a table, a checklist or a diagram used to lose its card, and the working methods' own cards, such as fire compartments, guardrails and setbacks, come back on the questions they belong to.",
     "de": "Kürzere Antworten behalten ihre Karten. Eine Antwort von etwa drei Sätzen mit einer Tabelle, Checkliste oder einem Diagramm hat ihre Karte früher verloren, und die eigenen Karten der Arbeitsmethoden, etwa Brandabschnitte, Geländer und Abstandsflächen, kehren bei den Fragen zurück, zu denen sie gehören."
   },
