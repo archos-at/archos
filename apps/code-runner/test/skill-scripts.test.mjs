@@ -92,6 +92,7 @@ async function run(name, source, files) {
 }
 
 const made = new Map();
+const values = new Map();
 
 for (const [skill, files] of folders) {
   const scripts = [...files.keys()].filter((path) => /^scripts\/[^/]+$/.test(path));
@@ -126,6 +127,7 @@ for (const [skill, files] of folders) {
         }
         failed.delete(name);
         pending = pending.filter((other) => other !== name);
+        if (body.value?.path) values.set(`${skill}:${body.value.path}`, body.value);
         for (const file of body.files) {
           if (file.path.startsWith(MOUNT) || file.path.startsWith("/workspace/in/") || file.path.startsWith("/workspace/design/")) continue;
           const bytes = Buffer.from(file.base64, "base64");
@@ -150,6 +152,47 @@ test("each format skill's own file carries the design system (a file made from a
   assert.equal(looks["docx:/workspace/Building-description.docx"].embedsFace, true, "Word embeds the design system's face");
   assert.equal(looks["pptx:/workspace/Client-meeting.pptx"].embedsFace, true, "PowerPoint embeds the design system's faces the deck uses");
   assert.deepEqual(looks["pptx:/workspace/Client-meeting.pptx"].offPalette, [], "every colour on a slide is the design system's: a slot name like \"muted\" reaches pptxgenjs as its colour, not as black");
+  assert.deepEqual(values.get("pptx:/workspace/Client-meeting.pptx"), { path: "/workspace/Client-meeting.pptx", theme: true, overlaps: [], leftovers: [], orphans: [] }, "the example deck's save() measures it and finds nothing to fix");
   assert.equal(looks["pdf:/workspace/File-note.pdf"]?.designFace, true, `the Typst memo is set in the design system's face (${JSON.stringify(looks)})`);
   assert.equal(looks["docx:/workspace/Letter.docx"]?.designTheme, false, "a letter written into the person's letterhead keeps its theme");
+});
+
+test("a deck's slip stops the run and names the fix, where pptxgenjs would write a wrong or broken file", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
+  const mounted = [...designMount, ...[...folders.get("pptx")].map(([path, bytes]) => ({ path: `${MOUNT}pptx/${path}`, base64: bytes.toString("base64") }))];
+  const source = `import { newDeck } from "${MOUNT}pptx/scripts/deck.js";
+export default async function () {
+  const { pptx } = await newDeck();
+  const slips = {
+    colour: () => pptx.addSlide({ masterName: "Page" }).addText("x", { x: 1, y: 1, w: 2, h: 1, color: "mutted" }),
+    alpha: () => pptx.addSlide({ masterName: "Page" }).addShape(pptx.ShapeType.rect, { x: 1, y: 1, w: 1, h: 1, fill: { color: "C42B1C80" } }),
+    layout: () => pptx.addSlide({ masterName: "Pgae" }),
+    placeholder: () => pptx.addSlide({ masterName: "Page" }).addText("x", { placeholder: "title" }),
+  };
+  return Object.fromEntries(Object.entries(slips).map(([name, slip]) => { try { slip(); return [name, null]; } catch (error) { return [name, error.message]; } }));
+}`;
+  const body = await run("slips", source, mounted);
+  assert.equal(body.status, "ok", body.stderr);
+  assert.match(body.value.colour ?? "", /"mutted" is neither a slot \(paper, ink, .*\) nor six hex digits/);
+  assert.match(body.value.alpha ?? "", /alpha.*transparency/);
+  assert.match(body.value.layout ?? "", /no layout "Pgae": the layouts are "Page"/);
+  assert.match(body.value.placeholder ?? "", /no placeholders, not "title"/);
+});
+
+test("a design system that names its own slide frame places the deck in it, millimetres to inches", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
+  const own = { ...JSON.parse(design.get("design.json")), slide: { margin: { top: 25.4, side: 50.8, bottom: 12.7 }, gap: 12.7 } };
+  const mounted = [
+    ...designMount.filter((file) => file.path !== "/workspace/design/design.json"),
+    { path: "/workspace/design/design.json", base64: Buffer.from(JSON.stringify(own)).toString("base64") },
+    ...[...folders.get("pptx")].map(([path, bytes]) => ({ path: `${MOUNT}pptx/${path}`, base64: bytes.toString("base64") })),
+  ];
+  const source = `import { newDeck } from "${MOUNT}pptx/scripts/deck.js";
+export default async function () {
+  const { frame, area, columns } = await newDeck();
+  return { frame, area, columns: columns(area, 2) };
+}`;
+  const body = await run("frame", source, mounted);
+  assert.equal(body.status, "ok", body.stderr);
+  const { frame, area, columns } = body.value;
+  assert.deepEqual([area.x, area.y, area.w, frame.gap, frame.footer], [2, 1, 6, 0.5, 5.125], "1 in top, 2 in sides, 0.5 in bottom and gap");
+  assert.equal(columns[1].x - (columns[0].x + columns[0].w), 0.5, "columns() keeps the design system's gap");
 });

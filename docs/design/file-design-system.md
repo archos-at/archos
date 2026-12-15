@@ -232,14 +232,21 @@ fallback face, as on any computer without it.
   three Office formats (a script `apply-theme.js` replaces `theme1.xml` with
   `build/office-theme.xml` through JSZip after writing), `build/word-styles.json`
   for Word, and `build/print.css` or `build/typst.typ` for PDF. None has a colour,
-  a font or a layout of its own. `pptx` (migrations 0329, 0330, 0332 and 0334) teaches composing a deck
+  a font or a layout of its own. `pptx` (migrations 0329, 0330, 0332, 0334 and 0335) teaches composing a deck
   rather than handing over layouts, in terms the model already knows (assertion-evidence,
-  answer first, chartjunk): how each slot reads on a slide, what makes a
-  slide good, the pptxgenjs pitfalls, and looking at every slide. What code can hold,
-  `deck.js` holds instead of a rule: the design system, the theme and faces, footer and page numbers on
-  every layout, the faces embedded, one row at the foot of a slide for its source, and on
-  every slide a colour given as a slot name (`"muted"`), options objects copied, text boxes
-  marked as such and table text in `text`; `read.js` lists text that runs into other text or off the slide, measured as it is set in the design system's faces rather than by its box, and its example deck is labelled as one. Each starts from
+  answer first, chartjunk): how each slot reads on a slide, what makes a slide good, and
+  when the deck is done. What code can hold, `deck.js` holds instead of a rule: the design
+  system, the theme and faces, footer and page numbers on every layout, the faces embedded,
+  one row at the foot of a slide for its source, `columns()` and `rows()` to split a box,
+  and on every slide a colour given as a slot name (`"muted"`), options objects copied, text
+  boxes marked as such, placeholders top left, table text in `text` with cell margins in
+  points, and charts in the design system's faces, colours and grid. What pptxgenjs would
+  write wrong or broken throws with the fix: an unknown colour, layout or placeholder, alpha
+  in a colour, a table whose `colW` misses its `w`, stacked bars labelled `outEnd`. `save()`
+  returns what `read.js` measured, set in the design system's faces rather than by box: text
+  that runs into other text or off the slide, leftover placeholder text, and orphans (a last
+  line of one word); the deck is done when all three are empty and every slide was seen.
+  Its example deck is labelled as one. Each starts from
   `templates/` when the folder has one, so they already learn this against a test
   template in slice 3 and do not change when offices arrive. The old names resolve through
   `packages/agent/src/agent/skills/legacy_names.py`.
@@ -472,13 +479,18 @@ A path in `files`, `assets` or `templates` is relative to the folder. A key in
 `files` is a weight, with `italic` after it for an italic file (`400italic`).
 `licence` names the face's licence, the path of its text or `null`, and whether a
 file may embed the face. `page.size` is `A3`, `A4`, `A5` or `Letter`.
+`slide` is optional: `{ "margin": { "top", "side", "bottom" }, "gap" }` in millimetres
+on the 254 × 142.875 mm (16:9) slide, the frame and gap a deck is placed in. Without it
+the `pptx` skill's own frame holds (11.43, 15.24, 11.43 and 7.62 mm). The bottom margin
+carries the footer and page number, so it is at least 8 mm, and the margins leave at
+least half the slide.
 
 The brand default's `design.json` is written from the `document` group of
 `packages/brand/tokens.json`, its name from `identity.json`.
 
 ### Checks the compiler makes
 
-- Every slot is present and well-formed; an unknown key is refused.
+- Every slot is present and well-formed (`slide` may be left out); an unknown key is refused.
 - `text`, `ink`, `muted` and `faint` reach 4.5:1 against `paper` and `band`. A system
   that fails is refused.
 - `accent` and every `series` colour reach 3:1 against `paper`, the contrast a line
