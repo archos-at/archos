@@ -432,6 +432,7 @@ export const EXPOSURE = {
   'design-system-file-put': OFFERED,
   'design-system-get': OFFERED,
   'design-system-list': OFFERED,
+  'design-system-preview': OFFERED,
   'design-system-resolve': OFFERED,
   'design-system-update': OFFERED,
   'project-design-system-set': OFFERED,

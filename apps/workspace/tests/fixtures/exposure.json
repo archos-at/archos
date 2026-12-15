@@ -3929,6 +3929,16 @@
    "withheld": null,
    "reason": null
   },
+  "design-system-preview": {
+   "kind": "catalog",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "design-system-resolve": {
    "kind": "catalog",
    "domain": "organization",

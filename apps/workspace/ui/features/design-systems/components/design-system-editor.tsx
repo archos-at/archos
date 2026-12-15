@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
 import { CircleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -34,20 +34,13 @@ import {
   SLOT_ANCHORS,
   TypeSection,
 } from './design-system-sections'
-
-export interface DesignSystemPreviewSlot {
-  readonly id: string
-  readonly revision: string
-  readonly dirty: boolean
-}
+import { DesignSystemPreview } from './design-system-preview'
 
 export interface DesignSystemEditorProps {
   /** Omit for the office's own; a project's own otherwise. */
   projectId?: string
   /** `org:design-systems:manage` for the office's, `project:manage` for a project's. */
   canManage: boolean
-  /** The preview panel, given the saved system it previews; drawn under the form. */
-  preview?: (system: DesignSystemPreviewSlot) => ReactNode
 }
 
 interface Draft {
@@ -63,7 +56,7 @@ function draftOf(detail: DesignSystemDetail): Draft {
   return { design: structuredClone(detail.design), readme: detail.readme ?? '' }
 }
 
-export function DesignSystemEditor({ projectId, canManage, preview }: DesignSystemEditorProps): JSX.Element {
+export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorProps): JSX.Element {
   const t = useTranslations(designSystemsCopy)
   const [resolved, setResolved] = useState<ResolvedDesignSystem | null>(null)
   const [detail, setDetail] = useState<DesignSystemDetail | null>(null)
@@ -222,7 +215,7 @@ export function DesignSystemEditor({ projectId, canManage, preview }: DesignSyst
         onUpload={uploadSlot}
       />
 
-      {preview ? preview({ id: detail.id, revision: detail.revision, dirty }) : null}
+      <DesignSystemPreview id={detail.id} revision={detail.revision} dirty={dirty} />
 
       {editable ? (
         <div className="sticky bottom-4 z-10 flex items-center justify-end gap-2 rounded-lg bg-sheet p-3 shadow-sm">

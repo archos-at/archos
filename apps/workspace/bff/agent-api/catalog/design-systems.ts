@@ -5,12 +5,14 @@ import {
   designSystemGetQuerySchema,
   designSystemListQuerySchema,
   designSystemParamsSchema,
+  designSystemPreviewSchema,
   designSystemResolveQuerySchema,
   designSystemUpdateSchema,
   designSystemWriteParamsSchema,
   projectDesignSystemParamsSchema,
   projectDesignSystemSetSchema,
 } from '@/lib/document-design/design-system-wire'
+import { DESIGN_SAMPLE_MEDIA_TYPES } from '@/lib/document-design/preview-media'
 import type { AgentOperation } from '../operation'
 import { rawBodySchema } from '../upload-wire'
 
@@ -128,6 +130,22 @@ export const designSystemOperations = [
     path: '/api/design-systems/[id]/files/[...path]',
     params: designSystemFileParamsSchema,
     load: () => import('@/app/api/design-systems/[id]/files/[...path]/route'),
+  },
+  {
+    name: 'design-system-preview',
+    domain: 'organization',
+    summary: 'Make a sample file in a design system',
+    description:
+      'Makes the `format` sample as files for the office are made: that format skill’s own script, with system `id` ' +
+      '(design-system-list) mounted. Returns the file (base64 `blob`); once per format for all four. Saves nothing; ' +
+      'preview again after design-system-update. 503: no sample can be made right now.',
+    method: 'POST',
+    path: '/api/design-systems/[id]/preview',
+    params: designSystemParamsSchema,
+    body: designSystemPreviewSchema,
+    readOnly: true,
+    binaryResponse: [...DESIGN_SAMPLE_MEDIA_TYPES],
+    load: () => import('@/app/api/design-systems/[id]/preview/route'),
   },
   {
     name: 'project-design-system-set',

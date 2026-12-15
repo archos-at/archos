@@ -93,7 +93,7 @@ export async function resolveProjectDesignSystem(
   return { designSystem: { ...summaryOf(system), projectId } }
 }
 
-async function designSystemOrNotFound(session: AuthorizedSession, id: string): Promise<LocalisedDesignSystem> {
+export async function readableDesignSystem(session: AuthorizedSession, id: string): Promise<LocalisedDesignSystem> {
   const system = await findDesignSystem(session.organizationId, id)
   if (!system) throw new NotFoundError('No design system of this office has this id. design-system-resolve names the one in use.')
   if (system.projectId) await authorize(session, 'project:view', { type: 'project', id: system.projectId })
@@ -101,11 +101,11 @@ async function designSystemOrNotFound(session: AuthorizedSession, id: string): P
 }
 
 export async function getDesignSystem(session: AuthorizedSession, id: string): Promise<{ designSystem: DesignSystemDetail }> {
-  return { designSystem: detailOf(await designSystemOrNotFound(session, id)) }
+  return { designSystem: detailOf(await readableDesignSystem(session, id)) }
 }
 
 export async function designSystemFile(session: AuthorizedSession, id: string, path: string): Promise<Response> {
-  const system = await designSystemOrNotFound(session, id)
+  const system = await readableDesignSystem(session, id)
   const bytes = system.files.get(path)
   if (!bytes) {
     throw new NotFoundError(

@@ -1,0 +1,10 @@
+---
+# area: administration
+# date: 2026-12-15
+features:
+  - >
+    Settings now has an Appearance page, for the office and for each project,
+    where you set the colours, fonts, page, logo, templates and rules that
+    every file {productName} makes for you follows. When you save, it points
+    to any colour or file that cannot work right where it sits, and it makes
+    a sample PDF, Word, Excel and PowerPoint file in the look you saved.

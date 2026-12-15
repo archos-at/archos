@@ -229,6 +229,10 @@ and answers per proposal (`OperationProposalGroup.tsx`, `bff/proposals/apply-man
   The pod has no egress, no secrets and no service-account token; a NetworkPolicy admits only the chat
   tiers and `agent-worker`, and no other policy selects it (`code-runner.spec.ts` evaluates every
   selector against its labels).
+  The BFF never calls it. The one run that starts without a conversation, the design system's
+  preview, asks the chat tier: `POST /v1/internal/design-preview` (chat role, internal token,
+  `apps/agent-host/src/agent_host/routes/design_preview.py`) runs a format skill's own sample
+  script through `run_code` with the system mounted as a run gets it (`agent.tools.execute.preview`).
 - **The libraries** are a fixed manifest (`libraries.json`): docx, exceljs, pdf-lib, unpdf, pptxgenjs,
   vega with vega-lite and vega-interpreter, mathjs, decimal.js, papaparse, date-fns, jszip, marked,
   Forme, and Typst 0.14.2 as WebAssembly with its fonts and diagram packages (fletcher, timeliney,

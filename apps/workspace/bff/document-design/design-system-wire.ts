@@ -105,3 +105,11 @@ export type ProjectDesignSystemSetInput = z.infer<typeof projectDesignSystemSetS
 
 export const designSystemListQuerySchema = z.object({ ...pageQueryShape })
 export type DesignSystemListQuery = z.infer<typeof designSystemListQuerySchema>
+
+export const DESIGN_PREVIEW_FORMATS = ['pdf', 'docx', 'xlsx', 'pptx'] as const
+export type DesignPreviewFormat = (typeof DESIGN_PREVIEW_FORMATS)[number]
+
+export const designSystemPreviewSchema = z.object({
+  format: z.enum(DESIGN_PREVIEW_FORMATS).describe('The sample to make: `pdf`, `docx`, `xlsx` or `pptx`.'),
+})
+export type DesignSystemPreviewInput = z.infer<typeof designSystemPreviewSchema>

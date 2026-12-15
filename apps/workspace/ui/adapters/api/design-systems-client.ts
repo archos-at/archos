@@ -141,3 +141,22 @@ export async function deleteDesignSystemFile(id: string, path: string): Promise<
   const response = await fetch(fileUrl(id, path), { method: 'DELETE' })
   return (await answered<{ designSystem: SavedDesignSystem }>(response, 'remove the file')).designSystem
 }
+
+export const DESIGN_PREVIEW_FORMATS = ['pdf', 'docx', 'xlsx', 'pptx'] as const
+export type DesignPreviewFormat = (typeof DESIGN_PREVIEW_FORMATS)[number]
+
+export interface DesignSample {
+  readonly format: DesignPreviewFormat
+  readonly name: string
+  readonly file: Blob
+}
+
+const sampleName = (disposition: string | null, format: DesignPreviewFormat): string =>
+  /filename="([^"]+)"/.exec(disposition ?? '')?.[1] ?? `sample.${format}`
+
+/** One sample file of the saved system in `format`, made by that format's own skill. */
+export async function previewDesignSystem(id: string, format: DesignPreviewFormat): Promise<DesignSample> {
+  const response = await fetch(`${systemUrl(id)}/preview`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ format }) })
+  if (!response.ok) throw new ApiRequestError(`Failed to preview the design system: ${response.status}`, response.status)
+  return { format, name: sampleName(response.headers.get('Content-Disposition'), format), file: await response.blob() }
+}

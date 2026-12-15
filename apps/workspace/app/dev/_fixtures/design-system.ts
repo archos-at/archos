@@ -59,5 +59,8 @@ export async function answerDesignSystem(projectId: string, url: string, init?: 
     stored = next
     return Response.json({ designSystem: { ...detail(), projectId, unusedFiles: [] } })
   }
+  if (method === 'POST' && url === `/api/design-systems/${SYSTEM_ID}/preview`) {
+    return Response.json({ error: 'No code runner behind the dev preview.', code: 'SERVICE_UNAVAILABLE' }, { status: 503 })
+  }
   return null
 }

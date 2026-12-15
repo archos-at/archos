@@ -2802,6 +2802,15 @@
    "describe": "{\"name\":\"design-system-list\",\"domain\":\"organization\",\"summary\":\"List the office’s design systems\",\"description\":\"The office’s system, each project’s own (`projectId`) and the brand default (`platform-default`): `id`, `name`, `scope`, `revision`; `nextCursor` pages. The office’s serves every project without its own. Then design-system-get.\",\"annotations\":{\"title\":\"List the office’s design systems\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"description\":\"Default 50, max 200.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":64}}}},\"additionalProperties\":false}}"
   },
   {
+   "name": "design-system-preview",
+   "domain": "organization",
+   "summary": "Make a sample file in a design system",
+   "description": "Makes the `format` sample as files for the office are made: that format skill’s own script, with system `id` (design-system-list) mounted. Returns the file (base64 `blob`); once per format for all four. Saves nothing; preview again after design-system-update. 503: no sample can be made right now.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"design-system-preview\",\"domain\":\"organization\",\"summary\":\"Make a sample file in a design system\",\"description\":\"Makes the `format` sample as files for the office are made: that format skill’s own script, with system `id` (design-system-list) mounted. Returns the file (base64 `blob`); once per format for all four. Saves nothing; preview again after design-system-update. 503: no sample can be made right now.\",\"annotations\":{\"title\":\"Make a sample file in a design system\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64,\"description\":\"From design-system-resolve; the brand default is `platform-default`.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"format\":{\"type\":\"string\",\"enum\":[\"pdf\",\"docx\",\"xlsx\",\"pptx\"],\"description\":\"The sample to make: `pdf`, `docx`, `xlsx` or `pptx`.\"}},\"required\":[\"format\"]}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
    "name": "design-system-resolve",
    "domain": "organization",
    "summary": "Which design system a project’s files get",
