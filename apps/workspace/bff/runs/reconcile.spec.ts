@@ -33,6 +33,7 @@ import {
   HEAL_BATCH,
   LOST_JOB_REASON,
   NEVER_SUBMITTED_REASON,
+  OUTLIVED_REASON,
   readReconcileConfig,
   reconcileRun,
   reconcileStaleRuns,
@@ -42,7 +43,7 @@ import { readRunMessage, settleRunLedger, writeRunReport } from './service'
 
 const NOW = new Date('2026-09-27T12:00:00.000Z')
 const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000)
-const CONFIG = { staleMinutes: 10, unknownGraceMinutes: 120, batch: 25 }
+const CONFIG = { staleMinutes: 10, unknownGraceMinutes: 120, maxLiveMinutes: 1440, batch: 25 }
 
 function makeRun(overrides: Partial<TaskRun> = {}): TaskRun {
   return {
@@ -110,9 +111,34 @@ describe('decideReconciliation', () => {
     expect(decideReconciliation(run, found({ status: 'submitted' }), NOW, CONFIG)).toEqual({ kind: 'wait', why: 'still-running' })
   })
 
-  it('never closes a run because the backend could not be reached', () => {
-    const ancient = makeRun({ startedAt: minutesAgo(10_000) })
-    expect(decideReconciliation(ancient, { kind: 'unreachable' }, NOW, CONFIG)).toEqual({ kind: 'wait', why: 'unreachable' })
+  it('does not close a run within its lifetime because the backend could not be reached', () => {
+    const late = makeRun({ startedAt: minutesAgo(1439) })
+    expect(decideReconciliation(late, { kind: 'unreachable' }, NOW, CONFIG)).toEqual({ kind: 'wait', why: 'unreachable' })
+  })
+
+  describe('a run past the longest a run can live, whatever the job store says (#1533)', () => {
+    const outlived = { kind: 'close', outcome: { status: 'failure', error: OUTLIVED_REASON }, message: null }
+    const stuck = makeRun({ status: 'queued', startedAt: null, createdAt: minutesAgo(34 * 24 * 60) })
+    const probes: Array<[string, JobProbe]> = [
+      ['still submitted', found({ status: 'submitted' })],
+      ['still running', found({ status: 'running' })],
+      ['unreachable', { kind: 'unreachable' }],
+      ['not found', { kind: 'not-found' }],
+      ['never submitted', { kind: 'no-job' }],
+    ]
+
+    it.each(probes)('is never left waiting when the job is %s', (_, probe) => {
+      expect(decideReconciliation(stuck, probe, NOW, CONFIG).kind).toBe('close')
+    })
+
+    it('says it outlived its lifetime where nothing else ended it', () => {
+      expect(decideReconciliation(stuck, found({ status: 'submitted' }), NOW, CONFIG)).toEqual(outlived)
+      expect(decideReconciliation(stuck, { kind: 'unreachable' }, NOW, CONFIG)).toEqual(outlived)
+    })
+
+    it('still takes a finished job’s own outcome over the ceiling', () => {
+      expect(decideReconciliation(stuck, found({ status: 'success' }), NOW, CONFIG)).toMatchObject({ outcome: { status: 'success' } })
+    })
   })
 
   it('waits out the grace before failing a job the store cannot find', () => {
@@ -147,6 +173,11 @@ describe('readReconcileConfig', () => {
       readReconcileConfig({ RUN_RECONCILE_STALE_MINUTES: '30', RUN_RECONCILE_UNKNOWN_GRACE_MINUTES: '5' }),
     ).toMatchObject({ staleMinutes: 30, unknownGraceMinutes: 30 })
     expect(readReconcileConfig({ RUN_RECONCILE_STALE_MINUTES: '0' }).staleMinutes).toBe(10)
+  })
+
+  it('bounds a live run at a day, and never below the grace', () => {
+    expect(readReconcileConfig({}).maxLiveMinutes).toBe(1440)
+    expect(readReconcileConfig({ RUN_RECONCILE_MAX_LIVE_MINUTES: '30', RUN_RECONCILE_UNKNOWN_GRACE_MINUTES: '60' }).maxLiveMinutes).toBe(60)
   })
 })
 

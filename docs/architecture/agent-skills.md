@@ -1234,6 +1234,7 @@ reminder includes the overdue marks.
 |---|---|---|---|
 | `RUN_RECONCILE_STALE_MINUTES` | frontend | `10` | A still-active run is asked about once nothing has checked it for this long |
 | `RUN_RECONCILE_UNKNOWN_GRACE_MINUTES` | frontend | `120` | A run whose job cannot be found is closed as failed once this old |
+| `RUN_RECONCILE_MAX_LIVE_MINUTES` | frontend | `1440` | A run still live this long is closed as failed, whatever the job store says |
 | `SKILL_MIN_INTERVAL_MINUTES` | frontend | `15` | Minimum cron cadence accepted at save time |
 | `SKILL_RUNS_RETENTION_DAYS` | bff-jobs | `90` | Run-history retention (`task-runs-prune`) |
 | `SKILLS_CACHE_TTL_SECONDS` | aiq-agent | `60` | Backend org-skill resolution cache TTL (ADR-0020) |
