@@ -32,6 +32,7 @@ vi.mock('./ifc-viewer-canvas', () => ({
     onStatus?: (status: unknown) => void
     onBounds?: (bounds: { minMetres: number; maxMetres: number } | null) => void
     onSelect?: (element: BimViewerElement | null, how?: { add: boolean }) => void
+    onSelectMany?: (elements: BimViewerElement[]) => void
     onHover?: (hover: ViewerHover | null) => void
     onContextTarget?: (target: { x: number; y: number; element: BimViewerElement | null; atMetres: number | null }) => void
     boxedExpressId?: number | null
@@ -55,6 +56,11 @@ vi.mock('./ifc-viewer-canvas', () => ({
           type="button"
           data-testid="shift-click-second-wall"
           onClick={() => props.onSelect?.({ ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }, { add: true })}
+        />
+        <button
+          type="button"
+          data-testid="marquee-both-walls"
+          onClick={() => props.onSelectMany?.([WALL, { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }])}
         />
         <button
           type="button"
@@ -403,6 +409,20 @@ describe('ModelView — several components at once', () => {
 
     expect(screen.queryByTestId('model-picks')).not.toBeInTheDocument()
     expect(controller.viewport.picks.ids.size).toBe(0)
+  })
+
+  it('gathers what a marquee encloses and isolates it in one step', async () => {
+    const user = userEvent.setup()
+    state.elements = [WALL, { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }]
+    render(<Harness />)
+    await user.click(await screen.findByTestId('marquee-both-walls'))
+
+    const picks = screen.getByTestId('model-picks')
+    expect(picks).toHaveAccessibleName('2 components')
+    expect(controller.selectedGlobalId).toBe(WALL.globalId)
+
+    await user.click(within(picks).getByRole('button', { name: 'Isolate' }))
+    expect([...(controller.viewport.visibility.isolated ?? [])].sort()).toEqual([21, 22])
   })
 })
 

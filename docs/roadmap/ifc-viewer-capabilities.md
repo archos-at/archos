@@ -65,9 +65,9 @@ Needs the source bytes after the parse, which the canvas currently drops
 ### 3. Multi-select
 
 Wired up: Shift-, ⌘- or Ctrl-click adds to a set that
-`RenderOptions.selectedIds` highlights, and the stage pill isolates or hides
-the set in one action. Still open: `pickRect(x0, y0, x1, y1)`, the rubber
-band, so selecting fourteen still takes fourteen clicks.
+`RenderOptions.selectedIds` highlights, ⌘- or Ctrl-drag adds what
+`pickRect` touches and lies wholly inside the box, and the stage pill
+isolates or hides the set in one action.
 
 ### 4. Snapshots in BCF
 

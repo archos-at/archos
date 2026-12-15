@@ -19,6 +19,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     xrayKeepIds = null,
     pickedExpressIds = null,
     onSelect,
+    onSelectMany,
     onHover,
     onStatus,
     view = 'iso',
@@ -79,6 +80,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   onStatusRef.current = onStatus
   const onSelectRef = useRef(onSelect)
   onSelectRef.current = onSelect
+  const onSelectManyRef = useRef(onSelectMany)
+  onSelectManyRef.current = onSelectMany
   const onHoverRef = useRef(onHover)
   onHoverRef.current = onHover
   const onContextTargetRef = useRef(props.onContextTarget)
@@ -160,6 +163,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     elementsRef,
     onStatusRef,
     onSelectRef,
+    onSelectManyRef,
     onHoverRef,
     onContextTargetRef,
     hoveredIdRef,

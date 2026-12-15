@@ -27,7 +27,7 @@ import {
 } from '../lib/viewer-camera'
 import { addMeasurement, type Measurement } from '../lib/viewer-measure'
 import { modeOf } from '../lib/plan-mode'
-import { NO_PICKS, togglePick } from '../lib/model-picks'
+import { NO_PICKS, gatherPicks, togglePick, type PickStep } from '../lib/model-picks'
 import type { IfcViewerCanvasProps, IfcViewerStatus } from '../components/ifc-viewer-canvas'
 import type { ModelHeights } from '../components/ifc-viewer-canvas-contract'
 
@@ -327,21 +327,33 @@ export function useModelViewport({
   const [clickedInCanvas, setClickedInCanvas] = useState<string | null>(null)
   const [picks, setPicks] = useState<ReadonlySet<number>>(NO_PICKS)
   const elementById = useMemo(() => new Map(elements.map((element) => [element.expressId, element])), [elements])
+  const applyPicks = useCallback(
+    (step: PickStep) => {
+      setPicks(step.picks)
+      const next = step.selected === null ? null : (elementById.get(step.selected) ?? null)
+      setClickedInCanvas(next?.globalId ?? null)
+      if (next?.expressId !== selectedExpressId) onSelect?.(next)
+    },
+    [onSelect, selectedExpressId, elementById]
+  )
+
   const handleCanvasSelect = useCallback(
     (element: BimViewerElement | null, how?: { add: boolean }) => {
       if (how?.add && element) {
-        const step = togglePick(picks, selectedExpressId, element.expressId)
-        setPicks(step.picks)
-        const next = step.selected === null ? null : (elementById.get(step.selected) ?? null)
-        setClickedInCanvas(next?.globalId ?? null)
-        if (next?.expressId !== selectedExpressId) onSelect?.(next)
+        applyPicks(togglePick(picks, selectedExpressId, element.expressId))
         return
       }
       setPicks(NO_PICKS)
       setClickedInCanvas(element?.globalId ?? null)
       onSelect?.(element)
     },
-    [onSelect, picks, selectedExpressId, elementById]
+    [onSelect, picks, selectedExpressId, applyPicks]
+  )
+
+  const handleCanvasSelectMany = useCallback(
+    (gathered: BimViewerElement[]) =>
+      applyPicks(gatherPicks(picks, selectedExpressId, gathered.map((element) => element.expressId))),
+    [picks, selectedExpressId, applyPicks]
   )
 
   useEffect(() => {
@@ -385,6 +397,7 @@ export function useModelViewport({
       section,
       onBounds: setBounds,
       onSelect: handleCanvasSelect,
+      onSelectMany: handleCanvasSelectMany,
       zoomToSelection,
       compact,
       measuring,
