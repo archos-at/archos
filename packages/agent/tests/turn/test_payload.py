@@ -148,6 +148,21 @@ class TestTheReviewCanvas:
         assert without_mark.reply_in_thread is False and without_mark.surface == "document_question"
         assert with_mark.reply_in_thread is True and with_mark.surface == "annotation_thread"
 
+    def test_an_element_is_lifted_and_the_turn_is_a_question_about_the_document(self):
+        element = {"global_id": "2O2Fr$t4X7Zf8NOew3FLOH", "ifc_class": "IfcDoor"}
+        inputs = extract_turn_inputs(_message(focus_element=element))
+
+        assert inputs.focus_element is not None and inputs.focus_element.ifc_class == "IfcDoor"
+        assert inputs.focus_region is None and inputs.surface == "document_question"
+        assert extract_turn_inputs(_message()).focus_element is None
+
+    def test_a_question_with_a_region_is_about_the_region_and_not_an_element(self):
+        region = {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.2}
+        element = {"global_id": "2O2Fr$t4X7Zf8NOew3FLOH"}
+        inputs = extract_turn_inputs(_message(focus_region=region, focus_element=element))
+
+        assert inputs.focus_region is not None and inputs.focus_element is None
+
     def test_a_plain_question_is_a_chat_turn(self):
         assert extract_turn_inputs(_message()).surface == "chat"
         assert extract_turn_inputs("Wie hoch?").surface == "chat"

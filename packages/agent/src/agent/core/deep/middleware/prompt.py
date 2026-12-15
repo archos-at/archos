@@ -34,6 +34,7 @@ from agent.core.prompt import AGENT_DIR
 from agent.core.prompt import PROMPTS_DIR
 from agent.core.prompt import answer_excerpt_block
 from agent.core.prompt import answer_places_line
+from agent.core.prompt import focus_element_block
 from agent.core.prompt import focus_file_path
 from agent.core.prompt import focus_region_block
 from agent.core.prompt import record_static_prompt_metadata
@@ -80,6 +81,7 @@ NOTE_VALUES = frozenset(
         "focus_shelf_label",
         "focus_file_path",
         "focus_region_block",
+        "focus_element_block",
         "trigger_block",
         "answer_excerpt_block",
         "workspace_block",
@@ -252,6 +254,7 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
         head,
         _focus(turn, tool_names),
         focus_region_block(turn, tool_names),
+        focus_element_block(turn, tool_names),
         trigger_block(turn, tool_names),
         answer_excerpt_block(turn),
         in_flight_paragraph(turn.in_flight_documents),

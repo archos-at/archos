@@ -145,7 +145,7 @@ gets everything, with no target under 44 px.
 | scanned PDF | Anmerkung and asking (read from the image); the Index chip says „nicht verglichen“; no rooms |
 | image, site photo | a scanned page: Messen once a person sets its scale at a known length, Anmerkung and asking; no rooms |
 | text, HTML | no bar |
-| IFC | the model ([Models](#models)) |
+| IFC | the model: asking about an element, Anmerkung on a view ([Models](#models)) |
 | a held file | a notice |
 | a mail thread | keeps its rail |
 
@@ -246,8 +246,8 @@ operation. No file passes 600 lines.
 
 ### Job
 
-Look at a building model beside the chat or on the page, name an element, and
-set an Anmerkung on a view, with the same gestures as a plan.
+Look at a building model beside the chat or on the page, name an element, ask
+about it, and set an Anmerkung on a view, with the same gestures as a plan.
 
 ### Evidence
 
@@ -266,8 +266,14 @@ Schnitt, Anmerkung, and nothing else in words: the camera (back, show
 everything, fit, the view menu) stands in a pill of glyphs beside them. As on a
 plan, the bar wraps rather than scrolling from 280 px up, and under 304 px the
 words drop their glyphs. Resting on an element names it; a click names it and
-offers „Eigenschaften“, and the element is outlined in the page's ink in both
-themes, never in a colour. Details lists Struktur (the explorer), Tabellen, Modell prüfen,
+offers „Eigenschaften“, „Fragen“ where the person may ask, and „Anmerkung“ from a
+tablet up; the element is outlined in the page's ink in both themes, never in a
+colour. „Fragen“ asks about the element as a frame asks about a place: beside a
+chat it waits above the composer as „Bauteil · <Name>“ for the question typed
+there, and on the page it opens the person's conversation about the model
+beside it. The question carries the element by its GlobalId (`focus_element`,
+[websocket-protocol.md](../../api/websocket-protocol.md#an-element-of-the-model-focus_element)),
+and the agent reads it with `ifc_query` before it answers. Details lists Struktur (the explorer), Tabellen, Modell prüfen,
 and BCF Importieren and Exportieren. An Anmerkung on a model keeps its view, as
 built (BCF viewpoint). A phone has no Messen here either.
 

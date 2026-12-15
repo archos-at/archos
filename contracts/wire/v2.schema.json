@@ -974,6 +974,65 @@
       "title": "EmptyValue",
       "type": "object"
     },
+    "FocusElement": {
+      "additionalProperties": false,
+      "properties": {
+        "global_id": {
+          "description": "The element's IFC GlobalId.",
+          "pattern": "^[0-9A-Za-z_$]{22}$",
+          "title": "Global Id",
+          "type": "string"
+        },
+        "ifc_class": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^Ifc[A-Za-z]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its IFC class, as IfcWall.",
+          "title": "Ifc Class"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its Name, as the model has it.",
+          "title": "Name"
+        },
+        "storey": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The storey it stands on, by name.",
+          "title": "Storey"
+        }
+      },
+      "required": [
+        "global_id"
+      ],
+      "title": "FocusElement",
+      "type": "object"
+    },
     "FocusRegion": {
       "additionalProperties": false,
       "properties": {
@@ -4211,6 +4270,18 @@
           ],
           "default": null,
           "title": "Focus Document Id"
+        },
+        "focus_element": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FocusElement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An element of the conversation's model that the person selected: the turn answers about it. A question with a focus_region is about that region, and its focus_element is ignored. Sent only to a server whose hello accepts 'user_message.focus_element'."
         },
         "focus_file_name": {
           "anyOf": [

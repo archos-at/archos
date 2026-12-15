@@ -1,8 +1,9 @@
 import 'server-only'
-import { ApiError, ConflictError, NotFoundError } from '@/lib/api/errors'
+import { ApiError, ConflictError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { surfaceOf } from '@/lib/documents/file-surface'
 import { documentFocus } from '@/lib/turns/document-focus'
 import type { HeadlessUserMessage } from '@/lib/turns/headless-turn'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -18,10 +19,11 @@ export interface FocusThread {
 
 export type FocusFields = Pick<
   HeadlessUserMessage,
-  'focus_file_name' | 'focus_document_id' | 'focus_shelf' | 'focus_region'
+  'focus_file_name' | 'focus_document_id' | 'focus_shelf' | 'focus_region' | 'focus_element'
 >
 
 export const FOCUS_REGION_FIELD = 'user_message.focus_region.points'
+export const FOCUS_ELEMENT_FIELD = 'user_message.focus_element'
 
 export async function findFocusedDocument(session: AuthorizedSession, documentId: string): Promise<FocusedDocument> {
   try {
@@ -64,9 +66,18 @@ export function requireFocusFits(document: FocusedDocument, thread: FocusThread)
 }
 
 export function focusFields(document: FocusedDocument, focus: AskFocus): FocusFields {
-  const region = focus.region
+  const { region, element } = focus
+  if (element && surfaceOf(document).kind !== 'model') {
+    throw new UnprocessableError('Only an IFC model has elements; for a place on a page of this document, name a region.')
+  }
   return {
     ...documentFocus(document),
     ...(region ? { focus_region: { page: region.page, points: region.points, annotation_id: null } } : {}),
+    ...(element ? { focus_element: { global_id: element.globalId } } : {}),
   }
 }
+
+export const fieldsFocusNeeds = (focus: FocusFields | undefined): string[] => [
+  ...(focus?.focus_region ? [FOCUS_REGION_FIELD] : []),
+  ...(focus?.focus_element ? [FOCUS_ELEMENT_FIELD] : []),
+]

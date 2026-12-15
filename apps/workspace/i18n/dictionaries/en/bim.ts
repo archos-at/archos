@@ -472,6 +472,7 @@ export const bim = {
     measure: 'Measure',
     section: 'Section',
     annotate: 'Annotation',
+    ask: 'Ask',
     properties: 'Properties',
   },
   details: {

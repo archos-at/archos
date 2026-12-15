@@ -1389,7 +1389,11 @@ with 409 a document the conversation cannot read: another project's, an own
 document outside the personal side, another conversation's attachment. The turn
 gets the document as its focus and the place as `focus_region`, so it sees the
 place cropped in its first call as a question framed in the app does; a server
-that would drop the region is refused, never asked without it.
+that would drop the region is refused, never asked without it. On an IFC model
+the focus may name an `element` by its `globalId` instead, as „Fragen“ on a
+clicked element does in the app: the turn gets it as `focus_element` and reads it
+from the model first. An element on a document without one is refused with 422,
+and a focus with both a region and an element with 400.
 A completed answer carries `answer.sources` (`documentId`, `name`, `page`, and a
 `url` that opens the cited page in the agent for the asker) and `answer.confidence`,
 both as the answer's message stored them and absent where it stored none: an

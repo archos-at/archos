@@ -102,12 +102,13 @@ def test_the_report_never_raises(monkeypatch, caplog):
     ("message", "focus"),
     [
         (SimpleNamespace(focus_region=object(), focus_document_id="d1", focus_file_name="EG.pdf"), "region"),
+        (SimpleNamespace(focus_region=None, focus_element=object(), focus_document_id="d1"), "element"),
         (SimpleNamespace(focus_region=None, focus_document_id="d1", focus_file_name=None), "document"),
         (SimpleNamespace(focus_region=None, focus_document_id=None, focus_file_name="EG.pdf"), "document"),
         (SimpleNamespace(focus_region=None, focus_document_id=None, focus_file_name=None), None),
     ],
 )
-def test_the_focus_says_whether_a_place_or_a_document_was_asked_about(message, focus):
+def test_the_focus_says_whether_a_place_an_element_or_a_document_was_asked_about(message, focus):
     assert answer_finished.focus_of(message) == focus
 
 

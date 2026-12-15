@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { SquareDashed, X } from 'lucide-react'
+import { Box, SquareDashed, X } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { dropAskFrame, useAskFrame } from '@/features/chat/ask-frame'
 import { useTranslations } from '@/i18n'
@@ -17,17 +17,21 @@ export function ComposerFrameChip(): JSX.Element | null {
   const frame = useAskFrame((state) => state.frame)
   const beside = useFilePreviewStore((state) => isFilePeekVisible(state) && state.file?.id === frame?.documentId)
   if (!frame || !beside) return null
+  const element = 'element' in frame ? frame.element : null
+  const clear = t(element ? 'assignment.elementClear' : 'assignment.frameClear')
+  const label = element
+    ? t('assignment.askingAboutElement', { name: element.name?.trim() || element.ifcClass || element.globalId })
+    : 'region' in frame &&
+      t(wholePage(frame.region) ? 'assignment.askingAboutPage' : 'assignment.askingAboutFrame', { page: frame.region.page })
   return (
     <Chip variant="outline" size="md" className="mb-2 gap-1.5 self-start pr-0.5" data-testid="composer-frame-chip">
-      <SquareDashed aria-hidden />
-      <span>
-        {t(wholePage(frame.region) ? 'assignment.askingAboutPage' : 'assignment.askingAboutFrame', { page: frame.region.page })}
-      </span>
+      {element ? <Box aria-hidden /> : <SquareDashed aria-hidden />}
+      <span className="min-w-0 truncate">{label}</span>
       <button
         type="button"
         data-attr="composer-frame-clear"
-        aria-label={t('assignment.frameClear')}
-        title={t('assignment.frameClear')}
+        aria-label={clear}
+        title={clear}
         onClick={() => dropAskFrame(frame.documentId)}
         className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 rounded-full p-0.5 outline-none focus-visible:ring-2 pointer-coarse:size-11 pointer-coarse:p-3"
       >

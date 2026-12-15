@@ -21178,6 +21178,21 @@
                           "points"
                         ],
                         "additionalProperties": false
+                      },
+                      "element": {
+                        "description": "An element of the document when it is an IFC model: the answer reads that element from the model first and is about it. Not with region.",
+                        "type": "object",
+                        "properties": {
+                          "globalId": {
+                            "type": "string",
+                            "pattern": "^[0-9A-Za-z_$]{22}$",
+                            "description": "Its IFC GlobalId, from bim-model-query or an earlier answer."
+                          }
+                        },
+                        "required": [
+                          "globalId"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [

@@ -151,6 +151,9 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
             {!narrow && offered.storeyName ? ` · ${offered.storeyName}` : ''}
           </span>
           <PillWord label={t('view.properties')} data-attr="model-element-properties" onClick={model.openProperties} />
+          {model.askAboutSelected && (
+            <PillWord label={t('view.ask')} data-attr="model-element-ask" onClick={model.askAboutSelected} />
+          )}
           {!narrow && marks.available && marks.review.canAnnotate && (
             <PillWord label={t('view.annotate')} data-attr="model-element-annotate" onClick={marks.startMark} />
           )}

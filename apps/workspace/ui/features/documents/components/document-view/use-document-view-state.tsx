@@ -39,7 +39,8 @@ import { useAskedAreaShown, usePlanFrame } from './plan-frame'
 import { usePlanAnswer, usePlanRevision } from './plan-answer'
 import { useCanvasBeside, useViewerTargetShown } from './use-view-links'
 import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
-import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { dropAskFrame, holdAskFrame, type AskedElement, type DrawnFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { useElementAskFocus } from '@/features/chat/element-ask'
 import { dropAskedArea } from '@/features/chat/asked-area'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
@@ -227,8 +228,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const askRefusal = canAsk && !review.revisions.isCurrent ? t('preview.drawingTools.askOnlyCurrent') : null
   const shownVersion = review.revisions.shown?.versionId ?? null
   const askAbout = useCallback(
-    (region: FramedRegion | null) => {
-      const drawn = region ? { region, drawnOn: shownVersion } : null
+    (about: FramedRegion | AskedElement | null) => {
+      const drawn: DrawnFrame | null = !about ? null : 'globalId' in about ? { element: about } : { region: about, drawnOn: shownVersion }
       if (drawn) dropAskedArea()
       if (!chatHosted && askShelf) askAboutFile({ projectId: null, shelf: askShelf, file, navigate: (href) => router.push(href) })
       if (chatHosted || askShelf) {
@@ -244,6 +245,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     },
     [askShelf, chatHosted, file, projectId, router, scope, shownVersion, t]
   )
+  const canAskElement = isModel && !isHeld && mayChat && (chatHosted || filed)
+  useElementAskFocus({ documentId: file.id, fileName: file.filename, versionId: null, versionState: file.versionState ?? null, shelf }, isModel && chatHosted)
   const parked = useFilePreviewStore((state) => state.file?.id === file.id && state.hidden)
   useEffect(() => {
     if (parked) dropAskFrame(file.id)
@@ -307,6 +310,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     linkRoute: modelLinkRoute,
     openModel: openOtherModel,
     canCollaborate,
+    ask: canAskElement ? askAbout : null,
     touch: layout.device !== 'pointer',
     measures: measuresOn(layout.device),
   })

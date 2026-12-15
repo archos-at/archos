@@ -59,6 +59,15 @@ export const askRegionSchema = z
   })
   .strict()
 
+export const askElementSchema = z
+  .object({
+    globalId: z
+      .string()
+      .regex(/^[0-9A-Za-z_$]{22}$/, 'An IFC GlobalId has 22 characters.')
+      .describe('Its IFC GlobalId, from bim-model-query or an earlier answer.'),
+  })
+  .strict()
+
 export const askFocusSchema = z
   .object({
     documentId: z.guid().describe('The document the question is about, from document-list or document-search.'),
@@ -68,8 +77,15 @@ export const askFocusSchema = z
         'A place on one of its pages: the answer looks at that place cropped from the page first, and is about ' +
           'what lies within it. Omit to ask about the whole document.',
       ),
+    element: askElementSchema
+      .optional()
+      .describe(
+        'An element of the document when it is an IFC model: the answer reads that element from the model first ' +
+          'and is about it. Not with region.',
+      ),
   })
   .strict()
+  .refine((focus) => !(focus.region && focus.element), 'Name a place on a page or an element of a model, not both.')
 export type AskFocus = z.infer<typeof askFocusSchema>
 
 export const createAskSchema = z

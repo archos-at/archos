@@ -1,4 +1,5 @@
-import type { WireFocusRegion } from '@/adapters/api/wire-v2'
+import type { WireFocusElement, WireFocusRegion } from '@/adapters/api/wire-v2'
+import type { AskedElement } from '../ask-frame'
 import { cornersOfBox } from '@/lib/annotations/measure-shapes'
 import type { ChatEffort } from '@/lib/reasoning-settings/catalog'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
@@ -19,6 +20,7 @@ export interface CanvasFocus {
   versionState: DocumentVersionState | null
   shelf: 'session' | 'project' | 'office_shelf' | null
   region: CanvasFocusRegion | null
+  element?: AskedElement | null
   replyInThread: boolean
 }
 
@@ -86,5 +88,21 @@ export function focusRegionOf(region: CanvasFocusRegion): WireFocusRegion {
     page: region.page,
     points: cornersOfBox(left, top, w, h),
     ...(region.annotation_id ? { annotation_id: region.annotation_id } : {}),
+  }
+}
+
+const GLOBAL_ID = /^[0-9A-Za-z_$]{22}$/
+const IFC_CLASS = /^Ifc[A-Za-z]{1,61}$/
+const NAMED = 200
+
+const named = (value: string | null): string | null => value?.trim().slice(0, NAMED) || null
+
+export function focusElementOf(element: AskedElement): WireFocusElement | null {
+  if (!GLOBAL_ID.test(element.globalId)) return null
+  return {
+    global_id: element.globalId,
+    name: named(element.name),
+    ifc_class: element.ifcClass && IFC_CLASS.test(element.ifcClass) ? element.ifcClass : null,
+    storey: named(element.storey),
   }
 }

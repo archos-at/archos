@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { discriminatedOptions } from '@/lib/api/zod-union'
 import {
   clientMessageSchema,
+  focusElementSchema,
   focusRegionSchema,
   heartbeatSchema,
   helloSchema,
@@ -35,6 +36,7 @@ export type WireEvent = z.infer<typeof wireEventSchema> | UnknownWireEvent
 export type Hello = z.infer<typeof helloSchema>
 export type ClientMessage = z.input<typeof clientMessageSchema>
 export type WireFocusRegion = z.input<typeof focusRegionSchema>
+export type WireFocusElement = z.input<typeof focusElementSchema>
 export type ShownAnswer = z.input<typeof shownAnswerSchema>
 
 export type WireEventType = WireEvent['type']

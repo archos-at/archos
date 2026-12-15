@@ -13,6 +13,9 @@ from pydantic import TypeAdapter
 from pydantic import WithJsonSchema
 from pydantic import model_validator
 
+from agent.common.focus_element import FOCUS_ELEMENT_ABOUT
+from agent.common.focus_element import FOCUS_ELEMENT_FIELD
+from agent.common.focus_element import FocusElement
 from agent.common.focus_region import POINTS_FIELD
 from agent.common.focus_region import FocusRegion
 from agent.common.source_kinds import LEGACY_SHELF_VALUES
@@ -573,6 +576,7 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     "user_message.posthog_session_id",
     "user_message.focus_region",
     POINTS_FIELD,
+    FOCUS_ELEMENT_FIELD,
     "user_message.reply_in_thread",
     "user_message.trigger",
     "user_message.if_idle",
@@ -860,6 +864,7 @@ class UserMessage(_ClientBase):
             "lies within it. Sent only to a server whose hello accepts 'user_message.focus_region'."
         ),
     )
+    focus_element: FocusElement | None = Field(default=None, description=FOCUS_ELEMENT_ABOUT)
     reply_in_thread: bool | None = Field(
         default=None,
         description=(

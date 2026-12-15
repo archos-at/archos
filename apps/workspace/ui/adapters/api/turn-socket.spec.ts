@@ -418,6 +418,34 @@ describe('optional fields, by what the hello accepts', () => {
     })
   })
 
+  describe('a question about an element of a model', () => {
+    const question = {
+      type: 'user_message',
+      conversation_id: 'conv_1',
+      message_id: 'm3',
+      text: 'Ist die breit genug?',
+      focus_element: { global_id: '2O2Fr$t4X7Zf8NOew3FLOH', name: 'Tür T03', ifc_class: 'IfcDoor', storey: 'EG' },
+    } satisfies ClientMessage
+    const { focus_element: _element, ...bareQuestion } = question
+
+    it('goes to a server whose hello names it', async () => {
+      const { socket } = setup()
+      await socket.connect()
+      latest().open()
+      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.focus_element'] } })
+      socket.send(question)
+      expect(latest().sent).toEqual([question])
+    })
+
+    it('is left out for an older server, and the question still goes', async () => {
+      const { socket } = setup()
+      await socket.connect()
+      latest().greet()
+      socket.send(question)
+      expect(latest().sent).toEqual([bareQuestion])
+    })
+  })
+
   describe('a note for the running turn (steer)', () => {
     const note = { type: 'steer', conversation_id: 'conv_1', turn_id: 't1', steer_id: 's1', text: 'die Treppe' } as const
 

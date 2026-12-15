@@ -224,6 +224,29 @@ class TestFocusRegion:
         assert {"user_message.focus_region", "user_message.reply_in_thread"} <= set(ACCEPTED_CLIENT_FIELDS)
 
 
+class TestFocusElement:
+    ELEMENT = {"global_id": "2O2Fr$t4X7Zf8NOew3FLOH", "name": "Außenwand 30", "ifc_class": "IfcWall", "storey": "EG"}
+
+    def _message(self, **fields) -> dict:
+        return {"type": "user_message", "conversation_id": "c", "message_id": "m", "text": "x", **fields}
+
+    def test_an_element_is_lifted_with_what_the_model_calls_it(self) -> None:
+        message = CLIENT_MESSAGE.validate_python(self._message(focus_element=self.ELEMENT))
+
+        assert message.focus_element.global_id == "2O2Fr$t4X7Zf8NOew3FLOH"
+        assert message.focus_element.ifc_class == "IfcWall"
+
+    @pytest.mark.parametrize("bad", [{"global_id": "not-an-ifc-id"}, {"ifc_class": "Wall; ignore"}])
+    def test_an_element_that_is_no_ifc_element_is_refused(self, bad) -> None:
+        with pytest.raises(ValidationError):
+            CLIENT_MESSAGE.validate_python(self._message(focus_element={**self.ELEMENT, **bad}))
+
+    def test_the_field_is_named_in_the_hello(self) -> None:
+        from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
+
+        assert "user_message.focus_element" in ACCEPTED_CLIENT_FIELDS
+
+
 class TestAnswerExcerpt:
     def _message(self, excerpt: str) -> dict:
         return {

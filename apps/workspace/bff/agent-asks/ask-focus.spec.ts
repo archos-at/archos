@@ -98,6 +98,20 @@ describe('focusFields', () => {
     })
   })
 
+  it('sends an element of a model by its GlobalId', () => {
+    const model = doc({ filename: 'Haus-A.ifc' })
+    expect(focusFields(model, { documentId: model.id, element: { globalId: '2O2Fr$t4X7Zf8NOew3FLOH' } })).toMatchObject({
+      focus_file_name: 'Haus-A.ifc',
+      focus_element: { global_id: '2O2Fr$t4X7Zf8NOew3FLOH' },
+    })
+  })
+
+  it('refuses an element of a document that is no model, and says to name a region', () => {
+    expect(() => focusFields(doc(), { documentId: doc().id, element: { globalId: '2O2Fr$t4X7Zf8NOew3FLOH' } })).toThrow(
+      /Only an IFC model has elements/,
+    )
+  })
+
   it('sends no region for a question about the whole document', () => {
     expect(focusFields(doc(), { documentId: doc().id })).not.toHaveProperty('focus_region')
   })
