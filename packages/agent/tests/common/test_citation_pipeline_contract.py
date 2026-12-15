@@ -732,7 +732,7 @@ class TestAnIndexedVersionReachesTheWire:
 
     def _searched(self, reader: str, **metadata) -> SourceEntry:
         chunk = Hit(file_name="einreichplan_og.pdf", page=4, collection="proj_abc").chunk()
-        chunk.metadata.update({"document_id": self.DOCUMENT_ID, **metadata})
+        chunk.metadata.update({"document_id": self.DOCUMENT_ID, "shelf": "project", **metadata})
         token = begin_grounding_capture() if reader == "records" else None
         try:
             text = format_results(SimpleNamespace(success=True, error_message=None, chunks=[chunk]), "Fluchtwege")
@@ -751,6 +751,11 @@ class TestAnIndexedVersionReachesTheWire:
     @pytest.mark.parametrize("reader", ["records", "text"])
     def test_a_passage_indexed_before_versions_were_named_wires_no_version(self, reader):
         assert "version" not in source_entry_to_wire(self._searched(reader))
+
+    @pytest.mark.parametrize("reader", ["records", "text"])
+    def test_a_shared_corpus_hit_wires_no_version(self, reader):
+        entry = self._searched(reader, content_hash=self.CONTENT_HASH, shelf="base")
+        assert "version" not in source_entry_to_wire(entry)
 
     def test_a_malformed_hash_is_not_a_version(self):
         assert "version" not in source_entry_to_wire(self._searched("records", content_hash="ab12"))
