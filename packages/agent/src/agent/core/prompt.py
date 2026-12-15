@@ -18,10 +18,12 @@ AGENT_DIR = Path(__file__).parent
 PROMPTS_DIR = AGENT_DIR / "prompts"
 
 MARK_TOOL = "ops__annotation_create"
-UPDATE_TOOL = "ops__annotation_update"
-DELETE_TOOL = "ops__annotation_delete"
-REPLY_TOOL = "ops__annotation_reply_create"
 MODEL_QUERY_TOOL = "ops__bim_model_query"
+CANVAS_TOOL = "canvas__room"
+DOOR_TOOL = "workspace__call"
+UPDATE_OPERATION = "annotation-update"
+DELETE_OPERATION = "annotation-delete"
+REPLY_OPERATION = "annotation-reply-create"
 
 
 def record_static_prompt_metadata() -> None:
@@ -55,7 +57,7 @@ def focus_region_block(state: Any, tool_names: Sequence[str]) -> str | None:
     file_name = getattr(state, "focus_file_name", None)
     document = f"of **{file_name}**" if file_name else "of the open document"
     box = f"[{region.x:.3f}, {region.y:.3f}, {region.w:.3f}, {region.h:.3f}]"
-    canvas = "canvas__highlight" in tool_names
+    canvas = CANVAS_TOOL in tool_names
     lines = [
         "## Focus region",
         f"The person selected a place on page {region.page} {document}: {where_on_the_page_en(region)}, "
@@ -68,15 +70,17 @@ def focus_region_block(state: Any, tool_names: Sequence[str]) -> str | None:
         lines.append(answer_places_line(selected=True))
     if canvas:
         lines.append(
-            "A spot you show the person goes in the answer as `:place`; `canvas__highlight` and `canvas__point` only "
-            "point the others in the document at it while you answer. You propose findings with "
+            f"A spot you show the person goes in the answer as `:place`; `{CANVAS_TOOL}` only points the others in "
+            "the document at it while you answer. You propose findings with "
             f"`{MARK_TOOL}` as Anmerkungen, the spot read off what you saw. What the person explicitly asks for, "
-            f"you do in their name: `{MARK_TOOL}` with `proposed` false, `{UPDATE_TOOL}`, `{DELETE_TOOL}`."
+            f"you do in their name: `{MARK_TOOL}` with `proposed` false, or `{DOOR_TOOL}` with "
+            f"`{UPDATE_OPERATION}` or `{DELETE_OPERATION}`."
         )
     if getattr(state, "reply_in_thread", False) and region.annotation_id and canvas:
         lines.append(
             f"You were asked in the thread of the Anmerkung with id `{region.annotation_id}`: answer there with "
-            f"`{REPLY_TOOL}` (`params.annotationId` = this id), briefly, understandable on its own "
+            f"`{DOOR_TOOL}` `{REPLY_OPERATION}` ({_reply_input(region.annotation_id)}), briefly, understandable on "
+            "its own "
             "and without source or place marks, and "
             "give the same answer here."
         )
@@ -85,6 +89,10 @@ def focus_region_block(state: Any, tool_names: Sequence[str]) -> str | None:
         "and do not guess what is inside the place."
     )
     return "\n".join(lines)
+
+
+def _reply_input(annotation_id: str) -> str:
+    return f'`input` `{{"params": {{"annotationId": "{annotation_id}"}}, "body": {{"body": "…"}}}}`'
 
 
 _MODEL_TEXT_DROPS = re.compile(r"[\x00-\x1f\x7f`„“\"]")
@@ -191,12 +199,11 @@ def trigger_block(state: Any, tool_names: Sequence[str]) -> str | None:
         f"Nobody typed this question into the chat: {who} {_TRIGGER_EVENTS[trigger.kind]} "
         f"(event `{trigger.event_id}`), and that woke you. Nobody watches this turn live.",
     ]
-    if trigger.annotation_id and REPLY_TOOL in tool_names:
+    if trigger.annotation_id and DOOR_TOOL in tool_names:
         lines.append(
             f"Answer where it happened: in the thread of the Anmerkung `{trigger.annotation_id}`, with "
-            f"`{REPLY_TOOL}` (`params.annotationId` = this id), short and readable on its own. If you need "
-            "something, "
-            "ask in that thread; do not wait for an answer in this turn."
+            f"`{DOOR_TOOL}` `{REPLY_OPERATION}` ({_reply_input(trigger.annotation_id)}), short and readable on its "
+            "own. If you need something, ask in that thread; do not wait for an answer in this turn."
         )
     else:
         lines.append(

@@ -45,6 +45,12 @@ SERVER_TOOLS = {
     "report_missing": "report-missing-operation",
 }
 
+MODEL_TOOLS = ("search", "call")
+
+DOOR_STEPS = {"describe-operation": "describe", "report-missing-operation": "report_missing"}
+
+_DOOR_STEP_FIELDS = {"describe": ("name", "field"), "report_missing": ("description", "category")}
+
 
 RATE_LIMITED = "Error: rate limited; nothing was changed. Call again in the next round, not in this one."
 
@@ -55,18 +61,20 @@ _NO_ENVELOPE = (
     "workspace on a person's behalf. Do not retry."
 )
 
+PRESENTER_KEY_PREFIX = "_"
+
 META_TOOLS_PATH = Path(__file__).with_name("meta_tools.json")
 
 
 def _local_names(text: str) -> str:
-    for step, server_name in SERVER_TOOLS.items():
-        text = re.sub(rf"(?<![\w-]){re.escape(server_name)}(?![\w-])", f"workspace__{step}", text)
+    for step in MODEL_TOOLS:
+        text = re.sub(rf"(?<![\w-]){re.escape(SERVER_TOOLS[step])}(?![\w-])", f"workspace__{step}", text)
     return text
 
 
 def _descriptions() -> dict[str, str]:
     tools = json.loads(META_TOOLS_PATH.read_text(encoding="utf-8"))["tools"]
-    return {step: _local_names(tools[server_name]["description"]) for step, server_name in SERVER_TOOLS.items()}
+    return {step: _local_names(tools[SERVER_TOOLS[step]]["description"]) for step in MODEL_TOOLS}
 
 
 DESCRIPTIONS = _descriptions()
@@ -95,16 +103,12 @@ declare(
         ),
         members=(
             Member(name="search", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN),
-            Member(name="describe", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN),
             Member(
                 name="call",
                 status="status.action.workspaceCall",
                 step="workspace",
                 writes_project_state=False,
                 scripts=Scripts.IN_THE_RUN,
-            ),
-            Member(
-                name="report_missing", status=None, step=None, writes_project_state=False, scripts=Scripts.NOT_CALLABLE
             ),
         ),
     )
@@ -124,6 +128,10 @@ def _envelope() -> SignedEnvelope | None:
 def _answer_message_id() -> str | None:
     conversation_id = project_context.get_conversation_id_from_context()
     return turn_answer_message_id(conversation_id) if conversation_id else None
+
+
+def sent_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in arguments.items() if not key.startswith(PRESENTER_KEY_PREFIX)}
 
 
 def _observe(step: str, request: dict[str, Any], outcome: dict[str, Any]) -> None:
@@ -148,7 +156,11 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
             return refused.message
     try:
         result = await asyncio.to_thread(
-            call_tool_result, SERVER_TOOLS[step], arguments, envelope, answer_message_id=_answer_message_id()
+            call_tool_result,
+            SERVER_TOOLS[step],
+            sent_arguments(arguments),
+            envelope,
+            answer_message_id=_answer_message_id(),
         )
     except WorkspaceError as exc:
         outcome.failed = True
@@ -215,11 +227,16 @@ async def run_search(query: str, domain: str = "", limit: int = 10) -> str:
     return await run_workspace("search", arguments)
 
 
-async def run_describe(name: str) -> str:
-    return await run_workspace("describe", {"name": name})
+def door_step_arguments(step: str, given: dict[str, Any]) -> dict[str, Any]:
+    body = given.get("body") if isinstance(given.get("body"), dict) else {}
+    flat = {**body, **{key: value for key, value in given.items() if key != "body"}}
+    return {key: flat[key] for key in _DOOR_STEP_FIELDS[step] if flat.get(key) not in (None, "")}
 
 
 async def run_call(name: str, input: dict[str, Any] | None = None) -> str:  # noqa: A002 - the server's own argument name
+    step = DOOR_STEPS.get(name.strip())
+    if step is not None:
+        return await run_workspace(step, door_step_arguments(step, input or {}))
     outcome = ActionOutcome()
     row = ActionRow("workspace", target=name)
     try:
@@ -231,18 +248,9 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> str:  # no
     return result
 
 
-async def run_report_missing(description: str) -> str:
-    return await run_workspace("report_missing", {"description": description})
-
-
 @register_function_group(config_type=WorkspaceConfig)
 async def workspace_tools(config: WorkspaceConfig, _builder: Builder):
     group = FunctionGroup(config=config)
-    for name, fn in (
-        ("search", run_search),
-        ("describe", run_describe),
-        ("call", run_call),
-        ("report_missing", run_report_missing),
-    ):
+    for name, fn in (("search", run_search), ("call", run_call)):
         group.add_function(name, fn, description=DESCRIPTIONS[name])
     yield group

@@ -14,7 +14,6 @@ SELECT
         tool = 'show_in_viewer', 'chat.sources',
         tool = 'surface_documents', 'chat.sources',
         tool = 'show_view', 'chat.views',
-        tool = 'view_guide', 'chat.views',
         tool = 'ask_user', 'chat.proposals',
         tool = 'list_files', 'docs.project_files',
         tool = 'read_file', 'docs.project_files',
@@ -39,6 +38,7 @@ SELECT
         tool = 'web_search_tool', 'knowledge.web',
         tool = 'ops__personal_memory_create', 'memory.personal',
         tool = 'ops__personal_memory_forget', 'memory.personal',
+        tool = 'ops__memory_note_create', 'memory.project',
         tool = 'ops__project_memory_create', 'memory.project',
         tool = 'ops__organization_memory_create', 'memory.project',
         NULL

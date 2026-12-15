@@ -155,7 +155,7 @@
       "post": {
         "operationId": "cross-project-brief",
         "summary": "Read another project’s key facts",
-        "description": "Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+        "description": "Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
         "tags": [
           "projects"
         ],
@@ -217,7 +217,7 @@
       "post": {
         "operationId": "cross-project-projects",
         "summary": "List the office’s other projects",
-        "description": "Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+        "description": "Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
         "tags": [
           "projects"
         ],
@@ -391,7 +391,7 @@
       "post": {
         "operationId": "cross-project-search",
         "summary": "Search the office’s other projects",
-        "description": "Searches the office’s OTHER projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, information requests). The project asked from is never included. One call searches at most 40 projects; a numeric `nextOffset` continues as `offset`. A hit is a precedent, not a norm, and only its passage is available. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+        "description": "Searches the office’s other projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, information requests). The project asked from is never included. One call searches at most 40 projects; a numeric `nextOffset` continues as `offset`. A hit is a precedent, not a norm, and only its passage is available. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
         "tags": [
           "projects"
         ],
@@ -26329,6 +26329,128 @@
         }
       }
     },
+    "/api/memory/notes": {
+      "post": {
+        "operationId": "memory-note-create",
+        "summary": "Remember a note in project, personal or organization memory",
+        "description": "Writes one memory note; `scope` decides who reads it. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret.",
+        "tags": [
+          "collaboration"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "project",
+                      "personal",
+                      "organization"
+                    ],
+                    "description": "Who reads the note, by what it is about. `personal`: only the person asking (a preference that may be theirs or the team’s is theirs). `project`: the project’s members. `organization`: everyone, a convention for every project."
+                  },
+                  "projectId": {
+                    "description": "The project of a `project` note, from project-list.",
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "decision",
+                      "constraint",
+                      "open_question",
+                      "derived_fact",
+                      "preference",
+                      "profile"
+                    ],
+                    "description": "A personal note is a `preference` (how the person wants the agent to work) or a `profile` (their role, responsibilities, recurring topics); a project or organization note is any kind but `profile`."
+                  },
+                  "content": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "One self-contained sentence, max 2000 characters. A personal note without the person’s name or the third person. Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation."
+                  },
+                  "confidence": {
+                    "description": "Project and organization notes only.",
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "pinned": {
+                    "description": "A pinned note reaches every turn first.",
+                    "type": "boolean"
+                  },
+                  "topic": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "1–3 words in the person's language; reuse a topic. null: none."
+                  },
+                  "supersedesContent": {
+                    "description": "Project and organization notes only: the note this one corrects, quoted verbatim from the memory shown to you, without its [kind] tag and quotes; it is retired. A personal note is corrected by removing it with personal-memory-forget first.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "scope",
+                  "kind",
+                  "content"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Remember a note in project, personal or organization memory",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/mentions/{requestId}/release": {
       "post": {
         "operationId": "mention-request-release",
@@ -33545,7 +33667,7 @@
                         "const": "compliance-diff"
                       },
                       "baseModelId": {
-                        "description": "The OLDER revision, by id from bim-model-list.",
+                        "description": "The older revision, by id from bim-model-list.",
                         "type": "string",
                         "format": "uuid"
                       },
@@ -33741,7 +33863,7 @@
                         "const": "compare"
                       },
                       "baseModelId": {
-                        "description": "The OLDER revision, by id from bim-model-list.",
+                        "description": "The older revision, by id from bim-model-list.",
                         "type": "string",
                         "format": "uuid"
                       },

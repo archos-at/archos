@@ -10,6 +10,7 @@ from agent.common.tool_declaration import Source
 from agent.common.turn_status import record_lane_hit
 from agent.memory import notes as memory_notes
 from agent.memory import presenting as memory
+from agent.memory import scoped_notes
 
 from ..bim import model_query
 from ..canvas import writes as canvas_writes
@@ -179,11 +180,9 @@ async def _delegate_present(result: ToolResult, arguments: dict[str, Any], outco
 DEFAULT = Presenter(prepare=_as_asked, present=_presenting(_no_card))
 
 PRESENTERS: dict[str, Presenter] = {
-    memory_notes.PROJECT_NOTE: Presenter(
-        prepare=memory.prepare_project_note, present=memory.present_project_note, schema=memory.without_params
+    memory_notes.MEMORY_NOTE: Presenter(
+        prepare=scoped_notes.prepare_note, present=scoped_notes.present_note, schema=scoped_notes.without_project_id
     ),
-    memory_notes.OFFICE_NOTE: Presenter(prepare=memory.prepare_office_note, present=memory.present_office_note),
-    memory_notes.PERSONAL_NOTE: Presenter(prepare=memory.prepare_personal_note, present=memory.present_personal_note),
     memory_notes.FORGET_PERSONAL_NOTE: Presenter(prepare=memory.prepare_forget, present=memory.present_forget),
     REVISION_COMPARE_OPERATION: Presenter(prepare=_as_asked, present=_presenting(_comparison_card)),
     TASK_DELEGATE_OPERATION: Presenter(prepare=_delegate_prepare, present=_delegate_present),
@@ -201,21 +200,9 @@ PRESENTERS: dict[str, Presenter] = {
     canvas_writes.CREATE_MANY: Presenter(
         prepare=canvas_writes.prepare_create_many, present=canvas_written.present_create_many
     ),
-    canvas_writes.UPDATE: Presenter(
-        prepare=canvas_writes.prepare_update,
-        present=canvas_written.present_update,
-        schema=canvas_writes.update_schema,
-    ),
-    canvas_writes.DELETE: Presenter(
-        prepare=canvas_writes.prepare_delete,
-        present=canvas_written.present_delete,
-        schema=canvas_writes.delete_schema,
-    ),
-    canvas_writes.REPLY: Presenter(
-        prepare=canvas_writes.prepare_reply,
-        present=canvas_written.present_reply,
-        schema=canvas_writes.reply_schema,
-    ),
+    canvas_writes.UPDATE: Presenter(prepare=canvas_writes.prepare_update, present=canvas_written.present_update),
+    canvas_writes.DELETE: Presenter(prepare=canvas_writes.prepare_delete, present=canvas_written.present_delete),
+    canvas_writes.REPLY: Presenter(prepare=canvas_writes.prepare_reply, present=canvas_written.present_reply),
     cross_project.CROSS_PROJECT_SEARCH: Presenter(
         prepare=cross_project.prepare_search,
         present=cross_project.present_lookup,

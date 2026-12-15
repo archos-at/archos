@@ -19,7 +19,6 @@ from agent.common import bff_http
 from agent.common.focus_file import set_turn_intent
 from agent.tools.canvas import client as canvas_client
 from agent.tools.canvas.writes import create_schema
-from agent.tools.canvas.writes import update_schema
 from agent.tools.workspace import register as workspace
 from agent.tools.workspace.client import ToolResult
 from agent.turn.annotation_reply import ThreadReply
@@ -296,31 +295,6 @@ class TestADeleteAndAReply:
 
 
 class TestWhatTheModelSees:
-    def test_the_document_and_the_mark_are_named_the_way_the_canvas_names_them(self) -> None:
-        schema = {
-            "type": "object",
-            "properties": {
-                "params": {
-                    "type": "object",
-                    "properties": {"id": {"type": "string", "format": "uuid"}, "annotationId": {"type": "string"}},
-                    "required": ["id", "annotationId"],
-                },
-                "body": {
-                    "type": "object",
-                    "properties": {"status": {"type": "string"}, "note": {"type": "string"}, "done": {}},
-                },
-            },
-            "required": ["params", "body"],
-        }
-
-        shaped = update_schema(schema)
-
-        params = shaped["properties"]["params"]
-        assert params["required"] == ["annotationId"] and "format" not in params["properties"]["id"]
-        assert set(shaped["properties"]["body"]["properties"]) == {"status", "note"}
-        assert shaped["properties"]["body"]["required"] == ["note"]
-        assert "is fixed asks for no change" in shaped["properties"]["body"]["properties"]["note"]["description"]
-
     def test_a_mark_needs_no_document_and_sits_on_elements_instead_of_a_view(self) -> None:
         schema = {
             "type": "object",
@@ -340,7 +314,7 @@ class TestWhatTheModelSees:
         assert shaped["required"] == ["body"] and "required" not in shaped["properties"]["params"]
         body = shaped["properties"]["body"]
         assert "viewpoint" not in body["properties"] and "elements" in body["properties"]
-        assert body["required"] == ["body"] and "PROPOSAL" in body["properties"]["body"]["description"]
+        assert body["required"] == ["body"] and "stays a proposal" in body["properties"]["body"]["description"]
 
 
 def test_the_bff_envelope_is_read_into_the_reason() -> None:

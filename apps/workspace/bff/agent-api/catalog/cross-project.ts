@@ -2,7 +2,7 @@ import { crossProjectBriefRequestSchema, crossProjectListRequestSchema, crossPro
 import type { AgentOperation } from '../operation'
 
 const REACH =
-  'In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING ' +
+  'In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running ' +
   'project or a folder with its own access list then keeps the conversation to people who may open it and closes project ' +
   'memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.'
 
@@ -12,7 +12,7 @@ export const crossProjectOperations = [
     domain: 'projects',
     summary: 'Search the office’s other projects',
     description:
-      'Searches the office’s OTHER projects, above all the closed reference projects, for passages, recorded decisions and ' +
+      'Searches the office’s other projects, above all the closed reference projects, for passages, recorded decisions and ' +
       'building-authority decisions of earlier procedures (conditions, information requests). The project asked from is ' +
       'never included. One call searches at most 40 projects; a numeric `nextOffset` continues as `offset`. A hit is a ' +
       'precedent, not a norm, and only its passage is available. ' +

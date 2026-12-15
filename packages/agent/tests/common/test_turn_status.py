@@ -219,7 +219,7 @@ class TestRetrieval:
         assert all(payload.values == {} for payload in _live(steps))
 
     def test_a_memory_write_does_not_steal_the_next_search_slot(self, steps) -> None:
-        written = [{"name": "ops__project_memory_create", "args": {"body": {"content": "x"}}}]
+        written = [{"name": "ops__memory_note_create", "args": {"body": {"scope": "project", "content": "x"}}}]
         assert retrieval_status.emit_retrieval(written, round_index=0) is False
         assert (
             retrieval_status.emit_retrieval(

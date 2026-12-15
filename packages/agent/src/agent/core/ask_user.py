@@ -64,30 +64,26 @@ here because this is a German-first product and "egal" is what people type.
 """
 
 _TOOL_DESCRIPTION = """\
-Ask the user ONE multiple-choice question in the middle of your answer and WAIT for their pick, then \
-continue this same turn using what they chose. The user sees your question with the options as \
-selectable buttons.
+Ask the person one multiple-choice question in the middle of your answer, wait for their pick, and \
+continue this same turn with what they chose. They see the question with the options as buttons.
 
-WHEN TO USE IT. Whenever you can already name a SMALL, ENUMERABLE set of 2-6 concrete options and \
-picking the wrong one would meaningfully change the answer: the two IFC models in the project, the \
-three Bundesländer the question could mean, the two document versions that both match, or several \
-genuinely distinct ways to read an ambiguous question. You must be able to name the options yourself — \
-if you cannot list them, this is not the tool. Prefer asking over silently guessing whenever the \
-options would lead to different answers; a good one-shot question here is what makes the rest of the \
-answer trustworthy instead of a guess.
+Use it when no assumption is safe or the person must decide, and you can name 2 to 6 concrete options \
+that lead to different work: the two IFC models in the project, the three Bundesländer the question could \
+mean, two document versions that both match, or readings of an ambiguous question that need different \
+lookups. A pick costs the person one click, and work built on the wrong option is wasted. If you cannot \
+list the options, this is not the tool.
 
-WHEN NOT TO USE IT. Do NOT ask for something a search or another tool could establish: look it up \
-instead, that is what the tools are for. Do NOT ask for something the project context already states. \
-Do NOT ask when the choice would NOT meaningfully change the answer, or when a stated assumption is \
-just as good — then answer, and say which assumption you made ("Ich gehe von Bauklasse 4 aus; für eine \
-andere Klasse gilt …"). At most ONE ask_user per turn. Never for an open question ("welcher \
-Zeitraum?") — write those as prose in your answer instead.
+Options that would change only the wording of the answer are no reason to interrupt: answer under the \
+likelier one and name the assumption where you use it ("Ich gehe von Bauklasse 4 aus; für eine andere \
+Klasse gilt …"), because the person can correct a named assumption in one message. Nor is it for what a \
+search or another tool can establish, or the project context already states: look that up. An open \
+question ("welcher Zeitraum?") goes in your answer as prose. One ask_user per turn; a second call \
+returns an instruction to answer with a stated assumption.
 
-HOW. `question`: the whole question in the user's language, including the framing sentence; it is \
-shown above the options. `options`: 2 to 6 SHORT labels, one per choice — a label, not a sentence \
-("Ifc2x3_SampleCastle.ifc", not "Das Schloss-Modell, das letzte Woche hochgeladen wurde"). The user \
-may also type a free-text answer or decline; you get back whatever they said, and you continue your \
-answer from there."""
+`question`: the whole question in the person's language, with its framing sentence; it stands above \
+the options. `options`: 2 to 6 short labels, one per choice, a label and not a sentence \
+("Ifc2x3_SampleCastle.ifc", not "Das Schloss-Modell, das letzte Woche hochgeladen wurde"). The person \
+may also type an answer or decline; you get back what they said and continue from there."""
 
 
 def _normalize_options(options: list[str] | str | None) -> list[str]:
@@ -126,7 +122,7 @@ def _reject_arguments(question: str, labels: list[str]) -> str | None:
 _HEADLESS = (
     "Nobody is watching this turn live: it was started by an event, not typed, so a question here would "
     "never be answered. Do not wait. If you need something from the person, ask it where you were "
-    "addressed (in the Anmerkung's thread with `ops__annotation_reply_create`, or in your answer), and "
+    "addressed (in the Anmerkung's thread with `workspace__call` `annotation-reply-create`, or in your answer), and "
     "meanwhile answer with the most reasonable assumption, saying which assumption you made."
 )
 

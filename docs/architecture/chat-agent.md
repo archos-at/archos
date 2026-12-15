@@ -39,11 +39,14 @@ the model and the static prompt (`common/prompt_caching.py`), with the conversat
 `session_id`. The turn context's building law resolves on one day; a day the question names is
 read through `project-base-get` with `asOf`.
 
-**What the library does, it does.** A turn is bounded by its input tokens (`RoundBudgetMiddleware`:
+**What the library does, it does.** A turn is bounded by its uncached input tokens (`RoundBudgetMiddleware`:
 past `max_input_tokens_per_turn` the next call is forced to answer, tools still bound with
 `tool_choice="none"`) and by langchain's `ToolCallLimitMiddleware` (`max_tool_calls_per_turn`,
 exit `continue`: a call past it is answered with an error and the model answers from what it
-has). A tool that raises is an error `ToolMessage` through langchain's `ToolErrorMiddleware`
+has). The model sees both budgets as it spends them: the last result of each round of tool calls
+ends with a `[turn budget: …]` line (`common/turn_budget.py`, appended by `ToolGuardMiddleware`),
+stored with the result so the next request only extends the last; the citation extraction reads
+the result without it. A tool that raises is an error `ToolMessage` through langchain's `ToolErrorMiddleware`
 (`common/tool_errors.render_tool_error`), never a dead turn. A transient model error retries
 through `ModelRetryMiddleware`. The history compacts through deepagents' summarization slot
 (`core/deep/summarization.ChatSummarization`, below). There is no rounds ceiling, no per-round
@@ -136,9 +139,12 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   update before its cut into one consolidated head in front of the summary, and neither the
   summarizer nor the offloaded history file reads them. There is no history window, no tool-result compaction and no
   „Bereits gelesen" digest: `core/deep/summarization.ChatSummarization` (the deepagents
-  summarization slot) compacts instead, at 70k reported prompt tokens of the last call, or
-  at a turn start once the prompt cache has gone cold (5 min), keeping 30k tokens and
-  cutting only at a turn boundary. It summarizes on the turn's model with licensed
+  summarization slot) compacts instead, once the last call reported half the turn model's
+  context window in prompt tokens (200k when the window is unknown), or at a turn start once
+  the prompt cache has gone cold (5 min), keeping 30% of that threshold in messages and
+  cutting only at a turn boundary. The window is the OpenRouter catalog's `context_length`
+  for the turn's model (`common/model_vision.model_context_window`), read once per turn; the
+  turn's trace carries `context_window`, `compact_at_tokens` and `compact_keep_tokens`. It summarizes on the turn's model with licensed
   expansion off (`licensed_text.licensed_expansion_off`), so a summary never holds a
   licensed passage, and appends a code-written ledger of the sources the cut-off part
   cited. The evicted history goes to `/conversation_history/`.
@@ -208,7 +214,7 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   with the same file name never takes its place, else on the one document this turn looked at, and only with no document open on the one
   whose page an earlier turn looked at. Any other place lands nowhere, and the client shows
   its letter as plain text. A spot shown to the person who asked is named in the answer as
-  `:place`; `canvas__highlight` and `canvas__point` are for the others in the document, and an
+  `:place`; the pointer and frame of `canvas__room` are for the others in the document, and an
   answer that wrote no `:place` keeps the spots it highlighted as lettered places
   (`shownSpotLetters`), so „im Plan markiert“ is never empty.
 - **A question ends the turn.** `ask_user` calls `interrupt()`; the

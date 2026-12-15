@@ -11,6 +11,7 @@ from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
 
 from agent.auth.request_identity import user_context
+from agent.common.turn_budget import without_turn_budget
 from agent.core.ask_user import ASK_USER
 from agent.core.ask_user import NOT_ANSWERED
 from agent.core.ask_user import deep_ask_user_tool
@@ -25,7 +26,8 @@ def _asking(call_id: str = "a1", **args) -> AIMessage:
 
 
 def _reply(values: dict, call_id: str = "a1") -> str:
-    return next(m.content for m in values["messages"] if isinstance(m, ToolMessage) and m.tool_call_id == call_id)
+    reply = next(m.content for m in values["messages"] if isinstance(m, ToolMessage) and m.tool_call_id == call_id)
+    return without_turn_budget(reply)
 
 
 class TestTheQuestionReachesThePerson:
@@ -130,7 +132,7 @@ class TestRefusalsAskNobody:
             )
 
         assert person.prompts == []
-        assert "ops__annotation_reply_create" in _reply(values)
+        assert "`workspace__call` `annotation-reply-create`" in _reply(values)
 
 
 class TestANewMessageIsNotAnAnswer:
@@ -143,5 +145,8 @@ class TestANewMessageIsNotAnAnswer:
         assert _reply(values) == NOT_ANSWERED
         assert values["messages"][-2].content == "Welche Dachneigung hat das Haus?"
         assert isinstance(values["messages"][-2], HumanMessage)
-        assert isinstance(values["messages"][-3], ToolMessage) and values["messages"][-3].content == NOT_ANSWERED
+        assert (
+            isinstance(values["messages"][-3], ToolMessage)
+            and without_turn_budget(values["messages"][-3].content) == NOT_ANSWERED
+        )
         assert model.requests[-1][-1].content == "Welche Dachneigung hat das Haus?"

@@ -21,18 +21,18 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent looks things up in the office’s other projects as a named tool whose presenter renders the hits as citable sources; the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
+   "reason": "The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
   },
   "cross-project-projects": {
    "kind": "catalog",
    "domain": "projects",
    "sensitivity": null,
    "external": false,
-   "agent": "tool",
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent looks things up in the office’s other projects as a named tool whose presenter renders the hits as citable sources; the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
+   "reason": "The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
   },
   "cross-project-search": {
    "kind": "catalog",
@@ -43,7 +43,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent looks things up in the office’s other projects as a named tool whose presenter renders the hits as citable sources; the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
+   "reason": "The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
   },
   "project-base-confirm": {
    "kind": "catalog",
@@ -291,12 +291,12 @@
    "kind": "catalog",
    "domain": "projects",
    "sensitivity": null,
-   "external": true,
-   "agent": "tool",
-   "agentWrites": "direct",
+   "external": false,
+   "agent": "native:ops__memory_note_create",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent keeps a note directly, as the person and with their permission: the person asked it to remember, or the turn established it, and a proposal would lose it; the route records the conversation it came from and keeps a restricted one in its project"
+   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three"
   },
   "project-memory-delete": {
    "kind": "catalog",
@@ -1836,7 +1836,7 @@
    "domain": "review",
    "sensitivity": null,
    "external": true,
-   "agent": "tool",
+   "agent": true,
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
@@ -1924,7 +1924,7 @@
    "domain": "review",
    "sensitivity": null,
    "external": true,
-   "agent": "tool",
+   "agent": true,
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
@@ -1990,7 +1990,7 @@
    "domain": "review",
    "sensitivity": null,
    "external": true,
-   "agent": "tool",
+   "agent": true,
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
@@ -3272,6 +3272,17 @@
    },
    "reason": null
   },
+  "memory-note-create": {
+   "kind": "catalog",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": "tool",
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent keeps a note directly, as the person and with their permission: the person asked it to remember, or the turn established it, and a proposal would lose it; the route records the conversation it came from and keeps a restricted one in its project"
+  },
   "mention-request-release": {
    "kind": "catalog",
    "domain": "collaboration",
@@ -3298,12 +3309,12 @@
    "kind": "catalog",
    "domain": "collaboration",
    "sensitivity": null,
-   "external": true,
-   "agent": "tool",
-   "agentWrites": "direct",
+   "external": false,
+   "agent": "native:ops__memory_note_create",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent keeps or forgets a note about the person directly: only that person reads it, and the route records the conversation and answer it came from"
+   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three"
   },
   "personal-memory-delete": {
    "kind": "catalog",
@@ -3321,7 +3332,7 @@
    "domain": "collaboration",
    "sensitivity": null,
    "external": true,
-   "agent": "tool",
+   "agent": true,
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
@@ -4740,12 +4751,12 @@
    "kind": "catalog",
    "domain": "organization",
    "sensitivity": null,
-   "external": true,
-   "agent": "tool",
-   "agentWrites": "direct",
+   "external": false,
+   "agent": "native:ops__memory_note_create",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent keeps a note directly, as the person and with their permission: the person asked it to remember, or the turn established it, and a proposal would lose it; the route records the conversation it came from and keeps a restricted one in its project"
+   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three"
   },
   "organization-memory-delete": {
    "kind": "catalog",

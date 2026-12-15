@@ -18,7 +18,6 @@ PASSAGE_TOOLS = {
     "read_passage",
     "law_lookup",
     "ops__cross_project_search",
-    "ops__cross_project_projects",
     "ops__cross_project_brief",
 }
 
@@ -65,5 +64,5 @@ def test_every_record_tool_is_a_chat_data_source():
         record_tools() - _source_tools()
     )
 
-    assert record_tools() == {"ops__cross_project_search", "ops__cross_project_projects", "ops__cross_project_brief"}
+    assert record_tools() == {"ops__cross_project_search", "ops__cross_project_brief"}
     assert not stale, f"{stale} in record_tools() is no data-source tool the chat binds"

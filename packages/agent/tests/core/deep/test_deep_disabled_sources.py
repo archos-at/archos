@@ -77,6 +77,8 @@ class TestTheCallIsRefusedNotRemoved:
         assert "Web-Suche" in answer
         assert "switched off" in answer
         assert "was not consulted" in answer
+        assert "not switched off still run" in answer, "the refusal stops this source, not the research"
+        assert "what you already have" not in answer
 
     async def test_the_rest_of_the_round_still_runs(self):
         rounds, _ = _rounds(

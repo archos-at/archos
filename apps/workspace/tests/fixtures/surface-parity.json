@@ -23,7 +23,7 @@
   },
   "point": {
    "summary": "Move ARCHOS’s pointer to a place on a page for everyone in the document",
-   "tool": "canvas__point",
+   "tool": "canvas__room",
    "annotationOp": "point",
    "operations": [],
    "canvas": {
@@ -41,7 +41,7 @@
   },
   "highlight": {
    "summary": "Show everyone a labelled box on a page for what the answer refers to",
-   "tool": "canvas__highlight",
+   "tool": "canvas__room",
    "annotationOp": "highlight",
    "operations": [],
    "canvas": {
@@ -99,7 +99,7 @@
   },
   "updateMark": {
    "summary": "Change a mark: status, assignee, due date, kind, text",
-   "tool": "ops__annotation_update",
+   "tool": "workspace__call",
    "annotationOp": null,
    "operations": [
     "annotation-update"
@@ -119,7 +119,7 @@
   },
   "deleteMark": {
    "summary": "Delete a mark a person set",
-   "tool": "ops__annotation_delete",
+   "tool": "workspace__call",
    "annotationOp": null,
    "operations": [
     "annotation-delete"
@@ -139,7 +139,7 @@
   },
   "replyToMark": {
    "summary": "Reply in a mark’s thread",
-   "tool": "ops__annotation_reply_create",
+   "tool": "workspace__call",
    "annotationOp": null,
    "operations": [
     "annotation-reply-create"
