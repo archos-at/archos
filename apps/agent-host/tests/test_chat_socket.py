@@ -2535,7 +2535,7 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
         ran.append("look")
         return "Tür links, Treppe rechts"
 
-    @tool("canvas__mark", description="Propose an Anmerkung.")
+    @tool("ops__annotation_create", description="Propose an Anmerkung.")
     def mark(target: str) -> str:
         ran.append(f"mark:{target}")
         return "ok"
@@ -2545,10 +2545,12 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
             content="",
             tool_calls=[
                 {"name": "look", "args": {"page": 1}, "id": "l1"},
-                {"name": "canvas__mark", "args": {"target": "Tür"}, "id": "m1"},
+                {"name": "ops__annotation_create", "args": {"target": "Tür"}, "id": "m1"},
             ],
         ),
-        AIMessage(content="", tool_calls=[{"name": "canvas__mark", "args": {"target": "Treppe"}, "id": "m2"}]),
+        AIMessage(
+            content="", tool_calls=[{"name": "ops__annotation_create", "args": {"target": "Treppe"}, "id": "m2"}]
+        ),
         AIMessage(content="Die Treppe ist markiert."),
     ]
 
@@ -2986,11 +2988,12 @@ SIGNED = _envelope({"conversationId": CONV, "userId": "user_asker", "organizatio
 def thread_posts(monkeypatch) -> list[tuple[dict, Any]]:
     made: list[tuple[dict, Any]] = []
 
-    def post(payload: dict, envelope: Any, **_: Any) -> dict:
-        made.append((payload, envelope))
-        return {"documentId": MARKED_DOCUMENT, "documentName": "Grundriss.pdf", "annotationId": MARK, "number": 4}
+    def post(name: str, request: dict, envelope: Any, **kwargs: Any) -> Any:
+        assert name == "call-operation"
+        made.append(({**request, "answerMessageId": kwargs.get("answer_message_id")}, envelope))
+        return SimpleNamespace(is_error=False, text="ok")
 
-    monkeypatch.setattr(annotation_reply, "post_canvas", post)
+    monkeypatch.setattr(annotation_reply, "call_tool_result", post)
     return made
 
 
@@ -3016,12 +3019,15 @@ async def test_a_thread_question_the_model_left_unanswered_is_answered_in_the_th
     await _settle_background()
 
     [(payload, envelope)] = thread_posts
+    answer = answer_message_id(CONV, WAKE)
     assert payload == {
-        "op": "reply",
-        "annotationId": MARK,
-        "body": "Die Tür ist zu schmal.",
-        "answerMessageId": answer_message_id(CONV, WAKE),
-        "documentId": MARKED_DOCUMENT,
+        "name": annotation_reply.REPLY_OPERATION,
+        "input": {
+            "params": {"id": MARKED_DOCUMENT, "annotationId": MARK},
+            "body": {"body": "Die Tür ist zu schmal."},
+            "idempotencyKey": f"{answer}:thread-reply",
+        },
+        "answerMessageId": answer,
     }
     assert (envelope.header, envelope.signature) == (SIGNED[0][1].decode(), SIGNED[1][1].decode())
     assert [report["outcome"] for report in bff.outcomes] == ["answered"]
@@ -3092,7 +3098,7 @@ async def test_one_turn_s_reply_is_not_the_next_turn_s(harness, thread_posts, pe
     await until(lambda: len(persisted) == 3)
     await _settle_background()
 
-    assert [(payload["body"], payload["answerMessageId"]) for payload, _ in thread_posts] == [
+    assert [(payload["input"]["body"]["body"], payload["answerMessageId"]) for payload, _ in thread_posts] == [
         ("Zweite Antwort.", answer_message_id(CONV, WAKE_2))
     ]
 

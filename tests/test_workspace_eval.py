@@ -14,6 +14,7 @@ import workspace_eval  # noqa: E402
 from agent_testing.exposure import chat_tool_names  # noqa: E402
 from fixture_bff import FixtureBFF  # noqa: E402
 from fixture_workspace import FIXTURES  # noqa: E402
+from fixture_workspace import PINNED  # noqa: E402
 from fixture_workspace import PROPOSED_TEXT  # noqa: E402
 from fixture_workspace import FixtureWorkspace  # noqa: E402
 from fixture_workspace import workspace_calls  # noqa: E402
@@ -41,7 +42,7 @@ def test_the_server_finds_for_a_german_request_what_the_english_one_finds() -> N
 
 def test_the_mirror_keeps_the_servers_word_rules() -> None:
     door = FixtureWorkspace()
-    assert len(door.rank("")) == len(CATALOG["operations"])
+    assert len(door.rank("")) == len([op for op in CATALOG["operations"] if op["name"] not in PINNED])
     assert door.rank("a project list")[0]["name"] == door.rank("project list")[0]["name"]
     assert door.rank("(a+)+$") == []
     assert door.rank("a") == []
