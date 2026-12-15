@@ -43,7 +43,7 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
         label={t('view.section')}
         icon={Scissors}
         armed={section !== null}
-        disabled={!ready}
+        disabled={!ready || model.mode === 'plan'}
         data-attr="model-section"
         data-testid="model-tool-section"
         onClick={model.toggleSection}
