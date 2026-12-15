@@ -110,18 +110,23 @@ export const DESIGN_SYSTEM_IMPORT_MAX_FILES = 4
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
 
+const sentFileSchema = z
+  .object({
+    name: z.string().trim().min(1).max(255).describe('With its extension: .docx, .dotx, .pptx, .potx, .xlsx, .xltx or .pdf.'),
+    contentBase64: z
+      .string()
+      .min(1)
+      .max(Math.ceil(DESIGN_SYSTEM_MAX_BYTES / 3) * 4)
+      .regex(BASE64, 'contentBase64 must be standard base64'),
+  })
+  .strict()
+export type DesignSystemSentFile = z.infer<typeof sentFileSchema>
+
+const storedFileSchema = z.object({ documentId: z.guid().describe('From document-list.') }).strict()
+
 export const designSystemImportSchema = z.object({
   files: z
-    .array(
-      z.object({
-        name: z.string().trim().min(1).max(255).describe('With its extension: .docx, .dotx, .pptx, .potx, .xlsx, .xltx or .pdf.'),
-        contentBase64: z
-          .string()
-          .min(1)
-          .max(Math.ceil(DESIGN_SYSTEM_MAX_BYTES / 3) * 4)
-          .regex(BASE64, 'contentBase64 must be standard base64'),
-      }),
-    )
+    .array(z.union([sentFileSchema, storedFileSchema]))
     .min(1)
     .max(DESIGN_SYSTEM_IMPORT_MAX_FILES),
 })

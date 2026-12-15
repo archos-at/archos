@@ -83,10 +83,10 @@ export const designSystemOperations = [
     domain: 'organization',
     summary: 'Propose a design system from the office’s own files',
     description:
-      'Reads a letterhead, template or past PDFs (`files`: `name`, `contentBase64`) and saves nothing. Returns `design` and ' +
-      '`readme` from the brand default’s files, `sources` (where each slot came from; null: the brand default), `lifted` ' +
-      'colours, `faces` and `files` found, with their `path` for design-system-file-put. Then design-system-check, then ' +
-      'design-system-create.',
+      'Reads a letterhead, template or past PDFs, each a stored `documentId` or `name` with `contentBase64`; saves ' +
+      'nothing. Returns `design` and `readme` over the brand default’s, `sources` (each slot’s origin; null: the default), ' +
+      '`lifted` colours, `faces` and `files` found, with a `path` for design-system-file-put. Then design-system-check, ' +
+      'then design-system-create.',
     method: 'POST',
     path: '/api/design-systems/import',
     body: designSystemImportSchema,

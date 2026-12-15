@@ -4,6 +4,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { DESIGN_FILE, README_FILE, type DesignJson } from '../compile'
 import { DESIGN_SYSTEM_MAX_BYTES, PLATFORM_DEFAULT_ID, type DesignSystemImportInput } from '../design-system-wire'
 import { platformDesignSystem } from '../resolve'
+import { type Material, sentFile, storedDocument } from './material'
 import { propose, type ProposedFace, type SlotSource } from './propose'
 import { OFFICE_EXTENSIONS, readOfficeFile } from './read-office'
 import { readPdfFile } from './read-pdf'
@@ -51,20 +52,27 @@ function asImported(file: FoundFile): ImportedFile {
   return { ...rest, slot: slot ?? null, bytes: bytes.byteLength, contentBase64: Buffer.from(bytes).toString('base64') }
 }
 
-/** Proposes the office's design system from its own files over the brand default's, and saves nothing. */
-export async function importDesignSystem(_session: AuthorizedSession, input: DesignSystemImportInput): Promise<DesignSystemImport> {
-  const unreadable = input.files.filter((file) => !READABLE.includes(extensionOf(file.name)))
+const tooMuch = () => new BadRequestError(`The files hold more than ${DESIGN_SYSTEM_MAX_BYTES} bytes together; send fewer.`)
+
+const total = (sizes: readonly number[]) => sizes.reduce((sum, size) => sum + size, 0)
+
+/** Proposes the office's design system from its own files, sent or stored, over the brand default's, and saves nothing. */
+export async function importDesignSystem(session: AuthorizedSession, input: DesignSystemImportInput): Promise<DesignSystemImport> {
+  const material: Material[] = await Promise.all(
+    input.files.map(async (file) => ('documentId' in file ? storedDocument(session, file.documentId) : sentFile(file))),
+  )
+  const unreadable = material.filter((file) => !READABLE.includes(extensionOf(file.name)))
   if (unreadable.length > 0) {
     throw new BadRequestError(`The import reads ${READABLE.join(', ')}; not ${unreadable.map((file) => file.name).join(', ')}.`)
   }
-  const decoded = input.files.map((file) => ({ name: file.name, bytes: new Uint8Array(Buffer.from(file.contentBase64, 'base64')) }))
-  if (decoded.reduce((sum, file) => sum + file.bytes.byteLength, 0) > DESIGN_SYSTEM_MAX_BYTES) {
-    throw new BadRequestError(`The files hold more than ${DESIGN_SYSTEM_MAX_BYTES} bytes together; send fewer.`)
-  }
+  if (total(material.map((file) => file.size)) > DESIGN_SYSTEM_MAX_BYTES) throw tooMuch()
+  const decoded = await Promise.all(material.map(async (file) => ({ name: file.name, bytes: await file.bytes() })))
+  if (total(decoded.map((file) => file.bytes.byteLength)) > DESIGN_SYSTEM_MAX_BYTES) throw tooMuch()
   const readings = await Promise.all(decoded.map((file) => read(file.name, file.bytes)))
   const brand = await platformDesignSystem()
   const text = (path: string) => Buffer.from(brand.files.get(path) ?? new Uint8Array()).toString('utf8')
   const proposal = propose({ design: JSON.parse(text(DESIGN_FILE)) as DesignJson, readme: text(README_FILE) }, readings)
+  await Promise.all(material.map((file) => file.handedOver()))
   return {
     from: PLATFORM_DEFAULT_ID,
     design: proposal.design,
