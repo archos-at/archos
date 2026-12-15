@@ -42,6 +42,7 @@ export type PostHogEvent =
   | 'answer_completed'
   | 'citation_opened'
   | 'document_opened'
+  | 'passage_located'
   | 'document_preview_failed'
   | 'document_page_painted'
   | 'document_room_opened'

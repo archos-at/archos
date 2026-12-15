@@ -16,6 +16,7 @@ import { usePdfDocumentLoad } from '../hooks/use-pdf-document-load'
 import { usePdfPagePaints } from '../hooks/use-pdf-page-paints'
 import { usePdfPageNavigation } from '../hooks/use-pdf-page-navigation'
 import { usePdfPassageScroll } from '../hooks/use-pdf-passage-scroll'
+import { usePassageLandingReport } from '../hooks/use-passage-landing-report'
 import { usePdfQuoteSelection } from '../hooks/use-pdf-quote-selection'
 import { usePdfTextSearch } from '../hooks/use-pdf-text-search'
 import { usePdfRegionFrame } from '../hooks/use-pdf-region-frame'
@@ -299,6 +300,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
       : []
   const passageMissing =
     !hit && candidatePages.length > 0 && candidatePages.every((number) => missed.includes(number))
+  usePassageLandingReport({ page, highlight, hit, passageMissing })
 
   const revealCited =
     hit || regionsOnPage
