@@ -12,6 +12,8 @@ import { findDocumentVersionTransition, type DocumentVersionOp, type DocumentVer
 import { DocumentDeletedError, OpenVersionExistsError } from './unique-conflicts'
 import { runEffects } from './version-effects'
 import { requireTransitionPermission } from './version-transition-rules'
+import { requireMayWriteFromConversation } from './conversation-write'
+import type { ConversationOrigin } from '@/lib/conversations/restricted-egress'
 import {
   findOpenVersion,
   findPublishedVersion,
@@ -115,7 +117,7 @@ export async function recordUploadedVersionOrForget(
 }
 
 function openVersionConflict(open: DocumentVersion): ConflictError {
-  return new ConflictError('This document already has an open version', {
+  return new ConflictError('This document already has an open version: change that one (`versionId`) instead of starting another', {
     versionId: open.id,
     state: open.state,
   })
@@ -124,6 +126,7 @@ function openVersionConflict(open: DocumentVersion): ConflictError {
 export interface DraftBirth {
   actingHuman?: boolean
   conversationId?: string | null
+  origin?: ConversationOrigin
 }
 
 export async function forkDraftVersion(
@@ -147,6 +150,7 @@ export async function forkDraftVersion(
   const transition = findDocumentVersionTransition(null, 'none', 'create')
   if (!transition) throw new ConflictError('No transition creates a draft')
   await requireTransitionPermission(session, document, transition)
+  if (birth.origin) await requireMayWriteFromConversation(session, document, birth.origin)
 
   const version = await insertDocumentVersion({
     organizationId: session.organizationId,

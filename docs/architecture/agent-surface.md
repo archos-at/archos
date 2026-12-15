@@ -664,7 +664,12 @@ does not hand it that power unasked. Forking a draft (`document-version-fork`) a
 replacing its text (`document-version-content-replace`) run directly: a draft changes
 nothing current, the route lets the agent write only a draft it made in this
 conversation (`agent_own`, as for discard), and every write names the `ifMatch` it
-read, so the person decides once, on filing or review.
+read, so the person decides once, on filing or review. A direct write the route
+refuses as another's work (`403`, `details.reason: not-agent-own`) becomes a
+proposal in `runOperation`, so the agent asked to fix a person's draft still
+puts a card in front of them. The rule fails closed: the in-product agent is
+known by its door, not by a turn, so its call without a conversation owns no
+draft.
 
 Some native tools have no operation, so the exposure config has no entry for them:
 `execute` runs the agent's own JavaScript in the code runner and keeps the files in

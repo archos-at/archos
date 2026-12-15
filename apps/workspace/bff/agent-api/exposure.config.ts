@@ -288,7 +288,7 @@ export const EXPOSURE = {
     agent: true,
     agentWrites: 'direct',
     reason:
-      'A draft is work in progress that only filing or approval makes current; the route lets the agent write only into a draft it made in the same conversation (agent_own), always over the ifMatch it read, so the person decides once, on filing or review',
+      'A draft is work in progress that only filing or approval makes current; the route lets the agent write only into a draft it made in the same conversation (agent_own), always over the ifMatch it read, and any other draft turns the call into a proposal, so the person decides once, on filing or review',
   },
   'document-version-discard': {
     external: true,
@@ -303,7 +303,7 @@ export const EXPOSURE = {
     agent: true,
     agentWrites: 'direct',
     reason:
-      'A fork only opens a draft, which changes nothing current and which the agent may discard again; it is stamped as made by the agent in this conversation, so a proposal would ask the person to confirm a step that decides nothing',
+      'A fork only opens a draft, which changes nothing current and which the agent may discard again; it is stamped as made by the agent in this conversation and held to its filing confinement, so a proposal would ask the person to confirm a step that decides nothing',
   },
   'document-version-get': OFFERED,
   'document-version-list': OFFERED,

@@ -3,7 +3,7 @@ import 'server-only'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { TurnFocus } from '@/lib/conversation-context/wire'
-import type { CallDoor, SessionSource } from './call-door'
+import { type CallDoor, type SessionSource, isOutsideDoor } from './call-door'
 
 export type ActingReader = 'agent' | 'person'
 
@@ -94,4 +94,8 @@ export function actingClientId(): string | undefined {
 export function actingDoor(): { door: CallDoor; sessionSource: SessionSource } | undefined {
   const call = acting.getStore()
   return call?.door && call.sessionSource ? { door: call.door, sessionSource: call.sessionSource } : undefined
+}
+
+export function actingThroughOutsideDoor(): boolean {
+  return isOutsideDoor(acting.getStore()?.door)
 }

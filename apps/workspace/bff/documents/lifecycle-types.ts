@@ -3,6 +3,8 @@ import { DOCUMENT_LIFECYCLES, DOCUMENT_VERSION_ORIGINS, DOCUMENT_VERSION_STANDIN
 import { mailOriginViewSchema } from './mail-origin-schema'
 
 export { mailOriginViewSchema } from './mail-origin-schema'
+
+export const NOT_AGENT_OWN = 'not-agent-own'
 export {
   REVIEW_QUEUE_ROLES,
   reviewQueueQuerySchema,

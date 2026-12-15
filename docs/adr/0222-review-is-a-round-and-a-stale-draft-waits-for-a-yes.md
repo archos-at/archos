@@ -67,7 +67,8 @@ Chosen: **review is a round, standing is derived, a stale draft waits for a yes.
   here, never a person's round on its own draft. Rows older than migration 0336
   count as a person's. Since 2026-12-15 the same rule holds the agent's direct
   text write into a draft (`document-version-content-replace`), so it edits a
-  filed text in one turn and the person decides once, on filing or review
+  filed text in one turn and the person decides once, on filing or review;
+  into anyone else's draft the write becomes a proposal
   ([revisions.md](../architecture/revisions.md)).
 * **Withdraw keeps sign-off where it was.** A person withdraws a round they
   requested; anyone else needs `project:edit`, the reviewer's permission
