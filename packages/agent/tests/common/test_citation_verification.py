@@ -367,7 +367,7 @@ class TestGenericUrlExtractor:
 
     def test_config_tool_names_work(self):
         content = '<Document href="https://example.com">\n<title>\nA page\n</title>\nContent\n</Document>'
-        for name in ["web_search_tool", "advanced_web_search_tool", "my_custom_search"]:
+        for name in ["web_search", "advanced_web_search_tool", "my_custom_search"]:
             entries = extract_sources_from_tool_result(name, content)
             assert len(entries) == 1, f"Failed for tool name: {name}"
 
@@ -437,7 +437,7 @@ class TestGenericUrlExtractor:
             "## Query: oib richtlinie 6 energie\n"
             "ERROR: upstream 502"
         )
-        entries = extract_sources_from_tool_result("web_search_tool", content)
+        entries = extract_sources_from_tool_result("web_search", content)
         assert entries == []
 
     def test_all_no_results_batch_output_is_not_citable(self):
@@ -448,12 +448,12 @@ class TestGenericUrlExtractor:
             "## Query: second query\n"
             "Search returned no results."
         )
-        entries = extract_sources_from_tool_result("web_search_tool", content)
+        entries = extract_sources_from_tool_result("web_search", content)
         assert entries == []
 
     def test_single_all_error_batch_section_is_not_citable(self):
         content = "## Query: only query\nERROR: connection refused"
-        entries = extract_sources_from_tool_result("web_search_tool", content)
+        entries = extract_sources_from_tool_result("web_search", content)
         assert entries == []
 
     def test_mixed_batch_output_registers_only_real_sources(self):
@@ -464,7 +464,7 @@ class TestGenericUrlExtractor:
             "## Query: working query\n"
             '<Document href="https://example.com/real-source">\n<title>\nA page\n</title>\nFound.\n</Document>'
         )
-        entries = extract_sources_from_tool_result("web_search_tool", content)
+        entries = extract_sources_from_tool_result("web_search", content)
         assert [entry.url for entry in entries] == ["https://example.com/real-source"]
 
     def test_mixed_batch_with_url_less_success_falls_back_to_tool_result(self):
@@ -1109,7 +1109,7 @@ class TestVerifyCitationsOriginTokens:
                 url="https://example.com/article",
                 title="Article",
                 source_type="tavily",
-                tool_name="web_search_tool",
+                tool_name="web_search",
             )
         )
         reg.add(
@@ -1226,7 +1226,7 @@ class TestSourceOriginToken:
         assert source_origin_token(entry) == "[KB]"
 
     def test_web_source_gets_web_token(self):
-        entry = SourceEntry(url="https://example.com/article", source_type="generic", tool_name="web_search_tool")
+        entry = SourceEntry(url="https://example.com/article", source_type="generic", tool_name="web_search")
         assert source_origin_token(entry) == "[Web]"
 
     def test_tavily_web_source_gets_web_token(self):
@@ -1265,7 +1265,7 @@ class TestSourceOriginToken:
         assert source_origin_token(hydrated) == "[RIS]"
 
     def test_non_ris_web_source_is_not_labeled_ris(self):
-        entry = SourceEntry(url="https://paris-example.com/law", source_type="generic", tool_name="web_search_tool")
+        entry = SourceEntry(url="https://paris-example.com/law", source_type="generic", tool_name="web_search")
         assert source_origin_token(entry) == "[Web]"
 
     def test_non_url_tool_result_gets_no_token(self):
@@ -2003,7 +2003,7 @@ class TestCitedPageResolution:
 class TestDeletionDoesNotStrandPunctuation:
     def test_a_stripped_citation_does_not_strand_a_space(self):
         registry = SourceRegistry()
-        registry.add(SourceEntry(url="https://real.example/a", title="Real", tool_name="web_search_tool"))
+        registry.add(SourceEntry(url="https://real.example/a", title="Real", tool_name="web_search"))
         report = (
             "Belegt [1]. Erfunden [2]. Ende.\n\n"
             "## Quellen\n"

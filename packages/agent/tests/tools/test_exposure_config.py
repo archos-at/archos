@@ -22,12 +22,13 @@ def test_every_native_tool_the_config_names_is_one_the_chat_agent_has(exposure: 
         if isinstance(entry["agent"], str) and entry["agent"].startswith("native:")
     }
     assert natives, "the config names no native tool: the fixture is not the one this test reads"
-    unknown = {name: tool for name, tool in natives.items() if tool not in tools}
+    on_door = {name for name, entry in exposure.items() if entry["agent"] is True}
+    unknown = {name: tool for name, tool in natives.items() if tool not in tools and tool not in on_door}
     assert unknown == {}, f"not in {CHAT_AGENT}'s tools of {CONFIG.name}: {unknown}"
 
 
 def test_the_tool_list_reader_sees_the_canvas_group() -> None:
-    assert {"canvas__marks", "canvas__room"} <= chat_tool_names()
+    assert {"annotation_list", "presence"} <= chat_tool_names()
 
 
 def test_the_door_looks_with_the_tool_agent_looks_with(exposure: dict[str, dict]) -> None:

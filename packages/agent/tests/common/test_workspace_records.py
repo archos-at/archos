@@ -14,20 +14,18 @@ from agent.common.workspace_records import record_from_result
 from agent.common.workspace_records import records_from_messages
 
 
-def _call(call_id: str, operation: str, result: str, *, tool: str = "workspace__call", **input_):
+def _call(call_id: str, operation: str, result: str, *, tool: str = "call_operation", **input_):
     return [
         AIMessage(content="", tool_calls=[{"id": call_id, "name": tool, "args": {"name": operation, "input": input_}}]),
         ToolMessage(content=result, tool_call_id=call_id, name=tool),
     ]
 
 
-def test_the_qualified_name_is_matched_and_a_bare_call_is_not():
-    assert is_workspace_call("workspace__call")
-    assert is_workspace_call("piloti__workspace__call")
-    assert is_workspace_call("workspace.call")
+def test_the_door_call_is_matched_by_the_name_the_model_calls_it():
+    assert is_workspace_call("call_operation")
     assert not is_workspace_call("call")
-    assert not is_workspace_call("canvas__marks")
-    assert not is_workspace_call("workspace__search")
+    assert not is_workspace_call("annotation_list")
+    assert not is_workspace_call("search_operations")
 
 
 def test_a_read_is_the_routes_json():
@@ -57,7 +55,7 @@ def test_records_come_from_this_turns_calls_in_order_and_other_tools_are_ignored
     messages = [
         HumanMessage("Wer ist im Projekt?"),
         *_call("1", "project-members-list", '{"members": [{"name": "Anna Berger"}]}'),
-        *_call("2", "search-operations", "project-members-list: …", tool="workspace__search"),
+        *_call("2", "search-operations", "project-members-list: …", tool="search_operations"),
         *_call("3", "member-add", "Proposed — the person decides. Nothing was changed.", body={"email": "x@y.at"}),
         *_call("4", "task-get", "Error: not found"),
     ]

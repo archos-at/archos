@@ -10,6 +10,7 @@ from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import ThroughMounts
 from agent.common.tool_declaration import declared
 from agent.common.tool_declaration import declared_tools
+from agent.common.tool_declaration import qualified_tool_name
 
 CONFIG = Path(__file__).resolve().parents[4] / "configs" / "config_oib_openrouter.yml"
 
@@ -17,8 +18,8 @@ PASSAGE_TOOLS = {
     "knowledge_search",
     "read_passage",
     "law_lookup",
-    "ops__cross_project_search",
-    "ops__cross_project_brief",
+    "cross_project_search",
+    "cross_project_brief",
 }
 
 
@@ -40,7 +41,7 @@ def test_every_tool_that_returns_passages_is_a_data_source():
 
 
 def declared_chat_tool(name: str):
-    return declared(name.split("__", 1)[0]) if "__" in name else declared(name)
+    return declared(qualified_tool_name(name).split("__", 1)[0])
 
 
 def test_every_chat_tool_says_whether_it_is_evidence_and_why_not():
@@ -64,5 +65,5 @@ def test_every_record_tool_is_a_chat_data_source():
         record_tools() - _source_tools()
     )
 
-    assert record_tools() == {"ops__cross_project_search", "ops__cross_project_brief"}
+    assert record_tools() == {"cross_project_search", "cross_project_brief"}
     assert not stale, f"{stale} in record_tools() is no data-source tool the chat binds"

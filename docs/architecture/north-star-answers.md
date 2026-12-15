@@ -764,7 +764,7 @@ glowing region are already in view. The citation `[1]` peeks the same crop.
 
 **Must not.**
 
-- Point on the canvas (`canvas__room`) while the chat
+- Point on the canvas (`presence`) while the chat
   answer carries no place, or the reverse.
 - Give a different value, a different crop or a different Herleitung depending
   on the surface.

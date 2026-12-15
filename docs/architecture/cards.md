@@ -114,13 +114,13 @@ dropping the qualifier that made the number true.
 | `fire_access_plan` | a Feuerwehrzufahrt site plan: access route, Aufstellfläche beside the facade, reach to the farthest entrance | fire access (OIB 2 / TRVB) |
 
 **Model-backed cards** — the five that address the architect's actual IFC model.
-Every identifying field has to be **copied from an `ops__bim_model_query` row in the same
+Every identifying field has to be **copied from an `bim_model_query` row in the same
 turn**; the model supplies no figures at all (`MODEL_BACKED_CARD_TYPES` in
 `cards/catalog.py`).
 
 `ifc_model_picker` sits beside them and is deliberately NOT one of the five: it
 carries a heading and nothing else. The project's models are enumerated by the
-frontend, so there is no file name for the agent to get wrong and no `ops__bim_model_query`
+frontend, so there is no file name for the agent to get wrong and no `bim_model_query`
 call to make first. It exists because "zeig mir das Modell" was being answered
 with a prose bullet list of file names for the user to retype — the tiles open
 the viewer on click instead.
@@ -153,8 +153,8 @@ catalog omits them entirely).
 | `task_created` | work the agent has taken on, as a task row somebody can come back to — title, goal, due date and a link to the run's thread. Informational: the task is already queued when it renders, so there is no Accept | the `create_task` tool |
 | `file_operation_proposal` **(interactive)** | a workspace change the agent PROPOSED and did not make — a move, a rename, a new folder, an assignment. One card type for four verbs, discriminated by `operation`, carrying a capped LIST so an „organise the Einreichung" turn is one decision and not four. With `proposal_id` it shows a proposal stored on the server ([`proposed-changes.md`](proposed-changes.md), ADR-0105): accepting asks the server to apply it in the accepting person's session, and every reader sees the same decision. The result is reported per row — a batch where the third fails says two landed and one did not, with the reason. Without one (an answer older than server proposals, or one the agent could not store) the card is read-only: nothing runs in the browser any more, a decision recorded on the message is replayed, and an undecided card says „Konnte nicht als Vorschlag angelegt werden“ | `propose_file_change` under `packages/agent/src/agent/tools/files/` (a Dokumentart proposal waits for a project-scoped doc_class route) |
 | `canvas_activity` **(interactive)** | what the agent did on ONE document: the marks it proposed (each drawn on a small page at its normalized place, numbered like the canvas's pins, dashed while a proposal), the marks it set, changed or deleted because the person asked, and the threads it answered in. Each proposed mark is answered on its own, „Übernehmen" / „Verwerfen", through the annotations client (`PATCH …/annotations/{id}`, status `open` / `dismissed`), and stored per mark under `itemDecisionKey`. A change reads „#4 erledigt" with the agent's note, and „Rückgängig" PATCHes the inverse with the status the agent left as `expectedStatus`, stored per row. The card reads the document's marks once it is on screen and lets the canvas win, so a mark a colleague answered there reads as answered here. „Im Dokument zeigen" opens the Prüfansicht at that mark over the chat (`features/documents/lib/open-review.ts`) | the canvas tools under `packages/agent/src/agent/tools/canvas/` |
-| `look` | where the agent looked on ONE document in this turn (ADR-0128): an item per look the answer relies on (page, region as `[x, y, w, h]`, `where` in words, the `question` and the first `reading`), a `reference` item per box or pointer it showed the room, and an `answer` item with its `letter` per place the answer names with `:place` (on a question about a framed place whose answer names none, one `answer` item without a letter: the frame). Its `counts` hold each `drawing_measure` count the answer states on that document (its total, or its total with the places to check, with or without the symbol pointed at, or the sum of the turn's counts, read only in a sentence that names what was counted and never as a page, storey, scale or measure), the latest of each page, word and area, with a ring per place found (the symbol pointed at first, when the answer counts it) and `unsure` on the places to check, which the plan draws dashed around the answer (`plan-answer.tsx`). A card that holds only counts is not shown in the chat (`looksAtNothing`): there is no crop to show, since the count was read from the drawing's geometry, not looked at, and the rings on the plan show it. An ADDRESS (document id, Fassung as `revision_id`, page, region, `image_index`), never pixels: a `data:` string is refused anywhere on it, by the model and by the generated schema. Which looks become items is decided once the answer is final: the looked-at documents the answer cites, or all of them when it cites none, and every gesture (`tools/look/cards.py`). Drawn per item as the page clip with the place marked (`PageRegionThumbnail`, from the document's own routes, so only a reader who may open the document sees it), the place in words; the question and the reading, marked as read, not measured, are folded under the places behind „Erläuterung“ and open on a press (Notion #38, topic 10); pressing an item opens the viewer at the page with the box glowing (`PagePlaceButton`). Not exported: printed, it is coordinates without the picture | `look`, through `place_look_cards` in `finalize_answer`; `canvas__room`'s frame and pointer add the `reference` items; the answer's `:place` marks add the `answer` items (`place_answer_places`, in the settle step), and the counts it states the `counts` (`place_counts`, after them) |
-| `revision_compare` | the same page of two Fassungen side by side, the changes boxed on each (ADR-0128, V10): `older_id`, `newer_id`, optional `older_name` / `newer_name` (the file names `document-revision-compare` returns; the sides are labelled with them, and with the role words when absent), `page`, `changes` (`region` as `[x, y, w, h]`, a `label` and, when the decision model answered, `triage`: `kind`, `sure`, `matters`) and the `summary` sentences. An ADDRESS, never pixels (a `data:` string is refused). The boxes were found on the newer page and are drawn at the same place on the older. The title names the plan both files are of and the page („EG Grundriss, Seite 1“); the lines are the changes, what matters first, the ones under 0.5 folded into one quiet line („und 1 kleinere Änderung“), and the `summary` only when nothing was boxed. Each side is the whole page drawn from its own document's routes (`PageRegionThumbnail`, so only a reader who may open both sees them). With both names the whole card opens the compare view at its page with its changes („Im Vergleich öffnen“); without them each side opens the viewer at the page with every box (`PagePlaceButton` with `marks`). Not exported | `workspace__call` of `document-revision-compare`, once the result is in (`tools/workspace/cards.py`); one card per pair and page |
+| `look` | where the agent looked on ONE document in this turn (ADR-0128): an item per look the answer relies on (page, region as `[x, y, w, h]`, `where` in words, the `question` and the first `reading`), a `reference` item per box or pointer it showed the room, and an `answer` item with its `letter` per place the answer names with `:place` (on a question about a framed place whose answer names none, one `answer` item without a letter: the frame). Its `counts` hold each `drawing_measure` count the answer states on that document (its total, or its total with the places to check, with or without the symbol pointed at, or the sum of the turn's counts, read only in a sentence that names what was counted and never as a page, storey, scale or measure), the latest of each page, word and area, with a ring per place found (the symbol pointed at first, when the answer counts it) and `unsure` on the places to check, which the plan draws dashed around the answer (`plan-answer.tsx`). A card that holds only counts is not shown in the chat (`looksAtNothing`): there is no crop to show, since the count was read from the drawing's geometry, not looked at, and the rings on the plan show it. An ADDRESS (document id, Fassung as `revision_id`, page, region, `image_index`), never pixels: a `data:` string is refused anywhere on it, by the model and by the generated schema. Which looks become items is decided once the answer is final: the looked-at documents the answer cites, or all of them when it cites none, and every gesture (`tools/look/cards.py`). Drawn per item as the page clip with the place marked (`PageRegionThumbnail`, from the document's own routes, so only a reader who may open the document sees it), the place in words; the question and the reading, marked as read, not measured, are folded under the places behind „Erläuterung“ and open on a press (Notion #38, topic 10); pressing an item opens the viewer at the page with the box glowing (`PagePlaceButton`). Not exported: printed, it is coordinates without the picture | `look`, through `place_look_cards` in `finalize_answer`; `presence`'s frame and pointer add the `reference` items; the answer's `:place` marks add the `answer` items (`place_answer_places`, in the settle step), and the counts it states the `counts` (`place_counts`, after them) |
+| `revision_compare` | the same page of two Fassungen side by side, the changes boxed on each (ADR-0128, V10): `older_id`, `newer_id`, optional `older_name` / `newer_name` (the file names `document-revision-compare` returns; the sides are labelled with them, and with the role words when absent), `page`, `changes` (`region` as `[x, y, w, h]`, a `label` and, when the decision model answered, `triage`: `kind`, `sure`, `matters`) and the `summary` sentences. An ADDRESS, never pixels (a `data:` string is refused). The boxes were found on the newer page and are drawn at the same place on the older. The title names the plan both files are of and the page („EG Grundriss, Seite 1“); the lines are the changes, what matters first, the ones under 0.5 folded into one quiet line („und 1 kleinere Änderung“), and the `summary` only when nothing was boxed. Each side is the whole page drawn from its own document's routes (`PageRegionThumbnail`, so only a reader who may open both sees them). With both names the whole card opens the compare view at its page with its changes („Im Vergleich öffnen“); without them each side opens the viewer at the page with every box (`PagePlaceButton` with `marks`). Not exported | `call_operation` of `document-revision-compare`, once the result is in (`tools/workspace/cards.py`); one card per pair and page |
 
 **(interactive)** marks a card whose answer is a commitment and is therefore
 persisted on the message; see
@@ -289,11 +289,11 @@ out of „Klasse :energy-class[B]").
 ### The five IFC cards carry identifiers, not numbers
 
 `IfcViewerCard` is the only card that points at data the model did not supply:
-`global_ids` must be IFC GlobalIds returned by `ops__bim_model_query` in the same turn. The
+`global_ids` must be IFC GlobalIds returned by `bim_model_query` in the same turn. The
 frontend resolves them against the loaded model and **reports how many did not
 resolve** — colouring two of three walls while saying nothing would turn a
 partly wrong answer into a confidently wrong picture. The model is named by FILE
-NAME (the string `ops__bim_model_query` reports), never by id, so a hallucinated UUID is
+NAME (the string `bim_model_query` reports), never by id, so a hallucinated UUID is
 not a failure mode it has.
 
 `IfcComplianceCard` carries rule IDS and no verdicts, so an answer cannot state
@@ -538,7 +538,7 @@ reason is the same each time: they are not true there.
   a live "zeig mir das Modell" intent and says to emit the card *instead of*
   writing the file names as prose — a trade that is no longer available once the
   prose is written. Note the picker is still NOT in `MODEL_BACKED_CARD_TYPES`:
-  that set means "every identifying field must be copied from an `ops__bim_model_query`
+  that set means "every identifying field must be copied from an `bim_model_query`
   row", and the picker names no file and invents nothing. Withholding a trigger
   and withholding a shape are different decisions with different reasons, and
   conflating them would put the wrong reason on the wrong set.
@@ -688,10 +688,10 @@ sanctioned path, carrying **real** data:
 and it cuts the other way: the model *may* emit them, but only on the surface
 that can supply their contents. Every field that
 identifies something in them is an IFC GlobalId, a rule id or a model file name,
-all of which have to be **copied from an `ops__bim_model_query` row in the same turn**.
+all of which have to be **copied from an `bim_model_query` row in the same turn**.
 
 - `emit_card` advertises them — in the index, with their shapes one
-  `describe_card` call away. Its caller has the `ops__bim_model_query` rows in context.
+  `describe_card` call away. Its caller has the `bim_model_query` rows in context.
 - **Post-hoc generation does not.** `cards/generate.py` is handed only the
   question and the finished answer TEXT, so the only ids available there are
   whatever survived into the prose — the rest would be invented, and an
@@ -702,7 +702,7 @@ all of which have to be **copied from an `ops__bim_model_query` row in the same 
 
 `ifc_viewer` takes this a step further. A highlight group carries **either**
 `global_ids` **or** `match` — and `match` is the same filter object the agent
-already passed to `ops__bim_model_query`, replayed by the browser
+already passed to `bim_model_query`, replayed by the browser
 (`features/bim/lib/card-highlights.ts` respells it into the query API's
 `camelCase`, then `useBimHighlightGroups` walks the pages). An id list can only
 carry what fits in the model's context, so a card about 420 external walls used
@@ -714,12 +714,12 @@ silently discards half the request.
 
 Emitting one is not optional politeness: the agent's `<cards>`
 block asks for the matching card by default on any answer that came from
-`ops__bim_model_query`, and names which card goes with which operation. That is the one
+`bim_model_query`, and names which card goes with which operation. That is the one
 part of the trigger doctrine that stayed in the prompt rather than moving to the
-`emit_card` description, because it turns on what `ops__bim_model_query` returned this turn
+`emit_card` description, because it turns on what `bim_model_query` returned this turn
 — which ids exist to copy — rather than on the card catalog. Before that
 existed, all five renderers were reachable only if the model happened to pick
-one unprompted out of the catalog — and the `ops__bim_model_query`
+one unprompted out of the catalog — and the `bim_model_query`
 description actively steered it the other way, toward markdown element links.
 The result was that a question about a 150 MB building was answered with three
 lines of prose.

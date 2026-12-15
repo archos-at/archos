@@ -41,7 +41,7 @@ DOCUMENT_PARAM = (
 )
 ELEMENTS = (
     "On a building model, instead of `page` and a place: the GlobalIds of the elements the mark sits on, as "
-    "`ops__bim_model_query` or `ifc_measure` gave them this turn. No `finding` there."
+    "`bim_model_query` or `ifc_measure` gave them this turn. No `finding` there."
 )
 MARK_GUIDE = (
     "The mark's text in the office's German, concrete and short. A mark stays a proposal until a person takes it "
@@ -69,7 +69,7 @@ MARK_FIELDS = frozenset(
         "passage",
     }
 )
-NEEDS_ANNOTATION = "Error: give `annotationId`: the id or the number from `canvas__marks`."
+NEEDS_ANNOTATION = "Error: give `annotationId`: the id or the number from `annotation_list`."
 NEEDS_NOTE = "Error: an update needs `note`: one sentence on what you did and why; it becomes your reply in the thread."
 NEEDS_CHANGE = "Error: an update needs at least one change: `status`, `assignee`, `dueOn`, `kind` or `body`."
 NEEDS_MARKS = "Error: give at least one mark in `annotations`."

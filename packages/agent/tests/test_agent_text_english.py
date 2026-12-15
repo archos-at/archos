@@ -56,8 +56,10 @@ def texts() -> list[tuple[str, str]]:
 
 
 def test_every_bound_tool_is_scanned(texts: list[tuple[str, str]]) -> None:
-    names = {path.split(".")[0] for path, _ in texts}
-    assert {"knowledge_search", "propose_file_change", "canvas__marks", "workspace__call", "ifc_measure"} <= names
+    from agent.common.tool_declaration import model_tool_name
+
+    names = {model_tool_name(path.split(".")[0]) for path, _ in texts}
+    assert {"knowledge_search", "propose_file_change", "annotation_list", "call_operation", "ifc_measure"} <= names
 
 
 def test_tool_and_parameter_descriptions_are_english(texts: list[tuple[str, str]]) -> None:

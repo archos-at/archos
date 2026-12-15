@@ -39,7 +39,7 @@ HELD_FOR_STEER = (
 )
 
 
-DOOR_CALL = "call"
+DOOR_CALL = "call_operation"
 
 _HELD_OPERATIONS: set[str] = set()
 

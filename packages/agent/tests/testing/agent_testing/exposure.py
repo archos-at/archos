@@ -24,9 +24,10 @@ def _pinned_members() -> set[str]:
 
 
 def _door_members() -> set[str]:
-    from agent.tools.workspace.register import SERVER_TOOLS
+    from agent.tools.workspace.register import CALL_TOOL
+    from agent.tools.workspace.register import SEARCH_TOOL
 
-    return set(SERVER_TOOLS)
+    return {SEARCH_TOOL, CALL_TOOL}
 
 
 GROUP_MEMBERS: dict[str, Callable[[], set[str]]] = {
@@ -54,5 +55,5 @@ def chat_tool_names() -> set[str]:
             continue
         members = GROUP_MEMBERS.get(group["_type"])
         if members is not None:
-            names.update(f"{tool}__{member}" for member in members())
+            names.update(members())
     return names

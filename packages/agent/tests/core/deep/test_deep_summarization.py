@@ -47,7 +47,7 @@ def _middleware() -> ChatSummarization:
 def _conversation(prompt_tokens: int, called_at: float | None = None) -> list:
     return [
         HumanMessage(content="Frage eins"),
-        AIMessage(content="", tool_calls=[{"name": "web_search_tool", "args": {}, "id": "c1"}]),
+        AIMessage(content="", tool_calls=[{"name": "web_search", "args": {}, "id": "c1"}]),
         ToolMessage(content="Treffer", tool_call_id="c1"),
         _answer("Antwort eins", prompt_tokens=prompt_tokens, called_at=called_at),
         HumanMessage(content="Frage zwei"),
@@ -142,7 +142,7 @@ def test_it_compacts_at_turn_start_once_the_cache_is_cold():
 
 def test_the_cut_falls_on_a_turn_boundary():
     messages = _conversation(80_000) + [
-        AIMessage(content="", tool_calls=[{"name": "web_search_tool", "args": {}, "id": "c2"}]),
+        AIMessage(content="", tool_calls=[{"name": "web_search", "args": {}, "id": "c2"}]),
         ToolMessage(content="Treffer", tool_call_id="c2"),
     ]
 

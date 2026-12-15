@@ -8,10 +8,9 @@ from typing import Any
 from typing import Literal
 
 from agent.common.agent_kind import AGENT_KINDS
+from agent.common.tool_declaration import model_tool_name
 
-WORKSPACE_GROUP = "workspace"
-WORKSPACE_CALL = "call"
-_QUALIFIED_CALL_NAMES = (f"{WORKSPACE_GROUP}__{WORKSPACE_CALL}", f"{WORKSPACE_GROUP}.{WORKSPACE_CALL}")
+WORKSPACE_CALL = "call_operation"
 
 LISTING_TOOL = "list_files"
 LISTING_MAX_CHARS = 12_000
@@ -47,8 +46,7 @@ class WorkspaceRecord:
 
 
 def is_workspace_call(tool_name: str) -> bool:
-    name = (tool_name or "").strip()
-    return any(name == qualified or name.endswith(f"__{qualified}") for qualified in _QUALIFIED_CALL_NAMES)
+    return model_tool_name((tool_name or "").strip()) == WORKSPACE_CALL
 
 
 def is_listing_call(tool_name: str) -> bool:

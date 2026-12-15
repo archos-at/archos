@@ -7,7 +7,7 @@ Tools that act on the user's workspace: drafts, files, the canvas, the MCP door,
 - Every other write is a proposal (`proposals_client.add_card`) the person accepts: see ADR-0105. `test_proposals.py` pins the contract.
 - Resolve a document or folder only against the turn's inventory (`knowledge/inventory.get_turn_documents`); pass a person's name through unresolved.
 - Ship a file operation only when a BFF applier exists for it (`apps/workspace/bff/proposals/executors.ts`).
-- The `workspace__*` tools read the envelope inside each call and keep no connection; keep the runtime's `mcp_client` out (`test_workspace_client.py`).
+- `search_operations` and `call_operation` read the envelope inside each call and keep no connection; keep the runtime's `mcp_client` out (`test_workspace_client.py`).
 - A presenter that reads another project admits only what the BFF handed out (the result's `handOut`, `note_cross_project_hand_out`).
 - A canvas gesture everyone sees (a labelled point, a highlight) calls `policy.shared_write_refusal()` first (`test_targets_and_policy.py`); a mark, a change or a reply is a pinned operation that `write-gate.ts` refuses in a confined conversation (`write-gate.spec.ts`).
 - A tool declares its status key, step kind, evidence and writes on its `ToolDeclaration` beside its code; the registries read nothing else ([how to add a tool](../../../../../docs/architecture/agent-tool-surface.md#how-to-add-a-tool), ADR-0205).

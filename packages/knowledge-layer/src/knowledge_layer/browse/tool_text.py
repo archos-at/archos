@@ -1,9 +1,10 @@
 from .tree import TREE_PARAGRAPH
 
 _LIST_FILES_DESCRIPTION = (
-    "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. "
-    "Deterministic, paged, not capped by the prompt inventory. "
-    "It says which files exist, not what they say: reading or searching the documents does.\n"
+    "Lists the reader's files as the Files pane shows them, with folder, Dokumentart and upload date, and "
+    "filters them by what `ls` and `glob` cannot see: topic, upload date, newest first, and a document's "
+    "chain of Fassungen with what changed between two of them. Paged and complete, unlike the prompt's "
+    "inventory; it says which files exist, not what they contain.\n"
     "Inputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by "
     "folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything "
     "below it. `name_contains=` words that must all appear in the file name or title (case and umlaut "

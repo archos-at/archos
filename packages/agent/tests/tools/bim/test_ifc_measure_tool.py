@@ -89,11 +89,11 @@ class TestBuildCall:
 
         for name, text in DISTANCE_MODES.items():
             assert "what a lichte Breite check needs" not in text, name
-        assert "NOT a lichte Breite" in DISTANCE_MODES["horizontal"]
-        assert "NOT a lichte Höhe" in DISTANCE_MODES["vertical"]
+        assert "Not a clear width" in DISTANCE_MODES["horizontal"]
+        assert "Not a clear height" in DISTANCE_MODES["vertical"]
         assert "clearWidth" in DISTANCE_MODES["horizontal"]
         assert "clearHeight" in DISTANCE_MODES["vertical"]
-        assert "BOUNDING BOXES" in DISTANCE_MODES["min"]
+        assert "bounding boxes" in DISTANCE_MODES["min"]
 
     def test_the_mode_error_does_not_repeat_the_wrong_advice(self):
         answer = build(operation="distance", global_id="a", other_global_id="b", mode="diagonal")
@@ -840,7 +840,7 @@ class TestAModelTooBigToMeasureIsNotAnOutage:
         assert "not an outage" in text and "waiting does not help" in text
         assert text != UNAVAILABLE_TEXT
         assert "ask for the limit to be raised" in text
-        assert "ops__bim_model_query" in text
+        assert "bim_model_query" in text
         assert "Do not estimate dimensions" in text
 
     def test_it_is_still_an_unavailable_error_so_old_handlers_hold(self):
@@ -1070,7 +1070,7 @@ class TestUnavailableIsNotRejected:
 
     def test_a_missing_engine_is_not_reported_as_a_broken_model(self):
         assert "not installed" in ENGINE_UNAVAILABLE_TEXT
-        assert "ops__bim_model_query" in ENGINE_UNAVAILABLE_TEXT
+        assert "bim_model_query" in ENGINE_UNAVAILABLE_TEXT
 
     def test_an_id_that_is_not_in_the_model_is_a_correctable_mistake(self):
         text = _unrunnable_text("Bauteil 0xyz ist in diesem Modell nicht enthalten")
@@ -1403,7 +1403,7 @@ class TestTheDescriptionDescribesTheRealTool:
     def test_it_tells_the_agent_to_call_the_briefing_first(self):
         description, _ = self._description_and_parameters()
 
-        assert "Call 'briefing' first" in description
+        assert "Call operation='briefing' first" in description
         assert "copied verbatim" in description
         assert "BLIND" in description
 
@@ -1413,7 +1413,7 @@ class TestTheDescriptionDescribesTheRealTool:
         assert "declared" in description
         assert "gemessen" in description
         assert "vermutlich" in description
-        assert "Never write a computed number as something the model states" in description
+        assert "a computed number is never the model's statement" in description
 
     def test_it_explains_that_undecidable_is_about_the_export(self):
         description, _ = self._description_and_parameters()
@@ -1425,8 +1425,8 @@ class TestTheDescriptionDescribesTheRealTool:
     def test_it_forbids_arithmetic_and_reading_numbers_off_a_drawing(self):
         description, _ = self._description_and_parameters()
 
-        assert "Never recompute, round, convert or extrapolate" in description
-        assert "Never read a measurement off a" in description
+        assert "no rounding, unit change or extrapolation" in description
+        assert "never for reading a measurement off" in description
 
     def test_a_declared_quantity_is_read_and_other_arithmetic_runs_in_execute(self):
         description, _ = self._description_and_parameters()
@@ -1439,13 +1439,13 @@ class TestTheDescriptionDescribesTheRealTool:
 
         assert "Cost:" in description
         assert "opensTo" in description
-        assert "speculatively" in description
+        assert "then milliseconds" in description
 
     def test_it_says_which_tool_the_metadata_questions_belong_to(self):
         description, _ = self._description_and_parameters()
 
-        assert "not a replacement for ops__bim_model_query" in description
-        assert "Reach for it first" in description
+        assert "come faster from bim_model_query" in description
+        assert "a number the file does not state" in description
 
 
 class TestTheRefusalPutsTheEnginesPhraseAfterAColon:
@@ -1823,7 +1823,7 @@ class TestTheSchemaIsWhatTheModelActuallySees:
         description = self._wire_schema()["properties"]["measure"]["description"]
 
         assert "lichte Raumhöhe" in description
-        assert "NOT the height of the space solid" in description
+        assert "Not the height of the space solid" in description
         for name in ("clearHeight", "turningCircle", "egressPath"):
             assert f"{name} —" in description
 
@@ -1853,7 +1853,7 @@ class TestTheSchemaIsWhatTheModelActuallySees:
             assert word not in schema, f"the input schema applies a clause: {word!r}"
 
         assert "Gebäudeklasse" in schema, "the sentence that refuses the class went missing"
-        assert "Returns a HEIGHT and never a class" in schema
+        assert "Returns a height and never a class" in schema
         assert schema.count("Applies no threshold") == 2
 
 

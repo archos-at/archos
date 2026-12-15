@@ -114,7 +114,7 @@ def render_room(body: dict[str, Any]) -> str:
         lines.append("Nobody has it open right now.")
     lines.append(
         f"Annotations: {marks.get('open', 0)} open, {marks.get('proposed', 0)} proposals from you that nobody "
-        "has taken over yet. Details with `canvas__marks`."
+        "has taken over yet. Details with `annotation_list`."
     )
     return "\n".join(lines)
 

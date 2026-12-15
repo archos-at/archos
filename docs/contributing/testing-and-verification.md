@@ -459,8 +459,9 @@ matter in a project fact or talk about a third person. Each runs three times thr
 
 - `reflection` runs the production `run_memory_reflection`: its prompt, schema,
   sanitiser and writers.
-- `tool` binds the production memory operation, as the pinned tool the chat
-  agent is served (`ops__memory_note_create`, its `scope` the shelf), to the same
+- `tool` binds the production memory operation, with the description and schema
+  `describe-operation` gives the chat agent (`memory_note_create`, read from
+  `apps/workspace/tests/fixtures/workspace/catalog.json`, its `scope` the shelf), to the same
   model, with the case's user message as the turn. It is one model step, so a
   call a presenter refused is not handed back for a second try.
 

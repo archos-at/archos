@@ -10,7 +10,7 @@ from agent.cards.card_model import CardModel
 
 class IfcPropertyMatch(CardModel):
     model_config = ConfigDict(
-        json_schema_extra={"description": "One property predicate, in the filter grammar of ops__bim_model_query."}
+        json_schema_extra={"description": "One property predicate, in the filter grammar of bim_model_query."}
     )
 
     name: str = Field(min_length=1, description="Property name, e.g. 'IsExternal' or 'FireRating'")
@@ -34,11 +34,11 @@ class IfcElementMatch(CardModel):
             "description": (
                 "The SET of elements to highlight, as a filter rather than a list of ids.\n"
                 "\n"
-                "Exactly the ``filter`` object in the ``body`` of ``ops__bim_model_query`` — the browser re-runs\n"
+                "Exactly the ``filter`` object in the ``body`` of ``bim_model_query`` — the browser re-runs\n"
                 "it against the model, so the highlight covers every matching element and\n"
                 "nothing has to survive the model's context window.\n"
                 "\n"
-                "``ops__bim_model_query`` spells its filter keys in camelCase (``ifcTypes``,\n"
+                "``bim_model_query`` spells its filter keys in camelCase (``ifcTypes``,\n"
                 "``nameContains``) and this card is authored in snake_case like every other\n"
                 "card field. The agent is told to reuse the filter it already wrote, so BOTH\n"
                 "spellings are accepted and normalise to the snake_case field: without the\n"
@@ -98,7 +98,7 @@ class IfcHighlight(CardModel):
         default=None,
         min_length=1,
         description=(
-            "IFC GlobalIds returned by ops__bim_model_query or by ifc_measure. Never invent these: an id you did "
+            "IFC GlobalIds returned by bim_model_query or by ifc_measure. Never invent these: an id you did "
             "not see is a wrong answer. Use for a handful of elements the answer names; use 'match' for "
             "a set. When the answer came from a measurement, the ids to highlight are the ones the "
             "measurement itself names: every ifc_measure answer ends with a 'Bezug:' line listing exactly "
@@ -109,7 +109,7 @@ class IfcHighlight(CardModel):
     match: IfcElementMatch | None = Field(
         default=None,
         description=(
-            "The ops__bim_model_query filter that selects this set. Preferred over global_ids for anything "
+            "The bim_model_query filter that selects this set. Preferred over global_ids for anything "
             "larger than a few elements — reuse the exact filters you queried with."
         ),
     )
@@ -147,7 +147,7 @@ class IfcViewerCard(CardModel):
     model_file: str | None = Field(
         default=None,
         description=(
-            "File name of the model, exactly as ops__bim_model_query reported it (e.g. 'haus-a.ifc'). "
+            "File name of the model, exactly as bim_model_query reported it (e.g. 'haus-a.ifc'). "
             "Leave empty when the project has only one model."
         ),
     )
@@ -179,7 +179,7 @@ class IfcScheduleCard(CardModel):
     title: str = Field(min_length=1, description="Short heading, e.g. 'Flächenaufstellung'")
     model_file: str | None = Field(
         default=None,
-        description="File name of the model as ops__bim_model_query reported it. Empty when the project has one model.",
+        description="File name of the model as bim_model_query reported it. Empty when the project has one model.",
     )
     storey: str | None = Field(
         default=None, description="Limit the table to one storey, e.g. 'Erdgeschoss'. Empty shows all."
@@ -214,13 +214,13 @@ class IfcComplianceCard(CardModel):
     title: str = Field(min_length=1, description="Short heading, e.g. 'Anforderungen Brandschutz'")
     model_file: str | None = Field(
         default=None,
-        description="File name of the model as ops__bim_model_query reported it. Empty when the project has one model.",
+        description="File name of the model as bim_model_query reported it. Empty when the project has one model.",
     )
     rule_ids: list[str] = Field(
         default_factory=list,
         max_length=20,
         description=(
-            "Rule ids from ops__bim_model_query op='compliance' (e.g. 'oib2-fire-resistance-load-bearing') "
+            "Rule ids from bim_model_query op='compliance' (e.g. 'oib2-fire-resistance-load-bearing') "
             "to narrow the card to the requirements this answer is about. Empty shows all. "
             "Use ONLY ids the tool reported; the card says so when one does not resolve."
         ),
@@ -245,9 +245,7 @@ class IfcElementCard(CardModel):
     title: str = Field(min_length=1, description="Short heading, e.g. 'Aussenwand Nord'")
     global_id: str = Field(
         min_length=1,
-        description=(
-            "IFC GlobalId returned by ops__bim_model_query. Never invent one: an unseen id resolves to nothing."
-        ),
+        description=("IFC GlobalId returned by bim_model_query. Never invent one: an unseen id resolves to nothing."),
     )
     model_file: str | None = Field(default=None, description="Model file name; empty when there is one model.")
     note: str | None = Field(default=None, description="Why this element matters to the answer")

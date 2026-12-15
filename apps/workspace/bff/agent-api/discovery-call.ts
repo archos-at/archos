@@ -33,7 +33,7 @@ import {
   findVisibleOperation,
   isPinnedForAgent,
   nativeToolOf,
-  pinnedModelToolName,
+  pinnedToolName,
   withheldFeature,
 } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -84,12 +84,13 @@ export async function runBackendOperation(
 }
 
 export function nativeToolRefusal(name: string, tool: string): string {
+  if (tool.includes('-')) return `${name} is not offered to you: call ${tool} through call_operation instead.`
   return `${name} is not offered to you: you do this with your own tool ${tool}. Call that instead.`
 }
 
 export function pinnedToolRefusal(ctx: McpCallContext, name: string): CallToolResult | null {
   if (audienceOf(ctx.principal) !== 'agent' || !isPinnedForAgent(name)) return null
-  return problemFailure(nativeToolRefusal(name, pinnedModelToolName(name)), 404, 'UNKNOWN_OPERATION')
+  return problemFailure(nativeToolRefusal(name, pinnedToolName(name)), 404, 'UNKNOWN_OPERATION')
 }
 
 export function unknownOperation(ctx: McpCallContext, name: string): CallToolResult {

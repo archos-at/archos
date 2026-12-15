@@ -38,7 +38,7 @@ def registry() -> SourceRegistry:
             url=WEB_URL,
             title="Formulare Bauansuchen - Stadt Wien",
             source_type="generic",
-            tool_name="web_search_tool",
+            tool_name="web_search",
         )
     )
     return registry

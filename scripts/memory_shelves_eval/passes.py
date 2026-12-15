@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import re
 from collections.abc import Iterator
 from contextvars import ContextVar
+from pathlib import Path
 from typing import Any
 
 PROJECT_ID = "eval-project"
@@ -103,26 +105,40 @@ async def reflect_once(llm: Any, case: dict[str, Any]) -> dict[str, Any]:
     return {"proposed": _proposed_by_reflection(text), "written": writes, "raw": text}
 
 
+CATALOG = Path(__file__).resolve().parents[2] / "apps/workspace/tests/fixtures/workspace/catalog.json"
+
+
+def memory_operation() -> Any:
+    from agent.tools.workspace import pinned
+
+    entry = next(o for o in json.loads(CATALOG.read_text(encoding="utf-8"))["operations"] if o["name"] == MEMORY_NOTE)
+    described = json.loads(entry["describe"])
+    return pinned.PinnedOperation(
+        name=MEMORY_NOTE,
+        tool=MEMORY_NOTE.replace("-", "_"),
+        title=described["annotations"]["title"],
+        description=described["description"],
+        input_schema=described["inputSchema"],
+        annotations=described["annotations"],
+        agent_writes=pinned.DIRECT,
+        feature=None,
+    )
+
+
 @contextlib.asynccontextmanager
 async def memory_tools():
     from langchain_core.tools import StructuredTool
 
     from agent.tools.workspace import pinned
 
-    tools = []
-    for operation in pinned.PINNED:
-        if operation.name != MEMORY_NOTE:
-            continue
-        call = pinned.pinned_function(operation)
-        model = call.__annotations__["value"]
+    operation = memory_operation()
+    call = pinned.pinned_function(operation)
+    model = call.__annotations__["value"]
 
-        async def run(*, _call: Any = call, _model: Any = model, **arguments: Any) -> str:
-            return await _call(_model.model_validate(arguments))
+    async def run(**arguments: Any) -> str:
+        return await call(model.model_validate(arguments))
 
-        tools.append(
-            StructuredTool(name=operation.tool, description=operation.description, args_schema=model, coroutine=run)
-        )
-    yield tools
+    yield [StructuredTool(name=operation.tool, description=operation.description, args_schema=model, coroutine=run)]
 
 
 async def _run_call(tool: Any, arguments: dict[str, Any]) -> str:

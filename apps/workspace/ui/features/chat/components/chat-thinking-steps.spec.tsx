@@ -42,7 +42,7 @@ describe('ChatThinking', () => {
 
     test('an executed web search IS reported — the fix removes the false claim, not the true one', () => {
       const steps = [
-        createStep({ tool: 'web_search_tool', isComplete: true }),
+        createStep({ tool: 'web_search', isComplete: true }),
       ]
 
       render(

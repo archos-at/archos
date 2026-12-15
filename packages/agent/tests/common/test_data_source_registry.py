@@ -10,6 +10,9 @@ from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
 from agent.common.data_source_registry import set_group_source_map
 from agent.common.data_source_registry import set_tool_source_map
+from agent.common.data_source_registry import with_declared_tools
+from agent.common.tool_declaration import declared_member
+from agent.common.tool_declaration import qualified_tool_name
 
 
 @pytest.fixture(autouse=True)
@@ -27,7 +30,7 @@ class TestPopulateFromConfig:
                     "id": "web_search",
                     "name": "Web Search",
                     "description": "Search the web.",
-                    "tools": ["web_search_tool", "advanced_web_search_tool"],
+                    "tools": ["web_search", "advanced_web_search_tool"],
                 },
                 {
                     "id": "knowledge_layer",
@@ -43,7 +46,7 @@ class TestPopulateFromConfig:
         assert meta is not None
         assert meta.name == "Web Search"
 
-        assert get_source_id_for_tool("web_search_tool") == "web_search"
+        assert get_source_id_for_tool("web_search") == "web_search"
         assert get_source_id_for_tool("advanced_web_search_tool") == "web_search"
         assert get_source_id_for_tool("knowledge_search") == "knowledge_layer"
 
@@ -99,7 +102,7 @@ class TestPopulateFromConfig:
 
         assert get_source_id_for_tool("my_group__tool_a") == "my_group"
         assert get_source_id_for_tool("my_group__tool_b") == "my_group"
-        assert get_source_id_for_tool("web_search_tool") is None
+        assert get_source_id_for_tool("web_search") is None
 
     def test_child_tool_matches_data_source_ref_when_group_detection_misses_it(self):
         populate_from_config(
@@ -170,7 +173,7 @@ class TestToolSourceMap:
         assert get_source_id_for_tool("abc__tool") == "source_short"
 
     def test_unknown_tool_returns_none_with_groups(self):
-        set_tool_source_map({"web_search_tool": "web_search"})
+        set_tool_source_map({"web_search": "web_search"})
         set_group_source_map({"my_group": "my_group"})
 
         assert get_source_id_for_tool("calculator") is None
@@ -184,13 +187,13 @@ class TestGetAllToolRefs:
                     "id": "web_search",
                     "name": "Web Search",
                     "description": "Search the web.",
-                    "tools": ["web_search_tool", "advanced_web_search_tool"],
+                    "tools": ["web_search", "advanced_web_search_tool"],
                 },
             ]
         )
 
         refs = get_all_tool_refs()
-        assert "web_search_tool" in refs
+        assert "web_search" in refs
         assert "advanced_web_search_tool" in refs
 
     def test_returns_group_names(self):
@@ -216,7 +219,7 @@ class TestGetAllToolRefs:
                     "id": "web_search",
                     "name": "Web Search",
                     "description": "Search the web.",
-                    "tools": ["web_search_tool"],
+                    "tools": ["web_search"],
                 },
                 {
                     "id": "eci",
@@ -229,7 +232,7 @@ class TestGetAllToolRefs:
         )
 
         refs = get_all_tool_refs()
-        assert set(refs) == {"web_search_tool", "eci"}
+        assert set(refs) == {"web_search", "eci"}
 
     def test_returns_sorted(self):
         populate_from_config(
@@ -255,3 +258,13 @@ class TestDataSourceEntry:
     def test_requires_auth_set_true(self):
         entry = DataSourceEntry(id="eci", name="ECI", requires_auth=True)
         assert entry.requires_auth is True
+
+
+def test_a_member_tool_is_handed_to_the_runtime_by_the_name_it_registers() -> None:
+    sources = ("knowledge_layer", "ris", "web_search")
+    populate_from_config(with_declared_tools([{"id": s, "name": s, "description": s, "tools": []} for s in sources]))
+
+    refs = get_all_tool_refs()
+    assert qualified_tool_name("cross_project_brief") in refs
+    assert "cross_project_brief" not in refs
+    assert get_source_id_for_tool("cross_project_brief") == declared_member("cross_project_brief").evidence.source

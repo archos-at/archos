@@ -80,7 +80,7 @@ def proposal_lines(proposal: CalibrationProposal, document_id: str) -> list[str]
     call = json.dumps({"params": {"id": document_id}, "body": proposal.body()}, separators=(",", ":"))
     return [
         "To have a person confirm this scale, propose a calibration (a card they accept or dismiss; nothing "
-        f"is written before): workspace__call operation '{SET_OPERATION}' with input {call}",
+        f"is written before): call_operation operation '{SET_OPERATION}' with input {call}",
         f"The reference is the printed dimension {proposal.printed} ({proposal.length_m:g} m) between its two "
         f"ends; {proposal.agreeing} of {proposal.total} dimension figures agree with the estimated scale. Pass "
         "the input as given; do not change a place or the length. Until the person accepts, the scale stays "

@@ -97,10 +97,10 @@ class TestResolveWorkerToolRefs:
         from agent_host.jobs.agent_construction import _resolve_worker_tool_refs
 
         class FakeConfig:
-            tools = ["web_search_tool"]
+            tools = ["web_search"]
 
         with patch("agent.common.get_all_tool_refs", side_effect=AssertionError("must not inherit")):
-            assert _resolve_worker_tool_refs(FakeConfig()) == ["web_search_tool"]
+            assert _resolve_worker_tool_refs(FakeConfig()) == ["web_search"]
 
 
 class TestEventStore:
@@ -213,7 +213,7 @@ class TestAgentEventCallbackAdvanced:
         callback = AgentEventCallback()
 
         assert callback._is_search_tool("tavily_search")
-        assert callback._is_search_tool("web_search_tool")
+        assert callback._is_search_tool("web_search")
         assert callback._is_search_tool("google_search")
         assert not callback._is_search_tool("write_file")
 
@@ -308,7 +308,7 @@ class TestCitedSourceEmission:
                 tool_name="knowledge_search",
             )
         )
-        registry.add(SourceEntry(url="https://example.com/a", source_type="generic", tool_name="web_search_tool"))
+        registry.add(SourceEntry(url="https://example.com/a", source_type="generic", tool_name="web_search"))
         return registry
 
     def _cited_artifacts(self, report: str) -> list[dict]:
@@ -440,7 +440,7 @@ def _kb_registry():
             tool_name="knowledge_search",
         )
     )
-    registry.add(SourceEntry(url="https://example.com/a", source_type="generic", tool_name="web_search_tool"))
+    registry.add(SourceEntry(url="https://example.com/a", source_type="generic", tool_name="web_search"))
     return registry
 
 
@@ -603,7 +603,7 @@ class TestVerifiedCitedSourceStream:
         from agent.citations.entries import SourceEntry
 
         registry = _kb_registry()
-        registry.add(SourceEntry(url="https://example.com/b", source_type="generic", tool_name="web_search_tool"))
+        registry.add(SourceEntry(url="https://example.com/b", source_type="generic", tool_name="web_search"))
         notes = (
             "Recherchenotizen: Beides ist einschlägig [1][2].\n\n"
             "## Quellen\n"

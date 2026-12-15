@@ -32,7 +32,7 @@ def record_tools() -> frozenset[str]:
         if isinstance(declaration.evidence, Source) and declaration.evidence.records
     }
     members = {
-        f"{declaration.name}__{member.name}"
+        member.name
         for declaration in declared_tools()
         for member in declaration.members
         if member.evidence is not None and member.evidence.records

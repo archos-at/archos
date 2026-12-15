@@ -53,7 +53,7 @@ list here. A cleanup shrinks the ratchet's baseline
 | Punkt, Absatz (of a norm) | `clause`, `subsection` (`clause_chunking.py`, `build_clause_index.py`; the Qdrant keys `clause_id`, `clause_path`, `chunking: "clause"`; the `read_passage` argument `clause`) | |
 | Richtlinie (OIB) | `guideline` (the Qdrant key `guideline`; `norm_registry.oib_doc_class` returns `guideline`, `guide`, `explanatory_note`, `definitions`, `referenced_standards`, `amendment`) | |
 | Nutzung, Bauweise, Vorhabensart | `use` / `uses`, `construction_method`, `work_type` (the boost weights `use`, `use_max`; the `project_facts` payload keys) | |
-| Hauptnutzung | `mainUse` / `main_use` (the `ops__bim_model_query` compliance argument, the BCF export query) | |
+| Hauptnutzung | `mainUse` / `main_use` (the `bim_model_query` compliance argument, the BCF export query) | |
 | Aufenthaltsraum, Nebenraum, Erschließung (a room's suspected use) | `habitable_room`, `ancillary_room`, `circulation`; unmatched `unclassified` (`room_inventory`, `RoomUseKind`). The lexicon terms (`buero`, `flur`) stay German: they are the room names to match | |
 | Fluchtniveau (the `fire` aspect) | `escape_level` | |
 | Gesetzesnummer (RIS law number in a norm's verify seed) | `statute_number` | the RIS URL parameter `Gesetzesnummer`, which is the external API's |

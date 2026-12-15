@@ -143,7 +143,7 @@ class TestMeasurementDetectionIsScopedToTheMeasuringTool:
 
     def test_another_tool_quoting_the_word_grants_nothing(self):
         text = "Laut Forum wurde die Raumhöhe mit 2,70 m gemessen."
-        assert tool_result_is_measurement("web_search_tool", text) is False
+        assert tool_result_is_measurement("web_search", text) is False
         assert tool_result_is_measurement("bim_model_query", text) is False
 
     def test_the_evidence_line_is_read_off_the_LAST_line_only(self):

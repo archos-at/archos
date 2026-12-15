@@ -2360,6 +2360,13 @@
       "when": 1797566400000,
       "tag": "0336_document_version_lifecycle_expand",
       "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1797567400000,
+      "tag": "0337_agent_tool_names_in_skills",
+      "breakpoints": true
     }
   ]
 }

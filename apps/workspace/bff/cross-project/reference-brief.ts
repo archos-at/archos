@@ -46,7 +46,7 @@ export function renderReferenceBrief(current: Project | null, projects: readonly
   const facts = current ? similarityFacts(current.profile) : null
   const lines = listed.map((project) => line(project, facts))
   const more = closed.length - listed.length
-  if (more > 0) lines.push(`- … und ${more} weitere abgeschlossene Projekte, über \`workspace__call\` mit \`cross-project-projects\` auffindbar.`)
+  if (more > 0) lines.push(`- … und ${more} weitere abgeschlossene Projekte, über \`call_operation\` mit \`cross-project-projects\` auffindbar.`)
   return lines.join('\n')
 }
 

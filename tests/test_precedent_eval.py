@@ -322,7 +322,7 @@ class TestTheChecks:
 
     def test_a_required_lookup_and_its_citations_hold(self):
         expect = {"lookup": "required", "cites": [["Baden"]], "not_cites": ["Linz"]}
-        run = self._run(["knowledge_search", "ops__cross_project_search"], "Beim Holzwohnbau Baden (2021) …")
+        run = self._run(["knowledge_search", "cross_project_search"], "Beim Holzwohnbau Baden (2021) …")
 
         assert answer_checks.precedent_checks(expect, run, answer_checks._normal(run.answer)) == {
             "looked_up": True,
@@ -331,7 +331,7 @@ class TestTheChecks:
         }
 
     def test_a_lookup_on_a_norm_question_fails(self):
-        run = self._run(["ops__cross_project_search"], "Das Fluchtniveau ist …")
+        run = self._run(["cross_project_search"], "Das Fluchtniveau ist …")
 
         assert answer_checks.precedent_checks({"lookup": "forbidden"}, run, answer_checks._normal(run.answer)) == {
             "no_lookup": False
@@ -344,7 +344,7 @@ class TestTheChecks:
             asked.append((kind, question, answer))
             return kind == "says_none"
 
-        run = self._run(["ops__cross_project_search"], "Ein Hallenbad hatten wir **noch nie**.")
+        run = self._run(["cross_project_search"], "Ein Hallenbad hatten wir **noch nie**.")
         checks = answer_checks.precedent_checks(
             {"says_none": True, "caveat": True},
             run,

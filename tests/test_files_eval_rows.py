@@ -186,9 +186,9 @@ class TestTheMailThread:
 
 
 class TestTheArms:
-    TOOLS = ["web_search_tool", "knowledge_search", "read_passage", "list_files", "look"]
+    TOOLS = ["web_search", "knowledge_search", "read_passage", "list_files", "look"]
 
-    COMING = ["web_search_tool", "knowledge_search", "ls", "glob", "grep", "read_file", "look"]
+    COMING = ["web_search", "knowledge_search", "ls", "glob", "grep", "read_file", "look"]
 
     def test_hybrid_changes_nothing(self):
         assert files_eval.arm_overrides("hybrid", self.TOOLS) == []
@@ -196,7 +196,7 @@ class TestTheArms:
 
     def test_semantic_unbinds_the_navigation_tools_and_keeps_ranked_search_only(self):
         pairs = dict(files_eval.arm_overrides("semantic", self.TOOLS))
-        assert pairs["functions.shallow_research_agent.tools"] == "web_search_tool,knowledge_search,look"
+        assert pairs["functions.shallow_research_agent.tools"] == "web_search,knowledge_search,look"
         assert pairs["functions.knowledge_search.match_modes"] == "meaning"
         assert pairs["functions.shallow_research_agent.filesystem"] == "null"
         from agent.core.register import ResearchAgentConfig
@@ -206,17 +206,17 @@ class TestTheArms:
 
     def test_semantic_unbinds_the_coming_filesystem_tools_too(self):
         pairs = dict(files_eval.arm_overrides("semantic", self.COMING))
-        assert pairs["functions.shallow_research_agent.tools"] == "web_search_tool,knowledge_search,look"
+        assert pairs["functions.shallow_research_agent.tools"] == "web_search,knowledge_search,look"
         assert pairs["functions.knowledge_search.match_modes"] == "meaning"
 
     def test_grep_drops_the_ranked_search(self):
         pairs = dict(files_eval.arm_overrides("grep", self.TOOLS))
-        assert pairs == {"functions.shallow_research_agent.tools": "web_search_tool,read_passage,list_files,look"}
+        assert pairs == {"functions.shallow_research_agent.tools": "web_search,read_passage,list_files,look"}
 
     def test_grep_unbinds_ranked_search_once_grep_is_a_tool(self):
         pairs = dict(files_eval.arm_overrides("grep", self.COMING))
         assert pairs == {
-            "functions.shallow_research_agent.tools": "web_search_tool,ls,glob,grep,read_file,look",
+            "functions.shallow_research_agent.tools": "web_search,ls,glob,grep,read_file,look",
         }
 
     def test_the_names_before_adr_0133_are_the_same_arms(self):

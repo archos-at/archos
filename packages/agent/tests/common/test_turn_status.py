@@ -97,7 +97,7 @@ class TestRetrieval:
             [
                 {"name": "knowledge_search_tool", "args": {"query": "Fluchtweglänge GK4"}},
                 {"name": "ris_search_tool", "args": {"query": "Fluchtweglänge GK4"}},
-                {"name": "web_search_tool", "args": {"query": "Fluchtweglänge GK4"}},
+                {"name": "web_search", "args": {"query": "Fluchtweglänge GK4"}},
             ],
             round_index=0,
         )
@@ -204,22 +204,27 @@ class TestRetrieval:
         assert not tool_calls.is_skill_read({"name": "ls", "args": {"path": SKILLS_ROOT}})
 
     def test_a_workspace_call_says_it_works_in_the_workspace_and_its_bookkeeping_says_nothing(self, steps) -> None:
-        call = {"name": "workspace__call", "args": {"name": "project-members-list", "input": {}}}
+        call = {"name": "call_operation", "args": {"name": "project-members-list", "input": {}}}
         retrieval_status.emit_retrieval([call], round_index=0)
-        retrieval_status.emit_retrieval([{"name": "workspace__search", "args": {"query": "Mitglieder"}}], round_index=1)
+        retrieval_status.emit_retrieval([{"name": "search_operations", "args": {"query": "Mitglieder"}}], round_index=1)
         retrieval_status.emit_retrieval([{"name": "call", "args": {}}], round_index=2)
         live = _live(steps)
         assert [payload.key for payload in live] == ["status.action.workspaceCall"]
         assert live[0].values == {}
 
     def test_each_annotation_tool_says_which_it_is(self, steps) -> None:
-        for index, tool in enumerate(("marks", "room", "point", "highlight")):
-            retrieval_status.emit_retrieval([{"name": f"canvas__{tool}", "args": {}}], round_index=index)
+        for index, tool in enumerate(("annotation_list", "presence")):
+            retrieval_status.emit_retrieval([{"name": tool, "args": {}}], round_index=index)
         assert [payload.key for payload in _live(steps)] == ["status.action.annotationsRead"]
         assert all(payload.values == {} for payload in _live(steps))
 
     def test_a_memory_write_does_not_steal_the_next_search_slot(self, steps) -> None:
-        written = [{"name": "ops__memory_note_create", "args": {"body": {"scope": "project", "content": "x"}}}]
+        written = [
+            {
+                "name": "call_operation",
+                "args": {"name": "memory-note-create", "input": {"body": {"scope": "project", "content": "x"}}},
+            }
+        ]
         assert retrieval_status.emit_retrieval(written, round_index=0) is False
         assert (
             retrieval_status.emit_retrieval(
@@ -460,7 +465,7 @@ def _every_live_payload(steps) -> list:
         ],
         round_index=0,
     )
-    retrieval_status.emit_retrieval([{"name": "web_search_tool", "args": {}}], round_index=1)
+    retrieval_status.emit_retrieval([{"name": "web_search", "args": {}}], round_index=1)
     retrieval_status.emit_retrieval(
         [{"name": "read_passage", "args": {"document": "OIB-Richtlinie 2", "clause": "3.5.2"}}],
         round_index=4,
@@ -731,7 +736,7 @@ class TestFetchSignature:
         ) == tool_calls.fetch_signature({"name": "knowledge_search", "args": {"query": "q"}})
 
     def test_every_other_tool_is_never_guarded(self) -> None:
-        for name in ("emit_card", "remember", "ris_search_tool", "web_search_tool", "ifc_measure", "read_file"):
+        for name in ("emit_card", "remember", "ris_search_tool", "web_search", "ifc_measure", "read_file"):
             assert tool_calls.fetch_signature({"name": name, "args": {"query": "q"}}) is None
 
 

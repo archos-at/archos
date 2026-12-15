@@ -53,7 +53,7 @@ def test_an_error_that_links_somewhere_registers_nothing():
         "To enable this tool:\n1. Get an API key from https://tavily.com/\n"
         "2. Set the API key in your environment or in your .env file\n3. Restart the application"
     )
-    assert extract_sources_from_tool_result("web_search_tool", error) == []
+    assert extract_sources_from_tool_result("web_search", error) == []
 
 
 def test_a_leading_link_takes_its_separator_with_it():

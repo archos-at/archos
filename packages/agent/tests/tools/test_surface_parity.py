@@ -18,9 +18,8 @@ def capabilities() -> dict[str, dict]:
 
 def _canvas_tools() -> set[str]:
     from agent.tools.canvas.register import DESCRIPTIONS
-    from agent.tools.canvas.register import GROUP
 
-    return {f"{GROUP}__{member}" for member in DESCRIPTIONS} | set(STANDALONE_TOOLS)
+    return set(DESCRIPTIONS) | set(STANDALONE_TOOLS)
 
 
 def test_every_canvas_tool_has_a_parity_entry(capabilities: dict[str, dict]) -> None:
@@ -30,10 +29,9 @@ def test_every_canvas_tool_has_a_parity_entry(capabilities: dict[str, dict]) -> 
 
 
 def _pinned_tools() -> set[str]:
-    from agent.tools.workspace.pinned import GROUP_NAME
     from agent.tools.workspace.pinned import PINNED
 
-    return {f"{GROUP_NAME}__{operation.tool}" for operation in PINNED}
+    return {operation.tool for operation in PINNED}
 
 
 def test_every_entry_tool_is_one_agent_has(capabilities: dict[str, dict]) -> None:
