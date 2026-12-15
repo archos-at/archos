@@ -3,7 +3,10 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { DocumentView } from './document-view'
 import { mockFile } from './document-view.fixtures'
 
-const asks = vi.hoisted(() => ({ aboutFile: vi.fn(), inDocument: vi.fn(async () => 'opened' as const) }))
+const asks = vi.hoisted(() => ({
+  aboutFile: vi.fn((_options: unknown) => undefined),
+  inDocument: vi.fn(async (_options: unknown) => 'opened' as const),
+}))
 vi.mock('../../lib/ask-about-file', () => ({ askAboutFile: asks.aboutFile }))
 vi.mock('../../lib/ask-in-document', () => ({ askInDocumentConversation: asks.inDocument }))
 

@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/app/personal/chat',
   useSearchParams: () => new URLSearchParams(page.search),
 }))
-const opened = vi.hoisted(() => vi.fn(async () => true))
+const opened = vi.hoisted(() => vi.fn(async (_subject: unknown, _projectId: string | null) => true))
 vi.mock('../lib/open-subject-file', () => ({ openSubjectFile: opened }))
 
 afterEach(() => {

@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState, type JSX } from 'react'
 import type { BaseKnowledgeEntry } from '@/adapters/api/base-knowledge-client'
-import { fileItemFromStatus, type FileItem } from '@/features/documents/file-preview'
-import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
+import { fileItemFromStatus, useFilePreviewStore, type FileItem } from '@/features/documents/file-preview'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { StandardFacts } from './standard-facts'
