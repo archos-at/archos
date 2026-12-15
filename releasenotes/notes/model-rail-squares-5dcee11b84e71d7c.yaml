@@ -3,4 +3,4 @@
 # date: 2026-12-15
 improvements:
   - >
-    The model's tools Messen, Schnitt and Anmerkung are now square glyphs in the rail, as in the file view, each named with a short hint when you rest the pointer on it.
+    The model's tools Messen, Schnitt and Anmerkung are now square glyphs in the rail, as in the file view, each named with a short hint when you rest the pointer on it; both rails are now one and the same.

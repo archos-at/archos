@@ -1,35 +1,24 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
-import { ArrowDownToLine, ArrowUpToLine, MessageSquarePlus, Ruler, Scissors, type LucideIcon } from 'lucide-react'
+import type { JSX } from 'react'
+import { ArrowDownToLine, ArrowUpToLine, MessageSquarePlus, Ruler, Scissors } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { FloatingToolbar, ToolbarTextButton } from '@/components/ui/floating-toolbar'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
+import { RailTool, ToolbarRail } from '@/components/ui/toolbar-rail'
 
 import { formatMetresIn } from '../lib/format-value'
 import { measurementText } from '../lib/measure-overlay'
 import type { ModelViewController } from './use-model-view-controller'
 import { ViewerSlider, ViewerSurface } from './viewer'
 
-const ARMED =
-  'bg-primary text-primary-foreground hover:bg-interaction-primary-hover hover:text-primary-foreground contrast-more:text-primary-foreground'
-const RAIL_TOOL = 'size-10 p-0 [&_svg]:size-5 pointer-coarse:size-11'
-
-/** The model's tools at the right edge of the stage, square glyphs as in the file view, each named in its tooltip; what the armed one needs stands beside it. */
+/** The model's tools in the shared rail at the right edge of the stage; what the armed one needs stands beside it. */
 export function ModelRail({ model, touch }: { model: ModelViewController; touch: boolean }): JSX.Element {
   const { marks, measures, section, t, viewport } = model
   const ready = viewport.status.phase === 'ready'
   const measuring = viewport.measure.active
   return (
-    <FloatingToolbar
-      orientation="vertical"
-      aria-label={t('view.tools')}
-      data-testid="model-tools"
-      className="pointer-events-auto gap-1 p-1"
-    >
+    <ToolbarRail label={t('view.tools')} data-testid="model-tools">
       {measures && (
-        <RailWord
+        <RailTool
           label={t('view.measure')}
           hint={t('view.hint.measure')}
           icon={Ruler}
@@ -41,9 +30,9 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
           beside={(touch && measuring) || viewport.measure.measurements.length > 0 ? <MeasureBeside model={model} touch={touch} /> : null}
         />
       )}
-      <RailWord
+      <RailTool
         label={t('view.section')}
-          hint={t('view.hint.section')}
+        hint={t('view.hint.section')}
         icon={Scissors}
         armed={section !== null}
         disabled={!ready || model.mode === 'plan'}
@@ -53,7 +42,7 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
         beside={section && viewport.bounds ? <SectionBeside model={model} /> : null}
       />
       {marks.available && marks.review.canAnnotate && (
-        <RailWord
+        <RailTool
           label={t('view.annotate')}
           hint={t('view.hint.annotate')}
           icon={MessageSquarePlus}
@@ -64,54 +53,7 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
           onClick={marks.startMark}
         />
       )}
-    </FloatingToolbar>
-  )
-}
-
-function RailWord({
-  label,
-  hint,
-  icon: Icon,
-  armed,
-  disabled,
-  'data-attr': attr,
-  'data-testid': testId,
-  onClick,
-  beside = null,
-}: {
-  label: string
-  hint: string
-  icon: LucideIcon
-  armed: boolean
-  disabled: boolean
-  'data-attr': string
-  'data-testid': string
-  onClick: () => void
-  beside?: ReactNode
-}): JSX.Element {
-  return (
-    <div className="relative flex w-full">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <ToolbarTextButton
-            aria-label={label}
-            aria-pressed={armed}
-            disabled={disabled}
-            className={cn('text-foreground', RAIL_TOOL, armed && ARMED)}
-            data-attr={attr}
-            data-testid={testId}
-            onClick={onClick}
-          >
-            <Icon aria-hidden />
-          </ToolbarTextButton>
-        </TooltipTrigger>
-        <TooltipContent side="left" className="max-w-56">
-          <span className="block font-medium">{label}</span>
-          <span className="text-background/75 block font-normal">{hint}</span>
-        </TooltipContent>
-      </Tooltip>
-      {beside && <div className="absolute top-1/2 right-full mr-2 -translate-y-1/2">{beside}</div>}
-    </div>
+    </ToolbarRail>
   )
 }
 
