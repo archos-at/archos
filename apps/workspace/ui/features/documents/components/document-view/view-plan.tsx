@@ -289,6 +289,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
       />
       {interactive && <PlanCardSheet {...marks} />}
       {interactive && !wide && <PlanRoomSheet rooms={rooms} checkScale={checkScale} />}
+      {marks.menu?.items.dialog}
     </ReviewStageContext.Provider>
   )
 }

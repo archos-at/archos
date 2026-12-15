@@ -72,7 +72,8 @@ export function HintChip({ waiting }: { waiting: ArmedWait | null }): JSX.Elemen
     if (!stage || waiting === null) return
     const move = (event: PointerEvent) => {
       const node = chip.current
-      const onControl = event.target instanceof Element && event.target.closest(OVER_A_CONTROL) !== null
+      const control = event.target instanceof Element ? event.target.closest(OVER_A_CONTROL) : null
+      const onControl = control !== null && stage.contains(control)
       setOver(event.pointerType === 'mouse' && !onControl && document.querySelector(OPEN_MENU) === null)
       if (!node || wait.current === null) return
       const box = stage.getBoundingClientRect()
@@ -100,7 +101,8 @@ export function HintChip({ waiting }: { waiting: ArmedWait | null }): JSX.Elemen
         ref={chip}
         data-testid="plan-tool-chip"
         data-tool={waiting ?? undefined}
-        hidden={!over || waiting === null}
+        hidden={waiting === null}
+        style={over ? undefined : { visibility: 'hidden' }}
         className="bg-foreground text-background rounded-control absolute top-0 left-0 inline-flex items-center gap-2 py-1 pr-1 pl-2.5 text-xs font-medium whitespace-nowrap shadow-xs"
       >
         {waiting === null ? null : shortHint(t, waiting, false)}

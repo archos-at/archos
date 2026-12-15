@@ -41,7 +41,7 @@ import { useItemActions } from './document-review/item-actions'
 import { useMeetingInReview } from './document-review/meeting-in-review'
 import { useRevisionsInReview } from './document-review/revisions-in-review'
 import { useCopyLink } from './document-review/copy-link'
-import type { SheetMenuHost } from './review-page-layer/sheet-menu'
+import { reviewMenuView, type SheetMenuHost } from './review-page-layer/sheet-menu'
 import { useRoundControls } from './document-review/round-controls'
 import { MeasureStack } from './measure/measure-stack'
 import { ScaleControl } from './measure/scale-control'
@@ -355,6 +355,7 @@ export function DocumentReviewMode({
       ask: agent.available ? (place) => agent.compose(askRegionOf(place)) : null,
       delegate: review.agentWakes ? (annotation) => toggleDelegation(review, annotation) : null,
     },
+    view: reviewMenuView(review, calibration, viewPage ?? 1),
     keys: REVIEW_MENU_KEYS,
   }
   const popout = useCallback(() => {

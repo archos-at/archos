@@ -69,6 +69,15 @@ describe('the hint by the cursor', () => {
     expect(chip).toBeVisible()
   })
 
+  it('follows the cursor in a file opened in a dialog, where only the stage’s own controls hold it back', () => {
+    render(<div role="dialog">{onStage('point')}</div>)
+    const chip = screen.getByTestId('plan-tool-chip')
+    fireEvent.pointerMove(screen.getByTestId('paper'), { clientX: 300, clientY: 200, pointerType: 'mouse' })
+    expect(chip).toBeVisible()
+    fireEvent.pointerMove(screen.getByRole('button', { name: 'Zoom in' }), { clientX: 300, clientY: 200, pointerType: 'mouse' })
+    expect(chip).not.toBeVisible()
+  })
+
   it('shows nothing while nothing waits', () => {
     render(onStage(null))
     fireEvent.pointerMove(screen.getByTestId('paper'), { clientX: 300, clientY: 200, pointerType: 'mouse' })

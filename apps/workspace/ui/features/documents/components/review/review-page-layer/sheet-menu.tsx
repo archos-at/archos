@@ -9,8 +9,10 @@ import type { PagePoint } from '@/lib/annotations/measure-shapes'
 import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import type { DocumentReview, ReviewDraft } from '../../../hooks/use-document-review'
 import type { PageSize } from '../../../hooks/use-sheet-tape'
-import type { FileViewState } from '../../../lib/file-view-machine'
+import type { ReviewCalibration } from '../../../hooks/use-review-calibration'
+import { fileViewOf, type FileViewState } from '../../../lib/file-view-machine'
 import { entriesAt, type MenuEntry, type MenuFacts } from '../../../lib/file-view-menu'
+import { focusBack } from '../../../lib/menu-focus'
 import type { ReviewSpot } from '../../../lib/open-review'
 import { nextStepOf } from '../../../lib/review-balls'
 import { at, pointIn } from '../../../lib/review-overlay-geometry'
@@ -27,6 +29,7 @@ export interface SpotFacts {
 /** What an open file adds: the state its menu follows, the tool's own steps, and the file's actions, last as under ⋯. */
 export interface SheetMenuView {
   state: FileViewState
+  measures: boolean
   takesRooms: boolean
   checkScale: (() => void) | null
   stop: () => void
@@ -95,11 +98,24 @@ export function useMenuSpot(
 
 const LOOKING: FileViewState = { tool: null, wait: null, layers: [] }
 
+export function reviewMenuView(review: DocumentReview, calibration: ReviewCalibration, page: number): SheetMenuView {
+  const { tape } = review
+  const selected = { frame: false, annotation: review.selectedId !== null, room: false }
+  return {
+    state: fileViewOf({ tool: review.tool, tape, draft: review.draft, scale: calibration, unscaled: tape.unscaled(tape.page ?? page), frameHeld: false, selected }),
+    measures: tape.available,
+    takesRooms: false,
+    checkScale: null,
+    stop: () => review.setTool('select'),
+    file: [],
+  }
+}
+
 export function menuFactsAt(review: DocumentReview, host: SheetMenuHost, annotation: AnnotationView | null, spot: SpotFacts | null, page: number, measured: string | null): MenuFacts {
   const editable = annotation !== null && annotation.canEdit && isLive(annotation) && annotation.kind !== 'change'
   return {
     annotate: review.canAnnotate,
-    measure: review.tape.available,
+    measure: host.view ? host.view.measures : review.tape.available,
     ask: host.agent.ask !== null,
     keepRoom: Boolean(spot?.room?.keep),
     countAlike: Boolean(spot?.countAlike),
@@ -113,7 +129,7 @@ export function menuFactsAt(review: DocumentReview, host: SheetMenuHost, annotat
     deletable: annotation !== null && (annotation.canDelete || (annotation.status === 'proposed' && annotation.canEdit)),
     finish: review.tape.canFinish,
     close: review.tape.canClose,
-    asNote: review.canAnnotate && measured !== null,
+    asNote: review.canAnnotate && measured !== null && review.tape.page === page,
     file: (host.view?.file.length ?? 0) > 0,
   }
 }
@@ -137,6 +153,7 @@ export function SheetMenu({
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
+  const [before] = useState(() => document.activeElement)
   const annotation = spot.annotationId ? (review.annotations.find((item) => item.id === spot.annotationId) ?? null) : null
   const facts = annotation ? null : (host.spotAt?.(spot.page, [spot.x, spot.y], size) ?? null)
   const measured = measuredValue(review.tape, t, locale)
@@ -152,6 +169,7 @@ export function SheetMenu({
         sideOffset={2}
         className="w-72"
         data-testid="review-sheet-menu"
+        onCloseAutoFocus={focusBack(before)}
         onKeyDown={(event) => event.key === 'Escape' && event.stopPropagation()}
       >
         <SheetMenuLines

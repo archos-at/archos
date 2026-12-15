@@ -26,5 +26,6 @@ export function useFileMenu(state: DocumentViewState, roundEntries: readonly Act
     extraEntries: [...search, ...(protocol ? [{ type: 'submenu' as const, id: 'protocol', menu: protocol }] : []), ...roundEntries],
     onRenamed: state.onRenamed,
     onDeleted: state.handleDeleted,
+    downloads: state.actions,
   })
 }

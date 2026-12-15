@@ -17,6 +17,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import type { Passage } from '@/lib/annotations/passage-wire'
 import type { FileViewState } from '../../lib/file-view-machine'
 import { entriesAt, type MenuEntry } from '../../lib/file-view-menu'
+import { focusBack } from '../../lib/menu-focus'
 import { selectedPassage, type SelectedPassage } from '../../lib/selected-passage'
 
 /** A right-click on selected words of a text: the passage pill's actions with Kopieren, then the file's own actions. */
@@ -37,7 +38,7 @@ export function PassageMenu({
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const common = useTranslations(commonCopy)
-  const [menu, setMenu] = useState<{ x: number; y: number; passage: SelectedPassage } | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; passage: SelectedPassage; before: Element | null } | null>(null)
   useEffect(() => {
     if (!container) return
     const open = (event: MouseEvent) => {
@@ -45,7 +46,7 @@ export function PassageMenu({
       if (!passage || passage.documentId !== documentId) return
       event.preventDefault()
       const box = container.getBoundingClientRect()
-      setMenu({ x: event.clientX - box.left, y: event.clientY - box.top, passage })
+      setMenu({ x: event.clientX - box.left, y: event.clientY - box.top, passage, before: document.activeElement })
     }
     container.addEventListener('contextmenu', open)
     return () => container.removeEventListener('contextmenu', open)
@@ -83,7 +84,7 @@ export function PassageMenu({
       <DropdownMenuTrigger asChild>
         <span aria-hidden className="pointer-events-none absolute size-px" style={{ left: menu.x, top: menu.y }} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="bottom" sideOffset={2} className="w-64" data-testid="passage-menu">
+      <DropdownMenuContent align="start" side="bottom" sideOffset={2} className="w-64" data-testid="passage-menu" onCloseAutoFocus={focusBack(menu.before)}>
         {lines.map((line, index) => {
           if (line === 'separator') return <DropdownMenuSeparator key={`separator-${index}`} />
           if (line === 'file') return <DropdownMenuEntries key="file" entries={file} />

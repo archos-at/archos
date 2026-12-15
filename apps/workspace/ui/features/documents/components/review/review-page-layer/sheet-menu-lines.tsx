@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
+import { toast } from 'sonner'
 import {
   CalendarDays,
   Check,
@@ -43,6 +44,7 @@ import type { PageSize } from '../../../hooks/use-sheet-tape'
 import type { MenuEntry, MenuHeading, MenuLine } from '../../../lib/file-view-menu'
 import { nextStepOf } from '../../../lib/review-balls'
 import { measuredNote } from '../measure/measured-note'
+import { reviewToast } from '../review-toaster'
 import type { MeasureFrom, MenuSpot, SheetMenuHost, SpotFacts } from './sheet-menu'
 
 export interface Act {
@@ -102,6 +104,7 @@ function useActs({ spot, review, host, size, annotation, room, countAlike, measu
   const here = { page: spot.page, shape: 'point' as const, x: spot.x, y: spot.y, w: null, h: null }
   const step = annotation ? nextStepOf(annotation, { me: review.me, canDecide: review.canAnnotate }) : null
   const view = host.view
+  const failed = () => toast.error(t('review.actionFailed'), reviewToast())
   return {
     annotateHere: { icon: <MessageSquarePlus />, label: t('review.menu.annotateHere'), onSelect: () => {
         review.select(null)
@@ -118,7 +121,7 @@ function useActs({ spot, review, host, size, annotation, room, countAlike, measu
     delegate: {
       icon: annotation?.delegatedBy ? <Undo2 /> : <AgentGlyph className="size-4" />,
       label: annotation?.delegatedBy ? t('review.takeBackFromAgent') : t('review.menu.delegate'),
-      onSelect: () => annotation && void host.agent.delegate?.(annotation).catch(() => undefined),
+      onSelect: () => annotation && void host.agent.delegate?.(annotation).catch(failed),
     },
     delete: { icon: <Trash2 />, label: t('review.delete'), destructive: true, onSelect: () => annotation && host.items.remove(annotation) },
     takeRoom: { icon: <SquareDashed />, label: t('preview.drawingTools.takeRoom'), onSelect: () => onMeasureFrom([...point], size, 'room') },
@@ -192,7 +195,8 @@ const dayAfter = (days: number): string => {
 
 function MarkSubmenu({ entry, annotation, review }: { entry: 'assignee' | 'due' | 'visibleTo'; annotation: AnnotationView; review: DocumentReview }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const update = (changes: Parameters<DocumentReview['update']>[1]) => void review.update(annotation.id, changes).catch(() => undefined)
+  const failed = () => toast.error(t('review.actionFailed'), reviewToast())
+  const update = (changes: Parameters<DocumentReview['update']>[1]) => void review.update(annotation.id, changes).catch(failed)
   const [assignees] = useDocumentAssignees(review.documentId, entry === 'assignee')
   const [Icon, label, attr] = entry === 'assignee' ? [User, t('review.menu.assignee'), 'sheet-menu-assignee'] : entry === 'due' ? [CalendarDays, t('review.menu.due'), 'sheet-menu-due'] : [Eye, t('review.menu.visibleTo'), 'sheet-menu-visible']
   return (

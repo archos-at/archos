@@ -1,4 +1,4 @@
-import { labelAnchor } from '@/components/ui/measure-mark-recipe'
+import { labelAnchor, MEASURE_PROVISIONAL_SIGN } from '@/components/ui/measure-mark-recipe'
 import type { Translator } from '@/i18n'
 import type { PageSize, SheetTape } from '../../../hooks/use-sheet-tape'
 import type { ReviewDraft } from '../../../lib/review-types'
@@ -13,11 +13,12 @@ export function measuredValue(tape: Measured, t: Translator, locale: string): st
   return t('review.measure.onSheet', { value: formatOnSheet(tape.provisional.value, tape.provisional.unit, locale) })
 }
 
-/** The annotation a finished measurement becomes: its value, pinned where its label sits. */
-export function measuredNote(tape: Pick<SheetTape, 'page' | 'points' | 'closed'>, size: PageSize, value: string): ReviewDraft {
+/** The annotation a finished measurement becomes: its value, marked ≈ when the reading is doubtful, pinned where its label sits. */
+export function measuredNote(tape: Pick<SheetTape, 'page' | 'points' | 'closed' | 'doubtful'>, size: PageSize, value: string): ReviewDraft {
   const [x, y] = labelAnchor(
     tape.points.map(([px, py]) => [px * size.width, py * size.height] as const),
     tape.closed
   )
-  return { page: tape.page ?? 1, shape: 'point', x: x / size.width, y: y / size.height, w: null, h: null, body: value }
+  const body = tape.doubtful ? `${MEASURE_PROVISIONAL_SIGN} ${value}` : value
+  return { page: tape.page ?? 1, shape: 'point', x: x / size.width, y: y / size.height, w: null, h: null, body }
 }

@@ -5,7 +5,7 @@ import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { DocumentView } from './document-view'
 import { mockFile } from './document-view.fixtures'
-import { mark, media, serve as serveMarks } from './document-view-marks.fixtures'
+import { mark, media, phone, serve as serveMarks } from './document-view-marks.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
@@ -281,6 +281,17 @@ describe('a right-click on an open file’s page', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Annotate here' })).not.toHaveTextContent(/C$/)
   })
 
+  it('on a phone offers no „Measure from here“, as the rail offers no Messen there', async () => {
+    media(phone)
+    serveMarks([], { canMeasure: true })
+    render(managed())
+    fireEvent.contextMenu(await sheetOf(), { clientX: 200, clientY: 300 })
+    const menu = await screen.findByTestId('review-sheet-menu')
+
+    expect(within(menu).getByRole('menuitem', { name: 'Annotate here' })).toBeInTheDocument()
+    expect(within(menu).queryByRole('menuitem', { name: 'Measure from here' })).toBeNull()
+  })
+
   it('on a pin: that annotation’s own entries, then the file’s', async () => {
     serveMarks([mark({ canEdit: true, canDelete: true })])
     render(managed())
@@ -293,6 +304,9 @@ describe('a right-click on an open file’s page', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Open' })).toBeInTheDocument()
     expect(within(menu).getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument()
     expect(within(menu).getByRole('menuitem', { name: /^Download/ })).toBeInTheDocument()
+
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Delete' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/1/)
   })
 
   it('with Messen in hand: Messen’s own steps, the one Escape does marked, and Escape in the menu leaves Messen in hand', async () => {

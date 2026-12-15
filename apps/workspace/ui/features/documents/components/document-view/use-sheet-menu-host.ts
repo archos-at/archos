@@ -31,6 +31,7 @@ export function useSheetMenuHost(state: DocumentViewState, file: readonly Action
     },
     view: {
       state: fileView.state,
+      measures: state.planTools.has('measure'),
       takesRooms: state.takesRooms,
       checkScale: scaleCheck(calibration, state.planTools.has('measure') ? fileView : null),
       stop: () => review.setTool('select'),

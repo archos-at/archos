@@ -1,12 +1,13 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { Shrink } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import { entriesAt } from '../../lib/file-view-menu'
+import { focusBack } from '../../lib/menu-focus'
 import { measuredValue } from '../review/measure/measured-note'
 import { menuFactsAt, type SheetMenuHost } from '../review/review-page-layer/sheet-menu'
 import { SheetMenuLines } from '../review/review-page-layer/sheet-menu-lines'
@@ -24,6 +25,7 @@ export function DeskMenu({ at, state, host, onClose }: { at: DeskSpot; state: Do
   const viewer = useTranslations(knowledgeCopy)
   const { locale } = useLocale()
   const { review, viewPage } = state
+  const [before] = useState(() => document.activeElement)
   if (!host.view) return null
   const measured = measuredValue(review.tape, t, locale)
   const lines = entriesAt(host.view.state, 'background', { ...menuFactsAt(review, host, null, null, viewPage, measured), asNote: false })
@@ -38,6 +40,7 @@ export function DeskMenu({ at, state, host, onClose }: { at: DeskSpot; state: Do
         sideOffset={2}
         className="w-72"
         data-testid="desk-menu"
+        onCloseAutoFocus={focusBack(before)}
         onKeyDown={(event) => event.key === 'Escape' && event.stopPropagation()}
       >
         <SheetMenuLines

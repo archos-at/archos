@@ -441,7 +441,7 @@ export function MeasureLayer({
           onNote={
             review.canAnnotate
               ? () => {
-                  review.setDraft(measuredNote(tape, size, labelled))
+                  review.setDraft(measuredNote(tape, size, engineValue))
                   tape.clear()
                 }
               : null

@@ -19,7 +19,7 @@ import {
   reingestOffer,
   type DocumentActionKind,
 } from './action-entries'
-import { useDocumentActions, type ActionableDocument } from './use-document-actions'
+import { useDocumentActions, type ActionableDocument, type DocumentActions } from './use-document-actions'
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { documentPathIn, sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
 import { FolderPickerSheet } from '../folder-picker-sheet'
@@ -95,9 +95,12 @@ export function useDocumentActionMenu({
   onTagsUpdated,
   live = true,
   returnsFocusToObject = false,
+  downloads,
 }: Omit<DocumentActionsMenuProps, 'trigger' | 'align' | 'side'> & {
   live?: boolean
   returnsFocusToObject?: boolean
+  /** The host's own actions, so a failed download shows where the host shows it. */
+  downloads?: Pick<DocumentActions, 'download' | 'downloadPdf' | 'isDownloading'>
 }) {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const filesT = useTranslations(filesCopy)
@@ -134,6 +137,7 @@ export function useDocumentActionMenu({
     onMoved,
     folderPath: (folderId, name) => documentPathIn(folders ?? [], folderId, name),
   })
+  const fetching = downloads ?? documentActions
 
   if (!live) return { entries: NO_ENTRIES, dialogs: null, name: documentActions.name, openByKey }
 
@@ -185,7 +189,7 @@ export function useDocumentActionMenu({
     canManage,
     folders,
     destinations,
-    isDownloading: documentActions.isDownloading,
+    isDownloading: fetching.isDownloading,
     isReingesting: documentActions.isReingesting,
     isCancelling: documentActions.isCancelling,
     isMoving: documentActions.isMoving,
@@ -204,8 +208,8 @@ export function useDocumentActionMenu({
           setCopyOpen(true)
         }
       : undefined,
-    onDownload: () => void documentActions.download(),
-    onDownloadPdf: () => void documentActions.downloadPdf(),
+    onDownload: () => void fetching.download(),
+    onDownloadPdf: () => void fetching.downloadPdf(),
     onRename: () => {
       remember()
       setRenameOpen(true)
