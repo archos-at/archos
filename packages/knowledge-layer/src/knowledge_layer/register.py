@@ -29,7 +29,9 @@ SCOPE_PARAGRAPH = (
     "message. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not "
     "there matches nothing, so never invent one), "
     "`folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), "
-    "`doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, "
+    "`doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind "
+    "recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) "
+    "and `shelf=` (project, "
     "office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's "
     "`Path:` line names a place, a folder or one file. "
 )
