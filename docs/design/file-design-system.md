@@ -67,7 +67,7 @@ and today's `house-style`):
 | `color.ink` | Titles and key figures | `#0f0e0d` (`ink`) |
 | `color.text` | Running text | `#2e2c29` (`ink-hover`) |
 | `color.muted` | Labels and secondary text | `#5e5b57` (`ink-muted`) |
-| `color.faint` | Captions, the footer | `#aba8a4` (`ink-faint`) |
+| `color.faint` | Captions, the footer: text, so held to 4.5:1 like the others | `#5e5b57` (`ink-muted`: the brand keeps `ink-faint` off readable text and sets captions and footers in `ink-muted`) |
 | `color.line` | Hairlines and table rules | `#e7e5e3` (`line`) |
 | `color.lineStrong` | The one rule under a table head | `#8a8784` (`line-strong`) |
 | `color.band` | A quiet ground behind a figure row or a table head | `#f2f1f0` (`surface-sunken`) |
@@ -300,7 +300,7 @@ its snapshot tests and every reader in the same pull request.
     "ink":        { "value": "#0f0e0d", "usage": "Titles and key figures." },
     "text":       { "value": "#2e2c29", "usage": "Running text." },
     "muted":      { "value": "#5e5b57", "usage": "Labels and secondary text." },
-    "faint":      { "value": "#aba8a4", "usage": "Captions and the footer." },
+    "faint":      { "value": "#5e5b57", "usage": "Captions and the footer." },
     "line":       { "value": "#e7e5e3", "usage": "Hairlines and table rules." },
     "lineStrong": { "value": "#8a8784", "usage": "The one rule under a table head." },
     "band":       { "value": "#f2f1f0", "usage": "A quiet ground behind a figure row or a table head." },
@@ -339,8 +339,8 @@ entries: `accent1` of the Office theme holds the accent, which leaves room for f
 ### Checks the compiler makes
 
 - Every slot is present and well-formed; an unknown key is refused.
-- `text`, `ink` and `muted` reach 4.5:1 against `paper` and `band`. A system that
-  fails is refused.
+- `text`, `ink`, `muted` and `faint` reach 4.5:1 against `paper` and `band`. A
+  system that fails is refused.
 - `accent` and every `series` colour reach 3:1 against `paper`, the contrast a line
   or a bar needs. A colour that falls short is moved toward `ink` until it does,
   as T3 Code's `graphicColorOn` does for its HTML renders, and `manifest.json` lists
