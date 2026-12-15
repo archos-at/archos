@@ -392,7 +392,7 @@ revision in its shared cache, as skill files are cached.
 | # | Slice | Lands in | Estimate | State |
 |---|---|---|---|---|
 | 1 | The contract and the compiler; the brand default's `design.json` from `packages/brand`; snapshot tests | `packages/document-design`, `packages/brand` | 3 days | not started |
-| 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | not started |
+| 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | built; serves once slice 1's compiled default is in `apps/workspace/shared/document-design/default/` |
 | 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; the `office-*` skills retired; `house-style` deleted; golden files before and after | a migration, `apps/code-runner` | 4 days | not started |
 | 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | not started |
 | 5 | General Sans in files (ADR-0220): the static TTF or OTF weights, licences in the manifest, Word embedding | `packages/brand` | 1 day | not started |
