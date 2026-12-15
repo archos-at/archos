@@ -6164,6 +6164,10 @@
     "de": "Die Zähler neben Postfach sind dezente graue Badges, ebenso wie der Zähler neben E-Mail-Eingang in Dateien."
   },
   {
+    "en": "The cut's height slider now stands upright and slim beside Schnitt, so it no longer covers the building, and the view direction is an arrow under it.",
+    "de": "Der Höhenregler für den Schnitt ist jetzt schmal und senkrecht neben Schnitt angeordnet, sodass er das Gebäude nicht mehr verdeckt; darunter zeigt ein Pfeil die Blickrichtung an."
+  },
+  {
     "en": "The derivation (Herleitung) builds up more calmly while Piloti works: new steps and sources simply appear, and only the lines into the step in progress move. A finished derivation no longer moves.",
     "de": "Die Herleitung baut sich beim Arbeiten von Piloti ruhiger auf: Neue Schritte und Quellen erscheinen einfach, und nur die Linien zu dem Schritt, der gerade läuft, bewegen sich. Eine fertige Herleitung bewegt sich nicht mehr."
   },
