@@ -10,6 +10,7 @@ import { offersAppViews } from './app-host'
 import { type BackendOperation, callBackendOperation } from './backend-operations'
 import { actingDoorOf } from './call-origin'
 import { kindOf } from '@/lib/conversation-context/types'
+import { NOT_AGENT_OWN } from '@/lib/documents/lifecycle-types'
 import {
   type OperationInput,
   OperationInputError,
@@ -170,28 +171,46 @@ export async function runOperation(ctx: McpCallContext, name: string, input: Ope
   const record = (status: number) =>
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision, status, startedAt })
 
-  if (decision === 'propose') {
-    try {
-      const parsed = validateOperationInput(op, input)
-      const proposal = await proposeOperation({ principal: ctx.principal, op, input: parsed })
-      record(202)
-      return {
-        content: [{ type: 'text', text: 'Proposed — the person decides. Nothing was changed.' }],
-        structuredContent: {
-          decision: 'propose',
-          proposalId: proposal.proposalId,
-          summary: proposal.summary,
-          operation: op.name,
-        },
-      }
-    } catch (error) {
-      return operationFailure(op, error, record)
-    }
-  }
+  if (decision === 'propose') return proposeCall(ctx, op, input, record)
   const outcome = await executeOperation(ctx, op, input, startedAt)
   if ('refusal' in outcome) return outcome.refusal
+  if (isOthersWorkRefusal(ctx.principal, outcome.result)) {
+    return proposeCall(ctx, op, input, (status) =>
+      recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'propose', status, startedAt }),
+    )
+  }
   const presented = audienceOf(ctx.principal) === 'agent'
   return fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx), presented)
+}
+
+function isOthersWorkRefusal(principal: AgentPrincipal, result: OperationResult): boolean {
+  if (!isAgentKind(principal.actor) || result.status !== 403 || !isRecord(result.body)) return false
+  const details = result.body.details
+  return isRecord(details) && details.reason === NOT_AGENT_OWN
+}
+
+async function proposeCall(
+  ctx: McpCallContext,
+  op: AgentOperation,
+  input: OperationInput,
+  record: (status: number) => void,
+): Promise<CallToolResult> {
+  try {
+    const parsed = validateOperationInput(op, input)
+    const proposal = await proposeOperation({ principal: ctx.principal, op, input: parsed })
+    record(202)
+    return {
+      content: [{ type: 'text', text: 'Proposed — the person decides. Nothing was changed.' }],
+      structuredContent: {
+        decision: 'propose',
+        proposalId: proposal.proposalId,
+        summary: proposal.summary,
+        operation: op.name,
+      },
+    }
+  } catch (error) {
+    return operationFailure(op, error, record)
+  }
 }
 
 export interface OperationRefusal {

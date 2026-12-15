@@ -255,6 +255,27 @@ describe('an operation pinned as the in-product agent’s own tool (ADR-0221)', 
     expect(forOutsider.structuredContent).toBeUndefined()
   })
 
+  it('turns a direct write the route refuses as another’s work (403 not-agent-own) into a proposal the person decides, for the in-product agent only', async () => {
+    const othersDraft = { status: 403, ok: false, body: { error: 'not yours', code: 'FORBIDDEN', details: { op: 'update', reason: 'not-agent-own' } } }
+    vi.mocked(callOperation).mockResolvedValue(othersDraft)
+
+    const forAgent = await callOperationTool(ctx(turn), delegate)
+
+    expect(proposeOperation).toHaveBeenCalledWith({
+      principal: turn,
+      op: expect.objectContaining({ name: 'task-delegate' }),
+      input: expect.objectContaining({ params: delegate.input.params }),
+    })
+    expect(structured(forAgent)).toMatchObject({ decision: 'propose', proposalId: 'prop_1', operation: 'task-delegate' })
+    expect(recordOperationCalled).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ decision: 'propose', status: 202 }))
+
+    vi.mocked(proposeOperation).mockClear()
+    const forOutsider = await callOperationTool(ctx(person), delegate)
+
+    expect(proposeOperation).not.toHaveBeenCalled()
+    expect(forOutsider.isError).toBe(true)
+  })
+
   it('runs nothing the write gate refuses, and says why', async () => {
     vi.mocked(directWriteRefusal).mockResolvedValueOnce('Not possible: restricted.')
 

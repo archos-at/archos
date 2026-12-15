@@ -333,7 +333,14 @@ writes them any more. `approved` is gone.
   older published or superseded version as a new draft based on the current
   one, and publishing it runs ADR-0216's title-block check (409
   `older_title_block`). The agent withdraws only a round it opened in this
-  conversation, and discards only a draft it made here. Versions older than
+  conversation, and discards only a draft it made here. The same rule holds its
+  text write through the door (`document-version-content-replace`): it writes,
+  without asking, only into a draft it forked in this conversation. Any other
+  draft answers `not-agent-own`, and the door turns that call into a proposal
+  the person accepts, as before the agent wrote drafts directly. An agent call
+  with no conversation owns nothing and gets the same answer: ownership is
+  decided by the call's door (`kindOf(door, source) === 'external'`), never by a missing
+  turn. Versions older than
   migration 0336 count as a person's: the agent's own-work rights start with
   the drafts made after it.
 - **Every agent write carries `ifMatch`**, the hash it read; without it the
@@ -376,6 +383,29 @@ writes them any more. `approved` is gone.
 - **Actors.** Approve, request changes, reject, restore and replacing a draft's
   file are a person's. The agent may create, update and submit, files only at a
   person's request, and withdraws or discards only its own work.
+- **The agent edits a filed text in one turn.** It forks a draft
+  (`document-version-fork`), which keeps the hash of the version it read, and
+  replaces the draft's text with that hash as `ifMatch`
+  (`document-version-content-replace`). Both run without a card, because a draft
+  changes nothing current and the agent writes only its own. The person then
+  decides once: filing the draft or sending it to review, each a proposal.
+  The fork meets the conversation's filing confinement (ADR-0087) before it
+  opens anything, so a confined chat leaves no empty draft holding the
+  document's one open slot. When the agent's write fails or it gives up, it
+  discards its own fork (`document-version-discard`, direct for `agent_own`).
+  A `409` on the fork names the draft already open: the agent writes into that
+  one, which is a proposal unless the draft is its own.
+- **Outside clients' drafts.** A draft forked by an external MCP or A2A client
+  is stamped `created_by_actor = 'agent'` with no conversation
+  (`created_in_conversation_id` null). No chat owns it: the in-product agent
+  can neither write nor discard it directly, and the outside client writes it
+  as the person it acts for.
+- **Who wrote last does not count.** A draft the agent forked stays its own after
+  a person edits it, because `document_versions` records who made a version,
+  not who wrote it last, and a column for that would be a migration for a
+  narrow case. What keeps a person's edit safe is `ifMatch`: the agent writes
+  the whole body over the hash it read, so a person's edit after that read
+  answers `409`, and the agent can overwrite it only after reading it.
 
 The two notions meet in the timeline, and nowhere else: a Fassung under another
 name shows as „Ersetzt“, while a same-name version shows its approval state.

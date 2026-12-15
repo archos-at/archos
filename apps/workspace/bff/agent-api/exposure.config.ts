@@ -283,7 +283,13 @@ export const EXPOSURE = {
   'document-thread-ensure': OFFERED,
   'document-version-approve': OFFERED,
   'document-version-content-get': OFFERED,
-  'document-version-content-replace': OFFERED,
+  'document-version-content-replace': {
+    external: true,
+    agent: true,
+    agentWrites: 'direct',
+    reason:
+      'A draft is work in progress that only filing or approval makes current; the route lets the agent write only into a draft it made in the same conversation (agent_own), always over the ifMatch it read, and any other draft turns the call into a proposal, so the person decides once, on filing or review',
+  },
   'document-version-discard': {
     external: true,
     agent: true,
@@ -292,7 +298,13 @@ export const EXPOSURE = {
       'The transition table lets the agent discard only a draft it made in the same conversation (agent_own); a proposal would ask the person to confirm the agent tidying up its own work',
   },
   'document-version-diff': OFFERED,
-  'document-version-fork': OFFERED,
+  'document-version-fork': {
+    external: true,
+    agent: true,
+    agentWrites: 'direct',
+    reason:
+      'A fork only opens a draft, which changes nothing current and which the agent may discard again; it is stamped as made by the agent in this conversation and held to its filing confinement, so a proposal would ask the person to confirm a step that decides nothing',
+  },
   'document-version-get': OFFERED,
   'document-version-list': OFFERED,
   'document-version-publish': OFFERED,

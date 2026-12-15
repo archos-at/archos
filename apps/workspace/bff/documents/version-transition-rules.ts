@@ -4,7 +4,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { DocumentVersion, DocumentVersionReview } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
-import type { DocumentVersionTransition } from './lifecycle-types'
+import { NOT_AGENT_OWN, type DocumentVersionTransition } from './lifecycle-types'
 import { listReviewCandidates, resolveReviewers } from './reviewers'
 import type { ReviewRoundWrite } from './version-repository'
 import type { TransitionInput } from './version-effects'
@@ -44,17 +44,23 @@ export function assertActor(
   input: TransitionInput,
 ): void {
   if (input.actingHuman !== false || transition.actor === 'either') return
-  if (
-    transition.actor === 'agent_own' &&
-    isAgentOwnWork(version, openRound, input.conversationId, transition.round)
-  ) {
-    return
+  if (transition.actor === 'human') {
+    throw new ForbiddenError(`${transition.op} is a person's decision`, { op: transition.op })
   }
+  assertAgentOwnWork(version, openRound, transition, input.conversationId)
+}
+
+export function assertAgentOwnWork(
+  version: OwnWorkVersion,
+  openRound: OwnWorkRound | null,
+  transition: Pick<DocumentVersionTransition, 'op' | 'round'>,
+  conversationId: string | null | undefined,
+): void {
+  if (isAgentOwnWork(version, openRound, conversationId, transition.round)) return
   throw new ForbiddenError(
-    transition.actor === 'human'
-      ? `${transition.op} is a person's decision`
-      : `The agent may ${transition.op} only a version it made, or a review it opened, in this chat`,
-    { op: transition.op },
+    `The agent may ${transition.op} only a version it made, or a review it opened, in this chat; ` +
+      'a draft a person or another chat made is theirs: tell the person what to change',
+    { op: transition.op, reason: NOT_AGENT_OWN },
   )
 }
 

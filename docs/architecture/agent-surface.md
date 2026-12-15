@@ -641,7 +641,7 @@ ceiling.
 | `agent: 'tool'` | 5 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `pinned_tools.json`) |
 | `agent: 'native:…'` | 12 |
 | `agent: false` | 197 |
-| `agentWrites: 'direct'` | 11 |
+| `agentWrites: 'direct'` | 16 |
 | `platform: true` | 78 |
 | `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
@@ -660,7 +660,16 @@ for (move, rename, folders, assignments: the native tool refuses a chat in no
 project, where the door is the only path) and for the version operations beside
 `conversation_draft_file`. A `document-version-submit` by the agent is a proposal the
 person confirms: the agent never submitted for review before the door, so the door
-does not hand it that power unasked.
+does not hand it that power unasked. Forking a draft (`document-version-fork`) and
+replacing its text (`document-version-content-replace`) run directly: a draft changes
+nothing current, the route lets the agent write only a draft it made in this
+conversation (`agent_own`, as for discard), and every write names the `ifMatch` it
+read, so the person decides once, on filing or review. A direct write the route
+refuses as another's work (`403`, `details.reason: not-agent-own`) becomes a
+proposal in `runOperation`, so the agent asked to fix a person's draft still
+puts a card in front of them. The rule fails closed: the in-product agent is
+known by its door, not by a turn, so its call without a conversation owns no
+draft.
 
 Some native tools have no operation, so the exposure config has no entry for them:
 `execute` runs the agent's own JavaScript in the code runner and keeps the files in

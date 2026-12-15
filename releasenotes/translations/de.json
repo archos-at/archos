@@ -7680,6 +7680,10 @@
     "de": "Wenn Sie bereits eingeloggt sind, zeigt der Header der Website statt „Login“ die Option „App öffnen“ an und führt Sie direkt in die Anwendung, ohne dass Sie die Login-Seite erneut aufrufen müssen."
   },
   {
+    "en": "When you ask ARCHOS to change a text it filed, it now writes the change into a new Fassung right away and asks you once, to file it or to send it for approval, instead of showing two cards for one change.",
+    "de": "Wenn Sie ARCHOS bitten, einen von ARCHOS abgelegten Text zu ändern, schreibt ARCHOS die Änderung jetzt gleich in eine neue Fassung und fragt Sie nur einmal, ob Sie sie ablegen oder zur Freigabe senden, statt für eine Änderung zwei Karten zu zeigen."
+  },
+  {
     "en": "When you ask Piloti to show you files on a topic, it now finds them with the same search you use, in the language of your documents, and the files it offers carry a link that opens that search with every result.",
     "de": "Wenn Sie Piloti bitten, Ihnen Dateien zu einem Thema anzuzeigen, findet es diese jetzt über dieselbe Suche, die Sie selbst verwenden, und in der Sprache Ihrer Dokumente. Die angezeigten Dateien enthalten einen Link, der diese Suche mit allen Ergebnissen öffnet."
   },

@@ -9,10 +9,8 @@ import {
   AGENT_REFUSAL_LOCALE,
   confinementRefusal,
   folderRestrictsReading,
-  requireMayFileFrom,
   type ConversationOrigin,
 } from '@/lib/conversations/restricted-egress'
-import { findProjectInOrg } from '@/lib/projects/repository'
 import { getAccessibleDocument } from './access'
 import { hasPassedScreening, internalRead } from '@/lib/documents/document-reader'
 import { findDocumentInOrg } from './repository'
@@ -25,6 +23,7 @@ import { assertDraftMayBecomeCurrent } from './stale-draft'
 import { transitionPosition } from './version-standing'
 import { runEffects, type TransitionInput } from './version-effects'
 import {
+  assertAgentOwnWork,
   assertGuards,
   assertReviewGuards,
   requireTransitionPermission,
@@ -32,6 +31,7 @@ import {
   stampFor,
 } from './version-transition-rules'
 import { createDocumentVersion, forkDraftVersion } from './version-creation'
+import { requireMayWriteFromConversation } from './conversation-write'
 import {
   compareAndSwapVersionState,
   findDocumentVersion,
@@ -143,6 +143,7 @@ export interface ReplaceVersionOptions {
   actingHuman?: boolean
   op?: Extract<DocumentVersionOp, 'update' | 'replace_file'>
   origin?: ConversationOrigin
+  agentOwnOnly?: true
   versionFields?: { changeNote: string | null }
 }
 
@@ -178,21 +179,11 @@ export async function replaceVersionFile(
   const position = transitionPosition(version.state, openRound !== null)
   const transition = findDocumentVersionTransition(position.from, position.round, op)
   if (!transition) throw noTransition(version, op, position.round === 'open')
-  assertGuards(version, openRound, transition, {
-    ifMatch,
-    actingHuman: options.actingHuman,
-    conversationId: options.origin?.conversationId ?? null,
-  })
+  const conversationId = options.origin?.conversationId ?? null
+  if (options.agentOwnOnly) assertAgentOwnWork(version, openRound, transition, conversationId)
+  assertGuards(version, openRound, transition, { ifMatch, actingHuman: options.actingHuman, conversationId })
   await requireTransitionPermission(session, document, transition)
-  if (options.origin) {
-    const project = document.projectId ? await findProjectInOrg(document.projectId, session.organizationId) : null
-    await requireMayFileFrom(options.origin, {
-      organizationId: session.organizationId,
-      projectId: project ? project.id : null,
-      projectCollection: project?.collectionName ?? document.collectionName,
-      folderId: document.folderId,
-    })
-  }
+  if (options.origin) await requireMayWriteFromConversation(session, document, options.origin)
 
   const rendered = await render(document, version)
   const swapped = await writeVersionContent({

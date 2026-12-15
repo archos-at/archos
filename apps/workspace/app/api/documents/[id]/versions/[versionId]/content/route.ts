@@ -1,6 +1,7 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { refuseLicensedFileForAgent } from '@/lib/base-knowledge/door-guard'
 import { replaceVersionContent, toDocumentVersionView } from '@/lib/documents/lifecycle'
+import { draftWriteOf, draftWriter } from '@/lib/documents/draft-writer'
 import { readVersionContent } from '@/lib/documents/version-content'
 import { replaceContentRequestSchema } from '@/lib/documents/lifecycle-types'
 
@@ -27,20 +28,16 @@ export const GET = apiRoute<Params>(
 export const PUT = apiRoute<Params>(
   async ({ session, params, request }) => {
     const { content, ifMatch } = await parseJsonBody(request, replaceContentRequestSchema)
-    const version = await replaceVersionContent(
-      session,
-      params.id,
-      params.versionId,
-      content,
-      ifMatch,
-      { request },
-    )
+    const version = await replaceVersionContent(session, params.id, params.versionId, content, ifMatch, {
+      request,
+      ...draftWriteOf(await draftWriter()),
+    })
     return { version: await toDocumentVersionView(session.organizationId, version) }
   },
   {
     authz: {
       enforcedBy:
-        'replaceVersionContent -> getAccessibleDocument + requireProjectAccess (project:documents:write | project:edit, AND project:documents:generate)',
+        'replaceVersionContent -> getAccessibleDocument + requireProjectAccess (project:documents:write | project:edit, AND project:documents:generate); the in-product agent only on a draft it made in its chat, under its filing confinement (fails closed without a chat)',
     },
   }
 )

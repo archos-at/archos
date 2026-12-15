@@ -57,7 +57,7 @@ vi.mock('@/lib/projects/repository', async (importOriginal) => ({
 import { getAccessibleDocument } from './access'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { ConflictError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError } from '@/lib/api/errors'
 import { listReviewCandidates, resolveReviewers } from './reviewers'
 import { findDocumentVersion, findOpenVersion, findPublishedVersion } from './version-repository'
 import { renderVersionBytes, writeVersionContent } from './version-content'
@@ -210,5 +210,55 @@ describe('replaceVersionContent', () => {
         stamp: expect.objectContaining({ state: 'draft', reviewComment: null }),
       }),
     )
+  })
+
+  describe('the agent in a conversation writes only the draft it made there (agent_own, as discard)', () => {
+    const agentTurn = {
+      actingHuman: false,
+      agentOwnOnly: true,
+      origin: { conversationId: 'conv_1', locale: 'en' as const },
+    } as const
+
+    it('writes into the draft it forked in this conversation', async () => {
+      vi.mocked(findDocumentVersion).mockResolvedValue(
+        version({ state: 'draft', createdByActor: 'agent', createdInConversationId: 'conv_1' }),
+      )
+
+      await replaceVersionContent(session, 'doc_1', 'ver_1', '# Notiz', 'sha256:abc', agentTurn)
+
+      expect(writeVersionContent).toHaveBeenCalled()
+    })
+
+    it.each([
+      ['a person', version({ state: 'draft' })],
+      ['the agent in another conversation', version({ state: 'draft', createdByActor: 'agent', createdInConversationId: 'conv_2' })],
+    ])('refuses a draft %s made, names why, and writes nothing', async (_who, draft) => {
+      vi.mocked(findDocumentVersion).mockResolvedValue(draft)
+
+      const refusal = replaceVersionContent(session, 'doc_1', 'ver_1', '# Notiz', 'sha256:abc', agentTurn)
+
+      await expect(refusal).rejects.toBeInstanceOf(ForbiddenError)
+      await expect(refusal).rejects.toMatchObject({ details: { reason: 'not-agent-own' } })
+      expect(writeVersionContent).not.toHaveBeenCalled()
+    })
+
+    it('refuses an agent call that carries no chat even on a draft the agent made, so a turn without a conversation fails closed', async () => {
+      vi.mocked(findDocumentVersion).mockResolvedValue(
+        version({ state: 'draft', createdByActor: 'agent', createdInConversationId: 'conv_1' }),
+      )
+
+      const refusal = replaceVersionContent(session, 'doc_1', 'ver_1', '# Notiz', 'sha256:abc', { actingHuman: false, agentOwnOnly: true })
+
+      await expect(refusal).rejects.toMatchObject({ details: { reason: 'not-agent-own' } })
+      expect(writeVersionContent).not.toHaveBeenCalled()
+    })
+
+    it('still lets an internal agent write, such as a revision run, into the draft a person asked it to revise', async () => {
+      vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
+
+      await replaceVersionContent(session, 'doc_1', 'ver_1', '# Notiz', 'sha256:abc', { actingHuman: false })
+
+      expect(writeVersionContent).toHaveBeenCalled()
+    })
   })
 })
