@@ -385,7 +385,7 @@ export const bim: typeof en.bim = {
   viewer: {
     canvasLabel: '3D-Ansicht des IFC-Modells',
     keyboardHint:
-      'Pfeiltasten drehen, Umschalt mit Pfeiltaste verschiebt, Plus und Minus zoomen, F passt das Modell ein, die Kontextmenütaste oder Umschalt mit F10 öffnet die Aktionen für das gewählte Bauteil. Beim Messen setzt Eingabe einen Punkt, Esc bricht ab. Alle Bauteile stehen zusätzlich als Liste unter „Details“.',
+      'Pfeiltasten drehen, Umschalt mit Pfeiltaste verschiebt, Plus und Minus zoomen, F passt das Modell ein, die Kontextmenütaste oder Umschalt mit F10 öffnet die Aktionen für das gewählte Bauteil. Beim Messen setzt Eingabe einen Punkt, Esc bricht ab. Mit der Maus wählt Umschalt-Klick weitere Bauteile, Ziehen mit gedrückter Befehls- oder Strg-Taste alles in einem Rahmen. Alle Bauteile stehen zusätzlich als Liste unter „Details“.',
     xray: 'Durchsichtig',
     xrayHint: 'Zuerst ein Bauteil auswählen oder eine markierte Antwort öffnen',
     xrayNeedsTarget: 'Erst ein Bauteil wählen',
