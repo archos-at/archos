@@ -99,7 +99,10 @@ def test_empty_search_message_steers_and_forbids_invented_citations() -> None:
 def test_knowledge_search_description_is_a_contract_for_the_evidence_tool() -> None:
     desc = _KNOWLEDGE_SEARCH_DESCRIPTION
     assert "evidence" in desc.lower()
-    assert "surface_documents" in desc
+    assert "surface_documents" not in desc, "intake has no surface_documents; the chat wording adds it"
+    from knowledge_layer.chat_binding import CHAT_WORDING
+
+    assert any("surface_documents" in chat for _, chat in CHAT_WORDING["knowledge_search"])
     assert "file_name=" in desc and "never invent" in desc
     assert "Citation" in desc
     assert "WHEN TO CALL" not in desc and "WHEN NOT TO CALL" not in desc
