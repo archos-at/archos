@@ -152,24 +152,45 @@ export function renderTokensCss(tokens) {
   return `${HEADER}\n${blocks.join('\n')}\n`
 }
 
+function lightColor(tokens, purpose) {
+  const byName = new Map(tokens.color.tokens.map((t) => [t.name, t]))
+  const light = (name) => {
+    const token = byName.get(name)
+    if (!token) throw new Error(`tokens.json has no colour "${name}" (${purpose})`)
+    const value = isThemed(token.value) ? token.value.light : token.value
+    return isAlias(value) ? light(value.slice(1, -1)) : value
+  }
+  return light
+}
+
+export const DOCUMENT_DESIGN = resolve(BRAND, '../document-design/default')
+
+export function renderDocumentDesign(tokens, identity) {
+  const light = lightColor(tokens, 'design.json')
+  const slot = ({ value, usage }) => ({ value: isAlias(value) ? light(value.slice(1, -1)) : value, usage })
+  const { color, type, page } = tokens.document
+  const colors = Object.fromEntries(Object.entries(color).map(([name, value]) => [name, Array.isArray(value) ? value.map(slot) : slot(value)]))
+  const design = {
+    schema: 1,
+    name: `${identity.name} Design`,
+    color: colors,
+    type,
+    page,
+    assets: { logo: null, letterhead: null },
+    templates: { docx: null, pptx: null, xlsx: null },
+  }
+  return `${JSON.stringify(design, null, 2)}\n`
+}
+
+export function renderDocumentDesignFromSources() {
+  const read = (name) => JSON.parse(readFileSync(join(BRAND, name), 'utf8'))
+  return renderDocumentDesign(read('tokens.json'), read('identity.json'))
+}
+
 /**
  * Everything dist/ holds, keyed by the path under dist/. Pure: reads the sources, writes nothing.
  * @returns {Map<string, string | Buffer>}
  */
-const DOCUMENT_COLORS = ['surface', 'surface-sunken', 'line', 'line-strong', 'ink', 'ink-hover', 'ink-muted', 'ink-faint', 'markup', 'markup-soft']
-
-export function renderDocumentColors(tokens) {
-  const byName = new Map(tokens.color.tokens.map((t) => [t.name, t]))
-  const light = (name) => {
-    const token = byName.get(name)
-    if (!token) throw new Error(`tokens.json has no colour "${name}" (document-colors.json)`)
-    const value = isThemed(token.value) ? token.value.light : token.value
-    return isAlias(value) ? light(value.slice(1, -1)) : value
-  }
-  const colors = Object.fromEntries(DOCUMENT_COLORS.map((name) => [name, light(name)]))
-  return `${JSON.stringify(colors, null, 2)}\n`
-}
-
 export function renderDist() {
   const tokens = JSON.parse(readFileSync(join(BRAND, 'tokens.json'), 'utf8'))
   for (const group of [...SCALAR_GROUPS, 'color', 'shadow']) {
@@ -181,7 +202,6 @@ export function renderDist() {
   const out = new Map()
   out.set('tokens.css', renderTokensCss(tokens))
   out.set('tokens.vars.css', renderVarsCss(tokens))
-  out.set('document-colors.json', renderDocumentColors(tokens))
   out.set('components.css', readFileSync(join(BRAND, 'css/components.css')))
   out.set('motion.css', readFileSync(join(BRAND, 'css/motion.css')))
   out.set('covers.css', readFileSync(join(BRAND, 'css/covers.css')))
@@ -204,5 +224,6 @@ export function writeDist(outputs) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   writeDist(renderDist())
-  console.log(`built ${resolve(BRAND, 'dist')}`)
+  writeFileSync(join(DOCUMENT_DESIGN, 'design.json'), renderDocumentDesignFromSources())
+  console.log(`built ${resolve(BRAND, 'dist')} and ${join(DOCUMENT_DESIGN, 'design.json')}`)
 }

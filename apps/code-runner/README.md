@@ -43,6 +43,9 @@ and answers `200` with
   hashed (SHA-256) before the run and compared after it.
 - `deleted` lists the files sent in that are gone after the run (removed or renamed), sorted. The
   agent removes them from the conversation's working files.
+- A `.ttf` or `.otf` file sent under `/workspace/design/fonts/` is a face Typst can set text in
+  ([Typst](#typst)). The runner treats `/workspace/design/` like any other input; the agent keeps it
+  read-only and drops what a run changes there.
 - `language` defaults to `js`. `ts` strips types with `sucrase` (`transforms: ["typescript"]`) inside
   the worker before the run; plain JavaScript sent as `ts` passes through unchanged, which is what the
   agent sends. The measured cost is about 2 ms per run.
@@ -208,7 +211,8 @@ task runner:serve     # build, then node bin/server.mjs on :8080
 (`packages/agent/tests/tools/execute/test_execute_with_the_runner.py`, marker `code_runner`): it
 starts `node bin/server.mjs` on a free port (`PORT=0`, the port read from its first log line), runs
 three office modules from its `fixtures/` (Word memo, Excel area schedule with `SUM`, vega chart) through
-`agent.tools.execute.run.execute` into an in-memory draft store, checks the bytes with `zipfile` and
+`agent.tools.execute.run.execute` into an in-memory draft store, sets a PDF in a face the design system
+mounts under `/workspace/design/fonts/`, checks the bytes with `zipfile` and
 openpyxl, rewrites the workbook in a second run (draft version 1 to 2), files all three through
 `file_draft` with only `bff_http.post_json` stubbed, and checks a thrown error and an endless loop.
 It needs the root venv as well as this toolchain, so CI runs it in its own `runner-e2e` job. About
@@ -216,13 +220,15 @@ It needs the root venv as well as this toolchain, so CI runs it in its own `runn
 grace. `pyproject.toml`'s `addopts` deselects the marker everywhere else; the test skips itself
 when node or the build is missing, which the task's build step rules out.
 
-The skills' scripts are not in this repository: every skill is a folder in the database
-(ADR-0206), so `test/skill-scripts.test.mjs` skips unless `SKILLS_DIR` names a folder of skill
-folders. A library change (`libraries.json`, `house-style`, the bundle) runs it against the skills
-live on dev: export each (`platform-skill-export` on the platform door, or Export in Platform →
+Every skill is a folder in the database (ADR-0206), seeded by a migration. `test/skill-scripts.test.mjs`
+runs the folders `SKILLS_DIR` names, and skips without it. `task runner:test` sets it to the folders
+the migrations seed, which `node build/seeded-skills.mjs <dir>` writes (the last seed of each name,
+renames followed). On a library change (`libraries.json`, the bundle) run it against the skills live
+on dev too: export each (`platform-skill-export` on the platform door, or Export in Platform →
 Skills), unzip them side by side, and run
 `SKILLS_DIR=<that folder> node --test test/skill-scripts.test.mjs` after `node build/build.mjs`.
-Each folder is mounted at `/workspace/skills/<name>/`; what a `scripts/sample-*` script writes is
+Each folder is mounted at `/workspace/skills/<name>/` beside the brand default design system at
+`/workspace/design/`; what a `scripts/sample-*` script writes is
 handed to the others under `/workspace/in/`; every other script runs, in as many passes as its
 inputs need, and each file it writes must open as its type. Without Docker the scripts that drive
 the browser are skipped and named. A script this breaks breaks for every office.
@@ -337,6 +343,12 @@ markup as `sys.inputs`. A compile error throws with Typst's diagnostics (`main.t
   0.4.1 and 0.3.4 (the drawing layer each of them pins) and `oxifmt`, each with its sha256. The build
   downloads a package from `packages.typst.org` once, checks the hash, and caches it in
   `node_modules/.cache/typst-packages`; at run time an import of any other package fails and names it.
+- **A run's own faces come from `/workspace/design/fonts/`.** When a run first compiles, `src/typst.js`
+  reads every `.ttf` and `.otf` file there (the fonts of the design system the agent sends with every
+  run, [file-design-system.md](../../docs/design/file-design-system.md#how-a-run-gets-it)) through the
+  isolate's `node:fs` and adds it beside the bundled faces with `add_raw_font`; other files there are
+  passed over, and a run without the folder gets the bundled faces only. The compiler lives in the run's
+  isolate, so one run's faces never reach the next (`test/typst.test.mjs`).
 - **Licences.** Everything is permissive except `cetz`, LGPL-3.0-or-later, shipped unmodified as Typst
   source; the build admits it only because its entry carries `license_note`.
 - **Cost.** 28 MiB of WebAssembly and 2.7 MiB of fonts and packages per workerd process (mapped, idle
@@ -369,7 +381,6 @@ refuses a scoped specifier, so a scoped package gets a `name` without `/` and it
 run. `entry` names a local module to bundle instead of the package itself.
 
 A first-party module has no npm package: `"local": true` and its `entry` under `src/`, and the build
-skips the pin and licence checks. `house-style` (`src/house-style/`) is one: the house look of the
-agent's files, built on the brand's print colours, which `packages/brand/sync.mjs` copies into
-`src/house-style/brand/document-colors.json`. Change a colour in `packages/brand/tokens.json`, never
-in that copy.
+skips the pin and licence checks. `agent-tools` is one. No module carries a look: a run reads the
+office's design system at `/workspace/design/` (ADR-0219), and an import of the retired
+`house-style` fails like any library outside the table.

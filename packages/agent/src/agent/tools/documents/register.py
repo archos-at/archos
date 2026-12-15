@@ -25,7 +25,6 @@ from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
 from nat.plugin_api import register_function
 
-from ..execute.runner_client import WORKSPACE as RUN_WORKSPACE
 from ..execute.trace import filed_scores
 from .cards import draft_title
 from .cards import emit_draft_card
@@ -38,6 +37,7 @@ from .draft_store import FILED_VERSION_KEY
 from .draft_store import MADE_BY_RUN
 from .draft_store import DraftBackend
 from .draft_store import DraftUsage
+from .draft_store import draft_path
 from .draft_store import filing_record
 from .draft_store import get_draft_backend
 from .draft_store import modernize_draft_path
@@ -483,15 +483,8 @@ declare(
 class PresentDraftConfig(FunctionBaseConfig, name="present_draft"): ...
 
 
-def _draft_path(path: str) -> str:
-    candidate = modernize_draft_path(path.strip())
-    if candidate.startswith(RUN_WORKSPACE):
-        return DRAFT_ROOT + candidate[len(RUN_WORKSPACE) :]
-    return candidate
-
-
 async def run_present_draft(path: str, title: str | None = None) -> str:
-    path = _draft_path(path)
+    path = draft_path(path)
     if not path.startswith(DRAFT_ROOT) or path == DRAFT_ROOT or ".." in path:
         return (
             f"Error: `{path}` is not in the working directory. Only a file written under `{DRAFT_ROOT}` can be shown."

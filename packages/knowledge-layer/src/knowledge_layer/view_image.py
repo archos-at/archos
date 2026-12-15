@@ -3,6 +3,8 @@ import base64
 import io
 import logging
 import os
+from collections.abc import Awaitable
+from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import replace
 from functools import partial
@@ -31,6 +33,7 @@ from .view_regions import Region
 from .view_regions import parse_region
 from .view_rendering import _crop_image_region
 from .view_rendering import _normalize_image_to_jpeg
+from .view_rendering import render_pdf_page
 
 logger = logging.getLogger(__name__)
 
@@ -434,6 +437,57 @@ async def render_view(
     except AmbiguousDocumentName:
         return f"[{tool}] {ambiguous_name_message(file_name)}"
     return _with_remaining(viewed)
+
+
+async def render_loaded_view(
+    what: str,
+    page_number: int = 1,
+    region: object = None,
+    *,
+    load: Callable[[], Awaitable[bytes | str]],
+    picture: bool,
+    limits: ViewLimits | None = None,
+    tool: str = "look",
+) -> View | str:
+    limits = limits or ViewLimits()
+    if page_number < 1:
+        return f"[{tool}] Invalid page number {page_number}: pages are 1-based."
+    if picture and page_number != 1:
+        return f"[{tool}] {_capital(what)} is one image; it has no page {page_number}."
+    parsed, refusal = await _gate("", what, region, tool, overview=region is None)
+    if refusal is not None:
+        return refusal
+    loaded = await load()
+    if isinstance(loaded, str):
+        return loaded
+    if picture:
+        describe = _capital(what).replace("{", "{{").replace("}", "}}") + " ({size})."
+        viewed = await _raster_view(loaded, parsed, limits, describe, what, tool)
+    else:
+        viewed = await _pdf_view(loaded, page_number, parsed, limits, what, tool)
+    return _with_remaining(viewed)
+
+
+def _capital(what: str) -> str:
+    return what[:1].upper() + what[1:]
+
+
+async def _pdf_view(
+    pdf: bytes, page_number: int, region: Region | None, limits: ViewLimits, what: str, tool: str
+) -> View | str:
+    try:
+        drawn = await _off_loop(limits.timeout, render_pdf_page, pdf, page_number, region, limits.max_dim)
+    except Exception as e:  # noqa: BLE001 - fail-open contract
+        logger.warning("look: page %d of %s could not be drawn: %s", page_number, what, e)
+        return f"[{tool}] Could not draw page {page_number} of {what}: {type(e).__name__}."
+    if isinstance(drawn, int):
+        return f"[{tool}] {_capital(what)} has no page {page_number}; it has {drawn}."
+    jpeg, width, height, pages = drawn
+    if region is None:
+        return View(f"Page {page_number} of {pages} of {what} ({width}x{height}px).", jpeg, width, height)
+    note_region_viewed()
+    shown = f"page {page_number} of {pages} of {what}"
+    return View(_region_text(shown, region, width, height, False), jpeg, width, height, region, what=shown)
 
 
 async def view_image(

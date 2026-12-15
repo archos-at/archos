@@ -15,12 +15,12 @@ tasks:
       - node build/build.mjs
 
   runner:test:
-    desc: 'apps/code-runner: build, then the contract, isolation, library and browser suites against a real workerd'
+    desc: 'apps/code-runner: build, then the contract, isolation, library, browser and seeded skills suites against a real workerd'
     dir: apps/code-runner
     cmds:
       - task: runner:build
       - task: browser:image
-      - node --test --test-concurrency=1 'test/*.test.mjs'
+      - export SKILLS_DIR="$(mktemp -d)" && node build/seeded-skills.mjs "$SKILLS_DIR" && node --test --test-concurrency=1 'test/*.test.mjs'
 
   runner:e2e:
     desc: 'apps/code-runner: build, then the agent''s execute and file_draft tools against the real runner (needs the venv)'

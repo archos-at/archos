@@ -46,7 +46,7 @@ def changed_files(base: str, head: str) -> list[str]:
 
 
 def added_files(base: str, head: str) -> list[str]:
-    result = _git("diff", "--name-only", "--diff-filter=A", *_revs(base, head).split())
+    result = _git("diff", "--name-only", "--no-renames", "--diff-filter=A", *_revs(base, head).split())
     return [line.strip() for line in result.stdout.decode().splitlines() if line.strip()]
 
 

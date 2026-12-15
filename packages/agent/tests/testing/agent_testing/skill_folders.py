@@ -33,9 +33,9 @@ def platform_skill(name: str, files: dict[str, bytes], *, revision: str = "rev-1
 def office_skill_folders() -> tuple[Skill, Skill, Skill]:
     return (
         platform_skill(
-            "office-word",
-            {"SKILL.md": b"---\nname: office-word\n---\n\nWord.", "scripts/memo.js": b"import { x } from 'y';\n"},
+            "docx",
+            {"SKILL.md": b"---\nname: docx\n---\n\nWord.", "scripts/memo.js": b"import { x } from 'y';\n"},
         ),
-        platform_skill("office-excel", {"SKILL.md": b"---\nname: office-excel\n---\n\nExcel."}),
-        platform_skill("office-pdf", {"SKILL.md": b"---\nname: office-pdf\n---\n\nPDF."}),
+        platform_skill("xlsx", {"SKILL.md": b"---\nname: xlsx\n---\n\nExcel."}),
+        platform_skill("pdf", {"SKILL.md": b"---\nname: pdf\n---\n\nPDF."}),
     )

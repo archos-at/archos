@@ -18,6 +18,7 @@ const BRAND_TOKENS = 'shared/brand/tokens.vars.css'
 const inTree = (path: string): boolean =>
   (path.startsWith('app/') || path.startsWith('ui/') || path.startsWith('shared/')) &&
   !path.startsWith('shared/brand/') &&
+  !path.startsWith('shared/document-design/') &&
   !path.split('/').includes('dev')
 
 const tsFiles = (): string[] => productionSources().filter(inTree)

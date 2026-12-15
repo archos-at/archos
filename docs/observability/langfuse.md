@@ -169,7 +169,9 @@ label, nor a person's name: the document id, and `annotations`, `live` and
 mark's `number`, the changed `fields`, its `status` and whether the note was
 posted (`noted`) for `update`, `number` and `deleted` for `delete`, the mark's
 `number` and its `replies` for `reply`, `peers`,
-`drafts` and `selected` for `room`, `viewed` for `look`, `ok` for a gesture. A
+`drafts` and `selected` for `room`, `viewed` for `look` (whose input also says
+whether it looked at a `draft`; an Office draft's PDF is a `workspace.call` step
+beside it), `ok` for a gesture. A
 refusal is `{"refused": <code>}`: `no_envelope`, `unresolved_document`,
 `no_document_subject`, `forbidden`, `not_found`, `conflict`, `invalid`,
 `assignee_unclear`, `unreachable`, `invalid_arguments`, or `restricted` (a write everyone who opens
@@ -186,7 +188,9 @@ input: the run's ordinal in the turn (`run`), the script's `code_chars` and
 whether named documents were passed (`documents`) and how many
 (`documents_named`), how many tool results were handed over (`data_named`),
 the `input_files` and `input_bytes` sent (the working directory plus those
-documents and results) and `timeout_s`. Its output: `status` (`ok`,
+documents and results, the skill folders and the design system) and `timeout_s`, and, when the run
+got one, `design_system` with its `scope`, `name` and `revision`, which look its files took
+([file-design-system.md](../design/file-design-system.md#how-a-run-gets-it)). Its output: `status` (`ok`,
 `error`, `timeout`, `unavailable`, `refused`), `reason` on an unavailable or
 refused run (`no_runner`, `unreachable`, `busy`, `http_error`;
 `no_conversation`, `no_envelope`, `unresolved`, `base_corpus`, `too_large`,

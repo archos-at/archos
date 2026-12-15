@@ -33445,6 +33445,630 @@
         }
       }
     },
+    "/api/design-systems/check": {
+      "post": {
+        "operationId": "design-system-check",
+        "summary": "Check a proposed design system without saving it",
+        "description": "Compiles a proposed `design` with the files of `from` (an id from design-system-list) and saves nothing. Returns `accepted`, the compiler’s `problems` (such as text under 4.5:1) and the `lifted` colours. Then design-system-create or design-system-update.",
+        "tags": [
+          "organization"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "design": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "description": "The whole design.json, as design-system-get answers `design`."
+                  },
+                  "readme": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 65536,
+                    "description": "README.md: the rules, as prose that names slots."
+                  },
+                  "from": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The system whose files (fonts, assets, templates) to start from; default `platform-default`."
+                  }
+                },
+                "required": [
+                  "design"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Check a proposed design system without saving it",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/design-systems": {
+      "post": {
+        "operationId": "design-system-create",
+        "summary": "Create the office’s or a project’s design system",
+        "description": "Starts from the files, design and README of `from` (default the brand default) and takes `design`, `readme` and `name` where given. With `projectId`, the project’s own system; else the office’s. Each holds one (409). Returns `designSystem` (`id`, `revision`, `lifted` colours, `unusedFiles`: faces no slot names yet). Compiled first: a refused system is a 422 with `details.problems` and nothing is saved.",
+        "tags": [
+          "organization"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "description": "Sets design.json `name`.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "projectId": {
+                    "description": "For one project (from project-list); omit for the office’s.",
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "from": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The system whose files (fonts, assets, templates) to start from; default `platform-default`."
+                  },
+                  "design": {
+                    "description": "design.json; omit to take the `from` system’s.",
+                    "type": "object",
+                    "additionalProperties": {}
+                  },
+                  "readme": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 65536,
+                    "description": "README.md: the rules, as prose that names slots."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Create the office’s or a project’s design system",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "get": {
+        "operationId": "design-system-list",
+        "summary": "List the office’s design systems",
+        "description": "The office’s own system, each project’s own (with `projectId`) and the brand default (`platform-default`), each with `id`, `name`, `scope` and `revision`; `nextCursor` pages. The office’s applies to every project without its own. Read one with design-system-get.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default 50, max 200.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Default 50, max 200."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the office’s design systems",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/design-systems/{id}": {
+      "delete": {
+        "operationId": "design-system-delete",
+        "summary": "Delete a design system",
+        "description": "Deletes a stored system by `id` (from design-system-list). A project’s own: the project falls back to the office’s; the office’s: projects without their own fall back to the brand default.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "From design-system-list."
+            },
+            "description": "From design-system-list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Delete a design system",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "get": {
+        "operationId": "design-system-get",
+        "summary": "Read a design system: slots, rules, fonts and compiled files",
+        "description": "The office’s look as data, to set your own files in it; `id` from design-system-resolve. Returns `designSystem`: `design` (colour, type and page slots, each with a `usage` line), `readme` (the rules), `manifest` (fonts with licence and `embed`, `lifted` colours, `revision`, `locale`) and `files` (`path`, `bytes`, `sha256`). Small `build/` files (Office theme, Word and Excel styles, Typst, Vega) come as `text`; pass `path` for any other file’s bytes, such as `build/print.css` or an embeddable font.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "From design-system-resolve; the brand default is `platform-default`."
+            },
+            "description": "From design-system-resolve; the brand default is `platform-default`."
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "A `files[].path`: answers that file’s bytes instead.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "description": "A `files[].path`: answers that file’s bytes instead."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read a design system: slots, rules, fonts and compiled files",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "patch": {
+        "operationId": "design-system-update",
+        "summary": "Change a design system’s slots or rules",
+        "description": "Replaces `design` (all slots; a face’s licence `embed`) and/or `readme`; `id` from design-system-list. To name a new face, put its file with design-system-file-put first. Returns `designSystem` (`id`, `revision`, `lifted` colours, `unusedFiles`: faces no slot names yet). Compiled first: a refused system is a 422 with `details.problems` and nothing is saved.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "From design-system-list."
+            },
+            "description": "From design-system-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "design": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "description": "The whole design.json, as design-system-get answers `design`."
+                  },
+                  "readme": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 65536,
+                    "description": "README.md: the rules, as prose that names slots."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Change a design system’s slots or rules",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/design-systems/{id}/files/{path}": {
+      "delete": {
+        "operationId": "design-system-file-delete",
+        "summary": "Remove a file from a design system",
+        "description": "Removes the file at `path` (from design-system-get `files`). A file a slot still names is refused (422); change the slot with design-system-update first.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "From design-system-list."
+            },
+            "description": "From design-system-list."
+          },
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "description": "`fonts/` (.ttf, .otf, a licence .txt), `assets/` (.svg) or `templates/` (.dotx, .potx, .xltx)."
+            },
+            "description": "`fonts/` (.ttf, .otf, a licence .txt), `assets/` (.svg) or `templates/` (.dotx, .potx, .xltx)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Remove a file from a design system",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "put": {
+        "operationId": "design-system-file-put",
+        "summary": "Add or replace a font, logo or template of a design system",
+        "description": "Stores `body.contentBase64` (at most 16 MiB; 24 MiB a system) at `path`. A face is used once a slot names it with design-system-update. Returns `designSystem` (`id`, `revision`, `lifted` colours, `unusedFiles`: faces no slot names yet). Compiled first: a refused system is a 422 with `details.problems` and nothing is saved.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "From design-system-list."
+            },
+            "description": "From design-system-list."
+          },
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "description": "`fonts/` (.ttf, .otf, a licence .txt), `assets/` (.svg) or `templates/` (.dotx, .potx, .xltx)."
+            },
+            "description": "`fonts/` (.ttf, .otf, a licence .txt), `assets/` (.svg) or `templates/` (.dotx, .potx, .xltx)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The raw bytes of the request. Over MCP send them as body.contentBase64.",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Add or replace a font, logo or template of a design system",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/design-systems/resolved": {
+      "get": {
+        "operationId": "design-system-resolve",
+        "summary": "Which design system a project’s files get",
+        "description": "Call before you make a file for the office (a report, a deck, a sheet, a chart) so it takes the office’s look. With `projectId` (from project-list), the system that project’s files get; without it, the office’s. Returns `designSystem`: `id`, `name`, `scope` (`project`, `organization`, or `platform`: the brand default), `revision` and `locale`. Read it with design-system-get by `id`.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The project, from project-list; omit for the office’s own.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The project, from project-list; omit for the office’s own."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Which design system a project’s files get",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/organization/office-conventions": {
       "post": {
         "operationId": "office-conventions-decide",
@@ -36229,6 +36853,89 @@
           "title": "Turn zero data retention on or off",
           "readOnlyHint": false,
           "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/design-system": {
+      "put": {
+        "operationId": "project-design-system-set",
+        "summary": "Give a project a design system of its own, or the office’s",
+        "description": "Copies the system `designSystemId` (from design-system-list) as the project’s own, replacing any it had; `null` removes it, so the project takes the office’s. Returns `designSystem` or null; design-system-resolve confirms.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project, from project-list."
+            },
+            "description": "The project, from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "designSystemId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "A system from design-system-list, copied as the project’s own; null: the office’s."
+                  }
+                },
+                "required": [
+                  "designSystemId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Give a project a design system of its own, or the office’s",
+          "readOnlyHint": false,
+          "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
         }

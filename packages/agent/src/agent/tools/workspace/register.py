@@ -35,6 +35,8 @@ from .cards import REVISION_COMPARE_OPERATION
 from .cards import emit_operation_proposal_card
 from .cards import emit_revision_compare_card
 from .cards import proposal_from
+from .client import CALL_OPERATION
+from .client import ToolResult
 from .client import WorkspaceError
 from .client import call_tool_result
 
@@ -47,7 +49,7 @@ WORKSPACE_SHELF = "workspace"
 SERVER_TOOLS = {
     "search": "search-operations",
     "describe": "describe-operation",
-    "call": "call-operation",
+    "call": CALL_OPERATION,
     "report_missing": "report-missing-operation",
 }
 
@@ -217,6 +219,14 @@ def _show_proposal(
 
 
 async def read_operation(name: str, input: dict[str, Any]) -> dict[str, Any] | None:  # noqa: A002 - the server's own argument name
+    try:
+        result = await read_operation_result(name, input)
+    except WorkspaceError:
+        return None
+    return result.structured if result is not None else None
+
+
+async def read_operation_result(name: str, input: dict[str, Any]) -> ToolResult | None:  # noqa: A002 - the server's own argument name
     envelope = _envelope()
     if envelope is None:
         _observe("call", {"tool": SERVER_TOOLS["call"], "operation": name}, {"refused": "no_envelope"})
@@ -231,13 +241,18 @@ async def read_operation(name: str, input: dict[str, Any]) -> dict[str, Any] | N
         )
     except WorkspaceError as exc:
         _observe("call", {"tool": SERVER_TOOLS["call"], "operation": name}, {"error": str(exc), "status": exc.status})
-        return None
+        raise
     _observe(
         "call",
         {"tool": SERVER_TOOLS["call"], "operation": name},
-        {"chars": len(result.text), "structured": result.structured is not None},
+        {
+            "chars": len(result.text),
+            "structured": result.structured is not None,
+            "attached": len(result.attached),
+            **({"status": result.problem.get("status")} if result.problem else {}),
+        },
     )
-    return result.structured
+    return result
 
 
 async def run_search(query: str, domain: str = "", limit: int = 10) -> str:

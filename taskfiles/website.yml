@@ -32,6 +32,7 @@ tasks:
       - task: website:routes
       - task: website:a11y
       - task: art:check
+      - node --test packages/document-design/test/print.test.mjs
 
   website:routes:
     desc: After a build, every old address answers its route fate (301 in one hop to a 200 page, or 410), and every page's JSON-LD holds
