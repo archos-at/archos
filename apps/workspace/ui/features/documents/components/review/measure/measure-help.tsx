@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { MOD } from '@/components/shell/shortcuts'
 import { ToolHelp, type HelpGesture } from '../tool-help'
 
 export function MeasureHelp({ touch, onSheet }: { touch: boolean; onSheet: boolean }): JSX.Element {
@@ -24,7 +25,7 @@ export function MeasureHelp({ touch, onSheet }: { touch: boolean; onSheet: boole
       gestures={gestures}
       note={onSheet ? t('review.measure.help.sheet') : undefined}
       keys={(['free', 'undo', 'cancel'] as const).map((key) => ({
-        key: t(`review.measure.help.keys.${key}.key`),
+        key: key === 'free' ? MOD : t(`review.measure.help.keys.${key}.key`),
         does: t(`review.measure.help.keys.${key}.does`),
       }))}
     />

@@ -2458,7 +2458,7 @@ export const files = {
         zoom: 'Pinch to zoom in for a precise measurement',
       },
       closeArea: 'Close the area',
-      snapped: { vertex: 'Corner · Ctrl/⌘ places freely', edge: 'On line · Ctrl/⌘ places freely' },
+      snapped: { vertex: 'Corner · {key} places freely', edge: 'On line · {key} places freely' },
       noScale:
         'No scale is known for this page. Set it from a length you know, then you can measure rooms.',
       sheetOnly: 'No scale: measuring on the sheet, in millimetres',
@@ -2469,7 +2469,7 @@ export const files = {
         rectangle: { name: 'Rectangle', pointer: 'Click and drag.', touch: 'Click and drag.' },
         sheet: 'This page has no scale: you measure on the sheet, in mm. Set it from a known length under "Check the scale".',
         keys: {
-          free: { key: 'Ctrl / ⌘', does: 'hold: place a point freely, without snapping' },
+          free: { does: 'hold: place a point freely, without snapping' },
           undo: { key: '⌫', does: 'take back the last point' },
           cancel: { key: 'Esc', does: 'discard the measurement' },
         },

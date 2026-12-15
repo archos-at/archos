@@ -11,6 +11,7 @@ import {
   measureLabelClass,
   type MeasureMarkPoint,
 } from '@/components/ui/measure-mark-recipe'
+import { useModifierLabel } from '@/components/shell/shortcut-keys'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isKeptMeasure, type PagePoint } from '@/lib/annotations/measure-shapes'
@@ -237,6 +238,7 @@ export function MeasureLayer({
   blocked?: boolean
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
+  const mod = useModifierLabel()
   const { locale } = useLocale()
   const press = useRef<Press | null>(null)
   const stretched = useRef(false)
@@ -433,7 +435,7 @@ export function MeasureLayer({
           )}
           style={{ left: hover.at[0] * size.width + END_GAP_PX, top: hover.at[1] * size.height + END_GAP_PX }}
         >
-          {closing ? t('review.measure.closeArea') : t(`review.measure.snapped.${hover.kind === 'free' ? 'vertex' : hover.kind}`)}
+          {closing ? t('review.measure.closeArea') : t(`review.measure.snapped.${hover.kind === 'free' ? 'vertex' : hover.kind}`, { key: mod })}
         </span>
       )}
       {engineValue && labelled && shape.length >= 2 && (

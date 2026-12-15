@@ -3,8 +3,11 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react'
 import { CircleHelp } from 'lucide-react'
 import { ToolbarIconButton } from '@/components/ui/floating-toolbar'
+import { useModifierLabel } from '@/components/shell/shortcut-keys'
+import { MOD } from '@/components/shell/shortcuts'
 import { Kbd } from '@/components/ui/kbd'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 
 export type HelpPicture = 'line' | 'area' | 'rectangle' | 'pin' | 'frame'
 
@@ -123,14 +126,15 @@ export function ToolHelp({
   touch: boolean
 }): JSX.Element {
   const [open, setOpen] = useState(false)
+  const mod = useModifierLabel()
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== '?' || event.defaultPrevented || typing(event.target)) return
       event.preventDefault()
       setOpen((was) => !was)
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, { capture: true })
+    return () => window.removeEventListener('keydown', onKey, { capture: true })
   }, [])
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -180,7 +184,9 @@ export function ToolHelp({
             {keys.map(({ key, does }) => (
               <div key={key} className="contents">
                 <dt className="justify-self-start">
-                  <Kbd>{key}</Kbd>
+                  <Kbd className={cn(key !== MOD && [...key].length === 1 && 'text-sm')}>
+                    {key === MOD ? mod : key}
+                  </Kbd>
                 </dt>
                 <dd className="m-0">{does}</dd>
               </div>

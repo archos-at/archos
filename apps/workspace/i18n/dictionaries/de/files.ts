@@ -2477,7 +2477,7 @@ export const files: typeof en.files = {
         zoom: 'Zum genauen Messen mit zwei Fingern hineinzoomen',
       },
       closeArea: 'Fläche schließen',
-      snapped: { vertex: 'Ecke · Strg/⌘ setzt frei', edge: 'auf Linie · Strg/⌘ setzt frei' },
+      snapped: { vertex: 'Ecke · {key} setzt frei', edge: 'auf Linie · {key} setzt frei' },
       noScale:
         'Für diese Seite ist kein Maßstab bekannt. Legen Sie ihn mit einer bekannten Strecke fest, dann können Sie Räume messen.',
       sheetOnly: 'Ohne Maßstab: gemessen wird auf dem Blatt, in Millimetern',
@@ -2488,7 +2488,7 @@ export const files: typeof en.files = {
         rectangle: { name: 'Rechteck', pointer: 'Klicken und ziehen.', touch: 'Klicken und ziehen.' },
         sheet: 'Diese Seite hat keinen Maßstab: gemessen wird auf dem Blatt, in mm. Unter „Maßstab prüfen“ legen Sie ihn an einer bekannten Strecke fest.',
         keys: {
-          free: { key: 'Strg / ⌘', does: 'gedrückt halten: Punkt frei setzen, ohne Einrasten' },
+          free: { does: 'gedrückt halten: Punkt frei setzen, ohne Einrasten' },
           undo: { key: '⌫', does: 'letzten Punkt zurücknehmen' },
           cancel: { key: 'Esc', does: 'Messung verwerfen' },
         },
