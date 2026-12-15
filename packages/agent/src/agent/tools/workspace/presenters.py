@@ -10,6 +10,7 @@ from agent.common.tool_declaration import Source
 from agent.common.turn_status import record_lane_hit
 from agent.memory import notes as memory_notes
 from agent.memory import presenting as memory
+from agent.memory import scoped_notes
 
 from ..bim import model_query
 from ..canvas import writes as canvas_writes
@@ -179,11 +180,9 @@ async def _delegate_present(result: ToolResult, arguments: dict[str, Any], outco
 DEFAULT = Presenter(prepare=_as_asked, present=_presenting(_no_card))
 
 PRESENTERS: dict[str, Presenter] = {
-    memory_notes.PROJECT_NOTE: Presenter(
-        prepare=memory.prepare_project_note, present=memory.present_project_note, schema=memory.without_params
+    memory_notes.MEMORY_NOTE: Presenter(
+        prepare=scoped_notes.prepare_note, present=scoped_notes.present_note, schema=scoped_notes.without_project_id
     ),
-    memory_notes.OFFICE_NOTE: Presenter(prepare=memory.prepare_office_note, present=memory.present_office_note),
-    memory_notes.PERSONAL_NOTE: Presenter(prepare=memory.prepare_personal_note, present=memory.present_personal_note),
     memory_notes.FORGET_PERSONAL_NOTE: Presenter(prepare=memory.prepare_forget, present=memory.present_forget),
     REVISION_COMPARE_OPERATION: Presenter(prepare=_as_asked, present=_presenting(_comparison_card)),
     TASK_DELEGATE_OPERATION: Presenter(prepare=_delegate_prepare, present=_delegate_present),

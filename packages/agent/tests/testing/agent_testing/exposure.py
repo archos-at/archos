@@ -17,7 +17,16 @@ def _canvas_members() -> set[str]:
     return set(DESCRIPTIONS)
 
 
-GROUP_MEMBERS: dict[str, Callable[[], set[str]]] = {"document_canvas": _canvas_members}
+def _pinned_members() -> set[str]:
+    from agent.tools.workspace.pinned import PINNED
+
+    return {operation.tool for operation in PINNED}
+
+
+GROUP_MEMBERS: dict[str, Callable[[], set[str]]] = {
+    "document_canvas": _canvas_members,
+    "workspace_operations": _pinned_members,
+}
 
 
 def chat_tool_names() -> set[str]:

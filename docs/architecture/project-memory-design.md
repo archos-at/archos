@@ -47,7 +47,7 @@ organization memory (Office).
   The person's routes are `/api/user/memory` and `/api/user/memory/[itemId]`,
   with the operations `personal-memory-*`. Code: `apps/workspace/bff/personal-memory/`.
 - Sorting in the agent. The model writes a note about the person with the
-  operation `personal-memory-create`, and the reflection stage says for each
+  operation `memory-note-create` with `scope: personal`, and the reflection stage says for each
   finding whether it is about the person or the project
   (`packages/agent/src/agent/memory/`). A finding about the person goes to
   personal memory through that operation over the MCP door, where the BFF
@@ -81,7 +81,7 @@ organization memory (Office).
     browser stores on the answer's message: the notes the agent's memory
     operations created during the answer (`provenance: "agent"`, at most six)
     and the ones reflection created after it. A note the BFF only refreshed is
-    left off (`created: false` from `project-memory-create`).
+    left off (`created: false` from `memory-note-create`).
   - A personal note is never on the message, which everyone in the
     conversation reads. The agent stores it with the answer's message id
     (`personal_memory.source_message_id`, migration 0231), and the owner's
@@ -209,7 +209,7 @@ vector store is bad at). The vector store is a derived index (§5).
 ```
 
 ### 3.1 Capture — how items are created
-1. **Agent operation `project-memory-create` (or the office or personal one)** — the model calls it mid-turn
+1. **Agent operation `memory-note-create` (`scope` project, organization or personal)** — the model calls it mid-turn
    when it learns something durable and project-specific. Primary path. Needs a
    tight prompt policy (§6) so it records signal, not chatter.
 2. **Async post-answer reflection** (implemented) — a background stage in the
@@ -442,7 +442,7 @@ Safety limits (see [memory-reflection-audit.md](./memory-reflection-audit.md)):
   still resolve through the ≥ 0.7 Jaccard fallback). A hallucinated, paraphrased
   or truncated quote is dropped and the finding recorded as an ordinary new item,
   so a fabricated quote can never archive a real row. The in-turn
-  `project-memory-create` takes the same argument (`supersedesContent`). Resolution, the human-curation guard, and the atomic
+  `memory-note-create` takes the same argument (`supersedesContent`). Resolution, the human-curation guard, and the atomic
   swap all live in the single writer (§3.2).
 - **PII/secret filter** (audit finding S4, closed) — a finding whose content
   matches a coarse PII/secret shape (email, phone, IBAN, SSN-shaped digits,
@@ -521,13 +521,13 @@ refused (see "Auditing the judge" below):
    inventory → restricted to every restricted collection of the evidence.
 
 **Auditing the judge.** The writer sends the verdict with the write
-(`restrictionJudge` on the agent's `project-memory-create`: `drawn`, `none` or
+(`restrictionJudge` on the agent's project or organization note: `drawn`, `none` or
 `failed`, the collections the judge was shown and the ones it named). The BFF
 records it as `project.memory.restriction_judged`, acted by
 `system:memory_judge` (`apps/workspace/bff/projects/memory-judge-audit.ts`): the note by id,
 its folders, never its text, `outcome: stored`. A "none" is what leaves a note
 open, so it is the verdict the trail exists for. That includes an
-`organization-memory-create` that the deployment refuses
+`memory-note-create` with `scope: organization` that the deployment refuses
 (`ALLOW_AGENT_ORG_MEMORY` unset, the default): no item exists, but the
 "none" decided that the agent offers the finding as a card that writes it
 open, organization-wide at the widest: a `memory` proposal the accepting
@@ -564,7 +564,7 @@ refuses a restricted organization write, and the 0112 CHECK backs it. A
 restricted finding never becomes a `memory_proposal` card: accepting a card is
 an open write by the user's own session.
 
-**Writing** — the agent's `project-memory-create` takes `restrictedCollections`;
+**Writing** — the agent's project note takes `restrictedCollections`;
 `createProjectMemoryItemForProject` maps each to the folder whose collection it
 is (`sourceFoldersOfCollections` in `apps/workspace/bff/authz/folder-access.ts`) and refuses
 (400) a name no folder of the project answers to, rather than store a note
@@ -776,11 +776,18 @@ Two agent-side writers of durable findings, a project's and a person's: the
 in-turn memory operations and the post-answer reflection pass
 (`memory/reflection.py`, its system prompt in `memory/reflection_prompt.py`), plus
 the one decision both make about restricted folders (`memory/restriction.py`).
-The model calls `project-memory-create`, `organization-memory-create`,
-`personal-memory-create` and `personal-memory-forget` as pinned tools
-(`ops__project_memory_create` and so on); their presenters in
-`memory/presenting.py` refuse, restrict and word the answer. Reflection calls the
-same operations through `memory/notes.py`. `knowledge/project_memory.py` keeps the
+The model writes every note with one pinned tool, `ops__memory_note_create`
+(the operation `memory-note-create`, `POST /api/memory/notes`), whose `scope`
+(`personal`, `project`, `organization`) decides who reads it; the route hands the
+note to the project, organization or personal path those three operations
+always ran (`bff/memory-notes/service.ts`), each with its own permission check.
+`memory/scoped_notes.py` dispatches the call to the presenter of its scope in
+`memory/presenting.py`, which refuses, restricts and words the answer, and
+remembers the scope asked for, so an organization note kept in the project says
+so. `personal-memory-forget` runs through `workspace__call`. The three single-scope
+operations stay in the catalog for outside agents; for the agent they are
+`native:ops__memory_note_create`. Reflection writes through `memory-note-create`
+too (`memory/notes.py`). `knowledge/project_memory.py` keeps the
 turn's memory log; `stages/memory_reflection.py` declares when the stage runs. The
 short form is [`memory/AGENTS.md`](../../packages/agent/src/agent/memory/AGENTS.md).
 
@@ -796,11 +803,11 @@ accepts the agent's fields (`supersedesContent`, `restrictedCollections`,
 (`bff/projects/agent-memory.ts`). Without a signed envelope nothing is written.
 
 **Reflection never writes organization scope.** The model may choose
-`organization-memory-create`; reflection never does. A wrong
+`scope: organization`; reflection never does. A wrong
 firm-wide finding poisons every project in the org, and no human saw this one.
 
 **A finding about the person goes to personal memory, never to the project's
-(ADR-0180).** The model writes it with `personal-memory-create`; reflection
+(ADR-0180).** The model writes it with `memory-note-create` and `scope: personal`; reflection
 as `about: person`. Both write over the door with the turn's signed envelope
 (the BFF takes the owner from it), and without an envelope the finding is
 dropped, not moved to the project. A reflection

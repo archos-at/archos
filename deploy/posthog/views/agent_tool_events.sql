@@ -39,6 +39,7 @@ SELECT
         tool = 'web_search_tool', 'knowledge.web',
         tool = 'ops__personal_memory_create', 'memory.personal',
         tool = 'ops__personal_memory_forget', 'memory.personal',
+        tool = 'ops__memory_note_create', 'memory.project',
         tool = 'ops__project_memory_create', 'memory.project',
         tool = 'ops__organization_memory_create', 'memory.project',
         NULL

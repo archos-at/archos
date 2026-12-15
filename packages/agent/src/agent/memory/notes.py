@@ -24,12 +24,14 @@ from agent.tools.workspace.client import call_tool_result
 
 logger = logging.getLogger(__name__)
 
+MEMORY_NOTE = "memory-note-create"
 PROJECT_NOTE = "project-memory-create"
 OFFICE_NOTE = "organization-memory-create"
 PERSONAL_NOTE = "personal-memory-create"
 FORGET_PERSONAL_NOTE = "personal-memory-forget"
 
 SCOPE_OF = {PROJECT_NOTE: "project", OFFICE_NOTE: "organization", PERSONAL_NOTE: "personal"}
+NOTE_OF_SCOPE = {scope: operation for operation, scope in SCOPE_OF.items()}
 
 TEMPORARY_CONVERSATION = "TEMPORARY_CONVERSATION"
 CROSS_PROJECT_MEMORY = "CROSS_PROJECT_MEMORY"
@@ -120,7 +122,7 @@ def insert_memory_item(
         return None
     body = project_note_body(kind=kind, content=content, confidence=confidence, **fields)
     try:
-        answer = _call(envelope, PROJECT_NOTE, {"params": {"id": project_id}, "body": body})
+        answer = _call(envelope, MEMORY_NOTE, {"body": {"scope": "project", "projectId": project_id, **body}})
     except NoteRefused as refused:
         if refused.status == 404:
             return None
@@ -154,7 +156,7 @@ def insert_personal_memory_item(
     }
     if kept_topic := memory_topic(topic):
         body["topic"] = kept_topic
-    answer = _call(envelope, PERSONAL_NOTE, {"body": body})
+    answer = _call(envelope, MEMORY_NOTE, {"body": {"scope": "personal", **body}})
     written = personal_write_of(answer)
     if written is None:
         raise NoteRefused("the personal-memory operation answered without an item id", status=None, code=None)

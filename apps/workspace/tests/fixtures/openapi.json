@@ -26270,6 +26270,128 @@
         }
       }
     },
+    "/api/memory/notes": {
+      "post": {
+        "operationId": "memory-note-create",
+        "summary": "Remember a note in project, personal or organization memory",
+        "description": "Writes one memory note; `scope` decides who reads it by what it is about: `personal` (the person asking, only they), `project` (this project, with `projectId`; needs project:memory:write) or `organization` (a convention for every project). `kind`, `content` (one self-contained sentence), optional `confidence`, `topic` and, for a correction, `supersedesContent`. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret. To correct a personal note, remove it with personal-memory-forget first.",
+        "tags": [
+          "collaboration"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "project",
+                      "personal",
+                      "organization"
+                    ],
+                    "description": "Who reads the note, decided by what it is about. `personal`: the person asking, only they read it (a preference that may be theirs or the team’s is theirs). `project`: this project, its members read it. `organization`: a convention for every project, everyone in the organization reads it."
+                  },
+                  "projectId": {
+                    "description": "The project of a `project` note, from project-list.",
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "decision",
+                      "constraint",
+                      "open_question",
+                      "derived_fact",
+                      "preference",
+                      "profile"
+                    ],
+                    "description": "`decision`, `constraint`, `open_question`, `derived_fact` or `preference` for a project or organization note; `preference` (how the person wants the agent to work) or `profile` (their role, responsibilities, recurring topics) for a personal one."
+                  },
+                  "content": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "One self-contained sentence, max 2000 characters. A personal note without the person’s name or the third person. Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation."
+                  },
+                  "confidence": {
+                    "description": "Project and organization notes only.",
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "pinned": {
+                    "description": "A pinned note reaches every turn first.",
+                    "type": "boolean"
+                  },
+                  "topic": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "1–3 words in the person's language; reuse a topic. null: none."
+                  },
+                  "supersedesContent": {
+                    "description": "Project and organization notes only: the note this one corrects, quoted verbatim from the memory shown to you, without its [kind] tag and quotes; it is retired. A personal note is corrected by removing it with personal-memory-forget first.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "scope",
+                  "kind",
+                  "content"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Remember a note in project, personal or organization memory",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/mentions/{requestId}/release": {
       "post": {
         "operationId": "mention-request-release",

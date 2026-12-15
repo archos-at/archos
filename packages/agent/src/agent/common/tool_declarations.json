@@ -331,17 +331,6 @@
         }
       },
       {
-        "name": "cross_project_projects",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
-        "writes_project_state": false,
-        "scripts": "in_the_run",
-        "evidence": {
-          "source": "knowledge_layer",
-          "records": true
-        }
-      },
-      {
         "name": "cross_project_search",
         "status": "status.action.workspaceCall",
         "step": "workspace",
@@ -351,13 +340,6 @@
           "source": "knowledge_layer",
           "records": true
         }
-      },
-      {
-        "name": "project_memory_create",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
-        "writes_project_state": true,
-        "scripts": "in_the_run"
       },
       {
         "name": "annotation_create",
@@ -395,14 +377,7 @@
         "scripts": "in_the_run"
       },
       {
-        "name": "personal_memory_create",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
-        "writes_project_state": true,
-        "scripts": "in_the_run"
-      },
-      {
-        "name": "personal_memory_forget",
+        "name": "memory_note_create",
         "status": "status.action.workspaceCall",
         "step": "workspace",
         "writes_project_state": true,
@@ -420,13 +395,6 @@
         "status": "status.action.workspaceCall",
         "step": "workspace",
         "writes_project_state": false,
-        "scripts": "in_the_run"
-      },
-      {
-        "name": "organization_memory_create",
-        "status": "status.action.workspaceCall",
-        "step": "workspace",
-        "writes_project_state": true,
         "scripts": "in_the_run"
       }
     ]
@@ -637,25 +605,11 @@
         "scripts": "in_the_run"
       },
       {
-        "name": "describe",
-        "status": null,
-        "step": null,
-        "writes_project_state": false,
-        "scripts": "in_the_run"
-      },
-      {
         "name": "call",
         "status": "status.action.workspaceCall",
         "step": "workspace",
         "writes_project_state": false,
         "scripts": "in_the_run"
-      },
-      {
-        "name": "report_missing",
-        "status": null,
-        "step": null,
-        "writes_project_state": false,
-        "scripts": "not_callable"
       }
     ]
   },

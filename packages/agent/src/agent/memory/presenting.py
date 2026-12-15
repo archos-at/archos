@@ -71,8 +71,7 @@ SECRET_RESULT = (
 PERSONAL_DATA_RESULT = (
     "Not saved: the finding looks like personal data or a secret (an email address, a phone number, "
     "an account or identity number, a password), and {scope} memory is read by other people. If it is "
-    "about the person asking, record it with personal-memory-create, which only they read; a secret is "
-    "never recorded."
+    "about the person asking, record it with scope personal, which only they read; a secret is never recorded."
 )
 EMPTY_RESULT = "Error: nothing was saved; the content must not be empty."
 UNKNOWN_PROJECT_RESULT = "Error: unknown project — nothing recorded."
@@ -133,17 +132,6 @@ def _refuse(text: str) -> NoReturn:
     from agent.tools.workspace.presenters import PresenterRefusal
 
     raise PresenterRefusal(text)
-
-
-def without_params(schema: dict[str, Any]) -> dict[str, Any]:
-    properties = {key: value for key, value in (schema.get("properties") or {}).items() if key != "params"}
-    required = [key for key in schema.get("required") or [] if key != "params"]
-    shaped = {**schema, "properties": properties}
-    if required:
-        shaped["required"] = required
-    else:
-        shaped.pop("required", None)
-    return shaped
 
 
 def _input(arguments: dict[str, Any]) -> dict[str, Any]:

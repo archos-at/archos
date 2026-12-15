@@ -12771,7 +12771,7 @@
     }
   },
   "tool:chat:execute": {
-    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and how data gets in and files get out. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path). `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. The look your files take is read-only at /workspace/design/: read its README.md. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the same arguments as a direct call; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. Write one program instead of calling tools one by one when the answer needs more than two calls, dependent or independent: several look-ups, the same question for several states or editions, a comparison, fan-out over many items. One look-up is a direct call. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their ids, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite. A write is only proposed, so a step needing an earlier write's effect is a direct call next turn. At most 50 calls per run. A run calls only the tools declared here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools, as TypeScript:\n```ts\ntype Result = { text: string; data: unknown };\ndeclare const tools: {\n  canvas__highlight(args: { page: number; x: number; y: number; w: number; h: number; label: string; document?: string }): Promise<Result>;\n  canvas__marks(args?: { document?: string }): Promise<Result>;\n  canvas__point(args: { page: number; x: number; y: number; label?: string; document?: string }): Promise<Result>;\n  canvas__room(args?: { document?: string }): Promise<Result>;\n  drawing_measure(args: { operation: string; document?: string; page?: number; region?: number[] | null; query?: string; kind?: \"dimension\" | \"level_mark\" | \"opening_size\" | \"scale_note\" | \"room_stamp\" | \"other\" | null; limit?: number; from?: number[] | null; to?: number[] | null; between?: number[] | null; points?: number[][]; what?: string | null; snap?: boolean; threshold_min?: number | null; threshold_max?: number | null }): Promise<Result>;\n  dxf_measure(args: { operation: string; document?: string; parcel?: string; parcels?: string[]; between?: string[]; setback_m?: number | null; setbacks?: Record<string, unknown>; coverage_limit?: number | null; density_limit?: number | null; query?: string; building_layers?: string[]; limit?: number }): Promise<Result>;\n  ifc_measure(args: { operation: string; global_id?: string | string[]; other_global_id?: string | string[]; relation?: string | null; measure?: string | null; mode?: \"min\" | \"centroid\" | \"horizontal\" | \"vertical\" | \"highlight\" | \"only\" | null; ifc_type?: string; name_contains?: string; storey?: string; kind?: string | null; room_kind?: \"habitable_room\" | \"ancillary_room\" | \"circulation\" | null; model_name?: string; limit?: number; angle_deg?: number | null; swivel_deg?: number | null; when?: string }): Promise<Result>;\n  knowledge_search(args: { query: string; doc_class?: string | null; title_contains?: string | null; group_by?: \"document\" | null; document_type?: string | null; refers_to?: string | null; conclusion?: string; path?: string | null }): Promise<Result>;\n  law_lookup(args: { question: string; conclusion?: string; jurisdiction?: string; instrument?: string; application?: string; as_of?: string }): Promise<Result>;\n  list_files(args?: { folder?: string | null; name_contains?: string | null; doc_class?: string | null; added_since?: string | null; shelf?: string | null; sort?: string | null; offset?: number | string | null; limit?: number | string | null; topic?: string | null; revisions_of?: string | null; compare_to?: string | null }): Promise<Result>;\n  look(args?: { document?: string; page?: number; region?: number[] | null; question?: string }): Promise<Result>;\n  ops__annotation_create(args: { body: { basis?: string | null; body: string; elements?: string[]; finding?: \"deviation\" | \"undecidable\" | \"met\" | \"not_read\" | null; h?: number | null; kind?: \"hint\" | \"question\" | \"defect\"; link?: string; page?: number; points?: unknown[][] | null; proposed?: boolean; shape?: \"point\" | \"region\" | \"line\" | \"path\" | \"polygon\"; subject?: string; w?: number | null; x?: number; y?: number }; params?: { id?: string } }): Promise<Result>;\n  ops__annotation_delete(args: { params: { annotationId: string; id?: string } }): Promise<Result>;\n  ops__annotation_reply_create(args: { body: { body: string }; params: { annotationId: string; id?: string } }): Promise<Result>;\n  ops__annotation_update(args: { body: { assignee?: string | null; body?: string; dueOn?: string | null; kind?: \"hint\" | \"question\" | \"defect\"; note: string; status?: \"open\" | \"resolved\" | \"dismissed\" }; params: { annotationId: string; id?: string } }): Promise<Result>;\n  ops__bim_model_query(args: { body: { baseModelId?: string; buildingClass?: number | null; byMaterial?: boolean; filter?: { classification?: string; globalIds?: string[]; ifcTypes?: string[]; material?: string; nameContains?: string; properties?: (Record<string, unknown>)[]; storeys?: string[] }; globalId?: string; groupBy?: \"ifcType\" | \"storey\" | \"predefinedType\" | \"typeName\" | \"material\" | \"property\"; groupProperty?: { name: string; set: string }; ifcType?: string; limit?: number; mainUse?: string | null; maxValues?: number; metric?: \"count\" | \"sum\" | \"avg\" | \"min\" | \"max\"; offset?: number; op: string; quantity?: string; quantitySet?: string }; params?: { modelId?: string } }): Promise<Result>;\n  ops__conversation_draft_file(args: { body: { as?: \"own\" | \"revision\"; changeNote?: string; folder?: string; folderId?: string | null; force?: boolean; name?: string; overChanges?: boolean; path: string; title?: string } }): Promise<Result>;\n  ops__cross_project_brief(args: { body: { projectId: string } }): Promise<Result>;\n  ops__cross_project_projects(args?: { body?: { from?: string; limit?: number; projectFacts?: { building_class?: number[]; construction_method?: (\"masonry_solid\" | \"reinforced_concrete\" | \"timber\" | \"steel\")[]; federal_state?: string[]; uses?: string[]; work_type?: string[] }; query?: string; status?: \"active\" | \"paused\" | \"closed\"; to?: string } }): Promise<Result>;\n  ops__cross_project_search(args: { body: { disciplines?: (\"Standsicherheit\" | \"Brandschutz\" | \"Hygiene/Gesundheit/Umweltschutz\" | \"Nutzungssicherheit/Barrierefreiheit\" | \"Schallschutz\" | \"Energieeinsparung/Wärmeschutz\")[]; documentTypes?: string[]; from?: string; limit?: number; offset?: number; openFoldersOnly?: boolean; projectFacts?: { building_class?: number[]; construction_method?: (\"masonry_solid\" | \"reinforced_concrete\" | \"timber\" | \"steel\")[]; federal_state?: string[]; uses?: string[]; work_type?: string[] }; projectIds?: string[]; query: string; scope?: \"similar\" | \"closed\" | \"all\" | \"named\"; to?: string } }): Promise<Result>;\n  ops__organization_memory_create(args: { body: { confidence?: \"low\" | \"medium\" | \"high\"; content: string; kind: \"decision\" | \"constraint\" | \"open_question\" | \"derived_fact\" | \"preference\"; supersedesContent?: string; topic?: string | null } }): Promise<Result>;\n  ops__personal_memory_create(args: { body: { content: string; kind: \"preference\" | \"profile\"; topic?: string | null } }): Promise<Result>;\n  ops__personal_memory_forget(args: { body: { content: string } }): Promise<Result>;\n  ops__project_memory_create(args: { body: { confidence?: \"low\" | \"medium\" | \"high\"; content: string; kind: \"decision\" | \"constraint\" | \"open_question\" | \"derived_fact\" | \"preference\"; supersedesContent?: string; topic?: string | null } }): Promise<Result>;\n  ops__task_delegate(args: { body: { cadence?: string; cadenceTimezone?: string; due?: string; goal: string; kind: \"compliance_check\" | \"submission_check\" | \"document\" | \"revision\" }; params: { id: string } }): Promise<Result>;\n  present_draft(args: { path: string; title?: string | null }): Promise<Result>;\n  propose_file_change(args: { operation: string; document?: string; target_folder?: string; new_name?: string; member?: string; reason?: string }): Promise<Result>;\n  show_view(args: { title: string; html: string; path?: string | null }): Promise<Result>;\n  surface_documents(args?: { query?: string; filename?: string | null; title?: string | null; mode?: string | null; shelf?: string | null }): Promise<Result>;\n  view_guide(args?: { form?: \"chart\" | \"drawing\" | \"control\" | \"3d\" | null }): Promise<Result>;\n  web_search_tool(args: { question: string }): Promise<Result>;\n  workspace__call(args: { name: string; input?: Record<string, unknown> | null }): Promise<Result>;\n  workspace__describe(args: { name: string }): Promise<Result>;\n  workspace__search(args: { query: string; domain?: string; limit?: number }): Promise<Result>;\n};\n```",
+    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and how data gets in and files get out. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path). `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. The look your files take is read-only at /workspace/design/: read its README.md. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the same arguments as a direct call; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. Write one program instead of calling tools one by one when the answer needs more than two calls, dependent or independent: several look-ups, the same question for several states or editions, a comparison, fan-out over many items. One look-up is a direct call. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their ids, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite. A write is only proposed, so a step needing an earlier write's effect is a direct call next turn. At most 50 calls per run. A run calls only the tools declared here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools, as TypeScript:\n```ts\ntype Result = { text: string; data: unknown };\ndeclare const tools: {\n  canvas__highlight(args: { page: number; x: number; y: number; w: number; h: number; label: string; document?: string }): Promise<Result>;\n  canvas__marks(args?: { document?: string }): Promise<Result>;\n  canvas__point(args: { page: number; x: number; y: number; label?: string; document?: string }): Promise<Result>;\n  canvas__room(args?: { document?: string }): Promise<Result>;\n  drawing_measure(args: { operation: string; document?: string; page?: number; region?: number[] | null; query?: string; kind?: \"dimension\" | \"level_mark\" | \"opening_size\" | \"scale_note\" | \"room_stamp\" | \"other\" | null; limit?: number; from?: number[] | null; to?: number[] | null; between?: number[] | null; points?: number[][]; what?: string | null; snap?: boolean; threshold_min?: number | null; threshold_max?: number | null }): Promise<Result>;\n  dxf_measure(args: { operation: string; document?: string; parcel?: string; parcels?: string[]; between?: string[]; setback_m?: number | null; setbacks?: Record<string, unknown>; coverage_limit?: number | null; density_limit?: number | null; query?: string; building_layers?: string[]; limit?: number }): Promise<Result>;\n  ifc_measure(args: { operation: string; global_id?: string | string[]; other_global_id?: string | string[]; relation?: string | null; measure?: string | null; mode?: \"min\" | \"centroid\" | \"horizontal\" | \"vertical\" | \"highlight\" | \"only\" | null; ifc_type?: string; name_contains?: string; storey?: string; kind?: string | null; room_kind?: \"habitable_room\" | \"ancillary_room\" | \"circulation\" | null; model_name?: string; limit?: number; angle_deg?: number | null; swivel_deg?: number | null; when?: string }): Promise<Result>;\n  knowledge_search(args: { query: string; doc_class?: string | null; title_contains?: string | null; group_by?: \"document\" | null; document_type?: string | null; refers_to?: string | null; conclusion?: string; path?: string | null }): Promise<Result>;\n  law_lookup(args: { question: string; conclusion?: string; jurisdiction?: string; instrument?: string; application?: string; as_of?: string }): Promise<Result>;\n  list_files(args?: { folder?: string | null; name_contains?: string | null; doc_class?: string | null; added_since?: string | null; shelf?: string | null; sort?: string | null; offset?: number | string | null; limit?: number | string | null; topic?: string | null; revisions_of?: string | null; compare_to?: string | null }): Promise<Result>;\n  look(args?: { document?: string; page?: number; region?: number[] | null; question?: string }): Promise<Result>;\n  ops__annotation_create(args: { body: { basis?: string | null; body: string; elements?: string[]; finding?: \"deviation\" | \"undecidable\" | \"met\" | \"not_read\" | null; h?: number | null; kind?: \"hint\" | \"question\" | \"defect\"; link?: string; page?: number; points?: unknown[][] | null; proposed?: boolean; shape?: \"point\" | \"region\" | \"line\" | \"path\" | \"polygon\"; subject?: string; w?: number | null; x?: number; y?: number }; params?: { id?: string } }): Promise<Result>;\n  ops__annotation_delete(args: { params: { annotationId: string; id?: string } }): Promise<Result>;\n  ops__annotation_reply_create(args: { body: { body: string }; params: { annotationId: string; id?: string } }): Promise<Result>;\n  ops__annotation_update(args: { body: { assignee?: string | null; body?: string; dueOn?: string | null; kind?: \"hint\" | \"question\" | \"defect\"; note: string; status?: \"open\" | \"resolved\" | \"dismissed\" }; params: { annotationId: string; id?: string } }): Promise<Result>;\n  ops__bim_model_query(args: { body: { baseModelId?: string; buildingClass?: number | null; byMaterial?: boolean; filter?: { classification?: string; globalIds?: string[]; ifcTypes?: string[]; material?: string; nameContains?: string; properties?: (Record<string, unknown>)[]; storeys?: string[] }; globalId?: string; groupBy?: \"ifcType\" | \"storey\" | \"predefinedType\" | \"typeName\" | \"material\" | \"property\"; groupProperty?: { name: string; set: string }; ifcType?: string; limit?: number; mainUse?: string | null; maxValues?: number; metric?: \"count\" | \"sum\" | \"avg\" | \"min\" | \"max\"; offset?: number; op: string; quantity?: string; quantitySet?: string }; params?: { modelId?: string } }): Promise<Result>;\n  ops__conversation_draft_file(args: { body: { as?: \"own\" | \"revision\"; changeNote?: string; folder?: string; folderId?: string | null; force?: boolean; name?: string; overChanges?: boolean; path: string; title?: string } }): Promise<Result>;\n  ops__cross_project_brief(args: { body: { projectId: string } }): Promise<Result>;\n  ops__cross_project_search(args: { body: { disciplines?: (\"Standsicherheit\" | \"Brandschutz\" | \"Hygiene/Gesundheit/Umweltschutz\" | \"Nutzungssicherheit/Barrierefreiheit\" | \"Schallschutz\" | \"Energieeinsparung/Wärmeschutz\")[]; documentTypes?: string[]; from?: string; limit?: number; offset?: number; openFoldersOnly?: boolean; projectFacts?: { building_class?: number[]; construction_method?: (\"masonry_solid\" | \"reinforced_concrete\" | \"timber\" | \"steel\")[]; federal_state?: string[]; uses?: string[]; work_type?: string[] }; projectIds?: string[]; query: string; scope?: \"similar\" | \"closed\" | \"all\" | \"named\"; to?: string } }): Promise<Result>;\n  ops__memory_note_create(args: { body: { confidence?: \"low\" | \"medium\" | \"high\"; content: string; kind: \"decision\" | \"constraint\" | \"open_question\" | \"derived_fact\" | \"preference\" | \"profile\"; scope: \"project\" | \"personal\" | \"organization\"; supersedesContent?: string; topic?: string | null } }): Promise<Result>;\n  ops__task_delegate(args: { body: { cadence?: string; cadenceTimezone?: string; due?: string; goal: string; kind: \"compliance_check\" | \"submission_check\" | \"document\" | \"revision\" }; params: { id: string } }): Promise<Result>;\n  present_draft(args: { path: string; title?: string | null }): Promise<Result>;\n  propose_file_change(args: { operation: string; document?: string; target_folder?: string; new_name?: string; member?: string; reason?: string }): Promise<Result>;\n  show_view(args: { title: string; html: string; path?: string | null }): Promise<Result>;\n  surface_documents(args?: { query?: string; filename?: string | null; title?: string | null; mode?: string | null; shelf?: string | null }): Promise<Result>;\n  view_guide(args?: { form?: \"chart\" | \"drawing\" | \"control\" | \"3d\" | null }): Promise<Result>;\n  web_search_tool(args: { question: string }): Promise<Result>;\n  workspace__call(args: { name: string; input?: Record<string, unknown> | null }): Promise<Result>;\n  workspace__search(args: { query: string; domain?: string; limit?: number }): Promise<Result>;\n};\n```",
     "schema": {
       "properties": {
         "code": {
@@ -14069,140 +14069,6 @@
       "type": "object"
     }
   },
-  "tool:chat:ops__cross_project_projects": {
-    "description": "Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
-    "schema": {
-      "properties": {
-        "body": {
-          "default": null,
-          "properties": {
-            "from": {
-              "description": "Only projects whose period reaches this day or later (YYYY-MM-DD).",
-              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-              "type": "string"
-            },
-            "limit": {
-              "default": 10,
-              "description": "At most this many projects.",
-              "maximum": 30,
-              "minimum": 1,
-              "type": "integer"
-            },
-            "projectFacts": {
-              "additionalProperties": false,
-              "description": "Only projects with these key facts, e.g. `{ \"federal_state\": [\"<state>\"], \"building_class\": [4] }`: any value of a fact, every fact named; projects without recorded key facts drop out.",
-              "properties": {
-                "building_class": {
-                  "items": {
-                    "maximum": 5,
-                    "minimum": 1,
-                    "type": "integer"
-                  },
-                  "maxItems": 5,
-                  "minItems": 1,
-                  "type": "array"
-                },
-                "construction_method": {
-                  "items": {
-                    "enum": [
-                      "masonry_solid",
-                      "reinforced_concrete",
-                      "timber",
-                      "steel"
-                    ],
-                    "type": "string"
-                  },
-                  "maxItems": 4,
-                  "minItems": 1,
-                  "type": "array"
-                },
-                "federal_state": {
-                  "items": {
-                    "enum": [
-                      "vienna",
-                      "lower_austria",
-                      "upper_austria",
-                      "styria",
-                      "carinthia",
-                      "salzburg",
-                      "tyrol",
-                      "vorarlberg",
-                      "burgenland"
-                    ],
-                    "type": "string"
-                  },
-                  "maxItems": 9,
-                  "minItems": 1,
-                  "type": "array"
-                },
-                "uses": {
-                  "items": {
-                    "enum": [
-                      "residential",
-                      "office",
-                      "retail",
-                      "catering",
-                      "lodging",
-                      "assembly",
-                      "education",
-                      "healthcare",
-                      "production",
-                      "garage",
-                      "agriculture",
-                      "technical"
-                    ],
-                    "type": "string"
-                  },
-                  "maxItems": 12,
-                  "minItems": 1,
-                  "type": "array"
-                },
-                "work_type": {
-                  "items": {
-                    "enum": [
-                      "new_build",
-                      "extension",
-                      "conversion",
-                      "refurbishment",
-                      "change_of_use",
-                      "demolition",
-                      "external_works"
-                    ],
-                    "type": "string"
-                  },
-                  "maxItems": 7,
-                  "minItems": 1,
-                  "type": "array"
-                }
-              },
-              "type": "object"
-            },
-            "query": {
-              "description": "Finds projects by name or address.",
-              "maxLength": 200,
-              "type": "string"
-            },
-            "status": {
-              "description": "Only projects in this status.",
-              "enum": [
-                "active",
-                "paused",
-                "closed"
-              ],
-              "type": "string"
-            },
-            "to": {
-              "description": "Only projects whose period began on or before this day (YYYY-MM-DD).",
-              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-              "type": "string"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "type": "object"
-    }
-  },
   "tool:chat:ops__cross_project_search": {
     "description": "Searches the office’s OTHER projects, above all the closed reference projects, for passages, recorded decisions and building-authority decisions of earlier procedures (conditions, information requests). The project asked from is never included. One call searches at most 40 projects; a numeric `nextOffset` continues as `offset`. A hit is a precedent, not a norm, and only its passage is available. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
     "schema": {
@@ -14408,13 +14274,14 @@
       "type": "object"
     }
   },
-  "tool:chat:ops__organization_memory_create": {
-    "description": "Records one item of organization-wide knowledge that every project then carries and everyone in the organization reads: a convention for all projects, never a finding about one project or one person. Any member may add one. Returns the created item with its id. Check organization-memory-list first to avoid a duplicate.",
+  "tool:chat:ops__memory_note_create": {
+    "description": "Writes one memory note; `scope` decides who reads it by what it is about: `personal` (the person asking, only they), `project` (this project, with `projectId`; needs project:memory:write) or `organization` (a convention for every project). `kind`, `content` (one self-contained sentence), optional `confidence`, `topic` and, for a correction, `supersedesContent`. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret. To correct a personal note, remove it with personal-memory-forget first.",
     "schema": {
       "properties": {
         "body": {
           "properties": {
             "confidence": {
+              "description": "Project and organization notes only.",
               "enum": [
                 "low",
                 "medium",
@@ -14423,154 +14290,34 @@
               "type": "string"
             },
             "content": {
+              "description": "One self-contained sentence, max 2000 characters. A personal note without the person’s name or the third person. Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.",
               "maxLength": 2000,
               "minLength": 1,
               "type": "string"
             },
             "kind": {
+              "description": "`decision`, `constraint`, `open_question`, `derived_fact` or `preference` for a project or organization note; `preference` (how the person wants the agent to work) or `profile` (their role, responsibilities, recurring topics) for a personal one.",
               "enum": [
                 "decision",
                 "constraint",
                 "open_question",
                 "derived_fact",
-                "preference"
-              ],
-              "type": "string"
-            },
-            "supersedesContent": {
-              "description": "The note this one corrects, quoted verbatim from the memory shown to you, without its [kind] tag and quotes: it is retired. Omit when the note adds something new.",
-              "maxLength": 2000,
-              "minLength": 1,
-              "type": "string"
-            },
-            "topic": {
-              "anyOf": [
-                {
-                  "maxLength": 200,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "1–3 words in the person's language; reuse a topic. null: none."
-            }
-          },
-          "required": [
-            "kind",
-            "content"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "body"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat:ops__personal_memory_create": {
-    "description": "Keeps one note about the person themself, which only they read, without their name or the third person: `kind` and `content`, optional `pinned` and `topic`. A preference that may be the person’s or the team’s is the person’s; a note about a project goes to project-memory-create. A note saying what one already says returns that one: `{ item, created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, API key, account or identity number) or no letter or digit. To correct a note, remove it with personal-memory-forget first.",
-    "schema": {
-      "properties": {
-        "body": {
-          "properties": {
-            "content": {
-              "description": "One self-contained sentence about the person, max 2000 characters.",
-              "maxLength": 2000,
-              "minLength": 1,
-              "type": "string"
-            },
-            "kind": {
-              "description": "`preference`: how the person wants the agent to work. `profile`: their role, responsibilities and recurring topics.",
-              "enum": [
                 "preference",
                 "profile"
               ],
               "type": "string"
             },
-            "topic": {
-              "anyOf": [
-                {
-                  "maxLength": 200,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "1–3 words in the person's language; reuse a topic. null: none."
-            }
-          },
-          "required": [
-            "kind",
-            "content"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "body"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat:ops__personal_memory_forget": {
-    "description": "Removes the person’s own note that says `content`. Answers `{ removedId, refused: null }`, or `{ removedId: null, refused }`: `not_found` when no note says it, `curated` when the person wrote or pinned the note themself, which only they remove, in their personal memory settings. Never write a contradicting note in place of one that stays.",
-    "schema": {
-      "properties": {
-        "body": {
-          "properties": {
-            "content": {
-              "description": "The note to remove, quoted as personal-memory-list or the memory shown to you gives it, without its [kind] tag and quotes; case and spacing do not matter.",
-              "maxLength": 2000,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "content"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "body"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat:ops__project_memory_create": {
-    "description": "Writes one memory item about the project, which its members read: `kind`, `content` (one self-contained sentence, max 2000 characters), optional `confidence`, `pinned`, `topic`. Answers `{ item }` with its id. Needs project:memory:write. Check project-memory-list first so you do not repeat an item. A note about the person asking goes to personal-memory-create, a convention for every project to organization-memory-create. Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.",
-    "schema": {
-      "properties": {
-        "body": {
-          "properties": {
-            "confidence": {
+            "scope": {
+              "description": "Who reads the note, decided by what it is about. `personal`: the person asking, only they read it (a preference that may be theirs or the team’s is theirs). `project`: this project, its members read it. `organization`: a convention for every project, everyone in the organization reads it.",
               "enum": [
-                "low",
-                "medium",
-                "high"
-              ],
-              "type": "string"
-            },
-            "content": {
-              "maxLength": 2000,
-              "minLength": 1,
-              "type": "string"
-            },
-            "kind": {
-              "enum": [
-                "decision",
-                "constraint",
-                "open_question",
-                "derived_fact",
-                "preference"
+                "project",
+                "personal",
+                "organization"
               ],
               "type": "string"
             },
             "supersedesContent": {
-              "description": "The note this one corrects, quoted verbatim from the memory shown to you, without its [kind] tag and quotes: it is retired. Omit when the note adds something new.",
+              "description": "Project and organization notes only: the note this one corrects, quoted verbatim from the memory shown to you, without its [kind] tag and quotes; it is retired. A personal note is corrected by removing it with personal-memory-forget first.",
               "maxLength": 2000,
               "minLength": 1,
               "type": "string"
@@ -14589,6 +14336,7 @@
             }
           },
           "required": [
+            "scope",
             "kind",
             "content"
           ],
@@ -14903,7 +14651,7 @@
     }
   },
   "tool:chat:workspace__call": {
-    "description": "Run one operation as the signed-in person, with that person's rights. `input` is { params, query, body } as workspace__describe shows it (params: path ids; query: the query string; body: the JSON body). Input that does not fit comes back with the reason. A refusal names the reason and the next step; do not repeat the same call. A write is never run: the result says \"Proposed\" and nothing changed, because the person decides on a card. Say in one sentence what is proposed, and never claim it is done.",
+    "description": "Run one operation as the signed-in person, with that person's rights. `input` is { params, query, body } as describe-operation shows it (params: path ids; query: the query string; body: the JSON body). Input that does not fit comes back with the reason. A refusal names the reason and the next step; do not repeat the same call. A write is a proposal: the result says \"Proposed\" and nothing changed, because the person decides on a card. Say in one sentence what is proposed, and never claim it is done. The few writes that run directly (personal-memory-forget) say what changed. Two more steps run through workspace__call too: name describe-operation with input { name } reads an operation's schema that search did not hand over; name report-missing-operation with input { description, category } counts a gap after two phrasings found nothing, or friction with an operation, without names or document contents.",
     "schema": {
       "properties": {
         "input": {
@@ -14928,36 +14676,8 @@
       "type": "object"
     }
   },
-  "tool:chat:workspace__describe": {
-    "description": "One operation's description, annotations and input JSON Schema ({ params, query, body }), by the exact name workspace__search returned. Call it before the first call of an operation whose input you do not know. An unknown name comes back with similar names. A very large input comes back as an outline; pass field to open one part.",
-    "schema": {
-      "properties": {
-        "name": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "name"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat:workspace__report_missing": {
-    "description": "Count a gap: the person wants something done in the workspace and workspace__search found no operation for it with two different phrasings. Also for friction with an operation you did find: set category to tool_description, input_schema, error_message or result_shape when one was confusing. The ARCHOS team sees that a report was made and its category, never your words, so describe the goal or the confusion without names or document contents. For a gap, then tell the person it cannot be done here yet.",
-    "schema": {
-      "properties": {
-        "description": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "description"
-      ],
-      "type": "object"
-    }
-  },
   "tool:chat:workspace__search": {
-    "description": "Find what can be done in the ARCHOS workspace (projects, members, documents and their versions, review, the inbox, tasks, building-law knowledge, BIM models) by plain words, ranked over each operation's name, summary and description. Start here. Answers operation names with one line each and whether each reads, writes or destroys. Then workspace__call.",
+    "description": "Find what can be done in the ARCHOS workspace (projects, members, documents and their versions, review, the inbox, tasks, building-law knowledge, BIM models) by plain words, ranked over each operation's name, summary and description. Start here. Answers operation names with one line each and whether each reads, writes or destroys; when one clearly matches, its description and input schema come with it as `match`. Then workspace__call.",
     "schema": {
       "properties": {
         "domain": {

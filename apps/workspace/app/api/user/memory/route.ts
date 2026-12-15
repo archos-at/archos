@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
-import { actingReaderIsAgent, actingTurn } from '@/lib/agent-api/acting-session'
+import { z } from 'zod'
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { apiRoute, parseJsonBody, parseQuery } from '@/lib/api/handler'
-import { requireConversationKeepsMemory } from '@/lib/conversations/temporary'
+import { personalNoteOfAgent } from '@/lib/personal-memory/agent-note'
 import { offsetPageOf } from '@/lib/api/offset-page'
 import {
   clearPersonalMemory,
@@ -11,11 +12,7 @@ import {
   personalListFilter,
   type NewPersonalNote,
 } from '@/lib/personal-memory/service'
-import {
-  agentPersonalMemorySchema,
-  createPersonalMemorySchema,
-  listPersonalMemoryQuerySchema,
-} from '@/lib/personal-memory/wire'
+import { createPersonalMemorySchema, listPersonalMemoryQuerySchema } from '@/lib/personal-memory/wire'
 
 const WHY = 'the caller’s own notes, keyed to session.userId and held by row-level security on the person'
 
@@ -32,21 +29,10 @@ export const GET = apiRoute(
   { authz: { sessionOnly: true, why: WHY } }
 )
 
-async function noteOfAgent(request: Request, organizationId: string): Promise<NewPersonalNote> {
-  const input = await parseJsonBody(request, agentPersonalMemorySchema)
-  const turn = actingTurn()
-  await requireConversationKeepsMemory(turn?.conversationId, organizationId)
-  return {
-    ...input,
-    sourceConversationId: turn?.conversationId ?? null,
-    sourceMessageId: turn?.answerMessageId ?? null,
-  }
-}
-
 export const POST = apiRoute(
   async ({ session, request }) => {
     const note: NewPersonalNote = actingReaderIsAgent()
-      ? await noteOfAgent(request, session.organizationId)
+      ? await personalNoteOfAgent(await parseJsonBody(request, z.unknown()), session.organizationId)
       : { ...(await parseJsonBody(request, createPersonalMemorySchema)), provenanceType: 'user' }
     const { item, created } = await createPersonalMemoryItem(
       { organizationId: session.organizationId, userId: session.userId },

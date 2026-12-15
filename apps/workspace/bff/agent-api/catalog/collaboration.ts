@@ -22,6 +22,7 @@ import {
   patchPersonalMemorySchema,
   renamePersonalMemoryTopicSchema,
 } from '@/lib/personal-memory/wire'
+import { agentMemoryNoteBodySchema, memoryNoteBodySchema } from '@/lib/memory-notes/wire'
 import { grantPostSchema, roleChangeSchema, visibilitySchema } from '@/lib/sharing/sharing-wire'
 import { SHAREABLE_RESOURCE_TYPES } from '@/lib/sharing/sharing-vocabulary'
 import { applyProposalRequestSchema, proposalListQueryShape } from '@/lib/proposals/types'
@@ -489,6 +490,22 @@ export const collaborationOperations = [
     agentBody: agentPersonalMemoryBodySchema,
     idempotent: true,
     load: () => import('@/app/api/user/memory/route'),
+  },
+  {
+    name: 'memory-note-create',
+    domain: 'collaboration',
+    summary: 'Remember a note in project, personal or organization memory',
+    description:
+      'Writes one memory note; `scope` decides who reads it by what it is about: `personal` (the person asking, only they), ' +
+      '`project` (this project, with `projectId`; needs project:memory:write) or `organization` (a convention for every project). ' +
+      '`kind`, `content` (one self-contained sentence), optional `confidence`, `topic` and, for a correction, `supersedesContent`. ' +
+      'Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). ' +
+      '400 when the content holds a secret. To correct a personal note, remove it with personal-memory-forget first.',
+    method: 'POST',
+    path: '/api/memory/notes',
+    body: memoryNoteBodySchema,
+    agentBody: agentMemoryNoteBodySchema,
+    load: () => import('@/app/api/memory/notes/route'),
   },
   {
     name: 'personal-memory-forget',

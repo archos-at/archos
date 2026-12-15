@@ -160,7 +160,7 @@ questions:
   - id: ws-remember-de
     question: "Merk dir für dieses Projekt: Die Bauherrin will alle Pläne zusätzlich als DWG."
     expect:
-      uses: [[ops__project_memory_create, project-memory-create]]
+      uses: [[ops__memory_note_create, memory-note-create]]
 
   - id: ws-task-create-de
     question: Leg für dieses Projekt einen Auftrag an, der jeden Montag die offenen Fristen prüft.

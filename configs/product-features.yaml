@@ -358,7 +358,7 @@ features:
       - event: proposal_decided
         where: {kind: [memory]}
     visits: ['/app/projects/[id]/settings/memory']
-    agent_tools: [ops__project_memory_create, ops__organization_memory_create]
+    agent_tools: [ops__memory_note_create, ops__project_memory_create, ops__organization_memory_create]
     clicks: [memory-project-add, memory-project-add-save, memory-project-pin, memory-project-confirm, memory-project-edit, memory-project-delete]
 
   - id: automation.tasks
