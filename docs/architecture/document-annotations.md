@@ -769,15 +769,17 @@ goes back to the plan.
 Escape steps back one thing at a time (`stepBack` of the view state), wherever
 the focus is in the view: Details when they cover the plan (a narrow view) or
 hold the focus (the focus goes back to the Details word), unless a scale is
-being set; then an offered frame, the scale being set, the draft, the tape's
-points, the tool, the open card, a frame held for the chat, the frame of the
-question asked, and Details standing beside the plan last. A step takes a
+being set; then the plan's open layers in their order (`fileViewOf` in
+`features/documents/lib/file-view-machine.ts`): the scale being set, the draft,
+the tape's points, the tool, an offered frame, the open card, the open room;
+then a frame held for the chat, the frame of the question asked, and Details
+standing beside the plan last. A step takes a
 press only for what is drawn: a mark, room or change still selected but not on
 screen (another Fassung, a page not read) takes none, so no press goes by
 without a visible change. Beside the chat the view lends this chain to the
 composer (`registerCanvasBeside`, `canvasStepBack`): Escape in an empty composer
 runs it, past an Anmerkung draft with words in it (`StepFrom` of
-`usePlanMarks`), and is consumed only when a step was taken, the cursor stays in the
+`useFileView`), and is consumed only when a step was taken, the cursor stays in the
 composer, and the document never
 closes this way; with text in the composer, while an answer can be stopped, or
 when a dialog or menu took the key first, Escape stays the composer's. In `FilePreviewDialog` the dialog asks the view first

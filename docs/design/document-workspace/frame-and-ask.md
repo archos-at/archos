@@ -214,9 +214,9 @@ The Prüfansicht's drawing layer (`components/review/`, 118 files, about 16,600
 lines) moves into the view and is rebuilt there for 280 to 960 px, not wrapped.
 `document-review.tsx` is deleted with the mode. The view is one shell under
 `ui/features/documents/`: one component mounts the header, the plan, the bar
-and the card slot; one hook holds the frame and the Escape chain; one function
-of the view's width and the device decides the layout. Each card reads its own
-operation. No file passes 600 lines.
+and the card slot; one state holds the tool, its wait and the Escape order
+(`lib/file-view-machine.ts`); one function of the view's width and the device
+decides the layout. Each card reads its own operation. No file passes 600 lines.
 
 ### Edge cases
 
