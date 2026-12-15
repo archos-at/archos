@@ -40,9 +40,12 @@ export interface Withholding {
 
 export type NativeTool = `native:${string}`
 
+export type AgentWrites = 'propose' | 'direct'
+
 export interface Exposure {
   readonly external: boolean
-  readonly agent: boolean | NativeTool
+  readonly agent: boolean | NativeTool | 'tool'
+  readonly agentWrites?: AgentWrites
   readonly platform?: true
   readonly app?: true
   readonly withheld?: Withholding
@@ -70,7 +73,7 @@ export const EXPOSURE = {
   'project-member-add': SENSITIVE,
   'project-member-list': OFFERED,
   'project-member-remove': SENSITIVE,
-  'project-memory-create': { external: true, agent: 'native:remember', reason: MEMORY },
+  'project-memory-create': { external: true, agent: 'native:remember', agentWrites: 'direct', reason: MEMORY },
   'project-memory-delete': OFFERED,
   'project-memory-list': OFFERED,
   'project-memory-topic-rename': OFFERED,
@@ -197,15 +200,15 @@ export const EXPOSURE = {
   ...BASE_KNOWLEDGE_EXPOSURE,
 
   'annotation-batch-create': OFFERED,
-  'annotation-create': { external: true, agent: 'native:canvas__mark', reason: CANVAS },
-  'annotation-delete': { external: true, agent: 'native:canvas__delete', reason: CANVAS },
+  'annotation-create': { external: true, agent: 'native:canvas__mark', agentWrites: 'direct', reason: CANVAS },
+  'annotation-delete': { external: true, agent: 'native:canvas__delete', agentWrites: 'direct', reason: CANVAS },
   'annotation-get': OFFERED,
   'annotation-list': OFFERED,
   'annotation-recheck': OFFERED,
   'site-photo-check': OFFERED,
   'site-photo-check-get': OFFERED,
   'site-photo-proposal-decide': OFFERED,
-  'annotation-reply-create': { external: true, agent: 'native:canvas__reply', reason: CANVAS },
+  'annotation-reply-create': { external: true, agent: 'native:canvas__reply', agentWrites: 'direct', reason: CANVAS },
   'annotation-reply-delete': OFFERED,
   'annotation-reply-update': OFFERED,
   'annotation-photo-upload': externalOnly(
@@ -215,7 +218,7 @@ export const EXPOSURE = {
   'annotation-photo-delete': OFFERED,
   'annotation-set-aside': OFFERED,
   'annotation-set-aside-undo': OFFERED,
-  'annotation-update': { external: true, agent: 'native:canvas__update', reason: CANVAS },
+  'annotation-update': { external: true, agent: 'native:canvas__update', agentWrites: 'direct', reason: CANVAS },
   'document-annotations-export': OFFERED,
   'document-measure': { external: true, agent: 'native:drawing_measure', reason: NATIVE_READ },
   'document-rooms-keep': OFFERED,
@@ -352,7 +355,7 @@ export const EXPOSURE = {
   'sharing-grant-update': SENSITIVE,
   'sharing-visibility-set': SENSITIVE,
   'personal-memory-clear': OFFERED,
-  'personal-memory-create': { external: true, agent: 'native:remember', reason: PERSONAL_MEMORY },
+  'personal-memory-create': { external: true, agent: 'native:remember', agentWrites: 'direct', reason: PERSONAL_MEMORY },
   'personal-memory-delete': OFFERED,
   'personal-memory-list': OFFERED,
   'personal-memory-topic-delete': OFFERED,
@@ -446,7 +449,7 @@ export const EXPOSURE = {
   'organization-llm-credential-verify': withheld('product-config', 'the LLM provider keys the agent runs on; product configuration and a credential'),
   'organization-llm-provider-mode-set': withheld('product-config', 'whether the agent runs on the platform’s or the office’s provider key; product configuration'),
   'organization-member-list': OFFERED,
-  'organization-memory-create': { external: true, agent: 'native:remember', reason: MEMORY },
+  'organization-memory-create': { external: true, agent: 'native:remember', agentWrites: 'direct', reason: MEMORY },
   'organization-memory-delete': OFFERED,
   'organization-memory-list': OFFERED,
   'organization-memory-update': OFFERED,

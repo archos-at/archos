@@ -1,6 +1,6 @@
 import { BACKEND_OPERATIONS, type BackendOperation, findBackendOperation } from './backend-operations'
 import { AGENT_OPERATIONS, findOperation } from './catalog'
-import { type AgentDoor, audienceOf, isExposedTo, isOnDoor } from './exposure'
+import { type AgentDoor, agentWritesOf, audienceOf, isExposedTo, isOnDoor } from './exposure'
 import { AGENT_DOMAINS, type AgentDomain, type AgentOperation, type Sensitivity, annotationsOf } from './operation'
 import type { AgentPrincipal } from './principal'
 import { type KnownFeatureFlag, isFeatureEnabled } from '@/lib/authz/feature-flags'
@@ -10,7 +10,7 @@ export const SENSITIVE_SCOPE = 'documents:sensitive'
 export const SENSITIVE_SCOPE_ENFORCED_BY_WORKOS = false
 
 export type { AgentDoor, Audience } from './exposure'
-export { doorOfPrincipal, isOnDoor, nativeToolOf } from './exposure'
+export { doorOfPrincipal, isOnDoor, isPinnedForAgent, nativeToolOf, pinnedToolName } from './exposure'
 
 export type CallDecision = 'run' | 'propose'
 
@@ -81,5 +81,6 @@ export function findVisibleBackendOperation(principal: AgentPrincipal, name: str
 
 export function callDecision(principal: AgentPrincipal, op: AgentOperation): CallDecision {
   if (principal.actor === 'external_agent') return 'run'
-  return annotationsOf(op).readOnlyHint ? 'run' : 'propose'
+  if (annotationsOf(op).readOnlyHint) return 'run'
+  return agentWritesOf(op.name) === 'direct' ? 'run' : 'propose'
 }

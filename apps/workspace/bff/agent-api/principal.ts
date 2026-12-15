@@ -33,9 +33,24 @@ import type { AgentDoor } from './exposure'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { AGENT_KIND, type AgentKind } from '@/lib/agent-kind'
 import { decisionFromRequest } from '@/lib/conversation-context'
-import type { ConversationDecision } from '@/lib/conversation-context/wire'
+import {
+  type ConversationDecision,
+  TURN_DECISION_HEADER,
+  TURN_DECISION_SIGNATURE_HEADER,
+} from '@/lib/conversation-context/wire'
+import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 
 export type AgentActor = 'external_agent' | AgentKind
+
+export interface SignedHeader {
+  header: string
+  signature: string
+}
+
+export interface SignedTurn {
+  envelope: SignedHeader
+  decision: SignedHeader | null
+}
 
 export interface AgentPrincipal {
   actor: AgentActor
@@ -46,6 +61,7 @@ export interface AgentPrincipal {
   projectId?: string | null
   answerMessageId?: string | null
   decision?: ConversationDecision | null
+  signedTurn?: SignedTurn | null
   sensitiveOptIns?: readonly Sensitivity[]
   door?: AgentDoor
 }
@@ -219,6 +235,18 @@ function answerMessageIdOf(request: Request): string | null {
   return value && isUuid(value) ? value : null
 }
 
+function signedPair(request: Request, header: string, signature: string): SignedHeader | null {
+  const value = request.headers.get(header)
+  const signed = request.headers.get(signature)
+  return value && signed ? { header: value, signature: signed } : null
+}
+
+function signedTurnOf(request: Request, decision: ConversationDecision | null): SignedTurn | null {
+  const envelope = signedPair(request, REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT, REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG)
+  if (!envelope) return null
+  return { envelope, decision: decision ? signedPair(request, TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER) : null }
+}
+
 async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthChallenge> {
   const denied = requireInternalToken(request, 'mcp')
   if (denied) return challenge(denied)
@@ -235,6 +263,7 @@ async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthCh
       projectId: context.projectId,
       answerMessageId: answerMessageIdOf(request),
       decision,
+      signedTurn: signedTurnOf(request, decision),
     }
   } catch (error) {
     if (error instanceof ApiError) {

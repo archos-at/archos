@@ -14,7 +14,7 @@ import { BACKEND_OPERATIONS, AGENT_TOOL_FOR } from './backend-operations'
 import { AGENT_OPERATIONS } from './catalog'
 import { EXPOSURE, type Exposure, WITHHELD_CATEGORIES } from './exposure.config'
 import { APP_TOOLS } from './catalog/app-views'
-import type { Sensitivity } from './operation'
+import { type AgentOperation, type Sensitivity, annotationsOf } from './operation'
 import { maySeeSensitive, SENSITIVE_SCOPE, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
 import { externalOnly, HELD_MAIL, SENSITIVE } from './exposure-presets'
@@ -131,10 +131,30 @@ describe('the exposure config', () => {
 
   it('names a native tool by its bound name, and gives each read tool its own', () => {
     for (const [name, exposure] of Object.entries(entries)) {
-      if (typeof exposure.agent === 'string') expect(exposure.agent, name).toMatch(NATIVE)
+      if (typeof exposure.agent === 'string' && exposure.agent !== 'tool') expect(exposure.agent, name).toMatch(NATIVE)
     }
     for (const op of BACKEND_OPERATIONS) {
       expect(entry(op.name).agent, op.name).toBe(`native:${AGENT_TOOL_FOR[op.tool] ?? op.tool}`)
+    }
+  })
+
+  it('says how the agent writes only on a write the agent is offered, and why wherever it writes directly', () => {
+    const operations = new Map(AGENT_OPERATIONS.map((op) => [op.name, op]))
+    for (const [name, exposure] of Object.entries(entries)) {
+      if (!exposure.agentWrites) continue
+      const op = operations.get(name)
+      expect(op, `${name}: agentWrites is for a catalog write`).toBeDefined()
+      expect(annotationsOf(op as AgentOperation).readOnlyHint, `${name}: a read runs anyway`).toBe(false)
+      expect(exposure.agent, `${name}: the agent is not offered it`).not.toBe(false)
+      if (exposure.agentWrites === 'direct') expect((exposure.reason ?? '').length, `${name}: say why it runs directly`).toBeGreaterThan(30)
+    }
+  })
+
+  it('serves a named tool to the agent only for an operation on its door, never a sensitive one', () => {
+    for (const op of AGENT_OPERATIONS) {
+      if (entry(op.name).agent !== 'tool') continue
+      expect(entry(op.name).withheld, op.name).toBeUndefined()
+      expect(op.sensitivity, op.name).toBeUndefined()
     }
   })
 
@@ -155,6 +175,7 @@ function render(): string {
         sensitivity,
         external: exposure.external,
         agent: exposure.agent,
+        agentWrites: exposure.agentWrites ?? null,
         platform: exposure.platform === true,
         withheld: exposure.withheld ?? null,
         reason: exposure.reason ?? null,
@@ -171,7 +192,9 @@ function render(): string {
   const fixture = {
     comment:
       'Who sees each capability: apps/workspace/bff/agent-api/exposure.config.ts, written by exposure.config.spec.ts ' +
-      '(`task generate`). `agent` is true, false or "native:<tool>" (the in-product agent uses that tool; the door hides the operation from it). ' +
+      '(`task generate`). `agent` is true, false, "tool" (served to the in-product agent as a named tool, pinned_tools.json) or ' +
+      '"native:<tool>" (the in-product agent uses that tool; the door hides the operation from it). `agentWrites` is how a write by ' +
+      'the in-product agent runs: "direct", or null for a proposal. ' +
       '`appTools` are the MCP Apps views’ app-only tools (ADR-0142), each running the operation it names.',
     operations,
     appTools,

@@ -6,9 +6,15 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 
 vi.mock('./resolve', () => ({ resolveConversationContext: vi.fn() }))
 const tenancy = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/conversations/repository', () => ({ findConversationTenancy: tenancy }))
+const conversation = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/conversations/repository', () => ({ findConversationTenancy: tenancy, findConversationInOrg: conversation }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectCollectionName: vi.fn(async (id: string) => `proj_${id}`) }))
+vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
+vi.mock('@/lib/documents/version-repository', () => ({ findDocumentVersion: vi.fn() }))
 
+import { NotFoundError } from '@/lib/api/errors'
+import { getAccessibleDocument } from '@/lib/documents/access'
+import { findDocumentVersion } from '@/lib/documents/version-repository'
 import { resolveConversationContext } from './resolve'
 import { decideTurn, DecisionLeavesItsSideError } from './turn-decision'
 import { closedContext } from './context.fixtures'
@@ -53,6 +59,59 @@ describe('decideTurn', () => {
 
     await expect(decideTurn(session, envelope, ANSWER, NOW)).rejects.toThrow(/sign/)
     expect(resolveConversationContext).not.toHaveBeenCalled()
+  })
+
+  describe('the focus the agent names: what the person has open (ADR-0221)', () => {
+    const DOC = '5a5a5a5a-0000-4000-8000-0000000000d1'
+    const VERSION = '5a5a5a5a-0000-4000-8000-0000000000e1'
+    const region = { page: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.4 }
+    const inScope = () => {
+      const context = { ...closedContext('chat', 's_c'), projectId: 'p_row' }
+      return { ...context, may: { ...context.may, shelves: [{ collection: 'proj_p_row', shelf: 'project' as const }] } }
+    }
+    const document = (collectionName: string) => ({ id: DOC, collectionName }) as never
+
+    beforeEach(() => {
+      vi.mocked(resolveConversationContext).mockResolvedValue(inScope())
+      vi.mocked(getAccessibleDocument).mockResolvedValue(document('proj_p_row'))
+      vi.mocked(findDocumentVersion).mockResolvedValue({ id: VERSION } as never)
+      conversation.mockResolvedValue(null)
+    })
+
+    it('signs no focus key at all when the agent named none, so an agent that knows no focus reads the decision as before', async () => {
+      const answer = await decideTurn(session, envelope, ANSWER, NOW)
+      expect(answer.body).not.toHaveProperty('focus')
+      expect(getAccessibleDocument).not.toHaveBeenCalled()
+    })
+
+    it('signs a document the asker may read and the turn may draw on, with its version and region', async () => {
+      const answer = await decideTurn(session, envelope, ANSWER, NOW, { documentId: DOC, versionId: VERSION, region })
+
+      expect(getAccessibleDocument).toHaveBeenCalledWith(session, DOC, 'read')
+      expect(findDocumentVersion).toHaveBeenCalledWith(VERSION, DOC, 'org_1')
+      expect(answer.body.focus).toEqual({ documentId: DOC, versionId: VERSION, region })
+      expect(verifyDecision(answer.decision, answer.signature, SECRET, NOW)).toEqual(answer.body)
+    })
+
+    it('signs the conversation’s own subject even off its shelves', async () => {
+      vi.mocked(getAccessibleDocument).mockResolvedValue(document('proj_elsewhere'))
+      conversation.mockResolvedValue({ subjectResourceType: 'document', subjectResourceId: DOC })
+
+      expect((await decideTurn(session, envelope, ANSWER, NOW, { documentId: DOC })).body.focus).toEqual({ documentId: DOC, versionId: null, region: null })
+    })
+
+    it('signs null, never a refusal, for a document the asker may not read, one off the turn’s shelves, or a version of another', async () => {
+      vi.mocked(getAccessibleDocument).mockRejectedValueOnce(new NotFoundError())
+      expect((await decideTurn(session, envelope, ANSWER, NOW, { documentId: DOC })).body.focus).toBeNull()
+
+      vi.mocked(getAccessibleDocument).mockResolvedValueOnce(document('proj_elsewhere'))
+      expect((await decideTurn(session, envelope, ANSWER, NOW, { documentId: DOC })).body.focus).toBeNull()
+
+      vi.mocked(findDocumentVersion).mockResolvedValueOnce(null)
+      expect((await decideTurn(session, envelope, ANSWER, NOW, { documentId: DOC, versionId: VERSION })).body.focus).toBeNull()
+
+      expect((await decideTurn(session, envelope, ANSWER, NOW, null)).body.focus).toBeNull()
+    })
   })
 
   describe('signs nothing that would take a chat’s turn to another side (ADR-0193; checked against the row, apart from how the scope was built)', () => {

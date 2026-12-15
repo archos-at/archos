@@ -1,4 +1,4 @@
-import { EXPOSURE, type Exposure } from './exposure.config'
+import { type AgentWrites, EXPOSURE, type Exposure } from './exposure.config'
 import type { AgentPrincipal } from './principal'
 import { isAgentKind } from '@/lib/agent-kind'
 
@@ -23,7 +23,7 @@ export function isExposedTo(audience: Audience, name: string): boolean {
   const entry = exposureOf(name)
   if (!entry || entry.withheld) return false
   if (audience === 'external') return entry.external
-  if (audience === 'agent') return entry.agent === true
+  if (audience === 'agent') return entry.agent === true || entry.agent === 'tool'
   return entry.platform === true
 }
 
@@ -40,5 +40,18 @@ export function isAppToolFor(audience: Audience, name: string): boolean {
 
 export function nativeToolOf(name: string): string | undefined {
   const native = exposureOf(name)?.agent
-  return typeof native === 'string' ? native.slice('native:'.length) : undefined
+  return typeof native === 'string' && native.startsWith('native:') ? native.slice('native:'.length) : undefined
+}
+
+export function isPinnedForAgent(name: string): boolean {
+  const entry = exposureOf(name)
+  return entry?.agent === 'tool' && !entry.withheld
+}
+
+export function pinnedToolName(name: string): string {
+  return name.replaceAll('-', '_')
+}
+
+export function agentWritesOf(name: string): AgentWrites {
+  return exposureOf(name)?.agentWrites ?? 'propose'
 }

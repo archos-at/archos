@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from agent.tools.workspace import client
+from agent.tools.workspace import presenters
 from agent.tools.workspace import register
 
 ROOT = Path(__file__).resolve().parents[5]
@@ -20,6 +21,8 @@ MODULES = [
     ROOT / "packages" / "agent" / "src" / "agent" / "tools" / "workspace" / "client.py",
     ROOT / "packages" / "agent" / "src" / "agent" / "tools" / "workspace" / "register.py",
     ROOT / "packages" / "agent" / "src" / "agent" / "tools" / "workspace" / "cards.py",
+    ROOT / "packages" / "agent" / "src" / "agent" / "tools" / "workspace" / "presenters.py",
+    ROOT / "packages" / "agent" / "src" / "agent" / "tools" / "workspace" / "pinned.py",
     ROOT / "apps" / "agent-host" / "src" / "agent_host" / "routes" / "internal_tools.py",
 ]
 
@@ -59,7 +62,7 @@ def test_the_texts_the_model_reads_at_run_time_are_english() -> None:
     texts = [
         *register.DESCRIPTIONS.values(),
         register._NO_ENVELOPE,
-        register._PROPOSED_WITHOUT_CARD,
+        presenters._PROPOSED_WITHOUT_CARD,
         register.RATE_LIMITED,
         client.ERROR_PREFIX,
     ]

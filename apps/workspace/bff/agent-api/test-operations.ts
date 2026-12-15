@@ -111,6 +111,22 @@ export const FAKE_EXPOSURE: Readonly<Record<string, Exposure>> = {
   'platform-audit-portal-link': { external: false, agent: false, platform: true },
 }
 
+export const PINNED_OPERATION: AgentOperation = {
+  name: 'task-delegate',
+  domain: 'tasks',
+  summary: 'Hand a goal to a background run',
+  description: 'Starts a run that works on the goal in the background and reports back in the conversation.',
+  method: 'POST',
+  path: '/api/projects/[id]/tasks/delegate',
+  params: z.object({ id: z.string() }),
+  body: z.object({ goal: z.string() }).strict(),
+  load,
+}
+
+export const PINNED_EXPOSURE: Readonly<Record<string, Exposure>> = {
+  'task-delegate': { external: true, agent: 'tool', agentWrites: 'direct', reason: 'the agent hands a goal on in the turn' },
+}
+
 export function withFakeExposure<T extends { EXPOSURE: Readonly<Record<string, Exposure>> }>(real: T): T {
   return { ...real, EXPOSURE: { ...real.EXPOSURE, ...FAKE_EXPOSURE } }
 }

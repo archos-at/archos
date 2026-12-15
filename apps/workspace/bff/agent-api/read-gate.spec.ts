@@ -300,6 +300,19 @@ describe('in a conversation that is the requester’s alone', () => {
     expect(callOperation).not.toHaveBeenCalled()
   })
 
+  it('hands a backend read the turn’s own signed envelope, after recording it, so the read keeps the conversation (ADR-0221)', async () => {
+    const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: null }
+    const op = BACKEND_OPERATIONS.find((candidate) => candidate.name === 'knowledge-search')!
+
+    await runBackendOperation(ctx({ ...inProduct(), signedTurn }), op, { projectId: 'proj_1', query: 'Brandschutz' })
+
+    expect(recordWorkspaceHandOut).toHaveBeenCalled()
+    expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3]).toMatchObject({
+      audience: 'agent',
+      turn: { signed: signedTurn, projectId: 'proj_1' },
+    })
+  })
+
   it('runs nothing when the record cannot be written', async () => {
     vi.mocked(recordWorkspaceHandOut).mockRejectedValue(new Error('lock timeout'))
     const result = await runOperation(ctx(inProduct()), 'inbox-summary-get', {})

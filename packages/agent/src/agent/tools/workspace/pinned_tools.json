@@ -1,0 +1,4 @@
+{
+  "comment": "Written by apps/workspace/bff/agent-api/pinned-tools.spec.ts from the exposure config: every operation with `agent: 'tool'` (ADR-0221). Read by tools/workspace. Regenerate with `task generate`.",
+  "tools": []
+}

@@ -20,7 +20,7 @@ table to the receipt card: [`proposed-changes.md`](proposed-changes.md).
 | `viewer/` | `show_in_viewer` | Moves the asker's own document viewer (ADR-0144) |
 | `tasks/` | `create_task` | Hands work over as a task (ADR-0051) |
 | `cross_project/` | `project_lookup` | Reads other projects as the conversation's audience (ADR-0094) |
-| `workspace/` | `workspace__*` | The agent as a client of its own MCP server (ADR-0122) |
+| `workspace/` | `workspace__*`, `ops__*` | The agent as a client of its own MCP server (ADR-0122), and the operations served to it as named tools (ADR-0221) |
 
 ## The working directory never creates a `documents` row
 
@@ -233,6 +233,24 @@ the turn's own context, and nothing is connected or cached between calls.
 `test_each_call_echoes_the_envelope_of_its_own_turn` and
 `test_concurrent_turns_never_swap_identities`
 (`packages/agent/tests/tools/workspace/test_workspace_client.py`) pin it.
+
+An operation the exposure config marks `agent: 'tool'` is also a named tool of
+its own, `ops__<operation>` (`workspace/pinned.py`, the `workspace_operations`
+group, ADR-0221). The list is `workspace/pinned_tools.json`, written by
+`apps/workspace/bff/agent-api/pinned-tools.spec.ts`; the graph binds tools once
+at boot, so the list is a committed fixture, never asked for at run time. Each
+tool takes the operation's own input schema and runs `call-operation` in search
+mode through the same `run_call` as `workspace__call`, so the envelope, the
+rate limit and the answer are the same. A write carries an `idempotencyKey`
+made of the answer's id and the tool call's id (`common/tool_call_scope.py`,
+bound around each call in `ToolGuardMiddleware`), so a repeated call changes
+nothing twice. What happens around a call is the operation's `Presenter`
+(`workspace/presenters.py`): `prepare` shapes the input, `present` turns the
+result into the model's text and the cards. `PRESENTERS` is keyed by operation;
+an operation without its own gets `DEFAULT` (the proposal card, the read in the
+retrieval ledger, the result kept for `execute`). `workspace__call` and a
+pinned tool use the same one. `test_pinned_tools.py` pins the envelope, the
+key, the schema round trip and the presenter.
 
 ## Content from another project is recorded by the BFF before it arrives
 

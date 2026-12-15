@@ -4,15 +4,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./catalog', async () => {
-  const { FAKE_OPERATIONS } = await import('./test-operations')
+  const { FAKE_OPERATIONS, PINNED_OPERATION } = await import('./test-operations')
+  const operations = [...FAKE_OPERATIONS, PINNED_OPERATION]
   return {
-    AGENT_OPERATIONS: FAKE_OPERATIONS,
-    findOperation: (name: string) => FAKE_OPERATIONS.find((op) => op.name === name),
+    AGENT_OPERATIONS: operations,
+    findOperation: (name: string) => operations.find((op) => op.name === name),
   }
 })
-vi.mock('./exposure.config', async (importOriginal) =>
-  (await import('./test-operations')).withFakeExposure(await importOriginal<typeof import('./exposure.config')>()),
-)
+vi.mock('./exposure.config', async (importOriginal) => {
+  const { PINNED_EXPOSURE, withFakeExposure } = await import('./test-operations')
+  const real = withFakeExposure(await importOriginal<typeof import('./exposure.config')>())
+  return { ...real, EXPOSURE: { ...real.EXPOSURE, ...PINNED_EXPOSURE } }
+})
+vi.mock('./write-gate', () => ({ directWriteRefusal: vi.fn(async () => null) }))
 vi.mock('./dispatch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./dispatch')>()),
   callOperation: vi.fn(),
@@ -29,7 +33,7 @@ vi.mock('./operation-origin', async (importOriginal) => {
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { z } from 'zod'
-import { callBackendOperation } from './backend-operations'
+import { BACKEND_OPERATIONS, callBackendOperation } from './backend-operations'
 import { OperationInputError, callOperation, validateOperationInput } from './dispatch'
 import {
   MAX_RESULT_CHARS,
@@ -42,6 +46,7 @@ import {
   narrowingHint,
   readOperationBody,
   nativeToolRefusal,
+  runBackendOperation,
   searchOperations,
 } from './discovery'
 import type { AgentOperation } from './operation'
@@ -50,6 +55,7 @@ import { proposeOperation } from './operation-proposals'
 import { withConversationOrigin } from './operation-origin'
 import type { AgentPrincipal } from './principal'
 import { recordOperationCalled } from './telemetry'
+import { directWriteRefusal } from './write-gate'
 
 const session = {
   userId: 'user_1',
@@ -198,6 +204,53 @@ describe('describe-operation', () => {
 
   it('treats a hidden operation as unknown', () => {
     expect(describeOperation(ctx(person), { name: 'project-folder-access-set' }).isError).toBe(true)
+  })
+
+  it('sends the in-product agent to its own named tool for a pinned operation, and describes it to anyone else', () => {
+    const pinned = describeOperation(ctx(inProduct), { name: 'task-delegate' })
+    expect(pinned.isError).toBe(true)
+    expect(text(pinned)).toBe(nativeToolRefusal('task-delegate', 'task_delegate'))
+    expect(structured(describeOperation(ctx(person), { name: 'task-delegate' }))).toMatchObject({ name: 'task-delegate' })
+  })
+})
+
+describe('an operation pinned as the in-product agent’s own tool (ADR-0221)', () => {
+  const names = (result: { structuredContent?: unknown }) => structured(result).operations.map((op) => op.name)
+  const turn: AgentPrincipal = {
+    ...inProduct,
+    conversationId: 's_turn',
+    answerMessageId: '5a5a5a5a-0000-4000-8000-000000000001',
+  }
+  const delegate = { name: 'task-delegate', input: { params: { id: 'p1' }, body: { goal: 'Check the escape routes' } } }
+
+  it('is hidden from the agent’s search, and found by an outside agent', () => {
+    expect(names(searchOperations(ctx(inProduct), { query: 'delegate goal background run' }))).not.toContain('task-delegate')
+    expect(names(searchOperations(ctx(person), { query: 'delegate goal background run' }))).toContain('task-delegate')
+  })
+
+  it('runs when called by name, directly when the agent writes it directly, past the write gate and with the turn', async () => {
+    const result = await callOperationTool(ctx(turn), delegate)
+
+    expect(proposeOperation).not.toHaveBeenCalled()
+    expect(directWriteRefusal).toHaveBeenCalledWith(turn, expect.objectContaining({ name: 'task-delegate' }), delegate.input)
+    expect(callOperation).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'task-delegate' }),
+      expect.anything(),
+      session,
+      'agent',
+      expect.objectContaining({ turn: { conversationId: 's_turn', answerMessageId: turn.answerMessageId, focus: null } }),
+    )
+    expect(result.isError).toBeUndefined()
+  })
+
+  it('runs nothing the write gate refuses, and says why', async () => {
+    vi.mocked(directWriteRefusal).mockResolvedValueOnce('Not possible: restricted.')
+
+    const result = await callOperationTool(ctx(turn), delegate)
+
+    expect(callOperation).not.toHaveBeenCalled()
+    expect(result.isError).toBe(true)
+    expect(text(result)).toContain('Not possible: restricted.')
   })
 })
 
@@ -480,7 +533,7 @@ describe('the Python agent’s read tools', () => {
     for (const [caller, kind] of [[person, 'external'], [script, 'external']] as const) {
       vi.mocked(callBackendOperation).mockClear()
       await callOperationTool(ctx(caller), { name: 'knowledge-search', input: { projectId: PROJECT, query: 'Stellplätze' } })
-      expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3], caller.actor + String(caller.clientId)).toEqual({ projectId: PROJECT, kind })
+      expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3], caller.actor + String(caller.clientId)).toEqual({ projectId: PROJECT, kind, audience: 'external' })
     }
   })
 
@@ -494,7 +547,7 @@ describe('the Python agent’s read tools', () => {
       'knowledge-search',
       { projectId: PROJECT, query: 'Stellplätze' },
       session,
-      { projectId: PROJECT, kind: 'external' },
+      { projectId: PROJECT, kind: 'external', audience: 'external' },
     )
     expect(callOperation).not.toHaveBeenCalled()
     expect(result.structuredContent).toEqual({ result: 'a passage' })
@@ -503,6 +556,22 @@ describe('the Python agent’s read tools', () => {
       expect.anything(),
       expect.objectContaining({ operation: 'knowledge-search', domain: 'knowledge', decision: 'run', status: 200 }),
     )
+  })
+
+  it('forward the in-product agent’s own signed turn, and leave its text to it', async () => {
+    vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'a passage' } })
+    const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
+    const agent: AgentPrincipal = { ...inProduct, projectId: PROJECT, signedTurn }
+    const op = BACKEND_OPERATIONS.find((candidate) => candidate.name === 'knowledge-search')!
+
+    await runBackendOperation(ctx(agent), op, { projectId: PROJECT, query: 'Stellplätze' })
+
+    expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3]).toEqual({
+      projectId: PROJECT,
+      kind: 'chat',
+      audience: 'agent',
+      turn: { signed: signedTurn, projectId: PROJECT },
+    })
   })
 
   it('are absent for the in-product agent, which has them natively', async () => {

@@ -3,7 +3,8 @@ import 'server-only'
 import { type AuthInfo, originValidationResponse } from '@modelcontextprotocol/server'
 import { errorResponse } from '@/lib/api/handler'
 import { tenantSlotRoute } from '@/lib/db/tenant-context'
-import { MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
+import { isAgentKind } from '@/lib/agent-kind'
+import { AGENT_MCP_REQUEST_LIMIT, MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
 import { principalOrRefusal } from './door-principal'
 import { allowedOriginHostnames } from './mcp-config'
 import { createAgentDoorHandler, resolveMode } from './mcp-server'
@@ -45,7 +46,7 @@ export function mcpDoorPost(door: AgentDoor, label: string) {
     }
 
     try {
-      await enforceLimit(MCP_REQUEST_LIMIT, memberSubject(principal.session))
+      await enforceLimit(isAgentKind(principal.actor) ? AGENT_MCP_REQUEST_LIMIT : MCP_REQUEST_LIMIT, memberSubject(principal.session))
     } catch (error) {
       return errorResponse(error, request)
     }

@@ -118,6 +118,9 @@ function_groups:
   workspace:
     _type: workspace_tools
 
+  ops:
+    _type: workspace_operations
+
 functions:
   data_sources:
     _type: data_source_registry

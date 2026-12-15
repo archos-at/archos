@@ -341,7 +341,14 @@ What slice 1 fixes, so no builder has to guess:
   - **Fields:** `organizationId`, `userId` (the asker; a decision is refused for
     anyone else), `conversationId`, `answerMessageId`, `kind`, `audienceVersion`
     (number or null), `issuedAt`, `may` (without `projectMemory`, which stays in
-    the BFF).
+    the BFF), and optionally `focus`: the document, version and region the
+    person has open, or null when the asker may not read it (ADR-0221). Python
+    reads a decision with or without `focus`, so it can ship before the BFF
+    signs one.
+  - **A door call carries it on.** A backend operation the BFF runs on
+    `/v1/internal/tools/{name}` for an agent turn forwards the turn's decision
+    beside its envelope; the route verifies it against that envelope's asker,
+    organization and conversation and binds it for the call, or answers 403.
   - **Maximum age:** 30 minutes for a chat turn. A run's decision is renewed with
     its envelope.
   - **Where it goes:** Python sends it on every agent-api and internal call the
