@@ -162,7 +162,7 @@ describe('the table is the only table', () => {
       const fromTable = DOCUMENT_VERSION_TRANSITIONS.filter(
         (row) =>
           row.from === position.from &&
-          (row.round === 'any' || row.round === position.round) &&
+          row.round === position.round &&
           !['upload', 'create', 'update', 'restore', 'replace_file'].includes(row.op),
       ).map((row) => row.op)
       expect(availableReviewOps(version(state), omnipotent)).toEqual([...new Set(fromTable)])

@@ -181,6 +181,7 @@ export async function findCandidateDocuments(projectId: string, documentIds: rea
       folderId: documents.folderId,
       folderPath: projectFolders.path,
       nextVersion: sql<string>`(SELECT coalesce(max(v.version_number), 0) + 1 FROM document_versions v WHERE v.document_id = ${documents.id})`,
+      openDraftVersion: sql<string | null>`(SELECT max(v.version_number) FROM document_versions v WHERE v.document_id = ${documents.id} AND v.state IN ('draft', 'in_review', 'changes_requested'))`,
     })
     .from(documents)
     .leftJoin(projectFolders, eq(projectFolders.id, documents.folderId))
