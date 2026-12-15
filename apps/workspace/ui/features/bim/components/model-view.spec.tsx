@@ -314,6 +314,18 @@ describe('ModelView — Eigenschaften', () => {
   })
 })
 
+describe('ModelView — the panel heading', () => {
+  it('names a Revit component without its internal number, as the pill does', async () => {
+    state.detail = { ...state.detail!, name: 'Basic Wall:Wall-Ext_102Bwk-75Ins-100LBlk-12P:285330' }
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(await screen.findByRole('button', { name: 'Properties' }))
+
+    expect(await screen.findByRole('complementary', { name: 'Basic Wall: Wall-Ext_102Bwk-75Ins-100LBlk-12P' })).toBeInTheDocument()
+  })
+})
+
 describe('ModelView — the view menu', () => {
   it('names the view from above Top view, and greys See through with a short reason until something is chosen', async () => {
     const user = userEvent.setup()

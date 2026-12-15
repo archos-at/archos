@@ -10,6 +10,7 @@ import { bimCopy } from '@/i18n/namespaces/bim'
 import { elementQuestionHref } from '../lib/element-question'
 import { formatPropertyValue } from '../lib/format-value'
 import { humaniseIfcType } from '../lib/stage-model'
+import { elementName } from '../lib/model-menu'
 import type { BimElementDetail } from '../hooks/use-bim-model'
 import { CopyableValue } from '@/components/ui/copyable-value'
 import {
@@ -51,11 +52,7 @@ export function ModelInspector({
   const { locale } = useLocale()
 
   const missing = !isLoading && !error && !element
-  const title =
-    element?.name?.trim() ||
-    (element
-      ? humaniseIfcType(element.ifcType)
-      : t(missing ? 'element.notFound' : 'stage.selection.loading'))
+  const title = element ? elementName(element) : t(missing ? 'element.notFound' : 'stage.selection.loading')
 
   const subtitle = element
     ? [humaniseIfcType(element.ifcType), element.storeyName].filter(Boolean).join(' · ')
