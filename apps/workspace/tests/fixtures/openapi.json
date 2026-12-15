@@ -33430,6 +33430,138 @@
         }
       }
     },
+    "/api/design-systems/{id}": {
+      "get": {
+        "operationId": "design-system-get",
+        "summary": "Read a design system: slots, rules, fonts and compiled files",
+        "description": "The office’s look as data, to set your own files in it; `id` from design-system-resolve. Returns `designSystem`: `design` (colour, type and page slots, each with a `usage` line), `readme` (the rules), `manifest` (fonts with licence and `embed`, `lifted` colours, `revision`, `locale`) and `files` (`path`, `bytes`, `sha256`). Small `build/` files (Office theme, Word and Excel styles, Typst, Vega) come as `text`; pass `path` for any other file’s bytes, such as `build/print.css` or an embeddable font.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "From design-system-resolve; the brand default is `platform-default`."
+            },
+            "description": "From design-system-resolve; the brand default is `platform-default`."
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "A `files[].path`: answers that file’s bytes instead.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "description": "A `files[].path`: answers that file’s bytes instead."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read a design system: slots, rules, fonts and compiled files",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/design-systems/resolved": {
+      "get": {
+        "operationId": "design-system-resolve",
+        "summary": "Which design system a project’s files get",
+        "description": "Call before you make a file for the office (a report, a deck, a sheet, a chart) so it takes the office’s look. With `projectId` (from project-list), the system that project’s files get; without it, the office’s. Returns `designSystem`: `id`, `name`, `scope` (`project`, `organization`, or `platform`: the brand default), `revision` and `locale`. Read it with design-system-get by `id`.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The project, from project-list; omit for the office’s own.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The project, from project-list; omit for the office’s own."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Which design system a project’s files get",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/organization/office-conventions": {
       "post": {
         "operationId": "office-conventions-decide",

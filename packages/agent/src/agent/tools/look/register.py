@@ -28,6 +28,8 @@ from ..canvas.presence import current_canvas_presence
 from ..canvas.presence import show_reading
 from .cards import looked_document
 from .cards import note_look
+from .draft import draft_view
+from .draft import names_draft
 from .place import PlaceFacts
 from .place import document_licence
 from .place import place_facts
@@ -50,13 +52,15 @@ def _default_max_dim() -> int:
 DESCRIPTION = (
     "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue "
     "in its lightened surroundings, so what it cuts is seen whole. "
-    "`document`: the file name from the inventory or a hit's `Citation:` line, or a document id; empty means "
-    "the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the "
-    "page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line gives its place. "
+    "`document`: the file name from the inventory or a hit's `Citation:` line, a document id, or a draft's path "
+    "(`/drafts/…`); empty means the document open on the canvas, then this chat's document. A file you made is "
+    "worth one look before you present it: page 1, a deck's cover and fullest slide. `page` starts at 1. "
+    "`region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line "
+    "gives its place. "
     "Where something lies on a sheet is read off the image, not off the text. "
     "`question` (optional): a second reader, the office's vision model, answers it from the same crop in "
-    "lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look's result carries its "
-    "`[N]` to cite. A look that finds nothing is reported as absence in the "
+    "lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look at a document carries "
+    "its `[N]` to cite. A look that finds nothing is reported as absence in the "
     f"prose, not shown as a card. At most {MAX_IMAGE_VIEWS_PER_TURN} looks per turn, at most "
     f"{MAX_OVERVIEW_VIEWS_PER_TURN} of them whole pages; every result says how many are left. Fails open with a "
     "sentence saying why."
@@ -105,6 +109,7 @@ def _observe(document: str, page: int, region: Any, result: Any, resolved: Any, 
             "region": region is not None,
             "named": bool((document or "").strip()),
             "question": asked,
+            "draft": names_draft(document),
         },
         {
             "viewed": isinstance(result, list),
@@ -252,9 +257,10 @@ async def _run_look(
 
     resolved: Resolved | str | None = None
     try:
-        resolved = await resolve_document(document)
-        if isinstance(resolved, str):
-            result: list[dict] | str = resolved
+        if names_draft(document):
+            result: list[dict] | str = await _look_at_draft(document, page, region, question, limits)
+        elif isinstance(resolved := await resolve_document(document), str):
+            result = resolved
         else:
             rendered = await _rendered(resolved, page, region, limits)
             if isinstance(rendered, View):
@@ -278,6 +284,22 @@ async def _run_look(
         result = refused.message
     _observe(document, page, region, result, resolved, asked=bool((question or "").strip()))
     return result, resolved
+
+
+async def _look_at_draft(
+    document: str, page: int, region: list[float] | None, question: str, limits: Any
+) -> list[dict] | str:
+    from knowledge_layer.view_image import View
+    from knowledge_layer.view_image import turn_sees
+
+    roi = _roi(region)
+    rendered = await draft_view(document, page, list(context_of(roi)) if roi else region, limits=limits, tool=TOOL)
+    if not isinstance(rendered, View):
+        return rendered
+    if roi is not None:
+        rendered = await asyncio.to_thread(_marked, rendered, roi)
+    blocks, _, _ = await _blocks_for(rendered, question or "", await turn_sees(), region)
+    return blocks
 
 
 async def _rendered(resolved: Resolved, page: int, region: list[float] | None, limits: Any) -> Any:
