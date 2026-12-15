@@ -283,14 +283,14 @@ async function runVersionOp(
   const calls: Record<typeof action, () => Promise<DocumentVersionView>> = {
     submit: () => client.submit(documentId, versionId, reviewerUserIds, { orderMessage, dueAt }),
     withdraw: () => client.withdraw(documentId, versionId),
-    approve: () => client.approve(documentId, versionId, comment, ifMatch, consent),
+    approve: () => (consent ? client.approve(documentId, versionId, comment, ifMatch, consent) : client.approve(documentId, versionId, comment, ifMatch)),
     request_changes: () =>
       delegateRevision
         ? client.requestChanges(documentId, versionId, comment ?? '', true, ifMatch)
         : client.requestChanges(documentId, versionId, comment ?? '', undefined, ifMatch),
     reject: () => client.reject(documentId, versionId, comment ?? '', ifMatch),
     discard: () => client.discard(documentId, versionId, ifMatch),
-    file: () => client.file(documentId, versionId, ifMatch, consent),
+    file: () => (consent ? client.file(documentId, versionId, ifMatch, consent) : client.file(documentId, versionId, ifMatch)),
   }
   await calls[action]()
 }
