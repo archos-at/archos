@@ -25,6 +25,11 @@ _KL_SOURCE_RE = re.compile(r"^Source:\s*(.+)$", re.MULTILINE)
 _KL_DOCUMENT_ID_RE = re.compile(r"^Document-ID:\s*(\S+)\s*$", re.MULTILINE)
 
 
+_KL_VERSION_RE = re.compile(
+    r"^Fassung:\s*v(\d+)\s+\(version_id\s+([^\s,)]+)(?:,\s*content hash\s+([^\s)]+))?\)\s*$", re.MULTILINE
+)
+
+
 _KL_COLLECTION_RE = re.compile(r"^Collection:\s*(.+)$", re.MULTILINE)
 
 
@@ -137,9 +142,11 @@ def _kl_entry(
     project: tuple[str, str, str] | None = None,
     project_federal_state_note: str | None = None,
     document_id: str | None = None,
+    version: tuple[str, int, str | None] | None = None,
 ) -> SourceEntry:
     parsed_shelf = parse_shelf(shelf)
     project_name, status_label, project_id = project if project else (None, None, None)
+    version_id, version_number, content_hash = version if version else (None, None, None)
     return SourceEntry(
         citation_key=citation_key.strip(),
         title=title,
@@ -158,7 +165,15 @@ def _kl_entry(
         project_name=project_name,
         project_status=_PROJECT_STATUS_BY_LABEL.get(status_label, status_label) if status_label else None,
         project_federal_state_note=project_federal_state_note,
+        version_id=version_id,
+        version_number=version_number,
+        content_hash=content_hash,
     )
+
+
+def _parse_kl_version(header: str) -> tuple[str, int, str | None] | None:
+    match = _KL_VERSION_RE.search(header)
+    return (match.group(2), int(match.group(1)), match.group(3) or None) if match else None
 
 
 _PROJECT_STATUS_BY_LABEL = {label: status for status, label in PROJECT_STATUS_LABELS.items()}
@@ -205,6 +220,7 @@ def parse_knowledge_layer(content: str, tool_name: str) -> list[SourceEntry]:
                     project_federal_state_note=_first(_KL_FEDERAL_STATE_RE, header),
                     score=_parse_kl_score(_first(_KL_SCORE_RE, block)),
                     document_id=_first(_KL_DOCUMENT_ID_RE, header),
+                    version=_parse_kl_version(header),
                 )
             )
     else:
@@ -261,6 +277,7 @@ def parse_look(content: str, tool_name: str) -> list[SourceEntry]:
             chunk_text=None,
             tool_name=tool_name,
             document_id=_first(_KL_DOCUMENT_ID_RE, header),
+            version=_parse_kl_version(header),
         )
         entry.read = _kl_block_body(block) or None
         entry.regions = _regions_from_header(header)

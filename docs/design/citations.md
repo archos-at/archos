@@ -265,7 +265,7 @@ agent, wire, store, UI. A passage read at a legal database gets its role and can
 | A retrieved passage | `GroundingHit.work_id`, `edition_id`, `public_url`, `revision` as record fields the model never reads. A corpus point's edition is its `knowledge_edition_id`; a legal-database passage's work is the one whose record carries the identifier the source's own record reads off the document (`identifiers` in the source record, `use_for_source_ref`); an office or project document states the index and day its name carries | `common/grounding_block.py`, `knowledge-layer/src/knowledge_layer/search/grounding_hits.py`, `ris-adapter/src/ris_adapter/lookup/render.py`, `public-sources/src/public_sources/source.py` |
 | The registry | `SourceEntry` keeps them, through the session cache too, and stamps `retrieved_at` once on a source read live | `citations/entries.py`, `registry.py`, `session.py` |
 | Role | By id against the turn's uses. URL and host matching is deleted. One bridge stays for a corpus point indexed before the mark: its file name, compared whole with the names the edition's records list | `citations/roles.py` |
-| The wire | `role`, `role_qualifier`, `work_id`, `edition_id`, `designation`, `edition_label`, `route`, `role_since`, `as_of`, `last_checked_at`, `freshness`, `role_labels`, `language`, `text_status`, `public_url`, `retrieved_at`, `revision`, and `site_name`: the name the legal database's record gives itself (`lookup.wording.source`) when the link opens on one of its hosts, so the peek reads "In RIS öffnen" there and "Auf <host> öffnen" anywhere else | `citations/wire.py`, `common/web_sources.py` (`source_name_at`) |
+| The wire | `role`, `role_qualifier`, `work_id`, `edition_id`, `designation`, `edition_label`, `route`, `role_since`, `as_of`, `last_checked_at`, `freshness`, `role_labels`, `language`, `text_status`, `public_url`, `retrieved_at`, `revision`, `version` (the stored version a read quoted: id, number, content hash; [revisions.md](../architecture/revisions.md#versions-of-one-file)), and `site_name`: the name the legal database's record gives itself (`lookup.wording.source`) when the link opens on one of its hosts, so the peek reads "In RIS öffnen" there and "Auf <host> öffnen" anywhere else | `citations/wire.py`, `common/web_sources.py` (`source_name_at`) |
 | Store and UI | One schema for the live wire, the browser's stored payload and the BFF's (`shared/citation-line.ts`); `CitationSource.line` and `CitedDocument.line` carry it; a passage cited by its key opens at its public address | `ui/features/chat/lib/wire-citation.ts`, `citations/persistence.ts`, `citations/target.ts`, `bff/conversations/agent-answer-metadata.ts` |
 | The record of an answer | `message_edition_uses` is chosen by the cited sources' record ids, so a law read live is recorded too | `bff/base-knowledge/context/edition-uses.ts` |
 
@@ -282,7 +282,9 @@ address of G30. E7, E11, E12 and E16 as data; E5 for a law read at its source; E
 - **Deep research's two URL tools state no record**, so their passages of a law carry no role any more
   (they matched by URL before). They get one when the single law lookup below replaces them.
 - **Whether an older Fassung of an office document is the current one** is still resolved at view time
-  (`CitationPeek`). The wire carries what the name states, not the person-confirmed replacement.
+  (`CitationPeek`). The wire carries what the name states, not the person-confirmed replacement. A version of
+  one stored file is different: the wire carries the version the read quoted (`version`), and the peek opens it
+  and says when a newer one exists ([revisions.md](../architecture/revisions.md#versions-of-one-file)).
 - **An ELI as an address identifier**: a source record reads an identifier from a query parameter only.
 - **No surface words the line yet.** The peek, copy, export and the door read the fields in slice 2.
 

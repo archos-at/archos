@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
+
+if TYPE_CHECKING:
+    from agent.common.version_ref import ServedVersion
 
 
 @dataclass(frozen=True)
@@ -40,3 +44,17 @@ class SourceRevision(BaseModel):
 
     index: str | None = None
     date: str | None = None
+
+
+class SourceVersion(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    number: int
+    content_hash: str | None = None
+
+    @classmethod
+    def of(cls, served: ServedVersion | None) -> SourceVersion | None:
+        if served is None or served.version_id is None or served.number is None:
+            return None
+        return cls(id=served.version_id, number=served.number, content_hash=served.content_hash)

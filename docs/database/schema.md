@@ -225,7 +225,7 @@ Since the citations design's slice 1 a source also keeps what its line states
 as it was resolved on the day of the answer: `role`, `work_id`, `edition_id`,
 `designation`, `edition_label`, `route`, `role_since`, `as_of`,
 `last_checked_at`, `freshness`, `language`, `text_status`, `public_url`,
-`retrieved_at`, `revision` (`shared/citation-line.ts`). Every field is
+`retrieved_at`, `revision`, `version` (`shared/citation-line.ts`). Every field is
 optional and the column has no constraint on its shape, so no migration: a row
 stored before carries none and reads as a citation with no status line.
 

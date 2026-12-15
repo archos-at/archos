@@ -649,6 +649,29 @@ aktuell: …“ with a button that opens the current one
 `features/chat/hooks/use-open-current-revision.ts`). The link is visible to the
 peek only if the reader may open the newer document.
 
+A citation of a stored file pins the version it quoted. A passage that
+`read_file`, `grep` (on stored pages) or `look` read carries the version it was
+served as `GroundingHit.version` (`common/source_records.py`, `SourceVersion.of`
+over the read's `served`): its id, number and content hash. The model reads it as
+the hit's `Fassung: v2 (version_id …, content hash …)` line, both read-backs
+(`citations/extraction.py`, `citations/grounding_text.py`) put it on the
+`SourceEntry`, and the wire sends it as the citation line's `version`
+(`citations/wire.py`, `shared/citation-line.ts`), so the stored answer keeps it.
+A passage from the search index carries none: the index holds the current
+version as last indexed, not a version the read was served.
+
+The peek opens the cited version, not whatever is current now. Opening asks the
+document's versions (`GET /api/documents/{id}/versions`) and, when the cited one
+is no longer current and its bytes are open to the reader, shows that version's
+file (`features/chat/lib/citations/cited-version.ts`, `citedVersionStanding`;
+`source-preview/use-document-preview.tsx`). When the current version is newer,
+the peek says „Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung“
+with a button that opens the current one (`CitationPeek.tsx`,
+`CitedVersionLine`; `hooks/use-cited-version.ts`), only if the reader may open
+it. A citation stored before versions were cited has no `version` and opens as
+before. An Office file shown through its rendition opens the current rendition,
+which is the only one stored.
+
 ### Two different documents
 
 „Vergleiche die Raumliste mit dem Raumprogramm“ names two files that are not

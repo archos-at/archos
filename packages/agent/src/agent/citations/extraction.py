@@ -148,6 +148,9 @@ def _entry_from_hit_fields(hit: GroundingHit, tool_name: str) -> SourceEntry:
         public_url=(hit.public_url or "").strip() or None,
         revision_index=hit.revision.index if hit.revision else None,
         revision_date=hit.revision.date if hit.revision else None,
+        version_id=hit.version.id if hit.version else None,
+        version_number=hit.version.number if hit.version else None,
+        content_hash=hit.version.content_hash if hit.version else None,
     )
 
 

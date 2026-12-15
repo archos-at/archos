@@ -45,6 +45,12 @@ def _merge_passage(existing: SourceEntry, entry: SourceEntry) -> None:
     existing.edition_id = existing.edition_id or entry.edition_id
     existing.public_url = existing.public_url or entry.public_url
     existing.revision_date = existing.revision_date or entry.revision_date
+    if existing.version_id is None and entry.version_id is not None:
+        existing.version_id, existing.version_number, existing.content_hash = (
+            entry.version_id,
+            entry.version_number,
+            entry.content_hash,
+        )
     if entry.score is not None and (existing.score is None or entry.score > existing.score):
         existing.score = entry.score
     _merge_regions(existing, entry.regions)

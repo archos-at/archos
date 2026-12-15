@@ -22,6 +22,7 @@ from agent.common.estate_paths import PathRefused
 from agent.common.estate_paths import action_place
 from agent.common.estate_paths import asked_document
 from agent.common.estate_paths import parse_estate_path
+from agent.common.source_records import SourceVersion
 from agent.common.version_ref import VersionSelector
 from agent.common.version_ref import version_line
 from knowledge_layer import stored_pages
@@ -310,7 +311,8 @@ class EstateBackend(BackendProtocol):
                 else f"Page(s) {pages_label(wanted)} of {file.path} hold no text."
             )
             return ToolOutput(message, status="empty")
-        hits = tuple(_page_hit(file, page, budget=MAX_READ_CHARS) for page in served)
+        version = SourceVersion.of(text.served)
+        hits = tuple(_page_hit(file, page, budget=MAX_READ_CHARS, version=version) for page in served)
         preamble = _read_preamble(file, text, served)
         served_line = version_line(file.row.file_name, text.served)
         notices = [line for line in (note, extra_note, served_line, _older_revision_notice(file)) if line]
@@ -329,7 +331,7 @@ class EstateBackend(BackendProtocol):
         page = stored_pages.Page(
             number=0, text=window, source=text.pages[0].source, content_types=text.pages[0].content_types
         )
-        hit = _page_hit(file, page, budget=MAX_READ_CHARS, paged=False)
+        hit = _page_hit(file, page, budget=MAX_READ_CHARS, paged=False, version=SourceVersion.of(text.served))
         preamble = (
             f"{file.path}, lines {start + 1}-{end} of {len(lines)}. The block is one citable passage; "
             "cite its Citation line."

@@ -1,0 +1,96 @@
+import { render, screen, waitFor } from '@/test-utils'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import type { DocumentVersionListResponse, DocumentVersionView } from '@/lib/documents/lifecycle-types'
+import { buildCitationModel, type CitationRef } from '../lib/citations'
+import type { CitationSource } from '../types'
+import { CitationPeek } from './CitationPeek'
+
+const lifecycle = vi.hoisted(() => ({ listVersions: vi.fn() }))
+
+vi.mock('@/lib/documents/lifecycle-client', () => ({ documentLifecycleClient: lifecycle }))
+
+vi.mock('../store', () => ({
+  useChatStore: vi.fn((selector?: (s: unknown) => unknown) => {
+    const state = { projectId: null }
+    return selector ? selector(state) : state
+  }),
+}))
+
+const DOCUMENT = 'bbbbbbbb-0000-4000-8000-00000000000b'
+const V2 = 'cccccccc-0000-4000-8000-000000000002'
+const V3 = 'cccccccc-0000-4000-8000-000000000003'
+
+const version = (id: string, versionNumber: number, state: DocumentVersionView['state'], bytesReadable = true) =>
+  ({ id, versionNumber, state, bytesReadable }) as DocumentVersionView
+
+const listing = (current: DocumentVersionView): DocumentVersionListResponse => ({
+  documentId: DOCUMENT,
+  lifecycle: 'active',
+  publishedVersionId: current.id,
+  versions: [current, version(V2, 2, 'superseded')],
+})
+
+const citationWith = (overrides: Partial<CitationSource>): CitationRef => {
+  const [document] = buildCitationModel({
+    citations: [
+      {
+        id: 'c-1',
+        content: '[KB] Plan.pdf, p.2',
+        timestamp: new Date('2026-12-01T10:00:00Z'),
+        citationKey: 'Plan.pdf, p.2',
+        fileName: 'Plan.pdf',
+        kind: 'project',
+        page: 2,
+        isCited: true,
+        storedDocumentId: DOCUMENT,
+        ...overrides,
+      },
+    ],
+  })
+  return { document: document!, locus: document!.loci[0] }
+}
+
+const PINNED = { line: { version: { id: V2, number: 2 } } }
+
+beforeEach(() => {
+  lifecycle.listVersions.mockReset()
+})
+
+describe('a citation of a version that is no longer current', () => {
+  test('says which version it quoted and offers the current one', async () => {
+    lifecycle.listVersions.mockResolvedValue(listing(version(V3, 3, 'published')))
+
+    render(<CitationPeek citation={citationWith(PINNED)} />)
+
+    expect(await screen.findByText('Quoted from version v2. There is a newer version now.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open the current version' })).toBeInTheDocument()
+    expect(lifecycle.listVersions).toHaveBeenCalledWith(DOCUMENT)
+  })
+
+  test('says nothing when the reader may not open the newer version', async () => {
+    lifecycle.listVersions.mockResolvedValue(listing(version(V3, 3, 'published', false)))
+
+    render(<CitationPeek citation={citationWith(PINNED)} />)
+
+    await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalled())
+    expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+  })
+
+  test('says nothing while the quoted version is still the current one', async () => {
+    lifecycle.listVersions.mockResolvedValue({ ...listing(version(V2, 2, 'published')), versions: [version(V2, 2, 'published')] })
+
+    render(<CitationPeek citation={citationWith(PINNED)} />)
+
+    await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalled())
+    expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+  })
+})
+
+describe('a citation stored before versions were cited', () => {
+  test('asks for no versions and shows the peek as before', () => {
+    render(<CitationPeek citation={citationWith({})} />)
+
+    expect(lifecycle.listVersions).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+  })
+})

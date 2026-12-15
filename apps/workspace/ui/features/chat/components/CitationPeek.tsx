@@ -17,6 +17,7 @@ import { EVIDENCE_INK } from '@/shared/cards/look'
 import { documentPages, refPage, type CitationRef, type CitedDocument } from '../lib/citations'
 import { isPrecedent } from '../lib/precedent'
 import type { Shelf } from '@/lib/source-kinds'
+import { useCitedVersion } from '../hooks/use-cited-version'
 import { useOpenCurrentRevision } from '../hooks/use-open-current-revision'
 import { useChatStore } from '../store'
 import { CopySourceCitationButton } from './CopyCitation'
@@ -214,6 +215,30 @@ const OlderRevisionLine: FC<{ current: RevisionRef }> = ({ current }) => {
   )
 }
 
+const CitedVersionLine: FC<{ document: CitedDocument }> = ({ document }) => {
+  const t = useTranslations(chatCopy)
+  const openCurrent = useOpenCurrentRevision()
+  const { cited, newerThanCited } = useCitedVersion(document)
+  if (!cited || !newerThanCited) return null
+  const current = { id: cited.documentId, filename: document.fileName ?? document.title }
+  return (
+    <p
+      data-citation-newer-version=""
+      className="flex flex-wrap items-baseline gap-x-1 text-xs leading-relaxed text-muted-foreground"
+    >
+      <History aria-hidden="true" className="size-3.5 shrink-0 self-center" />
+      <span>{t('citationPeek.citedVersion', { number: cited.number })}</span>
+      <button data-attr="chat-open-current-version"
+        type="button"
+        onClick={() => void openCurrent(current)}
+        className={cn(PEEK_ACTION_CLASSES, 'text-foreground underline')}
+      >
+        {t('citationPeek.openCurrentVersion')}
+      </button>
+    </p>
+  )
+}
+
 export const CitationPeek: FC<CitationPeekProps> = ({
   citation,
   snippet,
@@ -266,6 +291,8 @@ export const CitationPeek: FC<CitationPeekProps> = ({
       )}
 
       {supersededBy && <OlderRevisionLine current={supersededBy} />}
+
+      <CitedVersionLine document={doc} />
 
       {/* Does this actually bind me? The highest-value fact for a legal source. */}
       {doc.bindingNote && (
