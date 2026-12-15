@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import asyncio
 import re
-import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
 from agent.common.bff_http import SignedEnvelope
+from agent.common.document_names import documents_named
+from agent.common.document_names import name_key
+from agent.common.document_names import nfc
 from agent.common.estate_paths import estate_path
 from agent.common.focus_file import get_focused_document_id
 from agent.common.focus_file import get_focused_file_name
@@ -31,14 +33,6 @@ _PROBED_SHELVES = _DOCUMENT_SHELVES | {Shelf.PERSONAL}
 
 def is_uuid(value: str) -> bool:
     return bool(_UUID.match(value.strip()))
-
-
-def _nfc(value: str) -> str:
-    return unicodedata.normalize("NFC", value or "").strip()
-
-
-def _key(value: str) -> str:
-    return _nfc(value).casefold()
 
 
 def _attr(row: Any, name: str) -> Any:
@@ -73,7 +67,7 @@ class _Row:
     def paths(self) -> frozenset[str]:
         relative = f"{self.folder_path}/{self.file_name}" if self.folder_path else self.file_name
         estate = estate_path(self.shelf, self.folder_path, self.file_name)
-        return frozenset(_key(path) for path in (relative, f"/{relative}", estate) if path)
+        return frozenset(name_key(path) for path in (relative, f"/{relative}", estate) if path)
 
     def shown(self) -> str:
         where = f" in „{self.folder_path}“" if self.folder_path else " at the top level"
@@ -83,21 +77,20 @@ class _Row:
 def _rows() -> list[_Row]:
     rows: list[_Row] = []
     for row in get_turn_documents():
-        file_name = _nfc(str(_attr(row, "file_name") or ""))
+        file_name = nfc(str(_attr(row, "file_name") or ""))
         collection = str(_attr(row, "collection") or "")
         shelf = parse_shelf(_attr(row, "shelf"))
         if file_name and collection and shelf in _DOCUMENT_SHELVES:
-            folder = _nfc(str(_attr(row, "folder_path") or "")).strip("/")
+            folder = nfc(str(_attr(row, "folder_path") or "")).strip("/")
             document_id = str(_attr(row, "document_id") or "").strip() or None
             rows.append(_Row(file_name, collection, folder, document_id, shelf))
     return rows
 
 
 def _named(rows: list[_Row]) -> str:
-    shared = {
-        _key(row.file_name) for row in rows if sum(_key(other.file_name) == _key(row.file_name) for other in rows) > 1
-    }
-    shown = [row.shown() if _key(row.file_name) in shared else f"`{row.file_name}`" for row in rows[:_MAX_NAMED]]
+    keys = [name_key(row.file_name) for row in rows]
+    shared = {key for key in keys if keys.count(key) > 1}
+    shown = [row.shown() if name_key(row.file_name) in shared else f"`{row.file_name}`" for row in rows[:_MAX_NAMED]]
     rest = len(rows) - len(shown)
     return ", ".join(shown) + (f" (and {rest} more)" if rest > 0 else "")
 
@@ -107,26 +100,18 @@ def row_with_id(document_id: str) -> _Row | None:
 
 
 def match_document(name: str) -> _Row | Unresolved:
-    wanted = _key(name)
-    rows = _rows()
-    for candidates in (
-        [row for row in rows if row.document_id and row.document_id == name.strip()],
-        [row for row in rows if "/" in wanted and wanted in row.paths],
-        [row for row in rows if _key(row.file_name) == wanted],
-        [row for row in rows if _key(row.file_name.rsplit(".", 1)[0]) == wanted],
-        [row for row in rows if wanted in _key(row.file_name)],
-    ):
-        if len(candidates) == 1:
-            return candidates[0]
-        if len(candidates) > 1:
-            return Unresolved(
-                f"Ambiguous: „{_nfc(name)}“ matches {_named(candidates)}. Ask which document is meant, and call "
-                "the tool again with its exact file name, or with its folder path (Ordner/Name, /Name at the top "
-                "level) or document id when two share a name, in `document`.",
-                ambiguous=True,
-            )
+    candidates = documents_named(name, _rows())
+    if len(candidates) == 1:
+        return candidates[0]
+    if len(candidates) > 1:
+        return Unresolved(
+            f"Ambiguous: „{nfc(name)}“ matches {_named(candidates)}. Ask which document is meant, and call "
+            "the tool again with its exact file name, or with its folder path (Ordner/Name, /Name at the top "
+            "level) or document id when two share a name, in `document`.",
+            ambiguous=True,
+        )
     return Unresolved(
-        f"Not found: „{_nfc(name)}“ is not in this conversation's file overview. Give the exact "
+        f"Not found: „{nfc(name)}“ is not in this conversation's file overview. Give the exact "
         "file name in `document` or ask for it; do not guess."
     )
 
@@ -163,8 +148,8 @@ async def resolve_target(document: str, envelope: SignedEnvelope) -> Target | Un
 def collection_of(file_name: str, document_id: str | None = None) -> str | None:
     if document_id and (listed := row_with_id(document_id)) is not None:
         return listed.collection
-    wanted = _key(file_name)
-    found = {row.collection for row in _rows() if _key(row.file_name) == wanted}
+    wanted = name_key(file_name)
+    found = {row.collection for row in _rows() if name_key(row.file_name) == wanted}
     return found.pop() if len(found) == 1 else None
 
 

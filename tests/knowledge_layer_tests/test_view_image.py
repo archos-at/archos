@@ -222,7 +222,7 @@ def _stored(monkeypatch, *, located: bool = True, **held) -> StandIn:
     if held:
         service.hold(**held)
 
-    async def locate(_collection, _file_name, organization_id=None, document_id=None):
+    async def locate(_collection, _file_name, organization_id=None, document_id=None, version=None, strict=False):
         return StoredFile(ORGANISATION, FILE_ID, {"versionId": "ver-1"}) if located else None
 
     monkeypatch.setattr(view_image_module, "locate", locate)

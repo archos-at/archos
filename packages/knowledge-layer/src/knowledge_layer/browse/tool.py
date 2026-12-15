@@ -93,7 +93,7 @@ from .revisions import _chain_line  # noqa: F401
 from .revisions import _chain_members  # noqa: F401
 from .revisions import _chain_order  # noqa: F401
 from .revisions import _name_order  # noqa: F401
-from .revisions import _resolve_chain  # noqa: F401
+from .revisions import _resolve_chain
 from .revisions import _series_ident  # noqa: F401
 from .revisions import _sheet_order  # noqa: F401
 from .revisions import _with_supersedes  # noqa: F401
@@ -183,6 +183,7 @@ from .turn import personal_shelf_rows
 from .turn import restrict_rows_to_turn  # noqa: F401
 from .turn import shelf_restricted_message  # noqa: F401
 from .turn import turn_shelves
+from .versions import version_blocks
 
 logger = logging.getLogger(__name__)
 
@@ -377,7 +378,14 @@ async def _revisions_answer(
             return refusal
         return await compare_files(pair)
     outcome.completed = True
-    return render_revisions(turn.rows, revisions_of or "", shelf=shelf, default_shelves=turn.own_shelves, folder=folder)
+    text = render_revisions(turn.rows, revisions_of or "", shelf=shelf, default_shelves=turn.own_shelves, folder=folder)
+    members, refusal = _resolve_chain(
+        turn.rows, revisions_of or "", shelf=shelf, default_shelves=turn.own_shelves, folder=folder
+    )
+    if refusal or not members:
+        return text
+    versions = await version_blocks(members)
+    return "\n".join([text, *versions]) if versions else text
 
 
 def _canonical_doc_class(doc_class: str | None) -> tuple[str | None, str | None]:

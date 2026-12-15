@@ -290,7 +290,7 @@ def image_tool(monkeypatch):
 
     asked: list[tuple[str, str]] = []
 
-    async def _resolve(collection, file_name, organization_id=None, document_id=None):
+    async def _resolve(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
         asked.append((collection, file_name))
         return StoredFile(ORGANISATION, FILE_ID)
 

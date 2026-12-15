@@ -46,7 +46,7 @@ def two_plans():
 def located(monkeypatch) -> list[dict[str, Any]]:
     asked: list[dict[str, Any]] = []
 
-    async def locate(collection, file_name, organization_id=None, document_id=None):
+    async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
         asked.append({"collection": collection, "file_name": file_name, "document_id": document_id})
         return StoredFile(ORGANISATION, FILE_ID, {"documentId": document_id})
 
@@ -168,7 +168,7 @@ class TestTheStoredFileIsAskedForById:
     async def test_a_stored_document_never_renders_the_base_corpus_file_of_its_name(self, monkeypatch) -> None:
         asked: list[str | None] = []
 
-        async def locate(collection, file_name, organization_id=None, document_id=None):
+        async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
             asked.append(document_id)
             return StoredFile(ORGANISATION, FILE_ID)
 

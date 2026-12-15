@@ -95,7 +95,7 @@ def _backend(retriever: Retriever, rows=None, stored=None) -> EstateBackend:
     backend.entries = lambda: [ScopedCollection(COLLECTION, "project"), ScopedCollection(OFFICE, "office_shelf")]
     backend._restricted_search_loader = none
 
-    async def reader(collection, file_name, *, wanted=None):
+    async def reader(collection, file_name, *, wanted=None, document_id=None, version=None):
         return stored(collection, file_name) if stored else None
 
     backend._stored_reader = reader

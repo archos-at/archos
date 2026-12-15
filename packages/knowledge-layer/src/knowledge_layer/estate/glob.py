@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import difflib
 from collections.abc import Sequence
+from dataclasses import replace
 
 from agent.common.estate_paths import ESTATE_MOUNTS
 from agent.common.estate_paths import MOUNT_ROOTS
@@ -9,6 +10,8 @@ from agent.common.estate_paths import EstatePath
 from agent.common.estate_paths import PathRefused
 from agent.common.estate_paths import file_name_candidates
 from agent.common.estate_paths import parse_estate_path
+from agent.common.version_ref import VersionSelector
+from agent.common.version_ref import split_version
 from knowledge_layer.browse import fold
 
 from .constants import MAX_SUGGESTIONS
@@ -42,6 +45,18 @@ def resolve_in(files: Sequence[EstateFile], parsed: EstatePath) -> Resolution:
     if parsed.mount != "law" and fold(chosen.row.folder) != folder and folder:
         note = f"Moved: {parsed.path} is now {chosen.path}."
     return Resolution(file=chosen, note=note)
+
+
+def resolve_versioned(files: Sequence[EstateFile], parsed: EstatePath) -> tuple[Resolution, VersionSelector | None]:
+    """`Plan.pdf@v3` names version 3 of Plan.pdf, unless a file is literally called `Plan.pdf@v3`."""
+    resolution = resolve_in(files, parsed)
+    if resolution.file is not None or resolution.question or parsed.leaf is None:
+        return resolution, None
+    leaf, version = split_version(parsed.leaf)
+    if version is None:
+        return resolution, None
+    bare = replace(parsed, leaf=leaf, path=parsed.path[: len(parsed.path) - len(parsed.leaf)] + leaf)
+    return resolve_in(files, bare), version
 
 
 def _which_of(parsed: EstatePath, candidates: Sequence[EstateFile]) -> str:

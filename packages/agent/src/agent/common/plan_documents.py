@@ -8,6 +8,8 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import model_validator
 
+from agent.common.document_names import name_key
+
 MAX_PLAN_DOCUMENTS = 20
 MAX_DOCUMENT_NAME_CHARS = 256
 MAX_DOCUMENT_TITLE_CHARS = 256
@@ -55,7 +57,7 @@ class PlanDocuments(BaseModel):
 
 
 def _fold(name: str) -> str:
-    return name.strip().casefold()
+    return name_key(name)
 
 
 def _clip(value: Any, limit: int) -> str | None:

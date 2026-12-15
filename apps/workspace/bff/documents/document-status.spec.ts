@@ -62,6 +62,7 @@ const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
     "a SELECT of a review item's status (document_annotations), not documents.status",
   'bff/documents/repository/lookup-by-ref.ts: documents.status': 'a SELECT projection, not a write',
   'bff/documents/repository/name-lookup.ts: documents.status': 'a SELECT projection, not a write',
+  'bff/documents/repository/storage.ts: documents.status': 'a SELECT projection, not a write',
   'bff/session-documents/repository.ts: documents.status': 'a SELECT projection, not a write',
   'bff/office-shelf/project-norms/repository.ts: documents.status': 'a SELECT projection, not a write',
   'bff/documents/name-probe-types.ts: z.string()':
