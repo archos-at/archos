@@ -1,5 +1,5 @@
 -- 0334: the pptx skill says the same in about half the words (3,110 to
--- 1,722): terms the model already knows (assertion-evidence, answer first,
+-- 1,729): terms the model already knows (assertion-evidence, answer first,
 -- orphan, chartjunk) in place of spelled-out rules, the slide forms named
 -- instead of drawn out as recipes, and no box-width rule of thumb now that
 -- readDeck() measures text. Four rules moved into deck.js instead: on a slide
@@ -13,12 +13,12 @@
 -- `revision` are what folder.ts derives. An edit to pptx made in
 -- Platform -> Skills is overwritten.
 
--- pptx: 8 files, revision 05d538b1ab82c52e14814e2d62fe955859be77ead5009ca9d73a96837b0b21bf
+-- pptx: 8 files, revision 531e9b0cc9afb3d90e0bcbcace5216ce35520bf789b6f7a84c215b224ed1b569
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'pptx',
   $s_fa5785d8$Making a PowerPoint deck? Slides people respect, one idea each, composed in the office's design system and looked at slide by slide.$s_fa5785d8$,
-  $s_1788b771$# A PowerPoint deck
+  $s_36800eda$# A PowerPoint deck
 
 An architect judges a deck slide by slide, in the first seconds. The goal: the
 person presents it as the office's own without touching it.
@@ -67,7 +67,7 @@ from nowhere else. A template or look the person hands over wins.
   across the deck. Text people must read stays at `body`: cut words, widen or
   split before you shrink.
 - **Faces by weight**: `font.heading`, `font.body`, `font.strong` (table head,
-  a label with weight). Each weight is its own static face; `bold: true` fakes
+  a label with weight), `font.mono` (file names, codes). Each weight is its own static face; `bold: true` fakes
   a smeared bold.
 - **Numbers and dates** through `Intl` for `locale`, each with its unit.
 - **A template** (`design.json` `templates.pptx`, a .potx): pptxgenjs cannot
@@ -77,8 +77,8 @@ from nowhere else. A template or look the person hands over wins.
 ## The deck
 
 - **One idea per slide**, ordered answer first: the message, the decision
-  asked for, the evidence, the next steps. An agenda only for a long deck, a
-  divider per section.
+  asked for, the evidence, the next steps. A short deck needs no agenda; a long
+  one gets a divider per section.
 - **Live or read alone**: presented live, few words and large figures; sent
   ahead, enough text to stand alone.
 - About two minutes per slide.
@@ -200,9 +200,9 @@ every flaw fixed; this replaces `document-design`'s one look at page 1.
    sentence. A deck held back reaches nobody.
 
 The preview has the design system's faces installed. A face that is only named
-shows a fallback there: give its boxes a tenth more room.$s_1788b771$,
+shows a fallback there: give its boxes a tenth more room.$s_36800eda$,
   $s_74b6d0cf${"agents":"researcher","title":"PowerPoint decks"}$s_74b6d0cf$::jsonb,
-  true, 'always', '05d538b1ab82c52e14814e2d62fe955859be77ead5009ca9d73a96837b0b21bf', 'migration'
+  true, 'always', '531e9b0cc9afb3d90e0bcbcace5216ce35520bf789b6f7a84c215b224ed1b569', 'migration'
 )
 ON CONFLICT ("name") DO UPDATE SET
   "description" = EXCLUDED."description",
@@ -266,7 +266,7 @@ They learned from these sources, read on 2026-11-18; no text or code was copied:
   MIT License. Taken as structure only: a description that says when to use the
   skill, and short, focused skills instead of one long one.
 $f_a612fba9$, 'UTF8'), 3093, 'a612fba9fe11d274b925fa6174ed9e91688dcbcab944443a143c62c262c69346', true),
-  ('SKILL.md', convert_to($f_c8f6d91e$---
+  ('SKILL.md', convert_to($f_8532af34$---
 name: pptx
 description: Making a PowerPoint deck? Slides people respect, one idea each, composed in the office's design system and looked at slide by slide.
 license: Proprietary. Attribution in NOTICE.
@@ -324,7 +324,7 @@ from nowhere else. A template or look the person hands over wins.
   across the deck. Text people must read stays at `body`: cut words, widen or
   split before you shrink.
 - **Faces by weight**: `font.heading`, `font.body`, `font.strong` (table head,
-  a label with weight). Each weight is its own static face; `bold: true` fakes
+  a label with weight), `font.mono` (file names, codes). Each weight is its own static face; `bold: true` fakes
   a smeared bold.
 - **Numbers and dates** through `Intl` for `locale`, each with its unit.
 - **A template** (`design.json` `templates.pptx`, a .potx): pptxgenjs cannot
@@ -334,8 +334,8 @@ from nowhere else. A template or look the person hands over wins.
 ## The deck
 
 - **One idea per slide**, ordered answer first: the message, the decision
-  asked for, the evidence, the next steps. An agenda only for a long deck, a
-  divider per section.
+  asked for, the evidence, the next steps. A short deck needs no agenda; a long
+  one gets a divider per section.
 - **Live or read alone**: presented live, few words and large figures; sent
   ahead, enough text to stand alone.
 - About two minutes per slide.
@@ -458,7 +458,7 @@ every flaw fixed; this replaces `document-design`'s one look at page 1.
 
 The preview has the design system's faces installed. A face that is only named
 shows a fallback there: give its boxes a tenth more room.
-$f_c8f6d91e$, 'UTF8'), 10843, 'c8f6d91e6759aff404fa537d48c70e37bcf8386b3d2b3fa9aad16a69fc59f663', true),
+$f_8532af34$, 'UTF8'), 10890, '8532af34c3f1cdf3bd0f18e5e4e8bd84506ccf8a35715dbb1051b5afb6422420', true),
   ('references/editing.md', convert_to($f_0210d8a1$# Changing a deck someone sent
 
 `pptxgenjs` writes new decks and cannot open one. A deck the person sent is a
@@ -1443,7 +1443,7 @@ DECLARE
 BEGIN
   SELECT string_agg("expected"."name", ', ') INTO missing
   FROM (VALUES
-    ('pptx', '05d538b1ab82c52e14814e2d62fe955859be77ead5009ca9d73a96837b0b21bf', 8)
+    ('pptx', '531e9b0cc9afb3d90e0bcbcace5216ce35520bf789b6f7a84c215b224ed1b569', 8)
   ) AS "expected"("name", "revision", "files")
   WHERE NOT EXISTS (
     SELECT 1 FROM "platform_skills"
