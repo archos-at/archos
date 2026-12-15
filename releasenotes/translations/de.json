@@ -3772,6 +3772,10 @@
     "de": "Bilder in PDFs werden jetzt so gründlich gelesen wie ganze Zeichnungsseiten, sodass jede eingebettete gescannte Zeichnung für sich erfasst wird, mit ihrem eigenen Maßstab."
   },
   {
+    "en": "In 3D the IFC viewer shows a small cube at the top right that turns with the model and shows where you look from. A click on Oben, N, S, O or W turns the view to that side.",
+    "de": "In 3D zeigt der IFC-Viewer oben rechts einen kleinen Würfel, der sich mit dem Modell dreht und anzeigt, aus welcher Richtung Sie darauf blicken. Ein Klick auf Oben, N, S, O oder W richtet die Ansicht auf diese Seite aus."
+  },
+  {
     "en": "In Chrome and Edge, buttons, cards, dialogs and chat messages now have softer corners that curve gradually into the edge, at the same size as before. Safari and Firefox keep the round corners.",
     "de": "In Chrome und Edge haben Buttons, Karten, Dialoge und Chatnachrichten jetzt weichere Ecken, die sanft in den Rand übergehen – bei gleicher Größe wie bisher. Safari und Firefox behalten die runden Ecken."
   },
