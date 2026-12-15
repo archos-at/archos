@@ -755,16 +755,22 @@ class TestAnIndexedVersionReachesTheWire:
     def test_a_malformed_hash_is_not_a_version(self):
         assert "version" not in source_entry_to_wire(self._searched("records", content_hash="ab12"))
 
-    def test_a_read_of_the_same_page_names_the_version_more_closely(self):
-        from agent.common.source_records import SourceVersion
-
-        read = TestAReadVersionReachesTheWire()
-        searched = self._searched("records", content_hash=self.CONTENT_HASH)
-        searched.citation_key = "Plan.pdf, p.2"
-        registry = SourceRegistry()
-        registry.add(searched)
+    def test_a_read_of_the_same_passage_names_the_version_more_closely(self):
         version_id = TestAReadVersionReachesTheWire.VERSION_ID
-        registry.add(read._entry("records", SourceVersion(id=version_id, number=2, content_hash=self.CONTENT_HASH)))
 
-        kept = [entry for entry in registry._all if entry.citation_key == "Plan.pdf, p.2"]
-        assert [(entry.version_id, entry.version_number) for entry in kept] == [(version_id, 2)]
+        def passage(**version) -> SourceEntry:
+            return SourceEntry(
+                citation_key="Plan.pdf, p.2",
+                document_id=self.DOCUMENT_ID,
+                chunk_text="Fluchtweg über Stiege B.",
+                content_hash=self.CONTENT_HASH,
+                **version,
+            )
+
+        registry = SourceRegistry()
+        registry.add(passage())
+        registry.add(passage(version_id=version_id, version_number=2))
+        registry.add(passage())
+
+        (kept,) = [entry for entry in registry._all if entry.citation_key == "Plan.pdf, p.2"]
+        assert (kept.version_id, kept.version_number, kept.content_hash) == (version_id, 2, self.CONTENT_HASH)

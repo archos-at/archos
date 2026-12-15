@@ -56,7 +56,8 @@ export const citedVersionStanding = (
   const quoted = quotedVersion(cited, listing)
   if (!quoted || !listing.publishedVersionId || quoted.id === listing.publishedVersionId) return CITED_AS_TODAY
   const current = listing.versions.find((version) => version.id === listing.publishedVersionId)
-  const quotedOpens = quoted.view !== undefined && BYTES_STATES.has(quoted.view.state) && quoted.view.bytesReadable !== false
+  const view = quoted.view
+  const quotedOpens = view !== undefined && BYTES_STATES.has(view.state) && view.bytesReadable !== false
   return {
     openVersionId: quotedOpens ? quoted.id : null,
     newerThanCited:
