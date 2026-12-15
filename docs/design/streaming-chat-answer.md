@@ -1012,12 +1012,13 @@ as it does on a desk.
   top, against what the reader can see above the composer. Measured against
   the scroll height, every live turn read as "not at the bottom" and showed
   the button.
-- **Jump-to-latest stands in its own band.** From where the composer card's
-  rounded top ends (`--composer-lead` below the composer's top), the thread
-  fades out under the button as it does under the toolbar, so the button never
-  covers a line of text and nothing shows between band and card, not even past
-  its corners (`chat-scroll-to-latest-dock`). The status dock speaks over the
-  band.
+- **Jump-to-latest floats.** A small sheet at elevation 2 over the thread, just
+  above the composer, in a soft halo: the text under it blurs and recedes into
+  the page's colour, fading out radially, so the arrow reads without a cut
+  (`chat-scroll-to-latest-dock`). It
+  used to stand in a band of the page's colour that faded the thread out under
+  it, so it never covered a line of text; the band read as a hard bar cutting
+  the answer off (owner review, 2026-12-15).
 - **The anchor spacer counts the composer.** The list's bottom padding (the
   composer's height plus 1.5rem) is scroll room too, so a composer that shrinks
   after a send gives back what the spacer takes and nothing is clamped. The
