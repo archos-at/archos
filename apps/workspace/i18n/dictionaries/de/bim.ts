@@ -383,11 +383,10 @@ export const bim: typeof en.bim = {
       'Pfeiltasten drehen, Umschalt mit Pfeiltaste verschiebt, Plus und Minus zoomen, F passt das Modell ein, die Kontextmenütaste oder Umschalt mit F10 öffnet die Aktionen für das gewählte Bauteil. Beim Messen setzt Eingabe einen Punkt, Esc bricht ab. Alle Bauteile stehen zusätzlich als Liste unter „Details“.',
     xray: 'Durchsichtig',
     xrayHint: 'Zuerst ein Bauteil auswählen oder eine markierte Antwort öffnen',
-    xrayNeedsTarget:
-      'Durchsichtig — zuerst ein Bauteil auswählen oder eine markierte Antwort öffnen',
+    xrayNeedsTarget: 'Erst ein Bauteil wählen',
     view: {
       iso: 'Frei',
-      top: 'Grundriss',
+      top: 'Draufsicht',
       north: 'Nord',
       south: 'Süd',
       east: 'Ost',

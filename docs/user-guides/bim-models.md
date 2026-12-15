@@ -77,7 +77,7 @@ Wände (12)** or **Nur AW 38**, and its × shows the rest again; what you hid st
 
 Under the building, in a pill of their own, sit **Letzte Änderung rückgängig machen**,
 **Alle Bauteile wieder einblenden** once something is hidden, **Einpassen**, and
-the view menu: Grundriss and the four elevations, Parallel, Durchsichtig,
+the view menu: Draufsicht and the four elevations, Parallel, Durchsichtig,
 **Bild speichern** and **Ansicht kopieren**.
 
 Resting the pointer on a component outlines it and says what it is, with its
@@ -269,8 +269,8 @@ inside a building is still findable.
 
 Orbit is the least of it. The toolbar stands the model square and cuts it:
 
-- **Grundriss, Nord, Süd, Ost, West** snap the camera to a plan or one of the
-  four elevations. **Nord** means looking *at* the north facade — you are
+- **Draufsicht, Nord, Süd, Ost, West** snap the camera to the view from above,
+  uncut, or one of the four elevations; the cut plan is **Grundriss**. **Nord** means looking *at* the north facade — you are
   standing to the north.
 - **Parallel** switches off perspective, and picking any of those views
   switches it off for you. A plan in perspective is a picture: parallel walls
