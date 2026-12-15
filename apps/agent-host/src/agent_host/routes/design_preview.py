@@ -29,10 +29,16 @@ class SkillFile(BaseModel):
     base64: str
 
 
+class ImportedSkill(BaseModel):
+    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$", max_length=64)
+    files: list[SkillFile] = Field(max_length=200)
+
+
 class PreviewCall(BaseModel):
     format: Literal["pdf", "docx", "xlsx", "pptx"]
     design: dict[str, Any]
     skill: list[SkillFile] = Field(max_length=200)
+    imports: list[ImportedSkill] = Field(default_factory=list, max_length=8)
 
 
 def _skill_files(listed: list[SkillFile]) -> dict[str, bytes]:
@@ -59,7 +65,8 @@ def add_design_preview_routes(router: APIRouter) -> None:
         except DesignSystemUnavailable as exc:
             raise HTTPException(status_code=400, detail={"error": str(exc)}) from exc
         try:
-            sample = await make_sample(runner_url, call.format, design, _skill_files(call.skill))
+            imports = {skill.name: _skill_files(skill.files) for skill in call.imports}
+            sample = await make_sample(runner_url, call.format, design, _skill_files(call.skill), imports)
         except RunnerUnavailable as exc:
             raise HTTPException(status_code=503, detail={"error": str(exc)}) from exc
         except SampleFailed as exc:

@@ -234,7 +234,9 @@ and answers per proposal (`OperationProposalGroup.tsx`, `bff/proposals/apply-man
   The BFF never calls it. The one run that starts without a conversation, the design system's
   preview, asks the chat tier: `POST /v1/internal/design-preview` (chat role, internal token,
   `apps/agent-host/src/agent_host/routes/design_preview.py`) runs a format skill's own sample
-  script through `run_code` with the system mounted as a run gets it (`agent.tools.execute.preview`).
+  script through `run_code` with the system mounted as a run gets it, beside the published
+  platform skills its scripts import by path, which the BFF sends as `imports`
+  (`agent.tools.execute.preview`).
 - **The libraries** are a fixed manifest (`libraries.json`): docx, exceljs, pdf-lib, unpdf, pptxgenjs,
   vega with vega-lite and vega-interpreter, mathjs, decimal.js, papaparse, date-fns, jszip, marked,
   Forme, and Typst 0.14.2 as WebAssembly with its fonts and diagram packages (fletcher, timeliney,
