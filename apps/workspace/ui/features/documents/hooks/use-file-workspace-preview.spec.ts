@@ -15,7 +15,14 @@ vi.mock('next/navigation', () => ({
 
 const file = (id: string): FileItem => ({ id, filename: `${id}.pdf`, folderId: null }) as FileItem
 
-const shelf = { source: 'office', preview: { kind: 'dialog' }, showModels: false } as unknown as FileShelf
+const shelf = { source: 'office', documentScope: 'officeShelf', projectId: null, canManage: true, canCollaborate: false, showModels: false } as unknown as FileShelf
+
+const shown = (): FileItem | null => useFilePreviewStore.getState().file
+
+const resetStores = (): void => {
+  useFilePreviewStore.setState({ file: null, mode: 'modal', hidden: false, handoff: false, keepsSubject: false, viewerTarget: null, context: {} })
+  useChatStore.setState({ composerSubject: null })
+}
 
 function stateWith(files: FileItem[], hits: FileItem[]): FileWorkspaceListing {
   return {
@@ -30,11 +37,13 @@ function stateWith(files: FileItem[], hits: FileItem[]): FileWorkspaceListing {
 }
 
 describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
+  afterEach(resetStores)
+
   it('opens a search hit that lives in a folder the listing has not loaded', () => {
     const hit = file('in-subfolder')
     const { result } = renderHook(() => useFileWorkspacePreview({ shelf, state: stateWith([file('at-root')], [hit]) }))
     act(() => result.current.selectFile(hit.id))
-    expect(result.current.channel.dialogFile?.id).toBe(hit.id)
+    expect(shown()?.id).toBe(hit.id)
   })
 
   it('keeps an open file open when it leaves the loaded level, and closes it once deleted', () => {
@@ -45,9 +54,9 @@ describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
     )
     act(() => result.current.selectFile(held.id))
     rerender({ files: [] })
-    expect(result.current.channel.dialogFile?.id).toBe(held.id)
+    expect(shown()?.id).toBe(held.id)
     act(() => result.current.handlers.onDeleted(held.id))
-    expect(result.current.channel.dialogFile).toBeNull()
+    expect(shown()).toBeNull()
   })
 
   it('keeps a rename made while open after the file leaves the loaded level', () => {
@@ -59,7 +68,7 @@ describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
     act(() => result.current.selectFile(held.id))
     rerender({ files: [{ ...held, displayName: 'New' }] })
     rerender({ files: [] })
-    expect(result.current.channel.dialogFile?.displayName).toBe('New')
+    expect(shown()?.displayName).toBe('New')
   })
 
   it('applies an edit to an open search hit the listing does not hold', () => {
@@ -67,7 +76,7 @@ describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
     const { result } = renderHook(() => useFileWorkspacePreview({ shelf, state: stateWith([], [hit]) }))
     act(() => result.current.selectFile(hit.id))
     act(() => result.current.handlers.onRenamed(hit.id, 'Umbenannt'))
-    expect(result.current.channel.dialogFile?.displayName).toBe('Umbenannt')
+    expect(shown()?.displayName).toBe('Umbenannt')
   })
 })
 
@@ -76,7 +85,7 @@ describe('the project Ablage beside a chat that asks about a file', () => {
     source: 'project',
     projectId: 'p1',
     canManage: true,
-    preview: { kind: 'store', projectName: 'Haus am Hang' },
+    projectName: 'Haus am Hang',
     showModels: false,
   } as unknown as FileShelf
   const plan = file('plan')
@@ -88,10 +97,7 @@ describe('the project Ablage beside a chat that asks about a file', () => {
     useFilePreviewStore.getState().hide()
   }
 
-  afterEach(() => {
-    useFilePreviewStore.setState({ file: null, mode: 'modal', hidden: false, keepsSubject: false, viewerTarget: null, context: {} })
-    useChatStore.setState({ composerSubject: null })
-  })
+  afterEach(resetStores)
 
   it('keeps the chat asking about a file opened and closed here while the chat holds another one parked', () => {
     asksAbout(plan.id)

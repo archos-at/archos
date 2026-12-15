@@ -63,6 +63,20 @@ describe('a document of one project never opens beside another project’s chat 
     expect(useFilePreviewStore.getState().file?.id).toBe('doc-a')
   })
 
+  test('a file opened in the Bürobibliothek stays beside the personal chat asked about it, and a project’s file closes on the Bürobibliothek', () => {
+    onPage('/app/office-shelf')
+    useFilePreviewStore.getState().open(planOfA, 'peek')
+    onPage('/app/personal/chat')
+    useFilePreviewStore.getState().showOn(null)
+    expect(useFilePreviewStore.getState().file?.id).toBe('doc-a')
+
+    onPage('/app/projects/pA/files')
+    useFilePreviewStore.getState().open(planOfA, 'peek', { projectId: 'pA' })
+    onPage('/app/office-shelf')
+    useFilePreviewStore.getState().showOn(undefined)
+    expect(useFilePreviewStore.getState().file).toBeNull()
+  })
+
   test('the document project A’s chat asked about is not the subject in project B’s chat, not even for the first render there', () => {
     onPage('/app/projects/pA/chat')
     useChatStore.setState({ projectId: 'pA' })

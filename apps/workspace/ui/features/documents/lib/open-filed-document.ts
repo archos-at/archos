@@ -88,7 +88,7 @@ function statusRow(body: unknown): DocumentStatusRow | null {
 
 export interface DocumentPeekTarget {
   documentId: string
-  source: 'project' | 'office' | 'session'
+  source: 'project' | 'office' | 'personal' | 'session'
   projectId?: string | null
   projectName?: string | null
   canCollaborate?: boolean

@@ -11,6 +11,7 @@ import { openDocumentPeek, readDocumentStatus, type DocumentPeekTarget } from '.
 const SOURCE: Record<NonNullable<ComposerSubject['shelf']>, DocumentPeekTarget['source']> = {
   project: 'project',
   office_shelf: 'office',
+  personal: 'personal',
   session: 'session',
 }
 

@@ -224,6 +224,7 @@ export function FilePreviewHost({
         lifecyclePermissions={context.lifecyclePermissions}
         viewerUserId={context.viewerUserId}
         showModels={context.showModels}
+        detailsLead={context.detailsLead}
         onClose={onPage ? closePage : () => dismissPeek(hide)}
         onExpand={peeking ? expand : undefined}
         onRenamed={(fileId, displayName) => {
@@ -346,9 +347,10 @@ function FilePreviewSplit({
   )
 }
 
-export function FilePreviewBridge({ side, children }: { side: string | null; children: ReactNode }): JSX.Element {
+export function FilePreviewBridge({ side, children }: { side: string | null | undefined; children: ReactNode }): JSX.Element {
   useLayoutEffect(() => useFilePreviewStore.getState().showOn(side), [side])
   const split = useFilePeekBesideChat()
+  useEffect(() => closePageLeftBehind, [])
   return (
     <>
       <Suspense fallback={null}>
@@ -357,6 +359,11 @@ export function FilePreviewBridge({ side, children }: { side: string | null; chi
       <FilePreviewSplit split={split}>{children}</FilePreviewSplit>
     </>
   )
+}
+
+function closePageLeftBehind(): void {
+  const preview = useFilePreviewStore.getState()
+  if (preview.file && preview.mode === 'modal' && !preview.handoff) preview.close()
 }
 
 function dismissPeek(hide: () => void): void {
