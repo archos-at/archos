@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BUILD, MANIFEST, compile, contrast } from '../src/index.mjs'
-import today from '../../../apps/code-runner/src/house-style/brand/document-colors.json' with { type: 'json' }
 import { clone, defaultSource, matchSnapshots, officeSource } from './support.mjs'
 
 test('the brand default compiles to every file the contract names, as its snapshots hold them', () => {
@@ -25,14 +24,6 @@ test('the brand default is General Sans with Source Code Pro, every face license
       ['fonts/SourceCodePro-Regular.ttf', 400, 'normal', 'Source Code Pro', 'OFL-1.1', true],
     ],
   )
-})
-
-test('the brand default keeps the print colours the runner uses today, with faint text in ink-muted, which reaches 4.5:1', () => {
-  const { color } = defaultSource().design
-  const slots = { ink: 'ink', text: 'ink-hover', muted: 'ink-muted', faint: 'ink-muted', line: 'line', lineStrong: 'line-strong', band: 'surface-sunken', accent: 'markup', accentSoft: 'markup-soft' }
-  for (const [slot, token] of Object.entries(slots)) assert.equal(color[slot].value, today[token], slot)
-  assert.equal(color.paper.value, '#ffffff')
-  assert.deepEqual(color.series.map((s) => s.value), [today.ink, today['ink-muted'], today['line-strong']])
 })
 
 test('an office system with another palette and a template compiles, its too-light series colour lifted toward ink', () => {

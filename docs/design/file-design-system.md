@@ -9,15 +9,14 @@ hands a file over, it looks at the file once.
 
 Status: accepted ([ADR-0219](../adr/0219-a-files-look-is-a-design-system-the-run-is-given.md),
 [ADR-0220](../adr/0220-files-are-set-in-the-brand-face.md)). A part is built
-only once its [slice](#slices) says so. Until slice 3 lands,
-[agent-code-execution.md § The office skills](agent-code-execution.md#the-office-skills)
-describes what runs.
+only once its [slice](#slices) says so. What runs today:
+[agent-code-execution.md § The format skills](agent-code-execution.md#the-format-skills).
 
 ## Why the look leaves the code
 
-Today every format skill (`office-pdf`, `office-word`, `office-excel`,
-`office-powerpoint`) takes its look from one module,
-`apps/code-runner/src/house-style/index.js`. That module hard-codes the brand's ten
+Before slice 3 every format skill (`office-pdf`, `office-word`, `office-excel`,
+`office-powerpoint`) took its look from one module,
+`apps/code-runner/src/house-style/index.js`. That module hard-coded the brand's ten
 print colours, the fonts (`fonts.office = "Aptos"`, `fonts.pdf = "Hanken Grotesk"`),
 the PowerPoint masters and fixed boxes. So every improvement is another helper in that
 module or another rule in a skill. The agent never sees a page it made: the seeded
@@ -59,7 +58,7 @@ the same way, and an office's system must not be able to leave out a slot that a
 format relies on. A document has no dark theme, so every slot has one value.
 
 `design.json`, with the values the brand default fills in (from `packages/brand/tokens.json`
-and today's `house-style`):
+and the retired `house-style`):
 
 | Slot | Meaning | Brand default |
 |---|---|---|
@@ -97,7 +96,7 @@ Two things are not part of a design system:
 
 `README.md` holds the rules as prose that names slots: „`accent` marks a finding,
 never a heading“, „the office's name, never a logo of ours“. The brand default's README
-takes the document rules from `packages/brand/README.md` and today's `office-design`
+takes the document rules from `packages/brand/README.md` and the retired `office-design`
 skill.
 
 ### The folder
@@ -136,7 +135,7 @@ knows Office theme XML, docx styles, CSS and Typst.
   the brand default's `design.json` from `tokens.json`, and `sync.mjs` copies the
   compiled folder into `apps/workspace` for the BFF to serve. A token change in
   `packages/brand` therefore reaches every file on the next deploy, which is the north
-  star of [corporate-design-plan.md](corporate-design-plan.md). It replaces today's
+  star of [corporate-design-plan.md](corporate-design-plan.md). It replaced the
   copy of `document-colors.json` into the runner.
 - **An office's system** is compiled by the BFF when it is saved, with the same
   module. A run never compiles.
@@ -473,7 +472,7 @@ under the folder, `build/` and `manifest.json` included. The agent caches it by 
 |---|---|---|---|---|
 | 1 | The contract and the compiler; the brand default's `design.json` from `packages/brand`; the static General Sans and Source Code Pro files with their licences (ADR-0220); snapshot tests | `packages/document-design`, `packages/brand` | 4 days | built |
 | 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts; `design-system-resolve` and `design-system-get` on the door | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | built |
-| 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; Word embeds the face; the `office-*` skills retired; `house-style` deleted; golden files before and after. Lands after slice 4: the brief's completion criterion looks at a draft | a migration, `apps/code-runner` | 4 days | not started |
+| 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; Word embeds the face; the `office-*` skills retired; `house-style` deleted; golden files before and after. Lands after slice 4: the brief's completion criterion looks at a draft | a migration, `apps/code-runner` | 4 days | built: migration 0326; golden files before and after attached to the pull request; Hanken Grotesk and Source Sans 3 stay in the Typst bundle until every run is sure to get the mount |
 | 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | built: PDF, Word, Excel, PowerPoint, PNG and JPEG drafts; HTML and SVG refused with the screenshot route |
 | 5 | Folded into slices 1 and 3: the font files land with the compiler that needs them, Word embedding with the `docx` skill | | | folded |
 | 6 | Office design systems: tables, resolution, permission, and their operations before the editor, which is wired to them | `apps/workspace` | 6 days | not started |

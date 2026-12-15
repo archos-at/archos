@@ -8,6 +8,10 @@ export const LONG_RUN_MS = 10_000
 
 const OFFICE_SKILLS: Readonly<Record<string, readonly DraftFileFormat[] | 'any'>> = {
   'execute': 'any',
+  'docx': ['word'],
+  'xlsx': ['excel', 'csv'],
+  'pptx': ['powerpoint'],
+  'pdf': ['pdf', 'image'],
   'office-word': ['word'],
   'office-excel': ['excel', 'csv'],
   'office-powerpoint': ['powerpoint'],

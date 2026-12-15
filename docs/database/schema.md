@@ -2150,6 +2150,18 @@ and what each organization decided about it. Schema:
   `office-pdf`). Its down deletes the seeded rows; the dropped decisions and
   detached skills do not come back.
 
+- **Migration 0326** renames `office-pdf`, `office-word`, `office-excel`,
+  `office-powerpoint` and `office-design` in place (the same id, so the audit
+  history stays) to `pdf`, `docx`, `xlsx`, `pptx` and `document-design`, and
+  writes them and `execute` as the folders that read the design system at
+  `/workspace/design/`, generated through `bff/skills/folder.ts` as 0278 was.
+  An office's decision, a clone that kept the old name, every clone's
+  `cloned_from`, a task definition's attached platform skill and a `/old`
+  token in its prompt move to the new name. Where a row of the new name
+  already exists the old one is dropped, so it applies twice. Its `DO` block
+  raises unless the six folders are at their revision and no retired name is
+  left. Its down gives the 0278 folders back under their old names.
+
 - `platform_skill_audit` (0277): one row per write to a platform skill —
   `skill_id` (no FK, so a deleted skill keeps its history), `skill_name`,
   `action` (CHECK: `create`, `update`, `files`, `import`, `publish`,

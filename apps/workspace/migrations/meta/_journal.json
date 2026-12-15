@@ -2283,6 +2283,13 @@
       "when": 1797046800000,
       "tag": "0325_chat_moves_up_on_message",
       "breakpoints": true
+    },
+    {
+      "idx": 326,
+      "version": "7",
+      "when": 1797046900000,
+      "tag": "0326_format_skills",
+      "breakpoints": true
     }
   ]
 }
