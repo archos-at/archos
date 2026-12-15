@@ -17,9 +17,7 @@ EXECUTE_DESCRIPTION = (
     "put read-only under /workspace/in/: compute on that instead of typing figures into the code. "
     "A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: "
     '`import x from "/workspace/skills/<name>/scripts/x.js"`, or readFile any file of it. '
-    "Every run holds the design system its files take their look from, read-only at /workspace/design/ "
-    "(README.md the rules, design.json the colours, type and page, fonts/, build/ compiled for each format, "
-    "manifest.json its locale); the report names it. "
+    "The look your files take is read-only at /workspace/design/: read its README.md. "
     f"Files written under /workspace/ are kept in {DRAFT_ROOT}. Errors come back on stderr: fix and run again, "
     "at most three times per file."
 )
