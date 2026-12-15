@@ -17,20 +17,22 @@ vi.mock('../store', () => ({
 }))
 
 const DOCUMENT = 'bbbbbbbb-0000-4000-8000-00000000000b'
+const UNREADABLE_NEWER = 'bbbbbbbb-0000-4000-8000-00000000000c'
+const STILL_CURRENT = 'bbbbbbbb-0000-4000-8000-00000000000d'
 const V2 = 'cccccccc-0000-4000-8000-000000000002'
 const V3 = 'cccccccc-0000-4000-8000-000000000003'
 
 const version = (id: string, versionNumber: number, state: DocumentVersionView['state'], bytesReadable = true) =>
   ({ id, versionNumber, state, bytesReadable }) as DocumentVersionView
 
-const listing = (current: DocumentVersionView): DocumentVersionListResponse => ({
-  documentId: DOCUMENT,
+const listing = (current: DocumentVersionView, documentId = DOCUMENT): DocumentVersionListResponse => ({
+  documentId,
   lifecycle: 'active',
   publishedVersionId: current.id,
   versions: [current, version(V2, 2, 'superseded')],
 })
 
-const citationWith = (overrides: Partial<CitationSource>): CitationRef => {
+const citationWith = (overrides: Partial<CitationSource>, documentId = DOCUMENT): CitationRef => {
   const [document] = buildCitationModel({
     citations: [
       {
@@ -42,7 +44,7 @@ const citationWith = (overrides: Partial<CitationSource>): CitationRef => {
         kind: 'project',
         page: 2,
         isCited: true,
-        storedDocumentId: DOCUMENT,
+        storedDocumentId: documentId,
         ...overrides,
       },
     ],
@@ -68,20 +70,21 @@ describe('a citation of a version that is no longer current', () => {
   })
 
   test('says nothing when the reader may not open the newer version', async () => {
-    lifecycle.listVersions.mockResolvedValue(listing(version(V3, 3, 'published', false)))
+    lifecycle.listVersions.mockResolvedValue(listing(version(V3, 3, 'published', false), UNREADABLE_NEWER))
 
-    render(<CitationPeek citation={citationWith(PINNED)} />)
+    render(<CitationPeek citation={citationWith(PINNED, UNREADABLE_NEWER)} />)
 
-    await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalled())
+    await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalledWith(UNREADABLE_NEWER))
     expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
   })
 
   test('says nothing while the quoted version is still the current one', async () => {
-    lifecycle.listVersions.mockResolvedValue({ ...listing(version(V2, 2, 'published')), versions: [version(V2, 2, 'published')] })
+    const current = listing(version(V2, 2, 'published'), STILL_CURRENT)
+    lifecycle.listVersions.mockResolvedValue({ ...current, versions: [version(V2, 2, 'published')] })
 
-    render(<CitationPeek citation={citationWith(PINNED)} />)
+    render(<CitationPeek citation={citationWith(PINNED, STILL_CURRENT)} />)
 
-    await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalled())
+    await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalledWith(STILL_CURRENT))
     expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
   })
 })
