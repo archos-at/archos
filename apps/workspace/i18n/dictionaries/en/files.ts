@@ -2455,6 +2455,19 @@ export const files = {
       noScale:
         'No scale is known for this page. Set it from a length you know, then you can measure rooms.',
       sheetOnly: 'No scale: measuring on the sheet, in millimetres',
+      help: {
+        open: 'How to measure',
+        title: 'How to measure',
+        line: { name: 'Length', pointer: 'Click the points one after another. A double click or Enter ends.', touch: 'Tap the points one after another. "Done" ends.' },
+        area: { name: 'Area', pointer: 'Finish with a click back on the first point.', touch: '"Close the area", or tap the first point again.' },
+        rectangle: { name: 'Rectangle', pointer: 'Click and drag.', touch: 'Click and drag.' },
+        sheet: 'This page has no scale: you measure on the sheet, in mm. Set it from a known length under "Check the scale".',
+        keys: {
+          free: { key: 'Ctrl / ⌘', does: 'hold: place a point freely, without snapping' },
+          undo: { key: '⌫', does: 'take back the last point' },
+          cancel: { key: 'Esc', does: 'discard the measurement' },
+        },
+      },
       onSheet: '{value} on the sheet',
       exit: 'Stop measuring',
       finish: 'Done',

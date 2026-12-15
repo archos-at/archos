@@ -86,6 +86,7 @@ export function MeasureStack({
         onDetectRooms={rooms?.available ? rooms.request : undefined}
         detecting={Boolean(rooms?.listed) && rooms?.phase === 'detecting'}
         scale={scale}
+        touch={touch}
       />
       {rooms?.listed && !settingScale && <DetectedRoomsPanel rooms={rooms} onShow={onShow} onSetScale={onSetScale} onClose={rooms.hide} />}
       {note && !settingScale && (

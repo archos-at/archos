@@ -49,6 +49,9 @@ const px = (points: readonly PagePoint[], size: PageSize): MeasureMarkPoint[] =>
 
 const LABEL_GAP_PX = 8
 const DRAG_PX = 6
+const END_GAP_PX = 14
+const ROOM_AT_RIGHT_PX = 160
+const SHORTEST_LABELLED_LEG_PX = 56
 
 interface Press {
   from: PagePoint
@@ -70,6 +73,12 @@ function labelPlace(points: readonly MeasureMarkPoint[], closed: boolean): Label
   return Math.abs(x1 - x0) >= Math.abs(y1 - y0)
     ? { at: [at[0], at[1] - LABEL_GAP_PX], className: '-translate-y-full' }
     : { at: [at[0] + LABEL_GAP_PX, at[1]], className: 'translate-x-0' }
+}
+
+function endPlace([x, y]: MeasureMarkPoint, width: number): LabelPlace {
+  return x + END_GAP_PX + ROOM_AT_RIGHT_PX <= width
+    ? { at: [x + END_GAP_PX, y - END_GAP_PX], className: 'translate-x-0 -translate-y-full' }
+    : { at: [x - END_GAP_PX, y - END_GAP_PX], className: '-translate-x-full -translate-y-full' }
 }
 
 function keptValue(
@@ -249,7 +258,14 @@ export function MeasureLayer({
   const guide = hover && placing && shape.length > 0 ? [shape[shape.length - 1], px([hover.at], size)[0]] : null
   const rooms = active && review.rooms?.page === page ? review.rooms : null
   const lead = shape.length === 1 && guide ? guide : shape
-  const place = labelPlace(lead, closed)
+  const closing = hover !== null && placing && Boolean(hover.closing)
+  const end = guide && !closing ? guide[1] : shape[shape.length - 1]
+  const place =
+    placing && !closed && !closing && lead.length >= 2 && end
+      ? endPlace(end, size.width)
+      : closing
+        ? { at: labelAnchor(shape, true) }
+        : labelPlace(lead, closed)
   const [lx, ly] = place.at
   const sheetValue =
     here && tape.onSheet && tape.provisional
@@ -270,7 +286,6 @@ export function MeasureLayer({
   const finishing = here && placing && tape.canFinish
 
   const unscaled = tape.unscaled(page) && tape.mode === 'room'
-  const closing = hover !== null && placing && Boolean(hover.closing)
   const keptLabels = spreadLabels(
     labelled && lead.length >= 2
       ? [{ x: lx, y: ly, text: engineValue ? `${labelled} ${t('review.measure.asNote')} ×` : labelled }]
@@ -390,6 +405,7 @@ export function MeasureLayer({
           {tape.legs.map((leg, index) => {
             const [ax, ay] = shape[index]
             const [bx, by] = shape[(index + 1) % shape.length]
+            if (Math.hypot(bx - ax, by - ay) < SHORTEST_LABELLED_LEG_PX) return null
             return (
               <span
                 key={index}
@@ -413,9 +429,9 @@ export function MeasureLayer({
           data-testid="measure-snap-tag"
           className={cn(
             measureLabelClass('paper'),
-            'text-meta pointer-events-none absolute z-30 -translate-y-full px-1.5 py-0'
+            'text-meta pointer-events-none absolute z-30 px-1.5 py-0'
           )}
-          style={{ left: hover.at[0] * size.width + 10, top: hover.at[1] * size.height - 8 }}
+          style={{ left: hover.at[0] * size.width + END_GAP_PX, top: hover.at[1] * size.height + END_GAP_PX }}
         >
           {closing ? t('review.measure.closeArea') : t(`review.measure.snapped.${hover.kind === 'free' ? 'vertex' : hover.kind}`)}
         </span>

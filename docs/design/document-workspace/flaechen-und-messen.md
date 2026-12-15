@@ -339,7 +339,13 @@ click back on the first point (on a tablet „Fläche schließen“) closes it i
 an area: while the pointer rests there the value is already the area. A mouse
 press dragged more than 6 px draws a rectangle from the press to the pointer,
 its corners snapped, its area and sides live, measured as an area on release;
-on touch a drag still pans. More points never make an area by themselves. Backspace takes back the last point.
+on touch a drag still pans. More points never make an area by themselves.
+While a line is drawn its value stands just above and beside its live end, the
+snap's word just under it, so neither covers a leg; a leg shorter than 56 px
+shows no length. While Messen is in hand a „?“ beside it (and the key `?`)
+opens „So messen Sie“: Strecke, Fläche and Rechteck, each with a small
+drawing and its gesture, the keys (Strg/⌘, ⌫, Esc) on a computer, and on a
+page without a scale where it measures. Backspace takes back the last point.
 Points snap to wall faces. The value sits at the line, at the page's scale, and
 goes when the next measurement starts or the tool is left. On a page with no
 scale the line still measures, on the sheet itself in its millimetres

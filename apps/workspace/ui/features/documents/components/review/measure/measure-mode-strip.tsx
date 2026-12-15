@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { STRIP_MODES, type SheetTape, type StripMode } from '../../../hooks/use-sheet-tape'
+import { MeasureHelp } from './measure-help'
 
 export const MODE_KEYS: Record<StripMode, string> = { drawn: 'D', room: 'A' }
 
@@ -26,6 +27,7 @@ export function MeasureModeStrip({
   onExit,
   onDetectRooms,
   detecting = false,
+  touch = false,
 }: {
   unscaled?: boolean
   tape: SheetTape
@@ -33,6 +35,7 @@ export function MeasureModeStrip({
   onExit: () => void
   onDetectRooms?: () => void
   detecting?: boolean
+  touch?: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const undoable = tape.points.length > 0 && tape.phase !== 'measuring'
@@ -130,6 +133,7 @@ export function MeasureModeStrip({
         {scale}
       </span>
       <ToolbarDivider />
+      <MeasureHelp touch={touch} onSheet={unscaled || tape.unscaled(tape.page ?? 0)} />
       <Tooltip>
         <TooltipTrigger asChild>
           <ToolbarIconButton aria-label={t('review.measure.exit')} data-testid="measure-exit" onClick={onExit}>

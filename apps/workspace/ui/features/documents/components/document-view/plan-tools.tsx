@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type JSX } from 'react'
+import { Fragment, useId, useState, type JSX, type ReactNode } from 'react'
 import { MessageSquarePlus, MessageSquareText, Ruler, type LucideIcon } from 'lucide-react'
 import { FloatingNote, TOOLBAR_WORD, ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -32,11 +32,13 @@ export function PlanTools({
   inHand,
   onArm,
   refused = {},
+  help = null,
 }: {
   offered: ReadonlySet<PlanTool>
   inHand: PlanTool | null
   onArm: (tool: PlanTool) => void
   refused?: Partial<Record<BarTool, string>>
+  help?: ReactNode
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const words = WORDS.filter(({ tool }) => offered.has(tool))
@@ -56,22 +58,25 @@ export function PlanTools({
             {word}
           </RefusedWord>
         ) : (
-          <Tooltip key={tool}>
-            <TooltipTrigger asChild>
-              <ToolbarTextButton
-                aria-pressed={pressedBy(tool, inHand)}
-                className={cn('text-foreground', TOOLBAR_WORD, pressedBy(tool, inHand) && ARMED)}
-                data-testid={testId}
-                data-attr={attr}
-                onClick={() => onArm(tool)}
-              >
-                {word}
-              </ToolbarTextButton>
-            </TooltipTrigger>
-            <TooltipContent side="top" className="max-w-56">
-              {t(`preview.drawingTools.hint.${copy}`)}
-            </TooltipContent>
-          </Tooltip>
+          <Fragment key={tool}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <ToolbarTextButton
+                  aria-pressed={pressedBy(tool, inHand)}
+                  className={cn('text-foreground', TOOLBAR_WORD, pressedBy(tool, inHand) && ARMED)}
+                  data-testid={testId}
+                  data-attr={attr}
+                  onClick={() => onArm(tool)}
+                >
+                  {word}
+                </ToolbarTextButton>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="max-w-56">
+                {t(`preview.drawingTools.hint.${copy}`)}
+              </TooltipContent>
+            </Tooltip>
+            {tool === 'measure' && pressedBy(tool, inHand) && help}
+          </Fragment>
         )
       })}
     </div>

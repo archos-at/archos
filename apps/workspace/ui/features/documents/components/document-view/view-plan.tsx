@@ -15,6 +15,7 @@ import type { RoomView } from '@/lib/document-rooms/wire'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { ArmedHint, PlanTools, offersWords, type ArmedWait } from './plan-tools'
+import { MeasureHelp } from '../review/measure/measure-help'
 import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
 import { LinkQuestionLine } from './link-question-line'
@@ -266,6 +267,7 @@ function PlanPages({ state, meeting, well }: { state: DocumentViewState; meeting
               inHand={state.toolInHand}
               onArm={state.takeTool}
               refused={state.refusedTools}
+              help={<MeasureHelp touch={state.layout.device !== 'pointer'} onSheet={review.tape.unscaled(review.tape.page ?? viewPage)} />}
             />
           ) : null)
         }

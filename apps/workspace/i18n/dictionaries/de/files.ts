@@ -2474,6 +2474,19 @@ export const files: typeof en.files = {
       noScale:
         'Für diese Seite ist kein Maßstab bekannt. Legen Sie ihn mit einer bekannten Strecke fest, dann können Sie Räume messen.',
       sheetOnly: 'Ohne Maßstab: gemessen wird auf dem Blatt, in Millimetern',
+      help: {
+        open: 'So messen Sie',
+        title: 'So messen Sie',
+        line: { name: 'Strecke', pointer: 'Punkte nacheinander anklicken. Doppelklick oder Enter beendet.', touch: 'Punkte nacheinander antippen. „Fertig“ beendet.' },
+        area: { name: 'Fläche', pointer: 'Zum Schluss wieder auf den ersten Punkt klicken.', touch: '„Fläche schließen“ oder wieder den ersten Punkt antippen.' },
+        rectangle: { name: 'Rechteck', pointer: 'Klicken und ziehen.', touch: 'Klicken und ziehen.' },
+        sheet: 'Diese Seite hat keinen Maßstab: gemessen wird auf dem Blatt, in mm. Unter „Maßstab prüfen“ legen Sie ihn an einer bekannten Strecke fest.',
+        keys: {
+          free: { key: 'Strg / ⌘', does: 'gedrückt halten: Punkt frei setzen, ohne Einrasten' },
+          undo: { key: '⌫', does: 'letzten Punkt zurücknehmen' },
+          cancel: { key: 'Esc', does: 'Messung verwerfen' },
+        },
+      },
       onSheet: '{value} auf dem Blatt',
       exit: 'Messen beenden',
       finish: 'Fertig',
