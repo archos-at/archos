@@ -14,7 +14,7 @@ import { makeDocument } from '@/test-utils/db-fixtures'
 import { getAccessibleDocument } from './access'
 import { forkDraftVersion } from './lifecycle'
 import { openDraftForRevision } from './revision'
-import { findOpenVersion, listDocumentVersions } from './version-repository'
+import { findOpenVersion, lastRefusalOf, listDocumentVersions } from './version-repository'
 
 const session = { userId: 'user_author', organizationId: 'org_1' } as AuthorizedSession
 
@@ -52,7 +52,7 @@ describe('openDraftForRevision', () => {
 
     const draft = await openDraftForRevision(session, 'doc-1')
 
-    expect(forkDraftVersion).toHaveBeenCalledWith(session, 'doc-1')
+    expect(forkDraftVersion).toHaveBeenCalledWith(session, 'doc-1', undefined, {})
     expect(draft.version.id).toBe('ver-9')
   })
 
@@ -80,12 +80,9 @@ describe('openDraftForRevision', () => {
     await expect(openDraftForRevision(session, 'doc-1')).rejects.toBe(refusal)
   })
 
-  it('brings back whoever most recently refused a version, to be asked again', async () => {
+  it('brings back whoever most recently refused a version, read from the latest refusing round', async () => {
     vi.mocked(findOpenVersion).mockResolvedValue(version())
-    vi.mocked(listDocumentVersions).mockResolvedValue([
-      version({ id: 'ver-0', versionNumber: 1, state: 'superseded', reviewedBy: 'user_old' }),
-      version({ id: 'ver-1', versionNumber: 2, state: 'changes_requested', reviewedBy: 'user_reviewer' }),
-    ])
+    vi.mocked(lastRefusalOf).mockResolvedValueOnce({ outcome: 'changes_requested', decidedBy: 'user_reviewer' } as never)
 
     const draft = await openDraftForRevision(session, 'doc-1')
     expect(draft.reviewers).toEqual(['user_reviewer'])

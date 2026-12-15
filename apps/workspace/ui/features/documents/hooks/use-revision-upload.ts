@@ -55,7 +55,7 @@ export function useRevisionUpload({
                   number,
                   day: localCalendarDay(new Date(uploaded.revision?.uploadedAt ?? Date.now())),
                   reviewDueOn,
-                  staleDraft: uploaded.staleDraft?.versionNumber ?? null,
+                  ...(uploaded.staleDraft ? { staleDraft: uploaded.staleDraft.versionNumber } : {}),
                 }
         )
         onUploaded?.(uploaded)

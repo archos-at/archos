@@ -259,7 +259,7 @@ export async function runEffects(context: EffectContext): Promise<void> {
     properties: {
       document_id: document.id,
       change: transition.op,
-      state: transition.to,
+      state: standingAfter(transition),
       by: context.input.actingHuman === false ? 'agent' : 'person',
     },
   })

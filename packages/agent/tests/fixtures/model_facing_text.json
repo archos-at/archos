@@ -9282,7 +9282,7 @@
               "description": "That version's editorial state, as the lifecycle API last reported it",
               "name": "version_state",
               "required": false,
-              "type": "\"draft\" | \"in_review\" | \"changes_requested\" | \"approved\" | \"published\" | \"superseded\" | \"rejected\""
+              "type": "\"draft\" | \"in_review\" | \"changes_requested\" | \"published\" | \"superseded\" | \"rejected\" | \"discarded\""
             },
             {
               "constraints": [
