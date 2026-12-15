@@ -19,6 +19,7 @@ export function IfcViewerCanvasView({
     compact,
     dragging,
     endHover,
+    handleContextMenu,
     handleDoubleClick,
     handleKeyDown,
     handlePointerCancel,
@@ -54,7 +55,7 @@ export function IfcViewerCanvasView({
         onPointerLeave={endHover}
         onDoubleClick={(event) => void handleDoubleClick(event)}
         onKeyDown={handleKeyDown}
-        onContextMenu={(event) => event.preventDefault()}
+        onContextMenu={handleContextMenu}
         tabIndex={0}
         role="img"
         aria-label={t('viewer.canvasLabel')}

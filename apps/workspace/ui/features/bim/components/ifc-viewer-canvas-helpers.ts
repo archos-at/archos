@@ -7,7 +7,6 @@ export type RendererLike = Pick<
   | 'addMeshes'
   | 'fitToView'
   | 'render'
-  | 'resize'
   | 'destroy'
   | 'pick'
   | 'raycastScene'
@@ -18,6 +17,7 @@ export type RendererLike = Pick<
   | 'captureScreenshot'
   | 'enableQuantizedBatches'
   | 'setOverlayTheme'
+  | 'consumeRenderRequest'
 > & {
   getCamera(): CameraLike
   getScene(): SceneLike
@@ -30,7 +30,6 @@ export type CameraLike = Pick<
   | 'zoom'
   | 'update'
   | 'setOrbitCenter'
-  | 'setAspect'
   | 'frameBounds'
   | 'zoomExtent'
   | 'setPresetView'

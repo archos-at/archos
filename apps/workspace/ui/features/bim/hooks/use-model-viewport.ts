@@ -79,10 +79,12 @@ export interface ModelViewport {
   highlights: ResolvedHighlight[]
   canvasProps: IfcViewerCanvasProps | null
   setView: (view: BimCameraView) => void
+  selectInPlace: (element: BimViewerElement | null) => void
   setSection: (section: BimSection | null) => void
   previewCut: (atMetres: number) => void
   setOrthographic: (orthographic: boolean) => void
   fit: () => void
+  focus: () => void
   defaultCut: (storeyElevation: number | null) => number
   measure: ModelMeasuring
   visibility: ModelVisibility
@@ -134,6 +136,7 @@ export function useModelViewport({
   const [viewNonce, setViewNonce] = useState(0)
   const [fitNonce, setFitNonce] = useState(0)
   const [captureNonce, setCaptureNonce] = useState(0)
+  const [focusNonce, setFocusNonce] = useState(0)
 
   const [localCamera, setLocalCamera] = useState(defaultCameraState)
   const cameraState = camera ?? localCamera
@@ -189,6 +192,7 @@ export function useModelViewport({
   )
   const fit = useCallback(() => setFitNonce((n) => n + 1), [])
   const capture = useCallback(() => setCaptureNonce((n) => n + 1), [])
+  const focus = useCallback(() => setFocusNonce((n) => n + 1), [])
 
   const defaultCut = useCallback(
     (storeyElevation: number | null): number => {
@@ -335,6 +339,7 @@ export function useModelViewport({
       view: cameraState.view,
       viewNonce,
       fitNonce,
+      focusNonce,
       captureNonce,
       onCapture,
       orthographic: cameraState.orthographic,
@@ -362,6 +367,7 @@ export function useModelViewport({
     cameraState.orthographic,
     viewNonce,
     fitNonce,
+    focusNonce,
     captureNonce,
     onCapture,
     section,
@@ -386,10 +392,12 @@ export function useModelViewport({
     highlights: resolved,
     canvasProps,
     setView,
+    selectInPlace: handleCanvasSelect,
     setSection,
     previewCut,
     setOrthographic,
     fit,
+    focus,
     defaultCut,
     measure,
     visibility,

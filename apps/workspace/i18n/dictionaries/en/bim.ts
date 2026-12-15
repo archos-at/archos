@@ -372,7 +372,7 @@ export const bim = {
   viewer: {
     canvasLabel: '3D view of the IFC model',
     keyboardHint:
-      'Arrow keys orbit, Shift with an arrow pans, plus and minus zoom, F fits the model. While measuring, Enter places a point and Escape cancels. Every element is also listed as text under Details.',
+      'Arrow keys orbit, Shift with an arrow pans, plus and minus zoom, F fits the model, the context-menu key or Shift with F10 opens the actions for the selected element. While measuring, Enter places a point and Escape cancels. Every element is also listed as text under Details.',
     xray: 'See through',
     xrayHint: 'Select an element or open a highlighted answer first',
     xrayNeedsTarget: 'See through — select an element or open a highlighted answer first',
@@ -465,6 +465,13 @@ export const bim = {
   modelPicker: {
     failed: 'The models for this project could not be loaded.',
     openAria: 'Open the model {name}',
+  },
+  menu: {
+    focus: 'Zoom to',
+    unisolate: 'Show the rest again',
+    cutHere: 'Cut at this height',
+    removeSection: 'Remove the section',
+    stopMeasuring: 'Stop measuring',
   },
   view: {
     tools: 'Measure, section and annotate',
