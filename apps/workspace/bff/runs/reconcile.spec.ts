@@ -245,11 +245,11 @@ describe('reconcileRun', () => {
     expect(recordRunOutcome).not.toHaveBeenCalled()
   })
 
-  it('treats an unreachable backend as a reason to wait, not to fail the run', async () => {
+  it('treats an unreachable backend as a reason to wait within the run’s lifetime, not to fail the run', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.mocked(fetchBackendJobOutcome).mockRejectedValue(new Error('ECONNREFUSED'))
 
-    expect(await reconcileRun(makeRun({ startedAt: minutesAgo(10_000) }), CONFIG, NOW)).toBe('waiting')
+    expect(await reconcileRun(makeRun({ startedAt: minutesAgo(1_000) }), CONFIG, NOW)).toBe('waiting')
     expect(recordRunOutcome).not.toHaveBeenCalled()
   })
 
