@@ -706,9 +706,12 @@ indexer read (`content_hash` on each passage, written by `write()` in
 `SourceVersion.indexed` and shown as `Fassung: as last indexed (content hash …)`;
 the peek finds the version with that `contentHash` in the listing it loads. A
 passage indexed before the hash was written, or a hash no version has, opens as
-before. The registry keeps
+before. Only a passage of an office document carries it: a shared-corpus hit has
+no stored versions to open, and an IFC model is indexed from its digest, whose
+hash no version of the model has. The registry keeps
 each version of a page as its own source and passage (`citations/registry.py`,
-the version is part of the `_by_document` key and of the passage key): a read of
+the version id, or the content hash of a hit that has none, is part of the
+`_by_document` key and of the passage key): a read of
 v2 and a read of v3 of the same page stay apart, and a versioned read never
 merges into an index hit's text or the other way round.
 

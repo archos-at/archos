@@ -160,7 +160,7 @@ def grounding_hit(
         revision=_hit_revision(chunk.file_name, shelf),
         edition_id=_metadata_text(metadata.get(EDITION_KEY)),
         document_id=_metadata_text(metadata.get(DOCUMENT_ID_FIELD)),
-        version=SourceVersion.indexed(metadata),
+        version=SourceVersion.indexed(metadata, shelf),
     )
 
 

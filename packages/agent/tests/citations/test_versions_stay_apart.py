@@ -81,3 +81,26 @@ def test_two_reads_of_one_version_still_merge():
     (only,) = registry.all_sources()
     assert only.version_id == V2
     assert OLD in only.chunk_text and NEW in only.chunk_text
+
+
+def _hit(text: str, content_hash: str) -> SourceEntry:
+    return SourceEntry(
+        citation_key=KEY,
+        chunk_text=text,
+        collection="proj_1",
+        document_id=DOCUMENT,
+        source_type="knowledge_layer",
+        tool_name="knowledge_search",
+        content_hash=content_hash,
+    )
+
+
+def test_search_hits_of_one_page_indexed_from_two_versions_stay_apart_by_their_hash():
+    registry = SourceRegistry()
+    old = registry.add_passage(_hit(OLD, "sha256:2"))
+    new = registry.add_passage(_hit(OLD, "sha256:3"))
+
+    assert old != new
+    assert registry.passage(old).held.content_hash == "sha256:2"
+    assert registry.passage(new).held.content_hash == "sha256:3"
+    assert registry.passage(new).held.chunk_text == OLD

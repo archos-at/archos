@@ -282,7 +282,7 @@ def _chunk_hit(file: EstateFile, chunk: Any) -> Any:
         body_truncated=truncated,
         path=file.path,
         licence=licence_from_metadata(chunk.metadata) or file_licence(file.row),
-        version=SourceVersion.indexed(chunk.metadata),
+        version=SourceVersion.indexed(chunk.metadata, shelf),
     )
 
 

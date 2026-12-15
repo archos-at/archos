@@ -10,6 +10,9 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import model_validator
 
+from agent.common.source_kinds import Shelf
+from agent.common.source_kinds import parse_shelf
+
 if TYPE_CHECKING:
     from agent.common.version_ref import ServedVersion
 
@@ -70,7 +73,9 @@ class SourceVersion(BaseModel):
         return self
 
     @classmethod
-    def indexed(cls, metadata: Mapping[str, object] | None) -> SourceVersion | None:
+    def indexed(cls, metadata: Mapping[str, object] | None, shelf: object) -> SourceVersion | None:
+        if parse_shelf(shelf) in (None, Shelf.BASE):
+            return None
         content_hash = (metadata or {}).get(INDEXED_CONTENT_HASH_FIELD)
         if not isinstance(content_hash, str) or not _CONTENT_HASH.match(content_hash):
             return None
