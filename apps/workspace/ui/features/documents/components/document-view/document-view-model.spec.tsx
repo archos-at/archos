@@ -95,7 +95,7 @@ describe('DocumentView — the model bar beside a chat at 280 px', () => {
   })
   afterEach(() => restoreWidth())
 
-  it('carries only the words a model has, wraps the camera beside them, drops glyphs under 19rem and never scrolls sideways', async () => {
+  it('carries only the words a model has in a rail at the right edge, and the camera pill wraps and never scrolls sideways', async () => {
     render(<DocumentView placement="beside" file={modelDocument} projectId="proj-1" />)
     await screen.findByTestId('ifc-canvas')
     expect(screen.getByTestId('document-view')).toHaveAttribute('data-width', 'narrow')
@@ -103,7 +103,7 @@ describe('DocumentView — the model bar beside a chat at 280 px', () => {
     const words = screen.getByTestId('model-tools')
     await within(words).findByTestId('model-tool-annotate')
     expect(within(words).getAllByRole('button').map((word) => word.textContent)).toEqual(['Measure', 'Section', 'Annotation'])
-    for (const word of within(words).getAllByRole('button')) expect(word.className).toContain('@max-[19rem]:[&_svg]:hidden')
+    expect(words).toHaveAttribute('data-orientation', 'vertical')
 
     const place = screen.getByTestId('model-place')
     expect(within(place).getByRole('button', { name: 'View' })).toBeInTheDocument()
@@ -111,11 +111,11 @@ describe('DocumentView — the model bar beside a chat at 280 px', () => {
     expect(within(words).queryByRole('button', { name: 'View' })).toBeNull()
 
     const bar = screen.getByTestId('model-bar')
-    for (const box of [bar, words, place]) {
+    expect(bar).not.toContainElement(words)
+    for (const box of [bar, place]) {
       expect(box.className).toMatch(/(^|\s)flex-wrap(-reverse)?(\s|$)/)
       expect(box.className).toContain('max-w-full')
       expect(box.className).not.toContain('overflow-x-auto')
     }
-    expect(bar.firstElementChild).toBe(words)
   })
 })
