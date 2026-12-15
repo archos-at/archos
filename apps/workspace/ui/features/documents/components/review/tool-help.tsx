@@ -109,7 +109,7 @@ const typing = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
-/** A tool's "?" beside its word in the bar: each gesture as a picture with a line, the keys below; "?" opens it too. */
+/** A tool's "?" beside its word: each gesture as a picture with a line, the keys below; "?" opens it too. */
 export function ToolHelp({
   id,
   title,
@@ -117,6 +117,7 @@ export function ToolHelp({
   note,
   keys = [],
   touch,
+  side = 'top',
 }: {
   id: string
   title: string
@@ -124,6 +125,7 @@ export function ToolHelp({
   note?: ReactNode
   keys?: ReadonlyArray<HelpKey>
   touch: boolean
+  side?: 'top' | 'left'
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const mod = useModifierLabel()
@@ -150,7 +152,7 @@ export function ToolHelp({
         </ToolbarIconButton>
       </PopoverTrigger>
       <PopoverContent
-        side="top"
+        side={side}
         sideOffset={10}
         className="flex w-80 flex-col gap-3"
         data-testid={`${id}-help-card`}

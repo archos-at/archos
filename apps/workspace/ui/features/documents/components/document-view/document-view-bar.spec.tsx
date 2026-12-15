@@ -44,11 +44,16 @@ afterEach(() => {
 const view = () => <DocumentView placement="page" file={mockFile} projectId="proj-1" />
 
 describe('the bar of the one view (the default screen)', () => {
-  it('on a one-page plan with a mouse carries the words and the zoom steps: no page turning, fit or search', async () => {
+  it('on a one-page plan with a mouse stands the words in a rail at the right edge and the zoom steps alone at the foot: no page turning, fit or search', async () => {
     render(view())
-    const bar = await screen.findByTestId('pdf-floating-toolbar')
-    await within(bar).findByTestId('inline-annotate')
-    expect(within(bar).getByTestId('plan-tool-measure')).toBeInTheDocument()
+    const rail = await screen.findByTestId('plan-rail')
+    await within(rail).findByTestId('inline-annotate')
+    expect(within(rail).getByTestId('plan-tool-measure')).toBeInTheDocument()
+    expect(within(rail).getByTestId('plan-tools')).toHaveAttribute('data-orientation', 'vertical')
+    expect(rail).toHaveClass('absolute', 'right-5', 'items-center')
+    const bar = screen.getByTestId('pdf-floating-toolbar')
+    expect(within(bar).queryByTestId('inline-annotate')).toBeNull()
+    expect(screen.queryByTestId('pdf-plan-words')).toBeNull()
     const place = screen.getByTestId('pdf-plan-place')
     expect(within(place).getByRole('button', { name: 'Zoom out' })).toBeEnabled()
     expect(within(place).getByRole('button', { name: 'Zoom in' })).toBeEnabled()
@@ -59,13 +64,12 @@ describe('the bar of the one view (the default screen)', () => {
     expect(within(bar).queryByTestId('pdf-fit-again')).toBeNull()
   })
 
-  it('on touch carries the words alone, since a pinch zooms', async () => {
+  it('on touch carries the words in the rail and no zoom steps, since a pinch zooms', async () => {
     touch()
     render(view())
-    const bar = await screen.findByTestId('pdf-floating-toolbar')
-    await within(bar).findByTestId('inline-annotate')
-    expect(within(bar).queryByRole('button', { name: 'Zoom in' })).toBeNull()
-    expect(within(bar).queryByRole('button', { name: 'Zoom out' })).toBeNull()
+    await within(await screen.findByTestId('plan-rail')).findByTestId('inline-annotate')
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull()
     expect(screen.queryByTestId('pdf-plan-place')).toBeNull()
   })
 
@@ -127,7 +131,7 @@ describe('the bar of the one view (the default screen)', () => {
     await waitFor(() => expect(screen.queryByTestId('pdf-fit-again')).toBeNull())
   })
 
-  it('stands the zoom over the words, in the one place it has at every width', async () => {
+  it('stands the zoom alone at the foot, in the one place it has at every width', async () => {
     render(view())
     const scroll = await screen.findByTestId('pdf-scroll')
     await screen.findByTestId('inline-annotate')
@@ -138,15 +142,15 @@ describe('the bar of the one view (the default screen)', () => {
     expect(within(screen.getByTestId('pdf-plan-place')).getByTestId('pdf-fit-again')).toBe(level)
     expect(bar).toHaveClass('flex-col-reverse')
     expect(bar.className).not.toMatch(/(^|\s)@[\w-[\]]+:/)
-    expect(within(screen.getByTestId('pdf-plan-words')).queryByTestId('pdf-fit-again')).toBeNull()
+    expect(within(screen.getByTestId('plan-rail')).queryByTestId('pdf-fit-again')).toBeNull()
   })
 
-  it('fills an armed „Annotate“ dark, says in one line what it wants next, and takes both back when pressed again', async () => {
+  it('fills an armed „Annotate“ dark, tells a screen reader in one sentence what it wants next, and takes both back when pressed again', async () => {
     render(view())
     const annotate = await screen.findByTestId('inline-annotate')
-    const hint = within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('plan-tool-armed')
+    const hint = screen.getByTestId('plan-tool-armed')
     expect(hint).toBeEmptyDOMElement()
-    expect(hint).toHaveClass('empty:sr-only')
+    expect(hint).toHaveClass('sr-only')
 
     fireEvent.click(annotate)
     expect(annotate).toHaveAttribute('aria-pressed', 'true')
@@ -170,18 +174,20 @@ describe('the bar of the one view (the default screen)', () => {
     expect(screen.queryByTestId('measure-help')).toBeNull()
 
     fireEvent.click(annotate)
-    expect(annotate.nextElementSibling).toBe(await screen.findByTestId('annotate-help'))
+    const help = await screen.findByTestId('annotate-help')
+    expect(annotate.nextElementSibling).toContainElement(help)
+    expect(annotate.nextElementSibling).toHaveClass('absolute', 'right-full')
     expect(screen.queryByTestId('measure-help')).toBeNull()
 
     fireEvent.click(screen.getByTestId('plan-tool-measure'))
-    expect(screen.getByTestId('plan-tool-measure').nextElementSibling).toBe(await screen.findByTestId('measure-help'))
+    expect(screen.getByTestId('plan-tool-measure').nextElementSibling).toContainElement(await screen.findByTestId('measure-help'))
     expect(screen.queryByTestId('annotate-help')).toBeNull()
   })
 
   it('keeps the line a screen reader listens to in place while tools are taken and laid down, and changes only its words', async () => {
     render(view())
     const annotate = await screen.findByTestId('inline-annotate')
-    const region = within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('plan-tool-armed')
+    const region = screen.getByTestId('plan-tool-armed')
     expect(region).toHaveAttribute('role', 'status')
 
     fireEvent.click(annotate)
@@ -197,7 +203,7 @@ describe('the bar of the one view (the default screen)', () => {
     render(view())
     fireEvent.click(await screen.findByTestId('plan-tool-measure'))
 
-    const hint = within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('plan-tool-armed')
+    const hint = screen.getByTestId('plan-tool-armed')
     await waitFor(() => expect(hint).toHaveAttribute('data-tool', 'sheet'))
     expect(hint).toHaveTextContent(/^No scale: you measure on the sheet in millimetres\. (Click the first point, or drag a rectangle|Tap the first point)\.$/)
     await waitFor(() => expect(screen.getByTestId('scale-button')).toHaveTextContent('Check the scale'))
@@ -208,7 +214,7 @@ describe('the bar of the one view (the default screen)', () => {
     render(view())
     fireEvent.click(await screen.findByTestId('plan-tool-measure'))
 
-    const hint = within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('plan-tool-armed')
+    const hint = screen.getByTestId('plan-tool-armed')
     await waitFor(() => expect(hint).toHaveAttribute('data-tool', 'sheet'))
   })
 

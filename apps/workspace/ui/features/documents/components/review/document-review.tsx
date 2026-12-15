@@ -61,6 +61,7 @@ export { useRoomCompany } from '../../hooks/use-room-company'
 export { Presence } from './document-review/presence'
 
 const DOCKED_CARDS = '(max-width: 639px), (pointer: coarse) and (max-height: 500px)'
+const REVIEW_MENU_KEYS = { annotateHere: 'C', measureFrom: 'M', ask: 'A', open: '↵', nextStep: 'E', delete: 'Del' } as const
 
 export function DocumentReviewMode({
   open,
@@ -354,6 +355,7 @@ export function DocumentReviewMode({
       ask: agent.available ? (place) => agent.compose(askRegionOf(place)) : null,
       delegate: review.agentWakes ? (annotation) => toggleDelegation(review, annotation) : null,
     },
+    keys: REVIEW_MENU_KEYS,
   }
   const popout = useCallback(() => {
     if (popoutHref) window.open(popoutHref, '_blank', 'popup,width=1440,height=900')

@@ -22,6 +22,7 @@ import type { PageSize } from '../../../hooks/use-sheet-tape'
 import { DetectedRoomsLayer } from './detected-rooms-layer'
 import { formatOnSheet, formatProvisional, formatRounded } from '../../../lib/tape-format'
 import { spreadLabels } from './label-spread'
+import { measuredNote, measuredValue } from './measured-note'
 
 export type MeasureLayerReview = Pick<
   DocumentReview,
@@ -273,12 +274,7 @@ export function MeasureLayer({
     here && tape.onSheet && tape.provisional
       ? t('review.measure.onSheet', { value: formatOnSheet(tape.provisional.value, tape.provisional.unit, locale) })
       : null
-  const engineValue =
-    here && tape.reading
-      ? formatRounded(tape.reading, locale)
-      : here && tape.phase === 'measured'
-        ? sheetValue
-        : null
+  const engineValue = here ? measuredValue(tape, t, locale) : null
   const provisional =
     here && !engineValue && tape.provisional
       ? (sheetValue ?? formatProvisional(tape.provisional.value, tape.provisional.unit, locale))
@@ -445,8 +441,7 @@ export function MeasureLayer({
           onNote={
             review.canAnnotate
               ? () => {
-                  const [ax, ay] = labelAnchor(shape, closed)
-                  review.setDraft({ page, shape: 'point', x: ax / size.width, y: ay / size.height, w: null, h: null, body: labelled })
+                  review.setDraft(measuredNote(tape, size, labelled))
                   tape.clear()
                 }
               : null

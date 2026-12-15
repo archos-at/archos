@@ -2096,6 +2096,10 @@
     "de": "Eine geöffnete Datei zeigt ihre Zusammenfassung, Seitenzahl und Schlagwörter, sobald Piloti sie fertig gelesen hat, ohne dass Sie sie schließen und neu öffnen müssen."
   },
   {
+    "en": "An open plan now shows Messen and Anmerkung in a column at its right edge, and while one is in hand a short hint beside the pointer names the next step. A right-click on the page, an Anmerkung's pin, the space around the pages or selected text offers what fits there, followed by the file's own actions.",
+    "de": "Ein geöffneter Plan zeigt Messen und Anmerkung jetzt in einer Spalte am rechten Rand, und solange eines davon aktiv ist, nennt ein kurzer Hinweis neben dem Mauszeiger den nächsten Schritt. Ein Rechtsklick auf die Seite, den Pin einer Anmerkung, den Bereich um die Seiten oder markierten Text bietet an, was dort passt, gefolgt von den Aktionen der Datei."
+  },
+  {
     "en": "An opened mail no longer stays on \"Being checked for malware\" or \"still reading\" until reloaded, and a mail reloaded after someone else's change keeps the folders you had chosen.",
     "de": "Eine geöffnete E-Mail bleibt nicht mehr bis zum Neuladen bei „Wird auf Malware geprüft“ oder „Wird noch gelesen“ hängen, und eine nach einer Änderung durch eine andere Person neu geladene E-Mail behält die von Ihnen ausgewählten Ordner."
   },

@@ -1,13 +1,13 @@
 'use client'
 
-import { Fragment, useId, useState, type JSX, type ReactNode } from 'react'
+import { useId, useState, type JSX, type ReactNode } from 'react'
 import { MessageSquarePlus, MessageSquareText, Ruler, type LucideIcon } from 'lucide-react'
-import { FloatingNote, TOOLBAR_WORD, ToolbarTextButton } from '@/components/ui/floating-toolbar'
+import { FloatingToolbar, ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
-import { holds, type ArmedWait, type FileTool, type FileViewState } from '../../lib/file-view-machine'
+import { holds, type FileTool, type FileViewState } from '../../lib/file-view-machine'
 
 type BarTool = Exclude<FileTool, 'room' | 'region'>
 
@@ -19,9 +19,11 @@ const WORDS: ReadonlyArray<{ tool: BarTool; copy: 'measure' | 'annotate' | 'ask'
 
 const ARMED =
   'bg-primary text-primary-foreground hover:bg-interaction-primary-hover hover:text-primary-foreground contrast-more:text-primary-foreground'
+const RAIL_WORD = 'h-auto w-full min-w-14 flex-col gap-1 px-2 py-1.5 [&_svg]:size-4 pointer-coarse:h-auto pointer-coarse:min-h-11'
 
 export const offersWords = (offered: ReadonlySet<FileTool>): boolean => WORDS.some(({ tool }) => offered.has(tool))
 
+/** The plan's tools, a rail at the right edge of the stage; the armed word's „?“ stands beside it. */
 export function PlanTools({
   offered,
   view,
@@ -39,7 +41,12 @@ export function PlanTools({
   const words = WORDS.filter(({ tool }) => offered.has(tool))
   if (words.length === 0) return null
   return (
-    <div role="group" aria-label={t('preview.drawingTools.label')} data-testid="plan-tools" className="flex items-center">
+    <FloatingToolbar
+      orientation="vertical"
+      aria-label={t('preview.drawingTools.label')}
+      data-testid="plan-tools"
+      className="pointer-events-auto gap-1 p-1"
+    >
       {words.map(({ tool, copy, icon: Icon, testId, attr }) => {
         const reason = refused[tool]
         const word = (
@@ -53,12 +60,12 @@ export function PlanTools({
             {word}
           </RefusedWord>
         ) : (
-          <Fragment key={tool}>
+          <div key={tool} className="relative flex w-full">
             <Tooltip>
               <TooltipTrigger asChild>
                 <ToolbarTextButton
                   aria-pressed={holds(view, tool)}
-                  className={cn('text-foreground', TOOLBAR_WORD, holds(view, tool) && ARMED)}
+                  className={cn('text-foreground', RAIL_WORD, holds(view, tool) && ARMED)}
                   data-testid={testId}
                   data-attr={attr}
                   onClick={() => onArm(tool)}
@@ -66,15 +73,17 @@ export function PlanTools({
                   {word}
                 </ToolbarTextButton>
               </TooltipTrigger>
-              <TooltipContent side="top" className="max-w-56">
+              <TooltipContent side="left" className="max-w-56">
                 {t(`preview.drawingTools.hint.${copy}`)}
               </TooltipContent>
             </Tooltip>
-            {holds(view, tool) && help[tool]}
-          </Fragment>
+            {holds(view, tool) && help[tool] && (
+              <FloatingToolbar className="absolute top-1/2 right-full mr-2 -translate-y-1/2 p-1">{help[tool]}</FloatingToolbar>
+            )}
+          </div>
         )
       })}
-    </div>
+    </FloatingToolbar>
   )
 }
 
@@ -88,7 +97,7 @@ function RefusedWord({ reason, testId, children }: { reason: string; testId: str
           <ToolbarTextButton
             aria-disabled="true"
             aria-describedby={why}
-            className={cn('text-muted-foreground', TOOLBAR_WORD)}
+            className={cn('text-muted-foreground', RAIL_WORD)}
             data-testid={testId}
             data-refused=""
             onClick={(event) => {
@@ -99,7 +108,7 @@ function RefusedWord({ reason, testId, children }: { reason: string; testId: str
             {children}
           </ToolbarTextButton>
         </TooltipTrigger>
-        <TooltipContent side="top" className="max-w-56" data-testid={`${testId}-refused`}>
+        <TooltipContent side="left" className="max-w-56" data-testid={`${testId}-refused`}>
           {reason}
         </TooltipContent>
       </Tooltip>
@@ -107,26 +116,5 @@ function RefusedWord({ reason, testId, children }: { reason: string; testId: str
         {reason}
       </span>
     </>
-  )
-}
-
-/** What the armed tool wants next, in one line over the words: a tap on touch, a click with a mouse; empty and unseen while nothing waits, so a screen reader hears each line. */
-export function ArmedHint({ waiting, touch }: { waiting: ArmedWait | null; touch: boolean }): JSX.Element {
-  const t = useTranslations(filesCopy)
-  const line =
-    waiting === null
-      ? null
-      : waiting === 'setScale' || waiting === 'noScale'
-        ? t(`preview.drawingTools.armed.${waiting}`)
-        : t(`preview.drawingTools.armed.${waiting}.${touch ? 'touch' : 'pointer'}`)
-  return (
-    <FloatingNote
-      role="status"
-      data-testid="plan-tool-armed"
-      data-tool={waiting ?? undefined}
-      className="text-foreground pointer-events-none empty:sr-only"
-    >
-      {line}
-    </FloatingNote>
   )
 }

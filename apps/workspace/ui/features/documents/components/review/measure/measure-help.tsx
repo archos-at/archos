@@ -6,7 +6,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { MOD } from '@/components/shell/shortcuts'
 import { ToolHelp, type HelpGesture } from '../tool-help'
 
-export function MeasureHelp({ touch, onSheet }: { touch: boolean; onSheet: boolean }): JSX.Element {
+export function MeasureHelp({ touch, onSheet, side }: { touch: boolean; onSheet: boolean; side?: 'top' | 'left' }): JSX.Element {
   const t = useTranslations(filesCopy)
   const device = touch ? 'touch' : 'pointer'
   const gestures: HelpGesture[] = (
@@ -22,6 +22,7 @@ export function MeasureHelp({ touch, onSheet }: { touch: boolean; onSheet: boole
       id="measure"
       title={t('review.measure.help.title')}
       touch={touch}
+      side={side}
       gestures={gestures}
       note={onSheet ? t('review.measure.help.sheet') : undefined}
       keys={(['free', 'undo', 'cancel'] as const).map((key) => ({

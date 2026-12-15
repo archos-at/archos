@@ -330,15 +330,23 @@ export function objectAnchors(kind: 'file' | 'folder', id: string): HTMLElement[
   return [self, items[index + 1], items[index - 1]].filter((item): item is HTMLElement => item !== undefined)
 }
 
-export function DocumentActionsMenu({
+export type DocumentActionMenu = ReturnType<typeof useDocumentActionMenu>
+
+export function DocumentActionsMenu({ trigger, surface = 'floating', align = 'end', side = 'bottom', ...props }: DocumentActionsMenuProps): ReactNode {
+  const menu = useDocumentActionMenu(props)
+  return <DocumentActionsDropdown menu={menu} scope={props.scope} trigger={trigger} surface={surface} align={align} side={side} />
+}
+
+/** ⋯ for a menu its owner built once, so a right-click can hold the same entries. */
+export function DocumentActionsDropdown({
+  menu: { entries, dialogs, name },
+  scope,
   trigger,
   surface = 'floating',
   align = 'end',
   side = 'bottom',
-  ...props
-}: DocumentActionsMenuProps): ReactNode {
-  const t = useTranslations(DOCUMENT_SCOPE_COPY[props.scope])
-  const { entries, dialogs, name } = useDocumentActionMenu(props)
+}: Pick<DocumentActionsMenuProps, 'scope' | 'trigger' | 'surface' | 'align' | 'side'> & { menu: DocumentActionMenu }): ReactNode {
+  const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   if (entries.length === 0) return null
   return (
     <>
