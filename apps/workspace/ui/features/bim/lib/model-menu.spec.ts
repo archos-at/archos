@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { modelMenuEntries, type ModelMenuActions, type ModelMenuState } from './model-menu'
 import type { BimViewerElement } from './model-index'
+import { modelViewOf, type ModelViewFacts } from './model-view-state'
 
 const WALL: BimViewerElement = { globalId: 'g-w1', expressId: 21, ifcType: 'IfcWall', name: 'Aussenwand', storeyName: 'EG' }
 
 const t = (key: string): string => key
 
-const resting: ModelMenuState = { measuring: false, measurements: 0, edited: false, isolatedAlone: null, section: false }
+const facts: ModelViewFacts = { measuring: false, pending: false, details: false, properties: false, marks: { open: false, draft: false, mark: false }, selected: false }
+const resting: ModelMenuState = { view: modelViewOf(facts), measurements: 0, edited: false, isolatedAlone: null, section: false }
 
 function actions(): ModelMenuActions {
   return {
@@ -76,7 +78,7 @@ describe('the model context menu', () => {
   })
 
   it('finishes the tool in hand while measuring, as right-click does in CAD', () => {
-    const entries = modelMenuEntries({ ...resting, measuring: true, measurements: 2 }, { x: 0, y: 0, element: WALL, atMetres: 1 }, actions(), t)
+    const entries = modelMenuEntries({ ...resting, view: modelViewOf({ ...facts, measuring: true }), measurements: 2 }, { x: 0, y: 0, element: WALL, atMetres: 1 }, actions(), t)
     expect(read(entries)).toEqual(['measure-stop', 'measure-clear'])
   })
 })
