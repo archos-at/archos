@@ -16,7 +16,10 @@ import { levelElevation, pickStageModel, stageModelMatched } from '../lib/stage-
 import { dropModelView, onModelViewHanded, readModelView } from '../lib/model-view-handoff'
 import { createHoverStore } from '../lib/hover-store'
 import type { BimModelHeaderView } from '../lib/model-header'
+import { back } from '@/features/documents'
+
 import { modelMenuEntries } from '../lib/model-menu'
+import { modelViewOf, type ModelLayer } from '../lib/model-view-state'
 import type { ViewerContextTarget } from './ifc-viewer-canvas-contract'
 
 import {
@@ -382,14 +385,39 @@ export function useModelViewController(options: ModelViewOptions) {
     [ask, selected]
   )
 
-  const [menuTarget, setMenuTarget] = useState<ViewerContextTarget | null>(null)
   const { visibility, measure, setSection, focus, fit, selectInPlace } = viewport
+  const { open: marksOpen, draft: markDraft, capturing, review: markReview, dropDraft, openMark } = marks
+  const state = modelViewOf({
+    measuring: measure.active,
+    pending: measure.pending,
+    details: toolTab !== null,
+    properties: propertiesOpen,
+    marks: { open: marksOpen, draft: markDraft !== null || capturing, mark: markReview.selectedId !== null },
+    selected: selectedGlobalId !== null,
+  })
+  const steps: Record<ModelLayer, () => unknown> = {
+    tool: () => measure.setActive(false),
+    details: closeTool,
+    properties: closeProperties,
+    draft: dropDraft,
+    mark: () => openMark(null),
+    marks: closeMarks,
+    selection: () => setView({ element: undefined }),
+  }
+  const stepBack = (): boolean => {
+    const step = back(state)
+    if (!step) return false
+    steps[step]()
+    return true
+  }
+
+  const [menuTarget, setMenuTarget] = useState<ViewerContextTarget | null>(null)
   const menuEntries = useMemo(() => {
     const element = menuTarget?.element ?? null
     const isolated = visibility.isolated
     return modelMenuEntries(
       {
-        measuring: measure.active,
+        view: state,
         measurements: measure.measurements.length,
         edited: visibility.edited,
         isolatedAlone: isolated && isolated.size === 1 ? ([...isolated][0] ?? null) : null,
@@ -420,40 +448,14 @@ export function useModelViewController(options: ModelViewOptions) {
       },
       t
     )
-  }, [menuTarget, visibility, measure, section, openProperties, ask, focus, asOneStep, setView, focusViewport, setSection, fit, t])
+  }, [menuTarget, state, visibility, measure, section, openProperties, ask, focus, asOneStep, setView, focusViewport, setSection, fit, t])
   const onMenuOpenChange = useCallback(
     (open: boolean) => {
       const element = menuTarget?.element
-      if (open && element && !measure.active && element.globalId !== selectedGlobalId) selectInPlace(element)
+      if (open && element && state.tool === null && element.globalId !== selectedGlobalId) selectInPlace(element)
     },
-    [menuTarget, measure.active, selectedGlobalId, selectInPlace]
+    [menuTarget, state.tool, selectedGlobalId, selectInPlace]
   )
-
-  const stepBack = useCallback((): boolean => {
-    if (viewport.measure.active) {
-      viewport.measure.setActive(false)
-      return true
-    }
-    if (toolTab) {
-      closeTool()
-      return true
-    }
-    if (propertiesOpen) {
-      closeProperties()
-      return true
-    }
-    if (marks.open) {
-      if (marks.draft || marks.capturing) marks.dropDraft()
-      else if (marks.review.selectedId) marks.openMark(null)
-      else marks.close()
-      return true
-    }
-    if (selectedGlobalId) {
-      setView({ element: undefined })
-      return true
-    }
-    return false
-  }, [viewport.measure, toolTab, closeTool, propertiesOpen, closeProperties, marks, selectedGlobalId, setView])
 
   return {
     askAboutSelected,
@@ -500,6 +502,7 @@ export function useModelViewController(options: ModelViewOptions) {
     stageAnnouncement,
     stageRef,
     stageWarning,
+    state,
     stepBack,
     storey,
     t,

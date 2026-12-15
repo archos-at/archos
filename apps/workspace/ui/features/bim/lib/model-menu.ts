@@ -3,6 +3,7 @@ import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import type { Translator } from '@/i18n'
 import type { ViewerContextTarget } from '../components/ifc-viewer-canvas-contract'
 import type { BimViewerElement } from './model-index'
+import type { ModelViewState } from './model-view-state'
 import { humaniseIfcType } from './stage-model'
 
 export function elementName(element: Pick<BimViewerElement, 'name' | 'ifcType'>): string {
@@ -10,7 +11,7 @@ export function elementName(element: Pick<BimViewerElement, 'name' | 'ifcType'>)
 }
 
 export interface ModelMenuState {
-  measuring: boolean
+  view: ModelViewState
   measurements: number
   edited: boolean
   isolatedAlone: number | null
@@ -40,7 +41,7 @@ export function modelMenuEntries(
   actions: ModelMenuActions,
   t: Translator
 ): ActionMenuEntry[] {
-  if (state.measuring) {
+  if (state.view.tool === 'measure') {
     return [
       { type: 'item', id: 'measure-stop', label: t('menu.stopMeasuring'), icon: Ruler, onSelect: actions.stopMeasuring },
       ...(state.measurements > 0
