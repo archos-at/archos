@@ -36,7 +36,7 @@ ARCHOS can also look into the office's other projects when your question calls f
 
 ## Which Sources Are Searched
 
-The chat has no control for choosing sources at the moment: every question goes out with every available source enabled. A conversation that saved a narrower selection while that control existed still restores it. Such a selection narrows only the outside sources (web, RIS): your project's documents are searched in every conversation, whatever it saved. When no source and no file is available at all, a warning above the composer says so: „Keine Datenquellen ausgewählt und keine Dateien verfügbar. …“ ([Data sources](chat.md#data-sources)).
+The chat has no control for choosing sources at the moment: every question goes out with every available source enabled. A conversation that saved a narrower selection while that control existed still restores it. Such a selection narrows only the outside sources (web, RIS): your project's documents stay available to search in every conversation, whatever it saved. When no source and no file is available at all, a warning above the composer says so: „Keine Datenquellen ausgewählt und keine Dateien verfügbar. …“ ([Data sources](chat.md#data-sources)).
 
 What does narrow a question:
 
