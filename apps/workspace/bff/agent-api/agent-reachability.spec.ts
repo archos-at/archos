@@ -45,6 +45,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'the image bytes an <img> in a feedback message loads; feedback-thread-get names each image by its path in the Markdown, and an agent reads no pixels through the API',
   },
+  'POST /api/documents/[id]/versions/[versionId]/file': {
+    category: 'other',
+    reason: 'a person uploading a replacement file from disk into their own draft; the agent changes a draft through document-version-content-replace or files its own work as a new draft',
+  },
   'POST /api/documents/zip': {
     category: 'other',
     reason: '„Als ZIP herunterladen“ packs files a person hands on into one archive for their browser to save; an agent reads each file through document-download and needs no archive',

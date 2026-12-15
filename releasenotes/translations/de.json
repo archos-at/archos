@@ -488,8 +488,16 @@
     "de": "Eine Entwurfsanmerkung hat sowohl im Plan als auch auf dem Blatt genau ein ✕ oben rechts, und der Text hält Abstand dazu. Jede Anmerkung heißt auf ihrer Karte, in ihrer Zeile und auf ihrem Pin wie im Werkzeug „Anmerkung“."
   },
   {
+    "en": "A draft begun before someone uploaded a newer version no longer replaces that version silently when it is filed or approved. You now see both versions and decide whether the draft goes over the newer one.",
+    "de": "Ein Entwurf, den Sie begonnen haben, bevor jemand eine neuere Version hochgeladen hat, ersetzt diese beim Einreichen oder Freigeben nicht mehr unbemerkt. Sie sehen nun beide Versionen und entscheiden, ob der Entwurf die neuere Version überschreibt."
+  },
+  {
     "en": "A draft built on restricted folders or other projects can now be filed anywhere you may write, after you check it and confirm it holds nothing confidential; the card names the sources. Admins can forbid this under Organisation › Prüfung.",
     "de": "Ein Entwurf auf Basis beschränkt zugänglicher Ordner oder anderer Projekte kann jetzt überall abgelegt werden, wo Sie Schreibrechte haben, nachdem Sie geprüft und bestätigt haben, dass er keine vertraulichen Inhalte enthält; die Karte nennt die Quellen. Admins können dies unter Organisation › Prüfung untersagen."
+  },
+  {
+    "en": "A draft can now be taken back out of review, discarded, or started from an older version. The version list says when a draft rests on a version that a newer one has replaced.",
+    "de": "Ein Entwurf kann jetzt aus der Prüfung zurückgezogen, verworfen oder aus einer älteren Version gestartet werden. Die Versionsliste zeigt an, wenn ein Entwurf auf einer Version basiert, die durch eine neuere ersetzt wurde."
   },
   {
     "en": "A drawing now shows its tools on the drawing itself: Measure, Room area and Count sit at the top of the page, on a phone too. One click opens the review with that tool in hand, so you no longer have to open Annotate first to find them.",

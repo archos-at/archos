@@ -3,11 +3,17 @@ import { and, asc, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentVersions, type DocumentVersion } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
-import type { DocumentVersionState } from '../lifecycle-vocabulary'
+import type { DocumentVersionStanding } from '../lifecycle-vocabulary'
+import { refusalShown, versionStanding } from '../version-standing'
+import { latestRoundsFor, roundCondition } from './rounds'
 import { DOCUMENT_VERSION_STATES, OPEN_DOCUMENT_VERSION_STATES } from '../lifecycle-vocabulary'
 import { documentVisibleTo, SCREENED_ONLY } from '../visibility'
 
 export const DOCUMENT_VERSION_LIST_LIMIT = 500
+
+const REFUSABLE_STATES = ['draft', 'changes_requested', 'discarded', 'rejected'] as const satisfies readonly DocumentVersion['state'][]
+
+const REFUSAL_OVERFETCH = 4
 
 export async function listDocumentVersions(
   documentId: string,
@@ -159,7 +165,7 @@ export async function findOpenVersion(
 export interface DocumentVersionSummary {
   documentId: string
   versionCount: number
-  state: DocumentVersionState
+  state: DocumentVersionStanding
 }
 
 export async function listDocumentVersionSummaries(
@@ -172,7 +178,7 @@ export async function listDocumentVersionSummaries(
     .select({
       documentId: documentVersions.documentId,
       versionCount: sql<number>`count(*)`,
-      newestState: sql<string>`(array_agg(${documentVersions.state} order by ${documentVersions.versionNumber} desc))[1]`,
+      newestId: sql<string>`(array_agg(${documentVersions.id} order by ${documentVersions.versionNumber} desc))[1]`,
     })
     .from(documentVersions)
     .where(
@@ -183,20 +189,29 @@ export async function listDocumentVersionSummaries(
     )
     .groupBy(documentVersions.documentId)
     .limit(DOCUMENT_VERSION_LIST_LIMIT)
+  if (rows.length === 0) return []
 
+  const newestIds = rows.map((row) => row.newestId)
+  const [newest, rounds] = await Promise.all([
+    db
+      .select()
+      .from(documentVersions)
+      .where(and(eq(documentVersions.organizationId, organizationId), inArray(documentVersions.id, newestIds))),
+    latestRoundsFor(newestIds, organizationId),
+  ])
+  const byId = new Map(newest.map((version) => [version.id, version]))
   const known: readonly string[] = DOCUMENT_VERSION_STATES
-  return rows.flatMap((row) =>
-    known.includes(row.newestState)
-      ? [
-          {
-            documentId: row.documentId,
-            versionCount: Number(row.versionCount),
-            state: row.newestState as DocumentVersionState,
-          },
-        ]
-      : // A state this build has never heard of (a newer deploy, a rollback) is
-        [],
-  )
+  return rows.flatMap((row) => {
+    const version = byId.get(row.newestId)
+    if (!version || !known.includes(version.state)) return []
+    return [
+      {
+        documentId: row.documentId,
+        versionCount: Number(row.versionCount),
+        state: versionStanding(version, rounds.get(version.id) ?? null),
+      },
+    ]
+  })
 }
 
 export async function nextVersionNumber(
@@ -225,7 +240,7 @@ export async function listRefusedVersionsForConversation(
     versionId: string
     documentId: string
     versionNumber: number
-    state: DocumentVersionState
+    state: 'changes_requested' | 'rejected'
     reviewComment: string
     reviewedBy: string | null
     reviewedAt: Date | null
@@ -240,6 +255,7 @@ export async function listRefusedVersionsForConversation(
       documentId: documentVersions.documentId,
       versionNumber: documentVersions.versionNumber,
       state: documentVersions.state,
+      contentHash: documentVersions.contentHash,
       reviewComment: documentVersions.reviewComment,
       reviewedBy: documentVersions.reviewedBy,
       reviewedAt: documentVersions.reviewedAt,
@@ -252,16 +268,40 @@ export async function listRefusedVersionsForConversation(
       and(
         eq(documentVersions.originConversationId, conversationId),
         eq(documentVersions.organizationId, organizationId),
-        inArray(documentVersions.state, ['changes_requested', 'rejected']),
-        isNotNull(documentVersions.reviewComment),
+        inArray(documentVersions.state, [...REFUSABLE_STATES]),
+        isNotNull(documentVersions.reviewedAt),
+        roundCondition('none'),
         documentVisibleTo(SCREENED_ONLY),
       ),
     )
     .orderBy(desc(documentVersions.reviewedAt))
-    .limit(limit)
-  return rows.map((row) => ({
-    ...row,
-    reviewedAt: row.reviewedAt ? new Date(row.reviewedAt) : null,
-    reviewComment: row.reviewComment ?? '',
-  }))
+    .limit(limit * REFUSAL_OVERFETCH)
+  const rounds = await latestRoundsFor(
+    rows.map((row) => row.versionId),
+    organizationId,
+  )
+  return rows
+    .flatMap((row) => {
+      const round = rounds.get(row.versionId) ?? null
+      const refusal = refusalShown(
+        { ...row, reviewedAt: row.reviewedAt ? new Date(row.reviewedAt) : null },
+        round ? { ...round, decidedAt: round.decidedAt ? new Date(round.decidedAt) : null } : null,
+      )
+      if (!refusal) return []
+      return [
+        {
+          versionId: row.versionId,
+          documentId: row.documentId,
+          versionNumber: row.versionNumber,
+          state: refusal.state,
+          reviewComment: refusal.comment,
+          reviewedBy: refusal.decidedBy,
+          reviewedAt: refusal.decidedAt,
+          displayName: row.displayName,
+          filename: row.filename,
+        },
+      ]
+    })
+    .sort((a, b) => (b.reviewedAt?.getTime() ?? 0) - (a.reviewedAt?.getTime() ?? 0))
+    .slice(0, limit)
 }

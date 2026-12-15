@@ -76,7 +76,7 @@ describe('DocumentRevisions — the decisions on the newest Fassung', () => {
   })
 
   it('releases Freigeben only once the Fassung is signed, named by its number in the timeline', async () => {
-    const approve = vi.fn().mockResolvedValue(makeVersion(1, 'approved'))
+    const approve = vi.fn().mockResolvedValue(makeVersion(1, 'published'))
     renderSection({
       file: fileFixture({
         revision: facts({ history: [{ id: 'doc_a', filename: 'EG_Index_A.pdf', createdAt: '2026-06-01T09:00:00Z', changeSummary: null }] }),
@@ -115,11 +115,11 @@ describe('DocumentRevisions — the decisions on the newest Fassung', () => {
   })
 
   it('moves the row at once, tells the listing, and re-reads rather than patching', async () => {
-    const approve = vi.fn().mockResolvedValue(makeVersion(1, 'approved'))
+    const approve = vi.fn().mockResolvedValue(makeVersion(1, 'published'))
     const listVersions = vi
       .fn()
       .mockResolvedValueOnce(listing([reviewed(1, 'in_review')]))
-      .mockResolvedValue(listing([reviewed(1, 'approved', { approvedBy: 'user_reviewer' })]))
+      .mockResolvedValue(listing([reviewed(1, 'published', { approvedBy: 'user_reviewer', publishedBy: 'user_reviewer' })]))
     const onLifecycleChanged = vi.fn()
     renderSection({ viewer: reviewer, client: fakeClient({ listVersions, approve }), onLifecycleChanged })
 
@@ -130,10 +130,10 @@ describe('DocumentRevisions — the decisions on the newest Fassung', () => {
     await waitFor(() => expect(listVersions).toHaveBeenCalledTimes(2))
     await waitFor(() =>
       expect(onLifecycleChanged).toHaveBeenCalledWith(
-        expect.objectContaining({ documentId: 'doc_1', state: 'approved', versionCount: 1 }),
+        expect.objectContaining({ documentId: 'doc_1', state: 'published', versionCount: 1 }),
       ),
     )
-    expect(screen.getByTestId('document-lifecycle-state')).toHaveTextContent('Freigegeben')
+    expect(screen.getByTestId('document-lifecycle-state')).toHaveTextContent('Veröffentlicht')
   })
 
   it('says the decision has moved when the compare-and-swap is lost, and re-reads it', async () => {
@@ -141,7 +141,7 @@ describe('DocumentRevisions — the decisions on the newest Fassung', () => {
     const listVersions = vi
       .fn()
       .mockResolvedValueOnce(listing([reviewed(1, 'in_review')]))
-      .mockResolvedValue(listing([reviewed(1, 'approved', { approvedBy: 'user_other' })]))
+      .mockResolvedValue(listing([reviewed(1, 'published', { approvedBy: 'user_other', publishedBy: 'user_other' })]))
     renderSection({ viewer: reviewer, client: fakeClient({ listVersions, approve }) })
 
     await userEvent.click(await screen.findByRole('button', { name: 'Freigeben' }))
@@ -150,7 +150,7 @@ describe('DocumentRevisions — the decisions on the newest Fassung', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(copy.lifecycle.errors.conflict))
     await waitFor(() => expect(listVersions).toHaveBeenCalledTimes(2))
-    expect(await screen.findByTestId('document-lifecycle-state')).toHaveTextContent('Freigegeben')
+    expect(await screen.findByTestId('document-lifecycle-state')).toHaveTextContent('Veröffentlicht')
   })
 
   it('says why the agent may not revise a draft in a restricted folder', async () => {

@@ -14,7 +14,7 @@ vi.mock('@/lib/organizations/service', () => ({
 }))
 vi.mock('./version-creation', () => ({ createDocumentVersion: vi.fn() }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn() }))
-vi.mock('./version-repository', () => ({ findOpenVersion: vi.fn(), findPublishedVersion: vi.fn() }))
+vi.mock('./version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findOpenVersion: vi.fn(), findPublishedVersion: vi.fn() }))
 
 import { aiProvenanceMarking, markingIsInBytes } from '@/lib/ai-provenance'
 import { PLATFORM_DOCUMENT_BRANDING, resolveDocumentBranding } from './branding'

@@ -41,7 +41,7 @@ export async function createDocumentVersion(
   session: AuthorizedSession,
   input: CreateVersionInput,
 ): Promise<DocumentVersion> {
-  const transition = findDocumentVersionTransition(null, input.op)
+  const transition = findDocumentVersionTransition(null, 'none', input.op)
   if (!transition) throw new ConflictError(`No transition creates a version by ${input.op}`)
   if (transition.actor === 'human' && input.actingHuman === false) {
     throw new ForbiddenError(`${input.op} is a person's decision`, { op: input.op })
@@ -59,6 +59,9 @@ export async function createDocumentVersion(
     contentHash: input.contentHash,
     createdBy: session.userId,
     originConversationId: input.originConversationId ?? null,
+    createdByActor: input.actingHuman === false ? ('agent' as const) : ('human' as const),
+    createdInConversationId: input.originConversationId ?? null,
+    baseVersionId: transition.to === 'draft' ? input.document.publishedVersionId : null,
     origin: ORIGIN_BY_OP[input.op],
     ...(transition.to === 'published'
       ? { state: 'published' as const, publishedBy: session.userId, publishedAt: now }
@@ -118,10 +121,16 @@ function openVersionConflict(open: DocumentVersion): ConflictError {
   })
 }
 
+export interface DraftBirth {
+  actingHuman?: boolean
+  conversationId?: string | null
+}
+
 export async function forkDraftVersion(
   session: AuthorizedSession,
   documentId: string,
   request?: Request,
+  birth: DraftBirth = {},
 ): Promise<DocumentVersion> {
   const document = await getAccessibleDocument(session, documentId, 'write')
   const open = await findOpenVersion(documentId, session.organizationId)
@@ -135,7 +144,7 @@ export async function forkDraftVersion(
     screenedHash: null,
   }
 
-  const transition = findDocumentVersionTransition(null, 'create')
+  const transition = findDocumentVersionTransition(null, 'none', 'create')
   if (!transition) throw new ConflictError('No transition creates a draft')
   await requireTransitionPermission(session, document, transition)
 
@@ -151,6 +160,9 @@ export async function forkDraftVersion(
     contentHash: source.contentHash,
     screenedHash: source.screenedHash,
     createdBy: session.userId,
+    createdByActor: birth.actingHuman === false ? 'agent' : 'human',
+    createdInConversationId: birth.conversationId ?? null,
+    baseVersionId: published?.id ?? null,
   }).catch(async (error: unknown) => {
     if (!(error instanceof OpenVersionExistsError)) throw error
     const winner = await findOpenVersion(documentId, session.organizationId)
@@ -163,7 +175,7 @@ export async function forkDraftVersion(
     version,
     previous: published,
     transition,
-    input: { request },
+    input: { request, actingHuman: birth.actingHuman },
   })
   return version
 }

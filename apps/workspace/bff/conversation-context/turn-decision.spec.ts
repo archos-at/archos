@@ -10,7 +10,7 @@ const conversation = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/conversations/repository', () => ({ findConversationTenancy: tenancy, findConversationInOrg: conversation }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectCollectionName: vi.fn(async (id: string) => `proj_${id}`) }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
-vi.mock('@/lib/documents/version-repository', () => ({ findDocumentVersion: vi.fn() }))
+vi.mock('@/lib/documents/version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findDocumentVersion: vi.fn() }))
 
 import { NotFoundError } from '@/lib/api/errors'
 import { getAccessibleDocument } from '@/lib/documents/access'

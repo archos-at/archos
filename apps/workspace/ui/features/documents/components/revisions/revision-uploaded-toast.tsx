@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 export type RevisionUploadNote =
   | { kind: 'uploading' }
   /** `day` is the upload's day, `reviewDueOn` the open review's last day when one runs; both YYYY-MM-DD. */
-  | { kind: 'uploaded'; number: number; day: string; reviewDueOn: string | null }
+  | { kind: 'uploaded'; number: number; day: string; reviewDueOn: string | null; staleDraft?: number | null }
   | { kind: 'unchanged'; number: number }
   | { kind: 'failed' }
 
@@ -29,7 +29,11 @@ export function RevisionUploadedToast({ note }: { note: RevisionUploadNote }): J
         ? t('failed')
         : note.kind === 'unchanged'
           ? t('unchanged', { number: note.number })
-          : [t('uploaded', { number: note.number, day: day(note.day) }), note.reviewDueOn ? t('runsUntil', { day: day(note.reviewDueOn) }) : null]
+          : [
+              t('uploaded', { number: note.number, day: day(note.day) }),
+              note.reviewDueOn ? t('runsUntil', { day: day(note.reviewDueOn) }) : null,
+              note.staleDraft ? t('draftGoesStale', { draft: note.staleDraft }) : null,
+            ]
               .filter(Boolean)
               .join(' ')
   return (

@@ -85,8 +85,8 @@ const NOTABLE_ROW_STATES: ReadonlySet<DocumentVersionView['state']> = new Set([
   'draft',
   'in_review',
   'changes_requested',
-  'approved',
   'rejected',
+  'discarded',
 ])
 
 export function DocumentRevisions({
@@ -113,7 +113,7 @@ export function DocumentRevisions({
   currentId.current = file.id
   useEffect(() => setFacts(file.revision ?? null), [file.id, file.revision])
 
-  const { listing, loading, failed, pending, reviewers, act } = useDocumentLifecycle({
+  const { listing, loading, failed, pending, reviewers, act, restore } = useDocumentLifecycle({
     documentId: file.id,
     withReviewers: viewer !== undefined,
     client,
@@ -311,6 +311,16 @@ export function DocumentRevisions({
         onSelect: () => void compareText(row.key, predecessor, version, { from: predecessorNumber, to: row.number }),
         testId: 'document-version-compare',
         attr: 'revision-text-compare',
+      })
+    }
+    if (canManage && !row.current && (version.state === 'published' || version.state === 'superseded')) {
+      menu.push({
+        type: 'item',
+        id: 'restore',
+        label: t('lifecycle.actions.restore'),
+        onSelect: () => void restore(version.id),
+        testId: 'revision-version-restore',
+        attr: 'document-version-restore',
       })
     }
     const change = rowChange(row, changeSummary)
@@ -548,6 +558,16 @@ export function DocumentRevisions({
                 openMarks={openMarks}
                 actingName={viewer.userId ? (assigneeNames.get(viewer.userId) ?? listedNames.get(viewer.userId) ?? null) : null}
               />
+              {newest.behind && (
+                <p className="text-muted-foreground text-[11px] leading-snug" data-testid="revision-draft-behind">
+                  {newest.behind.baseVersionNumber === null
+                    ? t('lifecycle.meaning.behindUnknown', { current: newest.behind.currentVersionNumber })
+                    : t('lifecycle.meaning.behind', {
+                        base: newest.behind.baseVersionNumber,
+                        current: newest.behind.currentVersionNumber,
+                      })}
+                </p>
+              )}
               {offersApprove && (
                 <p className="text-muted-foreground text-[11px] leading-snug" data-testid="revision-approve-explain">
                   {t('preview.revision.rail.approveExplain')}
