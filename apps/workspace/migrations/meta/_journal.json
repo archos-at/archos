@@ -2352,9 +2352,9 @@
       "version": "7",
       "when": 1797481000000,
       "tag": "0335_pptx_checks_in_code",
-        "breakpoints": true
-      },
-      {
+      "breakpoints": true
+    },
+    {
       "idx": 336,
       "version": "7",
       "when": 1797482000000,
