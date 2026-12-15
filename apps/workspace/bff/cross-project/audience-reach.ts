@@ -34,6 +34,10 @@ async function everyoneOpens(organizationId: string, people: readonly string[], 
   return true
 }
 
+export async function askedInProject(organizationId: string, conversationId: string): Promise<string | null> {
+  return (await readConversationRow(organizationId, conversationId)).projectId
+}
+
 export async function audienceReach(session: AuthorizedSession, conversationId: string): Promise<AudienceReach> {
   const [audience, chat] = await Promise.all([
     readConversationRow(session.organizationId, conversationId),

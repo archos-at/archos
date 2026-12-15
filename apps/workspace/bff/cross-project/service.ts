@@ -5,7 +5,6 @@ import { BadRequestError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import { actingDoor, actingTurn } from '@/lib/agent-api/acting-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { clearanceOf, readableFolderIdsFor } from '@/lib/authz/folder-access'
-import { readConversationRow } from '@/lib/conversation-context/audience'
 import { recordCrossProjectHandOut, type CrossProjectHandOut } from '@/lib/conversations/cross-project-use'
 import type { Project } from '@/lib/db/schema/projects'
 import type { ListedDocument } from '@/lib/documents/document-listing'
@@ -13,7 +12,7 @@ import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, hydrateProjec
 import { similarityBoostOf } from './project-facts-mirror'
 import { buildProjectPromptView } from '@/lib/project-profile/prompt-view'
 import { findProjectInOrg } from '@/lib/projects/repository'
-import { audienceReach, personReach, type AudienceReach } from './audience-reach'
+import { askedInProject, audienceReach, personReach, type AudienceReach } from './audience-reach'
 import { searchProjectDecisions, type DecisionScope, type FoundDecision } from './decisions-repository'
 import { liveFolderAccess } from '@/lib/permits/live-access'
 import { searchPermitRequirements, type FoundPermitRecord } from '@/lib/permits/repository'
@@ -51,11 +50,10 @@ export interface CrossProjectCaller {
 export async function lookupCallerOf(session: AuthorizedSession): Promise<CrossProjectCaller> {
   const turn = actingTurn()
   if (turn) {
-    const asked = await readConversationRow(session.organizationId, turn.conversationId)
     return {
       session,
       conversationId: turn.conversationId,
-      currentProjectId: asked.projectId,
+      currentProjectId: await askedInProject(session.organizationId, turn.conversationId),
       answerMessageId: turn.answerMessageId,
     }
   }
