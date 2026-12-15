@@ -23,6 +23,8 @@ from agent.common.estate_paths import PathRefused
 from agent.common.estate_paths import action_place
 from agent.common.estate_paths import asked_document
 from agent.common.estate_paths import parse_estate_path
+from agent.common.version_ref import VersionSelector
+from agent.common.version_ref import version_line
 from knowledge_layer import stored_pages
 from knowledge_layer.browse import FileRow
 from knowledge_layer.browse import file_rows
@@ -52,6 +54,7 @@ from .glob import _suggestions  # noqa: F401
 from .glob import children  # noqa: F401
 from .glob import glob_files  # noqa: F401
 from .glob import resolve_in  # noqa: F401
+from .glob import resolve_versioned
 from .pages import PagesRefused  # noqa: F401
 from .pages import pages_for_lines  # noqa: F401
 from .pages import pages_label  # noqa: F401
@@ -156,6 +159,9 @@ class EstateBackend(BackendProtocol):
         files = await self.readable_files()
         return resolve_in(files, parsed)
 
+    async def resolve_versioned(self, parsed: EstatePath) -> tuple[Resolution, VersionSelector | None]:
+        return resolve_versioned(await self.readable_files(), parsed)
+
     async def read_file(
         self,
         file_path: str,
@@ -194,7 +200,7 @@ class EstateBackend(BackendProtocol):
             if card is not None:
                 folder = parsed.path[: -len(parsed.leaf)]
                 return ToolOutput(card.text), ReadRowFacts(card_folder=folder, card=card)
-        resolution = await self.resolve(parsed)
+        resolution, version = await self.resolve_versioned(parsed)
         file = resolution.file
         if file is None:
             miss = ToolOutput(resolution.miss(parsed.path), status="error")
@@ -208,28 +214,50 @@ class EstateBackend(BackendProtocol):
         if file.row.file_name.lower().endswith(MODEL_EXTENSIONS):
             return ToolOutput(_model_message(file)), facts
         clause_text = str(clause).strip().strip(".") if clause is not None else ""
+        if clause_text and version is not None:
+            message = f"clause= reads the current version from the index; read {parsed.path} with pages= instead."
+            return ToolOutput(message, status="error"), facts
         if clause_text:
             return await self._read_clause(file, clause_text, resolution.note), facts
         try:
             wanted = parse_pages(pages)
         except PagesRefused as refusal:
             return ToolOutput(str(refusal), status="error"), replace(facts, refused_pages=True)
-        output = await self._read_pages(file, wanted, offset, limit, resolution.note)
+        output = await self._read_pages(file, wanted, offset, limit, resolution.note, version)
         return output, facts
 
     async def _page_text(
-        self, file: EstateFile, wanted: set[int] | None, *, opening: bool = False
+        self,
+        file: EstateFile,
+        wanted: set[int] | None,
+        *,
+        opening: bool = False,
+        version: VersionSelector | None = None,
     ) -> stored_pages.PageText | None:
+        pinned = {"version": version} if version is not None else {}
         return await self._page_reader(
-            file.row.collection, file.row.file_name, wanted=wanted, document_id=file.row.document_id, opening=opening
+            file.row.collection,
+            file.row.file_name,
+            wanted=wanted,
+            document_id=file.row.document_id,
+            opening=opening,
+            **pinned,
         )
 
     async def _read_pages(
-        self, file: EstateFile, wanted: list[int] | None, offset: int, limit: int, note: str
+        self,
+        file: EstateFile,
+        wanted: list[int] | None,
+        offset: int,
+        limit: int,
+        note: str,
+        version: VersionSelector | None = None,
     ) -> ToolOutput:
         opening = not wanted and file.paged and offset <= 0 and limit == DEFAULT_LINE_LIMIT
         try:
-            text = await self._page_text(file, set(wanted) if wanted else None, opening=opening)
+            text = await self._page_text(file, set(wanted) if wanted else None, opening=opening, version=version)
+        except stored_pages.StoredReadRefused as refusal:
+            return ToolOutput(str(refusal), status="error")
         except Exception:  # noqa: BLE001 - an outage is said as one, never as an empty document
             logger.warning("estate read: the store could not be read for a document", exc_info=True)
             return ToolOutput(_store_down(file), status="error")
@@ -285,7 +313,8 @@ class EstateBackend(BackendProtocol):
             return ToolOutput(message, status="empty")
         hits = tuple(_page_hit(file, page, budget=MAX_READ_CHARS) for page in served)
         preamble = _read_preamble(file, text, served)
-        notices = [line for line in (note, extra_note, _older_revision_notice(file)) if line]
+        served_line = version_line(file.row.file_name, text.served)
+        notices = [line for line in (note, extra_note, served_line, _older_revision_notice(file)) if line]
         trailer = _read_trailer(file, text, served, wanted, missing, stopped_at, outline)
         return _render(hits, preamble=preamble, notices=notices, trailer=trailer, tool=READ_FILE_TOOL)
 
@@ -307,7 +336,7 @@ class EstateBackend(BackendProtocol):
             "cite its Citation line."
         )
         trailer = f"Next: offset={end}." if end < len(lines) else "That is the whole file."
-        notices = [line for line in (note, _rebuilt_line(text)) if line]
+        notices = [line for line in (note, version_line(file.row.file_name, text.served), _rebuilt_line(text)) if line]
         return _render((hit,), preamble=preamble, notices=notices, trailer=trailer, tool=READ_FILE_TOOL)
 
     async def _outline(self, file: EstateFile) -> str:

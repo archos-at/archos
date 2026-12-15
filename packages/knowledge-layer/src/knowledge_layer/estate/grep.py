@@ -191,6 +191,14 @@ async def _search(
         return ToolOutput(f'No place "{parsed.path}". `ls("/")` lists the places there are.', status="error")
     listable = await backend.listable_files()
     searchable = listable + [file for file in await _restricted_files(backend) if file not in listable]
+    if parsed is not None and parsed.leaf is not None and parsed.mount is not None:
+        from .glob import resolve_versioned
+
+        resolution, version = resolve_versioned(searchable, parsed)
+        if version is not None:
+            if resolution.file is None:
+                return ToolOutput(resolution.miss(parsed.path), status="error")
+            return await _search_version(backend, resolution.file, version, query, output_mode, max_count, context_lines)
     narrowed, refusal = _narrowing(searchable, listable, parsed, glob)
     if refusal:
         return ToolOutput(refusal, status="error")
@@ -224,6 +232,41 @@ async def _search(
     if output_mode == "content":
         return _content(head, matches, query, context_lines, max_count, gaps)
     return ToolOutput("\n".join([*head, *_file_lines(matches, output_mode, max_count), *_gap_lines(gaps), _next()]))
+
+
+async def _search_version(
+    backend: Any,
+    file: EstateFile,
+    version: Any,
+    query: Query,
+    output_mode: str,
+    max_count: int | None,
+    context_lines: int,
+) -> ToolOutput:
+    """An older or draft version is never in the index: search its stored pages, and say which version it was."""
+    from agent.common.version_ref import version_line
+
+    reader = getattr(backend, "_stored_reader", None) or stored_pages.read_stored
+    try:
+        text = await reader(file.row.collection, file.row.file_name, document_id=file.row.document_id, version=version)
+    except stored_pages.StoredReadRefused as refusal:
+        return ToolOutput(str(refusal), status="error")
+    if text is None:
+        return ToolOutput(f"{file.path}@{version.shown()} could not be read right now; try again.", status="error")
+    doc = DocumentMatches(file.row.collection, file.row.file_name, file.row.shelf, file, verified_on="stored")
+    for page in text.pages:
+        found = _count(query, page.text)
+        if found:
+            doc.pages[page.number] = found
+            doc.texts[page.number] = page.text
+    where = f"{file.path}@{version.shown()}"
+    served = version_line(file.row.file_name, text.served)
+    if not doc.pages:
+        return ToolOutput("\n".join(line for line in (_no_match(query, where, 1, []), served) if line), status="ok")
+    head = [*_summary(query, where, [doc], 1, []), *([served] if served else [])]
+    if output_mode == "content":
+        return _content(head, [doc], query, context_lines, max_count, [])
+    return ToolOutput("\n".join([*head, *_file_lines([doc], output_mode, max_count), _next()]))
 
 
 async def _restricted_files(backend: Any) -> list[EstateFile]:

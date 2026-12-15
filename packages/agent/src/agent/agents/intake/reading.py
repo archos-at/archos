@@ -18,6 +18,7 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 from pydantic import Field
 
+from agent.common.document_names import name_key
 from agent.common.grounding_block import strip_trace_lanes
 from agent.common.message_utils import content_to_text
 from agent.common.source_kinds import SHELF_QUALIFIERS
@@ -124,11 +125,11 @@ def fetch_document_pages(
 
 def _names_of(document: ProjectDocument) -> list[str]:
     names = [document.file_name, str(getattr(document.document, "display_title", "") or "")]
-    return [name.strip().casefold() for name in names if name.strip()]
+    return [name_key(name) for name in names if name.strip()]
 
 
 def resolve_document(name: str, documents: list[ProjectDocument]) -> ProjectDocument | None:
-    wanted = (name or "").strip().casefold()
+    wanted = name_key(name)
     return next((document for document in documents if wanted in _names_of(document)), None) if wanted else None
 
 

@@ -16,6 +16,7 @@ from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
+from agent.common.version_ref import VersionSelector
 from agent.drawings import kept_sorting
 from agent.drawings import sheet_kinds
 from agent.drawings import sheet_reading
@@ -95,7 +96,9 @@ async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | st
     headers = bff_http.SignedEnvelope(header=header, signature=signature).headers()
     try:
         located, sheet = await asyncio.wait_for(
-            asyncio.to_thread(_sheet, resolved.collection, resolved.file_name, page, headers, resolved.document_id),
+            asyncio.to_thread(
+                _sheet, resolved.collection, resolved.file_name, page, headers, resolved.document_id, resolved.version
+            ),
             READ_TIMEOUT_S,
         )
     except SheetUnavailableError as exc:
@@ -119,9 +122,14 @@ async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | st
 
 
 def _sheet(
-    collection: str, file_name: str, page: int, headers: dict[str, str], document_id: str | None = None
+    collection: str,
+    file_name: str,
+    page: int,
+    headers: dict[str, str],
+    document_id: str | None = None,
+    version: VersionSelector | None = None,
 ) -> tuple[StoredFile, Sheet]:
-    located = _locate(collection, file_name, headers, page, document_id)
+    located = _locate(collection, file_name, headers, page, document_id, version)
     key = (located.organization_id, located.file_id, page)
     with _LOCK:
         reading = _READING.setdefault(key, threading.Lock())
@@ -220,14 +228,23 @@ _REASONS = {
     "too_large": "The PDF is larger than 150 MB; ask for the sheet in question as its own file.",
     "read_failed": "The stored PDF could not be read; try again shortly.",
     "ambiguous": ambiguous_name_message("{name}"),
+    "no_such_version": "That version of '{name}' does not exist. list_files(revisions_of=\"{name}\") lists them.",
+    "version_held": "That version of '{name}' has not passed screening, so no model may read it; tell the person.",
 }
 
 
 def _locate(
-    collection: str, file_name: str, headers: dict[str, str], page: int, document_id: str | None = None
+    collection: str,
+    file_name: str,
+    headers: dict[str, str],
+    page: int,
+    document_id: str | None = None,
+    version: VersionSelector | None = None,
 ) -> StoredFile:
     try:
-        return locate_stored_file(collection, file_name, headers, document_id=document_id, calibrations_page=page)
+        return locate_stored_file(
+            collection, file_name, headers, document_id=document_id, calibrations_page=page, version=version
+        )
     except StoredFileUnavailable as exc:
         raise SheetUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 

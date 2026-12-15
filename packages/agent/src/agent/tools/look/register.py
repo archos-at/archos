@@ -316,6 +316,7 @@ async def _rendered(resolved: Resolved, page: int, region: list[float] | None, l
         tool=TOOL,
         document_id=resolved.document_id,
         text_region=roi,
+        version=resolved.version,
     )
     if _may_glow(resolved):
         glow = show_reading(resolved.target.body(), resolved.target.document_id, resolved.signed, page, region)
