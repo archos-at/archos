@@ -21,6 +21,7 @@ export const STATUS_FIELDS: readonly (keyof FileItem)[] = [
   'tags',
   'versionCount',
   'inFlight',
+  'contentHash',
 ]
 
 export type DocumentStatusRead = { kind: 'row'; fields: Partial<FileItem> } | { kind: 'gone' }
