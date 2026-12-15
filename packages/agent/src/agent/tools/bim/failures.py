@@ -20,6 +20,11 @@ NO_PROJECT_TEXT = (
 
 NO_ORG_TEXT = "Error: organization unknown for this session — the BIM model cannot be read. Do not retry."
 
+NO_ENVELOPE_TEXT = (
+    "Error: this run carries no signed request context, so the BIM model cannot be read in the person's "
+    "name. Do not retry — no argument to this tool can fix it. Do NOT state anything about the building."
+)
+
 NO_MODEL_TEXT = (
     "This one call is the answer: tell the user (in German) that no readable IFC model is stored for "
     "this project, and answer the rest of their question without any claim about the building. "

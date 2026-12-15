@@ -64,6 +64,10 @@ _NO_PROJECT_RESULT = (
     "Error: no project in scope for this conversation — memory can only be "
     "recorded in project-scoped chats. Do not retry."
 )
+_SHARED_NO_ENVELOPE_RESULT = (
+    "Error: the finding was NOT saved. Project and office memory are written for a signed-in person, "
+    "and this run carries none. Do not tell the person it has been noted. Do not retry."
+)
 _TEMPORARY_RESULT = "Not saved: this conversation is temporary, nothing from it is kept. Do not retry."
 _PERSONAL_NO_ENVELOPE_RESULT = (
     "Error: the finding was NOT saved. Personal memory belongs to a signed-in person, and this "
@@ -343,6 +347,10 @@ async def _remember_shared(
     target = _resolve_target(scope, project_id, project_context.get_organization_id_from_context())
     if isinstance(target, str):
         return target
+    header, signature = project_context.get_request_envelope_from_context()
+    if not header or not signature:
+        return _SHARED_NO_ENVELOPE_RESULT
+    envelope = SignedEnvelope(header=header, signature=signature)
     evidence = _turn_restriction_evidence()
     decision = RestrictionDecision(None)
     if evidence.restricted:
@@ -359,6 +367,7 @@ async def _remember_shared(
     try:
         item_id = await asyncio.to_thread(
             memory_client.insert_memory_item,
+            envelope=envelope,
             scope=target.scope,
             project_id=target.project_id,
             organization_id=target.organization_id,

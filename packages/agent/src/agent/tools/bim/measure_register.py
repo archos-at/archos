@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.bff_http import SignedEnvelope
 from agent.common.tool_declaration import NotASource
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
@@ -18,9 +19,11 @@ from agent.knowledge.ifc_spatial_client import open_model
 from agent.knowledge.ifc_spatial_client import resolve_model_source
 from agent.project_context import get_organization_id_from_context
 from agent.project_context import get_project_id_from_context
+from agent.project_context import get_request_envelope_from_context
 from agent.tools.bim.capability_gaps import record_gap
 from agent.tools.bim.failures import ENGINE_UNAVAILABLE_TEXT
 from agent.tools.bim.failures import MEASURE_FAILURES
+from agent.tools.bim.failures import NO_ENVELOPE_TEXT
 from agent.tools.bim.failures import NO_ORG_TEXT
 from agent.tools.bim.failures import NO_PROJECT_TEXT
 from agent.tools.bim.failures import UNAVAILABLE_TEXT
@@ -338,8 +341,17 @@ def _trace(operation: str, detail: str, *, outcome: str) -> None:
     record_ifc_call(f"measure:{known}", outcome, ifc_measure_detail=known_detail)
 
 
-def _run(organization_id: str, project_id: str | None, model_name: str, name: str, args: dict[str, Any]):
-    source = resolve_model_source(organization_id=organization_id, project_id=project_id, model_name=model_name or None)
+def _run(
+    organization_id: str,
+    project_id: str | None,
+    envelope: SignedEnvelope,
+    model_name: str,
+    name: str,
+    args: dict[str, Any],
+):
+    source = resolve_model_source(
+        organization_id=organization_id, project_id=project_id, envelope=envelope, model_name=model_name or None
+    )
     if not source.get("resolved"):
         return source, None, ""
     handle = open_model(organization_id, source)
@@ -386,6 +398,11 @@ async def _measure(
     if not project_id:
         _trace(arguments.operation, "", outcome="no_project")
         return NO_PROJECT_TEXT
+    header, signature = get_request_envelope_from_context()
+    if not (header and signature):
+        _trace(arguments.operation, "", outcome="no_envelope")
+        return NO_ENVELOPE_TEXT
+    envelope = SignedEnvelope(header=header, signature=signature)
     built = _engine_call(arguments, default_limit)
     if isinstance(built, str):
         _trace(arguments.operation, "", outcome="rejected")
@@ -394,7 +411,7 @@ async def _measure(
     detail = str(args.get("relation") or args.get("measure") or args.get("mode") or "")
     try:
         source, payload, handle = await asyncio.to_thread(
-            _run, organization_id, project_id, arguments.model_name, name, args
+            _run, organization_id, project_id, envelope, arguments.model_name, name, args
         )
     except MEASURE_FAILURES.exceptions as exc:
         failure = MEASURE_FAILURES.describe(exc)

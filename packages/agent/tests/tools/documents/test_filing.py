@@ -273,6 +273,7 @@ class TestTheReadRouteIsScopedToTheConversation:
     def test_both_scopes_reach_the_url(self, monkeypatch) -> None:
         monkeypatch.setenv("INTERNAL_API_TOKEN", "internal-token")
         seen: list[str] = []
+        sent: list[dict[str, str]] = []
 
         class _Response:
             def __enter__(self):
@@ -287,10 +288,12 @@ class TestTheReadRouteIsScopedToTheConversation:
         class _Opener:
             def open(self, request, timeout=None):  # noqa: ANN001, ARG002
                 seen.append(request.full_url)
+                sent.append(request.headers)
                 return _Response()
 
         monkeypatch.setattr(bff_http, "_opener", _Opener())
-        body = filing.get_document_version_content("ver 9", "org_1", "conv-1")
+        envelope = bff_http.SignedEnvelope(header=ENVELOPE_HEADER, signature=ENVELOPE_SIG)
+        body = filing.get_document_version_content("ver 9", "org_1", "conv-1", envelope)
 
         assert body["documentId"] == "doc-9"
         assert len(seen) == 1
@@ -299,8 +302,10 @@ class TestTheReadRouteIsScopedToTheConversation:
         assert query["conversationId"] == ["conv-1"]
         assert "answerMessageId" not in query
         assert "/document-versions/ver%209/content" in seen[0]
+        assert sent[0]["X-request-context"] == ENVELOPE_HEADER
+        assert sent[0]["X-request-context-sig"] == ENVELOPE_SIG
 
-        filing.get_document_version_content("ver 9", "org_1", "conv-1", "user_1", "answer-1")
+        filing.get_document_version_content("ver 9", "org_1", "conv-1", envelope, "user_1", "answer-1")
         query = parse_qs(urlsplit(seen[1]).query)
         assert query["userId"] == ["user_1"]
         assert query["answerMessageId"] == ["answer-1"]

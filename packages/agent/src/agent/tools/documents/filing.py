@@ -35,6 +35,7 @@ def get_document_version_content(
     version_id: str,
     organization_id: str,
     conversation_id: str,
+    envelope: SignedEnvelope,
     user_id: str | None = None,
     answer_message_id: str | None = None,
 ) -> dict[str, Any]:
@@ -46,7 +47,7 @@ def get_document_version_content(
         params["answerMessageId"] = answer_message_id
 
     try:
-        body = bff_http.get_json(path, timeout=CONTENT_TIMEOUT_SECONDS, query=params)
+        body = bff_http.get_json(path, timeout=CONTENT_TIMEOUT_SECONDS, query=params, headers=envelope.headers())
     except bff_http.BffNotConfiguredError as exc:
         raise FilingError(str(exc)) from exc
     except bff_http.BffRefusedError as exc:

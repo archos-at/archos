@@ -8,6 +8,7 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.bff_http import SignedEnvelope
 from agent.common.tool_declaration import NotASource
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
@@ -17,6 +18,8 @@ from agent.common.tool_declaration import declare
 from agent.knowledge.bim_query import run_bim_query
 from agent.project_context import get_organization_id_from_context
 from agent.project_context import get_project_id_from_context
+from agent.project_context import get_request_envelope_from_context
+from agent.tools.bim.failures import NO_ENVELOPE_TEXT
 from agent.tools.bim.failures import NO_ORG_TEXT
 from agent.tools.bim.failures import NO_PROJECT_TEXT
 from agent.tools.bim.failures import QUERY_FAILURES
@@ -228,6 +231,9 @@ async def _query(arguments: IfcQueryInput, default_limit: int, outcome: ActionOu
     project_id = get_project_id_from_context()
     if not project_id:
         return NO_PROJECT_TEXT
+    header, signature = get_request_envelope_from_context()
+    if not (header and signature):
+        return NO_ENVELOPE_TEXT
     query = _build_query(
         operation=arguments.operation.strip().lower() or "overview",
         filters=arguments.filters,
@@ -248,6 +254,7 @@ async def _query(arguments: IfcQueryInput, default_limit: int, outcome: ActionOu
             organization_id=organization_id,
             project_id=project_id,
             query=query,
+            envelope=SignedEnvelope(header=header, signature=signature),
             model_name=arguments.model_name.strip() or None,
             compare_with_name=arguments.compare_with.strip() or None,
         )

@@ -13,6 +13,8 @@ from agent.knowledge.bim_query import BimQueryRejectedError
 from agent.knowledge.bim_query import BimQueryUnavailableError
 from agent.knowledge.bim_query import run_bim_query
 
+ENVELOPE = bff_http.SignedEnvelope(header="envelope-header", signature="envelope-sig")
+
 
 def http_error(status: int, body: Any) -> urllib.error.HTTPError:
     payload = json.dumps(body).encode("utf-8") if body is not None else b"not json"
@@ -104,16 +106,43 @@ class TestWhichErrorTheCallerGets:
     def test_a_correctable_400_is_a_rejection(self, monkeypatch):
         self._raise(monkeypatch, http_error(400, {"error": 'groupBy "property" needs groupProperty {set, name}'}))
         with pytest.raises(BimQueryRejectedError) as caught:
-            run_bim_query(organization_id="org", project_id="p", query={"op": "aggregate"})
+            run_bim_query(organization_id="org", project_id="p", query={"op": "aggregate"}, envelope=ENVELOPE)
         assert "groupProperty" in str(caught.value)
 
     @pytest.mark.parametrize("status", [401, 403, 429, 500, 503])
     def test_everything_else_is_unavailable(self, monkeypatch, status):
         self._raise(monkeypatch, http_error(status, {"error": "nope"}))
         with pytest.raises(BimQueryUnavailableError):
-            run_bim_query(organization_id="org", project_id="p", query={"op": "overview"})
+            run_bim_query(organization_id="org", project_id="p", query={"op": "overview"}, envelope=ENVELOPE)
 
     def test_a_missing_service_token_never_reaches_the_network(self, monkeypatch):
         monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
         with pytest.raises(BimQueryUnavailableError):
-            run_bim_query(organization_id="org", project_id="p", query={"op": "overview"})
+            run_bim_query(organization_id="org", project_id="p", query={"op": "overview"}, envelope=ENVELOPE)
+
+
+class TestTheQueryActsForThePerson:
+    def test_it_forwards_the_signed_request_context(self, monkeypatch):
+        monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
+        sent: dict[str, Any] = {}
+
+        class _Response:
+            def read(self):
+                return b'{"resolved": true}'
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        def opener(request, timeout=None):  # noqa: ANN001, ARG001
+            sent["headers"] = request.headers
+            return _Response()
+
+        monkeypatch.setattr("agent.common.bff_http._opener", type("O", (), {"open": staticmethod(opener)})())
+
+        run_bim_query(organization_id="org", project_id="p", query={"op": "overview"}, envelope=ENVELOPE)
+
+        assert sent["headers"]["X-request-context"] == "envelope-header"
+        assert sent["headers"]["X-request-context-sig"] == "envelope-sig"

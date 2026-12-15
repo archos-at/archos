@@ -47,6 +47,9 @@ def store(monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
     monkeypatch.setattr(Context, "get", staticmethod(lambda: _Context(CONVERSATION)))
     monkeypatch.setattr(query_register, "get_organization_id_from_context", lambda: "org-1")
     monkeypatch.setattr(query_register, "get_project_id_from_context", lambda: "proj-1")
+    monkeypatch.setattr(
+        query_register, "get_request_envelope_from_context", lambda: ("envelope-header", "envelope-sig")
+    )
     return memory
 
 

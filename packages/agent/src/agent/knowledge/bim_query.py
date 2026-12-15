@@ -4,6 +4,7 @@ import logging
 from typing import Any
 
 from agent.common import bff_http
+from agent.common.bff_http import SignedEnvelope
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,7 @@ def run_bim_query(
     organization_id: str,
     project_id: str | None,
     query: dict[str, Any],
+    envelope: SignedEnvelope,
     model_id: str | None = None,
     model_name: str | None = None,
     compare_with_name: str | None = None,
@@ -74,7 +76,9 @@ def run_bim_query(
         payload["compareWithName"] = compare_with_name
 
     try:
-        parsed = bff_http.post_json("/api/internal/bim/query", payload, timeout=_timeout_for(query))
+        parsed = bff_http.post_json(
+            "/api/internal/bim/query", payload, timeout=_timeout_for(query), headers=envelope.headers()
+        )
     except bff_http.BffNotConfiguredError as exc:
         raise BimQueryUnavailableError(str(exc)) from exc
     except bff_http.BffRefusedError as exc:

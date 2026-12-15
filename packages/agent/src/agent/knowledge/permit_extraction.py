@@ -288,20 +288,3 @@ def extract_permit_record(text: str, llm: Any, *, file_name: str) -> PermitRecor
     except Exception as exc:  # noqa: BLE001 - extraction is an annotation; it must never fail an ingest
         logger.warning("Permit extraction for %s failed: %s", file_name, exc)
     return None
-
-
-def extract_and_store_permit_record(
-    pages: Iterable[tuple[Any, str]],
-    llm: Any,
-    *,
-    organization_id: str,
-    document_id: str | None,
-    collection: str,
-    file_name: str,
-) -> bool:
-    from agent.knowledge.permit_records_client import store_permit_record
-
-    record = extract_permit_record(pages_with_markers(pages), llm, file_name=file_name)
-    if record is None:
-        return False
-    return store_permit_record(organization_id, document_id, collection, file_name, llm_model_name(llm), record)

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from dataclasses import field
 
 from agent.common import bff_http
+from agent.common.bff_http import SignedEnvelope
 from agent.knowledge.memory_content_guard import note_refusal
 from agent.knowledge.restricted_use import current_restricted_use
 
@@ -261,6 +262,7 @@ def looks_like_secret(content: str) -> bool:
 
 def insert_memory_item(
     *,
+    envelope: SignedEnvelope,
     scope: str,
     project_id: str | None,
     organization_id: str | None,
@@ -307,7 +309,9 @@ def insert_memory_item(
     payload.update(_shelf_fields(restricted_collections, restriction_judge, topic))
 
     try:
-        body = bff_http.post_json("/api/internal/memory", payload, timeout=_REQUEST_TIMEOUT_SECONDS)
+        body = bff_http.post_json(
+            "/api/internal/memory", payload, timeout=_REQUEST_TIMEOUT_SECONDS, headers=envelope.headers()
+        )
     except bff_http.BffRefusedError as exc:
         if exc.status == 404:
             return None

@@ -5,13 +5,13 @@
  *
  * Everything the user-facing routes do to keep a model inside its tenant and
  * its project has to be done again here, because this route carries a service
- * token instead of a session and therefore shares none of that machinery. Two
- * of those checks were missing, and both failed in the direction that answers
- * a question it should have refused.
+ * token and the person's signed request context instead of a session. The
+ * organization and project it reads are the envelope's, never the body's alone.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
 
 vi.mock('@/lib/bim/repository', () => ({ listBimModels: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
@@ -30,6 +30,9 @@ import { BimModelNotReadyError, runBimQuery } from '@/lib/bim/query'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import type { BimModelHeader } from '@/lib/bim/repository'
 import { getRestrictedFolderIds } from '@/lib/authz/folder-access'
+import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 
 const PROJECT = '44444444-4444-4444-4444-444444444444'
 
@@ -51,11 +54,29 @@ const NEW = model({ id: '11111111-1111-1111-1111-111111111111', filename: 'Haus-
 const OLD = model({ id: '22222222-2222-2222-2222-222222222222', filename: 'Haus-A_V2.ifc' })
 const OTHER_PROJECT = '33333333-3333-3333-3333-333333333333'
 
-const post = (body: unknown): Promise<Response> =>
+function envelopeHeaders(over: { organizationId?: string; projectId?: string | null } = {}) {
+  const { header, signature } = buildRequestContextEnvelope(
+    {
+      organizationId: over.organizationId ?? 'org-1',
+      userId: 'user-1',
+      projectId: over.projectId === undefined ? PROJECT : over.projectId,
+      conversationId: 'conv-1',
+      collectionScope: [],
+      issuedAt: Date.now(),
+    },
+    'test-token'
+  )
+  return {
+    [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT]: header,
+    [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG]: signature ?? '',
+  }
+}
+
+const post = (body: unknown, envelope: Record<string, string> = envelopeHeaders()): Promise<Response> =>
   POST(
     new Request('http://localhost/api/internal/bim/query', {
       method: 'POST',
-      headers: { 'x-internal-token': 'test-token', 'Content-Type': 'application/json' },
+      headers: { 'x-internal-token': 'test-token', 'Content-Type': 'application/json', ...envelope },
       body: JSON.stringify(body),
     })
   )
@@ -67,6 +88,7 @@ describe('POST /api/internal/bim/query', () => {
     vi.stubEnv('APP_ENV', 'development')
     vi.mocked(listBimModels).mockResolvedValue([NEW, OLD])
     vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
+    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue({ userId: 'user-1' } as AuthorizedSession)
     vi.mocked(runBimQuery).mockResolvedValue({
       op: 'overview',
       model: { id: NEW.id, filename: NEW.filename, schema: 'IFC4', elementCount: 12 },
@@ -83,6 +105,42 @@ describe('POST /api/internal/bim/query', () => {
     )
     expect(denied.status).toBe(403)
     expect(runBimQuery).not.toHaveBeenCalled()
+  })
+
+  describe('the signed request context', () => {
+    const overview = { organizationId: 'org-1', projectId: PROJECT, modelId: NEW.id, query: { op: 'overview' } }
+
+    it('refuses the service token alone, and an envelope signed with another secret', async () => {
+      expect((await post(overview, {})).status).toBe(401)
+      const forged = envelopeHeaders()
+      forged[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG] = 'a'.repeat(64)
+      expect((await post(overview, forged)).status).toBe(401)
+      expect(listBimModels).not.toHaveBeenCalled()
+    })
+
+    it('refuses an organization or a project the envelope does not name', async () => {
+      expect((await post({ ...overview, organizationId: 'org-2' })).status).toBe(400)
+      expect((await post({ ...overview, projectId: OTHER_PROJECT })).status).toBe(400)
+      expect((await post(overview, envelopeHeaders({ projectId: null }))).status).toBe(400)
+      expect(listBimModels).not.toHaveBeenCalled()
+    })
+
+    it('refuses a person who is no longer a member of the office', async () => {
+      vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+
+      expect((await post(overview)).status).toBe(403)
+      expect(listBimModels).not.toHaveBeenCalled()
+    })
+
+    it('reads an office-shelf model by id when the turn has no project', async () => {
+      const response = await post(
+        { organizationId: 'org-1', modelId: NEW.id, query: { op: 'overview' } },
+        envelopeHeaders({ projectId: null })
+      )
+
+      expect(response.status).toBe(200)
+      expect(vi.mocked(listBimModels).mock.calls[0]).toEqual(['org-1', expect.objectContaining({ projectId: null })])
+    })
   })
 
   it('never queries a model filed under a restricted folder', async () => {
