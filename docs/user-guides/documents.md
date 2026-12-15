@@ -786,6 +786,9 @@ file beside it: that chat reads the Bürobibliothek and your own Meine Ablage,
 and is listed among your personal chats. A file the content check held back
 offers no **ARCHOS fragen**, nor does a project file for someone who may not
 chat in that project.
+A document stays open while you move between the pages of the project (or of
+Persönlich) it was opened in, and closes when you go to another project's
+pages; the next project's chat never opens it on its own, nor asks about it.
 Under it is the document itself. A line above the document
 speaks only when ARCHOS cannot quote it yet: while it is read, when reading
 failed and when the content check held it back, the last two with „Details“ to

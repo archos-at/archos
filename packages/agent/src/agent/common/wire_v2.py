@@ -824,7 +824,8 @@ class UserMessage(_ClientBase):
         default=None,
         description=(
             "The composer's source selection. Absent means not stated, so every source the "
-            "organization allows; an empty list selects none. Headless senders (the MCP ask, "
+            "organization allows; an empty list selects no optional source. Project knowledge is always on, "
+            "whatever the list says. Headless senders (the MCP ask, "
             "annotation wakes, the document check) leave it out."
         ),
     )

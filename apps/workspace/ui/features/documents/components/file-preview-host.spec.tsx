@@ -101,7 +101,7 @@ describe('FilePreviewHost', () => {
   it('does not remount the view when the chat route lands', () => {
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     const { rerender } = render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -111,7 +111,7 @@ describe('FilePreviewHost', () => {
 
     nav.pathname = '/app/projects/p1/chat'
     rerender(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -127,7 +127,7 @@ describe('FilePreviewHost', () => {
     nav.pathname = '/app/projects/p1/chat'
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -152,7 +152,7 @@ describe('FilePreviewHost', () => {
     nav.pathname = '/app/projects/p1/chat'
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     const { rerender } = render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -160,7 +160,7 @@ describe('FilePreviewHost', () => {
 
     useFilePreviewStore.getState().hide()
     rerender(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -176,7 +176,7 @@ describe('FilePreviewHost', () => {
     nav.pathname = '/app/projects/p1/chat'
     useFilePreviewStore.getState().open(FILE, 'expanded', { projectId: 'p1' })
     render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -204,7 +204,7 @@ describe('FilePreviewHost', () => {
       try {
         peekOnChat('processing', 1)
         render(
-          <FilePreviewBridge>
+          <FilePreviewBridge side={null}>
             <div>chat transcript</div>
           </FilePreviewBridge>,
         )
@@ -231,7 +231,7 @@ describe('FilePreviewHost', () => {
       try {
         peekOnChat('processing')
         render(
-          <FilePreviewBridge>
+          <FilePreviewBridge side={null}>
             <div>chat transcript</div>
           </FilePreviewBridge>,
         )
@@ -256,7 +256,7 @@ describe('FilePreviewHost', () => {
     const settle = async (ticks: number): Promise<void> => {
       peekOnChat('processing')
       render(
-        <FilePreviewBridge>
+        <FilePreviewBridge side={null}>
           <div>chat transcript</div>
         </FilePreviewBridge>,
       )
@@ -342,7 +342,7 @@ describe('FilePreviewHost', () => {
           .getState()
           .open({ ...FILE, status: 'processing', summary: 'Schon da.', tags: ['Statik'] }, 'peek', { projectId: 'p1' })
         render(
-          <FilePreviewBridge>
+          <FilePreviewBridge side={null}>
             <div>chat transcript</div>
           </FilePreviewBridge>,
         )
@@ -379,7 +379,7 @@ describe('FilePreviewHost', () => {
       nav.pathname = '/app/projects/p1/chat'
       useFilePreviewStore.getState().open(FILE, mode, { projectId: 'p1' })
       render(
-        <FilePreviewBridge>
+        <FilePreviewBridge side={null}>
           <div>chat transcript</div>
         </FilePreviewBridge>,
       )
@@ -441,7 +441,7 @@ describe('FilePreviewHost', () => {
       nav.pathname = '/app/projects/p1/chat'
       useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
       render(
-        <FilePreviewBridge>
+        <FilePreviewBridge side={null}>
           <div>chat transcript</div>
           {/* Stands in for the composer's "About …" bar, which is what
               appears in the same commit the peek goes away in. */}
@@ -494,7 +494,7 @@ describe('FilePreviewHost', () => {
       nav.pathname = '/app/projects/p1/chat'
       useFilePreviewStore.getState().open(FILE, 'expanded', { projectId: 'p1' })
       render(
-        <FilePreviewBridge>
+        <FilePreviewBridge side={null}>
           <button type="button">behind the scrim</button>
         </FilePreviewBridge>,
       )
@@ -524,7 +524,7 @@ describe('FilePreviewHost', () => {
       nav.pathname = '/app/projects/p1/chat'
       useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
       render(
-        <FilePreviewBridge>
+        <FilePreviewBridge side={null}>
           <button type="button">in the conversation</button>
         </FilePreviewBridge>,
       )
@@ -559,14 +559,14 @@ describe('FilePreviewHost', () => {
       useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
       act(() => useFilePreviewStore.getState().beginHandoff())
       const { rerender } = render(
-        <FilePreviewBridge>
+        <FilePreviewBridge side={null}>
           <div>chat transcript</div>
         </FilePreviewBridge>,
       )
 
       nav.pathname = '/app/projects/p1/chat'
       rerender(
-        <FilePreviewBridge>
+        <FilePreviewBridge side={null}>
           <div>chat transcript</div>
         </FilePreviewBridge>,
       )
@@ -590,7 +590,7 @@ describe('FilePreviewHost', () => {
   describe('no gesture on this surface is one-way', () => {
     const renderSplit = () =>
       render(
-        <FilePreviewBridge>
+        <FilePreviewBridge side={null}>
           <div>chat transcript</div>
         </FilePreviewBridge>,
       )
@@ -606,7 +606,7 @@ describe('FilePreviewHost', () => {
 
       useFilePreviewStore.getState().hide()
       rerender(
-        <FilePreviewBridge>
+        <FilePreviewBridge side={null}>
           <div>chat transcript</div>
         </FilePreviewBridge>,
       )

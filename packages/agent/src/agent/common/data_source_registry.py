@@ -25,6 +25,7 @@ class DataSourceMeta:
     description: str
     default_enabled: bool = True
     requires_auth: bool = False
+    always_on: bool = False
 
 
 _registry: dict[str, DataSourceMeta] = {}
@@ -39,6 +40,10 @@ class DataSourceEntry(BaseModel):
     description: str = Field(default="", description="Human-readable description")
     default_enabled: bool = Field(default=True, description="Whether enabled by default")
     requires_auth: bool = Field(default=False, description="Whether the source requires user authentication")
+    always_on: bool = Field(
+        default=False,
+        description="On in every conversation: a source selection that leaves it out never switches it off",
+    )
     tools: list[FunctionRef] = Field(
         default_factory=list,
         description="NAT functions or function groups that belong to this data source",
@@ -65,6 +70,7 @@ def _populate(sources: list[dict], group_names: set[str] | None = None) -> None:
             description=entry.get("description", ""),
             default_enabled=entry.get("default_enabled", True),
             requires_auth=entry.get("requires_auth", False),
+            always_on=entry.get("always_on", False),
         )
         for ref_name in entry.get("tools", []):
             if ref_name in group_names:
@@ -104,6 +110,7 @@ async def data_source_registry_fn(config: DataSourceRegistryConfig, builder: Any
             "description": entry.description,
             "default_enabled": entry.default_enabled,
             "requires_auth": entry.requires_auth,
+            "always_on": entry.always_on,
             "tools": [str(ref) for ref in entry.tools],
         }
         for entry in config.sources

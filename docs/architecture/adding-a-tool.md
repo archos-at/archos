@@ -139,6 +139,14 @@ functions:
 - List every tool name a result can arrive under. `get_source_id_for_tool` maps
   a result back to its source, and a result it cannot map is never captured as
   a citable source.
+- `always_on: true` keeps the source on in every conversation: a selection that
+  leaves it out switches only the other sources off. The project's documents
+  (`knowledge_layer`) are such a source, because the UI shows them as always on
+  and a list that missed them silently stopped a project chat from reading its
+  own files (#1748). `unavailable_source_ids` in
+  `packages/agent/src/agent/common/data_sources.py` is the one place that decides
+  what a conversation has, for the chat's refusal and a run's tool list alike
+  (`packages/agent/tests/common/test_project_knowledge_always_on.py`).
 - A conversation that switches the source off does not unbind the tool on
   the agent: the call is refused with one sentence the model can repeat, so the
   tool payload and its prompt-cache shard stay the same
