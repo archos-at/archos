@@ -179,3 +179,8 @@ class TestAParallelRoundCostsOne:
         assert len(RAN) == 6
         assert run.values["rounds"] == 2
         assert [call_kwargs.get("parallel_tool_calls") for call_kwargs in model.calls] == [True, True, True]
+
+
+def test_the_forced_answer_is_asked_for_in_the_answer_form_of_the_static_prompt():
+    assert "[S" in SYNTHESIS_ANCHOR and "inline" in SYNTHESIS_ANCHOR and "no sources list" in SYNTHESIS_ANCHOR
+    assert "References" not in SYNTHESIS_ANCHOR and "[1]" not in SYNTHESIS_ANCHOR

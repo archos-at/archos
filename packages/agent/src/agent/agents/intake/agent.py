@@ -151,6 +151,7 @@ class ProjectIntakeAgent:
             finish_tool=FINISH_INTAKE_TOOL,
             finished=lambda: session.finished,
             after_call=lambda: report_progress(session),
+            max_seconds=self.max_run_seconds,
         )
         own = [*make_intake_tools(session, budget_spent=lambda: middleware.budget_spent), make_read_document_tool()]
         names = {tool.name for tool in own}
