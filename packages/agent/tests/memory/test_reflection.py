@@ -292,11 +292,11 @@ class TestImportance:
         llm = _FakeLLM('{"findings": [{"kind": "decision", "content": "Flat roof.", "importance": 8}]}')
 
         await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="q",
             answer="a",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest=None,
         )
 
@@ -394,11 +394,11 @@ class TestRunMemoryReflection:
         )
 
         ids = await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="Should we do a flat or pitched roof?",
             answer="You decided on a flat roof for the top storey.",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest="(none)",
         )
 
@@ -426,11 +426,11 @@ class TestRunMemoryReflection:
         )
 
         ids = await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="Doch, es ist eine Betriebsanlage.",
             answer="Dann ist OIB-RL 2.1 sehr wohl anwendbar.",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest=digest,
         )
 
@@ -447,11 +447,11 @@ class TestRunMemoryReflection:
         )
 
         await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="Flat or pitched?",
             answer="You decided on a flat roof.",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest="(none)",
         )
 
@@ -463,11 +463,11 @@ class TestRunMemoryReflection:
         llm = _FakeLLM('{"findings": [{"kind": "decision", "content": "Flat roof chosen.", "confidence": "high"}]}')
 
         await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="q",
             answer="a",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest=None,
         )
 
@@ -482,11 +482,11 @@ class TestRunMemoryReflection:
         llm = _RejectingLLM('```json\n{"findings": [{"kind": "decision", "content": "Flat roof."}]}\n```')
 
         ids = await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="q",
             answer="a",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest=None,
         )
 
@@ -499,11 +499,11 @@ class TestRunMemoryReflection:
         llm = _RejectingLLM('{"findings": [{"kind": "decision", "content": "Flat roof."}]}', nested=True)
 
         ids = await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="q",
             answer="a",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest=None,
         )
 
@@ -517,11 +517,11 @@ class TestRunMemoryReflection:
 
         with pytest.raises(_ProviderError):
             await R.run_memory_reflection(
+                envelope=_ENVELOPE,
                 llm=llm,
                 query="q",
                 answer="a",
                 project_id="proj-1",
-                envelope=_ENVELOPE,
                 memory_digest=None,
             )
 
@@ -532,11 +532,11 @@ class TestRunMemoryReflection:
         monkeypatch.setattr(R, "insert_memory_item", lambda **k: pytest.fail("should not insert on empty findings"))
         llm = _FakeLLM('{"findings": []}')
         ids = await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="hi",
             answer="hello",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest=None,
         )
         assert ids == []
@@ -546,11 +546,11 @@ class TestRunMemoryReflection:
         monkeypatch.setattr(R, "insert_memory_item", lambda **k: pytest.fail("should not insert"))
         llm = _FakeLLM("I could not find anything to record, sorry!")
         ids = await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="q",
             answer="a",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest=None,
         )
         assert ids == []
@@ -563,11 +563,11 @@ class TestRunMemoryReflection:
         monkeypatch.setattr(R, "insert_memory_item", boom)
         llm = _FakeLLM('{"findings": [{"kind": "constraint", "content": "Budget capped at 2M."}]}')
         ids = await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="q",
             answer="a",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest=None,
         )
         assert ids == []  # error swallowed, nothing recorded
@@ -587,11 +587,11 @@ class TestRunMemoryReflection:
         )
 
         ids = await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="q",
             answer="a",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest=None,
         )
 
@@ -614,11 +614,11 @@ class TestRunMemoryReflection:
 
         ids = await asyncio.wait_for(
             R.run_memory_reflection(
+                envelope=_ENVELOPE,
                 llm=llm,
                 query="q",
                 answer="a",
                 project_id="proj-1",
-                envelope=_ENVELOPE,
                 memory_digest=None,
             ),
             timeout=10,
@@ -631,11 +631,11 @@ class TestRunMemoryReflection:
         monkeypatch.setattr(R, "insert_memory_item", lambda **k: None)
         llm = _FakeLLM('{"findings": [{"kind": "constraint", "content": "Budget capped at 2M."}]}')
         ids = await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="q",
             answer="a",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest=None,
         )
         assert ids == []
@@ -675,11 +675,11 @@ class TestRestrictedReflection:
         recorded = []
         monkeypatch.setattr(R, "insert_memory_item", lambda **k: recorded.append(k) or f"id-{len(recorded)}")
         await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=llm,
             query="Was ist vereinbart?",
             answer="Pauschal 184.000 EUR; Flachdach.",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest=None,
             restriction=evidence,
         )
@@ -925,6 +925,7 @@ class TestPersonalFindingsAreWrittenToPersonalMemory:
         recorded, project, personal = await self._run(monkeypatch)
 
         assert [row["content"] for row in project] == ["Client chose a flat roof."]
+        assert [row["envelope"] for row in project] == [_ENVELOPE]
         assert personal == [
             {
                 "envelope": _ENVELOPE,
@@ -1055,11 +1056,11 @@ class TestTopics:
         monkeypatch.setattr(R, "insert_memory_item", insert_project)
 
         recorded = await R.run_memory_reflection(
+            envelope=_ENVELOPE,
             llm=_FakeLLM(reply),
             query="q",
             answer="a",
             project_id="proj-1",
-            envelope=_ENVELOPE,
             memory_digest=None,
         )
 

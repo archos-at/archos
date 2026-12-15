@@ -98,10 +98,10 @@ describe.skipIf(!url)('a chat without a project against live Postgres (migration
       return cause instanceof Error ? cause.message : String(error)
     }
   }
-  const internalRequest = (path: string, body: unknown) =>
+  const internalRequest = (path: string, body: unknown, envelope: Record<string, string> = {}) =>
     new Request(`https://example.test${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-internal-token': TOKEN },
+      headers: { 'content-type': 'application/json', 'x-internal-token': TOKEN, ...envelope },
       body: JSON.stringify(body),
     })
 

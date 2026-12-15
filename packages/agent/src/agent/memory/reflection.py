@@ -302,6 +302,7 @@ async def _write_finding(
     envelope: SignedEnvelope | None = None,
 ) -> dict[str, str] | None:
     if envelope is None:
+        logger.info("Memory reflection: dropped a finding; no envelope names the person or the office")
         return None
     if finding.about == "person":
         return await _write_personal_finding(finding, envelope=envelope)

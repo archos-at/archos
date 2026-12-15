@@ -141,6 +141,8 @@ class FakeIntakeRoute:
         self.answers = {"progress": {"filesOpened": 1}, "finish": {"status": "ready"}, **answers}
         self.requests: list[urllib.request.Request] = []
         self.seen: list[dict[str, Any]] = []
+        self.internal: list[dict[str, Any]] = []
+        self.door: list[tuple[str, dict[str, Any]]] = []
 
     def bodies(self, op: str | None = None) -> list[dict[str, Any]]:
         return [body for body in self.seen if op is None or body["op"] == op]
@@ -151,6 +153,7 @@ class FakeIntakeRoute:
             return self._door(request)
         body = json.loads(request.data)
         self.seen.append(body)
+        self.internal.append(body)
         answer = self._answer(body["op"], body)
         if isinstance(answer, int):
             error = json.dumps({"error": "stale-reading" if answer == 409 else "nope"}).encode()
@@ -169,6 +172,7 @@ class FakeIntakeRoute:
         message = json.loads(request.data)
         arguments = message["params"]["arguments"]
         op = MOVED_OPERATIONS[arguments["name"]]
+        self.door.append((arguments["name"], arguments["input"]))
         payload = {**arguments["input"].get("query", {}), **arguments["input"].get("body", {})}
         self.seen.append({"op": op, **payload})
         answer = self._answer(op, payload)

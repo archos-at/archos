@@ -10,6 +10,8 @@ import pytest
 from agent.common import bff_http
 from agent.knowledge import ifc_spatial_client
 
+ENVELOPE = bff_http.SignedEnvelope(header="envelope-header", signature="envelope-sig")
+
 
 def http_error(status: int, body: Any) -> urllib.error.HTTPError:
     payload = json.dumps(body).encode("utf-8") if body is not None else b"not json"
@@ -101,16 +103,43 @@ class TestWhichErrorTheCallerGets:
     def test_a_correctable_400_is_a_rejection(self, monkeypatch):
         self._raise(monkeypatch, http_error(400, {"error": "modelName must not be empty"}))
         with pytest.raises(ifc_spatial_client.ModelSourceRejectedError) as caught:
-            ifc_spatial_client.resolve_model_source(organization_id="org", project_id="p")
+            ifc_spatial_client.resolve_model_source(organization_id="org", project_id="p", envelope=ENVELOPE)
         assert "modelName" in str(caught.value)
 
     @pytest.mark.parametrize("status", [401, 403, 429, 500, 503])
     def test_everything_else_is_unavailable(self, monkeypatch, status):
         self._raise(monkeypatch, http_error(status, {"error": "nope"}))
         with pytest.raises(ifc_spatial_client.ModelSourceUnavailableError):
-            ifc_spatial_client.resolve_model_source(organization_id="org", project_id="p")
+            ifc_spatial_client.resolve_model_source(organization_id="org", project_id="p", envelope=ENVELOPE)
 
     def test_a_missing_service_token_never_reaches_the_network(self, monkeypatch):
         monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
         with pytest.raises(ifc_spatial_client.ModelSourceUnavailableError):
-            ifc_spatial_client.resolve_model_source(organization_id="org", project_id="p")
+            ifc_spatial_client.resolve_model_source(organization_id="org", project_id="p", envelope=ENVELOPE)
+
+
+class TestTheSourceLookupActsForThePerson:
+    def test_it_forwards_the_signed_request_context(self, monkeypatch):
+        monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
+        sent: dict[str, Any] = {}
+
+        class _Response:
+            def read(self):
+                return b'{"resolved": true}'
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        def opener(request, timeout=None):  # noqa: ANN001, ARG001
+            sent["headers"] = request.headers
+            return _Response()
+
+        monkeypatch.setattr("agent.common.bff_http._opener", type("O", (), {"open": staticmethod(opener)})())
+
+        ifc_spatial_client.resolve_model_source(organization_id="org", project_id="p", envelope=ENVELOPE)
+
+        assert sent["headers"]["X-request-context"] == "envelope-header"
+        assert sent["headers"]["X-request-context-sig"] == "envelope-sig"

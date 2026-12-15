@@ -218,8 +218,9 @@ class TestRetrieval:
         assert [payload.key for payload in _live(steps)] == ["status.action.annotationsRead"]
         assert all(payload.values == {} for payload in _live(steps))
 
-    def test_remember_does_not_steal_the_next_search_slot(self, steps) -> None:
-        assert retrieval_status.emit_retrieval([{"name": "remember", "args": {"text": "x"}}], round_index=0) is False
+    def test_a_memory_write_does_not_steal_the_next_search_slot(self, steps) -> None:
+        written = [{"name": "ops__project_memory_create", "args": {"body": {"content": "x"}}}]
+        assert retrieval_status.emit_retrieval(written, round_index=0) is False
         assert (
             retrieval_status.emit_retrieval(
                 [{"name": "knowledge_search_tool", "args": {"query": "q"}}],
@@ -228,7 +229,7 @@ class TestRetrieval:
             is True
         )
         assert _started(steps, "status:action") + _started(steps, "status:retrieval") == [
-            "status:action:remember",
+            "status:action:workspaceCall",
             "status:retrieval:0",
         ]
         assert turn_status.current_retrieval_round() == 0

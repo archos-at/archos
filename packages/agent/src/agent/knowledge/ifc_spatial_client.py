@@ -9,6 +9,7 @@ from typing import Any
 
 from agent.common import bff_http
 from agent.common import file_service
+from agent.common.bff_http import SignedEnvelope
 from agent.common.files_contract import File
 
 logger = logging.getLogger(__name__)
@@ -124,6 +125,7 @@ def resolve_model_source(
     *,
     organization_id: str,
     project_id: str | None,
+    envelope: SignedEnvelope,
     model_name: str | None = None,
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {"organizationId": organization_id}
@@ -133,7 +135,9 @@ def resolve_model_source(
         payload["modelName"] = model_name
 
     try:
-        parsed = bff_http.post_json("/api/internal/bim/source", payload, timeout=_RESOLVE_TIMEOUT_SECONDS)
+        parsed = bff_http.post_json(
+            "/api/internal/bim/source", payload, timeout=_RESOLVE_TIMEOUT_SECONDS, headers=envelope.headers()
+        )
     except bff_http.BffNotConfiguredError as exc:
         raise ModelSourceUnavailableError(str(exc)) from exc
     except bff_http.BffRefusedError as exc:

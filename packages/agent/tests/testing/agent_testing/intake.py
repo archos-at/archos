@@ -18,6 +18,7 @@ from scripts.intake_eval.bff import FakeIntakeRoute as _IntakeRoute
 
 ROOT = next(path for path in Path(__file__).resolve().parents if (path / "Taskfile.yml").is_file())
 INTAKE_SCHEMA = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "project-intake.schema.json"
+CATALOG = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "workspace" / "catalog.json"
 
 HEADER, SIGNATURE = "eyJzaWduZWQiOiJydW4ifQ", "c0ffee"
 TOKEN = "internal-token"
@@ -176,3 +177,18 @@ def intake_schema() -> dict[str, Any]:
 
 def validator(schema: dict[str, Any], name: str) -> Draft202012Validator:
     return Draft202012Validator({**schema["$defs"][name], "$defs": schema["$defs"]}, format_checker=FormatChecker())
+
+
+def operation_input_schema(name: str) -> dict[str, Any]:
+    catalog = json.loads(CATALOG.read_text(encoding="utf-8"))["operations"]
+    entry = next(operation for operation in catalog if operation["name"] == name)
+    return json.loads(entry["describe"])["inputSchema"]
+
+
+def wire_errors(schema: dict[str, Any], fake: _IntakeRoute) -> list[str]:
+    request = validator(schema, "InternalIntakeRequest")
+    errors = [error.message for body in fake.internal for error in request.iter_errors(body)]
+    for name, operation_input in fake.door:
+        door = Draft202012Validator(operation_input_schema(name), format_checker=FormatChecker())
+        errors += [f"{name}: {error.message}" for error in door.iter_errors(operation_input)]
+    return errors

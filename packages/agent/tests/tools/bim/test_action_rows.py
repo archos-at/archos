@@ -17,6 +17,7 @@ def _rows(emitted):
 def context(monkeypatch):
     monkeypatch.setattr(measure, "get_organization_id_from_context", lambda: "org")
     monkeypatch.setattr(measure, "get_project_id_from_context", lambda: "proj")
+    monkeypatch.setattr(measure, "get_request_envelope_from_context", lambda: ("envelope-header", "envelope-sig"))
 
 
 class TestIfcMeasureRow:
