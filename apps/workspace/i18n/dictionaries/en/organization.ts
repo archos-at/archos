@@ -12,6 +12,7 @@ export const organization = {
     budgets: 'Usage & budgets',
     storage: 'Storage',
     screening: 'Sensitive data',
+    design: 'Appearance',
     quarantine: 'Quarantine',
     downloads: 'Download log',
     compliance: 'Compliance',
