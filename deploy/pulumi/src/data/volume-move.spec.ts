@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { COPY_SCRIPT, MOVE_SCRIPT, VOLUME_MOVE } from "./volume-move";
 
-type Pvc = { class: string; size: string; volume: string; labels: Record<string, string> };
+type Pvc = { class: string; size: string; volume: string; labels: Record<string, string>; deleting?: boolean };
 type Pv = { annotations: Record<string, string>; reclaim: string; claim: string | null };
 type Cluster = {
   pvcs: Record<string, Pvc>;
@@ -35,7 +35,7 @@ if (verb === "get" && kind === "pvc") {
   const p = s.pvcs[name];
   if (!p) process.exit(1);
   if (flag("-o") === "json") return out({ metadata: { labels: p.labels } });
-  return out({ "{.spec.storageClassName}": p.class, "{.spec.resources.requests.storage}": p.size, "{.spec.volumeName}": p.volume }[jsonpath] ?? "");
+  return out({ "{.metadata.deletionTimestamp}": p.deleting ? "2026-12-15T12:21:08Z" : "", "{.spec.storageClassName}": p.class, "{.spec.resources.requests.storage}": p.size, "{.spec.volumeName}": p.volume }[jsonpath] ?? "");
 }
 if (verb === "get" && kind === "pv") return out({ items: Object.entries(s.pvs).map(([n, v]) => ({ metadata: { name: n, annotations: v.annotations } })) });
 if (verb === "get" && kind === "sts") return out(String(s.sts[name]));
@@ -77,12 +77,19 @@ if (verb === "delete" && kind === "pvc") {
   if (s.pvs[p.volume].reclaim === "Delete") drop(p.volume);
   return save();
 }
+if (verb === "wait" && kind === "--for=delete" && name.startsWith("pvc/")) { if (s.pvcs[name.slice(4)]) process.exit(1); return; }
 if (verb === "delete" && kind === "pod") { delete s.pods[name]; delete s.mounts[name]; return save(); }
 if (verb === "patch" && kind === "pv") {
   const body = flag("-p");
   if (!s.pvs[name]) process.exit(1);
   if (body.includes("claimRef")) s.pvs[name].claim = null;
-  else s.pvs[name].reclaim = JSON.parse(body).spec.persistentVolumeReclaimPolicy;
+  else {
+    const patch = JSON.parse(body);
+    for (const [key, value] of Object.entries(patch.metadata?.annotations ?? {})) {
+      if (value === null) delete s.pvs[name].annotations[key]; else s.pvs[name].annotations[key] = value;
+    }
+    if (patch.spec?.persistentVolumeReclaimPolicy) s.pvs[name].reclaim = patch.spec.persistentVolumeReclaimPolicy;
+  }
   if (s.pvs[name].reclaim === "Delete" && String(s.pvs[name].claim).startsWith("released:")) drop(name);
   return save();
 }
@@ -219,6 +226,14 @@ describe("the volume move", () => {
     expect(after.pvs["old-data-seaweedfs-0"]).toBeUndefined();
     expect(Object.keys(after.pods)).toEqual(["seaweedfs-0"]);
     expect(after.sts.seaweedfs).toBe(1);
+  });
+
+  it("never starts a store while one of its claims is being deleted, whose volume the template would recreate empty", () => {
+    cluster({ "data-qdrant-0": { class: "premium", size: "5Gi", deleting: true } }, { sts: { qdrant: 0 } });
+    const run = move("qdrant", 1, "5Gi", 5 * GI);
+    expect(run.status).not.toBe(0);
+    expect(read().sts.qdrant).toBe(0);
+    expect(calls().filter((c) => c.startsWith("scale"))).toEqual([]);
   });
 
   it("never starts a store on an empty volume while a claim is missing", () => {

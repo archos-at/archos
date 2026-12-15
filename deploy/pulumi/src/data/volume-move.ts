@@ -32,9 +32,13 @@ bind() {
   kubectl patch pv "$2" -p '{"spec": {"persistentVolumeReclaimPolicy": "Delete"}}'
   kubectl annotate pv "$2" "$CLAIM_ANNOTATION-"
 }
+present() {
+  deleting=$(k get pvc "$1" -o jsonpath='{.metadata.deletionTimestamp}' 2>/dev/null) || return 1
+  [ -z "$deleting" ]
+}
 scale_back() {
   for i in $(seq 0 $((REPLICAS - 1))); do
-    k get pvc "$CLAIM-$STS-$i" >/dev/null 2>&1 && continue
+    present "$CLAIM-$STS-$i" && continue
     echo "$CLAIM-$STS-$i is missing: $STS stays at 0 replicas, so no peer starts on an empty volume. Its copy is the PV annotated $CLAIM_ANNOTATION=$NS/$CLAIM-$STS-$i, its old volume the PV annotated $REPLACED_ANNOTATION; docs/deployment/kubernetes.md#storage--what-it-is-and-isnt"
     return 1
   done
@@ -43,7 +47,8 @@ scale_back() {
 
 for i in $(seq 0 $((REPLICAS - 1))); do
   pvc="$CLAIM-$STS-$i"
-  k get pvc "$pvc" >/dev/null 2>&1 && continue
+  present "$pvc" && continue
+  k wait --for=delete "pvc/$pvc" --timeout=5m
   pv=$(annotated_pv "$CLAIM_ANNOTATION" "$pvc" | head -n 1)
   [ -n "$pv" ] && { echo "finishing the move of $pvc onto $pv"; bind "$pvc" "$pv" '{}'; }
 done
@@ -51,7 +56,7 @@ done
 moves=""
 for i in $(seq 0 $((REPLICAS - 1))); do
   pvc="$CLAIM-$STS-$i"
-  k get pvc "$pvc" >/dev/null 2>&1 || continue
+  present "$pvc" || continue
   class=$(k get pvc "$pvc" -o jsonpath='{.spec.storageClassName}')
   size=$(k get pvc "$pvc" -o jsonpath='{.spec.resources.requests.storage}')
   if [ "$class" != "$CLASS" ] || [ "$(bytes "$size")" -gt "$WANT_BYTES" ]; then
@@ -88,8 +93,7 @@ for p in $moves; do
   k delete pvc "$p-next" --ignore-not-found --timeout=5m
   for stale in $(annotated_pv "$CLAIM_ANNOTATION" "$p"); do
     echo "discarding $stale, a copy of $p an earlier run never swapped in"
-    kubectl annotate pv "$stale" "$CLAIM_ANNOTATION-"
-    kubectl patch pv "$stale" -p '{"spec": {"persistentVolumeReclaimPolicy": "Delete"}}'
+    kubectl patch pv "$stale" -p "$(jq -nc --arg a "$CLAIM_ANNOTATION" '{metadata: {annotations: {($a): null}}, spec: {persistentVolumeReclaimPolicy: "Delete"}}')"
   done
   kubectl patch pv "$(k get pvc "$p" -o jsonpath='{.spec.volumeName}')" -p '{"spec": {"persistentVolumeReclaimPolicy": "Retain"}}'
   pvc_json "$p-next" "" '{}' | k apply -f -

@@ -176,7 +176,8 @@ an object store. So:
   new volume takes the old claim's name, and the store starts again. The old
   volume is kept until the store is back, then released. A failed copy leaves
   the old volume in place and restarts the store; the deploy fails. A run that
-  fails after deleting a claim leaves the store at 0 replicas rather than start
+  fails after deleting a claim, or while one is still being deleted, leaves the
+  store at 0 replicas rather than start
   it on an empty volume: the copy is the PV annotated
   `volume-move/claim=<namespace>/<claim>` and the next run of the Job
   binds it; the old volume is the PV annotated `volume-move/replaced`.
