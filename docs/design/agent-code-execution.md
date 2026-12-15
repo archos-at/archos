@@ -159,8 +159,8 @@ A script can call every other chat tool itself (`import tools from "agent-tools"
 Code Mode does: the model writes one program, every call in it goes back to the agent over RPC, and
 only the program's return value, its logs and the run's report come back to the model. Nine law
 look-ups are one model round, not nine. What a run may not call is a property of the tool, not a
-config list: `execute` itself (a run holds the conversation's run lock), `ask_user` and the client
-tools (`show_in_viewer`), and `workspace__report_missing` (`NOT_SCRIPT_CALLABLE` in
+config list: `execute` itself (a run holds the conversation's run lock), `ask_user`, and the client
+tools such as `show_in_viewer` (`not_script_callable()` and `KNOWN_CLIENT_TOOLS` in
 `tools/execute/code_tools.py`). The deep graph hands execute the tools it binds at boot
 (`turn_scope.bind_to_code` in `core/deep/build.py`), and a run is held to the turn's scope
 (`in_turn_scope`), so a project without a model offers no IFC tool to a script either.

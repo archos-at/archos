@@ -103,7 +103,7 @@ class TestCodeTools:
         ]
 
     def test_execute_and_the_interactive_tools_are_never_callable_from_a_run(self) -> None:
-        named = ["execute", "ask_user", "show_in_viewer", "workspace__report_missing", "ifc_query", "law_lookup"]
+        named = ["execute", "ask_user", "show_in_viewer", "ifc_query", "law_lookup"]
         assert sorted(callable_tools([_tool(name, "") for name in named])) == ["ifc_query", "law_lookup"]
 
     def test_the_description_names_the_callable_tools_and_leaves_their_schemas_to_the_tool_list(self) -> None:

@@ -59,12 +59,13 @@ research call's input ([turns audit](../audit/turns-per-answer-audit-2026-09.md)
 | `list_files` | Browse: folder, name, Dokumentart, date, paged, uncapped; opens with the selection's document types (`Dokumentart (assigned by Piloti): …`); output labels are English, domain words (Dokumentart, Fassung, Plankopf) and file names stay. `view="tree"` (`depth` 1-4) returns a tier-0 card per folder instead (direct and subtree counts, Dokumentart mix, pages, dates, current Fassung per series), bounded at 30 cards, and rows show page counts when stored and closes by saying unreadable files are not listed (they are in `documents_unreadable:`). `revisions_of=<file name>` returns one document's chain of Fassungen instead, and with `compare_to=` what changed between two of them; where two files share a name, the folder path, the `Document-ID` (each row of a shared name prints it) or `folder=` picks one, and an ambiguous name is refused with each in a form that reaches it. On the agent's chat the tree view is left out (`ls(depth=…)` draws the tree); the date filter, paging and Fassungen stay | 770 | `packages/knowledge-layer/src/knowledge_layer/browse/tool.py` |
 | `surface_documents` | Shows a file or a 1–3 thumbnail choice | 510 | `packages/agent/src/agent/cards/surface_documents.py` |
 | `ask_user` | Blocking multiple-choice question | 490 | `packages/agent/src/agent/core/ask_user.py` |
-| `ops__project_memory_create`, `ops__organization_memory_create`, `ops__personal_memory_create`, `ops__personal_memory_forget` | Memory notes, as the person | not measured | `apps/workspace/bff/agent-api/catalog/{projects,organization,collaboration}.ts` (pinned, ADR-0221), presenters in `packages/agent/src/agent/memory/presenting.py` |
+| `ops__memory_note_create` | One memory note, as the person: `scope` `personal`, `project` or `organization` says who reads it (2026-12-15: replaced `ops__project_memory_create`, `ops__organization_memory_create`, `ops__personal_memory_create`; forgetting a personal note is `personal-memory-forget` through `workspace__call`) | 648 (o200k, 2026-12-15; the four memory tools it replaced were 1,320) | `apps/workspace/app/api/memory/notes/route.ts`, `apps/workspace/bff/memory-notes/` (pinned, ADR-0221), presenters `packages/agent/src/agent/memory/scoped_notes.py`, `presenting.py` |
+| `ops__cross_project_search`, `ops__cross_project_brief` | Reads the office's other projects as the conversation's audience (ADR-0094): passages and permits, or one project's key facts, each a citable grounding block. The project list (`cross-project-projects`) runs through `workspace__call` since 2026-12-15: it is an index of names and ids and cites nothing | 1,177 / 209 (o200k, 2026-12-15; 2,156 with the project list) | `apps/workspace/bff/agent-api/catalog/cross-project.ts` (pinned), presenter `packages/agent/src/agent/tools/cross_project/` |
 | `task-delegate` (was `create_task`) | Delegates work as a task | 400 | `apps/workspace/bff/agent-api/catalog/tasks.ts` (pinned, ADR-0221) |
 | `propose_file_change` | Move, rename, create folder, assign; proposes only | 390 | `packages/agent/src/agent/tools/files/register.py` |
 | `canvas__room`, `canvas__point`, `canvas__highlight`, `canvas__marks` | The review canvas's mechanics, one runtime function group (looking is `look`, below): who is in the document and where, point and highlight for everyone, read Anmerkungen. Each takes an optional `document`; the default is the document open on the canvas, then the conversation's subject | 151 / 249 / 327 / 146 (873) | `packages/agent/src/agent/tools/canvas/register.py` |
 | `ops__annotation_create`, `ops__annotation_update`, `ops__annotation_delete`, `ops__annotation_reply_create` | The person's mark operations pinned as tools (ADR-0221): propose a mark (a person takes it over) or, with `proposed` false, set one the person asked for; change one (status, assignee, date, kind, text, with a required `note` posted in its thread) or delete one when the person asks; answer in a thread. `params.id` takes a file name or is left out, `params.annotationId` a mark's number | 1,431 / 774 / 232 / 421 (2,858) | `apps/workspace/bff/annotations/agent-acts.ts`; presenter `packages/agent/src/agent/tools/canvas/writes.py`, `written.py` |
-| `workspace__search`, `workspace__describe`, `workspace__call`, `workspace__report_missing` | The agent as a client of its own MCP server (ADR-0122), the same four meta-tools an external agent gets in `search` mode: find an operation, read its schema, call it as the asker (a write comes back as a proposal), or report a missing operation. Four tools instead of the hundreds of operations behind them. Each call echoes the turn's envelope. English since October 2026, like everything an agent reads | ~200 / ~120 / ~160 / ~105 (~585, estimated from length after the English rewrite, not re-measured) | `packages/agent/src/agent/tools/workspace/register.py` |
+| `workspace__search`, `workspace__call` | The agent as a client of its own MCP server (ADR-0122): find an operation, call it as the asker (a write comes back as a proposal). A search that clearly matches one operation returns its input schema as `match`; describing another operation and reporting a missing one are the names `describe-operation` and `report-missing-operation` given to `workspace__call` (2026-12-15: two tools instead of four; an outside client keeps all four). Each call echoes the turn's envelope | 194 / 298 (o200k, 2026-12-15; the four tools were 695) | `packages/agent/src/agent/tools/workspace/register.py` |
 | `look` | Shows a page or a region of it to the model, in every context (ADR-0128) | 300 | `packages/agent/src/agent/tools/look/register.py` (renderer `packages/knowledge-layer/src/knowledge_layer/view_image.py`) |
 | `ls`, `read_file`, `glob`, `grep` | The filesystem verbs over one namespace (ADR-0133, [`agent-filesystem.md`](agent-filesystem.md)): the office's documents under `/project/`, `/office/`, `/chat/`, `/law/oib/` (read-only, `read_file` and `grep(output_mode="content")` return grounding blocks, one per page, citing `file, p.N`), the drafts under `/drafts/` (stock DeepAgents) and the turn's skills under `/skills/` (ADR-0135, `read_file` only, read-only). `grep` is literal by default, `mode="regex"` opts in, and an incomplete search is never a no. Bound on every turn with `filesystem: knowledge_search`, in place of `read_passage` and the literal `knowledge_search` (slice 6). Each description is a contract and the schema fields are bare, apart from `conclusion` on `grep` and `read_file`. Without an estate backend the drafts' four verbs and the skills' `read_file` are bound as before | 229 / 390 / 187 / 586 (o200k, description and schema, 2026-10-27; 348 / 648 / 370 / 823 as OpenAI tool JSON / 4 before slice 6) | `packages/agent/src/agent/tools/documents/filesystem.py`, `packages/knowledge-layer/src/knowledge_layer/estate*.py` |
 | `write_file`, `edit_file` | Draft working directory (DeepAgents stock), `/drafts/` only, write-once | 160 / 176 (o200k, 2026-10-27) | `packages/agent/src/agent/tools/documents/tools.py` |
@@ -171,7 +172,43 @@ A tool in a new module also needs that module's `nat.plugins` entry point in its
 - Earlier: `emit_card` left chat, `ris_lookup` collapsed, parallel calls are
   capped at 12, and errors teach (`packages/agent/src/agent/common/tool_errors.py`).
 
+**Merged on 2026-12-15** (narrow overlapping tools cost the model a choice; a narrow
+tool keeps its slot only where the model uses it often and needs its schema up
+front, or where it enforces a boundary):
+
+- The three memory writes became `ops__memory_note_create`, one operation
+  (`memory-note-create`) with a `scope`. The routes differ in kind vocabulary,
+  fields and answer, but a note is one act, and the model's error to prevent is
+  the wrong scope: a preference of the person's written to a project its team
+  reads. The route hands each scope to the path and permission check it always
+  had; the single-scope operations stay for outside agents.
+  `personal-memory-forget` is rare and runs through `workspace__call`.
+- `workspace__describe` and `workspace__report_missing` are names
+  `workspace__call` takes; a search with a clear match carries the schema.
+- `ops__cross_project_projects` runs through `workspace__call`: its answer is a
+  list of names and ids, not evidence. The search and the brief keep their slots
+  because their grounding blocks are what the answer cites, and a citation
+  registers only from a named tool.
+- Together: 37 chat tools at 23,864 tokens became 31 at 22,219 (o200k, the
+  measure of `packages/agent/tests/core/test_static_prefix_size.py`); the system
+  prompt stayed at 3,732.
+
 **Kept separate.**
+
+- `law_lookup` and `knowledge_search` (checked 2026-12-15): `law_lookup` reads
+  the official source live (its own client, planner and picker models, a
+  version as of a day, up to six instruments cut out by number), while
+  `knowledge_search` ranks the indexed corpus in `knowledge_layer`, which may
+  not import the agent's law client. A citation field on `knowledge_search`
+  would carry a second backend behind one schema and lose the deterministic
+  cut by number. The door keeps them apart too (`law-lookup`, `knowledge-search`).
+- `list_files` beside `ls` and `glob` (checked 2026-12-15): only `list_files`
+  gives a document's chain of Fassungen (`revisions_of`) and what changed
+  between two of them or two files (`compare_to`), filters across every shelf
+  by upload date (`added_since`, `sort=newest`), Dokumentart and recognised
+  topic, pages through a folder past `ls`'s 40 files, and prints each file's
+  one-line summary and topics. `ls` and `glob` give names, pages, Dokumentart,
+  Plankopf index and date per folder or pattern.
 
 - `ops__bim_model_query` and `ifc_measure`: separate entry points so the query works
   where IfcOpenShell and shapely are not installed (`pyproject.toml`,

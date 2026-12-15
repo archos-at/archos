@@ -27,7 +27,7 @@
    "description": "Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
    "readOnly": true,
    "destructive": false,
-   "describe": "cross-project-projects is not offered to you: you do this with your own tool ops__cross_project_projects. Call that instead."
+   "describe": "{\"name\":\"cross-project-projects\",\"domain\":\"projects\",\"summary\":\"List the office’s other projects\",\"description\":\"Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a RUNNING project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.\",\"annotations\":{\"title\":\"List the office’s other projects\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"query\":{\"description\":\"Finds projects by name or address.\",\"type\":\"string\",\"maxLength\":200},\"status\":{\"description\":\"Only projects in this status.\",\"type\":\"string\",\"enum\":[\"active\",\"paused\",\"closed\"]},\"from\":{\"description\":\"Only projects whose period reaches this day or later (YYYY-MM-DD).\",\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"to\":{\"description\":\"Only projects whose period began on or before this day (YYYY-MM-DD).\",\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"limit\":{\"default\":10,\"description\":\"At most this many projects.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":30},\"projectFacts\":{\"description\":\"Only projects with these key facts, e.g. `{ \\\"federal_state\\\": [\\\"<state>\\\"], \\\"building_class\\\": [4] }`: any value of a fact, every fact named; projects without recorded key facts drop out.\",\"type\":\"object\",\"properties\":{\"federal_state\":{\"minItems\":1,\"maxItems\":9,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"vienna\",\"lower_austria\",\"upper_austria\",\"styria\",\"carinthia\",\"salzburg\",\"tyrol\",\"vorarlberg\",\"burgenland\"]}},\"building_class\":{\"minItems\":1,\"maxItems\":5,\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":5}},\"construction_method\":{\"minItems\":1,\"maxItems\":4,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"masonry_solid\",\"reinforced_concrete\",\"timber\",\"steel\"]}},\"uses\":{\"minItems\":1,\"maxItems\":12,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"residential\",\"office\",\"retail\",\"catering\",\"lodging\",\"assembly\",\"education\",\"healthcare\",\"production\",\"garage\",\"agriculture\",\"technical\"]}},\"work_type\":{\"minItems\":1,\"maxItems\":7,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"new_build\",\"extension\",\"conversion\",\"refurbishment\",\"change_of_use\",\"demolition\",\"external_works\"]}}},\"additionalProperties\":false}}}},\"additionalProperties\":false}}"
   },
   {
    "name": "cross-project-search",
@@ -208,15 +208,6 @@
    "readOnly": true,
    "destructive": false,
    "describe": "{\"name\":\"project-member-list\",\"domain\":\"projects\",\"summary\":\"List a project’s members\",\"description\":\"The people holding a project role: `userId`, `name`, `email`, `role`, `organizationMembershipId`, `roleAssignmentId` (null when access comes through a group or an organization-wide right), plus `viewerUserId` and `nextCursor`. `scope: \\\"organization\\\"` lists everyone, `role` null for those without one. Needs project:members:manage.\",\"annotations\":{\"title\":\"List a project’s members\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"scope\":{\"type\":\"string\",\"enum\":[\"members\",\"organization\"]},\"limit\":{\"description\":\"Default 50, max 200.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":64}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-memory-create",
-   "domain": "projects",
-   "summary": "Add a memory item",
-   "description": "Writes one memory item about the project, which its members read: `kind`, `content` (one self-contained sentence, max 2000 characters), optional `confidence`, `pinned`, `topic`. Answers `{ item }` with its id. Needs project:memory:write. Check project-memory-list first so you do not repeat an item. A note about the person asking goes to personal-memory-create, a convention for every project to organization-memory-create. Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "project-memory-create is not offered to you: you do this with your own tool ops__project_memory_create. Call that instead."
   },
   {
    "name": "project-memory-delete",
@@ -2235,6 +2226,15 @@
    "describe": "{\"name\":\"inbox-summary-get\",\"domain\":\"collaboration\",\"summary\":\"Read the inbox badge count\",\"description\":\"Only the number of items waiting on the person, as the inbox badge shows it. Cheaper than inbox-list.\",\"annotations\":{\"title\":\"Read the inbox badge count\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}}"
   },
   {
+   "name": "memory-note-create",
+   "domain": "collaboration",
+   "summary": "Remember a note in project, personal or organization memory",
+   "description": "Writes one memory note; `scope` decides who reads it by what it is about: `personal` (the person asking, only they), `project` (this project, with `projectId`; needs project:memory:write) or `organization` (a convention for every project). `kind`, `content` (one self-contained sentence), optional `confidence`, `topic` and, for a correction, `supersedesContent`. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret. To correct a personal note, remove it with personal-memory-forget first.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "memory-note-create is not offered to you: you do this with your own tool ops__memory_note_create. Call that instead."
+  },
+  {
    "name": "mention-request-release",
    "domain": "collaboration",
    "summary": "Carry on without the person a thread waits on",
@@ -2253,15 +2253,6 @@
    "describe": "{\"name\":\"personal-memory-clear\",\"domain\":\"collaboration\",\"summary\":\"Delete all personal memory notes\",\"description\":\"Removes every personal note of the person for good, pinned ones included; it cannot be undone. Notes of the project and of the organization are not touched. Answers `{ removed }`, the number of notes removed (0 when there were none). To remove one note use personal-memory-delete.\",\"annotations\":{\"title\":\"Delete all personal memory notes\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false}}"
   },
   {
-   "name": "personal-memory-create",
-   "domain": "collaboration",
-   "summary": "Add a personal memory note",
-   "description": "Keeps one note about the person themself, which only they read, without their name or the third person: `kind` and `content`, optional `pinned` and `topic`. A preference that may be the person’s or the team’s is the person’s; a note about a project goes to project-memory-create. A note saying what one already says returns that one: `{ item, created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, API key, account or identity number) or no letter or digit. To correct a note, remove it with personal-memory-forget first.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "personal-memory-create is not offered to you: you do this with your own tool ops__personal_memory_create. Call that instead."
-  },
-  {
    "name": "personal-memory-delete",
    "domain": "collaboration",
    "summary": "Delete a personal memory note",
@@ -2277,7 +2268,7 @@
    "description": "Removes the person’s own note that says `content`. Answers `{ removedId, refused: null }`, or `{ removedId: null, refused }`: `not_found` when no note says it, `curated` when the person wrote or pinned the note themself, which only they remove, in their personal memory settings. Never write a contradicting note in place of one that stays.",
    "readOnly": false,
    "destructive": true,
-   "describe": "personal-memory-forget is not offered to you: you do this with your own tool ops__personal_memory_forget. Call that instead."
+   "describe": "{\"name\":\"personal-memory-forget\",\"domain\":\"collaboration\",\"summary\":\"Forget a personal memory note by what it says\",\"description\":\"Removes the person’s own note that says `content`. Answers `{ removedId, refused: null }`, or `{ removedId: null, refused }`: `not_found` when no note says it, `curated` when the person wrote or pinned the note themself, which only they remove, in their personal memory settings. Never write a contradicting note in place of one that stays.\",\"annotations\":{\"title\":\"Forget a personal memory note by what it says\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"description\":\"The note to remove, quoted as personal-memory-list or the memory shown to you gives it, without its [kind] tag and quotes; case and spacing do not matter.\"}},\"required\":[\"content\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
   },
   {
    "name": "personal-memory-list",
@@ -3027,15 +3018,6 @@
    "describe": "{\"name\":\"organization-member-list\",\"domain\":\"organization\",\"summary\":\"List the organization’s members\",\"description\":\"Every active member of the organization with user id, email and display name, read from the identity provider. Organization admins only. Use the user ids for the userId filter of organization-download-log-list.\",\"annotations\":{\"title\":\"List the organization’s members\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}}"
   },
   {
-   "name": "organization-memory-create",
-   "domain": "organization",
-   "summary": "Add an organization memory item",
-   "description": "Records one item of organization-wide knowledge that every project then carries and everyone in the organization reads: a convention for all projects, never a finding about one project or one person. Any member may add one. Returns the created item with its id. Check organization-memory-list first to avoid a duplicate.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "organization-memory-create is not offered to you: you do this with your own tool ops__organization_memory_create. Call that instead."
-  },
-  {
    "name": "organization-memory-delete",
    "domain": "organization",
    "summary": "Delete an organization memory item",
@@ -3109,8 +3091,8 @@
    "base-knowledge-edition-add",
    "project-record-get",
    "task-run-document-add",
-   "project-profile-patch",
-   "organization-member-list"
+   "organization-member-list",
+   "project-profile-patch"
   ],
   "Mitglied zu Projekt hinzufügen": [
    "project-person-add",
@@ -3121,8 +3103,8 @@
    "base-knowledge-edition-add",
    "project-record-get",
    "task-run-document-add",
-   "project-profile-patch",
-   "organization-member-list"
+   "organization-member-list",
+   "project-profile-patch"
   ],
   "list project members": [
    "project-member-list",
@@ -3158,7 +3140,7 @@
    "project-folder-bin-list",
    "project-annotation-list",
    "project-task-run-list",
-   "document-list"
+   "cross-project-projects"
   ],
   "Projekte auflisten": [
    "project-list",
@@ -3170,7 +3152,7 @@
    "project-folder-bin-list",
    "project-annotation-list",
    "project-task-run-list",
-   "document-list"
+   "cross-project-projects"
   ],
   "create task": [
    "project-task-run-list",
@@ -3346,10 +3328,10 @@
    "project-memory-update",
    "personal-memory-clear",
    "organization-memory-list",
+   "cross-project-projects",
    "project-experience-extract",
    "personal-memory-delete",
-   "personal-memory-list",
-   "personal-memory-topic-delete"
+   "personal-memory-forget"
   ],
   "Projektgedächtnis merken": [
    "project-memory-list",
@@ -3359,9 +3341,9 @@
    "personal-memory-clear",
    "organization-memory-list",
    "personal-memory-delete",
+   "personal-memory-forget",
    "personal-memory-list",
-   "personal-memory-topic-delete",
-   "personal-memory-update"
+   "personal-memory-topic-delete"
   ],
   "list proposals": [
    "proposal-list",
@@ -3455,6 +3437,7 @@
   ],
   "": [
    "classification-evaluate",
+   "cross-project-projects",
    "project-base-get",
    "project-cleanup-confirm",
    "project-cleanup-propose",
@@ -3462,8 +3445,7 @@
    "project-create",
    "project-delete",
    "project-experience-extract",
-   "project-get",
-   "project-intake-building"
+   "project-get"
   ],
   "a project list": [
    "project-list",
@@ -3475,7 +3457,7 @@
    "project-folder-bin-list",
    "project-annotation-list",
    "project-task-run-list",
-   "document-list"
+   "cross-project-projects"
   ],
   "(a+)+$": []
  }

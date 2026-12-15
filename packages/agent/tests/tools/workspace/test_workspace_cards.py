@@ -145,7 +145,7 @@ async def test_anything_but_a_proposal_emits_no_card(server, registry, answer) -
 async def test_only_call_emits_cards(server, registry) -> None:
     server.append(structured_answer(proposed()))
 
-    await workspace.run_describe("folder-rename")
+    await workspace.run_search("folder-rename")
 
     assert registry.snapshot() == []
 
