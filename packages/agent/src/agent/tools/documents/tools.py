@@ -103,8 +103,8 @@ _WRITE_DESCRIPTIONS = {
 _TOOL_DESCRIPTIONS = {
     "ls": (
         "Lists the drafts of this conversation. The working directory is at "
-        f"`{DRAFT_ROOT}` and contains only what was written in this conversation — "
-        "no project files, no office shelf (Bürobibliothek). Call it before a revision when the "
+        f"`{DRAFT_ROOT}` and contains only what was written in this conversation, "
+        "nothing of /project/ or /office/. Call it before a revision when the "
         "path of the draft is not known."
     ),
     "read_file": (
@@ -131,18 +131,22 @@ _PERMISSIONS = [
 _ESTATE_DESCRIPTIONS = {
     "ls": (
         "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, "
-        "Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), "
-        "/office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the "
-        f'OIB-Richtlinien), {DRAFT_ROOT} (this conversation\'s drafts), {SKILLS_ROOT} (procedures); `ls("/")` '
-        "lists the mounts this turn has. `depth` 2 to 4 returns the tree below as folder cards; a folder's "
-        "`README.md` is its card. At most 40 files a folder are listed; a listing is an index, never cited. Use "
-        "it to see what a project or folder holds; to find a file by part of its name, glob is quicker."
+        "Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project, shelf "
+        "key `project`), /office/ (the Bürobibliothek, `office_shelf`), /chat/ (files dropped into this "
+        "conversation, `session`), /law/oib/ (the OIB-Richtlinien, `base`), "
+        f'{DRAFT_ROOT} (this conversation\'s drafts), {SKILLS_ROOT} (procedures); `ls("/")` lists the mounts this '
+        "turn has. list_files and surface_documents name a shelf by its key. `depth` 2 to 4 returns the tree below, "
+        "each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` "
+        "and `offset=` pages through the rest. A listing is an index, never cited. ls and glob navigate by path or "
+        "name: ls shows what a project or folder holds, glob finds a file by part of its name; list_files filters "
+        "by date, Dokumentart and Fassungen."
     ),
     "glob": (
         "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is "
         "ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one "
         "folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at "
-        "most 100. Names only: for words inside documents use grep, for a topic knowledge_search."
+        "most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, "
+        "Dokumentart or Fassungen list_files."
     ),
     "grep": (
         "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl "
@@ -151,7 +155,7 @@ _ESTATE_DESCRIPTIONS = {
         'characters matches whole words only. `mode="regex"` takes a regular expression (Python syntax, '
         "case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits "
         "the search to a folder or one document and `glob` filters file names; without `path` every document "
-        f"mount is searched, the OIB corpus included, and the drafts only with a {DRAFT_ROOT} path.\n"
+        f"mount is searched, /law/oib/ included, and the drafts only with a {DRAFT_ROOT} path.\n"
         "`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how "
         "many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over "
         "files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per "
@@ -169,7 +173,8 @@ _ESTATE_DESCRIPTIONS = {
         "100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what "
         "the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or "
         "`@<version id>`; without it the current version is read, and the header names the version read and "
-        "any newer one."
+        "any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's "
+        "occurrences grep's."
     ),
     **_WRITE_DESCRIPTIONS,
 }

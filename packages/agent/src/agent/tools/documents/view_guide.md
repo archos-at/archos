@@ -11,7 +11,7 @@ A view carries what words cannot: the shape of data, a structure, a sequence, a 
 - understand how something works or fits together: a drawing;
 - try what changes if a value changes: a control that recomputes.
 
-A view never decorates, never redraws a table or block the answer already has, and shows only figures this conversation established; it invents, rounds or extrapolates nothing.
+A view never decorates, never redraws a table or block the answer already has, and shows only figures this conversation established; it invents, rounds or extrapolates nothing. It adds to the written answer and its sources and replaces neither.
 
 Pairs, each with its reason:
 

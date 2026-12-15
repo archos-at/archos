@@ -350,7 +350,7 @@ class TestTheTool:
             shelf="project",
             folder="gibt-es-nicht",
             doc_class="ungueltig",
-            sort="egal",
+            sort="name",
             added_since="gestern",
         )
 

@@ -41,17 +41,17 @@ TOOL = "show_in_viewer"
 ACTIONS: tuple[str, ...] = get_args(ViewerActionName)
 
 DESCRIPTION = (
-    "Takes the person to the place your answer points at, in their own document viewer beside the chat. "
-    "`action`: `open_document` (optionally at `page`), `highlight_passage` (`page` and `passage`, the exact words "
-    "on that page, at most a sentence or two), `highlight_region` (`page` and `region=[x, y, w, h]`, shares of the "
-    "page as shown, as `look` takes them), `compare_revisions` (`against`: an older Fassung of the same document), "
+    "Moves the person's document viewer beside the chat to the one place your answer points at, once per answer: a "
+    "second call is refused, and it is never for browsing. For a file the person only wants to open, "
+    "surface_documents' card is lighter; to point at a spot inside your answer, write `:place` there. `action`: "
+    "`open_document` (optionally at `page`), `highlight_passage` (`page` and `passage`, the exact words on that "
+    "page, at most a sentence or two), `highlight_region` (`page` and `region=[x, y, w, h]`, shares of the page as "
+    "shown, as `look` takes them), `compare_revisions` (`against`: an older Fassung of the same document), "
     "`focus_ifc_element` (an `.ifc` model and `element`, the element's IFC GlobalId). `document`: the file name "
-    "from the inventory or a hit's `Citation:` line, or a document id; empty means the document open on the "
-    "canvas, then this chat's document. One call per answer, for the one place the person will want to see; "
-    "a second call is refused, and it is never for browsing. It is a proposal: the person's page shows it once "
-    "your answer has arrived, decides whether it moves, and offers a way back. Do not write that their screen "
-    "moved. Only a document of the office or the project opens; a chat attachment, and a document they may not "
-    "see, are refused."
+    "from the inventory or a hit's `Citation:` line, or a document id; empty: the document open on the canvas, "
+    "else this chat's document. It is a proposal: once your answer has arrived, their page offers it with a way "
+    "back and they decide, so describe the place, not their screen. Only a document "
+    "of the office or the project opens; a chat attachment, and a document they may not see, are refused."
 )
 
 NOT_ON_THE_LIST = "Not possible: `action` is one of {actions}. Nothing was shown."
@@ -219,7 +219,7 @@ class ShowInViewerConfig(FunctionBaseConfig, name="show_in_viewer"): ...
 async def show_in_viewer(config: ShowInViewerConfig, _builder: Builder):
 
     async def _show_in_viewer(
-        action: str,
+        action: ViewerActionName,
         document: str = "",
         page: int | None = None,
         passage: str = "",

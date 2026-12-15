@@ -54,14 +54,14 @@ _LIBRARY_FORMS: dict[str, frozenset[str]] = {
 }
 
 _SHOW_VIEW_DESCRIPTION = (
-    "Shows a small page you write as a live view in the answer. Before your first view in a conversation, call it "
-    "with only `guide` (`all`, or chart, drawing, control, 3d): it returns when a view is right, how to place it, "
-    "the theme, the layout classes and the libraries. `html`: one self-contained page, everything inline, nothing "
-    "from another host; images data: or blob:; libraries only as the guide names them; at most 256 KB. Colours "
-    "only as the theme's variables (var(--chart-1)), never a literal colour; the content sets the height, never "
-    "vh. Never use a view to hand over a file. `path` (`"
-    + DRAFT_ROOT
-    + "<name>.html`) defaults from `title`; the same path again updates the view."
+    "Shows a page you write (chart, drawing, control or 3D scene) as a live view in the answer, where it "
+    "carries what words cannot: the shape of data, a structure, a sequence, a layout in space, a quantity to vary. "
+    "A definition, a single value or a table already shown gets none; a file you made is present_draft's. Before "
+    "a conversation's first view, call it with only `guide` (`all` or one form): it returns "
+    "the forms, placement, theme, classes and libraries. `html`: one "
+    "self-contained page, all inline, nothing from another host; images data: or blob:; libraries as "
+    "the guide names them; at most 256 KB. `path` (`" + DRAFT_ROOT + "<name>.html`) defaults from `title`; the same "
+    "path again updates the view."
 )
 
 _GUIDE_INSTEAD = "Nothing was shown: a call with `guide` only returns the guide. Call again without it.\n\n"

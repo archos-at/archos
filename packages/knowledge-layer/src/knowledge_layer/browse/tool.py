@@ -244,7 +244,7 @@ async def list_files(config: ListFilesConfig, _builder: Builder):
         doc_class: str | None = None,
         added_since: str | None = None,
         shelf: str | None = None,
-        sort: str | None = None,
+        sort: Literal["folder", "name", "newest"] | None = None,
         offset: int | str | None = None,
         limit: int | str | None = None,
         topic: str | None = None,

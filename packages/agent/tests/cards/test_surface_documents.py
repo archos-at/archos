@@ -397,10 +397,11 @@ class TestToolContract:
     def test_description_splits_cite_from_show_and_blocks_double_call(self):
         desc = _TOOL_DESCRIPTION
         assert "knowledge_search" in desc
-        assert "peeks the cited file" in desc
-        assert "do not also call this tool after citing" in desc
-        assert "filename=" in desc
-        assert "mode=many" in desc
+        assert "A file you cite is already linked" in desc
+        assert "do not show it again after citing" in desc
+        assert "show_in_viewer" in desc
+        assert "`filename`" in desc
+        assert "`many`" in desc
         assert "best matching file" in desc
 
 

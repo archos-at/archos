@@ -70,15 +70,15 @@ continue this same turn with what they chose. They see the question with the opt
 Use it when no assumption is safe or the person must decide, and you can name 2 to 6 concrete options \
 that lead to different work: the two IFC models in the project, the three Bundesländer the question could \
 mean, two document versions that both match, or readings of an ambiguous question that need different \
-lookups. A pick costs the person one click, and work built on the wrong option is wasted. If you cannot \
-list the options, this is not the tool.
+lookups. If you cannot list the options, this is not the tool.
 
 Options that would change only the wording of the answer are no reason to interrupt: answer under the \
 likelier one and name the assumption where you use it ("Ich gehe von Bauklasse 4 aus; für eine andere \
 Klasse gilt …"), because the person can correct a named assumption in one message. Nor is it for what a \
 search or another tool can establish, or the project context already states: look that up. An open \
 question ("welcher Zeitraum?") goes in your answer as prose. One ask_user per turn; a second call \
-returns an instruction to answer with a stated assumption.
+returns an instruction to answer with a stated assumption. In a turn an event woke, nobody is watching and \
+it is refused: answer with a stated assumption instead.
 
 `question`: the whole question in the person's language, with its framing sentence; it stands above \
 the options. `options`: 2 to 6 short labels, one per choice, a label and not a sentence \

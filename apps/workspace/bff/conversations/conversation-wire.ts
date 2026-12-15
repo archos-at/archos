@@ -177,9 +177,17 @@ export const cutStoppedAnswerSchema = z.object({
 
 export const fileDraftBodySchema = z
   .object({
-    path: z.string().min(1).max(500),
-    title: z.string().max(500).optional(),
-    force: z.boolean().optional().default(false),
+    path: z
+      .string()
+      .min(1)
+      .max(500)
+      .describe('The draft’s path as its card names it (`/drafts/<name>.<ext>`): Markdown, .docx, .xlsx, .pptx, .pdf, .svg or .png.'),
+    title: z.string().max(500).optional().describe('The document’s title; omitted, taken from the draft.'),
+    force: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe('File it beside a document of the same name, once the person confirmed.'),
     folderId: z
       .guid()
       .nullable()
@@ -191,7 +199,7 @@ export const fileDraftBodySchema = z
       .min(1)
       .max(300)
       .optional()
-      .describe('The folder to file into, by the name or path a person used; instead of `folderId`. An unknown name is refused and lists the folders.'),
+      .describe('The folder to file into, by the name or path a person used; instead of `folderId`. It must exist: an unknown name is refused and lists the folders.'),
     name: z
       .string()
       .min(1)

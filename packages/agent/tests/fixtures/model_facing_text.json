@@ -824,7 +824,7 @@
     }
   },
   "backend_tool:list_files": {
-    "description": "Lists the reader's files as the Files pane shows them, with folder, Dokumentart and upload date, and filters them by what `ls` and `glob` cannot see: topic, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the prompt's inventory; it says which files exist, not what they contain.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base | personal (base, the platform OIB corpus, and personal are listed only when asked). `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
+    "description": "Lists the reader's files as the Files pane shows them and filters them by metadata `ls` and `glob` cannot see: Thema, Dokumentart, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the inventory.\nInputs, all optional: with none, every file under /project/, /office/ and /chat/, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` one shelf by key: project (/project/), office_shelf (/office/), session (/chat/), base (/law/oib/) or personal (Meine Ablage); base and personal are listed only when asked. `sort=` folder (default), name or newest. `limit=` rows per page (default 40, at most 100); `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
     "schema": {
       "properties": {
         "added_since": {
@@ -959,6 +959,11 @@
         "sort": {
           "anyOf": [
             {
+              "enum": [
+                "folder",
+                "name",
+                "newest"
+              ],
               "type": "string"
             },
             {
@@ -11372,7 +11377,7 @@
     }
   },
   "tool:chat.files.drafts+skills:ls": {
-    "description": "Lists the drafts of this conversation. The working directory is at `/drafts/` and contains only what was written in this conversation — no project files, no office shelf (Bürobibliothek). Call it before a revision when the path of the draft is not known.",
+    "description": "Lists the drafts of this conversation. The working directory is at `/drafts/` and contains only what was written in this conversation, nothing of /project/ or /office/. Call it before a revision when the path of the draft is not known.",
     "schema": {
       "properties": {
         "path": {
@@ -11462,7 +11467,7 @@
     }
   },
   "tool:chat.files.drafts:ls": {
-    "description": "Lists the drafts of this conversation. The working directory is at `/drafts/` and contains only what was written in this conversation — no project files, no office shelf (Bürobibliothek). Call it before a revision when the path of the draft is not known.",
+    "description": "Lists the drafts of this conversation. The working directory is at `/drafts/` and contains only what was written in this conversation, nothing of /project/ or /office/. Call it before a revision when the path of the draft is not known.",
     "schema": {
       "properties": {
         "path": {
@@ -11548,7 +11553,7 @@
     }
   },
   "tool:chat.files.estate+drafts+skills:glob": {
-    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search.",
+    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, Dokumentart or Fassungen list_files.",
     "schema": {
       "properties": {
         "path": {
@@ -11573,7 +11578,7 @@
     }
   },
   "tool:chat.files.estate+drafts+skills:grep": {
-    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, the OIB corpus included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
+    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, /law/oib/ included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -11653,7 +11658,7 @@
     }
   },
   "tool:chat.files.estate+drafts+skills:ls": {
-    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below as folder cards; a folder's `README.md` is its card. At most 40 files a folder are listed; a listing is an index, never cited. Use it to see what a project or folder holds; to find a file by part of its name, glob is quicker.",
+    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project, shelf key `project`), /office/ (the Bürobibliothek, `office_shelf`), /chat/ (files dropped into this conversation, `session`), /law/oib/ (the OIB-Richtlinien, `base`), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. list_files and surface_documents name a shelf by its key. `depth` 2 to 4 returns the tree below, each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` and `offset=` pages through the rest. A listing is an index, never cited. ls and glob navigate by path or name: ls shows what a project or folder holds, glob finds a file by part of its name; list_files filters by date, Dokumentart and Fassungen.",
     "schema": {
       "properties": {
         "depth": {
@@ -11673,7 +11678,7 @@
     }
   },
   "tool:chat.files.estate+drafts+skills:read_file": {
-    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and 100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one.",
+    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and 100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's occurrences grep's.",
     "schema": {
       "properties": {
         "clause": {
@@ -11769,7 +11774,7 @@
     }
   },
   "tool:chat.files.estate+drafts:glob": {
-    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search.",
+    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, Dokumentart or Fassungen list_files.",
     "schema": {
       "properties": {
         "path": {
@@ -11794,7 +11799,7 @@
     }
   },
   "tool:chat.files.estate+drafts:grep": {
-    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, the OIB corpus included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
+    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, /law/oib/ included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -11874,7 +11879,7 @@
     }
   },
   "tool:chat.files.estate+drafts:ls": {
-    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below as folder cards; a folder's `README.md` is its card. At most 40 files a folder are listed; a listing is an index, never cited. Use it to see what a project or folder holds; to find a file by part of its name, glob is quicker.",
+    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project, shelf key `project`), /office/ (the Bürobibliothek, `office_shelf`), /chat/ (files dropped into this conversation, `session`), /law/oib/ (the OIB-Richtlinien, `base`), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. list_files and surface_documents name a shelf by its key. `depth` 2 to 4 returns the tree below, each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` and `offset=` pages through the rest. A listing is an index, never cited. ls and glob navigate by path or name: ls shows what a project or folder holds, glob finds a file by part of its name; list_files filters by date, Dokumentart and Fassungen.",
     "schema": {
       "properties": {
         "depth": {
@@ -11894,7 +11899,7 @@
     }
   },
   "tool:chat.files.estate+drafts:read_file": {
-    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and 100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one.",
+    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and 100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's occurrences grep's.",
     "schema": {
       "properties": {
         "clause": {
@@ -11964,7 +11969,7 @@
     }
   },
   "tool:chat.files.estate+skills:glob": {
-    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search.",
+    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, Dokumentart or Fassungen list_files.",
     "schema": {
       "properties": {
         "path": {
@@ -11989,7 +11994,7 @@
     }
   },
   "tool:chat.files.estate+skills:grep": {
-    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, the OIB corpus included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
+    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, /law/oib/ included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -12069,7 +12074,7 @@
     }
   },
   "tool:chat.files.estate+skills:ls": {
-    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below as folder cards; a folder's `README.md` is its card. At most 40 files a folder are listed; a listing is an index, never cited. Use it to see what a project or folder holds; to find a file by part of its name, glob is quicker.",
+    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project, shelf key `project`), /office/ (the Bürobibliothek, `office_shelf`), /chat/ (files dropped into this conversation, `session`), /law/oib/ (the OIB-Richtlinien, `base`), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. list_files and surface_documents name a shelf by its key. `depth` 2 to 4 returns the tree below, each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` and `offset=` pages through the rest. A listing is an index, never cited. ls and glob navigate by path or name: ls shows what a project or folder holds, glob finds a file by part of its name; list_files filters by date, Dokumentart and Fassungen.",
     "schema": {
       "properties": {
         "depth": {
@@ -12089,7 +12094,7 @@
     }
   },
   "tool:chat.files.estate+skills:read_file": {
-    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and 100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one.",
+    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and 100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's occurrences grep's.",
     "schema": {
       "properties": {
         "clause": {
@@ -12141,7 +12146,7 @@
     }
   },
   "tool:chat.files.estate:glob": {
-    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search.",
+    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, Dokumentart or Fassungen list_files.",
     "schema": {
       "properties": {
         "path": {
@@ -12166,7 +12171,7 @@
     }
   },
   "tool:chat.files.estate:grep": {
-    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, the OIB corpus included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
+    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, /law/oib/ included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -12246,7 +12251,7 @@
     }
   },
   "tool:chat.files.estate:ls": {
-    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below as folder cards; a folder's `README.md` is its card. At most 40 files a folder are listed; a listing is an index, never cited. Use it to see what a project or folder holds; to find a file by part of its name, glob is quicker.",
+    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project, shelf key `project`), /office/ (the Bürobibliothek, `office_shelf`), /chat/ (files dropped into this conversation, `session`), /law/oib/ (the OIB-Richtlinien, `base`), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. list_files and surface_documents name a shelf by its key. `depth` 2 to 4 returns the tree below, each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` and `offset=` pages through the rest. A listing is an index, never cited. ls and glob navigate by path or name: ls shows what a project or folder holds, glob finds a file by part of its name; list_files filters by date, Dokumentart and Fassungen.",
     "schema": {
       "properties": {
         "depth": {
@@ -12266,7 +12271,7 @@
     }
   },
   "tool:chat.files.estate:read_file": {
-    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and 100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one.",
+    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and 100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's occurrences grep's.",
     "schema": {
       "properties": {
         "clause": {
@@ -12557,7 +12562,7 @@
     }
   },
   "tool:chat:ask_user": {
-    "description": "Ask the person one multiple-choice question in the middle of your answer, wait for their pick, and continue this same turn with what they chose. They see the question with the options as buttons.\n\nUse it when no assumption is safe or the person must decide, and you can name 2 to 6 concrete options that lead to different work: the two IFC models in the project, the three Bundesländer the question could mean, two document versions that both match, or readings of an ambiguous question that need different lookups. A pick costs the person one click, and work built on the wrong option is wasted. If you cannot list the options, this is not the tool.\n\nOptions that would change only the wording of the answer are no reason to interrupt: answer under the likelier one and name the assumption where you use it (\"Ich gehe von Bauklasse 4 aus; für eine andere Klasse gilt …\"), because the person can correct a named assumption in one message. Nor is it for what a search or another tool can establish, or the project context already states: look that up. An open question (\"welcher Zeitraum?\") goes in your answer as prose. One ask_user per turn; a second call returns an instruction to answer with a stated assumption.\n\n`question`: the whole question in the person's language, with its framing sentence; it stands above the options. `options`: 2 to 6 short labels, one per choice, a label and not a sentence (\"Ifc2x3_SampleCastle.ifc\", not \"Das Schloss-Modell, das letzte Woche hochgeladen wurde\"). The person may also type an answer or decline; you get back what they said and continue from there.",
+    "description": "Ask the person one multiple-choice question in the middle of your answer, wait for their pick, and continue this same turn with what they chose. They see the question with the options as buttons.\n\nUse it when no assumption is safe or the person must decide, and you can name 2 to 6 concrete options that lead to different work: the two IFC models in the project, the three Bundesländer the question could mean, two document versions that both match, or readings of an ambiguous question that need different lookups. If you cannot list the options, this is not the tool.\n\nOptions that would change only the wording of the answer are no reason to interrupt: answer under the likelier one and name the assumption where you use it (\"Ich gehe von Bauklasse 4 aus; für eine andere Klasse gilt …\"), because the person can correct a named assumption in one message. Nor is it for what a search or another tool can establish, or the project context already states: look that up. An open question (\"welcher Zeitraum?\") goes in your answer as prose. One ask_user per turn; a second call returns an instruction to answer with a stated assumption. In a turn an event woke, nobody is watching and it is refused: answer with a stated assumption instead.\n\n`question`: the whole question in the person's language, with its framing sentence; it stands above the options. `options`: 2 to 6 short labels, one per choice, a label and not a sentence (\"Ifc2x3_SampleCastle.ifc\", not \"Das Schloss-Modell, das letzte Woche hochgeladen wurde\"). The person may also type an answer or decline; you get back what they said and continue from there.",
     "schema": {
       "properties": {
         "options": {
@@ -12896,7 +12901,7 @@
     }
   },
   "tool:chat:conversation_draft_file": {
-    "description": "Files a draft (path from its card) into the project, into `folderId` or the folder named `folder`, under `name`; again after a change, it updates the filed document. 409 `same-name`: `force` after the person confirmed. 409 `changed-in-project`: only the person decides `overChanges`.",
+    "description": "Files a draft from the conversation’s working directory into the project when the person asks for it: at once, marked as made by the agent, not proposed. Filing again after the draft changed updates the filed document. Refused as `same-name`: set `force` once the person confirmed. Refused as `changed-in-project`: a person edited the filed copy, and only they decide `overChanges`.",
     "schema": {
       "properties": {
         "body": {
@@ -12916,7 +12921,7 @@
               "type": "string"
             },
             "folder": {
-              "description": "The folder to file into, by the name or path a person used; instead of `folderId`. An unknown name is refused and lists the folders.",
+              "description": "The folder to file into, by the name or path a person used; instead of `folderId`. It must exist: an unknown name is refused and lists the folders.",
               "maxLength": 300,
               "minLength": 1,
               "type": "string"
@@ -12935,6 +12940,7 @@
             },
             "force": {
               "default": false,
+              "description": "File it beside a document of the same name, once the person confirmed.",
               "type": "boolean"
             },
             "name": {
@@ -12948,11 +12954,13 @@
               "type": "boolean"
             },
             "path": {
+              "description": "The draft’s path as its card names it (`/drafts/<name>.<ext>`): Markdown, .docx, .xlsx, .pptx, .pdf, .svg or .png.",
               "maxLength": 500,
               "minLength": 1,
               "type": "string"
             },
             "title": {
+              "description": "The document’s title; omitted, taken from the draft.",
               "maxLength": 500,
               "type": "string"
             }
@@ -13927,7 +13935,7 @@
     }
   },
   "tool:chat:list_files": {
-    "description": "Lists the reader's files as the Files pane shows them, with folder, Dokumentart and upload date, and filters them by what `ls` and `glob` cannot see: topic, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the prompt's inventory; it says which files exist, not what they contain.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base | personal (base, the platform OIB corpus, and personal are listed only when asked). `offset=` the next page, as the result says.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
+    "description": "Lists the reader's files as the Files pane shows them and filters them by metadata `ls` and `glob` cannot see: Thema, Dokumentart, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the inventory.\nInputs, all optional: with none, every file under /project/, /office/ and /chat/, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` one shelf by key: project (/project/), office_shelf (/office/), session (/chat/), base (/law/oib/) or personal (Meine Ablage); base and personal are listed only when asked. `sort=` folder (default), name or newest. `limit=` rows per page (default 40, at most 100); `offset=` the next page, as the result says.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
     "schema": {
       "properties": {
         "added_since": {
@@ -14038,6 +14046,11 @@
         "sort": {
           "anyOf": [
             {
+              "enum": [
+                "folder",
+                "name",
+                "newest"
+              ],
               "type": "string"
             },
             {
@@ -14171,7 +14184,7 @@
     }
   },
   "tool:chat:present_draft": {
-    "description": "Shows one file of the working directory to the person, as a card they open and download. Nothing written under `/drafts/` is shown until you call this. `path`: `/drafts/<name>.<ext>`; `title` optional. Present what is for the person: a document or file they asked for or will use. Never present a working file: data you saved for yourself, an intermediate step, a part you merge later. Once presented, later changes to that file update its card. A filed draft is shown already.",
+    "description": "Shows one file you made in the working directory to the person, as a card they open and download; nothing written under `/drafts/` is shown until you call this. A chart or drawing inside the answer is show_view's, a file of theirs surface_documents'. `path`: `/drafts/<name>.<ext>`; `title` optional. Present what is for the person, a document or file they asked for or will use, and not a working file: data you saved for yourself, an intermediate step, a part you merge later. Once presented, later changes to that file update its card. A filed draft is shown already.",
     "schema": {
       "properties": {
         "path": {
@@ -14196,7 +14209,7 @@
     }
   },
   "tool:chat:propose_file_change": {
-    "description": "Proposes a change to the project's files and changes nothing itself. A card is created that the user accepts or dismisses; only then is it carried out, in their own session. Propose only when the user asks for it („leg die Einreichunterlagen in einen Ordner“, „benenn das um“, „gib das Anna“) or a name is demonstrably wrong.\n`operation` and what it needs:\n- `move`: `document` into the existing folder `target_folder` (path like 'Einreichung/Akten', empty = top level).\n- `rename`: `document` gets the display name `new_name` (the stored file name stays).\n- `create_folder`: new folder `new_name` (one segment, no slashes) under `target_folder` (empty = top level). `move` can put files into it afterwards; the user accepts the cards in that order.\n- `assign`: `document` to the person `member`, as the user named them (name or email) — not checked here, but resolved against the project members on acceptance. Propose only when the user named the person themselves, and take the name over unchanged; never infer a person from context.\n`reason` (for every operation, keep it short): one sentence, at most 200 characters, that the person reads on the card — why exactly this change („gehört zum Bescheid vom 12. März“). Only what you can substantiate from the file name, content or conversation; nothing invented. The reason is stored with the proposal and appears among the decisions in later turns.\n`document` is the file name exactly as the overview or a listing shows it, or for two files of one name its folder path or document id. One call proposes one change; several files are several calls.",
+    "description": "Proposes one change to the project's files as a card the person accepts or dismisses; nothing changes until they accept, and then it runs in their session. Propose only what the person asked for („leg die Einreichunterlagen in einen Ordner“, „benenn das um“, „gib das Anna“) or a name that is demonstrably wrong. One call is one change; several files are several calls.\n`operation`:\n- `move`: `document` into `target_folder` (a path like „Einreichung/Akten“, empty = top level): a folder that holds a file in the inventory, or one proposed with `create_folder` in this turn; an empty folder is not visible here.\n- `rename`: `document` gets the display name `new_name`; the stored file name stays.\n- `create_folder`: the folder `new_name` (one segment, no slashes) under `target_folder` (empty = top level). Files can be moved into it in the same turn; accepting such a move makes the folder too.\n- `assign`: `document` to `member`, taken over exactly as the person named them (name or email) and resolved against the project members on acceptance; only someone the person named, not one you inferred.\n`reason`: one sentence of at most 200 characters, shown on the card and kept with the decision for later turns: why exactly this change („gehört zum Bescheid vom 12. März“), resting only on the file name, its content or the conversation.\n`document`: the file name as the inventory or a listing shows it; for two files of one name, its folder path (Ordner/Name, /Name at the top level) or document id.",
     "schema": {
       "properties": {
         "document": {
@@ -14212,6 +14225,12 @@
           "type": "string"
         },
         "operation": {
+          "enum": [
+            "move",
+            "rename",
+            "create_folder",
+            "assign"
+          ],
           "type": "string"
         },
         "reason": {
@@ -14252,10 +14271,17 @@
     }
   },
   "tool:chat:show_in_viewer": {
-    "description": "Takes the person to the place your answer points at, in their own document viewer beside the chat. `action`: `open_document` (optionally at `page`), `highlight_passage` (`page` and `passage`, the exact words on that page, at most a sentence or two), `highlight_region` (`page` and `region=[x, y, w, h]`, shares of the page as shown, as `look` takes them), `compare_revisions` (`against`: an older Fassung of the same document), `focus_ifc_element` (an `.ifc` model and `element`, the element's IFC GlobalId). `document`: the file name from the inventory or a hit's `Citation:` line, or a document id; empty means the document open on the canvas, then this chat's document. One call per answer, for the one place the person will want to see; a second call is refused, and it is never for browsing. It is a proposal: the person's page shows it once your answer has arrived, decides whether it moves, and offers a way back. Do not write that their screen moved. Only a document of the office or the project opens; a chat attachment, and a document they may not see, are refused.",
+    "description": "Moves the person's document viewer beside the chat to the one place your answer points at, once per answer: a second call is refused, and it is never for browsing. For a file the person only wants to open, surface_documents' card is lighter; to point at a spot inside your answer, write `:place` there. `action`: `open_document` (optionally at `page`), `highlight_passage` (`page` and `passage`, the exact words on that page, at most a sentence or two), `highlight_region` (`page` and `region=[x, y, w, h]`, shares of the page as shown, as `look` takes them), `compare_revisions` (`against`: an older Fassung of the same document), `focus_ifc_element` (an `.ifc` model and `element`, the element's IFC GlobalId). `document`: the file name from the inventory or a hit's `Citation:` line, or a document id; empty: the document open on the canvas, else this chat's document. It is a proposal: once your answer has arrived, their page offers it with a way back and they decide, so describe the place, not their screen. Only a document of the office or the project opens; a chat attachment, and a document they may not see, are refused.",
     "schema": {
       "properties": {
         "action": {
+          "enum": [
+            "open_document",
+            "highlight_passage",
+            "highlight_region",
+            "compare_revisions",
+            "focus_ifc_element"
+          ],
           "type": "string"
         },
         "against": {
@@ -14307,7 +14333,7 @@
     }
   },
   "tool:chat:show_view": {
-    "description": "Shows a small page you write as a live view in the answer. Before your first view in a conversation, call it with only `guide` (`all`, or chart, drawing, control, 3d): it returns when a view is right, how to place it, the theme, the layout classes and the libraries. `html`: one self-contained page, everything inline, nothing from another host; images data: or blob:; libraries only as the guide names them; at most 256 KB. Colours only as the theme's variables (var(--chart-1)), never a literal colour; the content sets the height, never vh. Never use a view to hand over a file. `path` (`/drafts/<name>.html`) defaults from `title`; the same path again updates the view.",
+    "description": "Shows a page you write (chart, drawing, control or 3D scene) as a live view in the answer, where it carries what words cannot: the shape of data, a structure, a sequence, a layout in space, a quantity to vary. A definition, a single value or a table already shown gets none; a file you made is present_draft's. Before a conversation's first view, call it with only `guide` (`all` or one form): it returns the forms, placement, theme, classes and libraries. `html`: one self-contained page, all inline, nothing from another host; images data: or blob:; libraries as the guide names them; at most 256 KB. `path` (`/drafts/<name>.html`) defaults from `title`; the same path again updates the view.",
     "schema": {
       "properties": {
         "guide": {
@@ -14352,7 +14378,7 @@
     }
   },
   "tool:chat:surface_documents": {
-    "description": "Shows the person one of their project or Bürobibliothek files in the UI, as a preview card. It returns no quotable passages: it is not a citation tool.\nCall it when the person asked to see or browse their own files, with no legal question to answer ('zeig mir den Brandschutzplan', 'öffne Schnitt.pdf', 'welche Unterlagen habe ich zu Fluchtwegen').\n- `filename=` the exact indexed name (inventory or the person) when they named a file. Opens that one file.\n- `mode=one` (default) + `query=` when they asked to see the best matching file and you do not have the name. Opens one file. Not a follow-up to a citation.\n- `mode=many` + `query=` when they are choosing among two or three files of the same kind that are about equally relevant. Not a catalogue and not the inventory.\n- `shelf=office_shelf` / `shelf=project` when they asked to see files on one shelf (Bürobibliothek or this project); one shelf per call.\nAsking for files of a kind ('hab ich sonst noch Grundrisse', 'welche Fotos vom Bestand') is a browse: `mode=many` on that shelf, so they can open them.\nNot for saying what is on a shelf ('welche Dateien hast du im Bürobibliothek'): answer that from the knowledge-base inventory, or from a listing where the inventory is incomplete or the question filters by folder, name or date; file names written in the answer already open on click. To read, quote, or cite a passage, use `knowledge_search`. The UI already peeks the cited file; do not also call this tool after citing. Not for OIB, RIS or web questions: it shows only the person's own files.\nA file name you pass comes from the inventory, a listing or the person, because a name nothing listed opens nothing. After a successful call the card shows the file, so talk about it in prose rather than listing file names.",
+    "description": "Shows the person one or a few of their own files under /project/ or /office/ as a preview card in the chat, when they asked to see, open or browse files rather than for an answer („zeig mir den Brandschutzplan“, „öffne Schnitt.pdf“, „hab ich sonst noch Grundrisse“). It shows and never reads: it returns no passages and is no source, so to read, quote or cite use knowledge_search or read_file. To move the viewer beside the chat to one place, use show_in_viewer. A file you cite is already linked, so do not show it again after citing. Not for OIB, RIS or web questions, and not to say what a shelf holds: answer that from the inventory, or from list_files when the inventory is incomplete or the question filters by folder, name or date.\n`filename`: the exact name from the inventory, a listing or the person; a name nothing listed opens nothing. Or `query` with `mode`: `one` (default) opens the best matching file when you lack its name; `many` offers two or three about equally relevant files of one kind, a browse and not a catalogue. `shelf`: `project` or `office_shelf`, one per call. `title`: the card's heading. Once the card shows the file, talk about it in prose rather than listing file names.",
     "schema": {
       "properties": {
         "filename": {
@@ -14369,6 +14395,10 @@
         "mode": {
           "anyOf": [
             {
+              "enum": [
+                "one",
+                "many"
+              ],
               "type": "string"
             },
             {
@@ -14384,6 +14414,10 @@
         "shelf": {
           "anyOf": [
             {
+              "enum": [
+                "project",
+                "office_shelf"
+              ],
               "type": "string"
             },
             {
@@ -14640,7 +14674,7 @@
     }
   },
   "tool:intake:list_files": {
-    "description": "Lists the reader's files as the Files pane shows them, with folder, Dokumentart and upload date, and filters them by what `ls` and `glob` cannot see: topic, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the prompt's inventory; it says which files exist, not what they contain.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base | personal (base, the platform OIB corpus, and personal are listed only when asked). `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
+    "description": "Lists the reader's files as the Files pane shows them and filters them by metadata `ls` and `glob` cannot see: Thema, Dokumentart, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the inventory.\nInputs, all optional: with none, every file under /project/, /office/ and /chat/, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` one shelf by key: project (/project/), office_shelf (/office/), session (/chat/), base (/law/oib/) or personal (Meine Ablage); base and personal are listed only when asked. `sort=` folder (default), name or newest. `limit=` rows per page (default 40, at most 100); `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
     "schema": {
       "properties": {
         "added_since": {
@@ -14765,6 +14799,11 @@
         "sort": {
           "anyOf": [
             {
+              "enum": [
+                "folder",
+                "name",
+                "newest"
+              ],
               "type": "string"
             },
             {

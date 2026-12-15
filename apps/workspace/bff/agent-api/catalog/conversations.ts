@@ -291,9 +291,10 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'File a draft into the project, or update what was filed from it',
     description:
-      'Files a draft (path from its card) into the project, into `folderId` or the folder named `folder`, under `name`; again after a change, it updates ' +
-      'the filed document. 409 `same-name`: `force` after the person confirmed. 409 `changed-in-project`: only the person ' +
-      'decides `overChanges`.',
+      'Files a draft from the conversation’s working directory into the project when the person asks for it: at once, marked ' +
+      'as made by the agent, not proposed. Filing again after the draft changed updates the filed document. Refused as ' +
+      '`same-name`: set `force` once the person confirmed. Refused as `changed-in-project`: a person edited the filed copy, and ' +
+      'only they decide `overChanges`.',
     method: 'POST',
     path: '/api/conversations/[id]/draft/file',
     params: conversationParams,
