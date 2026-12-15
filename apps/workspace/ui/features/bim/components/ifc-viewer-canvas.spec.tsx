@@ -538,6 +538,36 @@ describe('the mouse on the model', () => {
     expect(camera.zoom.mock.calls.map((call) => call[7])).toEqual([{ x: 1, y: 2, z: 3 }, { x: 1, y: 2, z: 3 }])
   })
 
+  it('looks again once the cursor has crept away from where it looked', async () => {
+    const { container } = await mountLoaded()
+    const canvas = container.querySelector('canvas')!
+    camera.zoom.mockClear()
+    raycasts.push({ point: { x: 1, y: 2, z: 3 } }, { point: { x: 9, y: 9, z: 9 } })
+
+    for (const clientX of [50, 53, 56, 59]) turnWheel(canvas, { deltaY: -100, clientX, clientY: 40 })
+
+    expect(camera.zoom.mock.calls.map((call) => call[7])).toEqual([
+      { x: 1, y: 2, z: 3 }, { x: 1, y: 2, z: 3 }, { x: 9, y: 9, z: 9 }, { x: 9, y: 9, z: 9 },
+    ])
+  })
+
+  it('looks again after the hand has moved the camera between turns of the wheel', async () => {
+    const { container } = await mountLoaded()
+    const canvas = container.querySelector('canvas')!
+    camera.zoom.mockClear()
+    raycasts.push({ point: { x: 1, y: 2, z: 3 } })
+
+    turnWheel(canvas, { deltaY: -100, clientX: 50, clientY: 40 })
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 50, clientY: 40, shiftKey: true })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 80, clientY: 40, shiftKey: true })
+    fireEvent.pointerUp(canvas, { pointerId: 1, button: 0, clientX: 80, clientY: 40 })
+    raycasts.length = 0
+    raycasts.push({ point: { x: 9, y: 9, z: 9 } })
+    turnWheel(canvas, { deltaY: -100, clientX: 50, clientY: 40 })
+
+    expect(camera.zoom.mock.calls.at(-1)?.[7]).toEqual({ x: 9, y: 9, z: 9 })
+  })
+
   it('zooms a trackpad pinch as far as the fingers spread, not as a dolly', async () => {
     const { container } = await mountLoaded()
     const canvas = container.querySelector('canvas')!
