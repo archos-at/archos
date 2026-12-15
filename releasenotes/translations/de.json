@@ -180,6 +180,10 @@
     "de": "Ein Diagramm, das ARCHOS in ein Word-Dokument einfügt, ist jetzt immer ein echtes Diagramm – mit Achse sowie den Farben und Füllungen der Datenreihen des Büros, auch wenn es nur zwei Werte vergleicht; zuvor konnte ein kurzer Vergleich als einfache dunkle Balken ohne Achse erscheinen."
   },
   {
+    "en": "A chart in a Word file ARCHOS writes now shows in every program that opens the file, in the office's typeface, instead of only in recent versions of Word.",
+    "de": "Ein von ARCHOS erstelltes Diagramm in einer Word-Datei wird jetzt in jedem Programm, das die Datei öffnet, in der Schriftart des Büros angezeigt – nicht mehr nur in aktuellen Word-Versionen."
+  },
+  {
     "en": "A chart in a Word file or PDF no longer cuts a long label short.",
     "de": "Ein Diagramm in einer Word-Datei oder PDF schneidet lange Beschriftungen nicht mehr ab."
   },
@@ -5314,6 +5318,10 @@
   {
     "en": "Reviewing a drawing needs no modes: click a room for its area, click a symbol to count all alike, drag to measure, and compare with an older revision or a room list from one bar at the foot. A strip under the title says what was read and, on a scan, that measuring is approximate, and open annotations from an older revision fold into one line you can carry over.",
     "de": "Zum Prüfen einer Zeichnung brauchen Sie keine Modi: Klicken Sie auf einen Raum, um dessen Fläche anzuzeigen, auf ein Symbol, um alle gleichen Symbole zu zählen, ziehen Sie zum Messen und vergleichen Sie über eine einzige Leiste am unteren Rand mit einer älteren Revision oder einer Raumliste. Eine Leiste unter dem Titel zeigt, was erfasst wurde, und weist bei einem Scan darauf hin, dass Messungen nur Näherungswerte sind. Offene Anmerkungen aus einer älteren Revision werden zu einer einzigen Zeile zusammengefasst, die Sie übernehmen können."
+  },
+  {
+    "en": "Right-click a component in a model and choose Box um Auswahl to cut away everything outside a box around it and zoom to it; Escape or the × on Box um … takes the box off again.",
+    "de": "Klicken Sie in einem Modell mit der rechten Maustaste auf eine Komponente und wählen Sie „Box um Auswahl“, um alles außerhalb eines Kastens um die Komponente herum wegzuschneiden und auf sie zu zoomen; drücken Sie Escape oder klicken Sie auf das × bei „Box um …“, um den Kasten wieder zu entfernen."
   },
   {
     "en": "Right-click in a project's Files works the way it does in Finder and Explorer: a file, a folder and the empty list each open their own menu. The ⋯ button on a file or folder offers the same actions, so the menu stays available if you never right-click.",
