@@ -7260,6 +7260,10 @@
     "de": "Wenn ARCHOS ein längeres Ergebnis oder einen früheren Gesprächsabschnitt erneut aufruft oder eine Frage an Deep Research weiterleitet, benennt die Herleitung diesen Schritt, statt ihn als Dokumentenlektüre zu bezeichnen."
   },
   {
+    "en": "When ARCHOS revises a text draft, the note at the top and the closing block that say who wrote it now appear once. Before, a revision could repeat both in the same document.",
+    "de": "Wenn ARCHOS einen Textentwurf überarbeitet, erscheinen der Hinweis am Anfang und der Schlussblock mit der Angabe, wer ihn verfasst hat, jetzt nur einmal. Bisher konnten beide in demselben Dokument bei einer Überarbeitung doppelt vorkommen."
+  },
+  {
     "en": "When ARCHOS starts an answer over while writing it, the new answer is now shown as it is written. Before, only its heading appeared and the text stayed hidden until the answer was finished.",
     "de": "Wenn ARCHOS eine Antwort während des Schreibens neu startet, wird die neue Antwort jetzt bereits während des Schreibens angezeigt. Bisher war nur die Überschrift sichtbar; der Text blieb verborgen, bis die Antwort fertig war."
   },
@@ -7782,6 +7786,10 @@
   {
     "en": "When you file a mail in the E-Mail-Eingang, the folders where earlier attachments from the same sender went in this project are offered first, each with how many went there. This works for senders whose domain cannot be confirmed too.",
     "de": "Wenn Sie eine E-Mail im E-Mail-Eingang ablegen, werden Ihnen zuerst die Ordner vorgeschlagen, in denen frühere Anhänge desselben Absenders in diesem Projekt abgelegt wurden, jeweils mit der Anzahl der Anhänge. Das funktioniert auch bei Absendern, deren Domain nicht bestätigt werden kann."
+  },
+  {
+    "en": "When you have all documents of a project read again in the project settings, the ones the agent wrote and you filed are now read again too. A source the agent finds in them afterwards opens in the version it was found in.",
+    "de": "Wenn Sie in den Projekteinstellungen alle Dokumente eines Projekts erneut einlesen lassen, werden jetzt auch die vom Agenten verfassten und von Ihnen abgelegten Dokumente erneut eingelesen. Eine Quelle, die der Agent anschließend darin findet, wird in der Version geöffnet, in der er sie gefunden hat."
   },
   {
     "en": "When you have selected several files, dragging one of them now moves all of them into the folder you drop them on, and a right-click on the selection offers to move them all or clear the selection, instead of acting on the one file under the pointer.",

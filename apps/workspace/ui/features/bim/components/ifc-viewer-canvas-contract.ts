@@ -17,6 +17,7 @@ export interface IfcViewerCanvasProps {
   colorOverrides?: Map<number, Rgba>
   isolatedExpressIds?: Set<number> | null
   hiddenExpressIds?: ReadonlySet<number> | null
+  boxedExpressId?: number | null
   selectedExpressId?: number | null
   xrayKeepIds?: Set<number> | null
   onSelect?: (element: BimViewerElement | null) => void

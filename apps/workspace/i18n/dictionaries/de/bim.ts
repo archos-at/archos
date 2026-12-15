@@ -336,6 +336,7 @@ export const bim: typeof en.bim = {
     isolatedOne: 'Nur {name}',
     isolatedSome: 'Nur {count} Bauteile',
     isolatedClear: 'Rest wieder zeigen',
+    boxed: 'Box um {name}',
     home: 'Ganzes Modell einpassen',
     back: 'Letzte Änderung rückgängig machen',
     views: 'Ansicht',
@@ -504,6 +505,8 @@ export const bim: typeof en.bim = {
     unisolate: 'Rest wieder zeigen',
     cutHere: 'Auf dieser Höhe schneiden',
     removeSection: 'Schnitt entfernen',
+    box: 'Box um Auswahl',
+    removeBox: 'Box entfernen',
     stopMeasuring: 'Messen beenden',
   },
   view: {

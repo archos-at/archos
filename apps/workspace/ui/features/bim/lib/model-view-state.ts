@@ -1,7 +1,7 @@
 import type { FileViewState } from '@/features/documents'
 
-/** What Escape closes on a model, in this order: the measure tool, a side tool, the properties, the marks (draft, open mark, panel), the selection. */
-export type ModelLayer = 'tool' | 'details' | 'properties' | 'draft' | 'mark' | 'marks' | 'selection'
+/** What Escape closes on a model, in this order: the measure tool, a side tool, the properties, the marks (draft, open mark, panel), the box, the selection. */
+export type ModelLayer = 'tool' | 'details' | 'properties' | 'draft' | 'mark' | 'marks' | 'box' | 'selection'
 export interface ModelKinds { tool: 'measure'; wait: 'first' | 'second'; layer: ModelLayer }
 export type ModelViewState = FileViewState<ModelKinds>
 
@@ -11,12 +11,13 @@ export interface ModelViewFacts {
   details: boolean
   properties: boolean
   marks: { open: boolean; draft: boolean; mark: boolean }
+  boxed?: boolean
   selected: boolean
 }
 
-const MODEL_LAYERS: readonly ModelLayer[] = ['tool', 'details', 'properties', 'draft', 'mark', 'marks', 'selection']
+const MODEL_LAYERS: readonly ModelLayer[] = ['tool', 'details', 'properties', 'draft', 'mark', 'marks', 'box', 'selection']
 
-export function modelViewOf({ measuring, pending, details, properties, marks, selected }: ModelViewFacts): ModelViewState {
+export function modelViewOf({ measuring, pending, details, properties, marks, boxed = false, selected }: ModelViewFacts): ModelViewState {
   const open: Record<ModelLayer, boolean> = {
     tool: measuring,
     details,
@@ -24,6 +25,7 @@ export function modelViewOf({ measuring, pending, details, properties, marks, se
     draft: marks.open && marks.draft,
     mark: marks.open && marks.mark,
     marks: marks.open,
+    box: boxed,
     selection: selected,
   }
   return {

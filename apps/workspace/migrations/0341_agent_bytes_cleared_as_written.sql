@@ -1,4 +1,4 @@
--- 0340: the agent's bytes on its own document are cleared as written; a
+-- 0341: the agent's bytes on its own document are cleared as written; a
 -- person's bytes on it wait for screening, as on a person's own document.
 --
 -- ## Why
