@@ -5,7 +5,6 @@ import { documentFileUrl } from '@/lib/documents/urls'
 import { SimilarPassagesDialog } from '@/features/similar-passages'
 import { useShownVersion } from '../../lib/shown-version'
 import { typing } from '../../lib/typing-target'
-import type { PlanMarks } from './use-plan-marks'
 import type { DocumentViewProps } from './document-view-props'
 import { useDocumentViewState, type DocumentViewState } from './use-document-view-state'
 import { useViewLayout } from './use-view-layout'
@@ -100,7 +99,7 @@ const PRESSABLE = 'button, a, [role="button"], [role="menuitem"]'
 
 function planKey(
   event: KeyboardEvent<HTMLElement>,
-  plan: Pick<PlanMarks, 'stepBack' | 'measureKey'>,
+  plan: { stepBack: () => boolean; measureKey: (key: string) => boolean },
   walkKey: (key: string) => boolean
 ): void {
   if (event.defaultPrevented) return
