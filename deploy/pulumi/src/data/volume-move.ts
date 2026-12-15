@@ -2,7 +2,7 @@ import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from "../config";
 import { scaledCpuRequest } from "../config/cpu-requests";
-import { BOOTSTRAP_JOB_RESOURCES, JOB_DEFAULTS } from "../constants";
+import { BOOTSTRAP_JOB_RESOURCES, JOB_DEFAULTS, volumeMoveJob } from "../constants";
 import { commonLabels } from "../platform/namespaces";
 import { onNodeGroup } from "../platform/scheduling";
 import { hardenedJobSecurityContext } from "../platform/security";
@@ -84,6 +84,13 @@ for i in $(seq 0 $((REPLICAS - 1))); do
 done
 
 for p in $moves; do
+  k delete pod "move-$p" --ignore-not-found --timeout=5m
+  k delete pvc "$p-next" --ignore-not-found --timeout=5m
+  for stale in $(annotated_pv "$CLAIM_ANNOTATION" "$p"); do
+    echo "discarding $stale, a copy of $p an earlier run never swapped in"
+    kubectl annotate pv "$stale" "$CLAIM_ANNOTATION-"
+    kubectl patch pv "$stale" -p '{"spec": {"persistentVolumeReclaimPolicy": "Delete"}}'
+  done
   kubectl patch pv "$(k get pvc "$p" -o jsonpath='{.spec.volumeName}')" -p '{"spec": {"persistentVolumeReclaimPolicy": "Retain"}}'
   pvc_json "$p-next" "" '{}' | k apply -f -
   jq -n --arg n "move-$p" --arg img "$COPY_IMAGE" --arg from "$p" --arg to "$p-next" --arg sts "$STS" --arg cmd "$COPY_SCRIPT" \
@@ -102,6 +109,7 @@ for p in $moves; do
   [ "$phase" = Succeeded ] || { echo "the copy of $p failed; $p is untouched"; exit 1; }
 done
 
+for p in $moves; do k delete pod "move-$p" --timeout=5m; done
 moved=1
 for p in $moves; do
   labels=$(k get pvc "$p" -o json | jq -c '.metadata.labels // {}')
@@ -110,8 +118,8 @@ for p in $moves; do
   kubectl patch pv "$new" -p '{"spec": {"persistentVolumeReclaimPolicy": "Retain"}}'
   kubectl annotate --overwrite pv "$new" "$CLAIM_ANNOTATION=$NS/$p"
   kubectl annotate --overwrite pv "$old" "$REPLACED_ANNOTATION=$NS/$p"
-  k delete pvc "$p-next"
-  k delete pvc "$p"
+  k delete pvc "$p-next" --timeout=5m
+  k delete pvc "$p" --timeout=5m
   bind "$p" "$new" "$labels"
 done
 
@@ -147,7 +155,7 @@ export function moveVolumesToConfigured(
     claim?: string;
   },
 ): k8s.batch.v1.Job {
-  const name = `${args.name}-volume-move`;
+  const name = volumeMoveJob(args.name);
   const labels = commonLabels(name);
   const { namespace } = args;
   const account = new k8s.core.v1.ServiceAccount(name, { metadata: { name, namespace, labels } }, { provider });

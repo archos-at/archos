@@ -122,10 +122,11 @@ describe("container logs, with PostHog logs on (the default)", () => {
     );
   });
 
-  it("keeps every line of a backfill pod, whose counts the deploy reads, and of the qdrant-snapshot job, whose deletions the bucket's size is read against, out of the sampler", () => {
+  it("keeps every line of a backfill pod, whose counts the deploy reads, of the qdrant-snapshot job, whose deletions the bucket's size is read against, and of a volume move and its copies, which a stuck move is read from, out of the sampler", () => {
     const statements = (shipper.processors["transform/pod_logs"] as any).log_statements.flatMap((s: any) => s.statements);
+    const moves = ["qdrant-volume-move", "seaweedfs-volume-move", "clickhouse-volume-move", "move"];
     expect(statements).toContain(
-      `set(log.attributes["sampling.priority"], 100) where IsMatch(resource.attributes["k8s.pod.name"], "^(${BACKFILL_POD}|${QDRANT.snapshotJob})-")`,
+      `set(log.attributes["sampling.priority"], 100) where IsMatch(resource.attributes["k8s.pod.name"], "^(${[BACKFILL_POD, QDRANT.snapshotJob, ...moves].join("|")})-")`,
     );
   });
 

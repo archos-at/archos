@@ -180,6 +180,12 @@ an object store. So:
   it on an empty volume: the copy is the PV annotated
   `volume-move/claim=<namespace>/<claim>` and the next run of the Job
   binds it; the old volume is the PV annotated `volume-move/replaced`.
+  The Job deletes its copy pods (`move-<claim>`) before it deletes a claim:
+  Kubernetes keeps a claim that any pod still mounts, a finished one too, so a
+  deletion ahead of the pod never returns. Every delete has a five-minute
+  timeout, and a run first clears what an earlier one left: copy pods, the
+  `-next` claim and a copy it never swapped in. Apps, backfills, Langfuse and
+  SeaweedFS's bucket Job wait for the move. Its pods log unsampled to PostHog.
   The StatefulSet's `volumeClaimTemplates` keep the old class and size (they
   are immutable and `ignoreChanges`d), which matters only when a claim is
   deleted by hand: the next move after it puts it right. CNPG refuses a smaller
