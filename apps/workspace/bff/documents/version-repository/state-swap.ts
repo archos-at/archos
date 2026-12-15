@@ -41,7 +41,7 @@ export async function compareAndSwapVersionState(
     return await db.transaction(async (tx) => {
       const [row] = await swap(tx)
       if (!row) throw new LostCompareAndSwap()
-      await writeReviewRound(tx, row, review)
+      await writeReviewRound(tx, row, review, expected.round)
       return row
     })
   } catch (error) {
@@ -65,7 +65,7 @@ export type ReviewRoundWrite =
       comment: string | null
     }
 
-async function writeReviewRound(tx: Transaction, version: DocumentVersion, review: ReviewRoundWrite): Promise<void> {
+async function writeReviewRound(tx: Transaction, version: DocumentVersion, review: ReviewRoundWrite, expectedRound: SwapExpectation['round']): Promise<void> {
   const now = new Date()
   const keys = { organizationId: version.organizationId, documentId: version.documentId, versionId: version.id }
   if (review.kind === 'open') {
@@ -97,6 +97,7 @@ async function writeReviewRound(tx: Transaction, version: DocumentVersion, revie
     .where(and(eq(documentVersionReviews.versionId, version.id), eq(documentVersionReviews.outcome, 'requested')))
     .returning({ id: documentVersionReviews.id })
   if (decided.length > 0) return
+  if (expectedRound === 'open') throw new LostCompareAndSwap()
   await tx.insert(documentVersionReviews).values({
     ...keys,
     requestedBy: version.submittedBy ?? review.decidedBy,
@@ -152,7 +153,7 @@ export async function promoteVersionToPublished(
         .returning()
 
       if (!swapped) throw new LostCompareAndSwap()
-      if (review) await writeReviewRound(tx, swapped, review)
+      if (review) await writeReviewRound(tx, swapped, review, expected.round)
 
       const moved = await tx
         .update(documents)

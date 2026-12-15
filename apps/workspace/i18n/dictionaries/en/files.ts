@@ -2272,7 +2272,7 @@ export const files = {
       receipt: {
         uploaded: 'Revision {number} uploaded · {day}.',
         runsUntil: 'Review runs until {day}.',
-        draftGoesStale: 'The open draft (version {draft}) is now based on an older version.',
+        draftGoesStale: 'The open draft (revision {draft}) is now based on an older revision.',
         uploading: 'Uploading the new revision …',
         unchanged: 'This file is Revision {number} as it stands. Nothing was uploaded.',
         failed: 'Could not upload the revision. Try again.',

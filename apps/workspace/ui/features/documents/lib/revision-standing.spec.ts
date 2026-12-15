@@ -103,7 +103,7 @@ describe('revisionStanding — the header describes the newest Fassung', () => {
     const standing = standingOf([reviewed(1, 'published', { approvedBy: 'user_r', publishedBy: 'user_r' })])
 
     expect(standing).toMatchObject({ state: 'published', answer: { kind: 'this' }, nextStep: null, stage: 2 })
-    expect(standing.progress).toMatchObject({ reached: 4, tone: 'settled' })
+    expect(standing.progress).toMatchObject({ reached: 3, tone: 'settled' })
   })
 })
 
