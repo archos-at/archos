@@ -164,7 +164,12 @@ both. It moves no product decision.
   intake reading's writes get a route and an operation, offered to people
   where a person can do it and withheld otherwise.
 * **`/api/internal` is the runtime's.** Turn machinery, ingest, operations jobs
-  and ingress stay. A capability route there is a defect.
+  and ingress stay. A capability route there is a defect. `design-system`,
+  which gives `execute` its compiled design input (keyed on the envelope's
+  project and locale, cached by ETag), counts as runtime until the door
+  learns the turn. After that, `execute` reads it through
+  `design-system-resolve`, which runs the same `resolveLocalisedDesignSystem`,
+  and the route goes.
 
 ### Consequences
 
