@@ -217,23 +217,31 @@ the official Fontshare download.
   decoration, numbered eyebrows, icons, more than three series, a coloured word in a
   title. It gives the goal, the reasons and the completion criterion, with no fixed
   steps and no boosters, as the harness post asks. The completion criterion is that
-  page 1 (every slide of a deck) was looked at once and fixed once.
+  page 1 (a deck: its cover and its fullest slide) was looked at once and fixed once.
 - **`execute`** names `/workspace/design/` and the report line.
 
 ## Look once
 
-The agent looks at page 1 once (a deck: every slide; a workbook: its first sheet),
-fixes what it sees once, and hands the file over.
+The agent looks at page 1 once (a deck: its cover and its fullest slide; a
+workbook: its first sheet), fixes what it sees once, and hands the file over.
 
-- `look` takes a draft's path as `document`; today it takes only a document from the
-  inventory or a document id. It reads the draft's PDF through
-  `conversation-draft-rendition-get`, which already exists for the file card: a PDF
-  draft as it is, an Office draft converted by the file service's Gotenberg. It then
-  renders the page with the renderer it uses for documents. A draft is the agent's
-  own work, so no licence gate applies, and the look counts against
-  `MAX_IMAGE_VIEWS_PER_TURN` like any other.
-- An HTML draft is looked at through a browser screenshot, which `browser-renderer`
-  already takes.
+- `look` takes a draft's path as `document` (`/drafts/<name>.<ext>`, or the run's
+  `/workspace/<name>.<ext>`), beside a document from the inventory or a document id
+  (`tools/look/draft.py`). A PDF draft is read from the draft store as it is; a
+  Word, Excel or PowerPoint draft's PDF comes through
+  `conversation-draft-rendition-get`, the operation the file card uses, which
+  converts it with the file service's Gotenberg. A PNG or JPEG draft is shown as
+  it is. The page is drawn by `view_image.render_loaded_view` with pdfium, behind
+  the same gate as a document's page. A draft is the agent's own work, so no
+  licence gate applies and the look carries no `[N]`; a whole page counts against
+  `MAX_OVERVIEW_VIEWS_PER_TURN`, a region against `MAX_IMAGE_VIEWS_PER_TURN`.
+- A rendition that fails says so in a sentence: 503 (or the BFF unreachable): the
+  page cannot be shown right now; 502 `rendition-failed`: the file cannot be made
+  into a PDF.
+- An HTML or SVG draft is refused: the agent host has no browser and no SVG
+  rasterizer, and `browser-renderer` admits only the code runner. The refusal
+  tells the agent to take a PNG screenshot in a run (`cloudflare-puppeteer`) and
+  look at that.
 
 ## What goes
 
@@ -394,7 +402,7 @@ revision in its shared cache, as skill files are cached.
 | 1 | The contract and the compiler; the brand default's `design.json` from `packages/brand`; snapshot tests | `packages/document-design`, `packages/brand` | 3 days | not started |
 | 2 | The mount: the BFF serves the default, `_with_design`, the report line, Langfuse metadata; Typst loads the mounted fonts | `apps/workspace`, `packages/agent`, `apps/code-runner` | 3 days | not started |
 | 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; the `office-*` skills retired; `house-style` deleted; golden files before and after | a migration, `apps/code-runner` | 4 days | not started |
-| 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | not started |
+| 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | done: `look` takes a draft's path; PDF, Word, Excel, PowerPoint (through the rendition), PNG and JPEG; HTML and SVG refused with the screenshot route |
 | 5 | General Sans in files (ADR-0220): the static TTF or OTF weights, licences in the manifest, Word embedding | `packages/brand` | 1 day | not started |
 | 6 | Office design systems: tables, resolution, editor, preview, permission | `apps/workspace` | 6 days | not started |
 | 7 | Import from the office's own files | `apps/workspace`, platform skill | 4 days | not started |
