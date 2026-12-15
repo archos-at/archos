@@ -199,7 +199,7 @@ export function installClickHouse(
 
   const move = moveVolumesToConfigured(cfg, provider, {
     namespace,
-    statefulSet,
+    workload: statefulSet,
     name,
     replicas: 1,
     size: cfg.langfuse.clickhouseStorageSize,

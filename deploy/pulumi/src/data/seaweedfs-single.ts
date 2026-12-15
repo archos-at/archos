@@ -135,7 +135,7 @@ export function installSingleNodeSeaweedFS(
 
   const move = moveVolumesToConfigured(cfg, provider, {
     namespace,
-    statefulSet,
+    workload: statefulSet,
     name: SEAWEED.filer,
     replicas: 1,
     size: cfg.seaweedfs.storageSize,

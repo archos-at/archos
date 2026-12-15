@@ -132,7 +132,7 @@ export function installQdrant(
 
   const move = moveVolumesToConfigured(cfg, provider, {
     namespace,
-    statefulSet,
+    workload: statefulSet,
     name: QDRANT.name,
     replicas: cfg.qdrant.replicas,
     size: cfg.qdrant.storageSize,
