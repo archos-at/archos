@@ -5,7 +5,7 @@ as the work of a good office. It opens with its finding, carries one graphic, is
 in the office's type and colour, and has nothing decorative. Today that look is
 the brand default, the design system of `packages/brand`. Once an office has a design system of its own, the look is the
 office's, and no skill, the runner and the agent change for it. Before the agent
-hands a file over, it looks at the file once.
+hands a file over, it looks at the file once, and at every slide of a deck.
 
 Status: accepted ([ADR-0219](../adr/0219-a-files-look-is-a-design-system-the-run-is-given.md),
 [ADR-0220](../adr/0220-files-are-set-in-the-brand-face.md)). A part is built
@@ -86,6 +86,17 @@ refuses a system in which any text slot falls under 4.5:1 against `paper` or `ba
 Claude's Data type replaces such a value at render time; a file is never re-themed
 after it is written, so ours refuses at save.
 
+`accentSoft` follows `accent`. Its value is the accent's ground: a tenth of the
+accent mixed onto `paper`, a hundredth lighter at a time until `text` reaches 4.5:1
+and the accent 3:1 on it, and `paper` itself when no share does
+(`accentGround` in `packages/document-design/src/accent-ground.mjs`). Every way a
+system changes gives the same ground: the import, the editor's highlight colour,
+and `design-system-check`, `-create` and `-update`, which the chat and the door
+both write through. A write that changes `accent` but leaves `accentSoft` as it was
+in the system it starts from (`from`, or the stored system for an update) saves the
+new accent's ground (`followAccent`); a write that also sets `accentSoft` keeps the
+ground it gives.
+
 Two things are not part of a design system:
 
 - **Number and date formats.** These belong to the office's country, not its look
@@ -97,7 +108,9 @@ Two things are not part of a design system:
 `README.md` holds the rules as prose that names slots: „`accent` marks a finding,
 never a heading“, „the office's name, never a logo of ours“. The brand default's README
 takes the document rules from `packages/brand/README.md` and the retired `office-design`
-skill.
+skill, and adds a paragraph for slides: a slide may carry `accent`, `accentSoft` and
+`series` wherever they help the reader, and filled or outlined cards and diagram nodes,
+with restraint, one idea per slide.
 
 ### The folder
 
@@ -202,6 +215,15 @@ text (`packages/document-design/default/fonts/`). A static file names its weight
 its Office family name („General Sans Medium“), so the compiler reads that name from
 the file and writes it wherever Office names a face (`office` in `manifest.json`).
 
+**Previews.** A Word, Excel or PowerPoint draft is previewed, and seen by `look`, as
+the PDF the file service's Gotenberg makes. That converter has the brand default's
+faces installed: its image (`deploy/gotenberg/Dockerfile`) copies the files of
+`packages/document-design/default/fonts/` into it, so LibreOffice resolves
+„General Sans“, „General Sans Medium“, „General Sans Semibold“ and „Source Code Pro“
+by name, and a deck or workbook that only names them previews in them. An office's
+own face that the file only names is not installed there, so its preview shows a
+fallback face, as on any computer without it.
+
 ## The skills
 
 - **`pdf`, `docx`, `xlsx`, `pptx`** replace `office-pdf`, `office-word`,
@@ -210,9 +232,14 @@ the file and writes it wherever Office names a face (`office` in `manifest.json`
   three Office formats (a script `apply-theme.js` replaces `theme1.xml` with
   `build/office-theme.xml` through JSZip after writing), `build/word-styles.json`
   for Word, and `build/print.css` or `build/typst.typ` for PDF. None has a colour,
-  a font or a layout of its own. Each starts from `templates/` when the folder has
-  one, so they already learn this against a test template in slice 3 and do not
-  change when offices arrive. The old names resolve through
+  a font or a layout of its own. `pptx` (migration 0329) teaches composing a deck
+  rather than handing over layouts: how each slot reads on a slide, what makes a
+  slide good (sentence titles, whitespace, one idea, something to look at on every
+  slide), the pptxgenjs pitfalls, and looking at every slide; its `deck.js` is
+  plumbing only (the design system, the theme and faces, footer and page numbers on
+  every layout), and its example deck is labelled as one. Each starts from
+  `templates/` when the folder has one, so they already learn this against a test
+  template in slice 3 and do not change when offices arrive. The old names resolve through
   `packages/agent/src/agent/skills/legacy_names.py`.
 - **`document-design`** replaces `office-design` and says how a good office
   composes a document. The conclusion comes first, then what the reader must
@@ -222,13 +249,20 @@ the file and writes it wherever Office names a face (`office` in `manifest.json`
   decoration, numbered eyebrows, icons, more than three series, a coloured word in a
   title. It gives the goal, the reasons and the completion criterion, with no fixed
   steps and no boosters, as the harness post asks. The completion criterion is that
-  page 1 (a deck: its cover and its fullest slide) was looked at once and fixed once.
+  page 1 was looked at once and fixed once; a deck is seen whole on a contact
+  sheet, as `pptx` asks for every slide.
 - **`execute`** names `/workspace/design/` and the report line.
 
 ## Look once
 
-The agent looks at page 1 once (a deck: its cover and its fullest slide; a
-workbook: its first sheet), fixes what it sees once, and hands the file over.
+The agent looks at page 1 once (a workbook: its first sheet), fixes what it sees
+once, and hands the file over. A deck is looked at whole, as `pptx` says: one
+`look` with `contact_sheet=true` tiles up to 16 slides into one numbered image
+(`knowledge_layer/contact_sheet.py`, three to a row and about 650 px each for 9 to
+15 slides), the agent looks closer at a slide that seems off, fixes the deck and
+takes the contact sheet again. A turn holds three contact sheets among its six
+looks, apart from its two whole pages, so seeing, fixing and seeing again fits
+one turn with three closer looks to spare.
 
 - `look` takes a draft's path as `document` (`/drafts/<name>.<ext>`, or the run's
   `/workspace/<name>.<ext>`), beside a document from the inventory or a document id
@@ -239,7 +273,10 @@ workbook: its first sheet), fixes what it sees once, and hands the file over.
   it is. The page is drawn by `view_image.render_loaded_view` with pdfium, behind
   the same gate as a document's page. A draft is the agent's own work, so no
   licence gate applies and the look carries no `[N]`; a whole page counts against
-  `MAX_OVERVIEW_VIEWS_PER_TURN`, a region against `MAX_IMAGE_VIEWS_PER_TURN`.
+  `MAX_OVERVIEW_VIEWS_PER_TURN`, a contact sheet against
+  `MAX_CONTACT_SHEETS_PER_TURN`, and every look against `MAX_IMAGE_VIEWS_PER_TURN`.
+  Only a draft has a contact sheet; a stored document's pages are looked at one by
+  one.
 - A rendition that fails says so in a sentence: 503 (or the BFF unreachable): the
   page cannot be shown right now; 502 `rendition-failed`: the file cannot be made
   into a PDF.
@@ -289,9 +326,53 @@ The only new things are storage, an editor and an import.
   sample per format, made the way the agent makes files. Saving compiles and
   validates the system: every slot present, contrast, and a licence confirmation for
   each embedded face.
-- **Import.** From a letterhead .docx, a .dotx or .potx, past PDFs or the office's
-  website. The agent reads the theme parts and the fonts and colours the PDFs use,
-  proposes `design.json` and the README, and the person accepts them in the editor.
+  As built (6b): the basics come first (the logo, a highlight colour from swatches
+  that also sets `accentSoft` to its ground, the title and body text colours, the two
+  faces as samples), every other slot under „Weitere Einstellungen“, folded until a refusal
+  names something inside; a page drawn from the draft shows each pick before saving,
+  and the sample files sit beside it.
+- **In the chat.** The agent sets the look up with the person through the same
+  operations: it reads, imports and checks, and its `design-system-create` or
+  `design-system-update` is a proposal whose card is the proposed look and what
+  changes, not its JSON ([proposed-changes.md](../architecture/proposed-changes.md)),
+  drawn as it will be saved: a new accent with the ground that follows it.
+  The person applies it there; the settings page shows the result.
+- **Import** (slice 7, built). `design-system-import` reads the office's own files,
+  at most four: a letterhead .docx, a .dotx, .potx or .xltx (or their documents) and
+  past PDFs, each sent as bytes or named by `documentId` where the office keeps it.
+  A stored document is read as its download is: `getAccessibleDocument` decides (a
+  document the person may not see answers as one that does not exist), the office's
+  licensed copy of a standard is not read for an agent, one the upload screening has
+  not released is refused, and the download log records a download, since the file
+  can come back as the template. It takes only what the formats state. From an Office file: the theme
+  part (`lt1` paper, `dk1` ink, `dk2` text, `lt2` band, `accent1` accent, `accent2`
+  onward the series, the major and minor fonts), the inverse of the compiler's
+  mapping; Word's `styles.xml` (Title, Heading 1 and 2, Normal, Caption and Footer by
+  their built-in names, sizes and leading through `basedOn` and `docDefaults`); the
+  page size and margins of the last `sectPr`; the slide master's title and body
+  sizes; embedded faces (Word's obfuscated `.odttf`, PowerPoint's uncompressed
+  `.fntdata`), with what the face's `fsType` allows; the one picture of the header
+  or slide master as the logo; and the file itself as a template (a document
+  retyped as one). A theme that keeps Office's own colour or font scheme says
+  nothing. From a PDF (pdfjs-dist, the first four pages): the colour most text is
+  set in (`text`), the most-used coloured text (`accent`), the body and title sizes,
+  the faces of most text and of the largest, and the page size. Office files win
+  over PDFs, and the first file sent over the next.
+  It answers a proposed `design.json` and README over the brand default's files
+  (`from`: `platform-default`), so `design-system-check` accepts it and
+  `design-system-create` saves it unchanged; `sources` says for each slot where its
+  value came from, `null` where the brand default's stands. An accent the files
+  state gives `accentSoft` its ground ([Fixed slots](#fixed-slots)). A colour short
+  of the contrast its slot needs is lifted toward `ink` (toward black or white for
+  `ink` itself) as the compiler lifts, and `sources` keeps the office's own as
+  `original`. A face the material names is listed in `faces` and not put into the
+  slot, since a slot names files: once its files are put with
+  `design-system-file-put` and its licence confirmed, `design-system-update` names
+  it. Found files come back with the `path` that operation takes; a raster logo
+  has none, because an asset is SVG. It saves nothing; refining the proposal is
+  the agent's work in the chat with the person. A face inside a PDF is rewritten
+  for display, so a PDF names faces and never offers their files. The office's
+  website is not read: a later slice.
 - **Who may change it** is a permission of its own, `org:design-systems:manage`,
   checked through `bff/authz/decide.ts`; a project's own system takes
   `project:manage` on that project (decided, see [Open decisions](#open-decisions)).
@@ -317,10 +398,10 @@ every write there does.
 | `design-system-update` | `PATCH /api/design-systems/{id}` | Changes slots, the README or a face's licence confirmation; compiles and checks again | 6 |
 | `design-system-file-put` | `PUT /api/design-systems/{id}/files/{path}` | Adds or replaces a logo, letterhead, font or template under `fonts/`, `assets/` or `templates/`; a face no slot names is kept but not used until `design-system-update` names it | 6 |
 | `design-system-file-delete` | `DELETE /api/design-systems/{id}/files/{path}` | Removes one of them | 6 |
-| `design-system-preview` | `POST /api/design-systems/{id}/preview` | Makes one sample per format the way the agent makes files and answers them as drafts to look at | 6 |
+| `design-system-preview` | `POST /api/design-systems/{id}/preview` | Makes one sample file in `format` (`pdf`, `docx`, `xlsx`, `pptx`) the way the agent makes files, with that format skill's own example script, and answers the file; call it once per format | 6 |
 | `project-design-system-set` | `PUT /api/projects/{id}/design-system` | Gives a project a copy of a system as its own, or none (the office's); the anonymous one waits for open decision 2 | 6 |
 | `design-system-delete` | `DELETE /api/design-systems/{id}` | Deletes a stored system; a project's own falls back to the office's, the office's to the brand default | 6 |
-| `design-system-import` | `POST /api/design-systems/import` | Reads a letterhead, template, past PDFs or the website and answers a proposed `design.json` and README, which `design-system-create` saves | 7 |
+| `design-system-import` | `POST /api/design-systems/import` | Reads a letterhead, template or past PDFs, sent or stored as documents (the website is a later slice) and answers a proposed `design.json` and README, where each slot came from, the lifted colours and the files found; `design-system-create` saves the proposal unchanged | 7 |
 
 The brand default's id is `platform-default`; a stored system's id is a UUID, so the two
 never collide. Both reads resolve through `bff/document-design/resolve.ts`, the same
@@ -481,8 +562,8 @@ under the folder, `build/` and `manifest.json` included. The agent caches it by 
 | 3 | The skills `pdf`, `docx`, `xlsx`, `pptx` and `document-design`; Word embeds the face; the `office-*` skills retired; `house-style` deleted; golden files before and after. Lands after slice 4: the brief's completion criterion looks at a draft | a migration, `apps/code-runner` | 4 days | built: migration 0326; golden files before and after attached to the pull request; Hanken Grotesk and Source Sans 3 stay in the Typst bundle until every run is sure to get the mount |
 | 4 | Look once: `look` opens a draft through its rendition | `packages/agent` | 2 days | built: PDF, Word, Excel, PowerPoint, PNG and JPEG drafts; HTML and SVG refused with the screenshot route |
 | 5 | Folded into slices 1 and 3: the font files land with the compiler that needs them, Word embedding with the `docx` skill | | | folded |
-| 6 | Office design systems: tables, resolution, permission, and their operations before the editor, which is wired to them | `apps/workspace` | 6 days | 6a built: `design_systems` and `design_system_files` (migration 0327), resolution project, office, brand default, `org:design-systems:manage`, and every operation of the table above but `design-system-preview`; 6b, the editor and `design-system-preview`, not started |
-| 7 | Import from the office's own files, as `design-system-import` | `apps/workspace`, platform skill | 4 days | not started |
+| 6 | Office design systems: tables, resolution, permission, and their operations before the editor, which is wired to them | `apps/workspace` | 6 days | 6a built: `design_systems` and `design_system_files` (migration 0327), resolution project, office, brand default, `org:design-systems:manage`, and every operation of the table above but `design-system-preview`; 6b: the editor „Erscheinungsbild“ built on these operations (office settings and project settings, read-only without the permission, each refusal at its slot); 6b: `design-system-preview` built, one file per call because the door cuts a JSON answer at 40,000 characters; the BFF cannot reach the runner, so the chat tier makes the sample (`POST /v1/internal/design-preview`, [agent-code-execution.md](agent-code-execution.md#the-runner)), and the editor shows the four samples of the saved state |
+| 7 | Import from the office's own files, as `design-system-import` | `apps/workspace` | 4 days | built: letterhead, Office templates and past PDFs, sent or stored as documents; no platform skill; the website not read |
 | 8 | Embedding the face in PowerPoint | `pptx` skill | open | not started |
 
 The estimates are rough. Slices 1 to 5 change every file the agent makes, before any

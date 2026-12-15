@@ -477,6 +477,7 @@ export const bim: typeof en.bim = {
     measure: 'Messen',
     section: 'Schnitt',
     annotate: 'Anmerkung',
+    ask: 'Fragen',
     properties: 'Eigenschaften',
   },
   details: {

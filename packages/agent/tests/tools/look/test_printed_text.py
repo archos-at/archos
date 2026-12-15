@@ -95,7 +95,7 @@ class TestARegion:
         finally:
             image_view_budget.end_image_view_budget(token)
 
-        assert text.endswith("5 looks left this turn (2 of them whole pages).")
+        assert text.endswith("5 looks left this turn (2 of them whole pages, 3 contact sheets).")
         assert text.index(CLOSE_TAG) < text.index("5 looks left")
 
 

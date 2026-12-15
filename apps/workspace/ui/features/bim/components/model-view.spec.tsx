@@ -11,7 +11,7 @@ import type { ViewerHover } from './ifc-viewer-canvas-contract'
 import { ModelDetailsRows } from './model-details-rows'
 import { ModelView } from './model-view'
 import { model, modelsReload, setWebGpu, sourceReload, state } from './model-view.fixtures'
-import { useModelViewController, type ModelLinkRoute, type ModelViewController } from './use-model-view-controller'
+import { useModelViewController, type ModelLinkRoute, type ModelViewController, type ModelViewOptions } from './use-model-view-controller'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
@@ -108,6 +108,7 @@ interface HarnessProps {
   linkRoute?: ModelLinkRoute
   narrow?: boolean
   measures?: boolean
+  ask?: ModelViewOptions['ask']
 }
 
 let controller: ModelViewController
@@ -119,6 +120,7 @@ function Harness({
   linkRoute = { projectId: 'p1' },
   narrow = false,
   measures = true,
+  ask = null,
 }: HarnessProps): JSX.Element {
   controller = useModelViewController({
     enabled: true,
@@ -127,6 +129,7 @@ function Harness({
     projectId,
     linkRoute,
     canCollaborate: true,
+    ask,
     touch: false,
     measures,
     openModel,
@@ -304,6 +307,27 @@ describe('ModelView — an element', () => {
 
     expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
     expect(screen.getByRole('complementary', { name: 'AW 38' })).toBeInTheDocument()
+  })
+
+  it('offers Ask on a clicked element where a question may be asked, and asks about that element', async () => {
+    const user = userEvent.setup()
+    const ask = vi.fn()
+    render(<Harness ask={ask} />)
+    await user.click(await screen.findByTestId('click-wall'))
+
+    const offer = screen.getByTestId('model-element-offer')
+    expect(within(offer).getAllByRole('button').map((word) => word.textContent)).toEqual(['Properties', 'Ask', ''])
+    await user.click(within(offer).getByRole('button', { name: 'Ask' }))
+
+    expect(ask).toHaveBeenCalledWith({ globalId: 'g-w1', name: 'AW 38', ifcClass: 'IfcWall', storey: 'Erdgeschoss' })
+  })
+
+  it('offers no Ask where no question may be asked', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+
+    expect(within(screen.getByTestId('model-element-offer')).queryByRole('button', { name: 'Ask' })).not.toBeInTheDocument()
   })
 
   it('steps back one layer at a time: Properties, then the selection', async () => {

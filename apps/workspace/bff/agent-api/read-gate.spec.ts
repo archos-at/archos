@@ -300,6 +300,23 @@ describe('in a conversation that is the requester’s alone', () => {
     expect(audienceReachAmong).toHaveBeenCalledWith(session, 'conv_1', audienceOf(true).row, ['proj_b'])
   })
 
+  it('judges each stored document design-system-import names in `files` as any named document, and reads no other', async () => {
+    const letterhead = '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11'
+    const input = { body: { files: [{ name: 'Studie.pdf', contentBase64: 'JVBERi0=' }, { documentId: letterhead }] } }
+    const filedIn = (projectId: string) => [{ projectId, conversationId: null, document: { folderId: null, passedScreening: true } }]
+
+    vi.mocked(placesOf).mockResolvedValue(filedIn('proj_b'))
+    vi.mocked(audienceReachAmong).mockResolvedValue(reachOf([], true))
+    expect(text(await runOperation(ctx(inProduct()), 'design-system-import', input))).toBe(READ_REFUSALS.outsideReach)
+    expect(placesOf).toHaveBeenCalledWith('org_1', 'user_1', [{ type: 'document', id: letterhead }])
+    expect(callOperation).not.toHaveBeenCalled()
+
+    vi.mocked(placesOf).mockResolvedValue(filedIn('proj_1'))
+    expect((await runOperation(ctx(inProduct()), 'design-system-import', input)).isError).toBeUndefined()
+    expect(recordWorkspaceHandOut).toHaveBeenCalledWith(expect.anything(), audienceOf(true), { projectIds: [], folderIds: ['folder_own'] })
+    expect(callOperation).toHaveBeenCalledTimes(1)
+  })
+
   it('runs nothing outside the reach, and relays the refusal', async () => {
     vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_b', conversationId: null }])
     vi.mocked(audienceReachAmong).mockResolvedValue(reachOf([], true))
@@ -366,6 +383,8 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'design-system-list':
     'the office’s design systems (an id, a name, a revision); a project’s own system only where the person may view that project, and never its content',
   'design-system-check': 'the compiler’s verdict on a proposed look, read against the office’s or the brand default’s files; no project’s content',
+  'design-system-import':
+    'the files the request carries, read against the brand default; a stored document only where `files[].documentId` names one, which the gate judges as any named document',
   'design-system-resolve': 'which look a project’s files take (an id, a name, a revision), never a project’s content; project:view is checked first',
   'office-conventions-list': 'the office’s conventions, counted as patterns over several projects and shown as shapes; every member reads them',
   'organization-storage-get': 'storage totals of the organization',

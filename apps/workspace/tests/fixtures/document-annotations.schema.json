@@ -419,6 +419,12 @@
                   }
                 ]
               },
+              "passage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "alsoIn": {
                 "type": "array",
                 "items": {

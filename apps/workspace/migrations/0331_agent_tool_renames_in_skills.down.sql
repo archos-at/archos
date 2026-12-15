@@ -1,7 +1,7 @@
--- Reverse 0330: ifc-spatial-reasoning, reading-drawings and execute back to
+-- Reverse 0331: ifc-spatial-reasoning, reading-drawings and execute back to
 -- the text 0306, 0315 and 0326 wrote (revisions 1ed430af..., 53ae52c8...,
 -- db553788...), on the same rows, with a `files` audit row each. An edit made
--- in Platform -> Skills after 0330 is overwritten.
+-- in Platform -> Skills after 0331 is overwritten.
 
 -- ifc-spatial-reasoning: 3 files, revision 1ed430af85d0df8f1eed997b24048c8263e2f39edcd4d091bc1cc314a6b0b9c8
 UPDATE "platform_skills" SET
@@ -1124,7 +1124,7 @@ BEGIN
         WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md'
       )
   ) THEN
-    RAISE EXCEPTION '0330 down: the ifc-spatial-reasoning skill is not its folder with its revision';
+    RAISE EXCEPTION '0331 down: the ifc-spatial-reasoning skill is not its folder with its revision';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM "platform_skills"
@@ -1136,7 +1136,7 @@ BEGIN
         WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md'
       )
   ) THEN
-    RAISE EXCEPTION '0330 down: the reading-drawings skill is not its folder with its revision';
+    RAISE EXCEPTION '0331 down: the reading-drawings skill is not its folder with its revision';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM "platform_skills"
@@ -1148,7 +1148,7 @@ BEGIN
         WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md'
       )
   ) THEN
-    RAISE EXCEPTION '0330 down: the execute skill is not its folder with its revision';
+    RAISE EXCEPTION '0331 down: the execute skill is not its folder with its revision';
   END IF;
 END
 $$;

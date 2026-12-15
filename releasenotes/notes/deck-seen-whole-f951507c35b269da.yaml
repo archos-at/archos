@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-15
+improvements:
+  - >
+    When ARCHOS makes a PowerPoint deck, it now sees every slide side by side
+    before handing it over, looks closer at any that seem off, and checks the
+    whole deck again after fixing them, even for a deck of 15 slides.

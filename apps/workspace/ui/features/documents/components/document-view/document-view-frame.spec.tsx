@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
-import { askFrameOn, dropAskFrame } from '@/features/chat/ask-frame'
+import { askFrameOn, dropAskFrame, regionOf } from '@/features/chat/ask-frame'
 import { useChatStore } from '@/features/chat/store'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
@@ -137,7 +137,7 @@ describe('a frame on the paper (decision 8)', () => {
 
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=conv-doc-1'))
     expect(threads).toEqual(['/api/documents/doc-1/thread'])
-    expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
+    expect(regionOf(askFrameOn('doc-1'))).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
     expect(useFilePreviewStore.getState().mode).toBe('peek')
     expect(framed('asked', 'drag')).toHaveLength(1)
   })
@@ -150,7 +150,7 @@ describe('a frame on the paper (decision 8)', () => {
 
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith(expect.stringContaining('shelf=personal')))
     expect(threads).toEqual([])
-    expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
+    expect(regionOf(askFrameOn('doc-1'))).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
   })
 
   it('beside the chat, „Ask" keeps the frame for the question typed there, and Escape lets it go', async () => {
@@ -161,7 +161,7 @@ describe('a frame on the paper (decision 8)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Ask' }))
 
     expect(nav.push).not.toHaveBeenCalled()
-    expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
+    expect(regionOf(askFrameOn('doc-1'))).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
     expect(await screen.findByRole('img', { name: 'Frame for the next question' })).toHaveAttribute(
       'data-testid',
       'plan-frame-held'
@@ -239,7 +239,7 @@ describe('a frame on the paper (decision 8)', () => {
 
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=conv-doc-1'))
     expect(threads).toEqual(['/api/documents/doc-1/thread'])
-    expect(askFrameOn('doc-1')?.region).toMatchObject({ page: 1, x: 0.1, y: 0.2 })
+    expect(regionOf(askFrameOn('doc-1'))).toMatchObject({ page: 1, x: 0.1, y: 0.2 })
   })
 
   it('on touch „Ask" in the bar asks at once about a frame already standing, with its region', async () => {
@@ -253,7 +253,7 @@ describe('a frame on the paper (decision 8)', () => {
 
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=conv-doc-1'))
     expect(threads).toEqual(['/api/documents/doc-1/thread'])
-    expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
+    expect(regionOf(askFrameOn('doc-1'))).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
     expect(screen.getByTestId('plan-tool-ask')).toHaveAttribute('aria-pressed', 'false')
     expect(framed('asked')).toHaveLength(1)
   })

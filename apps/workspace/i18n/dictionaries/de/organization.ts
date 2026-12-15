@@ -14,6 +14,7 @@ export const organization: typeof en.organization = {
     budgets: 'Nutzung & Budgets',
     storage: 'Speicher',
     screening: 'Sensible Daten',
+    design: 'Erscheinungsbild',
     quarantine: 'Quarantäne',
     downloads: 'Download-Protokoll',
     compliance: 'Compliance',

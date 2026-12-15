@@ -4391,7 +4391,29 @@
    "withheld": null,
    "reason": null
   },
+  "design-system-import": {
+   "kind": "catalog",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "design-system-list": {
+   "kind": "catalog",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "design-system-preview": {
    "kind": "catalog",
    "domain": "organization",
    "sensitivity": null,

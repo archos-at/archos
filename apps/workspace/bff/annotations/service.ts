@@ -18,8 +18,7 @@ import {
 import { answerSetOnce } from './answer-annotation-repository'
 import { findingChanges, toMark } from './mark-values'
 import { keptReadingFor } from '@/lib/drawing-tape/kept-reading'
-import { isTapeDocument } from '@/lib/drawing-tape/wire'
-import { isDrawingRenditionSource } from '@/lib/documents/preview-types'
+import { hasPages } from '@/lib/documents/file-surface'
 import { isCollaborationEnabled, isDrawingMeasureEnabled, isReviewInvitesEnabled, isReviewMeetingsEnabled } from '@/lib/authz/feature-flags'
 import { onMarkDeleted } from './attention'
 import { keepMentions, newlyMentioned, noLongerMentioned } from './mentions'
@@ -84,6 +83,7 @@ import { attachOwnDraftPhotos, discardPhotoFiles, requireOwnDraftPhotos } from '
 import { forgetBlobs } from '@/lib/files/blobs'
 import { SET_ASIDE_REFUSALS, type NotRaisedView } from './set-aside-wire'
 import { insertMarkViews, placeMarkViews } from './view-place'
+import { placeMarkPassages } from './passage-place'
 import { snapshotFilesOf } from './viewpoint-repository'
 
 export async function listAnnotations(session: AuthorizedSession, documentId: string): Promise<AnnotationListResponse> {
@@ -98,8 +98,7 @@ export async function listAnnotations(session: AuthorizedSession, documentId: st
   return {
     annotations,
     canAnnotate: writable,
-    canMeasure: measures && isTapeDocument(doc),
-    measureNeedsPdf: measures && isDrawingRenditionSource(doc),
+    canMeasure: measures && hasPages(doc),
     pilotiWakes: wakesEnabled(session),
     canInvite: writable && isReviewInvitesEnabled(session),
     canMeet: writable && isReviewMeetingsEnabled(session),
@@ -152,6 +151,7 @@ async function placeMark(
   const photoIds = await requireOwnDraftPhotos({ organizationId: session.organizationId, documentId: doc.id, addedBy: session.userId }, parsed.photoIds)
   const mentions = await keepMentions(session, doc, parsed.body, parsed.mentions ?? [], { agent: false, sharedWith: parsed.sharedWith })
   const [view] = await placeMarkViews(session, doc, [parsed.viewpoint])
+  const [quoted] = placeMarkPassages(doc, [parsed.passage])
   const reading = await keptReadingFor(session, doc, parsed)
   const versionId = await versionNamed(session, doc, parsed.versionId)
   const mentioned = await spendMentions(session, newlyMentioned(mentions, [], session.userId), false)
@@ -167,6 +167,7 @@ async function placeMark(
       {
         ...toMark({ ...parsed, mentions, reading }),
         ...(parsed.viewpoint ? { anchor: 'view' as const } : {}),
+        ...quoted,
         ...(from && { answerMessageId: from.answerMessageId }),
       },
     ],
@@ -233,6 +234,7 @@ async function placeMarks(
   const parsed = createAnnotationBatchRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
   await placeMarkViews(session, doc, parsed.annotations.map(() => undefined))
+  placeMarkPassages(doc, parsed.annotations.map(() => undefined))
   const held = await holdBackSetAside(
     session,
     doc,
@@ -552,6 +554,7 @@ export async function listAnnotationsForAgent(
       body: annotation.body,
       basis: annotation.basis,
       finding: annotation.finding,
+      passage: annotation.passage?.exact ?? null,
       alsoIn: (annotation.alsoIn ?? []).map(({ documentName, number, page }) => ({ documentName, number, page })),
       assigneeName: annotation.assigneeName,
       dueOn: annotation.dueOn,

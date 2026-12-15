@@ -12,7 +12,7 @@ import { toPageCalibration } from '@/lib/drawing-calibrations/page-read'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { askTapeEngine } from './engine'
 import { snapTargetsResponseSchema } from './snap-wire'
-import { isTapeDocument } from './wire'
+import { hasPages } from '@/lib/documents/file-surface'
 
 const BACKEND_SNAP_TARGETS_PATH = '/v1/internal/drawing-snap-targets'
 
@@ -51,10 +51,10 @@ export async function snapTargetsOfDocument(
     throw new FeatureDisabledError(FEATURE_FLAGS.drawingMeasure)
   const document = await getAccessibleDocument(session, documentId, 'read')
   const versionId = document.publishedVersionId
-  if (!versionId || !isTapeDocument(document)) {
-    throw new UnprocessableError('Only a PDF drawing or a picture is measured.', {
+  if (!versionId || !hasPages(document)) {
+    throw new UnprocessableError('Only a file with pages is measured.', {
       field: 'document',
-      reason: 'not-a-pdf',
+      reason: 'no-pages',
     })
   }
   const tag = await pageTag(session, document, versionId, page)

@@ -443,6 +443,13 @@ describe('a finding in the protocol (migration 0286)', () => {
     expect(text).not.toContain('Basis')
   })
 
+  it('names the words a mark on a passage of a text is about, not a page of it', () => {
+    const text = blocksToMarkdown(entryBlocks(mark({ number: 4, passage: { exact: 'Raumhöhe 2,50 m', prefix: '', suffix: '' } }), en, f))
+    expect(text).toContain('No. 4 · Passage')
+    expect(text).toContain('On “Raumhöhe 2,50 m”')
+    expect(text).not.toContain('Page 1')
+  })
+
   it('leaves an ordinary annotation as it was: its basis is labelled Basis, and no state is named', () => {
     const text = blocksToMarkdown(entryBlocks(mark({ basis: 'clause 2.3' }), en, f))
     expect(text).toContain('Basis')

@@ -18,6 +18,10 @@ hosts:
   docs.hatchet.run: a documentation link in a comment
   esm.sh: Excalidraw's font fallback CDN; copy-excalidraw-assets.mjs stages every font so it is never fetched
   gateway.envoyproxy.io: a Kubernetes API group name, never fetched
+  postgresql.cnpg.io: a Kubernetes API group name (CNPG), never fetched
+  clusters.postgresql.cnpg.io: a Kubernetes resource name (CNPG's Cluster), never fetched
+  rabbitmq.com: a Kubernetes API group name (the RabbitMQ operator), never fetched
+  rabbitmqclusters.rabbitmq.com: a Kubernetes resource name (the RabbitMQ operator's cluster), never fetched
   integrate.api.nvidia.com: the removed NIM host, named so config_validation can refuse an llm entry on it
   wien.gv.at: a source link in a docstring and the registry, shown to people
   schema.org: a structured-data vocabulary identifier, never fetched

@@ -140,6 +140,7 @@ backend:
   - 'apps/workspace/shared/cards/generated.ts'
   - 'apps/workspace/shared/components/MarkdownRenderer/status-marks.ts'
   - 'apps/workspace/shared/document-design/default/README.md'
+  - 'apps/workspace/shared/document-design/default/build/office-theme.xml'
   - 'apps/workspace/shared/document-design/default/design.json'
   - 'apps/workspace/shared/document-design/default/manifest.json'
   - 'apps/workspace/tests/fixtures/backend-tools.schema.json'
@@ -373,6 +374,9 @@ infra:
   - 'contracts/housekeeping-routes.json'
   # deploy/pulumi/src/data/qdrant-alerts.spec.ts reads the runbook it links.
   - 'docs/deployment/qdrant-runbook.md'
+  # deploy/pulumi/src/app/image-dockerfiles.spec.ts holds the converter image to every brand face.
+  - 'packages/document-design/default/design.json'
+  - 'packages/document-design/default/fonts/**'
   - 'Taskfile.yml'
   - 'taskfiles/infra.yml'
   - '.github/workflows/ci.yml'
@@ -422,6 +426,10 @@ runner_e2e:
   - 'packages/agent/src/agent/common/bff_http.py'
   - 'packages/agent/src/agent/project_context.py'
   - 'packages/agent/tests/tools/execute/**'
+  - 'apps/agent-host/src/agent_host/routes/design_preview.py'
+  - 'apps/agent-host/src/agent_host/routes/internal_auth.py'
+  - 'apps/workspace/shared/document-design/**'
+  - 'apps/workspace/migrations/*.sql'
   - 'packages/agent/pyproject.toml'
   - 'pyproject.toml'
   - 'uv.lock'

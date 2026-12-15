@@ -1,4 +1,4 @@
--- 0330: the agent's tools were renamed (ADR-0221 step 4), and the platform
+-- 0331: the agent's tools were renamed (ADR-0221 step 4), and the platform
 -- skills that name them follow. Each text reads as it did, with the new tool
 -- and the argument shape the model now sees:
 --   ifc_query -> ops__bim_model_query (`operation` -> `body.op`,
@@ -1143,7 +1143,7 @@ BEGIN
         WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md'
       )
   ) THEN
-    RAISE EXCEPTION '0330: the ifc-spatial-reasoning skill is not its folder with its revision';
+    RAISE EXCEPTION '0331: the ifc-spatial-reasoning skill is not its folder with its revision';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM "platform_skills"
@@ -1155,7 +1155,7 @@ BEGIN
         WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md'
       )
   ) THEN
-    RAISE EXCEPTION '0330: the reading-drawings skill is not its folder with its revision';
+    RAISE EXCEPTION '0331: the reading-drawings skill is not its folder with its revision';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM "platform_skills"
@@ -1167,7 +1167,7 @@ BEGIN
         WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md'
       )
   ) THEN
-    RAISE EXCEPTION '0330: the execute skill is not its folder with its revision';
+    RAISE EXCEPTION '0331: the execute skill is not its folder with its revision';
   END IF;
 END
 $$;

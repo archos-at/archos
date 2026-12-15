@@ -29,6 +29,7 @@ import {
 import { type McpGatewayConfig, loadMcpGateway } from "./config/mcp-gateway";
 import { bool, nodeGroup, num } from "./config/readers";
 import { cpuRequestScale } from "./config/cpu-requests";
+import { storageClass } from "./config/storage-class";
 import { type SeaweedfsConfig, loadSeaweedfs } from "./config/seaweedfs";
 import { type FrontendConfig, type WebConfig, loadWebTier } from "./config/web-tier";
 import { type WebsiteMailConfig, loadWebsiteMail } from "./config/website-mail";
@@ -286,7 +287,7 @@ export function loadConfig(): DeployConfig {
     images,
 
     storage: {
-      className: cfg.require("storageClass"),
+      className: storageClass(cfg, "storageClass"),
     },
 
     ingress: loadIngress(cfg, { appDomain, s3Domain, webDomain }, loadBalancerIp),
@@ -314,7 +315,7 @@ export function loadConfig(): DeployConfig {
     malwareScan,
     publicSourceFetcher: publicSourceFetcherConfig(cfg),
 
-    ...loadWorkers(cfg, files),
+    ...loadWorkers(cfg, files, images),
 
     codeRunner,
     ciRunners: loadCiRunners(cfg),

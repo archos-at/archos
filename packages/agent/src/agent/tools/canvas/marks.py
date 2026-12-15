@@ -59,6 +59,8 @@ def _reading(item: dict[str, Any]) -> str:
 
 
 def _place(item: dict[str, Any]) -> str:
+    if passage := _text(item.get("passage")):
+        return f"on the words „{clipped(passage, MAX_LISTED_REPLY)}“"
     box = item.get("box") if isinstance(item.get("box"), list) and len(item["box"]) == 4 else [None] * 4
     if item.get("shape") in MEASURE_SHAPES:
         count = len(item["points"]) if isinstance(item.get("points"), list) else 0

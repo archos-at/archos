@@ -27,6 +27,7 @@ REPLY = "annotation-reply-create"
 
 IFC_GLOBAL_ID = re.compile(r"^[0-9A-Za-z_$]{22}$")
 MAX_MARKED_ELEMENTS = 500
+MAX_PASSAGE = 2000
 CLEAR = "-"
 _EDGE_SLACK = 0.02
 _PLACE = frozenset({"page", "shape", "x", "y", "w", "h", "points"})
@@ -60,7 +61,23 @@ REPLY_GUIDE = (
     "what you see at the spot; look first with `look`. You do not change the status in doing so."
 )
 MARK_FIELDS = frozenset(
-    {"page", "shape", "x", "y", "w", "h", "points", "kind", "body", "basis", "finding", "subject", "proposed", "link"}
+    {
+        "page",
+        "shape",
+        "x",
+        "y",
+        "w",
+        "h",
+        "points",
+        "kind",
+        "body",
+        "basis",
+        "finding",
+        "subject",
+        "proposed",
+        "link",
+        "passage",
+    }
 )
 UPDATE_FIELDS = frozenset({"status", "assignee", "dueOn", "kind", "body", "note"})
 REPLY_FIELDS = frozenset({"body"})
@@ -177,6 +194,21 @@ def _on_model(mark: dict[str, Any], elements: list[str], label: str) -> dict[str
     return {**kept, "page": 1, "shape": "point", "x": 0.5, "y": 0.5, "viewpoint": {"components": selection}}
 
 
+def _passage(value: object, label: str) -> dict[str, Any] | None:
+    quoted = _dict(value) if isinstance(value, dict) else {"exact": value} if isinstance(value, str) else {}
+    exact = " ".join(str(quoted.get("exact") or "").split())
+    if len(exact) > MAX_PASSAGE:
+        _refuse(f"Error: {label}quote at most {MAX_PASSAGE} characters as the `passage`.")
+    return {**quoted, "exact": exact} if exact else None
+
+
+def _on_text(mark: dict[str, Any], passage: dict[str, Any], label: str) -> dict[str, Any]:
+    if mark.get("finding") or mark.get("link"):
+        _refuse(f"Error: {label}a `finding` sits on a page, not on a text's words.")
+    kept = {key: value for key, value in mark.items() if key not in _PLACE}
+    return {**kept, "page": 1, "shape": "point", "x": 0.5, "y": 0.5, "passage": passage}
+
+
 def _number(value: object) -> float | None:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
@@ -191,9 +223,15 @@ def _region(mark: dict[str, Any], label: str) -> dict[str, Any]:
 
 
 def mark_body(body: dict[str, Any], label: str = "") -> dict[str, Any]:
-    mark = {key: value for key, value in body.items() if key != "elements"}
-    if elements := _elements(body.get("elements"), label):
+    mark = {key: value for key, value in body.items() if key not in {"elements", "passage"}}
+    elements = _elements(body.get("elements"), label)
+    passage = _passage(body.get("passage"), label)
+    if elements and passage:
+        _refuse(f"Error: {label}a mark sits on `elements` of a model or on a `passage`, not on both.")
+    if elements:
         return _on_model(mark, elements, label)
+    if passage:
+        return _on_text(mark, passage, label)
     shape = str(mark.get("shape") or "region").strip().lower()
     mark["shape"] = shape
     if shape in MEASURE_SHAPES and not turn_states("pdf"):

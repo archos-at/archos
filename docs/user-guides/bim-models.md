@@ -55,6 +55,7 @@ stand one above the other, and under 304 px the words drop their icons.
 
 Resting the pointer on a component says what it is, with its storey when the
 pane is wide enough. A click names it in a small pill and offers
+**Fragen** ([below](#asking-questions-in-chat)), **Anmerkung** from a tablet up, and
 **Eigenschaften**, which opens its property sets, quantities, materials and
 the **Ausblenden / Isolieren** switches beside the building, or as a sheet
 from the bottom in a narrow pane. The selected component is drawn and
@@ -444,10 +445,11 @@ something the model cannot decide, green for what passes.
 **Element names in an answer are links.** When the assistant names a wall, the
 name is a chip — click it and the model opens with that wall selected,
 highlighted and, where it helps, with everything else ghosted. It goes the other
-way too: with an element's **Eigenschaften** open, **Besprechen**
-starts a chat about exactly that element, carrying its GlobalId so the
-assistant queries the same one you are looking at rather than one it guessed
-from a description.
+way too: **Fragen** in a clicked element's pill asks about exactly that element,
+carrying its GlobalId so the assistant queries the same one you are looking at
+rather than one it guessed from a description. Beside a chat the element waits
+above the composer as „Bauteil · <Name>“ for the question you type; on the page
+it opens your conversation about the model beside it.
 
 The assistant can also answer with a **card**: a Raumbuch for one storey, one
 element with its property sets, or the diff between two revisions. Those cards

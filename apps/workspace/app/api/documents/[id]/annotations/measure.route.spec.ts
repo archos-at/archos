@@ -264,33 +264,30 @@ describe('a measurement is true of one Fassung', () => {
 })
 
 describe('whether the review view offers the tape', () => {
-  it('offers it on a PDF where the organization holds drawing measurement', async () => {
-    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: true, measureNeedsPdf: false })
-  })
+  it('offers it on a PDF where the organization holds drawing measurement, and not without', async () => {
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: true })
 
-  it('does not without the entitlement, nor on a DXF, and says only of the DXF that it needs a PDF', async () => {
     flags.measuring = false
-    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: false, measureNeedsPdf: false })
-
-    flags.measuring = true
-    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'site.dxf' })
-    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: false, measureNeedsPdf: true })
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: false })
   })
 
-  it('offers it on a picture as on a PDF, read as one scanned page', async () => {
-    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'baustelle.jpg', contentType: 'image/jpeg' })
-    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: true, measureNeedsPdf: false })
+  it.each([
+    ['a picture', 'baustelle.jpg', 'image/jpeg'],
+    ['a DXF', 'Lageplan.dxf', 'application/dxf'],
+    ['an office file', 'vertrag.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  ])('offers it on %s as on a PDF, measured on the pages it is shown as', async (_kind, filename, contentType) => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename, contentType })
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canAnnotate: true, canMeasure: true })
   })
 
-  it('offers neither Messen nor its reason on an office file, which carries Anmerkung only', async () => {
-    const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'vertrag.docx', contentType: docx })
-    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: false, measureNeedsPdf: false })
+  it('does not on a file without pages, which keeps its Anmerkungen', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'Notizen.txt', contentType: 'text/plain' })
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canAnnotate: true, canMeasure: false })
   })
 
   it('offers it on Meine Ablage as on a project, with Anmerkungen beside it', async () => {
     vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, scope: 'personal', projectId: null })
-    expect(await listAnnotations('doc_1', run)).toMatchObject({ canAnnotate: true, canMeasure: true, measureNeedsPdf: false })
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canAnnotate: true, canMeasure: true })
   })
 })
 

@@ -7,6 +7,7 @@ import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduli
 import { hardenedJobSecurityContext } from "../platform/security";
 import { scrapeAnnotations } from "../platform/scrape";
 import { cnpgClusterSpec, installBackupSecret, installCnpgScheduledBackup } from "./cnpg";
+import { moveVolumesToConfigured } from "./volume-move";
 import { APP_DB, CHECKPOINTS_DB, JOBS_DB, RUNTIME_ROLE, installPostgresRename, installRlsRoleRename } from "./postgres-rename";
 export { APP_DB, CHECKPOINTS_DB, JOBS_DB, RUNTIME_ROLE };
 import { CHECKPOINTS_SQL, JOBS_SQL, seaweedFilerSql } from "./postgres-sql";
@@ -38,6 +39,7 @@ export interface PgDsnOptions {
 export interface Postgres {
   operator: k8s.helm.v3.Release;
   cluster: k8s.apiextensions.CustomResource;
+  ready: pulumi.Resource[];
   initJob: k8s.batch.v1.Job;
   renameRlsRoles: (dependsOn: pulumi.Resource[]) => k8s.batch.v1.Job;
   pooler: k8s.apiextensions.CustomResource;
@@ -270,6 +272,16 @@ export function installPostgres(
     },
   );
 
+  const move = moveVolumesToConfigured(cfg, provider, {
+    namespace,
+    workload: cluster,
+    name: CLUSTER_NAME,
+    replicas: cfg.postgres.instances,
+    size: cfg.postgres.storageSize,
+    kind: "cnpg",
+  });
+  const ready: pulumi.Resource[] = [cluster, move];
+
   const rwHost = `${CLUSTER_NAME}-rw`;
 
   const poolerLabels = commonLabels("pgbouncer");
@@ -311,7 +323,7 @@ export function installPostgres(
         },
       },
     },
-    { provider, dependsOn: [cluster] },
+    { provider, dependsOn: ready },
   );
   if (cfg.postgres.pooler.instances > 1) {
     installPdb(POSTGRES_POOLER.name, namespace, provider, poolerPods, [pooler]);
@@ -336,7 +348,7 @@ export function installPostgres(
             databaseReclaimPolicy: "retain",
           },
         },
-        { provider, dependsOn: [cluster], protect: cfg.protectDataResources },
+        { provider, dependsOn: ready, protect: cfg.protectDataResources },
       )
     : undefined;
 
@@ -359,7 +371,7 @@ export function installPostgres(
             databaseReclaimPolicy: "retain",
           },
         },
-        { provider, dependsOn: [cluster], protect: cfg.protectDataResources },
+        { provider, dependsOn: ready, protect: cfg.protectDataResources },
       )
     : undefined;
 
@@ -377,7 +389,7 @@ export function installPostgres(
         databaseReclaimPolicy: "retain",
       },
     },
-    { provider, dependsOn: [cluster], protect: cfg.protectDataResources },
+    { provider, dependsOn: ready, protect: cfg.protectDataResources },
   );
 
   const appUser = encodeURIComponent(cfg.postgres.appUser);
@@ -444,7 +456,7 @@ export function installPostgres(
     passwords: { runtime: cfg.postgres.runtimePassword, scaler: cfg.postgres.scalerPassword },
   };
   const { job: renameJob, script: renameScript } = installPostgresRename(cfg, provider, namespace, renameWiring, [
-    cluster,
+    ...ready,
     appSecret,
     runtimeCredentials,
     scalerCredentials,
@@ -499,7 +511,7 @@ export function installPostgres(
     {
       provider,
       dependsOn: [
-        cluster,
+        ...ready,
         renameJob,
         initSqlCm,
         initDsnSecret,
@@ -515,6 +527,7 @@ export function installPostgres(
   return {
     operator,
     cluster,
+    ready,
     initJob,
     renameRlsRoles: (dependsOn) =>
       installRlsRoleRename(cfg, provider, namespace, renameWiring, renameScript, [renameJob, ...dependsOn]),

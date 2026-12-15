@@ -1,7 +1,7 @@
 {
   "name": "ARCHOS Design",
   "scope": "platform",
-  "revision": "2e47ab6319954e4f3c0b8e2257d3a17a898ae506b7303e99e5b6fae16d12db9e",
+  "revision": "93de3bd6321679af07fec723ad4a053a5c9239c1063381530e5f79341733c491",
   "fonts": [
     {
       "file": "fonts/GeneralSans-Italic.ttf",

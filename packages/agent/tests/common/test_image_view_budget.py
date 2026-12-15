@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 
+from agent.common.image_view_budget import MAX_CONTACT_SHEETS_PER_TURN
 from agent.common.image_view_budget import MAX_IMAGE_VIEWS_PER_TURN
 from agent.common.image_view_budget import MAX_OVERVIEW_VIEWS_PER_TURN
 from agent.common.image_view_budget import begin_image_view_budget
@@ -56,7 +57,7 @@ def test_at_most_two_of_the_six_are_whole_pages():
         assert overviews == [True] * MAX_OVERVIEW_VIEWS_PER_TURN + [False]
         regions = [try_consume_image_view("region") for _ in range(MAX_IMAGE_VIEWS_PER_TURN)]
         assert regions.count(True) == MAX_IMAGE_VIEWS_PER_TURN - MAX_OVERVIEW_VIEWS_PER_TURN
-        assert remaining_views_text() == "0 looks left this turn (0 of them whole pages)."
+        assert remaining_views_text() == "0 looks left this turn (0 of them whole pages, 0 contact sheets)."
     finally:
         end_image_view_budget(token)
     assert remaining_views_text() == ""  # outside a turn there is nothing to count down
@@ -67,6 +68,27 @@ def test_the_whole_pages_left_never_exceed_the_looks_left():
     try:
         for _ in range(MAX_IMAGE_VIEWS_PER_TURN - 1):
             try_consume_image_view("region")
-        assert remaining_views_text() == "1 look left this turn (1 of them whole pages)."
+        assert remaining_views_text() == "1 look left this turn (1 of them whole pages, 1 contact sheet)."
+    finally:
+        end_image_view_budget(token)
+
+
+def test_a_contact_sheet_spends_neither_whole_page_and_has_its_own_cap():
+    token = begin_image_view_budget()
+    try:
+        sheets = [try_consume_image_view("contact_sheet") for _ in range(MAX_CONTACT_SHEETS_PER_TURN + 1)]
+        assert sheets == [True] * MAX_CONTACT_SHEETS_PER_TURN + [False]
+        assert get_image_view_budget().overviews_remaining == MAX_OVERVIEW_VIEWS_PER_TURN
+        assert remaining_views_text() == "3 looks left this turn (2 of them whole pages, 0 contact sheets)."
+    finally:
+        end_image_view_budget(token)
+
+
+def test_a_deck_is_seen_whole_looked_into_and_seen_whole_again_in_one_turn():
+    token = begin_image_view_budget()
+    try:
+        spent = ["contact_sheet", "region", "region", "region", "contact_sheet"]
+        assert all(try_consume_image_view(kind) for kind in spent)
+        assert get_image_view_budget().remaining == MAX_IMAGE_VIEWS_PER_TURN - len(spent)
     finally:
         end_image_view_budget(token)

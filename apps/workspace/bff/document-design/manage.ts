@@ -6,6 +6,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { authorize, can } from '@/lib/authz/decide'
 import { ORG_PERMISSIONS, PROJECT_PERMISSIONS } from '@/lib/authz/permissions'
 import type { DesignSystemRow } from '@/lib/db/schema/design-systems'
+import { followAccent } from '@/shared/document-design/compiler/accent-ground.mjs'
 import {
   DESIGN_FILE,
   README_FILE,
@@ -109,6 +110,10 @@ async function baseSource(session: AuthorizedSession, from: string): Promise<Des
   return { design: row.design as DesignJson, readme: row.readme, files: source }
 }
 
+function followed(before: DesignJson, design: DesignJson | undefined): DesignJson {
+  return design ? (followAccent(before, design) as DesignJson) : before
+}
+
 function unusedFiles(source: DesignSource): string[] {
   const used = filesInUse(source.design, source.files)
   return [...source.files.keys()].filter((path) => !used.has(path))
@@ -166,7 +171,8 @@ export async function checkDesignSystem(
   input: DesignSystemCheckInput,
 ): Promise<{ accepted: boolean; problems: string[]; lifted: unknown[] }> {
   const base = await baseSource(session, input.from ?? PLATFORM_DEFAULT_ID)
-  const outcome = await compiled({ design: input.design, readme: input.readme ?? base.readme, files: base.files }, 'organization')
+  const design = followed(base.design, input.design)
+  const outcome = await compiled({ design, readme: input.readme ?? base.readme, files: base.files }, 'organization')
   return outcome.ok ? { accepted: true, problems: [], lifted: outcome.lifted } : { accepted: false, problems: outcome.problems, lifted: [] }
 }
 
@@ -177,7 +183,7 @@ export async function createDesignSystem(
   const projectId = input.projectId ?? null
   await requireManage(session, projectId)
   const base = await baseSource(session, input.from ?? PLATFORM_DEFAULT_ID)
-  const design = { ...(input.design ?? base.design), ...(input.name ? { name: input.name } : {}) }
+  const design = { ...followed(base.design, input.design), ...(input.name ? { name: input.name } : {}) }
   const source = { design, readme: input.readme ?? base.readme, files: base.files }
   const scope: CompiledScope = projectId ? 'project' : 'organization'
   const outcome = await accepted(source, scope)
@@ -212,7 +218,7 @@ export async function updateDesignSystemById(
   input: DesignSystemUpdateInput,
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const { row, source } = await storedSystem(await managedRow(session, id))
-  const next = { design: input.design ?? (row.design as DesignJson), readme: input.readme ?? row.readme, files: source }
+  const next = { design: followed(row.design as DesignJson, input.design), readme: input.readme ?? row.readme, files: source }
   return recompile(session, row, next, (outcome) => ({ source: new Map(), compiled: outcome.compiled.files }))
 }
 

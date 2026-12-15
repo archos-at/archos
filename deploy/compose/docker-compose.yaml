@@ -12,8 +12,8 @@
 #   postgres     - PostgreSQL for jobs and checkpoints
 #
 # One backend image runs as four processes (ADR-0082). The frontend reaches the
-# api role with BACKEND_URL for every HTTP call, and the chat role with
-# BACKEND_CHAT_URL for the WebSocket alone.
+# api role with BACKEND_URL for every other HTTP call, and the chat role with
+# BACKEND_CHAT_URL for the WebSocket and a design system's sample files.
 #
 # Build targets (backend only):
 #   dev     - Development build (includes CLI)
@@ -961,7 +961,12 @@ services:
     #     lets a conversion in flight at `docker compose up` finish.
     #   - --libreoffice-auto-start: start soffice at boot so the first upload
     #     does not pay its cold start inside the 120s budget.
-    image: gotenberg/gotenberg:8.37.0-libreoffice
+    # The image is the stock one with the brand default's faces installed
+    # (deploy/gotenberg/Dockerfile), so a draft that names General Sans renders in it.
+    image: ${GOTENBERG_IMAGE:-gotenberg:local}
+    build:
+      context: ../../packages/document-design/default/fonts
+      dockerfile: ../../../../deploy/gotenberg/Dockerfile
     command:
       [
         "gotenberg",

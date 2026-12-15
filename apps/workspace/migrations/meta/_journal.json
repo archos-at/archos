@@ -2299,10 +2299,24 @@
       "breakpoints": true
     },
     {
-      "idx": 330,
+      "idx": 328,
       "version": "7",
-      "when": 1797047100000,
-      "tag": "0330_agent_tool_renames_in_skills",
+      "when": 1797133400000,
+      "tag": "0328_annotation_passages",
+      "breakpoints": true
+    },
+    {
+      "idx": 329,
+      "version": "7",
+      "when": 1797219800000,
+      "tag": "0329_pptx_composes_decks",
+      "breakpoints": true
+    },
+    {
+      "idx": 331,
+      "version": "7",
+      "when": 1797392600000,
+      "tag": "0331_agent_tool_renames_in_skills",
       "breakpoints": true
     }
   ]

@@ -18,6 +18,7 @@ import { ANNOTATION_KINDS, DONE_HOWS, itemFactsViewFields, PERSON_KINDS, type An
 import { annotationPhotoViewSchema, photoIdsSchema } from '@/lib/annotation-photos/wire'
 import { AGENT_WAKE_TRIGGERS, WAKE_OUTCOMES } from './wake-states'
 import { ANNOTATION_ANCHORS, checkViewpointAnchor, viewpointInputSchema, viewpointSummarySchema } from './viewpoint-wire'
+import { checkPassageAnchor, passageSchema } from './passage-wire'
 import { importedTopicSchema } from './bcf-import-wire'
 import { carryViewFields } from './carry-wire'
 
@@ -83,10 +84,14 @@ export function placeProblem(place: PlaceInput): string | null {
   return null
 }
 
-export const checkPlace = (value: PlaceInput & { page: number; viewpoint?: unknown; finding?: unknown }, context: z.RefinementCtx) => {
+export const checkPlace = (
+  value: PlaceInput & { page: number; viewpoint?: unknown; passage?: unknown; finding?: unknown },
+  context: z.RefinementCtx
+) => {
   const problem = placeProblem(value)
   if (problem) context.addIssue({ code: 'custom', message: problem })
   checkViewpointAnchor(value, context)
+  checkPassageAnchor(value, context)
 }
 
 export const markMentionSchema = z
@@ -144,6 +149,9 @@ export const createAnnotationRequestSchema = z
     mentions: markMentionsSchema.optional(),
     photoIds: photoIdsSchema.optional(),
     viewpoint: viewpointInputSchema.optional(),
+    passage: passageSchema
+      .optional()
+      .describe('The words of a text file (Markdown, CSV, plain text) the mark is about; then it is a point on page 1.'),
     versionId: z.guid().optional(),
   })
   .strict()
@@ -319,6 +327,7 @@ export const annotationViewSchema = z.object({
   inks: personInksSchema.optional(),
   anchor: z.enum(ANNOTATION_ANCHORS).optional(),
   viewpoint: viewpointSummarySchema.nullable().optional(),
+  passage: passageSchema.nullable().optional(),
   sourceTopicGuid: z.string().nullable().optional(),
   imported: importedTopicSchema.nullable().optional(),
 })
@@ -328,7 +337,6 @@ export const annotationListResponseSchema = z.object({
   annotations: z.array(annotationViewSchema),
   canAnnotate: z.boolean(),
   canMeasure: z.boolean().optional(),
-  measureNeedsPdf: z.boolean().optional(),
   pilotiWakes: z.boolean().default(false),
   canInvite: z.boolean().optional(),
   canMeet: z.boolean().optional(),
@@ -486,6 +494,7 @@ export const internalAnnotationSchema = z.object({
   body: z.string(),
   basis: z.string().nullable(),
   finding: z.enum(FINDING_STATES).nullable().optional(),
+  passage: z.string().nullable().optional(),
   alsoIn: z.array(z.object({ documentName: z.string(), number: z.number().int(), page: z.number().int() })).optional(),
   assigneeName: z.string().nullable(),
   dueOn: z.string().nullable(),

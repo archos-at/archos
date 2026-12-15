@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type RefObject } from 'react'
 import { useAnswerOnPlan } from '@/features/chat/answer-on-plan'
-import { askFrameOn, dropAskFrame, useAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { askFrameOn, dropAskFrame, regionOf, useAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { askedAreaShown, dropAskedArea, useAskedArea } from '@/features/chat/asked-area'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
@@ -72,7 +72,7 @@ export function usePlanFrame({
   onAsk: (region: FramedRegion) => void
 }): PlanFrame {
   const [offered, setOffered] = useState<FramedRegion | null>(null)
-  const held = useAskFrame((state) => (state.frame?.documentId === documentId ? state.frame.region : null))
+  const held = useAskFrame((state) => (state.frame?.documentId === documentId ? regionOf(state.frame) : null))
   const offeredAt = useRef(0)
   const canAnnotate = review.canAnnotate
 

@@ -1798,6 +1798,22 @@ row, so no row can break them. The down is a hand-run rollback only: it unlinks 
 index over every link, and drops the four columns and their checks; a carried
 mark stays where it went.
 
+## document_annotations: a passage of a text (migration 0328)
+
+A mark on a Markdown, CSV or plain text file sits on its words
+([`document-annotations.md`](../architecture/document-annotations.md#marks-on-a-passage-of-a-text)).
+`anchor` now takes `passage` beside `page` and `view` (`document_annotations_anchor_known`).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `passage_exact` | `text` | 1 to 2000 characters; set exactly when `anchor` is `passage` (`document_annotations_passage_quoted`) | the words the mark is about, as they read on screen |
+| `passage_prefix` | `text` | at most 64 characters; only beside `passage_exact` | what stands just before them, to tell apart words that occur twice |
+| `passage_suffix` | `text` | at most 64 characters; only beside `passage_exact` | what stands just after them |
+
+A passage mark is a point on page 1 and no finding
+(`document_annotations_passage_is_a_pin`). The down deletes every passage mark
+with its thread.
+
 ## document_annotations: the answer it was set from (migration 0321)
 
 „Als Anmerkung“ under an answer sets it on the plan it was about, once

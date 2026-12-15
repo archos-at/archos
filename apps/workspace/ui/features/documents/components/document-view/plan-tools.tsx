@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type JSX } from 'react'
+import { Fragment, useId, useState, type JSX, type ReactNode } from 'react'
 import { MessageSquarePlus, MessageSquareText, Ruler, type LucideIcon } from 'lucide-react'
 import { FloatingNote, TOOLBAR_WORD, ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -11,7 +11,7 @@ import type { PlanTool } from './use-plan-marks'
 
 type BarTool = Exclude<PlanTool, 'room'>
 /** What a tool in hand waits for: its first place, or on a page with no scale the scale, set by the reader or by someone who may. */
-export type ArmedWait = PlanTool | 'setScale' | 'noScale'
+export type ArmedWait = PlanTool | 'chain' | 'sheet' | 'setScale' | 'noScale'
 
 const WORDS: ReadonlyArray<{ tool: BarTool; copy: 'measure' | 'annotate' | 'ask'; icon: LucideIcon; testId: string; attr: string }> = [
   { tool: 'measure', copy: 'measure', icon: Ruler, testId: 'plan-tool-measure', attr: 'drawing-measure-open' },
@@ -32,11 +32,13 @@ export function PlanTools({
   inHand,
   onArm,
   refused = {},
+  help = {},
 }: {
   offered: ReadonlySet<PlanTool>
   inHand: PlanTool | null
   onArm: (tool: PlanTool) => void
   refused?: Partial<Record<BarTool, string>>
+  help?: Partial<Record<BarTool, ReactNode>>
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const words = WORDS.filter(({ tool }) => offered.has(tool))
@@ -56,22 +58,25 @@ export function PlanTools({
             {word}
           </RefusedWord>
         ) : (
-          <Tooltip key={tool}>
-            <TooltipTrigger asChild>
-              <ToolbarTextButton
-                aria-pressed={pressedBy(tool, inHand)}
-                className={cn('text-foreground', TOOLBAR_WORD, pressedBy(tool, inHand) && ARMED)}
-                data-testid={testId}
-                data-attr={attr}
-                onClick={() => onArm(tool)}
-              >
-                {word}
-              </ToolbarTextButton>
-            </TooltipTrigger>
-            <TooltipContent side="top" className="max-w-56">
-              {t(`preview.drawingTools.hint.${copy}`)}
-            </TooltipContent>
-          </Tooltip>
+          <Fragment key={tool}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <ToolbarTextButton
+                  aria-pressed={pressedBy(tool, inHand)}
+                  className={cn('text-foreground', TOOLBAR_WORD, pressedBy(tool, inHand) && ARMED)}
+                  data-testid={testId}
+                  data-attr={attr}
+                  onClick={() => onArm(tool)}
+                >
+                  {word}
+                </ToolbarTextButton>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="max-w-56">
+                {t(`preview.drawingTools.hint.${copy}`)}
+              </TooltipContent>
+            </Tooltip>
+            {pressedBy(tool, inHand) && help[tool]}
+          </Fragment>
         )
       })}
     </div>

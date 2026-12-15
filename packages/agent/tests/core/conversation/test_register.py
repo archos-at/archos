@@ -136,13 +136,17 @@ class TestRun:
         seen: list[tuple] = []
 
         async def shallow(state):
-            seen.append((state.focus_file_name, state.focus_shelf))
+            element = state.focus_element.global_id if state.focus_element else None
+            seen.append((state.focus_file_name, state.focus_shelf, element))
             return await _shallow(state)
 
-        await harness["turn"](_ask("fass zusammen", focus_file_name="Plan.pdf", focus_shelf="session"), shallow)
+        door = {"global_id": "2O2Fr$t4X7Zf8NOew3FLOH", "ifc_class": "IfcDoor"}
+        await harness["turn"](
+            _ask("ist die breit genug?", focus_file_name="Haus.ifc", focus_shelf="session", focus_element=door), shallow
+        )
         await harness["turn"](_ask("welche OIB-Richtlinien gelten in Wien?"), shallow)
 
-        assert seen == [("Plan.pdf", "session"), (None, None)]
+        assert seen == [("Haus.ifc", "session", "2O2Fr$t4X7Zf8NOew3FLOH"), (None, None, None)]
 
 
 class TestTurnLedgers:

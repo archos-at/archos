@@ -35,6 +35,7 @@ import type { MarkSitePhotoView } from './site-photo-verdicts'
 import { messagePhotos } from '@/lib/annotation-photos/attach'
 import type { AnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
 import { viewpointSummaryOf } from './viewpoint-view'
+import { passageOfRow } from './passage-wire'
 
 type Names = ReadonlyMap<string, { name: string; ink?: number | null }>
 
@@ -187,6 +188,7 @@ export function toView(
     inks: inksOf(names, record, wake),
     anchor: record.anchor,
     viewpoint: record.viewpoint ? viewpointSummaryOf(record.viewpoint) : null,
+    passage: passageOfRow(record),
     sourceTopicGuid: record.sourceTopicGuid ?? null,
     ...(record.sourceAuthor || record.sourceDate || record.sourceWords
       ? {

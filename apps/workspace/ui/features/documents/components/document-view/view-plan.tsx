@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Download, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,8 @@ import type { RoomView } from '@/lib/document-rooms/wire'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { ArmedHint, PlanTools, offersWords, type ArmedWait } from './plan-tools'
+import { AnnotateHelp } from '../review/annotate-help'
+import { MeasureHelp } from '../review/measure/measure-help'
 import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
 import { LinkQuestionLine } from './link-question-line'
@@ -24,6 +26,8 @@ import { ReviewStageContext } from '../review/review-stage'
 import { RoomsScaleLine, ScaleSuggestion, scaleCheck } from './rooms-scale'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
+import { PassagePill } from './passage-pill'
+import { PassageMarksLayer } from './passage-marks-layer'
 import { ModelView } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
 import type { DocumentReview } from '../../hooks/use-document-review'
@@ -36,7 +40,8 @@ const CITED_PLACE_TINT = EVIDENCE_INK
 const NO_ROOMS: readonly RoomView[] = []
 
 export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
-  const { canPreview, isLoading, isModel, isTextual, pagesInWell, previewUrl, wellRef } = state
+  const { isLoading, pagesInWell, previewUrl, surface, wellRef } = state
+  const isModel = surface.kind === 'model'
   const fillsWell = isModel || pagesInWell
   const [well, setWell] = useState<HTMLDivElement | null>(null)
   const holdWell = useCallback(
@@ -65,8 +70,8 @@ export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting
           state={state}
           meeting={meeting}
           well={well}
-          loading={(isTextual || canPreview) && isLoading}
-          shown={canPreview && Boolean(previewUrl)}
+          loading={isLoading}
+          shown={Boolean(previewUrl)}
         />
       )}
     </div>
@@ -86,7 +91,7 @@ function PlanContent({
   loading: boolean
   shown: boolean
 }): JSX.Element {
-  const { actions, file, isHtmlView, isOfficeRendition, isTextual, previewText, t } = state
+  const { actions, file, previewText, surface, t } = state
   const bcfProject = isBcfFilename(file.filename) && state.showModels && state.scope !== 'officeShelf' ? state.projectId : null
   if (bcfProject) {
     return (
@@ -103,7 +108,7 @@ function PlanContent({
       />
     )
   }
-  if (isHtmlView) {
+  if (surface.kind === 'web') {
     return (
       <div
         className="bg-sheet h-full min-h-[320px] w-full max-w-[960px] overflow-hidden rounded-surface shadow-md"
@@ -114,20 +119,33 @@ function PlanContent({
     )
   }
   if (loading) {
-    return <PageMock skeleton caption={isOfficeRendition && !isTextual ? t('preview.renditionPending') : undefined} />
+    const converting = surface.kind === 'pages' && surface.converted
+    return <PageMock skeleton caption={converting ? t('preview.renditionPending') : undefined} />
   }
-  if (isTextual && previewText) {
-    return (
+  if (previewText) return <PlanText state={state} />
+  if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} well={well} /> : <PlanPicture state={state} />
+  return <PlanUnavailable state={state} />
+}
+
+function PlanText({ state }: { state: DocumentViewState }): JSX.Element | null {
+  const { file, passageMarks, previewText, t } = state
+  const sourceRef = useRef<HTMLDivElement | null>(null)
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null)
+  if (!previewText) return null
+  return (
+    <div ref={setFrame} className="relative h-fit w-full max-w-[720px]" data-testid="passage-frame">
       <FileTextPage
         text={previewText.text}
         truncated={previewText.truncated}
         contentType={file.contentType}
         truncatedLabel={t('preview.textTruncated')}
+        passageSource={file.id}
+        sourceRef={sourceRef}
       />
-    )
-  }
-  if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} well={well} /> : <PlanPicture state={state} />
-  return <PlanUnavailable state={state} />
+      {passageMarks && <PassageMarksLayer marks={passageMarks} sourceRef={sourceRef} />}
+      <PassagePill documentId={file.id} onAsk={state.askPassage} onMark={passageMarks?.mark ?? null} container={frame} />
+    </div>
+  )
 }
 
 function PlanPages({ state, meeting, well }: { state: DocumentViewState; meeting: ViewMeeting; well: HTMLElement | null }): JSX.Element {
@@ -250,6 +268,10 @@ function PlanPages({ state, meeting, well }: { state: DocumentViewState; meeting
               inHand={state.toolInHand}
               onArm={state.takeTool}
               refused={state.refusedTools}
+              help={{
+                measure: <MeasureHelp touch={state.layout.device !== 'pointer'} onSheet={review.tape.unscaled(review.tape.page ?? viewPage)} />,
+                point: <AnnotateHelp touch={state.layout.device !== 'pointer'} />,
+              }}
             />
           ) : null)
         }
@@ -289,8 +311,11 @@ const waitingTool = (
   if (inHand === 'ask') return frame.offered === null && frame.held === null ? 'ask' : null
   if (inHand === null) return null
   const { tape } = review
-  if (tape.mode === 'count' || tape.points.length > 0 || tape.reading !== null) return null
-  if (tape.unscaled(tape.page ?? page)) return !calibration.shown ? null : calibration.canCalibrate ? 'setScale' : 'noScale'
+  if (tape.mode === 'count' || tape.reading !== null) return null
+  if (tape.points.length > 0) return tape.mode === 'drawn' && tape.phase === 'placing' ? 'chain' : null
+  const unscaled = tape.unscaled(tape.page ?? page)
+  if (unscaled && tape.mode === 'drawn') return 'sheet'
+  if (unscaled) return !calibration.shown ? null : calibration.canCalibrate ? 'setScale' : 'noScale'
   return tape.mode === 'room' ? 'room' : 'measure'
 }
 
@@ -311,7 +336,7 @@ function PlanPicture({ state }: { state: DocumentViewState }): JSX.Element {
 }
 
 function PlanUnavailable({ state }: { state: DocumentViewState }): JSX.Element {
-  const { actions, canPreview, isHeld, isTextual, previewFailed, previewFailures, previewGone, previewMissing, t } = state
+  const { actions, isHeld, previewFailed, previewFailures, previewGone, previewMissing, t } = state
   const caption = previewGone
     ? t('preview.gone')
     : previewMissing
@@ -338,7 +363,7 @@ function PlanUnavailable({ state }: { state: DocumentViewState }): JSX.Element {
     )
   } else if (previewMissing || (previewFailed && isHeld)) {
     action = null
-  } else if (previewFailed && (canPreview || isTextual)) {
+  } else if (previewFailed) {
     action = (
       <Button
         type="button"

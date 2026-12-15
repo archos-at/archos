@@ -1,3 +1,4 @@
+import { DESIGN_PREVIEW_FORMATS } from '@/shared/design-systems/preview'
 import { z } from 'zod'
 import { pageQueryShape } from '@/lib/api/offset-page'
 
@@ -105,3 +106,34 @@ export type ProjectDesignSystemSetInput = z.infer<typeof projectDesignSystemSetS
 
 export const designSystemListQuerySchema = z.object({ ...pageQueryShape })
 export type DesignSystemListQuery = z.infer<typeof designSystemListQuerySchema>
+
+export const DESIGN_SYSTEM_IMPORT_MAX_FILES = 4
+
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
+
+const sentFileSchema = z
+  .object({
+    name: z.string().trim().min(1).max(255).describe('With its extension: .docx, .dotx, .pptx, .potx, .xlsx, .xltx or .pdf.'),
+    contentBase64: z
+      .string()
+      .min(1)
+      .max(Math.ceil(DESIGN_SYSTEM_MAX_BYTES / 3) * 4)
+      .regex(BASE64, 'contentBase64 must be standard base64'),
+  })
+  .strict()
+export type DesignSystemSentFile = z.infer<typeof sentFileSchema>
+
+const storedFileSchema = z.object({ documentId: z.guid().describe('From document-list.') }).strict()
+
+export const designSystemImportSchema = z.object({
+  files: z
+    .array(z.union([sentFileSchema, storedFileSchema]))
+    .min(1)
+    .max(DESIGN_SYSTEM_IMPORT_MAX_FILES),
+})
+export type DesignSystemImportInput = z.infer<typeof designSystemImportSchema>
+
+export const designSystemPreviewSchema = z.object({
+  format: z.enum(DESIGN_PREVIEW_FORMATS).describe('The sample to make: `pdf`, `docx`, `xlsx` or `pptx`.'),
+})
+export type DesignSystemPreviewInput = z.infer<typeof designSystemPreviewSchema>
