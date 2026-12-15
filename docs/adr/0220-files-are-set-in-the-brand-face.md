@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-15
 decision-makers: product owner
 consulted: ITF Free Font License 2.0 (17 Aug 2026) at fontshare.com/licenses/itf-ffl, checked by the product owner 2026-12-15; a specimen of General Sans beside ten open-licence faces, rendered 2026-12-15

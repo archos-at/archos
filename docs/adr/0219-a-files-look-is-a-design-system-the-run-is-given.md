@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-15
 decision-makers: product owner
 consulted: Anthropic's „Unhobbling agent harnesses“ (2026-12-08); Claude's public pdf, docx, xlsx and pptx skills and its Design System, Slides and Data artifact types, read 2026-12-15

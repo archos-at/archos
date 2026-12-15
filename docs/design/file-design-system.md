@@ -7,7 +7,7 @@ the brand default, the design system of `packages/brand`. Once an office has a d
 office's, and no skill, the runner and the agent change for it. Before the agent
 hands a file over, it looks at the file once.
 
-Status: proposed ([ADR-0219](../adr/0219-a-files-look-is-a-design-system-the-run-is-given.md),
+Status: accepted ([ADR-0219](../adr/0219-a-files-look-is-a-design-system-the-run-is-given.md),
 [ADR-0220](../adr/0220-files-are-set-in-the-brand-face.md)). A part is built
 only once its [slice](#slices) says so. Until slice 3 lands,
 [agent-code-execution.md § The office skills](agent-code-execution.md#the-office-skills)
