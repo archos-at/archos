@@ -1,4 +1,4 @@
-import { selectionWithin } from '@/components/ui/selection-pill'
+import { selectionWithin } from '@/components/ui/selection-within'
 import { MAX_PASSAGE_CHARS, type Passage } from '@/lib/annotations/passage-wire'
 import { quoteOf, spanOf, textNodesOf } from './passage-anchor'
 
