@@ -176,6 +176,10 @@
     "de": "Das Änderungslabel verschiebt sich beim Öffnen einer Änderung nicht mehr um ein Pixel und reagiert bei Mausbedienung nur noch auf Klicks direkt darauf. Das rote Label einer Brandschutz-Änderung und die Zahl auf einem „△“-Symbol sind im Dunkelmodus jetzt genauso gut lesbar wie im Hellmodus."
   },
   {
+    "en": "A chart ARCHOS puts in a Word file is now always a real chart, with its axis, the office's series colours and faces, even when it compares only two values; before, a short comparison could come out as plain dark bars without an axis.",
+    "de": "Ein Diagramm, das ARCHOS in ein Word-Dokument einfügt, ist jetzt immer ein echtes Diagramm – mit Achse sowie den Farben und Füllungen der Datenreihen des Büros, auch wenn es nur zwei Werte vergleicht; zuvor konnte ein kurzer Vergleich als einfache dunkle Balken ohne Achse erscheinen."
+  },
+  {
     "en": "A chart in a Word file or PDF no longer cuts a long label short.",
     "de": "Ein Diagramm in einer Word-Datei oder PDF schneidet lange Beschriftungen nicht mehr ab."
   },
@@ -3112,6 +3116,10 @@
     "de": "Beim Ziehen auf einem Plan, der als eigene Seite geöffnet ist, wird wieder ein Rahmen gezeichnet. Nach dem Hinein- und Zurückzoomen auf die passende Ansicht steht „Fragen · Anmerkung“ direkt unter dem Rahmen. Auf dem Tablet bleibt beim Dokument neben dem Chat die Senden-Schaltfläche erreichbar. Drücken Sie auf dem Plan einen Buchstaben, wird der entsprechende Buchstabe in der Antwort oberhalb des Eingabefelds angezeigt."
   },
   {
+    "en": "Dragging turns the model around the point you grabbed and follows your hand exactly; with an element selected it still turns around that element.",
+    "de": "Beim Ziehen dreht sich das Modell um den Punkt, an dem Sie es greifen, und folgt Ihrer Hand exakt; ist ein Element ausgewählt, dreht es sich weiterhin um dieses Element."
+  },
+  {
     "en": "Draw a box around any detail and ask Piloti about exactly that part of the page; the answer appears right beside it and can be kept as an annotation. Piloti's own findings arrive as suggestions you take over or dismiss.",
     "de": "Zeichnen Sie einen Rahmen um ein Detail und fragen Sie Piloti genau zu diesem Teil der Seite. Die Antwort erscheint direkt daneben und kann als Anmerkung gespeichert werden. Eigene Erkenntnisse von Piloti werden als Vorschläge angezeigt, die Sie übernehmen oder verwerfen können."
   },
@@ -5366,6 +5374,10 @@
   {
     "en": "Scheduled tasks keep running, now as a chat answer that files its result like any task.",
     "de": "Geplante Aufgaben laufen weiter, jetzt als Chat-Antwort, die ihr Ergebnis wie jede Aufgabe ablegt."
+  },
+  {
+    "en": "Scrolling over the model now zooms into whatever is under the pointer and stops when you stop, and a trackpad pinch zooms as far as your fingers spread.",
+    "de": "Beim Scrollen über das Modell wird jetzt auf den Bereich unter dem Mauszeiger gezoomt; sobald Sie aufhören, stoppt der Zoom. Mit einer Pinch-Geste auf dem Trackpad zoomen Sie entsprechend dem Abstand Ihrer Finger."
   },
   {
     "en": "Search finds anything the office holds, from anywhere with Ctrl+K: documents by their name, by what they are and by what they say, with the matching passage and page, plus annotations, folders, projects and conversations. It searches every project and the office shelf at once, or inside one project or folder.",
