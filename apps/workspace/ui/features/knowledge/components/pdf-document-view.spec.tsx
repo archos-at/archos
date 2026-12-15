@@ -195,7 +195,7 @@ describe('PdfDocumentView', () => {
     expect(mark.closest('[data-page]')?.getAttribute('data-page')).toBe('3')
   })
 
-  it('does not wander further than that', async () => {
+  it('looks through the rest of the document once the near pages come up empty (#1872)', async () => {
     state.pages = [
       { items: [run('Vorbemerkungen zum Verfahren', 740, 160)] },
       { items: [run('Inhaltsverzeichnis', 740, 100)] },
@@ -211,9 +211,9 @@ describe('PdfDocumentView', () => {
         highlight="Die Frist betraegt vier Wochen"
       />,
     )
-    await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(5))
-
-    await waitFor(() => expect(screen.queryByTestId('passage-mark')).toBeNull())
+    const mark = await screen.findByTestId('passage-mark')
+    expect(mark.closest('[data-page]')?.getAttribute('data-page')).toBe('5')
+    expect(screen.queryByText('Passage not found in the document')).toBeNull()
   })
 
   it('says so when every page it could look at has come up empty', async () => {

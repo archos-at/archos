@@ -24,9 +24,9 @@ export function usePassageAcrossDocument({
   highlight: string | null | undefined
   nearSearched: readonly number[] | null
 }): PassageAcrossDocument {
-  const [result, setResult] = useState<{ key: string; value: PassageAcrossDocument } | null>(null)
+  const [result, setResult] = useState<{ doc: PDFDocumentProxy; key: string; value: PassageAcrossDocument } | null>(null)
   const passage = highlight?.trim() ? highlight : null
-  const key = doc && passage ? `${doc.fingerprints[0] ?? ''}\u0000${page ?? ''}\u0000${passage}` : null
+  const key = doc && passage ? `${page ?? ''}\u0000${passage}` : null
   const wanted = Boolean(key) && (!page || nearSearched !== null)
 
   useEffect(() => {
@@ -38,12 +38,12 @@ export function usePassageAcrossDocument({
       return pageTextChunks(await readPageTextItems(pdfPage), pdfPage.getViewport({ scale: 1 }).transform)
     }
     void findPassagePage(order, readChunks, passage, () => cancelled, canvasMeasure()).then((located) => {
-      if (!cancelled) setResult({ key, value: { located, exhausted: located === null } })
+      if (!cancelled) setResult({ doc, key, value: { located, exhausted: located === null } })
     })
     return () => {
       cancelled = true
     }
   }, [doc, key, wanted])
 
-  return result && result.key === key ? result.value : IDLE
+  return result && result.doc === doc && result.key === key ? result.value : IDLE
 }
