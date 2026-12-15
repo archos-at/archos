@@ -7,11 +7,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
-import type { PlanTool } from './use-plan-marks'
+import { holds, type ArmedWait, type FileTool, type FileViewState } from '../../lib/file-view-machine'
 
-type BarTool = Exclude<PlanTool, 'room'>
-/** What a tool in hand waits for: its first place, or on a page with no scale the scale, set by the reader or by someone who may. */
-export type ArmedWait = PlanTool | 'chain' | 'sheet' | 'setScale' | 'noScale'
+type BarTool = Exclude<FileTool, 'room' | 'region'>
 
 const WORDS: ReadonlyArray<{ tool: BarTool; copy: 'measure' | 'annotate' | 'ask'; icon: LucideIcon; testId: string; attr: string }> = [
   { tool: 'measure', copy: 'measure', icon: Ruler, testId: 'plan-tool-measure', attr: 'drawing-measure-open' },
@@ -22,21 +20,18 @@ const WORDS: ReadonlyArray<{ tool: BarTool; copy: 'measure' | 'annotate' | 'ask'
 const ARMED =
   'bg-primary text-primary-foreground hover:bg-interaction-primary-hover hover:text-primary-foreground contrast-more:text-primary-foreground'
 
-export const offersWords = (offered: ReadonlySet<PlanTool>): boolean => WORDS.some(({ tool }) => offered.has(tool))
-
-const pressedBy = (tool: BarTool, inHand: PlanTool | null): boolean =>
-  tool === 'measure' ? inHand === 'measure' || inHand === 'room' : inHand === tool
+export const offersWords = (offered: ReadonlySet<FileTool>): boolean => WORDS.some(({ tool }) => offered.has(tool))
 
 export function PlanTools({
   offered,
-  inHand,
+  view,
   onArm,
   refused = {},
   help = {},
 }: {
-  offered: ReadonlySet<PlanTool>
-  inHand: PlanTool | null
-  onArm: (tool: PlanTool) => void
+  offered: ReadonlySet<FileTool>
+  view: FileViewState
+  onArm: (tool: FileTool) => void
   refused?: Partial<Record<BarTool, string>>
   help?: Partial<Record<BarTool, ReactNode>>
 }): JSX.Element | null {
@@ -62,8 +57,8 @@ export function PlanTools({
             <Tooltip>
               <TooltipTrigger asChild>
                 <ToolbarTextButton
-                  aria-pressed={pressedBy(tool, inHand)}
-                  className={cn('text-foreground', TOOLBAR_WORD, pressedBy(tool, inHand) && ARMED)}
+                  aria-pressed={holds(view, tool)}
+                  className={cn('text-foreground', TOOLBAR_WORD, holds(view, tool) && ARMED)}
                   data-testid={testId}
                   data-attr={attr}
                   onClick={() => onArm(tool)}
@@ -75,7 +70,7 @@ export function PlanTools({
                 {t(`preview.drawingTools.hint.${copy}`)}
               </TooltipContent>
             </Tooltip>
-            {pressedBy(tool, inHand) && help[tool]}
+            {holds(view, tool) && help[tool]}
           </Fragment>
         )
       })}

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { createJobSchema, patchJobSchema } from '@/lib/jobs/types'
 import { planDocumentSchema } from '@/lib/runs/plan-documents'
 import {
@@ -9,6 +10,7 @@ import {
   taskRunListQuerySchema,
 } from '@/lib/tasks/task-wire'
 import { reviewTaskSchema } from '@/lib/tasks/types'
+import { delegateTaskRequestSchema } from '@/lib/tasks/wire'
 import type { AgentOperation } from '../operation'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -61,6 +63,24 @@ export const tasksOperations = [
     params: projectParams,
     body: createJobSchema,
     load: () => import('@/app/api/projects/[id]/tasks/route'),
+  },
+  {
+    name: 'task-delegate',
+    domain: 'tasks',
+    summary: 'Hand a piece of work to a task',
+    description:
+      'Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` ' +
+      '(a norm check), `submission_check` (completeness of a submission), `document` (write a document and file it as a draft), ' +
+      '`revision` (revise a returned draft; takes the version it revises). `goal` is the work in the asker’s words. `due` is a ' +
+      'date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead ' +
+      '(in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `status`, ' +
+      '`conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.',
+    method: 'POST',
+    path: '/api/projects/[id]/tasks/delegate',
+    params: projectParams,
+    body: delegateTaskRequestSchema,
+    feature: FEATURE_FLAGS.taskAutomation,
+    load: () => import('@/app/api/projects/[id]/tasks/delegate/route'),
   },
   {
     name: 'task-update',

@@ -43,6 +43,7 @@ export interface AgentOperation {
   readonly params?: z.ZodObject
   readonly query?: z.ZodObject
   readonly body?: z.ZodType
+  readonly agentBody?: z.ZodType
   readonly bodyEncoding?: BodyEncoding
   readonly binaryResponse?: readonly string[]
   readonly readOnly?: boolean
@@ -56,6 +57,7 @@ export interface AgentOperation {
   readonly feature?: KnownFeatureFlag
   readonly requiresPersonConfirmation?: PersonConfirmation
   readonly spansProjects?: SpansProjects
+  readonly selfJudged?: true
   readonly inputDefaults?: OperationExample
   readonly rewriteInput?: (given: OperationExample) => OperationExample
   readonly links?: LinkKind

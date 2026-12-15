@@ -98,7 +98,7 @@ function toReplyView(
     createdBy: reply.createdBy,
     createdByName: nameOf(names, reply.createdBy),
     createdAt: reply.createdAt.toISOString(),
-    addressesPiloti: reply.addressesAgent,
+    addressesAgent: reply.addressesAgent,
     wokenBy: wakeOfReply(reply, wakes),
     mentions: reply.mentions,
     editedAt: reply.editedAt ? reply.editedAt.toISOString() : null,

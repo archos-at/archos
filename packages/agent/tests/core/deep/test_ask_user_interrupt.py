@@ -130,7 +130,7 @@ class TestRefusalsAskNobody:
             )
 
         assert person.prompts == []
-        assert "canvas__reply" in _reply(values)
+        assert "ops__annotation_reply_create" in _reply(values)
 
 
 class TestANewMessageIsNotAnAnswer:

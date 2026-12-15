@@ -14,18 +14,20 @@ from typing import Any
 
 import openpyxl
 import pytest
+from pydantic import BaseModel
 
 from agent import project_context
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.common import bff_http
-from agent.tools.bim import register as ifc_query
+from agent.tools.bim import model_query
 from agent.tools.documents import draft_store
 from agent.tools.documents import register as filing_tools
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import draft_namespace
 from agent.tools.execute.run import execute
+from agent.tools.workspace.client import ToolResult
 
 pytestmark = pytest.mark.code_runner
 
@@ -67,7 +69,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import ExcelJS from "exceljs";
 
 export default async function () {
-  const [handed] = (await readdir("/workspace/in")).filter((name) => name.startsWith("ifc_query-"));
+  const [handed] = (await readdir("/workspace/in")).filter((name) => name.startsWith("bim_model_query-"));
   const data = JSON.parse(await readFile(`/workspace/in/${handed}`, "utf8"));
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Raumbuch");
@@ -163,19 +165,6 @@ def _sheet(data: bytes) -> list[tuple[Any, ...]]:
     return list(workbook["Flächen"].iter_rows(values_only=True))
 
 
-def _bff(posted: list[tuple[dict[str, Any], dict[str, str]]]) -> Any:
-    def post_json(path: str, body: Any, *, timeout: float, headers: dict[str, str] | None = None) -> Any:
-        assert path == "/api/internal/document-versions"
-        posted.append((body, dict(headers or {})))
-        number = len(posted)
-        return {
-            "documentId": f"doc-{number}",
-            "version": {"id": f"ver-{number}", "documentId": f"doc-{number}", "state": "draft", "contentHash": "h"},
-        }
-
-    return post_json
-
-
 def _presenting(script: Path) -> str:
     code = script.read_text(encoding="utf-8").replace("export default async function ()", "async function make()", 1)
     return (
@@ -216,7 +205,7 @@ def _draft_cards(registry: CardRegistry) -> list[dict[str, Any]]:
     return [card for card in registry.snapshot() if card["type"] == "document_draft"]
 
 
-async def test_office_files_made_in_a_run_land_in_the_drafts_and_file_into_the_project(
+async def test_office_files_made_in_a_run_land_in_the_drafts(
     runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     design = _default_design()
@@ -276,26 +265,6 @@ async def test_office_files_made_in_a_run_land_in_the_drafts_and_file_into_the_p
     assert (await _stored(DOCX))[draft_store.VERSION_KEY] == 1
     assert {card["path"]: card["version"] for card in _draft_cards(conversation)} == {DOCX: 1, XLSX: 2, SVG: 1}
 
-    posted: list[tuple[dict[str, Any], dict[str, str]]] = []
-    monkeypatch.setattr(bff_http, "post_json", _bff(posted))
-    kinds = {
-        DOCX: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        XLSX: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        SVG: "image/svg+xml",
-    }
-    for path in kinds:
-        answer = await filing_tools.run_file_draft(path)
-        assert answer.startswith("Filed in the project"), answer
-
-    for (payload, headers), (path, kind) in zip(posted, kinds.items(), strict=True):
-        assert payload["op"] == "create_file"
-        assert payload["projectId"] == PROJECT
-        assert payload["filename"] == path.rsplit("/", 1)[-1]
-        assert payload["contentType"] == kind
-        assert base64.b64decode(payload["contentBase64"]) == _bytes(await _stored(path))
-        assert headers == bff_http.SignedEnvelope(header=ENVELOPE_HEADER, signature=ENVELOPE_SIG).headers()
-    assert _sheet(base64.b64decode(posted[1][0]["contentBase64"]))[3][1] == "Zimmer 2"
-
     print("runner e2e timings (s):", {name: round(seconds, 2) for name, seconds in timings.items()})
 
 
@@ -343,18 +312,22 @@ def _three_hundred_rooms() -> dict[str, Any]:
     return {"resolved": True, "op": "schedule", "model": {"filename": "Wohnbau.ifc"}, "schedule": {"storeys": storeys}}
 
 
+async def _answer_of(result: dict[str, Any]) -> str:
+    structured = {key: value for key, value in result.items() if key != "resolved"}
+    arguments = {"name": "bim-model-query", "input": {"body": {"op": result["op"]}}}
+    return await model_query.present(ToolResult(text="", structured=structured), arguments, {})
+
+
 async def test_a_raumbuch_of_300_rooms_is_built_from_a_handed_over_model_result(
     runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from decimal import Decimal
 
     result = _three_hundred_rooms()
-    monkeypatch.setattr(ifc_query, "get_organization_id_from_context", lambda: "org_e2e")
-    monkeypatch.setattr(ifc_query, "get_project_id_from_context", lambda: PROJECT)
-    monkeypatch.setattr(ifc_query, "run_bim_query", lambda **_: result)
-    answer = await ifc_query._query(ifc_query.IfcQueryInput(operation="schedule"), 25)
+    monkeypatch.setattr(model_query, "get_project_id_from_context", lambda: PROJECT)
+    answer = await _answer_of(result)
     kept = re.search(
-        r"Full result \(300 rooms, [^)]*\) at (/large_tool_results/ifc_query-schedule-[0-9a-f]+\.json)", answer
+        r"Full result \(300 rooms, [^)]*\) at (/large_tool_results/bim_model_query-schedule-[0-9a-f]+\.json)", answer
     )
     assert kept is not None, answer
     path = kept.group(1)
@@ -383,13 +356,17 @@ async def test_a_raumbuch_of_300_rooms_is_built_from_a_handed_over_model_result(
     assert _draft_cards(conversation) == [], "a file the run kept but never presented showed a card"
 
 
+class _QueryInput(BaseModel):
+    body: dict[str, Any]
+
+
 PER_STOREY = """
 import tools from "agent-tools";
 
 export default async function () {
-  const overview = await tools.ifc_query({ operation: "schedule" });
+  const overview = await tools.bim_model_query({ body: { op: "schedule" } });
   const storeys = overview.data.result.schedule.storeys.map((storey) => storey.storeyName);
-  const again = await Promise.all(storeys.map(() => tools.ifc_query({ operation: "schedule" })));
+  const again = await Promise.all(storeys.map(() => tools.bim_model_query({ body: { op: "schedule" } })));
   const small = overview.data.result.schedule.storeys
     .flatMap((storey) => storey.rooms.map((room) => ({ storey: storey.storeyName, room })))
     .filter(({ room }) => room.netFloorArea < 10).length;
@@ -399,34 +376,31 @@ export default async function () {
 """
 
 
-async def test_a_script_calls_ifc_query_itself_and_computes_on_each_answer(
+async def test_a_script_calls_the_model_query_itself_and_computes_on_each_answer(
     runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from langchain_core.tools import StructuredTool
 
     result = _three_hundred_rooms()
-    monkeypatch.setattr(ifc_query, "get_organization_id_from_context", lambda: "org_e2e")
-    monkeypatch.setattr(ifc_query, "get_project_id_from_context", lambda: PROJECT)
+    monkeypatch.setattr(model_query, "get_project_id_from_context", lambda: PROJECT)
     answered = iter(range(4))
 
-    def run_bim_query(**_: Any) -> dict[str, Any]:
+    def answer(_call: int) -> dict[str, Any]:
         keep = 3 - next(answered)
         schedule = {**result["schedule"], "storeys": result["schedule"]["storeys"][: max(keep, 1)]}
         return {**result, "schedule": schedule}
 
-    monkeypatch.setattr(ifc_query, "run_bim_query", run_bim_query)
-
-    async def query(**kwargs: Any) -> str:
-        return await ifc_query._query(ifc_query.IfcQueryInput(**kwargs), 25)
+    async def query(body: dict[str, Any]) -> str:
+        return await _answer_of(answer(0))
 
     tool = StructuredTool.from_function(
-        coroutine=query, name="ifc_query", description="ifc_query", args_schema=ifc_query.IfcQueryInput
+        coroutine=query, name="bim_model_query", description="bim_model_query", args_schema=_QueryInput
     )
 
-    report = await execute(runner_url, PER_STOREY, tools={"ifc_query": tool})
+    report = await execute(runner_url, PER_STOREY, tools={"bim_model_query": tool})
 
     assert report.startswith("status: ok"), report
-    assert "tools called: 4 (ifc_query ×4)" in report
+    assert "tools called: 4 (bim_model_query ×4)" in report
     value = json.loads(report.split("value: ", 1)[1].splitlines()[0])
     small = sum(1 for storey in result["schedule"]["storeys"] for room in storey["rooms"] if room["netFloorArea"] < 10)
     assert value == {

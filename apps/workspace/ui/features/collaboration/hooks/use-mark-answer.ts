@@ -34,7 +34,7 @@ export async function replyOnMark(
 ): Promise<MarkReplySent> {
   const { annotation, replyId, wake } = await markClient.reply(documentId, markId, {
     body: body.trim(),
-    ...(asksAgent ? { addressesPiloti: true } : {}),
+    ...(asksAgent ? { addressesAgent: true } : {}),
     ...(mentions.length > 0 ? { mentions } : {}),
   })
   const kept = annotation.replies.find((reply) => reply.id === replyId)?.mentions ?? []

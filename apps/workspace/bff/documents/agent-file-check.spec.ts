@@ -6,10 +6,8 @@ import { Document, Page, Text, renderToBuffer } from '@react-pdf/renderer'
 import { PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { aiProvenanceMarking } from '@/lib/ai-provenance'
-import { FileTooLargeError } from '@/lib/api/errors'
 import { withAiProvenancePdf } from '@/lib/pdf/xmp-metadata'
-import { AgentFileRefusedError, checkAgentFile, decodeAgentFileBase64, type AgentFileRefusal } from './agent-file-check'
-import { AGENT_FILE_MAX_BYTES } from './agent-file-types'
+import { AgentFileRefusedError, checkAgentFile, type AgentFileRefusal } from './agent-file-check'
 import {
   classicPdf,
   DOCX,
@@ -382,18 +380,5 @@ describe('SVG: the diagram parser’s rules', () => {
     ['an external image', '<image href="https://x.example/a.png"/>', 'external-relationship'],
   ] as const)('refuses %s', (_case, inner, refusal) => {
     expect(refusalOf(() => checkAgentFile(svg(inner), 'image/svg+xml'))).toBe(refusal)
-  })
-})
-
-describe('the size limit', () => {
-  it('answers 413 for a file over 25 MB decoded', () => {
-    const over = Buffer.alloc(AGENT_FILE_MAX_BYTES + 1).toString('base64')
-    expect(() => decodeAgentFileBase64(over)).toThrow(FileTooLargeError)
-    try {
-      decodeAgentFileBase64(over)
-    } catch (error) {
-      expect((error as FileTooLargeError).status).toBe(413)
-      expect((error as Error).message).toMatch(/25 MB/)
-    }
   })
 })

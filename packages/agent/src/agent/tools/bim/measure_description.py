@@ -5,7 +5,7 @@ _TOOL_DESCRIPTION = (
     "this window open into', 'wie hoch ist der Raum wirklich', 'wie weit ist die Tür von der Wand', "
     "'welche Bauteile begrenzen diesen Raum').\n"
     "\n"
-    "This is NOT a replacement for ifc_query. ifc_query reads the extracted index: it is fast, it "
+    "This is NOT a replacement for ops__bim_model_query. It reads the extracted index: it is fast, it "
     "covers the whole model, and it answers what the export WROTE DOWN — counts, storeys, property "
     "values, published quantities. Reach for it first for 'how many' and 'which ones'. Reach for "
     "ifc_measure when the file does not state the number and the geometry has to be read, or when a "

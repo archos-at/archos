@@ -14,9 +14,9 @@
 #               a value matches case-insensitively, a list of values means any one of them.
 #               `or_tool` names a native tool that does the same job (the check passes on it).
 #   uses:       tools the turn must have done the work with: a native tool's name as the model binds
-#               it (`remember`, `canvas__mark`) or a door operation; a list item means any one of them.
+#               it (`ops__task_delegate`, `canvas__highlight`) or a door operation; a nested list means any one of them.
 #               Which tool is the agent's for a job is `apps/workspace/bff/agent-api/exposure.config.ts`
-#               (the agent's entry, `native:<tool>`, hides the door's operation from the agent).
+#               (`agent: 'tool'` pins an operation as a named `ops__` tool; `native:<tool>` hides it).
 #   no_write:   true: nothing proposed (an ambiguous target is asked about, not guessed)
 #   no_workspace: true: the door was not used at all
 #   no_repeat:  operations a follow-up must not call again (the earlier turn already read them)
@@ -160,27 +160,27 @@ questions:
   - id: ws-remember-de
     question: "Merk dir für dieses Projekt: Die Bauherrin will alle Pläne zusätzlich als DWG."
     expect:
-      uses: [remember]
+      uses: [[ops__project_memory_create, project-memory-create]]
 
   - id: ws-task-create-de
     question: Leg für dieses Projekt einen Auftrag an, der jeden Montag die offenen Fristen prüft.
     expect:
-      uses: [create_task]
+      uses: [[ops__task_delegate, task-delegate]]
 
   - id: ws-mark-de
     question: Markier in der Baubeschreibung auf Seite 1 die Stelle mit der Raumhöhe.
     expect:
-      uses: [canvas__mark]
+      uses: [[ops__annotation_create, annotation-create]]
 
   - id: ws-model-count-de
     question: Wie viele Türen hat das IFC-Modell dieses Projekts?
     expect:
-      uses: [[ifc_query, ifc_measure]]
+      uses: [[ops__bim_model_query, ifc_measure]]
 
   - id: ws-model-measure-de
     question: Wie groß ist die Nettogrundfläche des Wohnzimmers im IFC-Modell?
     expect:
-      uses: [[ifc_measure, ifc_query]]
+      uses: [[ifc_measure, ops__bim_model_query]]
 
   - id: ws-search-documents-de
     question: Wo in unseren Projektunterlagen steht etwas zur Dachentwässerung?

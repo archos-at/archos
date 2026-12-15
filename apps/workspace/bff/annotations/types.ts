@@ -11,7 +11,7 @@ import {
   type PagePoint,
 } from './measure-shapes'
 import { checkFinding, FINDING_STATES, findingFields } from './finding'
-import { notRaisedViewSchema, setAsideViewSchema } from './set-aside-wire'
+import { setAsideViewSchema } from './set-aside-wire'
 import { markSitePhotoViewSchema } from './site-photo-verdicts'
 import { personInksSchema } from '@/lib/person-inks/wire'
 import { ANNOTATION_KINDS, DONE_HOWS, itemFactsViewFields, PERSON_KINDS, type AnnotationKind } from './item-facts'
@@ -39,7 +39,6 @@ export const MAX_ANNOTATION_BASIS = 300
 
 export const MAX_ANNOTATIONS_PER_DOCUMENT = 500
 export const MAX_REPLIES_PER_ANNOTATION = 200
-export const MAX_PROPOSALS_PER_CALL = 20
 
 const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'not a calendar day')
@@ -116,11 +115,37 @@ export const content = {
   dueOn: calendarDay.nullable().optional(),
 }
 
+export const MAX_FINDING_LINK = 80
+export const MAX_ASSIGNEE_QUERY = 200
+
+const AGENT_ONLY = 'Sent only by the workspace’s own agent; refused from anyone else. '
+
+export const agentMarkFields = {
+  proposed: z
+    .boolean()
+    .optional()
+    .describe(
+      AGENT_ONLY +
+        'Unset or true: a proposal, which counts once a person takes it over. false: set open in the asker’s name, only ' +
+        'when they asked for exactly this annotation; an office may allow only proposals.'
+    ),
+  link: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_FINDING_LINK)
+    .optional()
+    .describe(AGENT_ONLY + 'One short label that joins the same finding on several documents of this conversation.'),
+}
+
+export const AGENT_MARK_FIELDS = ['proposed', 'link'] as const
+
 export const createAnnotationRequestSchema = z
   .object({
     ...placeFields,
     ...content,
     ...findingFields,
+    ...agentMarkFields,
     mentions: markMentionsSchema.optional(),
     photoIds: photoIdsSchema.optional(),
     viewpoint: viewpointInputSchema.optional(),
@@ -132,6 +157,8 @@ export const createAnnotationRequestSchema = z
   .strict()
   .superRefine(checkPlace)
   .superRefine(checkFinding)
+  .refine(({ link, finding }) => !link || Boolean(finding), 'a link goes with a finding')
+  .refine(({ link, findingGroupId }) => !(link && findingGroupId), 'a link or a group, not both')
 export type CreateAnnotationRequest = z.input<typeof createAnnotationRequestSchema>
 
 export const updateAnnotationRequestSchema = z
@@ -154,9 +181,20 @@ export const updateAnnotationRequestSchema = z
     finding: findingFields.finding,
     findingGroupId: findingFields.findingGroupId,
     expectedStatus: z.enum(ANNOTATION_STATUSES).optional(),
-    delegateToPiloti: z.boolean().optional(),
+    delegateToAgent: z.boolean().optional(),
     carryToCurrent: z.literal(true).optional(),
     undoCarry: z.literal(true).optional(),
+    assignee: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_ASSIGNEE_QUERY)
+      .nullable()
+      .optional()
+      .describe(AGENT_ONLY + 'The assignee by name or email, resolved among the people who may answer here; null clears it.'),
+    note: text(MAX_ANNOTATION_BODY)
+      .optional()
+      .describe(AGENT_ONLY + 'Required from it: one sentence on what it changed, posted as its reply in the thread.'),
   })
   .strict()
   .refine(({ expectedStatus: _, ...changes }) => Object.keys(changes).length > 0, 'nothing to change')
@@ -167,10 +205,12 @@ export const updateAnnotationRequestSchema = z
   )
 export type UpdateAnnotationRequest = z.input<typeof updateAnnotationRequestSchema>
 
+export const AGENT_UPDATE_FIELDS = ['assignee', 'note'] as const
+
 export const createReplyRequestSchema = z
   .object({
     body: text(MAX_ANNOTATION_BODY),
-    addressesPiloti: z.boolean().optional(),
+    addressesAgent: z.boolean().optional(),
     mentions: markMentionsSchema.optional(),
     photoIds: photoIdsSchema.optional(),
   })
@@ -193,7 +233,7 @@ export const annotationReplyViewSchema = z.object({
   createdBy: z.string(),
   createdByName: z.string().nullable(),
   createdAt: z.string(),
-  addressesPiloti: z.boolean().default(false),
+  addressesAgent: z.boolean().default(false),
   wokenBy: z.enum(AGENT_WAKE_TRIGGERS).nullable().optional(),
   mentions: z.array(markMentionSchema).optional(),
   editedAt: z.string().nullable().optional(),
@@ -326,9 +366,9 @@ export const REPLY_MARK_CLOSED_REASON = 'mark-closed'
 
 export const replyIsForAgent = (
   mark: { authorKind: AnnotationAuthor; kind: AnnotationKind },
-  reply: { authorKind: AnnotationAuthor; addressesPiloti: boolean }
+  reply: { authorKind: AnnotationAuthor; addressesAgent: boolean }
 ): boolean =>
-  reply.authorKind === 'person' && (reply.addressesPiloti || (isAgentKind(mark.authorKind) && mark.kind === 'question'))
+  reply.authorKind === 'person' && (reply.addressesAgent || (isAgentKind(mark.authorKind) && mark.kind === 'question'))
 
 export const agentRepliedSince = (
   replies: ReadonlyArray<{ authorKind: AnnotationAuthor; createdAt: Date | string }>,
@@ -392,30 +432,6 @@ export function isOverdue(annotation: Pick<AnnotationView, 'status' | 'dueOn'>, 
   return annotation.status === 'open' && annotation.dueOn !== null && annotation.dueOn < today
 }
 
-const proposalFields = {
-  ...placeFields,
-  kind: content.kind,
-  body: content.body,
-  basis: content.basis,
-  ...findingFields,
-  viewpoint: viewpointInputSchema.optional(),
-  passage: passageSchema.optional(),
-}
-
-export const annotationProposalSchema = z.object(proposalFields).strict().superRefine(checkPlace).superRefine(checkFinding)
-export type AnnotationProposal = z.input<typeof annotationProposalSchema>
-
-export const MAX_FINDING_LINK = 80
-
-const agentProposalSchema = z
-  .object({ ...proposalFields, link: z.string().trim().min(1).max(MAX_FINDING_LINK).optional() })
-  .strict()
-  .superRefine(checkPlace)
-  .superRefine(checkFinding)
-  .refine(({ link, finding }) => !link || Boolean(finding), 'a link goes with a finding')
-  .refine(({ link, findingGroupId }) => !(link && findingGroupId), 'a link or a group, not both')
-export type AgentAnnotationProposal = z.input<typeof agentProposalSchema>
-
 export const MAX_POINT_LABEL = 80
 export const MAX_HIGHLIGHT_LABEL = 120
 
@@ -424,53 +440,8 @@ const internalOpBase = {
   documentId: z.guid().optional(),
 }
 
-export const MAX_ASSIGNEE_QUERY = 200
-
 export const internalAnnotationRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('list'), ...internalOpBase }).strict(),
-  z
-    .object({
-      op: z.literal('propose'),
-      ...internalOpBase,
-      proposals: z.array(agentProposalSchema).min(1).max(MAX_PROPOSALS_PER_CALL),
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('create'),
-      ...internalOpBase,
-      marks: z.array(agentProposalSchema).min(1).max(MAX_PROPOSALS_PER_CALL),
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('update'),
-      ...internalOpBase,
-      annotationId: z.guid(),
-      status: z.enum(['open', 'resolved', 'dismissed']).optional(),
-      assignee: z.string().trim().min(1).max(MAX_ASSIGNEE_QUERY).nullable().optional(),
-      dueOn: content.dueOn,
-      kind: z.enum(PERSON_KINDS).optional(),
-      body: content.body.optional(),
-      expectedStatus: z.enum(ANNOTATION_STATUSES).optional(),
-      note: content.body,
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('delete'),
-      ...internalOpBase,
-      annotationId: z.guid(),
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('reply'),
-      ...internalOpBase,
-      annotationId: z.guid(),
-      body: content.body,
-    })
-    .strict(),
   z.object({ op: z.literal('room'), ...internalOpBase }).strict(),
   z
     .object({
@@ -544,72 +515,4 @@ export const internalAnnotationListResponseSchema = z.object({
   documentId: z.string(),
   documentName: z.string(),
   annotations: z.array(internalAnnotationSchema),
-})
-
-const internalSetMarkSchema = z.object({
-  id: z.string(),
-  number: z.number().int(),
-  page: z.number().int(),
-  shape: z.enum(ANNOTATION_SHAPES),
-  x: z.number(),
-  y: z.number(),
-  w: z.number().nullable(),
-  h: z.number().nullable(),
-  points: measurePointsSchema.nullable().optional(),
-  reading: keptReadingSchema.nullable().optional(),
-  kind: z.enum(ANNOTATION_KINDS),
-  body: z.string(),
-  finding: z.enum(FINDING_STATES).nullable().optional(),
-  findingGroupId: z.string().nullable().optional(),
-})
-
-export const internalAnnotationProposeResponseSchema = z.object({
-  documentId: z.string(),
-  documentName: z.string(),
-  proposed: z.array(internalSetMarkSchema),
-  notRaised: z.array(notRaisedViewSchema).optional(),
-})
-
-export const internalAnnotationCreateResponseSchema = z.object({
-  documentId: z.string(),
-  documentName: z.string(),
-  created: z.array(internalSetMarkSchema),
-  notRaised: z.array(notRaisedViewSchema).optional(),
-})
-
-const internalMarkFieldsSchema = z.object({
-  status: z.enum(ANNOTATION_STATUSES).optional(),
-  assigneeUserId: z.string().nullable().optional(),
-  assigneeName: z.string().nullable().optional(),
-  dueOn: z.string().nullable().optional(),
-  kind: z.enum(ANNOTATION_KINDS).optional(),
-  body: z.string().optional(),
-})
-export type InternalMarkFields = z.infer<typeof internalMarkFieldsSchema>
-
-export const internalAnnotationUpdateResponseSchema = z.object({
-  documentId: z.string(),
-  documentName: z.string(),
-  annotationId: z.string(),
-  number: z.number().int(),
-  status: z.enum(ANNOTATION_STATUSES),
-  before: internalMarkFieldsSchema,
-  after: internalMarkFieldsSchema,
-  noted: z.boolean(),
-})
-
-export const internalAnnotationDeleteResponseSchema = z.object({
-  documentId: z.string(),
-  documentName: z.string(),
-  annotationId: z.string(),
-  number: z.number().int(),
-  body: z.string(),
-})
-
-export const internalAnnotationReplyResponseSchema = z.object({
-  documentId: z.string(),
-  documentName: z.string(),
-  annotationId: z.string(),
-  number: z.number().int(),
-  replies: z.number().int(),
 })

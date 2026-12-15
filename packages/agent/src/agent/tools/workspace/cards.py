@@ -156,3 +156,36 @@ def emit_revision_compare_card(structured: object, call_input: dict[str, Any] | 
             return index + 1
     registry.add(card)
     return len(registry)
+
+
+def _task_text(value: Any) -> str | None:
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def emit_task_card(body: dict[str, Any], *, goal: str, kind: str) -> bool:
+    registry = get_card_registry()
+    if registry is None:
+        return False
+
+    task_id = _task_text(body.get("taskId"))
+    if not task_id:
+        logger.warning("Task API answered without a task id; no card emitted")
+        return False
+
+    card = {
+        "type": "task_created",
+        "task_id": task_id,
+        "kind": _task_text(body.get("kind")) or kind,
+        "title": _task_text(body.get("title")) or goal,
+        "goal": goal,
+        "due_at": _task_text(body.get("dueAt")),
+        "conversation_id": _task_text(body.get("conversationId")),
+    }
+    try:
+        validated = answer_card_adapter.validate_python(card).model_dump(exclude_none=True)
+    except ValidationError:
+        logger.exception("Failed to build task_created card for %s", task_id)
+        return False
+    registry.add(validated)
+    logger.info("Emitted task_created card (task=%s kind=%s)", task_id, card["kind"])
+    return True

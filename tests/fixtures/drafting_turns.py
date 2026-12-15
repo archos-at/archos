@@ -36,7 +36,7 @@ COMMISSION = DraftingCase(
     id="commission",
     prompt="Schreib mir einen Aktenvermerk zur Besprechung mit der MA 37 über den Fluchtweg",
     required_tools=("write_file", "present_draft"),
-    forbidden_tools=("file_draft",),
+    forbidden_tools=("conversation_draft_file",),
     card=UNFILED,
 )
 
@@ -44,7 +44,7 @@ REVISE = DraftingCase(
     id="revise",
     prompt="Kürze Punkt 3 des Aktenvermerks",
     required_tools=("edit_file",),
-    forbidden_tools=("write_file", "file_draft"),
+    forbidden_tools=("write_file", "conversation_draft_file"),
     seed={_FILE_NOTE: _SEEDED_DRAFT},
     card=UNFILED,
 )
@@ -52,7 +52,7 @@ REVISE = DraftingCase(
 FILE = DraftingCase(
     id="file",
     prompt="Leg den Aktenvermerk ins Projekt ab",
-    required_tools=("file_draft",),
+    required_tools=("conversation_draft_file",),
     seed={_FILE_NOTE: _SEEDED_DRAFT},
     card=FILED,
 )

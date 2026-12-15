@@ -48,8 +48,14 @@ export function isPinnedForAgent(name: string): boolean {
   return entry?.agent === 'tool' && !entry.withheld
 }
 
+export const PINNED_TOOL_GROUP = 'ops'
+
 export function pinnedToolName(name: string): string {
   return name.replaceAll('-', '_')
+}
+
+export function pinnedModelToolName(name: string): string {
+  return `${PINNED_TOOL_GROUP}__${pinnedToolName(name)}`
 }
 
 export function agentWritesOf(name: string): AgentWrites {

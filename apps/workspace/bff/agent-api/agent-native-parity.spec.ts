@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 import { EXPOSURE } from './exposure.config'
+import { pinnedToolName } from './exposure'
 
 // Nothing for the agent alone (headless-first.md): every bound tool names its operation, or why no person needs it.
 type Category = 'agent-mechanics' | 'external-service' | 'owed'
@@ -45,26 +46,19 @@ const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }
     category: 'external-service',
     reason: 'a proxied search; the person has a browser',
   },
-  file_draft: {
-    category: 'owed',
-    reason: 'filing a draft into the project: bind it to document-version creation',
-  },
   propose_file_change: {
     category: 'owed',
     reason: 'move, rename, folder: bind it to the document and folder operations',
   },
-  project_lookup: {
-    category: 'owed',
-    reason: 'reading another project: bind it to the cross-project search operation',
-  },
 }
 
-const OWED_AT_MOST = 3
+const OWED_AT_MOST = 1
 
 function nativeTools(): Set<string> {
   const tools = new Set<string>()
-  for (const exposure of Object.values(EXPOSURE)) {
+  for (const [name, exposure] of Object.entries(EXPOSURE)) {
     const agent = (exposure as { agent?: unknown }).agent
+    if (agent === 'tool') tools.add(pinnedToolName(name))
     if (typeof agent === 'string' && agent.startsWith('native:')) {
       tools.add(agent.slice('native:'.length).replace(/^canvas__/, ''))
     }
@@ -80,7 +74,7 @@ describe('nothing for the agent alone', () => {
     )
     expect(
       unexplained,
-      'bind each to its operation (agent: native:<tool>) or list it in AGENT_ONLY'
+      'pin its operation (agent: \'tool\'), bind it (agent: native:<tool>) or list it in AGENT_ONLY'
     ).toEqual([])
   })
 

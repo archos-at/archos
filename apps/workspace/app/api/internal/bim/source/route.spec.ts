@@ -5,8 +5,8 @@
  *
  * This route names the file of the raw `.ifc` in the file service to a caller
  * holding a service token and a person's signed request context, which makes it the most
- * consequential of the two internal BIM routes. The assertions below are the
- * ones that keep it from being a wider door than `POST /api/internal/bim/query`:
+ * consequential of the internal BIM routes. The assertions below are the
+ * ones that keep it from being a wider door than the project's model list:
  * the same envelope, the same `ifc-models` gate, the same project + Archiv scope, the same refusal
  * to treat a model that is still extracting as one that can be read.
  */

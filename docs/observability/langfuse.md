@@ -100,14 +100,14 @@ Trace metadata on the root:
 | `turn_trigger`, `trigger_event_id` | on a turn an event woke, not typed (`user_message.trigger`, the BFF's wake job; ADR-0106): the kind (`thread_mention`, `thread_reply`, `assigned`) and the id of the reply or assignment that woke it. Recorded by the socket (`record_turn_trigger`) with the tag `trigger:<kind>`; absent on a typed turn The trace id's turn is `wakeTurnId(<event id>)`, the same id as the `agent_wakes` row and the job. A wake that started no turn (a cap, the switch, rights lost, a spent budget) has no model call and so no trace: it is on its `agent_wakes` row and in the WorkOS audit trail, as `piloti.wake.suppressed` when it was held (`lib/annotations/wake.ts`), as `piloti.wake.ended` when the job was refused or gave up (`lib/annotations/wake-audit.ts`) |
 | `question_language`, `question_language_confidence`, `answer_language_instructed` | the language py3langid calls the person's newest message (ISO 639-1, or `undetermined` for one too short to call), its probability, and whether the turn context ended with the line telling the model to answer in it: only for a confident call that is not German (`common/question_language.py`, recorded by `agent.run`). A turn answered in German with `answer_language_instructed: true` is the model ignoring the line. |
 | `steer_count` | on a turn the asker steered: how many of their notes (`steer`, typed while the turn ran) it has read so far, recorded by the agent node each time it reads one (`turn_steering._announce_steer`). With the tag `steered` |
-| `thread_reply` | on a turn asked to answer in an Anmerkung's thread (`reply_in_thread`): `replied` (the model called `canvas__reply` on that mark), `skipped` (it did not, so the socket posts the answer in the thread after the turn, `agent.turn.annotation_reply`), or `skipped_withheld` (it did not, and the conversation drew on a restricted folder, so nothing is posted). Recorded when the turn leaves the canvas (`settle_thread_reply`). The fallback's own post runs after the trace closes and is not an observation; this value is what keeps a model that stops replying in threads visible |
+| `thread_reply` | on a turn asked to answer in an Anmerkung's thread (`reply_in_thread`): `replied` (the model called `ops__annotation_reply_create` on that mark), `skipped` (it did not, so the socket posts the answer in the thread after the turn, `agent.turn.annotation_reply`), or `skipped_withheld` (it did not, and the conversation drew on a restricted folder, so nothing is posted). Recorded when the turn leaves the canvas (`settle_thread_reply`). The fallback's own post runs after the trace closes and is not an observation; this value is what keeps a model that stops replying in threads visible |
 | `answer_excerpt_chars` | on a turn asked about a selected part of an earlier answer (`user_message.answer_excerpt`): the length of that part, recorded by `conversation_register._finished`. Absent on every other turn |
 | `focus_region_viewed` | on a turn with a box only: whether a region view (`look` with `region`) ran, read off the turn's image budget (`conversation_register._finished`). `false` is a turn that answered about a drawing it never looked at |
 
 Tags, the trace list's fast filter: `outcome:<…>`, `route:<…>`,
 `confidence:<…>`, `capped:<…>`, `citations-removed`, `quote-not-found`,
 `research-truncated`, `handed-off`, `error:<code>`, `feature:ifc`,
-`feature:cross-project` (a `project_lookup` ran), `feature:canvas` (a canvas
+`feature:cross-project` (a `cross-project-*` lookup ran), `feature:canvas` (a canvas
 tool ran), `feature:execute` (a script ran in the code runner), `surface:document-workspace` (the question was asked about a place on a
 document or in one of its Anmerkungen's threads; `surface:review-canvas` before 2026-12-10), `steered` (the asker typed a note the
 turn read mid-run), `trigger:<kind>` (an event woke the turn),
@@ -117,16 +117,20 @@ turn read mid-run), `trigger:<kind>` (an event woke the turn),
 identity attributes on. Tags are labels, never ids or text, with the one
 exception of the tenant tag.
 
-Each `project_lookup` call (ADR-0094) is also a `retrieve.project_lookup`
-retriever observation, as `knowledge_search` is: its input the action and the
-body sent (`scope`, `query`, `offset`, `openFoldersOnly`), its output what came
+Each `cross-project-*` lookup the agent makes (ADR-0094; the pinned tools
+`ops__cross_project_*`, rendered by `tools/cross_project/presenter.py`) is also
+a `retrieve.project_lookup` retriever observation, as `knowledge_search` is:
+its input the action (`search`, `find`, `brief`) and the body sent (`scope`,
+`query`, `offset`, `openFoldersOnly`), or `refused` with the door's code, its output what came
 back as data, never passage text: `projects_in_scope`, `projects_searched`,
 `next_offset`, the counts of passages, decisions and permit records, each
 project named by id and status, and the picked passages by project, file, page
 and score, with each pick's `solved` and the pool's `solved_any` and
 `injection_flagged` when the hit judge ran (ADR-0064 use 11; `judged: false`
-when it did not). A refusal is `{"refused": <code>}`: `no_envelope`, `not_found`,
-`audience_changed`, `invalid`, `unreachable` or `invalid_arguments`.
+when it did not). A refusal is `{"refused": <code>}`: `not_found`, `audience_changed`, or the
+door's problem code (`VALIDATION_FAILED` and the like). A run with no envelope
+or a door it cannot reach is the `workspace.call` step's, as for every pinned
+operation.
 
 Each „Im Büro behandelt“ search (`POST /v1/collections/similar`) is a root
 trace `similar-passages` holding one `retrieve.similar_passages` retriever
@@ -152,20 +156,22 @@ by name: `proj_<uuid>`, `office_shelf_<org>`) and `below_meaning_floor` (the
 documents dropped because they matched by meaning alone below the floor).
 Metadata: `prefilter`, `collections`, `candidates`, `documents`,
 `below_meaning_floor`. A grouped search without the purpose
-(the cross-project lookup) is traced where it runs, as
+(the cross-project lookup) is traced where the agent's presenter renders it, as
 `retrieve.project_lookup`, never twice. The browser's side of the same search
 is PostHog's `search_issued`, and the route's `Server-Timing` header splits its
 time into `sql` and `content` ([`posthog-events.md`](posthog-events.md)).
 
 Each canvas tool (the `canvas` function group, `tools/canvas/`) is a tool
 observation of its own (`canvas__room`, `canvas__point`,
-`canvas__highlight`, `canvas__marks`, `canvas__mark`, `canvas__update`,
-`canvas__delete`, `canvas__reply`), and under it a `canvas.<tool>` step
+`canvas__highlight`, `canvas__marks`, and the pinned `ops__annotation_create`,
+`ops__annotation_update`, `ops__annotation_delete`, `ops__annotation_reply_create`,
+whose presenter writes `canvas.mark`, `canvas.update`, `canvas.delete`, `canvas.reply`
+beside the `workspace.call` step), and under it a `canvas.<tool>` step
 (`calls.observe`): its input the page, whether a region was asked, how many
-marks were sent and whether `open`, which fields an `update` changes; its
+marks landed, which fields an `update` changes; its
 output counts and numbers, never the text of a mark, a reply, a note or a
 label, nor a person's name: the document id, and `annotations`, `live` and
-`by_kind` for `marks`, `proposed` (or `created`) and `pages` for `mark`, the
+`by_kind` for `marks`, `proposed`, `created` and `pages` for `mark`, the
 mark's `number`, the changed `fields`, its `status` and whether the note was
 posted (`noted`) for `update`, `number` and `deleted` for `delete`, the mark's
 `number` and its `replies` for `reply`, `peers`,
@@ -201,11 +207,11 @@ difference is reading the documents, the busy retries and keeping the files),
 and, on `error` or `timeout`, `stderr_first_line` (200 characters). Never the
 script, its value, its stdout, the rest of stderr or a file's bytes: the
 script holds the office's data. Per run the scores `execute-status`,
-`execute-files-made` and `execute-runs-to-file`, and when `file_draft` first
+`execute-files-made` and `execute-runs-to-file`, and when `conversation_draft_file` first
 files a file a run made, `execute-files-filed` ([Scores](#scores)); a run's
 scores carry the item `run:<n>`, so the turn's runs are told apart. A kept file
 is stamped `made_by: execute` in the working directory, which is how
-`file_draft` knows it.
+`conversation_draft_file` knows it.
 
 Each steering note the turn reads (`common/steering.py`) is a `turn.steer`
 step under the decision that read it: its input the `round` it was read in,
@@ -462,11 +468,11 @@ a name is written but not declared, or declared but not listed here.
 | `turn-slots-stranded` | numeric | agent, when the turn's workflow stream stops | only when it is above zero: the admission slots (ADR-0040 L3) the turn's workflow still held when the turn ended, because its teardown outran `PRODUCER_TEARDOWN_SECONDS`; the stream gave them back (`agent_host/workflow_stream.py`). Before, such a slot was renewed for as long as the teardown ran and the organization was refused „several answers in progress" with nothing running. Any value is a teardown that hangs, worth its trace |
 | `work-report-matches` | boolean | agent, at the terminal | on a work turn (`kind: work`, ADR-0123) only: true when the report's `proposed` list is as long as the proposal cards the turn showed. The comment says both counts (`reported N, filed M`). The report's `proposed` lines are derived from the proposals the turn's writes filed, so false is a proposal card no write stands behind |
 | `answer-frontmatter-unparsed` | numeric | agent, the deep harness's settle | only when above zero: the parts of a Markdown answer the settle could not read and kept as written (`common/answer_markdown.py`); the comment names each, `header` (a header line other than `topic`, or a `verdict` without `value \| subject`) or `card` (a `card` fence that is not JSON, shown as code). Above zero is a model writing the answer form wrong |
-| `thread-answered-in-place` | boolean | agent, when the turn leaves the canvas | on a turn asked to answer in an Anmerkung's thread: true when the model replied there itself (`canvas__reply`), false when it did not and the socket posts the answer for it. No score when the turn may not post there (`thread_reply` = `skipped_withheld`). The false rate is how often the prompt is ignored, which the fallback otherwise hides |
+| `thread-answered-in-place` | boolean | agent, when the turn leaves the canvas | on a turn asked to answer in an Anmerkung's thread: true when the model replied there itself (`ops__annotation_reply_create`), false when it did not and the socket posts the answer for it. No score when the turn may not post there (`thread_reply` = `skipped_withheld`). The false rate is how often the prompt is ignored, which the fallback otherwise hides |
 | `execute-status` | categorical | agent, the `execute` tool | per run (item `run:<n>`): `ok`, `error` (the script threw, or the runner refused the request), `timeout`, `unavailable` (no runner configured, unreachable, busy past its retries, another HTTP answer), `refused` (nothing sent: no conversation, a named document that could not be resolved or read, over 50 MB). The comment is the `reason` of an unavailable or refused run. The share `error` is the run error rate; the step `execute.run` holds the first stderr line |
 | `execute-runs-to-file` | numeric ≥ 1 | agent, the `execute` tool | on a run that kept at least one file: the runs the turn made since its last run that kept one, this run included. 1 is a file on the first try; its mean is the tries until a file, the signal for the `execute` skill and the runner's libraries |
 | `execute-files-made` | numeric ≥ 0 | agent, the `execute` tool | on every run that reached the runner: the files it kept that were new to the working directory (a rewritten file is not counted again). Zero is a measurement |
-| `execute-files-filed` | numeric 0–1 | agent, `file_draft` | 1 when `file_draft` files a run's file into the project for the first time (item: the path's hash), on the filing turn's trace, which may be later than the turn that made it. Summed over a period against the sum of `execute-files-made`, the share of made files that reached the project |
+| `execute-files-filed` | numeric 0–1 | agent, `conversation_draft_file` | 1 when `conversation_draft_file` files a run's file into the project for the first time (item: the path's hash), on the filing turn's trace, which may be later than the turn that made it. Summed over a period against the sum of `execute-files-made`, the share of made files that reached the project |
 | `review-correctness` | categorical | reviewer, in the queue | `correct`, `partly_correct`, `incorrect` |
 | `review-sources` | categorical | reviewer, in the queue | `right_sources`, `missing_sources`, `wrong_sources` |
 | `judge-answers-question` | numeric 0–1 | LLM judge | how directly the answer addresses the question |

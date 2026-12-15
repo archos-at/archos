@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
 import { BACKEND_OPERATIONS } from './backend-operations'
 import { AGENT_OPERATIONS } from './catalog'
-import { inputSchemaOf } from './discovery-input-schema'
-import { agentWritesOf, isPinnedForAgent, pinnedToolName } from './exposure'
+import { agentInputSchemaOf } from './discovery-input-schema'
+import { agentWritesOf, isPinnedForAgent, PINNED_TOOL_GROUP, pinnedToolName } from './exposure'
 import { annotationsOf } from './operation'
 
 const FIXTURE = resolve(__dirname, '../../../../packages/agent/src/agent/tools/workspace/pinned_tools.json')
@@ -22,7 +22,7 @@ function pinnedTools() {
       tool: pinnedToolName(op.name),
       title: annotations.title,
       description: op.description,
-      inputSchema: inputSchemaOf(op),
+      inputSchema: agentInputSchemaOf(op),
       annotations,
       agentWrites: annotations.readOnlyHint ? null : agentWritesOf(op.name),
       feature: op.feature ?? null,
@@ -49,6 +49,7 @@ describe('the operations the in-product agent is served as named tools', () => {
           comment:
             'Written by apps/workspace/bff/agent-api/pinned-tools.spec.ts from the exposure config: every operation with `agent: \'tool\'` (ADR-0221). ' +
             'Read by tools/workspace. Regenerate with `task generate`.',
+          group: PINNED_TOOL_GROUP,
           tools: pinnedTools(),
         },
         null,

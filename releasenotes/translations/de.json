@@ -1380,6 +1380,10 @@
     "de": "Eine freigegebene, aber noch nicht veröffentlichte Revision weist jetzt darauf hin, dass {productName} erst nach ihrer Veröffentlichung daraus antwortet, nicht schon nach der Freigabe."
   },
   {
+    "en": "A right-click on a building component opens what you can do with it: its properties, asking about it, zooming to it, isolating or hiding it, and cutting the model at the height you clicked.",
+    "de": "Ein Rechtsklick auf ein Bauteil öffnet die verfügbaren Aktionen: Eigenschaften anzeigen, Fragen dazu stellen, heranzoomen, isolieren oder ausblenden sowie das Modell auf Höhe des Klicks schneiden."
+  },
+  {
     "en": "A room named on two legend lines, such as German and English, now gets both, and every room pointing to the same entry gets the same name.",
     "de": "Ein Raum, der in zwei Legendenzeilen aufgeführt ist, etwa auf Deutsch und Englisch, erhält jetzt beide Bezeichnungen. Alle Räume, die auf denselben Eintrag verweisen, erhalten denselben Namen."
   },
@@ -5606,6 +5610,10 @@
   {
     "en": "The \"Unterhaltung öffnen\" link on a task card now opens the conversation the task is running in. Before, it led nowhere, so the one control on the card did nothing.",
     "de": "Der Link „Unterhaltung öffnen“ auf einer Aufgabenkarte öffnet jetzt die Unterhaltung, in der die Aufgabe läuft. Bisher führte er ins Leere, sodass das einzige Bedienelement auf der Karte nichts tat."
+  },
+  {
+    "en": "The 3D model no longer flickers when a panel opens or the window is resized, and parts that used to appear only once you moved the model are now drawn as soon as they are ready.",
+    "de": "Das 3D-Modell flackert nicht mehr, wenn ein Panel geöffnet oder das Fenster in der Größe geändert wird. Teile, die früher erst nach dem Verschieben des Modells sichtbar waren, werden jetzt dargestellt, sobald sie bereit sind."
   },
   {
     "en": "The @ list shows your colleagues again as soon as the sign-in connection is restored. Before this, one failed lookup could leave it empty for several minutes.",

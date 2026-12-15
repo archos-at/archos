@@ -1,0 +1,82 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { ActionMenuEntry } from '@/components/ui/action-menu'
+import { modelMenuEntries, type ModelMenuActions, type ModelMenuState } from './model-menu'
+import type { BimViewerElement } from './model-index'
+
+const WALL: BimViewerElement = { globalId: 'g-w1', expressId: 21, ifcType: 'IfcWall', name: 'Aussenwand', storeyName: 'EG' }
+
+const t = (key: string): string => key
+
+const resting: ModelMenuState = { measuring: false, measurements: 0, edited: false, isolatedAlone: null, section: false }
+
+function actions(): ModelMenuActions {
+  return {
+    properties: vi.fn(),
+    ask: vi.fn(),
+    focus: vi.fn(),
+    isolate: vi.fn(),
+    hide: vi.fn(),
+    cutAt: vi.fn(),
+    stopMeasuring: vi.fn(),
+    clearMeasurements: vi.fn(),
+    showEverything: vi.fn(),
+    removeSection: vi.fn(),
+    fit: vi.fn(),
+  }
+}
+
+const read = (entries: ActionMenuEntry[]): string[] =>
+  entries.map((entry) => (entry.type === 'item' ? entry.id : entry.type === 'label' ? `label:${entry.label}` : '|'))
+
+const item = (entries: ActionMenuEntry[], id: string) => {
+  const found = entries.find((entry) => entry.type === 'item' && entry.id === id)
+  if (!found || found.type !== 'item') throw new Error(`no ${id}`)
+  return found
+}
+
+describe('the model context menu', () => {
+  it('names the element, offers what can be done with it, then the whole view', () => {
+    const entries = modelMenuEntries(resting, { x: 0, y: 0, element: WALL, atMetres: 2.4 }, actions(), t)
+    expect(read(entries)).toEqual([
+      'label:Aussenwand · EG',
+      'properties',
+      'ask',
+      '|',
+      'focus',
+      'isolate',
+      'hide',
+      'cut',
+      '|',
+      'fit',
+    ])
+  })
+
+  it('cuts at the height that was clicked, and acts on the element that was clicked', () => {
+    const calls = actions()
+    const entries = modelMenuEntries(resting, { x: 0, y: 0, element: WALL, atMetres: 2.4 }, calls, t)
+    item(entries, 'cut').onSelect?.()
+    item(entries, 'hide').onSelect?.()
+    expect(calls.cutAt).toHaveBeenCalledWith(2.4)
+    expect(calls.hide).toHaveBeenCalledWith(21)
+  })
+
+  it('offers to undo an isolation from the element that is isolated', () => {
+    const entries = modelMenuEntries({ ...resting, isolatedAlone: 21 }, { x: 0, y: 0, element: WALL, atMetres: null }, actions(), t)
+    expect(item(entries, 'isolate').label).toBe('menu.unisolate')
+  })
+
+  it('leaves out asking where nobody can be asked', () => {
+    const entries = modelMenuEntries(resting, { x: 0, y: 0, element: WALL, atMetres: null }, { ...actions(), ask: null }, t)
+    expect(read(entries)).not.toContain('ask')
+  })
+
+  it("offers only the view on empty space, with what undoes the reader's own changes", () => {
+    const entries = modelMenuEntries({ ...resting, edited: true, section: true }, { x: 0, y: 0, element: null, atMetres: null }, actions(), t)
+    expect(read(entries)).toEqual(['show-everything', 'remove-section', 'fit'])
+  })
+
+  it('finishes the tool in hand while measuring, as right-click does in CAD', () => {
+    const entries = modelMenuEntries({ ...resting, measuring: true, measurements: 2 }, { x: 0, y: 0, element: WALL, atMetres: 1 }, actions(), t)
+    expect(read(entries)).toEqual(['measure-stop', 'measure-clear'])
+  })
+})

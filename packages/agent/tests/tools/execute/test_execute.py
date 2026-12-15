@@ -535,12 +535,12 @@ class TestAFiledDraftAPersonChanged:
         from agent.common.bff_http import SignedEnvelope
         from agent.tools.execute import project_state
 
-        def post(payload: dict, envelope: Any) -> dict:
-            seen.append(payload)
-            return {"documentId": "doc-1", "version": {"contentHash": content_hash, "versionNumber": 3}}
+        def read(document_id: str, envelope: Any) -> dict:
+            seen.append(document_id)
+            return {"documentId": document_id, "version": {"contentHash": content_hash, "versionNumber": 3}}
 
         monkeypatch.setattr(project_state, "_envelope", lambda: SignedEnvelope(header="h", signature="s"))
-        monkeypatch.setattr(project_state, "post_document_version", post)
+        monkeypatch.setattr(project_state, "read_status", read)
 
     async def test_the_run_says_it_worked_on_the_stale_copy(self, store, monkeypatch) -> None:
         await self._filed(store)
@@ -550,7 +550,7 @@ class TestAFiledDraftAPersonChanged:
 
         answer = await run.execute(RUNNER, 'fs.readFile("/workspace/Raumbuch.xlsx")')
 
-        assert seen == [{"op": "status", "documentId": "doc-1"}]
+        assert seen == ["doc-1"]
         assert f"note: {DRAFT_ROOT}Raumbuch.xlsx was changed in the project by a person since it was filed" in answer
         assert "(now Fassung 3)" in answer
 

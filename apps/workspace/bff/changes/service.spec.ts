@@ -127,7 +127,7 @@ const reply = (patch: Partial<AnnotationReplyView> = {}): AnnotationReplyView =>
   createdBy: 'user_1',
   createdByName: 'Anna Berger',
   createdAt: NOW.toISOString(),
-  addressesPiloti: false,
+  addressesAgent: false,
   ...patch,
 })
 
@@ -215,7 +215,7 @@ beforeEach(() => {
     const before = marksOf(documentId).get(id)
     if (!before) throw new NotFoundError()
     if (input.expectedStatus && input.expectedStatus !== before.status) throw new ConflictError('moved')
-    const { expectedStatus: _, delegateToPiloti: __, ...fields } = input
+    const { expectedStatus: _, delegateToAgent: __, ...fields } = input
     const after = { ...before, ...fields } as AnnotationView
     marksOf(documentId).set(id, after)
     return { annotation: after }

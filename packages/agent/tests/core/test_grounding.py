@@ -110,13 +110,13 @@ class TestMeasurementDetectionAgainstTheRealEngine:
 class TestMeasurementDetectionRejectsFailures:
     @staticmethod
     def _error_texts():
+        from agent.tools.bim.failures import NO_PROJECT_TEXT
         from agent.tools.bim.failures import unreadable_text
         from agent.tools.bim.measure_register import ENGINE_UNAVAILABLE_TEXT
         from agent.tools.bim.measure_register import UNAVAILABLE_TEXT
         from agent.tools.bim.measure_register import _rejected_text
         from agent.tools.bim.measure_register import _too_large_text
         from agent.tools.bim.measure_register import _unrunnable_text
-        from agent.tools.bim.register import NO_PROJECT_TEXT
 
         return [
             UNAVAILABLE_TEXT,
@@ -144,7 +144,7 @@ class TestMeasurementDetectionIsScopedToTheMeasuringTool:
     def test_another_tool_quoting_the_word_grants_nothing(self):
         text = "Laut Forum wurde die Raumhöhe mit 2,70 m gemessen."
         assert tool_result_is_measurement("web_search_tool", text) is False
-        assert tool_result_is_measurement("ifc_query", text) is False
+        assert tool_result_is_measurement("bim_model_query", text) is False
 
     def test_the_evidence_line_is_read_off_the_LAST_line_only(self):
         refusal = _render(
@@ -170,7 +170,7 @@ class TestMeasurementDetectionIsScopedToTheMeasuringTool:
         )
         assert tool_result_is_measurement("bim__ifc_measure", result) is True
         assert tool_result_is_measurement("mcp__piloti__ifc_measure", result) is True
-        assert tool_result_is_measurement("bim__ifc_query", result) is False
+        assert tool_result_is_measurement("bim__bim_model_query", result) is False
 
 
 @tool(description="Measure the project's IFC/BIM model and report the provenance.")

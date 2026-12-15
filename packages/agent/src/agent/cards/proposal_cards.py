@@ -113,7 +113,7 @@ class MemoryProposalCard(CardModel):
             "description": (
                 "A proposal to save a finding to long-term memory, confirmed by the user.\n"
                 "\n"
-                "System-emitted by the `remember` tool when an org-scoped write needs human\n"
+                "System-emitted by `organization-memory-create` when an org-scoped write needs human\n"
                 "authorization. With `proposal_id` the note is a stored proposal (kind\n"
                 "`memory`) the server files in the accepting person's session, org-wide or,\n"
                 "if they choose, in the project; without one the browser writes it through the\n"

@@ -1,5 +1,7 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { BadRequestError } from '@/lib/api/errors'
+import { getAccessibleDocument } from './access'
 import { filterUsersWhoMayReadFolder } from '@/lib/authz/folder-access'
 import { filterUsersWithProjectPermission } from '@/lib/authz/project-membership'
 import { listAssignmentsForResources } from '@/lib/assignments/repository'
@@ -81,4 +83,22 @@ export function matchReviewCandidate(
   )
   if (matches.length === 1) return { ok: true, userId: matches[0].userId }
   return { ok: false, reason: matches.length === 0 ? 'unknown' : 'ambiguous' }
+}
+
+export async function resolveNamedReviewers(
+  session: AuthorizedSession,
+  documentId: string,
+  reviewerUserIds: readonly string[],
+  reviewer: string | undefined,
+): Promise<readonly string[]> {
+  if (reviewerUserIds.length > 0 || !reviewer) return reviewerUserIds
+  const document = await getAccessibleDocument(session, documentId, 'write')
+  const match = matchReviewCandidate(await listReviewCandidates(session, document), reviewer)
+  if (match.ok) return [match.userId]
+  throw new BadRequestError(
+    match.reason === 'unknown'
+      ? `Niemand in diesem Projekt heißt „${reviewer}“. Ohne Namen geht der Entwurf an alle Bearbeiter.`
+      : `„${reviewer}“ ist in diesem Projekt mehrfach vergeben — bitte die E-Mail-Adresse angeben.`,
+    { reviewer },
+  )
 }

@@ -33,7 +33,7 @@ import {
   findVisibleOperation,
   isPinnedForAgent,
   nativeToolOf,
-  pinnedToolName,
+  pinnedModelToolName,
   withheldFeature,
 } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -89,7 +89,7 @@ export function nativeToolRefusal(name: string, tool: string): string {
 
 export function pinnedToolRefusal(ctx: McpCallContext, name: string): CallToolResult | null {
   if (audienceOf(ctx.principal) !== 'agent' || !isPinnedForAgent(name)) return null
-  return problemFailure(nativeToolRefusal(name, pinnedToolName(name)), 404, 'UNKNOWN_OPERATION')
+  return problemFailure(nativeToolRefusal(name, pinnedModelToolName(name)), 404, 'UNKNOWN_OPERATION')
 }
 
 export function unknownOperation(ctx: McpCallContext, name: string): CallToolResult {
@@ -188,7 +188,9 @@ export async function runOperation(ctx: McpCallContext, name: string, input: Ope
     }
   }
   const outcome = await executeOperation(ctx, op, input, startedAt)
-  return 'refusal' in outcome ? outcome.refusal : fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx))
+  if ('refusal' in outcome) return outcome.refusal
+  const presented = audienceOf(ctx.principal) === 'agent' && isPinnedForAgent(op.name)
+  return fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx), presented)
 }
 
 export interface OperationRefusal {

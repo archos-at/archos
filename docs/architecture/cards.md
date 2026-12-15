@@ -114,13 +114,13 @@ dropping the qualifier that made the number true.
 | `fire_access_plan` | a Feuerwehrzufahrt site plan: access route, Aufstellfläche beside the facade, reach to the farthest entrance | fire access (OIB 2 / TRVB) |
 
 **Model-backed cards** — the five that address the architect's actual IFC model.
-Every identifying field has to be **copied from an `ifc_query` row in the same
+Every identifying field has to be **copied from an `ops__bim_model_query` row in the same
 turn**; the model supplies no figures at all (`MODEL_BACKED_CARD_TYPES` in
 `cards/catalog.py`).
 
 `ifc_model_picker` sits beside them and is deliberately NOT one of the five: it
 carries a heading and nothing else. The project's models are enumerated by the
-frontend, so there is no file name for the agent to get wrong and no `ifc_query`
+frontend, so there is no file name for the agent to get wrong and no `ops__bim_model_query`
 call to make first. It exists because "zeig mir das Modell" was being answered
 with a prose bullet list of file names for the user to retype — the tiles open
 the viewer on click instead.
@@ -289,11 +289,11 @@ out of „Klasse :energy-class[B]").
 ### The five IFC cards carry identifiers, not numbers
 
 `IfcViewerCard` is the only card that points at data the model did not supply:
-`global_ids` must be IFC GlobalIds returned by `ifc_query` in the same turn. The
+`global_ids` must be IFC GlobalIds returned by `ops__bim_model_query` in the same turn. The
 frontend resolves them against the loaded model and **reports how many did not
 resolve** — colouring two of three walls while saying nothing would turn a
 partly wrong answer into a confidently wrong picture. The model is named by FILE
-NAME (the string `ifc_query` reports), never by id, so a hallucinated UUID is
+NAME (the string `ops__bim_model_query` reports), never by id, so a hallucinated UUID is
 not a failure mode it has.
 
 `IfcComplianceCard` carries rule IDS and no verdicts, so an answer cannot state
@@ -538,7 +538,7 @@ reason is the same each time: they are not true there.
   a live "zeig mir das Modell" intent and says to emit the card *instead of*
   writing the file names as prose — a trade that is no longer available once the
   prose is written. Note the picker is still NOT in `MODEL_BACKED_CARD_TYPES`:
-  that set means "every identifying field must be copied from an `ifc_query`
+  that set means "every identifying field must be copied from an `ops__bim_model_query`
   row", and the picker names no file and invents nothing. Withholding a trigger
   and withholding a shape are different decisions with different reasons, and
   conflating them would put the wrong reason on the wrong set.
@@ -662,7 +662,7 @@ never fabricate**: `emit_card` refuses them and they are omitted from the
 model-facing catalog and from the index. They are emitted only by a specific tool on a
 sanctioned path, carrying **real** data:
 
-- `memory_proposal` — emitted by the `remember` tool when an org-scoped memory
+- `memory_proposal` — emitted by the presenter of `organization-memory-create` when an org-scoped memory
   write needs human confirmation.
 - `document_grid` — emitted by the **`surface_documents`** tool
   (`cards/surface_documents.py`). Discovery, not evidence: files the user
@@ -688,10 +688,10 @@ sanctioned path, carrying **real** data:
 and it cuts the other way: the model *may* emit them, but only on the surface
 that can supply their contents. Every field that
 identifies something in them is an IFC GlobalId, a rule id or a model file name,
-all of which have to be **copied from an `ifc_query` row in the same turn**.
+all of which have to be **copied from an `ops__bim_model_query` row in the same turn**.
 
 - `emit_card` advertises them — in the index, with their shapes one
-  `describe_card` call away. Its caller has the `ifc_query` rows in context.
+  `describe_card` call away. Its caller has the `ops__bim_model_query` rows in context.
 - **Post-hoc generation does not.** `cards/generate.py` is handed only the
   question and the finished answer TEXT, so the only ids available there are
   whatever survived into the prose — the rest would be invented, and an
@@ -702,7 +702,7 @@ all of which have to be **copied from an `ifc_query` row in the same turn**.
 
 `ifc_viewer` takes this a step further. A highlight group carries **either**
 `global_ids` **or** `match` — and `match` is the same filter object the agent
-already passed to `ifc_query`, replayed by the browser
+already passed to `ops__bim_model_query`, replayed by the browser
 (`features/bim/lib/card-highlights.ts` respells it into the query API's
 `camelCase`, then `useBimHighlightGroups` walks the pages). An id list can only
 carry what fits in the model's context, so a card about 420 external walls used
@@ -714,12 +714,12 @@ silently discards half the request.
 
 Emitting one is not optional politeness: the agent's `<cards>`
 block asks for the matching card by default on any answer that came from
-`ifc_query`, and names which card goes with which operation. That is the one
+`ops__bim_model_query`, and names which card goes with which operation. That is the one
 part of the trigger doctrine that stayed in the prompt rather than moving to the
-`emit_card` description, because it turns on what `ifc_query` returned this turn
+`emit_card` description, because it turns on what `ops__bim_model_query` returned this turn
 — which ids exist to copy — rather than on the card catalog. Before that
 existed, all five renderers were reachable only if the model happened to pick
-one unprompted out of the catalog — and the `ifc_query`
+one unprompted out of the catalog — and the `ops__bim_model_query`
 description actively steered it the other way, toward markdown element links.
 The result was that a question about a 150 MB building was answered with three
 lines of prose.

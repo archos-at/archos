@@ -209,7 +209,7 @@ describe('describe-operation', () => {
   it('sends the in-product agent to its own named tool for a pinned operation, and describes it to anyone else', () => {
     const pinned = describeOperation(ctx(inProduct), { name: 'task-delegate' })
     expect(pinned.isError).toBe(true)
-    expect(text(pinned)).toBe(nativeToolRefusal('task-delegate', 'task_delegate'))
+    expect(text(pinned)).toBe(nativeToolRefusal('task-delegate', 'ops__task_delegate'))
     expect(structured(describeOperation(ctx(person), { name: 'task-delegate' }))).toMatchObject({ name: 'task-delegate' })
   })
 })
@@ -241,6 +241,18 @@ describe('an operation pinned as the in-product agent’s own tool (ADR-0221)', 
       expect.objectContaining({ turn: { conversationId: 's_turn', answerMessageId: turn.answerMessageId, focus: null } }),
     )
     expect(result.isError).toBeUndefined()
+  })
+
+  it('keeps the whole structured answer for the agent’s presenter past the cap on the text, and for no one else', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { rows: 'x'.repeat(MAX_RESULT_CHARS * 2) } })
+
+    const forAgent = await callOperationTool(ctx(turn), delegate)
+    const forOutsider = await callOperationTool(ctx(person), delegate)
+
+    expect(text(forAgent)).toMatch(/Truncated/)
+    expect(forAgent.structuredContent).toEqual({ rows: 'x'.repeat(MAX_RESULT_CHARS * 2) })
+    expect(text(forOutsider)).toMatch(/Truncated/)
+    expect(forOutsider.structuredContent).toBeUndefined()
   })
 
   it('runs nothing the write gate refuses, and says why', async () => {

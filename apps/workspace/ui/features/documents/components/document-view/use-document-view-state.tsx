@@ -24,7 +24,9 @@ import { useDocumentReview } from '../../hooks/use-document-review'
 import { usePassageMarks } from '../../hooks/use-passage-marks'
 import { usePreviewLoader } from '../../hooks/use-preview-loader'
 import { usePlanCalibration } from './plan-layer'
-import { usePlanMarks, type PlanTool, type StepFrom } from './use-plan-marks'
+import { usePlanMarks } from './use-plan-marks'
+import { useFileView, type StepFrom } from './use-file-view'
+import type { FileTool } from '../../lib/file-view-machine'
 import { usePlanChanges } from './use-plan-changes'
 import { useRevisionQuestion } from './link-question-line'
 import { usePlanRooms } from './use-plan-rooms'
@@ -223,7 +225,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const plan = usePlanMarks({
     documentId: file.id,
     review,
-    calibration,
     enabled: reviewEnabled,
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
@@ -301,8 +302,14 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     narrow,
     details: setDetailsOpen,
     planFocus: plan.focus,
-    dropFrame: frame.stepBack,
+    dropFrame: frame.dropOffered,
   })
+  const [reported, setReported] = useState<{ file: string; page: number } | null>(null)
+  if (reported !== null && (reported.file !== file.id || isLoading)) setReported(null)
+  const reportPage = (page: number) => setReported((held) => (held?.file === file.id && held.page === page ? held : { file: file.id, page }))
+  const sentTo = shownPage === 'turning' ? null : (shownPage ?? plan.linkedLocus.page ?? shownFinding?.page ?? null)
+  const viewPage = reported?.page ?? sentTo ?? 1
+  const fileView = useFileView({ review, calibration, frame, rooms, arm: plan.arm, page: viewPage })
   const modelProjectId = scope === 'officeShelf' ? null : (projectId ?? null)
   const modelLinkRoute = useMemo<ModelLinkRoute>(
     () => (scope === 'officeShelf' ? 'officeShelf' : scope === 'files' && projectId ? { projectId } : null),
@@ -380,11 +387,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     },
     [closeChanges, file.id, placeDraft]
   )
-  const { arm, bring, inHand, stepBack: planStepBack } = plan
-  const { stepBack: frameStepBack, dropHeld } = frame
-  const { stepBack: modelStepBack, openTool } = model
-  const { stepBack: roomsStepBack } = rooms
-  const stepBack = useCallback((from?: StepFrom): boolean => {
+  const { bring } = plan
+  const { openTool } = model
+  const stepBack = (from?: StepFrom): boolean => {
     const inDetails = focusInDetails()
     if (detailsOpen && !calibration.setting && (narrow || inDetails)) {
       if (inDetails) closeDetails()
@@ -392,12 +397,12 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       return true
     }
     if (narrow && changesStepBack()) return true
-    if (isModel ? modelStepBack() : frameStepBack() || planStepBack(from) || roomsStepBack() || dropHeld()) return true
+    if (isModel ? model.stepBack() : fileView.stepBack(from) || frame.dropHeld()) return true
     if (changesStepBack()) return true
     if (!detailsOpen) return false
     setDetailsOpen(false)
     return true
-  }, [calibration.setting, changesStepBack, closeDetails, detailsOpen, dropHeld, focusInDetails, frameStepBack, isModel, modelStepBack, narrow, planStepBack, roomsStepBack, setDetailsOpen])
+  }
   useCanvasBeside(chatHosted && visible && !parked, file, stepBack)
   const openModelTool = useCallback(
     (tool: ModelTool) => {
@@ -421,7 +426,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     [narrow, setDetailsOpen, bring]
   )
   const planTools = useMemo(() => {
-    const offered = new Set<PlanTool>()
+    const offered = new Set<FileTool>()
     if (!reviewEnabled || review.load !== 'ready') return offered
     if (measuresOn(layout.device) && review.tape.available) offered.add('measure')
     if (review.canAnnotate) offered.add('point')
@@ -429,20 +434,11 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     return offered
   }, [reviewEnabled, review.load, review.tape.available, review.canAnnotate, canAsk, layout.device])
   const refusedTools = useMemo(() => (askRefusal ? { ask: askRefusal } : {}), [askRefusal])
-  const { offered: framed, ask: askFramed } = frame
-  const takeTool = useCallback(
-    (tool: PlanTool) => {
-      if (tool === 'ask' && framed) askFramed(framed)
-      else arm(tool)
-    },
-    [arm, askFramed, framed]
-  )
-  const toolInHand = inHand
   const takesRooms = planTools.has('measure') && review.tape.available && holdsDrawing
-  const takeRoom = useCallback(() => {
+  const takeRoom = () => {
     if (narrow) setDetailsOpen(false)
-    if (inHand !== 'room') arm('room')
-  }, [arm, inHand, narrow, setDetailsOpen])
+    fileView.hold('room')
+  }
 
   const mailRail = useMailThreadRail({ projectId, file, openDetails })
   const threadFacts = useMailThreadHeaderFacts(mailRail.mailThread)
@@ -610,11 +606,14 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     drawing: isDrawingKind(kind),
     planTools,
     refusedTools,
-    takeTool,
+    fileView,
+    sentTo,
+    viewPage,
+    reportedPage: reported?.page ?? null,
+    reportPage,
     takeRoom,
     takesRooms,
     holdsDrawing,
-    toolInHand,
     showMark,
     markLinkBase,
     reviewEnabled,

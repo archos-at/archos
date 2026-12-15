@@ -6,6 +6,7 @@ export function useIfcViewerScene(viewer: IfcViewerState & IfcViewerFrame) {
   const {
     canvasRef,
     colorOverrides,
+    drawFrame,
     hiddenExpressIds,
     isolatedExpressIds,
     ready,
@@ -35,22 +36,8 @@ export function useIfcViewerScene(viewer: IfcViewerState & IfcViewerFrame) {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0]
-      if (!entry) return
-      const ratio = Math.min(window.devicePixelRatio || 1, 2)
-      const width = Math.max(1, Math.round(entry.contentRect.width * ratio))
-      const height = Math.max(1, Math.round(entry.contentRect.height * ratio))
-      canvas.width = width
-      canvas.height = height
-      const renderer = rendererRef.current
-      if (renderer) {
-        renderer.resize(width, height)
-        renderer.getCamera().setAspect(width / height)
-        requestFrame()
-      }
-    })
+    const observer = new ResizeObserver(() => drawFrame(false))
     observer.observe(canvas)
     return () => observer.disconnect()
-  }, [requestFrame])
+  }, [drawFrame])
 }

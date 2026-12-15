@@ -5,30 +5,54 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from agent import project_context
+from agent.common.tool_declaration import Source
 from agent.common.turn_status import record_lane_hit
+from agent.memory import notes as memory_notes
+from agent.memory import presenting as memory
 
+from ..bim import model_query
+from ..canvas import writes as canvas_writes
+from ..canvas import written as canvas_written
+from ..cross_project import presenter as cross_project
+from ..documents import filing_door
 from ..execute.tool_data import WORKSPACE_ABOUT
 from ..execute.tool_data import ToolData
 from ..execute.tool_data import keep_tool_data
 from .cards import REVISION_COMPARE_OPERATION
 from .cards import emit_operation_proposal_card
 from .cards import emit_revision_compare_card
+from .cards import emit_task_card
 from .cards import proposal_from
 from .client import ToolResult
 
 WORKSPACE_SHELF = "workspace"
 
+TASK_DELEGATE_OPERATION = "task-delegate"
+
+TASK_GOAL_MAX_CHARS = 500
+
 _PROPOSED_WITHOUT_CARD = " The card could not be shown in this run; the proposal waits in the person's inbox."
+
+
+class PresenterRefusal(Exception):
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
 
 Prepare = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 Present = Callable[[ToolResult, dict[str, Any], dict[str, Any]], Awaitable[str]]
 ShowCard = Callable[[ToolResult, dict[str, Any], str, dict[str, Any]], str]
+Schema = Callable[[dict[str, Any]], dict[str, Any]]
 
 
 @dataclass(frozen=True)
 class Presenter:
     prepare: Prepare
     present: Present
+    schema: Schema | None = None
+    evidence: Source | None = None
 
 
 async def _as_asked(arguments: dict[str, Any]) -> dict[str, Any]:
@@ -94,10 +118,120 @@ def _presenting(show_card: ShowCard) -> Present:
     return present
 
 
+_NO_PROJECT = (
+    "Error: There is no project in this conversation, so there is no task that could belong to a "
+    "project. Nothing was created. Do not retry."
+)
+
+_OTHER_PROJECT = (
+    "Error: A task belongs to the project of this conversation, and the call names another one. "
+    "Nothing was created. Do not retry."
+)
+
+_NOT_ACCEPTED = "tell the user that the task was not accepted."
+
+_NO_GOAL = "Error: A task needs a description of what is to be done. Nothing was created."
+
+_QUEUED = (
+    "The task is created and running; it is NOT done. Say in one sentence that you are "
+    "taking care of it and will get back — do not claim the result is already available."
+)
+
+_SCHEDULED = (
+    "The task is created as a recurring schedule; the first run starts at the given "
+    "time, not now. Say in one sentence that the schedule is set and when it first "
+    "runs — do not claim anything is already done."
+)
+
+
+async def _delegate_prepare(arguments: dict[str, Any]) -> dict[str, Any]:
+    project_id = project_context.get_project_id_from_context()
+    if not project_id:
+        raise PresenterRefusal(_NO_PROJECT)
+    given = arguments.get("input") or {}
+    params = given.get("params") or {}
+    named = str(params.get("id") or "").strip()
+    if named and named != project_id:
+        raise PresenterRefusal(_OTHER_PROJECT)
+    body = given.get("body") or {}
+    goal = " ".join(str(body.get("goal") or "").split())[:TASK_GOAL_MAX_CHARS]
+    if not goal:
+        raise PresenterRefusal(_NO_GOAL)
+    prepared = {**given, "params": {"id": project_id}, "body": {**body, "goal": goal}}
+    return {**arguments, "input": prepared}
+
+
+async def _delegate_present(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:
+    body = (arguments.get("input") or {}).get("body") or {}
+    goal, kind = str(body.get("goal") or ""), str(body.get("kind") or "")
+    if result.is_error or not isinstance(result.structured, dict) or not result.structured.get("taskId"):
+        return f"Error creating the task: {result.text}. Nothing was created; " + _NOT_ACCEPTED
+    created = result.structured
+    outcome["card"] = emit_task_card(created, goal=goal, kind=kind)
+    title = str(created.get("title") or goal)
+    if created.get("scheduled"):
+        next_run = str(created.get("nextRunAt") or "").strip()
+        first_run = f" The first run is planned for {next_run}." if next_run else ""
+        return f"Schedule created: „{title}“.{first_run} {_SCHEDULED}"
+    return f"Task created: „{title}“. {_QUEUED}"
+
+
 DEFAULT = Presenter(prepare=_as_asked, present=_presenting(_no_card))
 
 PRESENTERS: dict[str, Presenter] = {
+    memory_notes.PROJECT_NOTE: Presenter(
+        prepare=memory.prepare_project_note, present=memory.present_project_note, schema=memory.without_params
+    ),
+    memory_notes.OFFICE_NOTE: Presenter(prepare=memory.prepare_office_note, present=memory.present_office_note),
+    memory_notes.PERSONAL_NOTE: Presenter(prepare=memory.prepare_personal_note, present=memory.present_personal_note),
+    memory_notes.FORGET_PERSONAL_NOTE: Presenter(prepare=memory.prepare_forget, present=memory.present_forget),
     REVISION_COMPARE_OPERATION: Presenter(prepare=_as_asked, present=_presenting(_comparison_card)),
+    TASK_DELEGATE_OPERATION: Presenter(prepare=_delegate_prepare, present=_delegate_present),
+    filing_door.DRAFT_FILE_OPERATION: Presenter(
+        prepare=filing_door.prepare, present=filing_door.present, schema=filing_door.without_params
+    ),
+    model_query.BIM_MODEL_QUERY: Presenter(
+        prepare=model_query.prepare, present=model_query.present, schema=model_query.model_schema
+    ),
+    canvas_writes.CREATE: Presenter(
+        prepare=canvas_writes.prepare_create,
+        present=canvas_written.present_create,
+        schema=canvas_writes.create_schema,
+    ),
+    canvas_writes.CREATE_MANY: Presenter(
+        prepare=canvas_writes.prepare_create_many, present=canvas_written.present_create_many
+    ),
+    canvas_writes.UPDATE: Presenter(
+        prepare=canvas_writes.prepare_update,
+        present=canvas_written.present_update,
+        schema=canvas_writes.update_schema,
+    ),
+    canvas_writes.DELETE: Presenter(
+        prepare=canvas_writes.prepare_delete,
+        present=canvas_written.present_delete,
+        schema=canvas_writes.delete_schema,
+    ),
+    canvas_writes.REPLY: Presenter(
+        prepare=canvas_writes.prepare_reply,
+        present=canvas_written.present_reply,
+        schema=canvas_writes.reply_schema,
+    ),
+    cross_project.CROSS_PROJECT_SEARCH: Presenter(
+        prepare=cross_project.prepare_search,
+        present=cross_project.present_lookup,
+        schema=cross_project.without_order,
+        evidence=cross_project.LOOKUP_EVIDENCE,
+    ),
+    cross_project.CROSS_PROJECT_PROJECTS: Presenter(
+        prepare=cross_project.prepare_lookup,
+        present=cross_project.present_lookup,
+        evidence=cross_project.LOOKUP_EVIDENCE,
+    ),
+    cross_project.CROSS_PROJECT_BRIEF: Presenter(
+        prepare=cross_project.prepare_lookup,
+        present=cross_project.present_lookup,
+        evidence=cross_project.LOOKUP_EVIDENCE,
+    ),
 }
 
 

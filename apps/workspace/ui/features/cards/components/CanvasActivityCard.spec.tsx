@@ -885,7 +885,7 @@ describe('CanvasActivityCard — the thread at a glance', () => {
     createdBy: 'user_1',
     createdByName: 'Anna',
     createdAt: '2026-10-13T08:00:00.000Z',
-    addressesPiloti: false,
+    addressesAgent: false,
     ...patch,
   })
 

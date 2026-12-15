@@ -9,30 +9,14 @@ from dataclasses import dataclass
 from dataclasses import field
 
 from agent.common import bff_http
-from agent.common.bff_http import SignedEnvelope
 from agent.knowledge.memory_content_guard import note_refusal
 from agent.knowledge.restricted_use import current_restricted_use
 
 logger = logging.getLogger(__name__)
 
 
-class ProjectMemoryError(bff_http.BffError): ...
-
-
-class CrossProjectMemoryRefusedError(ProjectMemoryError): ...
-
-
-class OrgMemoryDisabledError(ProjectMemoryError): ...
-
-
-class TemporaryConversationError(ProjectMemoryError): ...
-
-
-TEMPORARY_CONVERSATION_CODE = "TEMPORARY_CONVERSATION"
-
 VALID_KINDS = {"decision", "constraint", "open_question", "derived_fact", "preference"}
 VALID_CONFIDENCES = {"low", "medium", "high"}
-VALID_SCOPES = {"project", "organization"}
 
 _REQUEST_TIMEOUT_SECONDS = 5
 _DIGEST_TIMEOUT_SECONDS = 2.5
@@ -116,8 +100,7 @@ def turn_answer_message() -> str | None:
     return log.answer_message_id if log is not None else None
 
 
-def _record_write(body: object, payload: Mapping[str, object]) -> str | None:
-    answer = body if isinstance(body, dict) else {}
+def record_note_write(answer: Mapping[str, object], payload: Mapping[str, object], *, scope: str) -> str | None:
     item = answer.get("item")
     item_id = item.get("id") if isinstance(item, dict) else None
     if not item_id:
@@ -135,7 +118,7 @@ def _record_write(body: object, payload: Mapping[str, object]) -> str | None:
                 id=str(item_id),
                 kind=str(payload["kind"]),
                 content=content,
-                scope=str(payload["scope"]),
+                scope=scope,
                 supersedes=retired or None,
                 restricted=restricted,
             )
@@ -260,128 +243,13 @@ def looks_like_secret(content: str) -> bool:
     return note_refusal(content, shared=False) is not None
 
 
-def insert_memory_item(
-    *,
-    envelope: SignedEnvelope,
-    scope: str,
-    project_id: str | None,
-    organization_id: str | None,
-    kind: str,
-    content: str,
-    confidence: str = "medium",
-    conversation_id: str | None = None,
-    provenance_type: str = "agent",
-    supersedes_content: str | None = None,
-    salience: float | None = None,
-    restricted_collections: Sequence[str] | None = None,
-    restriction_judge: Mapping[str, object] | None = None,
-    topic: str | None = None,
-) -> str | None:
-    if scope not in VALID_SCOPES:
-        raise ValueError(f"Invalid scope '{scope}'. Must be one of: {sorted(VALID_SCOPES)}")
-    if kind not in VALID_KINDS:
-        raise ValueError(f"Invalid kind '{kind}'. Must be one of: {sorted(VALID_KINDS)}")
-    if confidence not in VALID_CONFIDENCES:
-        raise ValueError(f"Invalid confidence '{confidence}'. Must be one of: {sorted(VALID_CONFIDENCES)}")
-    if provenance_type not in VALID_PROVENANCES:
-        provenance_type = "agent"
-    if looks_like_personal_data(content):
-        logger.info("Memory item not recorded: content matches a personal-data shape (scope=%s)", scope)
-        return None
-
-    payload: dict[str, object] = {
-        "scope": scope,
-        "kind": kind,
-        "content": content.strip()[:2000],
-        "confidence": confidence,
-        "provenanceType": provenance_type,
-    }
-    if project_id:
-        payload["projectId"] = project_id
-    if organization_id:
-        payload["organizationId"] = organization_id
-    if conversation_id:
-        payload["sourceConversationId"] = conversation_id
-    if supersedes_content and supersedes_content.strip():
-        payload["supersedesContent"] = supersedes_content.strip()[:2000]
-    if salience is not None:
-        payload["salience"] = max(0.0, min(1.0, float(salience)))
-    payload.update(_shelf_fields(restricted_collections, restriction_judge, topic))
-
-    try:
-        body = bff_http.post_json(
-            "/api/internal/memory", payload, timeout=_REQUEST_TIMEOUT_SECONDS, headers=envelope.headers()
-        )
-    except bff_http.BffRefusedError as exc:
-        if exc.status == 404:
-            return None
-        _raise_named_refusal(exc)
-        raise
-    return _record_write(body, payload)
-
-
-def _shelf_fields(
-    restricted_collections: Sequence[str] | None,
-    restriction_judge: Mapping[str, object] | None,
-    topic: str | None,
-) -> dict[str, object]:
-    fields: dict[str, object] = {}
-    if restricted_collections:
-        fields["restrictedCollections"] = sorted(set(restricted_collections))
-    if restriction_judge:
-        fields["restrictionJudge"] = dict(restriction_judge)
-    if kept_topic := memory_topic(topic):
-        fields["topic"] = kept_topic
-    return fields
-
-
-def _raise_named_refusal(exc: bff_http.BffRefusedError) -> None:
-    if 300 <= exc.status < 400:
-        logger.error(
-            "Internal memory endpoint redirected (%s) — an auth middleware is "
-            "intercepting %s/api/internal/memory. Exclude /api/internal/* from "
-            "the frontend auth proxy (unauthenticatedPaths in proxy.ts).",
-            exc.status,
-            bff_http.internal_base_url(),
-        )
-    elif exc.status == 403 and exc.code == TEMPORARY_CONVERSATION_CODE:
-        logger.info("Internal memory endpoint declined a write from a temporary conversation")
-        raise TemporaryConversationError("the conversation is temporary", status=403, code=exc.code) from exc
-    elif exc.status == 403 and exc.code == "ORG_MEMORY_DISABLED":
-        logger.info(
-            "Internal memory endpoint declined an agent organization-scoped write "
-            "(403 ORG_MEMORY_DISABLED); routing to the user confirmation card"
-        )
-        raise OrgMemoryDisabledError(
-            "agent organization-scoped memory is disabled on the frontend", status=403, code=exc.code
-        ) from exc
-    elif exc.status == 403:
-        logger.error(
-            "Internal memory endpoint rejected the service token (403) — INTERNAL_API_TOKEN "
-            "mismatch between the aiq-agent and frontend services (the same value must be set on both)."
-        )
-    elif exc.status == 409 and exc.code == "CROSS_PROJECT_MEMORY":
-        logger.info("Internal memory endpoint declined a write from a conversation that drew on another project")
-        raise CrossProjectMemoryRefusedError(
-            "the conversation drew on another project", status=409, code=exc.code
-        ) from exc
-    elif exc.status == 503:
-        logger.error(
-            "Internal memory endpoint disabled (503) — INTERNAL_API_TOKEN "
-            "is unset, or is the dev default in a non-dev environment "
-            "(set APP_ENV=development on the frontend or configure a real token)."
-        )
-    else:
-        logger.warning("Internal memory endpoint returned %s", exc.status)
-
-
 def check_internal_api() -> bool:
     try:
         bff_http.send("GET", "/api/internal/health", timeout=_REQUEST_TIMEOUT_SECONDS)
     except bff_http.BffNotConfiguredError:
         logger.error(
             "Cannot verify the internal API: INTERNAL_API_TOKEN is not configured on the "
-            "aiq-agent service. The `remember` tool will not be able to write memory."
+            "aiq-agent service. The agent will not be able to reach the BFF."
         )
         return False
     except bff_http.BffRefusedError as exc:

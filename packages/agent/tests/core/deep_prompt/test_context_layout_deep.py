@@ -28,7 +28,7 @@ DROPPED = {
     "card_shapes_block": "decide.turn is gone; the card index is in the static prompt",
     "already_read_block": "the history is append-only and says what was read",
     "drafting_enabled": "write_file is always bound and refuses without a conversation",
-    "reference_projects": "project_lookup ranks the office's projects itself",
+    "reference_projects": "cross-project-search ranks the office's projects itself",
     "deep_research_enabled": "the deep-research subagent's gate answers a disallowed call",
     "confined": "the deep-research gate and the confined tools refuse; nothing to tell in advance",
     "available_documents": "ls and glob list the files; a listing is a tool call, not a prompt block",

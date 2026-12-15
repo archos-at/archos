@@ -89,7 +89,7 @@ def make_intake_tools(
 ) -> list[StructuredTool]:
 
     async def _needs(start: int = 0) -> str:
-        reply = await client.call_intake("needs", client.needs_request(session.job_id))
+        reply = await client.call_needs(session.job_id)
         if not reply.ok:
             session.stale = session.stale or reply.stale
             return reply.refusal

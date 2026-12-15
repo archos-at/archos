@@ -30,8 +30,8 @@ NO_ENVELOPE = (
     "Error: This run has no signed session credential, so you cannot read or write in any document. Do not retry."
 )
 NO_DOCUMENT = (
-    "Which document? This chat belongs to no document, and none is open. Name it in `document` "
-    "(the file name from the overview) or ask which one is meant."
+    "Which document? This chat belongs to no document, and none is open. Name it by the file name from the "
+    "overview, or ask which one is meant."
 )
 FORBIDDEN = (
     "Not possible: The person may not change anything on this document, or this chat may not read it. "
@@ -40,26 +40,28 @@ FORBIDDEN = (
 DOCUMENT_GONE = (
     "This document does not exist (any more), it is not yet released, or this chat may not read it. Do not retry."
 )
-ANNOTATION_GONE = "This annotation does not exist (any more) on the document. Read `marks` and use its id or number."
-CONFLICT = "Someone has just changed the annotations. Re-read them with `marks` before you continue."
+ANNOTATION_GONE = (
+    "This annotation does not exist (any more) on the document. Read `canvas__marks` and use its id or number."
+)
+CONFLICT = "Someone has just changed the annotations. Re-read them with `canvas__marks` before you continue."
 DELETE_FORBIDDEN = (
     "Not possible: The person can delete only annotations they set themselves, and only if they may change "
-    "this document. Tell them so; resolving (`update` with `status` `resolved`) works if they "
-    "want it."
+    "this document. Tell them so; resolving (`ops__annotation_update` with `status` `resolved`) works "
+    "if they want it."
 )
 DELETE_KEPT_REASONS = frozenset({"mark-discussed", "mark-carried"})
 DELETE_KEPT = (
     "Not deleted: Others have replied in this annotation's thread, or it was carried over between documents. "
     "It stays so that its thread and its number are kept. Tell the person so; resolving "
-    "(`update` with `status` `resolved`) works if they want it."
+    "(`ops__annotation_update` with `status` `resolved`) works if they want it."
 )
 ASSIGNEE_UNCLEAR = (
     "Unclear who is meant ({detail}). Ask the person whom they mean, then use the full name; nothing was changed."
 )
 AGENT_DIRECT_EDITS_OFF = "agent-direct-edits-off"
 PROPOSE_ONLY_MARK = (
-    "Not set: This office lets you only propose annotations. Set them with `mark` without `open` as a "
-    "proposal and tell the person they can take it over in the document."
+    "Not set: This office lets you only propose annotations. Set it again without `proposed` false, as a "
+    "proposal, and tell the person they can take it over in the document."
 )
 PROPOSE_ONLY_CHANGE = (
     "Not changed: This office lets you only propose annotations, not change or delete them. Tell the "
