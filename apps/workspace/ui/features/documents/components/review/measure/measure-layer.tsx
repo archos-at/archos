@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { useRef, type JSX, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { X } from 'lucide-react'
 import { MeasureEnd, MeasureLabel, MeasureLine } from '@/components/ui/measure-mark'
 import {
@@ -48,6 +48,14 @@ const px = (points: readonly PagePoint[], size: PageSize): MeasureMarkPoint[] =>
   points.map(([x, y]) => [x * size.width, y * size.height] as const)
 
 const LABEL_GAP_PX = 8
+const DRAG_PX = 6
+
+interface Press {
+  from: PagePoint
+  x: number
+  y: number
+  stretching: boolean
+}
 
 interface LabelPlace {
   at: MeasureMarkPoint
@@ -221,6 +229,8 @@ export function MeasureLayer({
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
+  const press = useRef<Press | null>(null)
+  const stretched = useRef(false)
   const { annotations, selectedId, select, tape } = review
   const kept = annotations.filter(
     (annotation) =>
@@ -272,8 +282,38 @@ export function MeasureLayer({
     }),
     size.width
   )
-  const onMove = (event: ReactPointerEvent<HTMLDivElement>) =>
-    tape.pointer(page, share(event.currentTarget, event), size, override(event))
+  const onDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const at = share(event.currentTarget, event)
+    const fresh = tape.points.length === 0 || tape.phase !== 'placing'
+    press.current =
+      at && event.button === 0 && event.pointerType !== 'touch' && tape.mode === 'drawn' && fresh
+        ? { from: at, x: event.clientX, y: event.clientY, stretching: false }
+        : null
+  }
+  const onMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const held = press.current
+    const at = share(event.currentTarget, event)
+    if (held && at && (event.buttons & 1) === 1) {
+      if (!held.stretching && Math.hypot(event.clientX - held.x, event.clientY - held.y) > DRAG_PX) {
+        held.stretching = true
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+      }
+      if (held.stretching) {
+        select(null)
+        tape.stretch(page, held.from, at, size, override(event), false)
+        return
+      }
+    }
+    tape.pointer(page, at, size, override(event))
+  }
+  const onUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const held = press.current
+    press.current = null
+    const at = share(event.currentTarget, event)
+    if (!held?.stretching || !at) return
+    stretched.current = true
+    tape.stretch(page, held.from, at, size, override(event), true)
+  }
   return (
     <div className="pointer-events-none absolute inset-0" data-testid={`measure-layer-${page}`}>
       {active && !blocked && (
@@ -285,9 +325,15 @@ export function MeasureLayer({
             'pointer-events-auto absolute inset-0 z-10',
             unscaled ? 'cursor-not-allowed' : 'cursor-crosshair'
           )}
+          onPointerDown={onDown}
           onPointerMove={onMove}
+          onPointerUp={onUp}
           onPointerLeave={() => tape.pointer(page, null, size)}
           onClick={(event) => {
+            if (stretched.current) {
+              stretched.current = false
+              return
+            }
             const at = share(event.currentTarget, event)
             if (!at) return
             select(null)

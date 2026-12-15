@@ -192,13 +192,13 @@ export const files: typeof en.files = {
       },
       armed: {
         point: { pointer: 'Klicken Sie auf die Stelle.', touch: 'Tippen Sie auf die Stelle.' },
-        measure: { pointer: 'Klicken Sie auf den ersten Punkt.', touch: 'Tippen Sie auf den ersten Punkt.' },
+        measure: { pointer: 'Klicken Sie auf den ersten Punkt, oder ziehen Sie ein Rechteck auf.', touch: 'Tippen Sie auf den ersten Punkt.' },
         chain: {
           pointer: 'Weiter anklicken. Doppelklick oder Enter beendet die Strecke, ein Klick auf den ersten Punkt schließt die Fläche.',
           touch: 'Weiter antippen. „Fertig“ beendet die Strecke, „Fläche schließen“ ergibt die Fläche.',
         },
         sheet: {
-          pointer: 'Kein Maßstab: Sie messen auf dem Blatt in Millimetern. Klicken Sie auf den ersten Punkt.',
+          pointer: 'Kein Maßstab: Sie messen auf dem Blatt in Millimetern. Klicken Sie auf den ersten Punkt, oder ziehen Sie ein Rechteck auf.',
           touch: 'Kein Maßstab: Sie messen auf dem Blatt in Millimetern. Tippen Sie auf den ersten Punkt.',
         },
         room: { pointer: 'Klicken Sie in einen Raum.', touch: 'Tippen Sie in einen Raum.' },
@@ -2448,12 +2448,12 @@ export const files: typeof en.files = {
       modesLabel: 'Was messen',
       modes: { drawn: 'Strecke · Fläche', room: 'Raum' },
       modeHelp: {
-        drawn: 'Punkte der Reihe nach anklicken; Enter oder Doppelklick beendet die Strecke, ein Klick auf den ersten Punkt schließt die Fläche',
+        drawn: 'Punkte der Reihe nach anklicken; Enter oder Doppelklick beendet die Strecke, ein Klick auf den ersten Punkt schließt die Fläche, Ziehen misst ein Rechteck',
         room: 'Ein Klick in einen Raum ergibt seine Fläche, Türöffnungen werden geschlossen',
       },
       hint: {
         drawn: {
-          start: 'Klicken Sie auf den ersten Punkt',
+          start: 'Klicken Sie auf den ersten Punkt, oder ziehen Sie ein Rechteck auf',
           next: 'Nächsten Punkt anklicken; Enter oder Doppelklick beendet die Strecke',
           close: 'Weiter anklicken; Enter oder Doppelklick beendet die Strecke, der erste Punkt schließt die Fläche',
         },

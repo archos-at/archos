@@ -188,13 +188,13 @@ export const files = {
       },
       armed: {
         point: { pointer: 'Click the place.', touch: 'Tap the place.' },
-        measure: { pointer: 'Click the first point.', touch: 'Tap the first point.' },
+        measure: { pointer: 'Click the first point, or drag a rectangle.', touch: 'Tap the first point.' },
         chain: {
           pointer: 'Keep clicking. A double click or Enter ends the length, a click on the first point closes the area.',
           touch: 'Keep tapping. "Done" ends the length, "Close the area" makes it an area.',
         },
         sheet: {
-          pointer: 'No scale: you measure on the sheet in millimetres. Click the first point.',
+          pointer: 'No scale: you measure on the sheet in millimetres. Click the first point, or drag a rectangle.',
           touch: 'No scale: you measure on the sheet in millimetres. Tap the first point.',
         },
         room: { pointer: 'Click inside a room.', touch: 'Tap inside a room.' },
@@ -2429,12 +2429,12 @@ export const files = {
       modesLabel: 'What to measure',
       modes: { drawn: 'Length · Area', room: 'Room' },
       modeHelp: {
-        drawn: 'Click the points in turn; Enter or a double click ends the length, a click on the first point closes the area',
+        drawn: 'Click the points in turn; Enter or a double click ends the length, a click on the first point closes the area, a drag measures a rectangle',
         room: 'One click inside a room gives its area, door openings closed',
       },
       hint: {
         drawn: {
-          start: 'Click the first point',
+          start: 'Click the first point, or drag a rectangle',
           next: 'Click the next point; Enter or a double click ends the length',
           close: 'Keep clicking; Enter or a double click ends the length, the first point closes the area',
         },

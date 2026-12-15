@@ -172,7 +172,7 @@ describe('the bar of the one view (the default screen)', () => {
     fireEvent.click(annotate)
     await waitFor(() => expect(region).not.toBeEmptyDOMElement())
     fireEvent.click(screen.getByTestId('plan-tool-measure'))
-    await waitFor(() => expect(region).toHaveTextContent(/^(Click|Tap) the first point\.$/))
+    await waitFor(() => expect(region).toHaveTextContent(/^(Click the first point, or drag a rectangle|Tap the first point)\.$/))
 
     expect(screen.getByTestId('plan-tool-armed')).toBe(region)
   })
@@ -184,7 +184,7 @@ describe('the bar of the one view (the default screen)', () => {
 
     const hint = within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('plan-tool-armed')
     await waitFor(() => expect(hint).toHaveAttribute('data-tool', 'sheet'))
-    expect(hint).toHaveTextContent(/^No scale: you measure on the sheet in millimetres\. (Click|Tap) the first point\.$/)
+    expect(hint).toHaveTextContent(/^No scale: you measure on the sheet in millimetres\. (Click the first point, or drag a rectangle|Tap the first point)\.$/)
     await waitFor(() => expect(screen.getByTestId('scale-button')).toHaveTextContent('Check the scale'))
   })
 

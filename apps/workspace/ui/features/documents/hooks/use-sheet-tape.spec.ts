@@ -328,6 +328,31 @@ describe('more points make a longer line, and closing it makes an area', () => {
     expect(measure.mock.calls[0][1]).toMatchObject({ operation: 'area' })
   })
 
+  it('measures a dragged rectangle as an area, showing it while dragged, and drops a flat one', async () => {
+    const measure = vi.fn<TapeMeasure>(async () => ({ measurement: reading({ unit: 'm2', value: 12 }) }))
+    const t = setup({ measure })
+    await t.loadPage()
+    act(() => t.tape().stretch(1, [0.6, 0.1], [0.9, 0.4], SIZE, true, false))
+    expect(t.tape().closed).toBe(true)
+    expect(t.tape().provisional).toEqual({ value: expect.closeTo(9), unit: 'm2' })
+    expect(t.tape().legs).toEqual([3, 3, 3, 3].map((leg) => expect.closeTo(leg)))
+    expect(measure).not.toHaveBeenCalled()
+    act(() => t.tape().stretch(1, [0.6, 0.1], [0.9, 0.5], SIZE, true, true))
+    await waitFor(() => expect(t.tape().phase).toBe('measured'))
+    expect(measure.mock.calls[0][1]).toEqual<MeasureRequest>({
+      page: 1,
+      operation: 'area',
+      points: [
+        [0.6, 0.1],
+        [0.9, 0.1],
+        [0.9, 0.5],
+        [0.6, 0.5],
+      ],
+    })
+    act(() => t.tape().stretch(1, [0.2, 0.2], [0.201, 0.6], SIZE, true, true))
+    expect([t.tape().points, t.tape().phase]).toEqual([[], 'placing'])
+  })
+
   it('ends an area by clicking near its first point', async () => {
     const measure = vi.fn<TapeMeasure>(async () => ({ measurement: reading({ unit: 'm2', value: 9 }) }))
     const t = setup({ measure })

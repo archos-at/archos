@@ -102,6 +102,7 @@ export interface SheetTape {
   load: (page: number) => void
   pointer: (page: number, raw: PagePoint | null, size: PageSize, free?: boolean) => void
   add: (page: number, raw: PagePoint, size: PageSize, free?: boolean) => void
+  stretch: (page: number, from: PagePoint, to: PagePoint, size: PageSize, free: boolean, done: boolean) => void
   undo: () => void
   finish: () => void
   close: () => void
@@ -142,6 +143,7 @@ export const IDLE_TAPE: SheetTape = {
   load: () => undefined,
   pointer: () => undefined,
   add: () => undefined,
+  stretch: () => undefined,
   undo: () => undefined,
   finish: () => undefined,
   close: () => undefined,
@@ -342,9 +344,31 @@ export function useSheetTape({
     [active, phase, settled, shape, snap, mode, run, sheetOnly]
   )
 
+  const stretch = useCallback(
+    (page: number, from: PagePoint, to: PagePoint, size: PageSize, free: boolean, done: boolean) => {
+      if (!active || mode !== 'drawn' || phase === 'measuring') return
+      const a = snap(page, from, size, free).at
+      const b = snap(page, to, size, free).at
+      const corners: PagePoint[] = [a, [b[0], a[1]], b, [a[0], b[1]]]
+      const flat = Math.abs(b[0] - a[0]) * size.width < 3 || Math.abs(b[1] - a[1]) * size.height < 3
+      setHover(null)
+      setAnswer(NO_ANSWER)
+      if (done && flat) {
+        setShape(EMPTY)
+        setPhase('placing')
+        return
+      }
+      setShape({ page, points: corners, kinds: corners.map((): SnapKind => 'free'), closed: true })
+      setPhase('placing')
+      if (done) void run(page, corners, 'area')
+    },
+    [active, mode, phase, snap, run]
+  )
+
   const canFinish =
     active &&
     phase === 'placing' &&
+    !shape.closed &&
     AT_ONCE[mode] === null &&
     shape.page !== null &&
     shape.points.length >= FEWEST[mode]
@@ -475,6 +499,7 @@ export function useSheetTape({
       load,
       pointer,
       add,
+      stretch,
       undo,
       finish,
       close,
@@ -505,6 +530,7 @@ export function useSheetTape({
       load,
       pointer,
       add,
+      stretch,
       undo,
       finish,
       close,

@@ -336,8 +336,10 @@ its whole length, the leg to the pointer included; from two legs on, each leg
 shows its own length. Enter or a double click (on a tablet „Fertig“) ends it as
 a length, measured by the engine as a distance or, past two points, a path. A
 click back on the first point (on a tablet „Fläche schließen“) closes it into
-an area: while the pointer rests there the value is already the area. More
-points never make an area by themselves. Backspace takes back the last point.
+an area: while the pointer rests there the value is already the area. A mouse
+press dragged more than 6 px draws a rectangle from the press to the pointer,
+its corners snapped, its area and sides live, measured as an area on release;
+on touch a drag still pans. More points never make an area by themselves. Backspace takes back the last point.
 Points snap to wall faces. The value sits at the line, at the page's scale, and
 goes when the next measurement starts or the tool is left. On a page with no
 scale the line still measures, on the sheet itself in its millimetres

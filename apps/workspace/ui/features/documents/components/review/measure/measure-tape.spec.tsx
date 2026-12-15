@@ -185,7 +185,7 @@ describe('the measure stack', () => {
 
   it('says the next step as points are placed, in touch words on a touch screen', () => {
     const { rerender } = stack(tapeWith())
-    expect(hint()).toHaveTextContent('Klicken Sie auf den ersten Punkt · Esc bricht ab')
+    expect(hint()).toHaveTextContent('Klicken Sie auf den ersten Punkt, oder ziehen Sie ein Rechteck auf · Esc bricht ab')
     expect(hint()).toHaveAttribute('role', 'status')
     const at = (count: number) =>
       Array.from({ length: count }, (_, i): [number, number] => [0.1 * (i + 1), 0.1])
@@ -230,7 +230,7 @@ describe('the measure stack', () => {
 
   it('says on a page without a scale that a line measures on the sheet, and that a room needs the scale', () => {
     const { rerender } = stack(tapeWith({ unscaled: () => true }))
-    expect(hint()).toHaveTextContent('Ohne Maßstab: gemessen wird auf dem Blatt, in Millimetern · Klicken Sie auf den ersten Punkt')
+    expect(hint()).toHaveTextContent('Ohne Maßstab: gemessen wird auf dem Blatt, in Millimetern · Klicken Sie auf den ersten Punkt, oder ziehen Sie ein Rechteck auf')
     expect(hint()).toHaveAttribute('role', 'status')
     expect(screen.getByTestId('measure-mode-drawn')).toBeEnabled()
     expect(screen.getByTestId('measure-mode-room')).toBeDisabled()
@@ -356,6 +356,21 @@ describe('the measure layer', () => {
       />
     )
     expect(screen.getByTestId('measure-value')).toHaveTextContent('126 mm auf dem Blatt')
+  })
+
+  it('turns a press dragged past a few pixels into a rectangle, and lets no click follow it', () => {
+    const tape = tapeWith({ stretch: vi.fn() })
+    layer(tape)
+    const capture = screen.getByTestId('measure-capture-1')
+    fireEvent.pointerDown(capture, { clientX: 100, clientY: 100, button: 0, pointerType: 'mouse' })
+    fireEvent.pointerMove(capture, { clientX: 103, clientY: 102, buttons: 1 })
+    expect(tape.stretch).not.toHaveBeenCalled()
+    fireEvent.pointerMove(capture, { clientX: 300, clientY: 400, buttons: 1 })
+    expect(tape.stretch).toHaveBeenLastCalledWith(1, [0.1, 0.1], [0.3, 0.4], SIZE, false, false)
+    fireEvent.pointerUp(capture, { clientX: 300, clientY: 400 })
+    expect(tape.stretch).toHaveBeenLastCalledWith(1, [0.1, 0.1], [0.3, 0.4], SIZE, false, true)
+    fireEvent.click(capture, { clientX: 300, clientY: 400 })
+    expect(tape.add).not.toHaveBeenCalled()
   })
 
   it('offers on touch to close a line of three points into an area', async () => {
