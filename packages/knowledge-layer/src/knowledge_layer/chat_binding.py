@@ -27,11 +27,15 @@ CHAT_SCOPE = (
     "term's absence, use `grep`. "
 )
 HIDDEN = ("folder", "shelf", "file_name")
+PATHLESS_SHELF = "personal"
 DROPPED = {"knowledge_search": ("match", "stemmed", "context", "filters"), "list_files": ("view", "depth")}
 
 
 def _note_hidden(model: Any) -> Any:
-    if any(getattr(model, name, None) for name in HIDDEN):
+    used = {name: getattr(model, name, None) for name in HIDDEN}
+    if used["shelf"] == PATHLESS_SHELF:
+        used["shelf"] = None
+    if any(used.values()):
         from agent.common.retired_calls import note_retired_call
 
         note_retired_call()

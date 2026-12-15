@@ -60,7 +60,8 @@ DESCRIPTIONS = {
         "readable alone, no source marks; asked whether an earlier Fassung's marks are fixed, one reply per mark "
         "starting „In <Fassung> behoben:“ or „Weiterhin offen:“, status unchanged); `annotation-update` changes "
         "status, assignee, due date, kind or text, `body.note` one sentence posted as your reply; "
-        f"`annotation-delete` removes your own mark. {_DOCUMENT}"
+        "`annotation-delete` removes a mark the person set or took over; a proposal of yours is dismissed with "
+        f"`annotation-update` status `dismissed`. {_DOCUMENT}"
     ),
 }
 
