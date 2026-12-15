@@ -72,6 +72,7 @@ const camera = {
   zoomExtent: vi.fn(async () => {}),
   frameBounds: vi.fn(async () => {}),
   setPresetView: vi.fn(),
+  resetPresetTracking: vi.fn(),
   setProjectionMode: vi.fn(),
   fitBoundsAdaptive: vi.fn(),
   setSceneBounds: vi.fn(),
@@ -607,6 +608,38 @@ describe('the mouse on the model', () => {
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 120, clientY: 100 })
 
     expect(camera.setOrbitCenter).not.toHaveBeenCalled()
+  })
+})
+
+describe('home', () => {
+  it('frames the model again from the side it is looked at, so a plan stays a plan', async () => {
+    const { rerender } = await mountLoaded({ view: 'top', fitNonce: 0 })
+    camera.setPresetView.mockClear()
+    camera.fitBoundsAdaptive.mockClear()
+
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} view="top" fitNonce={1} />)
+    await waitFor(() => expect(camera.setPresetView).toHaveBeenCalledWith('top', expect.anything()))
+    expect(camera.fitBoundsAdaptive).not.toHaveBeenCalled()
+  })
+
+  it('never turns the plan a quarter when the same side is asked for again', async () => {
+    const { rerender } = await mountLoaded({ view: 'top', fitNonce: 0 })
+    camera.setPresetView.mockClear()
+    camera.resetPresetTracking.mockClear()
+
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} view="top" fitNonce={1} />)
+    await waitFor(() => expect(camera.setPresetView).toHaveBeenCalledTimes(1))
+    const [forgot] = camera.resetPresetTracking.mock.invocationCallOrder
+    const [framed] = camera.setPresetView.mock.invocationCallOrder
+    expect(forgot).toBeLessThan(framed ?? 0)
+  })
+
+  it('frames the whole model from the corner when it is looked at from the corner', async () => {
+    const { rerender } = await mountLoaded({ view: 'iso', fitNonce: 0 })
+    camera.fitBoundsAdaptive.mockClear()
+
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} view="iso" fitNonce={1} />)
+    await waitFor(() => expect(camera.fitBoundsAdaptive).toHaveBeenCalled())
   })
 })
 
