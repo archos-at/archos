@@ -156,7 +156,8 @@ class TestTheBlocks:
     async def test_a_rebuilt_document_says_so(self) -> None:
         backend = _backend(page_reader=_page_reader({"Brandschutzkonzept.pdf": PAGES}, origin="chunks"))
         result = await backend.read_file("/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md", pages="1")
-        assert "Rebuilt from the index; page breaks inside a passage are approximate." in result.text
+        assert "Rebuilt from the search index" in result.text
+        assert "the current version as last indexed, and page breaks inside a passage are approximate." in result.text
 
     async def test_a_drawing_page_says_it_is_a_reading_and_not_a_measurement(self) -> None:
         async def read(collection, file_name, *, wanted=None, document_id=None, opening=False):

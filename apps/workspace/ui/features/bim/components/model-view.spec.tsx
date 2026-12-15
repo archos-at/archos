@@ -328,6 +328,22 @@ describe('ModelView — the plan', () => {
     expect(controller.mode).toBe('plan')
   })
 
+  it('offers no plan of a storey without a height, and draws its plan from the ground floor', async () => {
+    const user = userEvent.setup()
+    const shed = model()
+    shed.summary?.storeys.push({ globalId: null, expressId: 3, name: 'Technik', elevation: null, elementCount: 4 })
+    state.models = [shed]
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    expect(screen.getByRole('button', { name: /Technik/ })).toBeDisabled()
+
+    await user.click(screen.getByRole('radio', { name: '3D' }))
+    await user.click(screen.getByRole('button', { name: /Technik/ }))
+    await user.click(screen.getByRole('radio', { name: 'Floor plan' }))
+    expect(controller.storey).toBe('Erdgeschoss')
+    expect(controller.section?.atMetres).toBe(1)
+  })
+
   it('keeps the cut in 3D, and goes back to the plan at that height', async () => {
     const user = userEvent.setup()
     render(<Harness />)

@@ -64,6 +64,10 @@ const cases = [
   ['a template that is no Office file', (d, f) => f.set('templates/report.dotx', Buffer.from('text')), /is not an Office file/],
   ['an asset that is no SVG', (d, f) => f.set('assets/logo.svg', Buffer.from('GIF89a')), /assets\.logo assets\/logo\.svg is not an SVG/],
   ['an empty README', (d, f, input) => (input.readme = ' '), /README\.md is empty/],
+  ['a slide without a gap', (d) => (d.slide = { margin: { top: 12, side: 15, bottom: 12 } }), /slide\.gap is missing/],
+  ['a slide margin that is not positive', (d) => (d.slide = { margin: { top: 12, side: 0, bottom: 12 }, gap: 7.5 }), /slide\.margin\.side is not a positive number of millimetres/],
+  ['a slide bottom margin too small for the footer', (d) => (d.slide = { margin: { top: 12, side: 15, bottom: 5 }, gap: 7.5 }), /slide\.margin\.bottom 5 leaves no room for the footer/],
+  ['slide side margins that leave less than half the width', (d) => (d.slide = { margin: { top: 12, side: 70, bottom: 12 }, gap: 7.5 }), /slide\.margin\.side 70 leaves less than half/],
 ]
 
 for (const [name, change, expected] of cases) {
@@ -82,4 +86,11 @@ test('every problem is reported at once, not only the first', () => {
   } catch (error) {
     assert.equal(error.problems.length, 3, error.message)
   }
+})
+
+test('a design system may name its own slide frame, and may leave it out', () => {
+  const source = officeSource()
+  const design = { ...clone(source.design), slide: { margin: { top: 12, side: 18, bottom: 12 }, gap: 6 } }
+  assert.doesNotThrow(() => compile({ ...source, design }))
+  assert.equal('slide' in source.design, false, 'the office fixture names no slide frame and compiles')
 })

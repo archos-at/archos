@@ -47,7 +47,7 @@ export function ModelStoreys({
           <ToolbarTextButton
             key={level.name}
             aria-pressed={pressed}
-            disabled={disabled}
+            disabled={disabled || (plan && level.elevation === null)}
             title={level.name}
             className={cn('text-muted-foreground', STOREY_WORD, pressed && SHOWN)}
             data-attr="model-storey"

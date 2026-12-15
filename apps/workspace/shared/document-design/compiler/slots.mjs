@@ -3,6 +3,8 @@ export const FACE_SLOTS = ['heading', 'body', 'mono']
 export const PRINT_SIZES = ['title', 'heading', 'subheading', 'body', 'figure', 'small', 'footer']
 export const SLIDE_SIZES = ['cover', 'section', 'title', 'body', 'small']
 export const PAGE_SIZES = { A3: [297, 420], A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4] }
+export const SLIDE_SIZE = [254, 142.875]
+export const SLIDE_FOOTER = 8
 export const ASSET_SLOTS = ['logo', 'letterhead']
 export const TEMPLATE_SLOTS = { docx: '.dotx', pptx: '.potx', xlsx: '.xltx' }
 export const SERIES_RANGE = [3, 5]
@@ -10,18 +12,19 @@ export const FONT_KEY = /^([1-9]00)(italic)?$/
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 const TOP = ['schema', 'name', 'color', 'type', 'page', 'assets', 'templates']
+const OPTIONAL_TOP = ['slide']
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const isText = (value) => typeof value === 'string' && value.trim() !== ''
 const isPositive = (value) => typeof value === 'number' && Number.isFinite(value) && value > 0
 
-function keys(problems, where, value, wanted) {
+function keys(problems, where, value, wanted, optional = []) {
   if (!isObject(value)) {
     problems.push(`${where} is missing or not an object`)
     return false
   }
   for (const key of wanted) if (!(key in value)) problems.push(`${where}.${key} is missing`)
-  for (const key of Object.keys(value)) if (!wanted.includes(key)) problems.push(`${where}.${key} is not a slot`)
+  for (const key of Object.keys(value)) if (!wanted.includes(key) && !optional.includes(key)) problems.push(`${where}.${key} is not a slot`)
   return true
 }
 
@@ -93,6 +96,19 @@ function page(problems, value) {
   })
 }
 
+function slide(problems, value) {
+  if (!keys(problems, 'slide', value, ['margin', 'gap'])) return
+  sizes(problems, 'slide.margin', value.margin, ['top', 'side', 'bottom'], (where, size) => {
+    if (!isPositive(size)) problems.push(`${where} is not a positive number of millimetres`)
+  })
+  if (!isPositive(value.gap)) problems.push('slide.gap is not a positive number of millimetres')
+  const [width, height] = SLIDE_SIZE
+  const { top, side, bottom } = isObject(value.margin) ? value.margin : {}
+  if (isPositive(bottom) && bottom < SLIDE_FOOTER) problems.push(`slide.margin.bottom ${bottom} leaves no room for the footer and page number: at least ${SLIDE_FOOTER} mm`)
+  if (isPositive(side) && 4 * side > width) problems.push(`slide.margin.side ${side} leaves less than half the slide's ${width} mm width`)
+  if (isPositive(top) && isPositive(bottom) && 2 * (top + bottom) > height) problems.push(`slide.margin.top and .bottom leave less than half the slide's ${height} mm height`)
+}
+
 function optionalPaths(problems, where, value, slots, folder) {
   if (!keys(problems, where, value, Object.keys(slots))) return
   for (const [slot, extension] of Object.entries(slots)) {
@@ -106,12 +122,13 @@ function optionalPaths(problems, where, value, slots, folder) {
 /** Every problem with the shape of design.json: a missing slot, an unknown key, a malformed value. */
 export function shapeProblems(design) {
   const problems = []
-  if (!keys(problems, 'design', design, TOP)) return problems
+  if (!keys(problems, 'design', design, TOP, OPTIONAL_TOP)) return problems
   if (design.schema !== 1) problems.push(`schema ${JSON.stringify(design.schema)} is not 1`)
   if (!isText(design.name)) problems.push('name is empty')
   colors(problems, design.color)
   type(problems, design.type)
   page(problems, design.page)
+  if ('slide' in design) slide(problems, design.slide)
   optionalPaths(problems, 'assets', design.assets, Object.fromEntries(ASSET_SLOTS.map((slot) => [slot, '.svg'])), 'assets')
   optionalPaths(problems, 'templates', design.templates, TEMPLATE_SLOTS, 'templates')
   return problems
