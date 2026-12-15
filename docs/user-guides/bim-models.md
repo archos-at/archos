@@ -54,8 +54,9 @@ The tools stand in a rail at the building's right edge, as on a plan:
   it waits for, **Ersten Punkt anklicken** or **Zweiten Punkt anklicken**,
   follows the pointer, with **Esc** beside it; once measurements exist, their
   count and **Messungen löschen** stand beside the word.
-- **Schnitt** cuts the building horizontally (below); its height slider and
-  **Blick nach unten / oben** stand beside the word. In the Grundriss the cut
+- **Schnitt** cuts the building horizontally (below); a slim upright slider
+  for its height, with the arrow for **Blick nach unten / oben** under it,
+  stands beside the word and leaves the building in view. In the Grundriss the cut
   is always on, so **Schnitt** only offers its slider there.
 - **Anmerkung** annotates the view you are looking at (below), when you may
   annotate.
@@ -277,9 +278,10 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
 - **Schnitt** cuts the building horizontally. It lands a metre above the floor
   of the storey you have selected — where a Grundriss is cut, high enough to
   pass through doors and windows, low enough to stay under the lintel — and the
-  slider moves it. The number beside the slider is the height the plane is
-  actually at, in metres in the model's own coordinates. **Blick nach unten /
-  oben** flips which half you keep.
+  upright slider beside the rail moves it, up for higher. The number on top
+  of the slider is the height the plane is actually at, in metres in the
+  model's own coordinates. The arrow under it, **Blick nach unten / oben**,
+  flips which half you keep.
 
   The cut face is **filled**, as on a drawn plan: walls, slabs and columns the
   plane passes through in solid ink, windows and doors in white with their

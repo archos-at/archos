@@ -25,4 +25,12 @@ describe('ViewerSlider', () => {
     fireEvent.change(screen.getByRole('slider'), { target: { value: '4.25' } })
     expect(onChange).toHaveBeenCalledWith(4.25)
   })
+
+  it('stands upright beside a rail, with its value above the range', () => {
+    slider({ orientation: 'vertical' })
+    const range = screen.getByRole('slider', { name: 'Schnitthöhe' })
+    expect(range).toHaveAttribute('aria-orientation', 'vertical')
+    expect(range.className).toContain('[writing-mode:vertical-lr]')
+    expect(screen.getByText('2,60 m').className).toContain('order-first')
+  })
 })

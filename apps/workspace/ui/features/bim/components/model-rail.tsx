@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { MessageSquarePlus, Ruler, Scissors, type LucideIcon } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpToLine, MessageSquarePlus, Ruler, Scissors, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FloatingToolbar, ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { cn } from '@/lib/utils'
@@ -138,6 +138,7 @@ function SectionBeside({ model }: { model: ModelViewController }): JSX.Element |
   if (!section || !viewport.bounds) return null
   return (
     <ViewerSlider
+      orientation="vertical"
       className="w-max max-w-none"
       label={t('viewer.section.height')}
       min={viewport.bounds.minMetres}
@@ -149,14 +150,16 @@ function SectionBeside({ model }: { model: ModelViewController }): JSX.Element |
       action={
         <Button
           type="button"
-          size="sm"
+          size="icon"
           variant="ghost"
-          className="h-7 px-2 text-xs"
+          className="size-7 pointer-coarse:size-11"
           aria-pressed={section.flipped}
+          aria-label={t(section.flipped ? 'viewer.section.up' : 'viewer.section.down')}
+          title={t(section.flipped ? 'viewer.section.up' : 'viewer.section.down')}
           data-attr="model-section-flip"
           onClick={() => viewport.setSection({ ...section, flipped: !section.flipped })}
         >
-          {t(section.flipped ? 'viewer.section.up' : 'viewer.section.down')}
+          {section.flipped ? <ArrowUpToLine aria-hidden /> : <ArrowDownToLine aria-hidden />}
         </Button>
       }
     />
