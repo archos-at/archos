@@ -30,7 +30,7 @@ SCOPE_PARAGRAPH = (
     "there matches nothing, so never invent one), "
     "`folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), "
     "`doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, "
-    "office, personal or base; omitted, every shelf is read), or with `path=` as a hit's "
+    "office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's "
     "`Path:` line names a place, a folder or one file. "
 )
 
@@ -41,7 +41,7 @@ PASSAGE_READER = "read_passage"
 
 RETURNS_PARAGRAPH = (
     "Returns: passages, each headed by its id `[S…]`, which the answer cites, with Source, Citation (the "
-    "document's name, for `document` in look or show_in_viewer), Dokumentart, Ordner, page and text. A query "
+    "document's name), Dokumentart, Ordner, page and text. A query "
     "that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its "
     "Geltungsbereich and Gliederung, as far as a read opens it; a Punkt in it opens by number with {reader} "
     "`clause`."
@@ -50,7 +50,7 @@ RETURNS_PARAGRAPH = (
 
 _KNOWLEDGE_SEARCH_DESCRIPTION = (
     "Searches the office's documents and the OIB-Richtlinien by meaning and returns quotable passages as "
-    "evidence. It does not put a file on screen (`surface_documents` does).\n"
+    "evidence.\n"
     + SCOPE_PARAGRAPH
     + '`group_by="document"` (ranked search only) returns one entry per document: its best passage and how many '
     "passages of the ranked pool it held.\n"

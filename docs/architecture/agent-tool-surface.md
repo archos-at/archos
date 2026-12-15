@@ -249,8 +249,9 @@ function groups and told the model nothing):
   writes, `:place` a spot inside the answer. The file tools name theirs:
   `ls` and `glob` by path or name, `list_files` by metadata and Fassungen, `grep`
   exact words, `knowledge_search` meaning, `read_file` a known page or Punkt;
-  `ls` maps the shelf keys (`project`, `office_shelf`, `session`, `base`) to their
-  mounts.
+  `list_files` in the chat maps the shelf keys (`project`, `office_shelf`,
+  `session`, `base`) to their mounts; the intake helper's copies name no tool
+  or path it does not have (`CHAT_WORDING`, `chat_binding.py`).
 - Together: 25 bound tools at about 21.3k tokens became 23 at 19,691 (o200k,
   `test_static_prefix_size.py`, whose `TOOLS_CEILING` dropped to 20,000).
 

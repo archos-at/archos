@@ -84,7 +84,7 @@ TOOL_DESCRIPTION = (
     "Read and measure a page of a PDF drawing of this project (a floor plan, a section, a site plan plotted from "
     "CAD) from the file itself: its printed figures as text, its linework as geometry. Places are shares of the "
     "page as shown, 0 to 1, origin top left, as in look's `region`: look first to see where things are, then "
-    "pass points. Points are [x, y]; `start` and `end` (or `from`, `to`) are the two.\n"
+    "pass points. Points are [x, y]; `start` and `end` are the two.\n"
     "\n"
     "operation:\n"
     "  'sheet'       - size, format, whether it is a scan, each region's scale with its state, the unit convention. "

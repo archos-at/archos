@@ -291,7 +291,8 @@ def test_the_in_product_search_points_past_the_tools_the_agent_has() -> None:
     text = workspace.DESCRIPTIONS["search"]
 
     assert "Start here" not in text and "building-law" not in text
-    assert "other tools do not cover" in text
+    assert "your own tools' work" in text
+    assert "BIM checks" in text and "base knowledge" in text
 
 
 def test_the_call_description_names_the_two_steps_it_reaches_by_name() -> None:

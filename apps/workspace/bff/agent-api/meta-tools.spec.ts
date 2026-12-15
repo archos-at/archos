@@ -30,7 +30,8 @@ describe('the meta-tools the in-product agent reads', () => {
 
   it('send the agent past search to its own tools, and keep "Start here" for external clients', () => {
     const [own, external] = ACTORS.map((actor) => metaToolsFor({ actor })['search-operations'].description)
-    expect(own).toContain('your other tools do not cover')
+    expect(own).toContain("your own tools' work")
+    expect(own).toContain('BIM checks')
     expect(own).not.toMatch(/Start here|building-law|BIM models\)/)
     expect(external).toContain('Start here')
   })

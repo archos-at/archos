@@ -131,15 +131,12 @@ _PERMISSIONS = [
 _ESTATE_DESCRIPTIONS = {
     "ls": (
         "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, "
-        "Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project, shelf "
-        "key `project`), /office/ (the Bürobibliothek, `office_shelf`), /chat/ (files dropped into this "
-        "conversation, `session`), /law/oib/ (the OIB-Richtlinien, `base`), "
-        f'{DRAFT_ROOT} (this conversation\'s drafts), {SKILLS_ROOT} (procedures); `ls("/")` lists the mounts this '
-        "turn has. list_files and surface_documents name a shelf by its key. `depth` 2 to 4 returns the tree below, "
+        "Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), "
+        "/office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the "
+        f'OIB-Richtlinien), {DRAFT_ROOT} (this conversation\'s drafts), {SKILLS_ROOT} (procedures); `ls("/")` lists '
+        "the mounts this turn has. `depth` 2 to 4 returns the tree below, "
         "each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` "
-        "and `offset=` pages through the rest. A listing is an index, never cited. ls and glob navigate by path or "
-        "name: ls shows what a project or folder holds, glob finds a file by part of its name; list_files filters "
-        "by date, Dokumentart and Fassungen."
+        "and `offset=` pages through the rest. A listing is an index, never cited."
     ),
     "glob": (
         "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is "
@@ -169,8 +166,8 @@ _ESTATE_DESCRIPTIONS = {
         '`.pdf` path works too. `pages` ("3", "3-5", "3,7,11"; at most 30) reads those pages and `clause` '
         '("3.5.2", "Tabelle 3", or the Punkt a hit printed) one Punkt of a structured document such as an '
         "OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one "
-        "citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and "
-        "100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what "
+        "citable passage per page, up to about 6k tokens a call. `offset` and `limit` (lines, default 0 and 100) "
+        "page drafts, skills and text files. A draft is what "
         "the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or "
         "`@<version id>`; without it the current version is read, and the header names the version read and "
         "any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's "
