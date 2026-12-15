@@ -743,18 +743,24 @@ the hit's `Fassung: v2 (version_id …, content hash …)` line, both read-backs
 (`citations/wire.py`, `shared/citation-line.ts`), so the stored answer keeps it.
 A passage from the search index carries only the content hash of the file the
 indexer read (`content_hash` on each passage, written by `write()` in
-`apps/files/service/src/outside/index.rs`, never restamped by `place()`), read as
-`SourceVersion.indexed` and shown as `Fassung: as last indexed (content hash …)`;
-the peek finds the version with that `contentHash` in the listing it loads. A
-passage indexed before the hash was written, or a hash no version has, opens as
-before. Only a passage of an office document carries it: a shared-corpus hit has
-no stored versions to open, and an IFC model is indexed from its digest, whose
-hash no version of the model has. The registry keeps
-each version of a page as its own source and passage (`citations/registry.py`,
-the version id, or the content hash of a hit that has none, is part of the
-`_by_document` key and of the passage key): a read of
-v2 and a read of v3 of the same page stay apart, and a versioned read never
-merges into an index hit's text or the other way round.
+`apps/files/service/src/outside/index.rs`), read as `SourceVersion.indexed` and
+shown as `Fassung: as last indexed (content hash …)`; the peek finds the version
+with that `contentHash` in the listing it loads. A passage indexed before the
+hash was written (2026-12-15), whoever wrote the document, or a hash no version
+has, opens as before. Such a passage gets its hash the next time its document is
+declared: `place()`, which runs only when the index shows the declared file in
+full, names that file on every passage without a hash and never changes a hash a
+passage has. „Projekt neu indizieren“ (`POST /api/projects/{id}/reindex`) reads
+every document of a project again, the agent's filed ones included; for single
+documents in any office the operator has `scripts/files_read_again.py`
+([how](../technical-reference/document-ingestion.md#the-operator-reads-named-documents-again)).
+Only a passage of an office document carries it: a shared-corpus hit has no
+stored versions to open, and an IFC model is indexed from its digest, whose hash
+no version of the model has. The registry keeps each version of a page as its
+own source and passage (`citations/registry.py`, the version id, or the content
+hash of a hit that has none, is part of the `_by_document` key and of the
+passage key): a read of v2 and a read of v3 of the same page stay apart, and a
+versioned read never merges into an index hit's text or the other way round.
 
 The version belongs to the citation, not to the document: the UI keeps it on
 each citation's locus (`CitationLocus.version`, `lib/citations/model.ts`), so

@@ -12,12 +12,13 @@ use passages::Passage;
 use qdrant_client::qdrant::payload_index_params::IndexParams;
 use qdrant_client::qdrant::vector_output::Vector as StoredVector;
 use qdrant_client::qdrant::vectors_config::Config;
+use qdrant_client::qdrant::with_vectors_selector::SelectorOptions as VectorsWanted;
 use qdrant_client::qdrant::{
     CollectionInfo, Condition, CreateAliasBuilder, CreateCollectionBuilder, CreateFieldIndexCollectionBuilder, DeletePayloadPointsBuilder, DeletePointsBuilder,
     Distance, DocumentBuilder, FieldType, Filter, HnswConfigDiffBuilder, KeywordIndexParamsBuilder, Modifier, NamedVectors, PayloadIncludeSelector,
-    PayloadSchemaType, PointId, PointStruct, ScrollPointsBuilder, SetPayloadPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder,
-    StrictModeConfigBuilder, TextIndexParamsBuilder, TokenizerType, TurboQuantBitSize, TurboQuantizationBuilder, UpsertPointsBuilder, Vector,
-    VectorParamsBuilder, VectorsConfigBuilder, VectorsSelector,
+    PayloadSchemaType, PointId, PointStruct, RetrievedPoint, ScrollPointsBuilder, SetPayloadPointsBuilder, SparseVectorParamsBuilder,
+    SparseVectorsConfigBuilder, StrictModeConfigBuilder, TextIndexParamsBuilder, TokenizerType, TurboQuantBitSize, TurboQuantizationBuilder,
+    UpsertPointsBuilder, Vector, VectorParamsBuilder, VectorsConfigBuilder, VectorsSelector,
 };
 use qdrant_client::{Payload, Qdrant, QdrantError};
 use redis::aio::{ConnectionManager, ConnectionManagerConfig};
@@ -383,7 +384,7 @@ impl Index {
         shared.insert("references".to_owned(), json!(references(passages.iter().map(|passage| passage.text.as_str()), own_type.as_deref())));
         let document = entry.id.0.to_string();
         let version = hex::encode(&entry.sha256.0);
-        let content_hash = read_from_its_own_file(entry.name).then(|| format!("sha256:{version}"));
+        let content_hash = content_hash_of(entry);
         let mut written = Vec::with_capacity(passages.len());
         let mut points = Vec::with_capacity(passages.len());
         for ((ordinal, passage), vector) in passages.iter().enumerate().map(|(at, passage)| (from + at, passage)).zip(vectors) {
@@ -406,15 +407,30 @@ impl Index {
     }
 
     pub(crate) async fn stored_vectors(&self, entry: Entry<'_>, passages: &[Passage]) -> Result<Vec<Option<Vec<f32>>>, IndexError> {
-        let alias = Collection::of(entry.scope.as_str()).alias();
+        let embedded = PayloadIncludeSelector::from(EMBEDDED_FROM.map(str::to_owned).to_vec());
+        let points = self.points_of(entry, embedded, VectorsSelector::from(vec![DENSE.to_owned()])).await?;
         let mut stored: HashMap<String, Vec<f32>> = HashMap::new();
+        for point in points {
+            if let Some(StoredVector::Dense(dense)) = point.vectors.and_then(|vectors| vectors.get_vector_by_name(DENSE)) {
+                let payload: Map<String, Value> = point.payload.into_iter().map(|(key, value)| (key, Value::from(value))).collect();
+                stored.insert(embedded_from(&payload), dense.data);
+            }
+        }
+        let shared = written(document_fields(entry, 0));
+        Ok(passages.iter().map(|passage| stored.get(&embedded_from(&embedded_fields(passage, &shared))).cloned()).collect())
+    }
+
+    async fn points_of(&self, entry: Entry<'_>, fields: PayloadIncludeSelector, vectors: impl Into<VectorsWanted>) -> Result<Vec<RetrievedPoint>, IndexError> {
+        let alias = Collection::of(entry.scope.as_str()).alias();
+        let vectors = vectors.into();
+        let mut points = Vec::new();
         let mut from: Option<PointId> = None;
         loop {
             let asked = ScrollPointsBuilder::new(alias)
                 .filter(of_document(entry.scope, entry.id))
                 .limit(READ_PAGE)
-                .with_vectors(VectorsSelector::from(vec![DENSE.to_owned()]))
-                .with_payload(PayloadIncludeSelector::from(EMBEDDED_FROM.map(str::to_owned).to_vec()));
+                .with_vectors(vectors.clone())
+                .with_payload(fields.clone());
             let asked = match from.take() {
                 Some(offset) => asked.offset(offset),
                 None => asked,
@@ -423,19 +439,26 @@ impl Index {
                 Err(QdrantError::ResponseError { status }) if status.code() == Code::NotFound => break,
                 page => page?,
             };
-            for point in page.result {
-                if let Some(StoredVector::Dense(dense)) = point.vectors.and_then(|vectors| vectors.get_vector_by_name(DENSE)) {
-                    let payload: Map<String, Value> = point.payload.into_iter().map(|(key, value)| (key, Value::from(value))).collect();
-                    stored.insert(embedded_from(&payload), dense.data);
-                }
-            }
+            points.extend(page.result);
             from = page.next_page_offset;
             if from.is_none() {
                 break;
             }
         }
-        let shared = written(document_fields(entry, 0));
-        Ok(passages.iter().map(|passage| stored.get(&embedded_from(&embedded_fields(passage, &shared))).cloned()).collect())
+        Ok(points)
+    }
+
+    async fn name_version_where_missing(&self, entry: Entry<'_>) -> Result<(), IndexError> {
+        let Some(content_hash) = content_hash_of(entry) else { return Ok(()) };
+        let points = self.points_of(entry, PayloadIncludeSelector::from(vec![CONTENT_HASH_FIELD.to_owned()]), false).await?;
+        let unnamed: Vec<PointId> = points.into_iter().filter(|point| !point.payload.contains_key(CONTENT_HASH_FIELD)).filter_map(|point| point.id).collect();
+        if unnamed.is_empty() {
+            return Ok(());
+        }
+        let named = Payload::try_from(json!({ CONTENT_HASH_FIELD: content_hash }))?;
+        let alias = Collection::of(entry.scope.as_str()).alias();
+        self.qdrant.set_payload(SetPayloadPointsBuilder::new(alias, named).points_selector(unnamed).wait(true)).await?;
+        Ok(())
     }
 
     pub(crate) async fn place(&self, entry: Entry<'_>) -> Result<(), IndexError> {
@@ -454,6 +477,7 @@ impl Index {
             let emptied = DeletePayloadPointsBuilder::new(alias, cleared).points_selector(of_document(entry.scope, entry.id)).wait(true);
             self.qdrant.delete_payload(emptied).await?;
         }
+        self.name_version_where_missing(entry).await?;
         self.raise_version(entry.scope.as_str()).await;
         Ok(())
     }
@@ -685,6 +709,10 @@ fn embedded_fields(passage: &Passage, shared: &Map<String, Value>) -> Map<String
 
 fn read_from_its_own_file(name: &str) -> bool {
     !name.rsplit_once('.').is_some_and(|(_, ending)| READ_FROM_A_DIGEST.iter().any(|digested| ending.trim().eq_ignore_ascii_case(digested)))
+}
+
+fn content_hash_of(entry: Entry<'_>) -> Option<String> {
+    read_from_its_own_file(entry.name).then(|| format!("sha256:{}", hex::encode(&entry.sha256.0)))
 }
 
 fn passage_fields(passage: &Passage, ordinal: usize, id: Uuid, content_hash: Option<&str>, shared: &Map<String, Value>) -> Map<String, Value> {

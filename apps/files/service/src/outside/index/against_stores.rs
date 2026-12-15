@@ -13,7 +13,7 @@ use passages::{Label, Passage, Source, cut_named};
 use qdrant_client::Qdrant;
 use qdrant_client::qdrant::point_id::PointIdOptions;
 use qdrant_client::qdrant::vector_output::Vector as Stored;
-use qdrant_client::qdrant::{Condition, Filter, RetrievedPoint, ScrollPointsBuilder, SetPayloadPointsBuilder};
+use qdrant_client::qdrant::{Condition, DeletePayloadPointsBuilder, Filter, RetrievedPoint, ScrollPointsBuilder, SetPayloadPointsBuilder};
 use reader::Pdf;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
@@ -470,6 +470,28 @@ async fn index_a_declaration_alone_rewrites_what_a_person_decided() -> Fallible<
         assert_eq!(placed.get(cleared), None, "a declaration that no longer says {cleared} clears it");
     }
     assert_eq!(read(&placed, "references"), read(&expected, "references"), "a declaration leaves what was read");
+    Ok(())
+}
+
+#[tokio::test]
+async fn index_a_declaration_names_the_version_of_passages_indexed_before_they_carried_it() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = a_file(&scope("proj_"), "Protokoll-Statik.md", "")?;
+    let model = a_file(file.scope.as_str(), "Bestand.ifc", "")?;
+    let passages = passages_of(&THREE_PAGES)?;
+    for filed in [&file, &model] {
+        world.write(filed, &Facts::default(), &passages).await?;
+        let of_filed = Filter::must([Condition::matches("scope", filed.scope.as_str().to_owned()), Condition::matches("document_id", filed.id.0.to_string())]);
+        let unnamed = DeletePayloadPointsBuilder::new(Collection::Office.alias(), vec!["content_hash".to_owned()]).points_selector(of_filed).wait(true);
+        world.qdrant.delete_payload(unnamed).await?;
+        assert!(world.written(filed).await?.iter().all(|point| point.payload.get("content_hash").is_none()));
+        world.index.place(filed.entry(&Facts::default())).await?;
+    }
+    let version = json!(format!("sha256:{}", hex::encode(&file.entry(&Facts::default()).sha256.0)));
+    let placed = world.written(&file).await?;
+    assert_eq!(placed.len(), passages.len());
+    assert!(placed.iter().all(|point| read(&point.payload, "content_hash") == &version), "every passage names the version it was read from");
+    assert!(world.written(&model).await?.iter().all(|point| point.payload.get("content_hash").is_none()), "a model is indexed from its digest");
     Ok(())
 }
 
