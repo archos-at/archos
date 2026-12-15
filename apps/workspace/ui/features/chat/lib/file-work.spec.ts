@@ -67,7 +67,7 @@ describe('fileWork', () => {
 
   test('a file made on the first try is one row: prepared, made', () => {
     const [work] = fileWork(
-      [skill('office-excel'), run('a', { ...making, status: 'ok', made: ['Raumbuch.xlsx'], elapsed_ms: 900 })],
+      [skill('xlsx'), run('a', { ...making, status: 'ok', made: ['Raumbuch.xlsx'], elapsed_ms: 900 })],
       false
     )
     expect(work).toMatchObject({ file: 'Raumbuch.xlsx', format: 'excel', outcome: 'made', steps: 2 })
@@ -79,7 +79,7 @@ describe('fileWork', () => {
 
   test('only the guide for its own format counts as preparing a file', () => {
     const steps = [
-      skill('office-excel'),
+      skill('xlsx'),
       run('a', { writes: ['Bericht.docx'], status: 'ok', made: ['Bericht.docx'] }),
       skill('execute'),
       run('b', { writes: ['Plan.pdf'], status: 'ok', made: ['Plan.pdf'] }),

@@ -33,7 +33,7 @@ Start here; each row names the code and the page that owns its detail.
 | Filing by the agent: `file_draft`, the output check, the AI marking | `apps/workspace/bff/documents/agent-file.ts`, `agent-file-check.ts`, `agent-file-marking.ts` | [Filing](#filing) below |
 | The file in the chat: card, preview, download, the person's filing with folder and name, links in the answer | `apps/workspace/ui/features/cards/components/FileDraftCard.tsx`, `apps/workspace/app/api/conversations/[id]/draft/`, `apps/workspace/bff/conversations/draft-filing.ts`, `apps/workspace/ui/features/documents/save-to-project.ts`, `apps/workspace/ui/features/chat/lib/draft-links.ts` | [agent-made-files-ux.md](agent-made-files-ux.md) |
 | The Herleitung: one row per file, in the office's words | `progress.py`, `apps/workspace/ui/features/chat/lib/file-work.ts`, `apps/workspace/ui/features/chat/components/reasoning/FileWorkList.tsx` | [In der Herleitung](agent-made-files-ux.md#in-der-herleitung) |
-| How to write a file: the office platform skills, offered, never required | `platform_skills` rows with their files, seeded by `apps/workspace/migrations/0278_seed_platform_skills.sql` | [The office skills](#the-office-skills) below |
+| How to write a file: the format platform skills, offered, never required | `platform_skills` rows with their files, seeded by `apps/workspace/migrations/0326_format_skills.sql` | [The format skills](#the-format-skills) below |
 | Deployment: Deployments, NetworkPolicies, KEDA, the stack switches | `deploy/pulumi/src/app/code-runner.ts`, `deploy/pulumi/src/app/browser-renderer.ts`, CI's images `code-runner` and `browser-renderer` | [code-runner-runbook.md](../deployment/code-runner-runbook.md): turning it on, checks, known failures |
 | Observability: the `execute.run` step and four scores per run | `packages/agent/src/agent/tools/execute/trace.py` | [langfuse.md](../observability/langfuse.md) |
 | Tests | `task runner:test`, `task browser:test`, `task runner:e2e` (CI's `packages` and `runner-e2e` jobs) | [the runner's README](../../apps/code-runner/README.md#running-and-testing), [ci.md](../contributing/ci.md#the-jobs) |
@@ -232,9 +232,8 @@ and answers per proposal (`OperationProposalGroup.tsx`, `bff/proposals/apply-man
 - **The libraries** are a fixed manifest (`libraries.json`): docx, exceljs, pdf-lib, unpdf, pptxgenjs,
   vega with vega-lite and vega-interpreter, mathjs, decimal.js, papaparse, date-fns, jszip, marked,
   Forme, and Typst 0.14.2 as WebAssembly with its fonts and diagram packages (fletcher, timeliney,
-  chronos, cetz under LGPL-3.0, shipped unmodified as source), and the first-party `house-style`:
-  the house look of every file (colours from `packages/brand`, a PowerPoint master, CSS for HTML to
-  PDF, a Typst preamble, Word and Excel styles, a Vega-Lite config, German formats).
+  chronos, cetz under LGPL-3.0, shipped unmodified as source). No library carries a look: every
+  run gets the office's design system at `/workspace/design/` ([file-design-system.md](file-design-system.md)).
   Each is bundled ahead of time and handed only to runs whose source names it; nothing else can be
   imported. Admission rules: the README.
 - **Deployment**: a plain Deployment, KEDA on CPU and memory, at least 2 replicas (dev 1 to 3), 250m CPU
@@ -362,25 +361,27 @@ from its card („Ins Projekt ablegen“), choosing folder and name; that path g
 `bff/conversations/draft-filing.ts` into the same `fileAgentFileDraft`, with the same check and
 marking ([Filing, in the chat](agent-made-files-ux.md#what-this-change-ships)).
 
-## The office skills
+## The format skills
 
-Proposed to be replaced: [file-design-system.md](file-design-system.md) moves the look out of
-`house-style` into a design system mounted into every run (ADR-0219). Until its slice 3 lands, this
-section is what runs.
-
-The office skills are `always` platform skills, folders in the database (ADR-0206), seeded by
-`apps/workspace/migrations/0278_seed_platform_skills.sql` and edited in Platform → Skills:
+The format skills are `always` platform skills, folders in the database (ADR-0206), seeded by
+`apps/workspace/migrations/0278_seed_platform_skills.sql`, replaced by
+`apps/workspace/migrations/0326_format_skills.sql` and edited in Platform → Skills:
 `execute` (the entry point: the run contract, libraries, the office's number and date formats,
-exact calculation, reading the file back, filing) and `office-word`, `office-excel`,
-`office-powerpoint`, `office-pdf` (typeset PDFs, forms, charts and diagrams, and HTML to PDF and
-screenshots through the browser; it replaced `office-pdf-charts` and `office-html-pdf`), one per
-file type with its pitfalls and runnable `scripts/*.js`, and `office-design`, the house style: the
-rules that make a file look like a good office made it, and the `house-style` module every script
-builds on. The office's own template or what the person asked for wins over it; nothing forces
-it. A run imports a skill's script from `/workspace/skills/<name>/scripts/`.
-`apps/code-runner/test/skill-scripts.test.mjs` runs every script of every skill folder under
-`SKILLS_DIR` in the isolate; a library change runs it against the skills exported from dev
-([the runner's rule](../../apps/code-runner/AGENTS.md)). Anthropic's Apache-2.0 document skills
+exact calculation, reading the file back, filing) and `docx`, `xlsx`, `pptx`, `pdf` (typeset PDFs
+with Typst, forms, charts and diagrams, and HTML to PDF and screenshots through the browser), one
+per format with its pitfalls and runnable `scripts/*.js`, and `document-design`, the brief: how a
+good office composes a document, and the one look at page 1 before the file is handed over. None
+holds a colour, a face or a size: each script reads the design system at `/workspace/design/`
+(`build/office-theme.xml` through `apply-theme.js` for the Office formats, `build/word-styles.json`
+and the embedded faces for Word, `build/xlsx-styles.json` for Excel, `build/typst.typ` or
+`build/print.css` for PDF; [file-design-system.md](file-design-system.md)). The office's own
+template or what the person asked for wins over it; nothing forces it. A run imports a skill's
+script from `/workspace/skills/<name>/scripts/`. The old names `office-word`, `office-excel`,
+`office-powerpoint`, `office-pdf` and `office-design` resolve through `LEGACY_SKILL_NAMES`.
+`apps/code-runner/test/skill-scripts.test.mjs` runs every script of every folder the migrations
+seed, beside the brand default design system, and checks that each format skill's file carries its
+theme and faces; a library change also runs it against the skills exported from dev (`SKILLS_DIR`,
+[the runner's rule](../../apps/code-runner/AGENTS.md)). Anthropic's Apache-2.0 document skills
 were source material, rewritten for this runtime (each skill's `NOTICE`).
 
 Deep research does not bind this `execute`; Deep Agents' own shell `execute` is hidden there while no

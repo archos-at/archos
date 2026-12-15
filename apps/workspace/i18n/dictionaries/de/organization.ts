@@ -254,6 +254,10 @@ export const organization: typeof en.organization = {
         name: 'Skills verwalten',
         hint: 'Skills des Büros schreiben, ändern und löschen. Verwenden dürfen sie alle.',
       },
+      design_systems_manage: {
+        name: 'Erscheinungsbild verwalten',
+        hint: 'Das Erscheinungsbild der Dateien des Büros anlegen, ändern und löschen. Es gilt für alle.',
+      },
       projects_create: { name: 'Projekte anlegen', hint: 'Neue Projekte beginnen.' },
       projects_administer: {
         name: 'Alle Projekte verwalten',

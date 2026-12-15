@@ -31,6 +31,7 @@ pytestmark = pytest.mark.code_runner
 
 RUNNER_DIR = Path(__file__).resolve().parents[5] / "apps" / "code-runner"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
+DEFAULT_DESIGN = Path(__file__).resolve().parents[5] / "apps" / "workspace" / "shared" / "document-design" / "default"
 
 MEMO = FIXTURES / "memo.mjs"
 AREA_SCHEDULE = FIXTURES / "area-schedule.mjs"
@@ -197,6 +198,20 @@ def _present_tool() -> dict[str, Any]:
     return {"present_draft": tool}
 
 
+def _default_design() -> dict[str, Any]:
+    files = []
+    for path in sorted(DEFAULT_DESIGN.rglob("*")):
+        if not path.is_file():
+            continue
+        body = path.read_bytes()
+        if path.name == "manifest.json":
+            body = json.dumps({**json.loads(body), "locale": "de"}).encode("utf-8")
+        files.append(
+            {"path": path.relative_to(DEFAULT_DESIGN).as_posix(), "base64": base64.b64encode(body).decode("ascii")}
+        )
+    return {"name": "brand default", "scope": "platform", "revision": "d" * 64, "files": files}
+
+
 def _draft_cards(registry: CardRegistry) -> list[dict[str, Any]]:
     return [card for card in registry.snapshot() if card["type"] == "document_draft"]
 
@@ -204,6 +219,8 @@ def _draft_cards(registry: CardRegistry) -> list[dict[str, Any]]:
 async def test_office_files_made_in_a_run_land_in_the_drafts_and_file_into_the_project(
     runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    design = _default_design()
+    monkeypatch.setattr(bff_http, "get_json", lambda path, **_: design)
     timings: dict[str, float] = {}
     reports: dict[str, str] = {}
     for name, script in (("memo", MEMO), ("area schedule", AREA_SCHEDULE), ("chart", CHART)):
@@ -226,6 +243,7 @@ async def test_office_files_made_in_a_run_land_in_the_drafts_and_file_into_the_p
     for text in ("Aktenvermerk", "Küche", "Zimmer 1", "58,45", "Nächste Schritte"):
         assert text in document
     assert "Musterstraße 12" in _zip_text(_bytes(memo), "word/header1.xml")
+    assert 'w:ascii="General Sans"' in _zip_text(_bytes(memo), "word/styles.xml")
 
     schedule = await _stored(XLSX)
     assert schedule["encoding"] == "base64"

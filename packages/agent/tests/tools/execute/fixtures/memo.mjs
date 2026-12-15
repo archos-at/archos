@@ -1,28 +1,30 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import Decimal from "decimal.js";
 import {
   AlignmentType, Document, Footer, Header, HeadingLevel, LevelFormat, Packer, PageNumber,
   Paragraph, Table, TableCell, TableRow, TextRun, WidthType,
 } from "docx";
-import { colors, docxHeaderCell, docxPage, docxStyles, docxTableBorders, hex } from "house-style";
 
-const area = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const date = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+const design = async (path) => JSON.parse(await readFile(`/workspace/design/${path}`, "utf8"));
 
 const COLUMNS = [1400, 5154, 2800];
 
 function cell(text, width, { header = false, right = false } = {}) {
   return new TableCell({
     width: { size: width, type: WidthType.DXA },
-    ...(header ? docxHeaderCell() : {}),
     children: [new Paragraph({
+      style: header ? "TableHead" : "TableText",
       alignment: right ? AlignmentType.RIGHT : AlignmentType.LEFT,
-      children: [new TextRun({ text, bold: header })],
+      children: [new TextRun(text)],
     })],
   });
 }
 
 export default async function () {
+  const [look, manifest, styles] = await Promise.all([design("design.json"), design("manifest.json"), design("build/word-styles.json")]);
+  const area = new Intl.NumberFormat(manifest.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const date = new Intl.DateTimeFormat(manifest.locale, { day: "2-digit", month: "2-digit", year: "numeric" });
+  const muted = look.color.muted.value.slice(1);
   const rooms = [
     { storey: "EG", name: "Wohnen", area: 32.4 },
     { storey: "EG", name: "Küche", area: 11.2 },
@@ -33,7 +35,6 @@ export default async function () {
   const table = new Table({
     width: { size: COLUMNS.reduce((a, b) => a + b, 0), type: WidthType.DXA },
     columnWidths: COLUMNS,
-    borders: docxTableBorders(),
     rows: [
       new TableRow({
         tableHeader: true,
@@ -63,7 +64,7 @@ export default async function () {
   const doc = new Document({
     creator: "Office",
     title: "Aktenvermerk",
-    styles: docxStyles,
+    styles,
     numbering: {
       config: [{
         reference: "bullets",
@@ -71,21 +72,20 @@ export default async function () {
       }],
     },
     sections: [{
-      properties: { page: docxPage },
       headers: {
-        default: new Header({ children: [new Paragraph({ children: [new TextRun({ text: "Projekt Musterstraße 12", size: 16, color: hex(colors.muted) })] })] }),
+        default: new Header({ children: [new Paragraph({ children: [new TextRun({ text: "Projekt Musterstraße 12", size: 16, color: muted })] })] }),
       },
       footers: {
         default: new Footer({
           children: [new Paragraph({
             alignment: AlignmentType.RIGHT,
-            children: [new TextRun({ children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES], size: 16, color: hex(colors.muted) })],
+            children: [new TextRun({ children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES], size: 16, color: muted })],
           })],
         }),
       },
       children: [
         new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Aktenvermerk")] }),
-        new Paragraph({ style: "Meta", children: [new TextRun(`Projekt Musterstraße 12 · ${date.format(new Date(2026, 10, 18))}`)] }),
+        new Paragraph({ children: [new TextRun({ color: muted, text: `Projekt Musterstraße 12 · ${date.format(new Date(2026, 10, 18))}` })] }),
         new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun("Flächen")] }),
         new Paragraph({
           spacing: { after: 120 },

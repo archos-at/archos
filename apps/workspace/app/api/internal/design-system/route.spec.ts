@@ -9,6 +9,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/document-design/platform-default', () => ({
   PLATFORM_DEFAULT_DIR: join(process.cwd(), 'bff', 'document-design', '__fixtures__', 'default'),
 }))
+vi.mock('@/lib/document-design/repository', () => ({
+  findScopedDesignSystemRow: vi.fn(async () => null),
+  findDesignSystemRow: vi.fn(async () => null),
+  listDesignSystemFiles: vi.fn(async () => new Map()),
+}))
 vi.mock('@/lib/organizations/repository', () => ({ findOrganization: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/db/tenant-context')>()),

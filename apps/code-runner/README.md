@@ -220,13 +220,15 @@ It needs the root venv as well as this toolchain, so CI runs it in its own `runn
 grace. `pyproject.toml`'s `addopts` deselects the marker everywhere else; the test skips itself
 when node or the build is missing, which the task's build step rules out.
 
-The skills' scripts are not in this repository: every skill is a folder in the database
-(ADR-0206), so `test/skill-scripts.test.mjs` skips unless `SKILLS_DIR` names a folder of skill
-folders. A library change (`libraries.json`, `house-style`, the bundle) runs it against the skills
-live on dev: export each (`platform-skill-export` on the platform door, or Export in Platform →
+Every skill is a folder in the database (ADR-0206), seeded by a migration. `test/skill-scripts.test.mjs`
+runs the folders `SKILLS_DIR` names, and skips without it. `task runner:test` sets it to the folders
+the migrations seed, which `node build/seeded-skills.mjs <dir>` writes (the last seed of each name,
+renames followed). On a library change (`libraries.json`, the bundle) run it against the skills live
+on dev too: export each (`platform-skill-export` on the platform door, or Export in Platform →
 Skills), unzip them side by side, and run
 `SKILLS_DIR=<that folder> node --test test/skill-scripts.test.mjs` after `node build/build.mjs`.
-Each folder is mounted at `/workspace/skills/<name>/`; what a `scripts/sample-*` script writes is
+Each folder is mounted at `/workspace/skills/<name>/` beside the brand default design system at
+`/workspace/design/`; what a `scripts/sample-*` script writes is
 handed to the others under `/workspace/in/`; every other script runs, in as many passes as its
 inputs need, and each file it writes must open as its type. Without Docker the scripts that drive
 the browser are skipped and named. A script this breaks breaks for every office.
@@ -379,7 +381,6 @@ refuses a scoped specifier, so a scoped package gets a `name` without `/` and it
 run. `entry` names a local module to bundle instead of the package itself.
 
 A first-party module has no npm package: `"local": true` and its `entry` under `src/`, and the build
-skips the pin and licence checks. `house-style` (`src/house-style/`) is one: the house look of the
-agent's files, built on the brand's print colours, which `packages/brand/sync.mjs` copies into
-`src/house-style/brand/document-colors.json`. Change a colour in `packages/brand/tokens.json`, never
-in that copy.
+skips the pin and licence checks. `agent-tools` is one. No module carries a look: a run reads the
+office's design system at `/workspace/design/` (ADR-0219), and an import of the retired
+`house-style` fails like any library outside the table.

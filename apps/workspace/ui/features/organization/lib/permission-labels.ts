@@ -10,6 +10,7 @@ export const PERMISSION_LABEL_KEYS: Readonly<Record<string, string>> = {
   'org:downloads:view': 'downloads_view',
   'org:office_shelf:manage': 'office_shelf_manage',
   'org:skills:manage': 'skills_manage',
+  'org:design-systems:manage': 'design_systems_manage',
   'org:projects:create': 'projects_create',
   'org:projects:administer': 'projects_administer',
   'org:members:manage': 'members_manage',

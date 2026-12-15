@@ -96,6 +96,7 @@ export async function resolveProjectDesignSystem(
 async function designSystemOrNotFound(session: AuthorizedSession, id: string): Promise<LocalisedDesignSystem> {
   const system = await findDesignSystem(session.organizationId, id)
   if (!system) throw new NotFoundError('No design system of this office has this id. design-system-resolve names the one in use.')
+  if (system.projectId) await authorize(session, 'project:view', { type: 'project', id: system.projectId })
   return system
 }
 

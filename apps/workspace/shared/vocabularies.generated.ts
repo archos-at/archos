@@ -34,7 +34,7 @@ export const LEGACY_DOC_CLASSES = {"oib_richtlinie": "oib_guideline", "oib_leitf
 export const OFFICE_SHELF_COLLECTION_PREFIXES = ["office_shelf_", "archiv_"] as const
 
 /** Each retired platform skill name with the skill that replaced it: `LEGACY_SKILL_NAMES` in `packages/agent/src/agent/skills/legacy_names.py`. */
-export const LEGACY_SKILL_NAMES = {"office-pdf-charts": "office-pdf", "office-html-pdf": "office-pdf"} as const
+export const LEGACY_SKILL_NAMES = {"office-pdf-charts": "pdf", "office-html-pdf": "pdf", "office-pdf": "pdf", "office-word": "docx", "office-excel": "xlsx", "office-powerpoint": "pptx", "office-design": "document-design"} as const
 
 /** The scores a golden run declares, each with its type and writer: `GOLDEN_SCORE_DEFINITIONS` in `packages/agent/src/agent/observability/golden_scores.py`. */
 export const GOLDEN_SCORE_DEFINITIONS = [{"name": "golden-case-passed", "dataType": "BOOLEAN", "writer": "bff"}, {"name": "golden-turn-passed", "dataType": "BOOLEAN", "writer": "bff"}, {"name": "golden-expected-values", "dataType": "NUMERIC", "writer": "bff"}, {"name": "golden-must-not-violations", "dataType": "NUMERIC", "writer": "bff"}, {"name": "golden-seconds", "dataType": "NUMERIC", "writer": "bff"}, {"name": "golden-cost-usd", "dataType": "NUMERIC", "writer": "bff"}, {"name": "claim-citation-resolves", "dataType": "BOOLEAN", "writer": "bff"}, {"name": "edition-agrees", "dataType": "BOOLEAN", "writer": "agent"}] as const

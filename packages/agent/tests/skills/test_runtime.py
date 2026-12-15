@@ -181,10 +181,11 @@ class TestPinned:
         assert runtime.activated == ("alpha",)
 
     def test_a_retired_platform_name_pins_the_skill_that_replaced_it(self) -> None:
-        renamed = Skill(name="office-pdf", description="PDF.", body="renamed body", delivery="always")
+        renamed = Skill(name="pdf", description="PDF.", body="renamed body", delivery="always")
         runtime = _runtime(renamed)
         assert runtime.pin("office-pdf-charts")
-        assert runtime.record_applied(["office-pdf-charts"]) == ("office-pdf",)
+        assert not runtime.pin("office-pdf"), "both old names are the one skill, pinned once"
+        assert runtime.record_applied(["office-pdf-charts"]) == ("pdf",)
 
     def test_a_stored_house_skill_pins_and_applies_under_either_name(self) -> None:
         from agent.skills.legacy_names import LEGACY_PLATFORM_SKILL_NAMES
@@ -282,13 +283,13 @@ class TestWhatARunReceives:
         word, excel, pdf = office_skill_folders()
         office = Skill(name="ours", description="Unser Ablauf.", body="ours body", origin="org", scope="organization")
         runtime = SkillRuntime((word, excel, office, pdf))
-        _read(runtime, "office-word")
+        _read(runtime, "docx")
         _read(runtime, "ours")
-        runtime.pin("office-excel")
+        runtime.pin("xlsx")
         folders, failed = runtime.run_folders()
-        assert list(folders) == ["office-word", "office-excel"]
-        assert "scripts/memo.js" in folders["office-word"]
-        assert "SKILL.md" in folders["office-word"]
+        assert list(folders) == ["docx", "xlsx"]
+        assert "scripts/memo.js" in folders["docx"]
+        assert "SKILL.md" in folders["docx"]
         assert failed == {}
 
     def test_a_folder_that_cannot_be_fetched_is_named_with_its_reason(self, monkeypatch) -> None:

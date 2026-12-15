@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BUILD, MANIFEST, compile, contrast } from '../src/index.mjs'
-import today from '../../../apps/code-runner/src/house-style/brand/document-colors.json' with { type: 'json' }
 import { clone, defaultSource, matchSnapshots, officeSource } from './support.mjs'
 
 test('the brand default compiles to every file the contract names, as its snapshots hold them', () => {
@@ -25,14 +24,6 @@ test('the brand default is General Sans with Source Code Pro, every face license
       ['fonts/SourceCodePro-Regular.ttf', 400, 'normal', 'Source Code Pro', 'OFL-1.1', true],
     ],
   )
-})
-
-test('the brand default keeps the print colours the runner uses today, with faint text in ink-muted, which reaches 4.5:1', () => {
-  const { color } = defaultSource().design
-  const slots = { ink: 'ink', text: 'ink-hover', muted: 'ink-muted', faint: 'ink-muted', line: 'line', lineStrong: 'line-strong', band: 'surface-sunken', accent: 'markup', accentSoft: 'markup-soft' }
-  for (const [slot, token] of Object.entries(slots)) assert.equal(color[slot].value, today[token], slot)
-  assert.equal(color.paper.value, '#ffffff')
-  assert.deepEqual(color.series.map((s) => s.value), [today.ink, today['ink-muted'], today['line-strong']])
 })
 
 test('an office system with another palette and a template compiles, its too-light series colour lifted toward ink', () => {
@@ -84,4 +75,15 @@ test('a face the brand default would replace needs the brand default to be given
   const design = clone(source.design)
   design.type.heading.licence.embed = false
   assert.throws(() => compile({ ...source, design }), /type.heading.licence.embed is false, so PDF falls back to the brand face/)
+})
+
+test('every Word style sets its lines at least size times leading, so a title of two lines never sets one line over the other', () => {
+  const { files } = compile(defaultSource())
+  const { default: defaults, paragraphStyles } = JSON.parse(files.get(BUILD.wordStyles))
+  const styles = [...Object.entries(defaults).filter(([name]) => name !== 'hyperlink'), ...paragraphStyles.map((s) => [s.id, s])]
+  for (const [name, style] of styles) {
+    const { line, lineRule } = style.paragraph.spacing
+    assert.equal(lineRule, 'atLeast', `${name}: a line without a rule is read as exact by LibreOffice, which renders the previews`)
+    assert.ok(line >= style.run.size * 10, `${name}: ${line} twips is under its type size`)
+  }
 })
