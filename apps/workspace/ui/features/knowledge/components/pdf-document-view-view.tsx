@@ -26,7 +26,7 @@ import type { PdfDocumentViewController } from './use-pdf-document-view-controll
 const FOOT_CLEAR_PX = 16
 
 export function PdfDocumentViewView({ controller }: { controller: PdfDocumentViewController }) {
-  const { Ground, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, pageOverlay, pages, passageMissing, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, coveredFootPx, title, toolbarLead, toolbarLeadFirst, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
+  const { Ground, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, pageOverlay, pages, passageMissing, passagePage, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, coveredFootPx, title, toolbarLead, toolbarLeadFirst, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
   if (loadState === 'failed' && onLoadError) return null
   if (loadState === 'failed' || loadState === 'locked' || loadState === 'wrong-password') {
     return (
@@ -135,7 +135,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
                     label={t('viewer.pageLabel', { page: number })}
                     targetWidth={targetWidth}
                     defaultAspect={defaultAspect}
-                    highlight={page && Math.abs(number - page) <= radius ? highlight : null}
+                    highlight={passagePage && Math.abs(number - passagePage) <= radius ? highlight : null}
                     highlightColor={highlightColor}
                     marks={hit?.page === number ? hit.rects : null}
                     searchMarks={searchMarks.get(number) ?? null}

@@ -501,7 +501,8 @@ with a passage opens at it: `?doc=<id>&page=7&highlight=<passage>`
 two things a citation hands the same pdf.js viewer, so the preview opens at the
 passage's page with the passage lit up, matched as fuzzily as a citation's (and
 looked for on the neighbouring pages when the page number is off by a cover
-sheet). The link carries the passage's first 200 characters, cut at a word.
+sheet, then through the whole document, nearest pages first, before the viewer
+says the passage is not there: `lib/passage-across-document.ts`). The link carries the passage's first 200 characters, cut at a word.
 The place belongs to the document `doc` names: opening another document, or a
 folder, takes `page` and `highlight` off the address with the review's params.
 A preview that is not a PDF (an image, a text file) ignores both.
