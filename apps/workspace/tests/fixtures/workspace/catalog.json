@@ -2232,7 +2232,7 @@
    "description": "Writes one memory note; `scope` decides who reads it. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret.",
    "readOnly": false,
    "destructive": false,
-   "describe": "memory-note-create is not offered to you: you do this with your own tool ops__memory_note_create. Call that instead."
+   "describe": "{\"name\":\"memory-note-create\",\"domain\":\"collaboration\",\"summary\":\"Remember a note in project, personal or organization memory\",\"description\":\"Writes one memory note; `scope` decides who reads it. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret.\",\"annotations\":{\"title\":\"Remember a note in project, personal or organization memory\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"scope\":{\"type\":\"string\",\"enum\":[\"project\",\"personal\",\"organization\"],\"description\":\"Who reads the note, by what it is about. `personal`: only the person asking (a preference that may be theirs or the team’s is theirs). `project`: the project’s members. `organization`: everyone, a convention for every project.\"},\"projectId\":{\"description\":\"The project of a `project` note, from project-list.\",\"type\":\"string\",\"format\":\"uuid\"},\"kind\":{\"type\":\"string\",\"enum\":[\"decision\",\"constraint\",\"open_question\",\"derived_fact\",\"preference\",\"profile\"],\"description\":\"A personal note is a `preference` (how the person wants the agent to work) or a `profile` (their role, responsibilities, recurring topics); a project or organization note is any kind but `profile`.\"},\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"description\":\"One self-contained sentence, max 2000 characters. A personal note without the person’s name or the third person. Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.\"},\"confidence\":{\"description\":\"Project and organization notes only.\",\"type\":\"string\",\"enum\":[\"low\",\"medium\",\"high\"]},\"pinned\":{\"description\":\"A pinned note reaches every turn first.\",\"type\":\"boolean\"},\"topic\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":200},{\"type\":\"null\"}],\"description\":\"1–3 words in the person's language; reuse a topic. null: none.\"},\"supersedesContent\":{\"description\":\"Project and organization notes only: the note this one corrects, quoted verbatim from the memory shown to you, without its [kind] tag and quotes; it is retired. A personal note is corrected by removing it with personal-memory-forget first.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":2000}},\"required\":[\"scope\",\"kind\",\"content\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
   },
   {
    "name": "mention-request-release",
@@ -2385,7 +2385,7 @@
    "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (a norm check), `submission_check` (completeness of a submission), `document` (write a document and file it as a draft), `revision` (revise a returned draft; takes the version it revises). `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
    "readOnly": false,
    "destructive": false,
-   "describe": "task-delegate is not offered to you: you do this with your own tool ops__task_delegate. Call that instead."
+   "describe": "{\"name\":\"task-delegate\",\"domain\":\"tasks\",\"summary\":\"Hand a piece of work to a task\",\"description\":\"Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (a norm check), `submission_check` (completeness of a submission), `document` (write a document and file it as a draft), `revision` (revise a returned draft; takes the version it revises). `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.\",\"annotations\":{\"title\":\"Hand a piece of work to a task\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"compliance_check\",\"submission_check\",\"document\",\"revision\"]},\"goal\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":500},\"due\":{\"type\":\"string\",\"minLength\":4,\"maxLength\":40},\"cadence\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120},\"cadenceTimezone\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80}},\"required\":[\"kind\",\"goal\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
    "name": "task-delete",
@@ -3164,6 +3164,7 @@
    "cross-project-projects"
   ],
   "create task": [
+   "task-delegate",
    "project-task-run-list",
    "task-delete",
    "task-get",
@@ -3172,10 +3173,10 @@
    "task-run-get",
    "task-run-review",
    "task-run-start",
-   "task-run-write-now",
-   "task-update"
+   "task-run-write-now"
   ],
   "Aufgabe erstellen": [
+   "task-delegate",
    "project-task-run-list",
    "task-delete",
    "task-get",
@@ -3184,8 +3185,7 @@
    "task-run-get",
    "task-run-review",
    "task-run-start",
-   "task-run-write-now",
-   "task-update"
+   "task-run-write-now"
   ],
   "inbox unread": [
    "inbox-list",
@@ -3335,24 +3335,24 @@
    "project-memory-delete",
    "project-memory-topic-rename",
    "project-memory-update",
+   "memory-note-create",
    "personal-memory-clear",
    "organization-memory-list",
    "cross-project-projects",
    "project-experience-extract",
-   "personal-memory-delete",
-   "personal-memory-forget"
+   "personal-memory-delete"
   ],
   "Projektgedächtnis merken": [
    "project-memory-list",
    "project-memory-delete",
    "project-memory-topic-rename",
    "project-memory-update",
+   "memory-note-create",
    "personal-memory-clear",
    "organization-memory-list",
    "personal-memory-delete",
    "personal-memory-forget",
-   "personal-memory-list",
-   "personal-memory-topic-delete"
+   "personal-memory-list"
   ],
   "list proposals": [
    "proposal-list",
