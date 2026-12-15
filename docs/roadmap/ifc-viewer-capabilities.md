@@ -38,7 +38,8 @@ knowing what is *there*.
 | view capture | `captureScreenshot` + `restoreEvictedForCapture` | `viewer-performance.ts` |
 | section cap: the cut drawn as a filled plan | `uploadSection2DOverlay`, `capStyle` | `use-ifc-viewer-cut.ts`, `plan-cut.ts` |
 | box around the selection | `RenderOptions.clipBox` | `section-box.ts`, `use-ifc-viewer-frame.ts` |
-| view cube | `Camera.getPosition/getTarget/getUp` each frame, faces call `setPresetView` | `view-cube.ts`, `view-cube.tsx` |
+| view cube | `Camera.getPosition/getTarget/getUp` each frame, faces call `setPresetView` | `camera-frame.ts`, `view-cube.ts`, `view-cube.tsx` |
+| Grundriss scale bar | `Camera.projectToScreen` of a metre at the target | `camera-frame.ts`, `plan-scale.ts`, `plan-scale-bar.tsx` |
 
 ## What is there and unused
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { notifyCameraPose } from '../lib/view-cube'
+import { notifyCameraFrame } from '../lib/camera-frame'
 import { ViewCube } from './view-cube'
 
 describe('ViewCube', () => {
@@ -14,10 +14,11 @@ describe('ViewCube', () => {
     expect(cube.style.visibility).toBe('hidden')
 
     act(() =>
-      notifyCameraPose(canvas, {
+      notifyCameraFrame(canvas, {
         position: { x: 5, y: 5, z: 5 },
         target: { x: 0, y: 0, z: 0 },
         up: { x: 0, y: 1, z: 0 },
+        pixelsPerMetre: null,
       })
     )
     expect(cube.style.visibility).toBe('visible')

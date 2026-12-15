@@ -5,7 +5,7 @@ import { rendererSectionPlane } from '../lib/viewer-camera'
 import { sectionBoxAround } from '../lib/section-box'
 import { capStyle, selectedCapHighlight } from '../lib/plan-cut'
 import { notifyFrame } from '../lib/viewpoint-pins'
-import { notifyCameraPose } from '../lib/view-cube'
+import { notifyCameraFrame, pixelsPerMetre } from '../lib/camera-frame'
 import { pickHiddenIds, volumeIds } from '../lib/pick-through'
 import type { Vec3 } from '../lib/viewpoint'
 import { interactiveFrameOptions } from '../lib/viewer-performance'
@@ -75,7 +75,8 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
       const project = (point: Vec3) => camera.projectToScreen(point, width, height)
       overlayRef.current?.update(project)
       notifyFrame(canvas, project, { width, height })
-      notifyCameraPose(canvas, { position: camera.getPosition(), target: camera.getTarget(), up: camera.getUp() })
+      const pose = { position: camera.getPosition(), target: camera.getTarget(), up: camera.getUp() }
+      notifyCameraFrame(canvas, { ...pose, pixelsPerMetre: pixelsPerMetre(pose, project) })
     } catch {
       // A camera mid-teardown is a frame without an overlay, not a crash.
     }

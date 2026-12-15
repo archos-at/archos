@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 
-import { type CubeFace, onCameraPoseOf, placeCubeFaces } from '../lib/view-cube'
+import { onCameraFrameOf } from '../lib/camera-frame'
+import { type CubeFace, placeCubeFaces } from '../lib/view-cube'
 import type { BimCameraView } from '../lib/viewer-camera'
 
 const SIZE = 56
@@ -28,8 +29,8 @@ export function ViewCube({
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    return onCameraPoseOf(canvas, (pose) => {
-      const placed = placeCubeFaces(pose, SIZE)
+    return onCameraFrameOf(canvas, (frame) => {
+      const placed = placeCubeFaces(frame, SIZE)
       const root = rootRef.current
       if (!root) return
       root.style.visibility = placed ? 'visible' : 'hidden'
