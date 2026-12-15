@@ -249,8 +249,8 @@ fallback face, as on any computer without it.
   alpha in a colour, a layout defined twice, stacked bars labelled `outEnd`, `autoPage`, an
   SVG or a web address as a picture. `save()`
   returns what `read.js` measured, set in the design system's faces rather than by box: text
-  that runs into other text or off the slide, leftover placeholder text, and orphans (a last
-  line of one word); the deck is done when all three are empty and every slide was seen.
+  and tables (by their rows, rotation included) that run into other text or off the slide,
+  leftover placeholder text (in charts too), and orphans (a last line of one word); the deck is done when all three are empty and every slide was seen.
   Its example deck is labelled as one. Each starts from
   `templates/` when the folder has one, so they already learn this against a test
   template in slice 3 and do not change when offices arrive. The old names resolve through

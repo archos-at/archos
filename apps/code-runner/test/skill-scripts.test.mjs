@@ -203,6 +203,22 @@ export default async function () {
   assert.ok(Object.keys(zip.files).some((name) => /^ppt\/media\/.+\.png$/.test(name)), "a picture given by path is read from the run's files");
 });
 
+test("save() measures a table by its rows and reads a chart's text for leftovers", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
+  const mounted = [...designMount, ...[...folders.get("pptx")].map(([path, bytes]) => ({ path: `${MOUNT}pptx/${path}`, base64: bytes.toString("base64") }))];
+  const source = `import { newDeck } from "${MOUNT}pptx/scripts/deck.js";
+export default async function () {
+  const deck = await newDeck({ title: "t", footer: "Haus Linde" });
+  const rows = Array.from({ length: 10 }, (_, i) => [String(i + 1), "Die Anschlussdetails der Fenster an die Außendämmung sind mit dem Fensterbauer abzustimmen und freizugeben."]);
+  deck.pptx.addSlide().addTable(rows, { x: 0.6, y: 1.2, w: 8.8, colW: [1, 7.8], fontSize: 14 });
+  deck.pptx.addSlide().addChart("bar", [{ name: "Kosten", labels: ["A", "B"], values: [1, 2] }], { x: 0.6, y: 1.2, w: 6, h: 3, showTitle: true, title: "TODO" });
+  return deck.save("Measured.pptx");
+}`;
+  const body = await run("measured", source, mounted);
+  assert.equal(body.status, "ok", body.stderr);
+  assert.ok(body.value.overlaps.some((finding) => /^slide 1: the table .* past the slide's bottom edge/.test(finding)), JSON.stringify(body.value.overlaps));
+  assert.deepEqual(body.value.leftovers, ["TODO"]);
+});
+
 test("a design system that names its own slide frame places the deck in it, millimetres to inches", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
   const own = { ...JSON.parse(design.get("design.json")), slide: { margin: { top: 25.4, side: 50.8, bottom: 12.7 }, gap: 12.7 } };
   const mounted = [

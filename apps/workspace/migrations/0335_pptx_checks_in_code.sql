@@ -9,8 +9,9 @@
 -- stacked bars labelled outEnd, autoPage, an SVG or a web address as a
 -- picture. Placeholders sit top left, charts start in the design system's
 -- faces, colours and grid, a cell margin is in points, and "&" in a layout
--- name or company is escaped. save() returns what it measured: overlaps,
--- leftover placeholder text and orphans (a last line of one word). columns(),
+-- name or company is escaped. save() returns what it measured: overlaps
+-- (rotated text, tables by their rows), leftover placeholder text (chart text
+-- too) and orphans (a last line of one word). columns(),
 -- rows() and inset() split a box, and the slide's margins and gap are the
 -- design system's slide slot when it has one. document-design and the pptx
 -- skill let a chart take the colours of a convention the reader reads as
@@ -22,12 +23,12 @@
 -- `revision` are what folder.ts derives. An edit to pptx or
 -- document-design made in Platform -> Skills is overwritten.
 
--- pptx: 8 files, revision 91fa496a21bbeb085cf4943059803e7de42c40373e743d0ba16e17b7c3a3ebd4
+-- pptx: 8 files, revision 7849bfec8469919132da6738e3b8efa32473312aa88448420797a1b29df14d91
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'pptx',
   $s_fa5785d8$Making a PowerPoint deck? Slides people respect, one idea each, composed in the office's design system and looked at slide by slide.$s_fa5785d8$,
-  $s_baa7c988$# A PowerPoint deck
+  $s_54bee015$# A PowerPoint deck
 
 An architect judges a deck slide by slide, in the first seconds. The goal: the
 person presents it as the office's own without touching it.
@@ -41,7 +42,7 @@ You compose every slide yourself. `pptxgenjs` builds new decks; to change a deck
 | [`scripts/deck.js`](scripts/deck.js) | `slideDesign()` reads the design system. `newDeck()` starts a deck: theme, faces, footer and page number on every layout, `source()` for a slide's source line, `columns()`, `rows()` and `inset()`, `save()` writes the theme in, embeds the faces used and returns `readDeck`'s findings. On its slides a colour may be a slot name (`color: "muted"`), every options object is copied (reuse is safe), a text box is `isTextBox`, table text is `text`, placeholders sit top left, charts start in the design system (your options win); an unknown colour, layout or placeholder, and an option that corrupts the file, throw with the fix |
 | [`scripts/apply-theme.js`](scripts/apply-theme.js) | `applyTheme` writes the theme into a finished file |
 | [`scripts/embed-fonts.js`](scripts/embed-fonts.js) | `embedFonts(bytes)` embeds the faces a finished file uses |
-| [`scripts/read.js`](scripts/read.js) | `readDeck(path)`: per slide its layout, text, charts, tables and pictures; whether the theme is in; leftover placeholder text; `overlaps`: text, measured as set, that runs into other text, the footer or past the edge, and by how much; `orphans`: a last line of one word |
+| [`scripts/read.js`](scripts/read.js) | `readDeck(path)`: per slide its layout, text, charts, tables and pictures; whether the theme is in; leftover placeholder text, in charts too; `overlaps`: text and tables, measured as set (rotated, tables by their rows), that run into other text, the footer or past the edge, and by how much; `orphans`: a last line of one word |
 | [`scripts/example-deck.js`](scripts/example-deck.js) | one example deck: read it for the calls, not the layouts |
 
 ## The design system on a slide
@@ -197,9 +198,9 @@ page 1.
    sentence. A deck held back reaches nobody.
 
 The preview has the design system's faces installed. A face that is only named
-shows a fallback there: give its boxes a tenth more room.$s_baa7c988$,
+shows a fallback there: give its boxes a tenth more room.$s_54bee015$,
   $s_74b6d0cf${"agents":"researcher","title":"PowerPoint decks"}$s_74b6d0cf$::jsonb,
-  true, 'always', '91fa496a21bbeb085cf4943059803e7de42c40373e743d0ba16e17b7c3a3ebd4', 'migration'
+  true, 'always', '7849bfec8469919132da6738e3b8efa32473312aa88448420797a1b29df14d91', 'migration'
 )
 ON CONFLICT ("name") DO UPDATE SET
   "description" = EXCLUDED."description",
@@ -263,7 +264,7 @@ They learned from these sources, read on 2026-11-18; no text or code was copied:
   MIT License. Taken as structure only: a description that says when to use the
   skill, and short, focused skills instead of one long one.
 $f_a612fba9$, 'UTF8'), 3093, 'a612fba9fe11d274b925fa6174ed9e91688dcbcab944443a143c62c262c69346', true),
-  ('SKILL.md', convert_to($f_86c26cc6$---
+  ('SKILL.md', convert_to($f_2fe6f5d0$---
 name: pptx
 description: Making a PowerPoint deck? Slides people respect, one idea each, composed in the office's design system and looked at slide by slide.
 license: Proprietary. Attribution in NOTICE.
@@ -286,7 +287,7 @@ You compose every slide yourself. `pptxgenjs` builds new decks; to change a deck
 | [`scripts/deck.js`](scripts/deck.js) | `slideDesign()` reads the design system. `newDeck()` starts a deck: theme, faces, footer and page number on every layout, `source()` for a slide's source line, `columns()`, `rows()` and `inset()`, `save()` writes the theme in, embeds the faces used and returns `readDeck`'s findings. On its slides a colour may be a slot name (`color: "muted"`), every options object is copied (reuse is safe), a text box is `isTextBox`, table text is `text`, placeholders sit top left, charts start in the design system (your options win); an unknown colour, layout or placeholder, and an option that corrupts the file, throw with the fix |
 | [`scripts/apply-theme.js`](scripts/apply-theme.js) | `applyTheme` writes the theme into a finished file |
 | [`scripts/embed-fonts.js`](scripts/embed-fonts.js) | `embedFonts(bytes)` embeds the faces a finished file uses |
-| [`scripts/read.js`](scripts/read.js) | `readDeck(path)`: per slide its layout, text, charts, tables and pictures; whether the theme is in; leftover placeholder text; `overlaps`: text, measured as set, that runs into other text, the footer or past the edge, and by how much; `orphans`: a last line of one word |
+| [`scripts/read.js`](scripts/read.js) | `readDeck(path)`: per slide its layout, text, charts, tables and pictures; whether the theme is in; leftover placeholder text, in charts too; `overlaps`: text and tables, measured as set (rotated, tables by their rows), that run into other text, the footer or past the edge, and by how much; `orphans`: a last line of one word |
 | [`scripts/example-deck.js`](scripts/example-deck.js) | one example deck: read it for the calls, not the layouts |
 
 ## The design system on a slide
@@ -443,7 +444,7 @@ page 1.
 
 The preview has the design system's faces installed. A face that is only named
 shows a fallback there: give its boxes a tenth more room.
-$f_86c26cc6$, 'UTF8'), 10445, '86c26cc6be1dc8d24b4c416123e675cf003c55624dd0c775c3103d6b102cdc0c', true),
+$f_2fe6f5d0$, 'UTF8'), 10502, '2fe6f5d0f4296b733caee04d0489e813f0ee4ba524452459495f8ffdcdffd4d7', true),
   ('references/editing.md', convert_to($f_0210d8a1$# Changing a deck someone sent
 
 `pptxgenjs` writes new decks and cannot open one. A deck the person sent is a
@@ -1148,7 +1149,7 @@ export default async function exampleDeck() {
   return deck.save("Client-meeting.pptx");
 }
 $f_b5d4c847$, 'UTF8'), 12835, 'b5d4c8470accbca7c11f1168f16f4dca3c01b69eecaf21ebe12696044ba1ee8f', true),
-  ('scripts/read.js', convert_to($f_97542661$import { readdir, readFile } from "node:fs/promises";
+  ('scripts/read.js', convert_to($f_5e62854d$import { readdir, readFile } from "node:fs/promises";
 import JSZip from "jszip";
 
 const LEFTOVER = /\{\{[^}]*\}\}|\bx{3,}\b|\blorem\b|\bipsum\b|\bTODO\b|\[insert/gi;
@@ -1164,6 +1165,8 @@ const DESIGN = "/workspace/design/";
 const SHAPE = /<(\/?)p:(sp|grpSp|graphicFrame|pic|cxnSp)\b[^>]*?(\/?)>/g;
 const PARAGRAPH = /<a:p\b[^>]*?(?:\/>|>([\s\S]*?)<\/a:p>)/g;
 const PIECE = /<a:(r|fld)\b[^>]*>([\s\S]*?)<\/a:\1>|<a:br\b[^>]*?(?:\/>|>([\s\S]*?)<\/a:br>)/g;
+const PAINT = /<a:(solidFill|gradFill|pattFill|blipFill)\b/;
+const VERTICAL = { vert: 90, eaVert: 90, mongolianVert: 90, vert270: 270 };
 
 const decode = (text) => text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 
@@ -1190,6 +1193,25 @@ const pair = (xml, a, b) => {
   return match && { x: +match[1], y: +match[2], w: +match[3], h: +match[4] };
 };
 
+const gridOf = (xml) => ({
+  columns: [...xml.matchAll(/<a:gridCol\b[^>]*?\bw="(\d+)"/g)].map((match) => +match[1] / EMU),
+  styled: /<a:tableStyleId>(?!\{2D5ABB26-0587-4C30-8999-92F81FD0307C\})/i.test(xml),
+  rows: [...xml.matchAll(/<a:tr\b([^>]*)>([\s\S]*?)<\/a:tr>/g)].map(([, attrs, inner]) => ({
+    h: (numeric(attrs, "h") ?? 0) / EMU,
+    cells: [...inner.matchAll(/<a:tc\b([^>]*?)(?:\/>|>([\s\S]*?)<\/a:tc>)/g)].map(([, attrs, content = ""]) => {
+      const [, props, paint = ""] = element(content, "tcPr") ?? [];
+      return {
+        across: numeric(attrs, "gridSpan") ?? 1,
+        down: numeric(attrs, "rowSpan") ?? 1,
+        merged: Boolean(flag(attrs, "hMerge") || flag(attrs, "vMerge")),
+        body: content.match(/<a:txBody>[\s\S]*<\/a:txBody>/)?.[0],
+        painted: PAINT.test(paint),
+        frame: { lIns: numeric(props, "marL") ?? 91440, rIns: numeric(props, "marR") ?? 91440, tIns: numeric(props, "marT") ?? 45720, bIns: numeric(props, "marB") ?? 45720, anchor: attr(props, "anchor"), vert: attr(props, "vert") },
+      };
+    }),
+  })),
+});
+
 const shapesOf = (xml, place = (box) => box) =>
   topLevel(xml).flatMap(({ tag, xml: part }) => {
     const head = part.split(/<p:txBody|<a:graphicData/)[0];
@@ -1205,12 +1227,15 @@ const shapesOf = (xml, place = (box) => box) =>
     const ph = head.match(/<p:ph\b([^>]*)>/)?.[1];
     const kind = /<a:tbl>/.test(part) ? "table" : /<c:chart\b/.test(part) ? "chart" : tag === "pic" ? "picture" : "shape";
     const body = part.match(/<p:txBody>[\s\S]*<\/p:txBody>/)?.[0];
+    const xfrm = head.match(/<[ap]:xfrm\b([^>]*)>/)?.[1];
     return [{
       kind,
       text: textOf(part.match(/<p:txBody>[\s\S]*<\/p:txBody>|<a:tbl>[\s\S]*<\/a:tbl>/)?.[0] ?? "").join(" "),
       ph: ph && { type: (ph.match(/type="(\w+)"/)?.[1] ?? "body").replace("ctrTitle", "title"), idx: ph.match(/idx="(\d+)"/)?.[1] },
       body: kind === "shape" ? body : undefined,
+      table: kind === "table" ? gridOf(part) : undefined,
       box: own && place(own),
+      turn: own ? (numeric(xfrm, "rot") ?? 0) / 60000 + (kind === "shape" && flag(xfrm, "flipV") ? 180 : 0) : undefined,
     }];
   });
 
@@ -1348,6 +1373,7 @@ const frameOf = (body) => {
   return {
     ...Object.fromEntries(["lIns", "tIns", "rIns", "bIns"].map((name) => [name, numeric(found[1], name)])),
     anchor: attr(found[1], "anchor"),
+    vert: attr(found[1], "vert"),
     wrap: attr(found[1], "wrap"),
     scale: numeric(fit, "fontScale"),
     reduce: numeric(fit, "lnSpcReduction"),
@@ -1440,67 +1466,126 @@ const lonely = (lines, room) =>
     })
     .map((line) => line.words[0]);
 
-function setOf(shape, styles, bodies, look) {
-  const unset = { ink: shape.box, orphans: [] };
-  if (shape.kind !== "shape" || !shape.body || !shape.box || !shape.text) return unset;
-  const frame = [...bodies, shape.body].map(frameOf).reduce(merge, {});
-  const lists = [...styles, levelsOf(element(shape.body, "lstStyle")?.[2])];
-  const inset = (name, fallback) => (frame[name] ?? fallback) / EMU;
-  const inner = { x: inset("lIns", 91440), y: inset("tIns", 45720) };
-  inner.w = shape.box.w - inner.x - inset("rIns", 91440);
-  inner.h = shape.box.h - inner.y - inset("bIns", 45720);
+function flowOf(body, lists, frame, width, look) {
   const scaled = { ...look, scale: (frame.scale ?? 100000) / 100000 };
   const reduce = 1 - (frame.reduce ?? 0) / 100000;
   const rows = [];
   const orphans = [];
   let y = 0;
   let after = 0;
-  for (const [, content = ""] of shape.body.matchAll(PARAGRAPH)) {
+  for (const [, content = ""] of body.matchAll(PARAGRAPH)) {
     const own = element(content, "pPr");
     const props = [...lists.map((list) => list[Number(attr(own?.[1], "lvl") ?? 0)] ?? {}), paragraphOf(own)].reduce(merge, {});
     const atoms = atomsOf(content, props, scaled);
-    if (!atoms) return unset;
+    if (!atoms) return null;
     const bullet = Boolean(props.bullet);
     const start = (index) => ((props.marL ?? 0) + (index === 0 && !bullet ? props.indent ?? 0 : 0)) / EMU;
     const wraps = frame.wrap !== "none";
-    const lines = linesOf(atoms, (index) => (wraps ? inner.w - start(index) + 1e-6 : Infinity));
+    const lines = linesOf(atoms, (index) => (wraps ? width - start(index) + 1e-6 : Infinity));
     const empty = ((merge(props.run, runOf(element(content, "endParaRPr"))).sz ?? props.run?.sz ?? 1800) / 100) * scaled.scale;
     const height = (size) => (props.lnSpc?.pts !== undefined ? props.lnSpc.pts / 100 : LEADING * size * ((props.lnSpc?.pct ?? 100000) / 100000) * reduce) / 72;
     const gap = (space, size) => (space?.pts !== undefined ? space.pts / 100 : ((space?.pct ?? 0) / 100000) * size) / 72;
     const first = lines.find((line) => line.size)?.size || empty;
     const text = lines.flatMap((line) => line.words).join(" ");
-    orphans.push(...lonely(lines, (index) => inner.w - start(index)).map((word) => ({ word, text })));
+    orphans.push(...lonely(lines, (index) => width - start(index)).map((word) => ({ word, text })));
     y += gap(props.spcBef, first);
     lines.forEach((line, index) => {
-      const room = inner.w - start(index);
-      const width = (props.algn === "just" && line.soft) || props.algn === "dist" ? Math.max(room, line.width) : line.width;
-      const left = props.algn === "ctr" ? start(index) + (room - width) / 2 : props.algn === "r" ? inner.w - width : start(index);
+      const room = width - start(index);
+      const span = (props.algn === "just" && line.soft) || props.algn === "dist" ? Math.max(room, line.width) : line.width;
+      const left = props.algn === "ctr" ? start(index) + (room - span) / 2 : props.algn === "r" ? width - span : start(index);
       const lead = bullet && index === 0 && (props.algn ?? "l") === "l" ? Math.min(left, ((props.marL ?? 0) + (props.indent ?? 0)) / EMU) : left;
       const tall = height(line.size || empty);
-      if (line.width > 0) rows.push({ left: lead, right: left + width, top: y, bottom: y + tall });
+      if (line.width > 0) rows.push({ left: lead, right: left + span, top: y, bottom: y + tall });
       y += tall;
     });
     after = gap(props.spcAft, first);
     y += after;
   }
-  if (!rows.length) return { ink: null, orphans };
-  const total = y - after;
+  return { rows, orphans, total: y - after };
+}
+
+const sumOf = (values) => values.reduce((sum, value) => sum + value, 0);
+
+const around = (points) => {
+  const [xs, ys] = [0, 1].map((axis) => points.map((point) => point[axis]));
+  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+};
+
+const turned = (ink, box, degrees = 0) => {
+  const corners = [[ink.x, ink.y], [ink.x + ink.w, ink.y], [ink.x + ink.w, ink.y + ink.h], [ink.x, ink.y + ink.h]];
+  if (!(degrees % 360)) return corners;
+  const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180));
+  const [cx, cy] = [box.x + box.w / 2, box.y + box.h / 2];
+  return corners.map(([x, y]) => [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos]);
+};
+
+function inkOf(body, box, frame, lists, look) {
+  const inset = (name, fallback) => (frame[name] ?? fallback) / EMU;
+  const pad = { l: inset("lIns", 91440), t: inset("tIns", 45720), r: inset("rIns", 91440), b: inset("bIns", 45720) };
+  const turn = VERTICAL[frame.vert];
+  if (turn) {
+    const across = { x: box.x + (box.w - box.h) / 2, y: box.y + (box.h - box.w) / 2, w: box.h, h: box.w };
+    const sides = turn === 90 ? [pad.t, pad.r, pad.b, pad.l] : [pad.b, pad.l, pad.t, pad.r];
+    const laid = inkOf(body, across, { ...frame, vert: undefined, ...Object.fromEntries(["lIns", "tIns", "rIns", "bIns"].map((name, index) => [name, sides[index] * EMU])) }, lists, look);
+    return laid && { ink: laid.ink && around(turned(laid.ink, across, turn)), orphans: laid.orphans };
+  }
+  const inner = { x: box.x + pad.l, y: box.y + pad.t, w: box.w - pad.l - pad.r, h: box.h - pad.t - pad.b };
+  const flow = flowOf(body, lists, frame, inner.w, look);
+  if (!flow) return null;
+  const { rows, orphans, total } = flow;
+  const height = pad.t + total + pad.b;
+  if (!rows.length) return { ink: null, orphans, height };
   const shift = frame.anchor === "b" ? inner.h - total : frame.anchor === "ctr" ? (inner.h - total) / 2 : 0;
   const x = Math.min(...rows.map((row) => row.left));
   const top = Math.min(...rows.map((row) => row.top));
   return {
     ink: {
-      x: shape.box.x + inner.x + x,
-      y: shape.box.y + inner.y + shift + top,
+      x: inner.x + x,
+      y: inner.y + shift + top,
       w: Math.max(...rows.map((row) => row.right)) - x,
       h: Math.max(...rows.map((row) => row.bottom)) - top,
     },
     orphans,
+    height,
   };
 }
 
+function setOf(shape, styles, bodies, look) {
+  const unset = { ink: shape.box, orphans: [] };
+  if (shape.kind !== "shape" || !shape.body || !shape.box || !shape.text) return unset;
+  const frame = [...bodies, shape.body].map(frameOf).reduce(merge, {});
+  const lists = [...styles, levelsOf(element(shape.body, "lstStyle")?.[2])];
+  const laid = inkOf(shape.body, shape.box, frame, lists, look);
+  return laid ? { ink: laid.ink, orphans: laid.orphans } : unset;
+}
+
+function tableOf(shape, styles, look) {
+  const { columns, rows, styled } = shape.table;
+  if (!shape.box) return { ink: null, orphans: [] };
+  const cells = rows.flatMap((row, top) => row.cells.map((cell, column) => ({ ...cell, top, column, bottom: Math.min(top + cell.down, rows.length) - 1 }))).filter((cell) => !cell.merged);
+  const width = (cell) => sumOf(columns.slice(cell.column, cell.column + cell.across));
+  const set = (cell, box) => (cell.body ? inkOf(cell.body, box, cell.frame, [...styles, levelsOf(element(cell.body, "lstStyle")?.[2])], look) : { ink: null, height: 0 });
+  const heights = rows.map((row) => row.h);
+  for (const cell of [...cells].sort((a, b) => a.bottom - a.top - (b.bottom - b.top))) {
+    const needs = set(cell, { x: 0, y: 0, w: width(cell), h: 0 })?.height ?? 0;
+    const has = sumOf(heights.slice(cell.top, cell.bottom + 1));
+    if (needs > has) heights[cell.bottom] += needs - has;
+  }
+  const inks = cells.map((cell) => {
+    const box = { x: shape.box.x + sumOf(columns.slice(0, cell.column)), y: shape.box.y + sumOf(heights.slice(0, cell.top)), w: width(cell), h: sumOf(heights.slice(cell.top, cell.bottom + 1)) };
+    return styled || cell.painted ? box : (set(cell, box) ?? { ink: box }).ink;
+  });
+  const corners = inks.filter(Boolean).flatMap(({ x, y, w, h }) => [[x, y], [x + w, y + h]]);
+  return { ink: corners.length ? around(corners) : null, orphans: [] };
+}
+
 const inches = ({ x, y, w, h }) => ({ x: x / EMU, y: y / EMU, w: w / EMU, h: h / EMU });
-const overlap = (a, b) => Math.min(Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+const overlap = (a, b) => {
+  const edges = [a, b].flatMap((outline) => outline.map((point, index) => [0, 1].map((axis) => outline[(index + 1) % outline.length][axis] - point[axis])));
+  const axes = [[1, 0], [0, 1], ...edges.filter(([dx, dy]) => dx || dy).flatMap(([dx, dy]) => [[dx, dy], [-dy, dx]].map(([ux, uy]) => [ux / Math.hypot(dx, dy), uy / Math.hypot(dx, dy)]))];
+  const along = (outline, [ux, uy]) => outline.map(([x, y]) => x * ux + y * uy);
+  return Math.min(...axes.map((axis) => Math.min(Math.max(...along(a, axis)), Math.max(...along(b, axis))) - Math.max(Math.min(...along(a, axis)), Math.min(...along(b, axis)))));
+};
 const by = (amount) => ` by ${amount.toFixed(2)} in`;
 const quote = (text) => {
   const words = text.split(/\s+/).filter(Boolean);
@@ -1514,9 +1599,9 @@ const overlapsOn = (number, shapes, frame, size) => {
   const own = shapes.filter(reads);
   const runs = own.flatMap((shape, index) =>
     [...own.slice(0, index), ...frame.filter(reads)]
-      .filter((other) => overlap(shape.ink, other.ink) > TOUCH)
+      .filter((other) => overlap(shape.outline, other.outline) > TOUCH)
       .map((other) => (other.ph?.type !== "sldNum" && shape.ph?.type === "sldNum" ? [other, shape] : [shape, other]))
-      .map(([a, b]) => `slide ${number}: ${nameOf(a)} runs into ${nameOf(b)}${by(overlap(a.ink, b.ink))}`),
+      .map(([a, b]) => `slide ${number}: ${nameOf(a)} runs into ${nameOf(b)}${by(overlap(a.outline, b.outline))}`),
   );
   const edges = shapes
     .filter((shape) => shape.ink)
@@ -1529,6 +1614,22 @@ const overlapsOn = (number, shapes, frame, size) => {
     .filter(Boolean);
   return [...runs, ...edges];
 };
+
+const chartsOf = (rels) =>
+  [...rels.matchAll(/<Relationship\b[^>]*>/g)]
+    .map(([tag]) => tag)
+    .filter((tag) => /\bType="[^"]*\/chart"/.test(tag))
+    .map((tag) => {
+      const target = tag.match(/\bTarget="([^"]+)"/)?.[1] ?? "";
+      return (target.startsWith("/") ? target.slice(1) : `ppt/slides/${target}`).replace(/[^/]+\/\.\.\//g, "");
+    });
+
+const chartText = (xml) => [
+  ...new Set([
+    ...textOf((xml.match(/<c:rich>[\s\S]*?<\/c:rich>/g) ?? []).join("")),
+    ...[...xml.matchAll(/<c:(tx|cat)>([\s\S]*?)<\/c:\1>/g)].flatMap(([, , inner]) => [...inner.matchAll(/<c:v>([\s\S]*?)<\/c:v>/g)].map((value) => decode(value[1]).trim())),
+  ]),
+].filter(Boolean);
 
 export async function readDeck(path) {
   const zip = await JSZip.loadAsync(await readFile(path));
@@ -1551,10 +1652,13 @@ export async function readDeck(path) {
   const measured = (shape, parents = [], master = "") => {
     const style = shape.ph && (master.match(new RegExp(`<p:${STYLE[shape.ph.type] ?? "otherStyle"}>[\\s\\S]*?</p:${STYLE[shape.ph.type] ?? "otherStyle"}>`))?.[0]);
     const lists = [defaults, ...(style ? [levelsOf(style)] : []), ...parents.map((parent) => levelsOf(element(parent.body, "lstStyle")?.[2]))];
-    return { ...shape, ...setOf(shape, lists, parents.map((parent) => parent.body), look) };
+    const laid = shape.table ? tableOf(shape, [defaults], look) : setOf(shape, lists, parents.map((parent) => parent.body), look);
+    const outline = laid.ink && turned(laid.ink, shape.box, shape.turn);
+    return { ...shape, ...laid, ink: outline && around(outline), outline };
   };
   const overlaps = [];
   const orphans = [];
+  const leftovers = [];
   const slides = [];
   for (const name of names) {
     const xml = await zip.file(name).async("string");
@@ -1568,22 +1672,26 @@ export async function readDeck(path) {
     const shapes = (await parsed(name)).map((shape) => {
       if (!shape.ph) return measured(shape);
       const parents = [matchIn(masterShapes, shape.ph), matchIn(layoutShapes, shape.ph)].filter(Boolean);
-      return measured({ ...shape, box: shape.box ?? parents.findLast((parent) => parent.box)?.box ?? null }, parents, masterXml);
+      const placed = shape.box ? shape : parents.findLast((parent) => parent.box);
+      return measured({ ...shape, box: placed?.box ?? null, turn: placed?.turn }, parents, masterXml);
     });
     overlaps.push(...overlapsOn(number(name), shapes, frame, size));
     orphans.push(...shapes.flatMap((shape) => shape.orphans).map(({ word, text }) => `slide ${number(name)}: ${quote(text)} leaves "${word}" alone on a line`));
-    slides.push({ slide: number(name), layout, text: textOf(xml), charts: (xml.match(/<c:chart\b/g) ?? []).length, tables: (xml.match(/<a:tbl>/g) ?? []).length, pictures: (xml.match(/<p:pic>/g) ?? []).length });
+    const text = textOf(xml);
+    const labels = await Promise.all(chartsOf(rels).map(async (chart) => chartText(await part(chart))));
+    leftovers.push(...([...text, ...labels.flat()].join("\n").match(LEFTOVER) ?? []));
+    slides.push({ slide: number(name), layout, text, charts: (xml.match(/<c:chart\b/g) ?? []).length, tables: (xml.match(/<a:tbl>/g) ?? []).length, pictures: (xml.match(/<p:pic>/g) ?? []).length });
   }
   const designTheme = await readFile("/workspace/design/build/office-theme.xml", "utf8").catch(() => null);
   const theme = (await zip.file("ppt/theme/theme1.xml")?.async("string")) === designTheme;
-  return { slides, theme, overlaps, orphans, leftovers: slides.flatMap((slide) => slide.text.join("\n").match(LEFTOVER) ?? []) };
+  return { slides, theme, overlaps, orphans, leftovers };
 }
 
 export default async function () {
   const decks = (await readdir("/workspace")).filter((name) => /\.pptx$/i.test(name)).sort();
   return Object.fromEntries(await Promise.all(decks.map(async (name) => [name, await readDeck(`/workspace/${name}`)])));
 }
-$f_97542661$, 'UTF8'), 21275, '97542661b771de73a42fb6b79e7a4a3c953a78670b5badc3dddc1a0a63baa522', true)
+$f_5e62854d$, 'UTF8'), 27517, '5e62854da1965415878948860f516b12125a5de2ac09304ba2324ea169e561da', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'pptx';
 --> statement-breakpoint
@@ -1792,7 +1900,7 @@ DECLARE
 BEGIN
   SELECT string_agg("expected"."name", ', ') INTO missing
   FROM (VALUES
-    ('pptx', '91fa496a21bbeb085cf4943059803e7de42c40373e743d0ba16e17b7c3a3ebd4', 8),
+    ('pptx', '7849bfec8469919132da6738e3b8efa32473312aa88448420797a1b29df14d91', 8),
     ('document-design', 'a5d93d68c796de4a71aa0d24483c2ee6eeb0283d877b66df7e11e069b7618437', 2)
   ) AS "expected"("name", "revision", "files")
   WHERE NOT EXISTS (
