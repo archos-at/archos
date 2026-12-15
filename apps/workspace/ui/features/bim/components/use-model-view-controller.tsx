@@ -487,8 +487,10 @@ export function useModelViewController(options: ModelViewOptions) {
   )
   const classmatesOf = useCallback(
     (element: BimViewerElement) => {
-      const expressIds = classmates(elementList, element.ifcType, storey)
-      return expressIds.length > 1 ? { label: className(element.ifcType), expressIds } : null
+      const count = classmates(elementList, element.ifcType, storey).length
+      return count > 1
+        ? { label: className(element.ifcType), count, expressIds: classmates(elementList, element.ifcType, null) }
+        : null
     },
     [elementList, storey, className]
   )

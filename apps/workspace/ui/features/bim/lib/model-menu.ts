@@ -16,7 +16,7 @@ export interface ModelMenuState {
   edited: boolean
   isolatedAlone: number | null
   section: boolean
-  classmates: { label: string; expressIds: readonly number[] } | null
+  classmates: { label: string; count: number; expressIds: readonly number[] } | null
 }
 
 export interface ModelMenuActions {
@@ -75,7 +75,7 @@ export function modelMenuEntries(
               {
                 type: 'item',
                 id: 'isolate-class',
-                label: t('menu.isolateClass', { class: state.classmates.label, count: state.classmates.expressIds.length }),
+                label: t('menu.isolateClass', { class: state.classmates.label, count: state.classmates.count }),
                 icon: Scan,
                 onSelect: () => state.classmates && actions.isolateMany(state.classmates.expressIds),
               } as const,

@@ -1,4 +1,4 @@
-import type { BimViewerElement } from './model-index'
+import { storeyKey, type BimViewerElement } from './model-index'
 import { humaniseIfcType, readableIfcType } from './stage-model'
 
 export const NAMED_CLASSES = [
@@ -41,8 +41,9 @@ export function classmates(
   storey: string | null
 ): number[] {
   const key = classKey(ifcType)
+  const onStorey = storey === null ? null : storeyKey(storey)
   return elements
-    .filter((element) => classKey(element.ifcType) === key && (storey === null || element.storeyName === storey))
+    .filter((element) => classKey(element.ifcType) === key && (onStorey === null || storeyKey(element.storeyName) === onStorey))
     .map((element) => element.expressId)
 }
 
@@ -62,10 +63,9 @@ export function isolationOf(
   const first = byId.get([...isolated][0] ?? -1)
   if (isolated.size === 1) return first ? { kind: 'one', element: first } : { kind: 'some', count: 1 }
   if (first) {
-    const mates = classmates(elements, first.ifcType, storey)
     const all = new Set(classmates(elements, first.ifcType, null))
-    const whole = [...isolated].every((id) => all.has(id)) && (isolated.size === mates.length || isolated.size === all.size)
-    if (whole) return { kind: 'class', ifcType: first.ifcType, count: isolated.size }
+    if (isolated.size === all.size && [...isolated].every((id) => all.has(id)))
+      return { kind: 'class', ifcType: first.ifcType, count: classmates(elements, first.ifcType, storey).length }
   }
   return { kind: 'some', count: isolated.size }
 }

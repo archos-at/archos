@@ -56,7 +56,7 @@ describe('the model context menu', () => {
 
   it('isolates every element of the clicked class on its floor', () => {
     const calls = actions()
-    const state = { ...resting, classmates: { label: 'Wände', expressIds: [21, 22, 23] } }
+    const state = { ...resting, classmates: { label: 'Wände', count: 2, expressIds: [21, 22, 23] } }
     const entries = modelMenuEntries(state, { x: 0, y: 0, element: WALL, atMetres: 2.4 }, calls, t)
     expect(read(entries).slice(4, 7)).toEqual(['focus', 'isolate', 'isolate-class'])
     item(entries, 'isolate-class').onSelect?.()

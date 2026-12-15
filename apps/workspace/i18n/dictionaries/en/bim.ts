@@ -331,7 +331,7 @@ export const bim = {
     isolatedClass: 'Only {class} ({count})',
     isolatedOne: 'Only {name}',
     isolatedSome: 'Only {count} elements',
-    isolatedClear: 'Show everything again',
+    isolatedClear: 'Show the rest again',
     home: 'Fit the whole model',
     back: 'Undo the last change',
     views: 'View',

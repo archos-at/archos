@@ -262,7 +262,7 @@ function ModelBar({ model }: { model: ModelViewController }): JSX.Element {
               icon={X}
               data-attr="model-isolation-clear"
               onClick={() => {
-                viewport.visibility.showEverything()
+                viewport.visibility.clearIsolation()
                 model.focusViewport()
               }}
             />

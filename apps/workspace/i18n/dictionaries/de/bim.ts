@@ -335,7 +335,7 @@ export const bim: typeof en.bim = {
     isolatedClass: 'Nur {class} ({count})',
     isolatedOne: 'Nur {name}',
     isolatedSome: 'Nur {count} Bauteile',
-    isolatedClear: 'Alles wieder zeigen',
+    isolatedClear: 'Rest wieder zeigen',
     home: 'Ganzes Modell einpassen',
     back: 'Letzte Änderung rückgängig machen',
     views: 'Ansicht',
