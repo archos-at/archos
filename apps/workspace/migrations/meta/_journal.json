@@ -2367,6 +2367,13 @@
       "when": 1797567400000,
       "tag": "0337_agent_tool_names_in_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1797568400000,
+      "tag": "0338_skills_share_files",
+      "breakpoints": true
     }
   ]
 }
