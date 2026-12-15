@@ -3859,6 +3859,26 @@
    "withheld": null,
    "reason": null
   },
+  "design-system-get": {
+   "kind": "catalog",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "design-system-resolve": {
+   "kind": "catalog",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "office-conventions-decide": {
    "kind": "catalog",
    "domain": "organization",

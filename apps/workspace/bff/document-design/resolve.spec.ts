@@ -18,7 +18,7 @@ const SCOPE = { organizationId: 'org_1', projectId: 'project_1' }
 
 function office(name: string, scope: string): DesignFolder {
   const manifest = { name, scope, revision: 'a'.repeat(64), fonts: [] }
-  return { manifest, files: new Map([['manifest.json', Buffer.from(JSON.stringify(manifest))]]) }
+  return { id: `${scope}-1`, manifest, files: new Map([['manifest.json', Buffer.from(JSON.stringify(manifest))]]) }
 }
 
 describe('resolveDesignSystem', () => {

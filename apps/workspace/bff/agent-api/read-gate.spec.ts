@@ -318,6 +318,7 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'organization-member-list': 'the organization’s members, which every member sees',
   'organization-role-list': 'the organization’s roles',
   'organization-memory-list': 'the knowledge shared by every project, which every member reads',
+  'design-system-resolve': 'which look a project’s files take (an id, a name, a revision), never a project’s content; project:view is checked first',
   'office-conventions-list': 'the office’s conventions, counted as patterns over several projects and shown as shapes; every member reads them',
   'organization-storage-get': 'storage totals of the organization',
   'organization-countries-get': 'the organization’s home country and the countries it is entitled to',
