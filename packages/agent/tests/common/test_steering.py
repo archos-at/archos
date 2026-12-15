@@ -5,6 +5,7 @@ from agent.common.steering import SteerInbox
 from agent.common.steering import SteerNote
 from agent.common.steering import is_write_call
 from agent.tools.canvas import writes as canvas_writes
+from agent.tools.workspace import presenters as workspace_presenters
 
 
 def _note(steer_id: str, text: str = "die Treppe") -> SteerNote:
@@ -53,4 +54,8 @@ class TestWhatTheModelReads:
         for operation in (canvas_writes.UPDATE, canvas_writes.DELETE, canvas_writes.REPLY):
             assert is_write_call({"name": "call_operation", "args": {"name": operation, "input": {}}})
         assert not is_write_call({"name": "call_operation", "args": {"name": "annotation-list"}})
+
+    def test_a_memory_note_or_a_task_through_the_door_is_held_like_a_canvas_write(self):
+        for operation in ("memory-note-create", workspace_presenters.TASK_DELEGATE_OPERATION):
+            assert is_write_call({"name": "call_operation", "args": {"name": operation, "input": {}}})
         assert not is_write_call({"name": "call_operation"})

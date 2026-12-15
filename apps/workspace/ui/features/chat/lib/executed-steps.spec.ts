@@ -6,7 +6,7 @@ import { fixtureSteps, storedStep } from '@/test-utils/wire-v2-steps'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { getByPath } from '@/i18n/translate'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
-import { deriveExecutedSteps } from './executed-steps'
+import { deriveExecutedSteps, stepNameLabel } from './executed-steps'
 
 const t = (key: string) => (key === 'thinking.stepName.skill' ? 'Skill: {name}' : key)
 
@@ -24,6 +24,26 @@ describe('every declared step kind has words in every locale', () => {
       ([, kind]) => typeof getByPath(chat, `thinking.stepName.${kind}`) !== 'string'
     )
     expect(missing.map(([tool]) => tool)).toEqual([])
+  })
+})
+
+describe('a stored turn keeps its labels after a tool is renamed', () => {
+  const RECORDED_BEFORE_THE_RENAME = [
+    'web_search_tool',
+    'call',
+    'marks',
+    'room',
+    'memory_note_create',
+    'task_delegate',
+    'create_task',
+    'remember',
+    'project_lookup',
+    'file_draft',
+    'ifc_query',
+  ]
+
+  test.each(RECORDED_BEFORE_THE_RENAME)('%s still has a step name', (name) => {
+    expect(stepNameLabel(name, t)).toMatch(/^thinking\.stepName\./)
   })
 })
 

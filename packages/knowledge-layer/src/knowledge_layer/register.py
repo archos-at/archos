@@ -26,7 +26,8 @@ logger = logging.getLogger(__name__)
 
 SCOPE_PARAGRAPH = (
     "Inputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user "
-    "message. Narrow with `file_name=` (a name from the inventory, a listing or the person), "
+    "message. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not "
+    "there matches nothing, so never invent one), "
     "`folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), "
     "`doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, "
     "office, personal or base; omitted, every shelf is read), or with `path=` as a hit's "
@@ -38,8 +39,8 @@ CONCLUSION_LINE = f"\n`{CONCLUSION_ARG}=`: {CONCLUSION_DESCRIPTION}"
 
 
 _KNOWLEDGE_SEARCH_DESCRIPTION = (
-    "Searches the office's documents and the OIB corpus by meaning and returns quotable passages, each with "
-    "a Citation key.\n"
+    "Searches the office's documents and the OIB corpus and returns quotable passages, each with a Citation key: "
+    "the evidence an answer cites. It does not put a file on screen (`surface_documents` does).\n"
     + SCOPE_PARAGRAPH
     + '`group_by="document"` (ranked search only) returns one entry per document: its best passage and how many '
     "passages of the ranked pool it held.\n"

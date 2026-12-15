@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent import project_context
+from agent.common.steering import hold_for_steer
 from agent.common.tool_declaration import Source
 from agent.common.turn_status import record_lane_hit
 from agent.memory import notes as memory_notes
@@ -30,6 +31,8 @@ from .client import ToolResult
 WORKSPACE_SHELF = "workspace"
 
 TASK_DELEGATE_OPERATION = "task-delegate"
+
+hold_for_steer(memory_notes.MEMORY_NOTE, TASK_DELEGATE_OPERATION)
 
 TASK_GOAL_MAX_CHARS = 500
 

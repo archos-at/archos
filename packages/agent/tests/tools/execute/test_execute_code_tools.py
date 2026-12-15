@@ -62,6 +62,14 @@ class TestCodeTools:
             "value": {"text": "2.41 m", "data": None},
         }
 
+    async def test_a_skill_written_with_a_retired_name_still_reaches_the_tool(self) -> None:
+        tools = CodeTools({"presence": _tool("presence", "2 here")}, CONVERSATION)
+
+        answer = await tools.call("canvas__room", {"operation": "who"})
+
+        assert answer == {"ok": True, "value": {"text": "2 here", "data": None}}
+        assert tools.calls == ["presence"]
+
     async def test_refusals_come_back_as_errors_and_are_counted(self) -> None:
         tools = CodeTools(
             {"ifc_query": _tool("ifc_query", "x"), "broken": _tool("broken", RuntimeError("engine down"))},

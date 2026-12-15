@@ -8,6 +8,7 @@ from typing import Any
 from typing import Literal
 
 from agent.common.agent_kind import AGENT_KINDS
+from agent.common.tool_declaration import model_tool_name
 
 WORKSPACE_CALL = "call_operation"
 
@@ -45,7 +46,7 @@ class WorkspaceRecord:
 
 
 def is_workspace_call(tool_name: str) -> bool:
-    return (tool_name or "").strip() == WORKSPACE_CALL
+    return model_tool_name((tool_name or "").strip()) == WORKSPACE_CALL
 
 
 def is_listing_call(tool_name: str) -> bool:

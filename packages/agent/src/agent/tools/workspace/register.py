@@ -11,6 +11,7 @@ from agent import project_context
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
 from agent.common.bff_http import SignedEnvelope
+from agent.common.tool_call_scope import next_call_key
 from agent.common.tool_declaration import Member
 from agent.common.tool_declaration import Needs
 from agent.common.tool_declaration import NotASource
@@ -238,6 +239,21 @@ def door_step_arguments(step: str, given: dict[str, Any]) -> dict[str, Any]:
     return {key: flat[key] for key in _DOOR_STEP_FIELDS[step] if flat.get(key) not in (None, "")}
 
 
+IDEMPOTENCY_KEY = "idempotencyKey"
+
+_IDEMPOTENCY_KEY_PATTERN = re.compile(r"^[\x21-\x7e]{1,255}$")
+
+
+def idempotency_key() -> str | None:
+    conversation_id = project_context.get_conversation_id_from_context()
+    answer_id = turn_answer_message_id(conversation_id) if conversation_id else None
+    call_key = next_call_key()
+    if not answer_id or not call_key:
+        return None
+    key = f"{answer_id}:{call_key}"
+    return key if _IDEMPOTENCY_KEY_PATTERN.match(key) else None
+
+
 async def run_call(name: str, input: dict[str, Any] | None = None) -> str:  # noqa: A002 - the server's own argument name
     step = DOOR_STEPS.get(name.strip())
     if step is not None:
@@ -253,9 +269,15 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> str:  # no
     return result
 
 
+async def call_operation(name: str, input: dict[str, Any] | None = None) -> str:  # noqa: A002 - the server's own argument name
+    given = dict(input or {})
+    key = given.get(IDEMPOTENCY_KEY) or idempotency_key()
+    return await run_call(name, {**given, IDEMPOTENCY_KEY: key} if key else given)
+
+
 @register_function_group(config_type=WorkspaceConfig)
 async def workspace_tools(config: WorkspaceConfig, _builder: Builder):
     group = FunctionGroup(config=config)
-    for step, name, fn in (("search", SEARCH_TOOL, run_search), ("call", CALL_TOOL, run_call)):
+    for step, name, fn in (("search", SEARCH_TOOL, run_search), ("call", CALL_TOOL, call_operation)):
         group.add_function(name, fn, description=DESCRIPTIONS[step])
     yield group

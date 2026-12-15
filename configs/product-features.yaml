@@ -226,7 +226,7 @@ features:
       - event: report_exported
         where: {kind: [plan_list]}
     visits: [/app/search]
-    agent_tools: [knowledge_search, search_operations, workspace__search]
+    agent_tools: [knowledge_search]
     clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add, files-search-within-folder, files-search-within-shelf, files-show-in-folder, files-search-clear]
   - id: docs.filing
     capability: Documents and the Ablage
@@ -511,8 +511,11 @@ not_a_use:
     - {event: answer_finished, reason: door event or none is a turn nobody asked for (wakes, schedules)}
     - {event: answer_feedback_note_added, reason: the note on a vote already counted as answer_feedback_submitted}
   tools:
-    - {tool: workspace__describe, reason: reads an operation's input before call_operation runs it}
+    - {tool: workspace__describe, reason: read an operation's input before the door ran it; retired, search_operations shows the input now}
     - {tool: call_operation, reason: the agent's door to every workspace operation; the operation is in its input}
+    - {tool: workspace__call, reason: call_operation's name before 2026-12-15}
+    - {tool: search_operations, reason: finds an operation for call_operation; it reads the catalog, not the office's documents}
+    - {tool: workspace__search, reason: search_operations's name before 2026-12-15}
     - {tool: execute, reason: code the agent runs for any feature; what it serves is in its input}
   routes:
     - {route: /app, reason: a redirect}

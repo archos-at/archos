@@ -30,8 +30,6 @@ SELECT
         tool = 'ops__annotation_create', 'docs.annotations',
         tool = 'drawing_measure', 'docs.measure',
         tool = 'knowledge_search', 'docs.search',
-        tool = 'search_operations', 'docs.search',
-        tool = 'workspace__search', 'docs.search',
         tool = 'write_file', 'docs.filing',
         tool = 'edit_file', 'docs.filing',
         tool = 'conversation_draft_file', 'docs.agent_authored',

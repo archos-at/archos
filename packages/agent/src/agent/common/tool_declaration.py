@@ -242,7 +242,18 @@ def _member_of_group(name: str, separator: str) -> str | None:
     return member_name if group is not None and any(member.name == member_name for member in group.members) else None
 
 
+RETIRED_TOOL_NAMES: dict[str, str] = {
+    "canvas__room": "presence",
+    "canvas__marks": "annotation_list",
+    "workspace__call": "call_operation",
+    "workspace__search": "search_operations",
+    "web_search_tool": "web_search",
+}
+
+
 def model_tool_name(name: str) -> str:
+    if name in RETIRED_TOOL_NAMES:
+        return RETIRED_TOOL_NAMES[name]
     members = (_member_of_group(name, separator) for separator in _GROUP_SEPARATORS if separator in name)
     return next((member for member in members if member), name)
 

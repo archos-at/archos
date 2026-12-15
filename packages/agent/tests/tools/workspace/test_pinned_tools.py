@@ -246,6 +246,19 @@ async def test_a_write_carries_a_key_made_of_its_answer_and_its_tool_call(monkey
     ]
 
 
+async def test_a_door_call_carries_the_same_key_and_keeps_one_the_model_gave(monkeypatch, operations, sent) -> None:
+    bind(monkeypatch, turn_of("anna"))
+    with tool_call_scope("call_9"):
+        await workspace.call_operation("project-member-add", ADD_INPUT)
+        await workspace.call_operation("project-member-add", {**ADD_INPUT, "idempotencyKey": "mine"})
+
+    answer = turn_answer_message_id("conv-1")
+    assert [_arguments(r)["arguments"]["input"] for r in sent] == [
+        {**ADD_INPUT, "idempotencyKey": f"{answer}:call_9:1"},
+        {**ADD_INPUT, "idempotencyKey": "mine"},
+    ]
+
+
 async def test_a_write_outside_a_tool_call_carries_no_key(monkeypatch, operations, sent) -> None:
     bind(monkeypatch, turn_of("anna"))
     await _invoke("project_member_add", ADD_INPUT)

@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from agent.common import nested_calls
 from agent.common.client_tools import KNOWN_CLIENT_TOOLS
 from agent.common.tool_declaration import after_the_run
+from agent.common.tool_declaration import model_tool_name
 from agent.common.tool_declaration import not_script_callable
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.scratch import read_scratch
@@ -74,6 +75,7 @@ class CodeTools:
         return sorted(self.tools)
 
     async def call(self, name: str, args: Any) -> dict[str, Any]:
+        name = model_tool_name(name)
         self.calls.append(name)
         answer = await self._call(name, args)
         if not answer["ok"]:

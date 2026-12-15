@@ -30,6 +30,7 @@ const SEARCH_TOOLS: ReadonlySet<string> = new Set([
   'read_passage',
   'surface_documents',
   'web_search',
+  'web_search_tool',
   'advanced_web_search_tool',
   'ris_search_tool',
   'ris_fetch_tool',
