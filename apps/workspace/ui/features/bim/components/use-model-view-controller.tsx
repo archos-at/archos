@@ -31,6 +31,7 @@ import { back } from '@/features/documents'
 import { elementName, modelMenuEntries } from '../lib/model-menu'
 import { classmates, classTitle, isolationOf, namedClass } from '../lib/model-classes'
 import { modelViewOf, type ModelLayer } from '../lib/model-view-state'
+import { useModelSearch } from './use-model-search'
 import type { ViewerContextTarget } from './ifc-viewer-canvas-contract'
 
 import {
@@ -497,6 +498,7 @@ export function useModelViewController(options: ModelViewOptions) {
     },
     [elementList, storey, className]
   )
+  const search = useModelSearch(viewport, handleSelect, focusViewport)
   const boxed = useMemo(() => {
     const element = elementList.find((candidate) => candidate.expressId === viewport.visibility.boxed)
     return element ? t('stage.boxed', { name: elementName(element) }) : null
@@ -595,6 +597,8 @@ export function useModelViewController(options: ModelViewOptions) {
     menuEntries,
     isolation,
     boxed,
+    className,
+    search,
     mode,
     showModel,
     showPlan,

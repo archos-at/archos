@@ -1,12 +1,13 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX, type KeyboardEvent } from 'react'
 import {
   Camera,
   Eye,
   Home,
   Layers,
   Link2,
+  Search,
   TriangleAlert,
   Undo2,
   X,
@@ -34,6 +35,15 @@ import { ViewerIconButton, ViewerLegend, ViewerSurface } from './viewer'
 import { ModelHintChip } from './model-hint'
 import { ModelRail } from './model-rail'
 import { ModelStoreys } from './model-storeys'
+import { ModelSearch } from './model-search'
+
+/** `/`, or ⌘F / Ctrl+F, while the stage has the focus and nothing is being typed. */
+function opensSearch(event: KeyboardEvent<HTMLElement>): boolean {
+  const target = event.target as HTMLElement
+  if (target.closest('input, textarea, [contenteditable="true"]')) return false
+  if (event.key === '/') return !event.metaKey && !event.ctrlKey && !event.altKey
+  return (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'f'
+}
 
 export function ModelView({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element {
   return (
@@ -42,6 +52,12 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
       tabIndex={-1}
       data-testid="model-view"
       className="group/stage bg-desk relative size-full min-h-0 outline-none"
+      onKeyDown={(event) => {
+        if (!opensSearch(event) || model.viewport.status.phase !== 'ready') return
+        event.preventDefault()
+        event.stopPropagation()
+        model.search.show()
+      }}
     >
       <ModelCanvasLayer model={model} />
       <ModelPointLayer model={model} narrow={narrow} />
@@ -67,6 +83,21 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
         </div>
       )}
       <ModelPanels model={model} narrow={narrow} />
+      {model.search.open && (
+        <ModelSearch
+          elements={model.elementList}
+          classLabel={model.className}
+          labels={{
+            placeholder: model.t('search.placeholder'),
+            empty: model.t('search.empty'),
+            isolateAll: (count) => model.t('search.isolateAll', { count }),
+            more: (count) => model.t('search.more', { count }),
+          }}
+          onPick={model.search.pick}
+          onIsolate={model.search.isolate}
+          onClose={model.search.close}
+        />
+      )}
       <p role="status" className="sr-only" data-testid="model-tool-armed">
         {model.state.wait ? model.t(`viewer.measure.${model.state.wait}${model.touch ? 'Touch' : ''}`) : null}
       </p>
@@ -301,6 +332,13 @@ function ModelBar({ model }: { model: ModelViewController }): JSX.Element {
               }}
             />
           )}
+          <ViewerIconButton
+            label={t('search.open')}
+            icon={Search}
+            data-attr="model-search-open"
+            onClick={model.search.show}
+            disabled={!ready}
+          />
           <ViewerIconButton
             label={t('stage.home')}
             icon={Home}

@@ -481,6 +481,13 @@ export const bim: typeof en.bim = {
     failed: 'Die Modelle dieses Projekts konnten nicht geladen werden.',
     openAria: 'Modell {name} öffnen',
   },
+  search: {
+    open: 'Suchen',
+    placeholder: 'Bauteil, Raum, Geschoß oder Kennzeichen suchen…',
+    empty: 'Nichts gefunden.',
+    isolateAll: 'Alle {count} isolieren',
+    more: '{count} weitere – genauer suchen',
+  },
   classes: {
     Wall: 'Wände',
     Door: 'Türen',

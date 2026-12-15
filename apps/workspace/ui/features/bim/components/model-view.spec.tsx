@@ -326,6 +326,35 @@ describe('ModelView — the panel heading', () => {
   })
 })
 
+describe('ModelView — search', () => {
+  it('opens on /, finds a component by its class, and selects it on its storey', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled())
+    act(() => screen.getByTestId('model-view').focus())
+    await user.keyboard('/')
+
+    await user.keyboard('walls')
+    await user.click(await screen.findByRole('option', { name: /AW 38/ }))
+    expect(controller.selectedGlobalId).toBe('g-w1')
+    expect(screen.queryByTestId('model-search')).not.toBeInTheDocument()
+  })
+
+  it('opens on ⌘F too, and Escape closes it without touching the selection', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled())
+    act(() => screen.getByTestId('model-view').focus())
+    await user.keyboard('{Meta>}f{/Meta}')
+    expect(await screen.findByTestId('model-search')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('model-search')).not.toBeInTheDocument()
+    expect(controller.selectedGlobalId).toBe('g-w1')
+  })
+})
+
 describe('ModelView — the view menu', () => {
   it('names the view from above Top view, and greys See through with a short reason until something is chosen', async () => {
     const user = userEvent.setup()

@@ -438,7 +438,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     if (!renderer || !ready) return
     const step = keyboardCameraStep(event.key)
     if (step === null) {
-      if (event.key === 'f' || event.key === 'F' || event.key === 'Home') {
+      if ((event.key === 'f' || event.key === 'F' || event.key === 'Home') && !event.metaKey && !event.ctrlKey) {
         event.preventDefault()
         fitModel()
       }
