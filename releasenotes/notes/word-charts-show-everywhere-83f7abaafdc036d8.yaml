@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-15
+fixes:
+  - >
+    A chart in a Word file ARCHOS writes now shows in every program that
+    opens the file, in the office's typeface, instead of only in recent
+    versions of Word.
