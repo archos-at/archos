@@ -231,6 +231,32 @@ describe('an outside agent gives the office its look through the door alone', ()
     expect((await runFolder(PROJECT)).revision).toBe(officeRun.revision)
   })
 
+  it('gives a new accent a pale ground of itself, unless the same change sets the ground', async () => {
+    const groundOf = async (id: string) => {
+      const read = (await call('design-system-get', { params: { id } }, member)).body as { designSystem: { design: Design } }
+      return read.designSystem.design.color.accentSoft.value
+    }
+    const design = await brandDesign()
+    const office = (await call('design-system-create', { body: { name: 'Büro Weiss' } })).body as { designSystem: Saved }
+    const { id } = office.designSystem
+    expect(await groundOf(id)).toBe('#fbe9e6')
+
+    const blue = { ...design, color: { ...design.color, accent: { value: '#1d4ed8', usage: 'A finding.' } } }
+    expect((await call('design-system-update', { params: { id }, body: { design: blue } })).status).toBe(200)
+    expect(await groundOf(id)).toBe('#e8edfb')
+
+    const teal = {
+      ...design,
+      color: { ...design.color, accent: { value: '#0f766e', usage: 'A finding.' }, accentSoft: { value: '#eef6f5', usage: 'Under a finding.' } },
+    }
+    expect((await call('design-system-update', { params: { id }, body: { design: teal } })).status).toBe(200)
+    expect(await groundOf(id)).toBe('#eef6f5')
+
+    const project = await call('design-system-create', { body: { projectId: PROJECT, design: blue } })
+    expect(project.status).toBe(201)
+    expect(await groundOf((project.body as { designSystem: Saved }).designSystem.id)).toBe('#e8edfb')
+  })
+
   it('refuses a file outside the folders, removes a file no slot names, and refuses one a slot still names', async () => {
     const created = await call('design-system-create', { body: { projectId: PROJECT, name: 'Wettbewerb' } })
     const system = (created.body as { designSystem: Saved }).designSystem

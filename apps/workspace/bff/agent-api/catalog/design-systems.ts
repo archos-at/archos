@@ -109,8 +109,9 @@ export const designSystemOperations = [
     domain: 'organization',
     summary: 'Change a design system’s slots or rules',
     description:
-      'Replaces `design` (every slot; a face’s licence `embed`) and/or `readme`; `id` from design-system-list. Put a new ' +
-      'face with design-system-file-put first. ' +
+      'Replaces `design` (every slot; a face’s licence `embed`) and/or `readme`; `id` from design-system-list. A new ' +
+      '`color.accent` with `accentSoft` as it was saves a pale ground of the accent as `accentSoft`. Put a new face with ' +
+      'design-system-file-put first. ' +
       SAVED,
     method: 'PATCH',
     path: '/api/design-systems/[id]',

@@ -101,7 +101,7 @@ describe('DesignSystemEditor', () => {
       body: { design: DesignJson }
     }
     expect((patch.body.design.color.accent as { value: string }).value).toBe('#1d4ed8')
-    expect((patch.body.design.color.accentSoft as { value: string }).value).toBe('#e4eafa')
+    expect((patch.body.design.color.accentSoft as { value: string }).value).toBe('#e8edfb')
   })
 
   it('saves an edit through design-system-update', async () => {

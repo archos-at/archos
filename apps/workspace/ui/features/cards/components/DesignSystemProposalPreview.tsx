@@ -2,7 +2,11 @@
 
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { getDesignSystem, type DesignSystemDetail } from '@/adapters/api/design-systems-client'
+import {
+  getDesignSystem,
+  type DesignJson,
+  type DesignSystemDetail,
+} from '@/adapters/api/design-systems-client'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -14,6 +18,7 @@ import {
 } from '@/features/design-systems'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
+import { followAccent } from '@/shared/document-design/compiler/accent-ground.mjs'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { ProposalReceipt } from './ProposalReceipt'
 import { FailureReasons } from './ProposalReceipts'
@@ -122,7 +127,11 @@ export function DesignSystemProposalReceipt({
     }
   }, [beforeId])
 
-  const after = proposed?.design ?? (before.status === 'read' ? before.system.design : null)
+  const after = useMemo(() => {
+    const read = before.status === 'read' ? before.system.design : null
+    if (!proposed?.design) return read
+    return read ? (followAccent(read, proposed.design) as DesignJson) : proposed.design
+  }, [before, proposed])
   const changes =
     before.status === 'read' && after ? changesBetween(before.system.design, after) : []
   const readmeChanges =

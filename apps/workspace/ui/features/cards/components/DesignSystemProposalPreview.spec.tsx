@@ -113,7 +113,11 @@ describe('a proposed change to the office’s appearance, in the chat', () => {
     const changes = await screen.findByTestId('design-system-proposal')
     await waitFor(() => expect(within(changes).getByText('Accent')).toBeInTheDocument())
     expect(within(changes).getByText('from #c42b1c to #1d4ed8')).toBeInTheDocument()
-    expect(screen.getByTestId('design-system-sample-page').innerHTML).toContain('#1d4ed8')
+    expect(within(changes).getByText('Accent ground')).toBeInTheDocument()
+    expect(within(changes).getByText('from #fbe9e6 to #e8edfb')).toBeInTheDocument()
+    const page = screen.getByTestId('design-system-sample-page').innerHTML
+    expect(page).toContain('#1d4ed8')
+    expect(page).toContain('background-color: #e8edfb')
     expect(container).not.toHaveTextContent('"color"')
     expect(container).not.toHaveTextContent('design-system-update')
 
@@ -122,6 +126,24 @@ describe('a proposed change to the office’s appearance, in the chat', () => {
     await user.click(apply)
     await waitFor(() => expect(applied).toBe(1))
     expect(requests).toContain(`GET /api/design-systems/${SYSTEM_ID}`)
+  })
+
+  it('keeps the accent ground a proposal sets beside a new accent', async () => {
+    const design = proposedDesign((next) => {
+      ;(next.color.accent as { value: string }).value = '#1d4ed8'
+      ;(next.color.accentSoft as { value: string }).value = '#f0f4ff'
+    })
+    const input = { params: { id: SYSTEM_ID }, body: { design, readme: README } }
+    serve(proposal(input))
+    serveSaved()
+    renderCard(input)
+
+    const changes = await screen.findByTestId('design-system-proposal')
+    await waitFor(() => expect(within(changes).getByText('Accent ground')).toBeInTheDocument())
+    expect(within(changes).getByText('from #fbe9e6 to #f0f4ff')).toBeInTheDocument()
+    expect(screen.getByTestId('design-system-sample-page').innerHTML).toContain(
+      'background-color: #f0f4ff'
+    )
   })
 
   it('keeps „Apply“ waiting until the person has opened what the picture cannot show: new guidance', async () => {

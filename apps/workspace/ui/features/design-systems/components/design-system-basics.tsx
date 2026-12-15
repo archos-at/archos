@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
-import { mix } from '@/shared/document-design/compiler/color.mjs'
+import { accentGround } from '@/shared/document-design/compiler/accent-ground.mjs'
 import { FACE_SLOTS } from '@/shared/document-design/compiler/slots.mjs'
 import { ColorRow, FileSlotRow, isHex, type DesignProps } from './design-system-sections'
 
@@ -23,9 +23,6 @@ export const ACCENT_PRESETS = [
   '#be185d',
   '#374151',
 ] as const
-
-/** How much of the highlight colours its light ground (`accentSoft`), mixed into the paper. */
-const ACCENT_GROUND_SHARE = 0.12
 
 /** The colour slots the basics show; the rest wait under „More settings“. */
 export const BASIC_COLOR_SLOTS = ['accent', 'ink', 'text'] as const
@@ -92,12 +89,13 @@ export function DesignSystemBasics({
               onChange((next) => {
                 ;(next.color.accent as ColorSlot).value = value
                 const paper = (next.color.paper as ColorSlot).value
-                if (isHex(value) && isHex(paper))
-                  (next.color.accentSoft as ColorSlot).value = mix(
+                const text = (next.color.text as ColorSlot).value
+                if ([value, paper, text].every(isHex))
+                  (next.color.accentSoft as ColorSlot).value = accentGround({
                     paper,
-                    value,
-                    ACCENT_GROUND_SHARE
-                  )
+                    text,
+                    accent: value,
+                  })
               })
             }
             presets={ACCENT_PRESETS}

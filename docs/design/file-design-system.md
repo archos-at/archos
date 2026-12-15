@@ -86,6 +86,17 @@ refuses a system in which any text slot falls under 4.5:1 against `paper` or `ba
 Claude's Data type replaces such a value at render time; a file is never re-themed
 after it is written, so ours refuses at save.
 
+`accentSoft` follows `accent`. Its value is the accent's ground: a tenth of the
+accent mixed onto `paper`, a hundredth lighter at a time until `text` reaches 4.5:1
+and the accent 3:1 on it, and `paper` itself when no share does
+(`accentGround` in `packages/document-design/src/accent-ground.mjs`). Every way a
+system changes gives the same ground: the import, the editor's highlight colour,
+and `design-system-check`, `-create` and `-update`, which the chat and the door
+both write through. A write that changes `accent` but leaves `accentSoft` as it was
+in the system it starts from (`from`, or the stored system for an update) saves the
+new accent's ground (`followAccent`); a write that also sets `accentSoft` keeps the
+ground it gives.
+
 Two things are not part of a design system:
 
 - **Number and date formats.** These belong to the office's country, not its look
@@ -299,14 +310,15 @@ The only new things are storage, an editor and an import.
   validates the system: every slot present, contrast, and a licence confirmation for
   each embedded face.
   As built (6b): the basics come first (the logo, a highlight colour from swatches
-  that also tints `accentSoft`, the title and body text colours, the two faces as
-  samples), every other slot under „Weitere Einstellungen“, folded until a refusal
+  that also sets `accentSoft` to its ground, the title and body text colours, the two
+  faces as samples), every other slot under „Weitere Einstellungen“, folded until a refusal
   names something inside; a page drawn from the draft shows each pick before saving,
   and the sample files sit beside it.
 - **In the chat.** The agent sets the look up with the person through the same
   operations: it reads, imports and checks, and its `design-system-create` or
   `design-system-update` is a proposal whose card is the proposed look and what
-  changes, not its JSON ([proposed-changes.md](../architecture/proposed-changes.md)).
+  changes, not its JSON ([proposed-changes.md](../architecture/proposed-changes.md)),
+  drawn as it will be saved: a new accent with the ground that follows it.
   The person applies it there; the settings page shows the result.
 - **Import** (slice 7, built). `design-system-import` reads the office's own files,
   at most four: a letterhead .docx, a .dotx, .potx or .xltx (or their documents) and
@@ -332,9 +344,10 @@ The only new things are storage, an editor and an import.
   It answers a proposed `design.json` and README over the brand default's files
   (`from`: `platform-default`), so `design-system-check` accepts it and
   `design-system-create` saves it unchanged; `sources` says for each slot where its
-  value came from, `null` where the brand default's stands. A colour short of the
-  contrast its slot needs is lifted toward `ink` (toward black or white for `ink`
-  itself) as the compiler lifts, and `sources` keeps the office's own as
+  value came from, `null` where the brand default's stands. An accent the files
+  state gives `accentSoft` its ground ([Fixed slots](#fixed-slots)). A colour short
+  of the contrast its slot needs is lifted toward `ink` (toward black or white for
+  `ink` itself) as the compiler lifts, and `sources` keeps the office's own as
   `original`. A face the material names is listed in `faces` and not put into the
   slot, since a slot names files: once its files are put with
   `design-system-file-put` and its licence confirmed, `design-system-update` names
