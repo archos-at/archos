@@ -225,9 +225,14 @@ function groups and told the model nothing):
   `canvas__marks` became `annotation_list`, the words for what they read;
   `web_search_tool` became `web_search`. The runtime still registers the
   qualified names, and `qualified_tool_name` maps back where a lookup needs them.
+  A name a stored turn or an office skill still uses resolves through
+  `RETIRED_TOOL_NAMES` (same file), and the UI keeps its step label in
+  `STORED_TURN_LABEL_KEYS` (`executed-steps.ts`).
 - `memory-note-create` and `task-delegate` run through `call_operation`: each is
   a write a turn makes rarely, and a pinned slot cost its schema on every turn.
-  Both still write directly (`agentWrites: 'direct'`). The cross-project reads
+  Both still write directly (`agentWrites: 'direct'`). A steer holds them as it held the
+  pinned tools (`hold_for_steer` in `presenters.py`), and `call_operation` keys
+  each call by its answer and tool call, so a retry does not write twice. The cross-project reads
   stay pinned because a citation registers only from a named tool.
 - Descriptions were rewritten as contracts: what the tool does, its inputs,
   what it returns and what it cannot see, with the booster words (MUST, NEVER,
