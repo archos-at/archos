@@ -5932,6 +5932,10 @@
     "de": "Der Assistent nutzt persönliche Informationen, die er über Sie gespeichert hat, nur in Chats, die nur Sie lesen. In einem Chat, den Sie mit Kolleginnen und Kollegen teilen, lässt er diese Notizen weg, weil dort auch andere die Antworten lesen."
   },
   {
+    "en": "The assistant now does its work in the workspace, such as notes, tasks, marks on a plan and model questions, through the same operations an outside agent uses. What it may do for you is checked in one place, with the same permissions as everyone else.",
+    "de": "Der Assistent erledigt seine Arbeit jetzt im Workspace – etwa Notizen, Aufgaben, Markierungen im Plan und Modellfragen – über dieselben Vorgänge wie ein externer Agent. Was er für Sie tun darf, wird an einer Stelle geprüft und unterliegt denselben Berechtigungen wie für alle anderen."
+  },
+  {
     "en": "The assistant you connected to Piloti, such as Claude or Cursor, can now ask Piloti a question for you and gets Piloti's own answer, with your rights; each question and answer is kept in a private conversation of yours. Agents built on the Agent2Agent standard can ask Piloti the same way.",
     "de": "Der mit Piloti verbundene Assistent, z. B. Claude oder Cursor, kann jetzt in Ihrem Namen Fragen an Piloti stellen und erhält Antworten direkt von Piloti – mit Ihren Berechtigungen. Jede Frage und Antwort wird in einer privaten Unterhaltung mit Ihnen gespeichert. Agents auf Basis des Agent2Agent-Standards können Piloti auf dieselbe Weise fragen."
   },
