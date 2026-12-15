@@ -63,6 +63,7 @@ export async function reindexProject(
 
 async function readAgainAllowed(session: AuthorizedSession, row: DocumentListRow): Promise<boolean> {
   const doc = await getAccessibleDocument(session, row.id, 'write')
+  if (doc.authoredBy !== 'user' && doc.publishedVersionId === null) return false
   return !IN_FLIGHT_DOCUMENT_STATUSES.has(doc.status) && doc.status !== 'quarantined'
 }
 
@@ -80,7 +81,6 @@ export async function runReindexSlice(
 
   const { rows, nextCursor } = await listProjectDocumentPage(payload.projectId, session.organizationId, {
     reader: internalRead('ingest'),
-    authoredBy: 'user',
     cursor: payload.cursor ?? undefined,
     limit: REINDEX_SLICE_DOCUMENTS,
   })

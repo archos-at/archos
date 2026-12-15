@@ -2,6 +2,7 @@ import { capturePosthogException } from '@/lib/analytics/posthog'
 import { useCallback, useEffect, useRef } from 'react'
 import type { RenderOptions } from '@ifc-lite/renderer'
 import { rendererSectionPlane } from '../lib/viewer-camera'
+import { sectionBoxAround } from '../lib/section-box'
 import { capStyle, selectedCapHighlight } from '../lib/plan-cut'
 import { notifyFrame } from '../lib/viewpoint-pins'
 import type { Vec3 } from '../lib/viewpoint'
@@ -22,6 +23,7 @@ const RENDER_REQUEST_WATCH_MS = 3000
 
 export function useIfcViewerFrame(viewer: IfcViewerState) {
   const {
+    boxedRef,
     canvasRef,
     compactRef,
     hiddenRef,
@@ -78,10 +80,19 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     return capHighlightRef.current.value
   }, [])
 
+  const boxRef = useRef<{ id: number | null; box: ReturnType<typeof sectionBoxAround> }>({ id: null, box: null })
+  const sectionBox = useCallback((renderer: RendererLike | null) => {
+    const id = boxedRef.current
+    if (boxRef.current.id !== id || (id !== null && boxRef.current.box === null))
+      boxRef.current = { id, box: id === null ? null : sectionBoxAround(renderer?.getScene().getEntityBoundingBox(id)) }
+    return boxRef.current.box
+  }, [])
+
   const frameOptions = useCallback((): RenderOptions => {
     const renderer = rendererRef.current
     const theme = themeRef.current
     const section = sectionRef.current
+    const box = sectionBox(renderer)
     return {
       isolatedIds: isolatedRef.current,
       ...(hiddenRef.current && hiddenRef.current.size > 0 ? { hiddenIds: hiddenCopy() } : {}),
@@ -100,8 +111,9 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
         ? { ...rendererSectionPlane(section, modelBoundsMetres(renderer)), capStyle: capStyle(theme) }
         : undefined,
       capHighlight: section ? capHighlight(selectedRef.current, theme) : null,
+      ...(box ? { clipBox: box } : {}),
     }
-  }, [capHighlight, hiddenCopy])
+  }, [capHighlight, hiddenCopy, sectionBox])
 
   const frameRef = useRef<number | null>(null)
   const cameraLoopRef = useRef<number | null>(null)

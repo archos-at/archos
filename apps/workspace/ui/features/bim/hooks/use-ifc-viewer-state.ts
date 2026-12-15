@@ -14,6 +14,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     colorOverrides,
     isolatedExpressIds = null,
     hiddenExpressIds = null,
+    boxedExpressId = null,
     selectedExpressId = null,
     xrayKeepIds = null,
     onSelect,
@@ -52,6 +53,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   const overridesRef = useRef(colorOverrides)
   const isolatedRef = useRef(isolatedExpressIds)
   const hiddenRef = useRef(hiddenExpressIds)
+  const boxedRef = useRef(boxedExpressId)
+  boxedRef.current = boxedExpressId
   const selectedRef = useRef(selectedExpressId)
   const xrayRef = useRef(xrayKeepIds)
   const sectionRef = useRef(section)
@@ -106,6 +109,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     colorOverrides,
     isolatedExpressIds,
     hiddenExpressIds,
+    boxedExpressId,
     selectedExpressId,
     xrayKeepIds,
     onSelect,
@@ -142,6 +146,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     overridesRef,
     isolatedRef,
     hiddenRef,
+    boxedRef,
     selectedRef,
     xrayRef,
     sectionRef,

@@ -34,6 +34,17 @@ A Fassung is stored in one of two ways, and the reader sees one of them.
 | Undo | Not needed, the old bytes stay | Unlink. No citation, share, assignment or folder placement moves |
 | Owner | `apps/workspace/bff/documents/lifecycle*.ts`, `version-repository.ts` | `packages/agent/src/agent/knowledge/document_metadata_store.py` |
 
+**A document the agent filed takes a same-name upload like any other.** Its row
+keeps a storage name of its own, `generated/<document id>/<name>`, and shows its
+title as `display_name`; an upload under either name is its next version. The
+unique index, the upload's lookup (`findLiveDocumentByFilename`) and the upload
+dialog's name probe read the same rows, `underLiveNameIndex`
+(`bff/documents/visibility.ts`). When a person's document is stored
+under the very name the agent's only shows, the upload goes to the person's.
+An upload that already knows its document (`POST /api/documents/{id}/revisions`,
+a move answered „Ersetzen“) names it by id, `onConflict: { replaces: id }`, and
+looks up no name.
+
 `supersedes` is never stored. It is the reverse of `superseded_by`, derived when
 the listing is read.
 
@@ -732,18 +743,24 @@ the hit's `Fassung: v2 (version_id …, content hash …)` line, both read-backs
 (`citations/wire.py`, `shared/citation-line.ts`), so the stored answer keeps it.
 A passage from the search index carries only the content hash of the file the
 indexer read (`content_hash` on each passage, written by `write()` in
-`apps/files/service/src/outside/index.rs`, never restamped by `place()`), read as
-`SourceVersion.indexed` and shown as `Fassung: as last indexed (content hash …)`;
-the peek finds the version with that `contentHash` in the listing it loads. A
-passage indexed before the hash was written, or a hash no version has, opens as
-before. Only a passage of an office document carries it: a shared-corpus hit has
-no stored versions to open, and an IFC model is indexed from its digest, whose
-hash no version of the model has. The registry keeps
-each version of a page as its own source and passage (`citations/registry.py`,
-the version id, or the content hash of a hit that has none, is part of the
-`_by_document` key and of the passage key): a read of
-v2 and a read of v3 of the same page stay apart, and a versioned read never
-merges into an index hit's text or the other way round.
+`apps/files/service/src/outside/index.rs`), read as `SourceVersion.indexed` and
+shown as `Fassung: as last indexed (content hash …)`; the peek finds the version
+with that `contentHash` in the listing it loads. A passage indexed before the
+hash was written (2026-12-15), whoever wrote the document, or a hash no version
+has, opens as before. Such a passage gets its hash the next time its document is
+declared: `place()`, which runs only when the index shows the declared file in
+full, names that file on every passage without a hash and never changes a hash a
+passage has. „Projekt neu indizieren“ (`POST /api/projects/{id}/reindex`) reads
+every document of a project again, the agent's filed ones included; for single
+documents in any office the operator has `scripts/files_read_again.py`
+([how](../technical-reference/document-ingestion.md#the-operator-reads-named-documents-again)).
+Only a passage of an office document carries it: a shared-corpus hit has no
+stored versions to open, and an IFC model is indexed from its digest, whose hash
+no version of the model has. The registry keeps each version of a page as its
+own source and passage (`citations/registry.py`, the version id, or the content
+hash of a hit that has none, is part of the `_by_document` key and of the
+passage key): a read of v2 and a read of v3 of the same page stay apart, and a
+versioned read never merges into an index hit's text or the other way round.
 
 The version belongs to the citation, not to the document: the UI keeps it on
 each citation's locus (`CitationLocus.version`, `lib/citations/model.ts`), so
@@ -756,12 +773,19 @@ route shows it inline (a PDF or an image, `servesVersionInline` in
 inline), shows that version's file (`features/chat/lib/citations/cited-version.ts`,
 `citedVersionStanding`; `source-preview/use-document-preview.tsx`). Any other
 type, an older `.xlsx` or `.md`, opens as today in the workspace viewer. When the
-current version is newer, the peek says „Zitiert aus Fassung v2 – inzwischen gibt
-es eine neuere Fassung“ with a button that opens the current one
-(`CitationPeek.tsx`, `CitedVersionLine`; `hooks/use-cited-version.ts`), only if
-the reader may open it. When the cited version is a draft not signed off, the
-peek opens the published version and says „Zitiert aus Fassung v4 (Entwurf,
-nicht freigegeben)“, only to a reader whose version list shows that draft. A
+current version is newer, the peek's meta line says „S. 1 · Fassung v2“ and a
+chip at the end of the source's label row, „v3 ist aktuell ›“, opens the current one
+(`CitationPeek.tsx`, `SourceMeta` and `VersionMarker`; `hooks/use-cited-version.ts`;
+the number is `currentNumber` of `citedVersionStanding`), only if the reader may
+open it. When the cited version is a draft not signed off, the peek opens the
+published version, its meta line says „Fassung v4“ and a chip says „Entwurf“
+with an ochre glyph (its accessible name adds „nicht freigegeben“), only to a
+reader whose version list shows that draft. A file a person has since replaced
+by another (ADR-0099) is never called current: `VersionMarker` asks for
+`supersededBy` first, so its one chip opens the replacing file, and the meta line
+keeps the quoted version and a draft before „Ältere Fassung“ („S. 1 · Fassung v2
+· Ältere Fassung“). The chip sits in the label row and leaves the title the full
+width; on a touch screen its 44px target makes that row taller. A
 citation stored before versions were cited has no `version` and opens as
 before. An Office file shown through its rendition opens the current rendition,
 which is the only one stored.

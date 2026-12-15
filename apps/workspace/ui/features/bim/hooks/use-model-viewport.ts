@@ -62,6 +62,8 @@ export interface ModelVisibility extends ViewerVisibility {
   isolate: (expressIds: readonly number[]) => void
   showEverything: () => void
   clearIsolation: () => void
+  box: (expressId: number) => void
+  clearBox: () => void
   restore: (edits: ViewerVisibility) => void
 }
 
@@ -280,6 +282,8 @@ export function useModelViewport({
       },
       showEverything: () => apply(NOTHING_HIDDEN),
       clearIsolation: () => apply({ ...edits, isolated: null }),
+      box: (expressId) => apply({ ...edits, boxed: edits.boxed === expressId ? null : expressId }),
+      clearBox: () => apply({ ...edits, boxed: null }),
       restore: (restored) => setEdits(restored),
     }
   }, [edits])
@@ -342,6 +346,7 @@ export function useModelViewport({
       colorOverrides,
       isolatedExpressIds,
       hiddenExpressIds: edits.hidden,
+      boxedExpressId: edits.boxed ?? null,
       selectedExpressId,
       xrayKeepIds,
       view: cameraState.view,
@@ -370,6 +375,7 @@ export function useModelViewport({
     colorOverrides,
     isolatedExpressIds,
     edits.hidden,
+    edits.boxed,
     selectedExpressId,
     xrayKeepIds,
     cameraState,

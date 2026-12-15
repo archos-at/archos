@@ -460,6 +460,7 @@ export function useModelViewController(options: ModelViewOptions) {
     details: toolTab !== null,
     properties: propertiesOpen,
     marks: { open: marksOpen, draft: markDraft !== null || capturing, mark: markReview.selectedId !== null },
+    boxed: visibility.boxed != null,
     selected: selectedGlobalId !== null,
   })
   const steps: Record<ModelLayer, () => unknown> = {
@@ -469,6 +470,7 @@ export function useModelViewController(options: ModelViewOptions) {
     draft: dropDraft,
     mark: () => openMark(null),
     marks: closeMarks,
+    box: visibility.clearBox,
     selection: () => setView({ element: undefined }),
   }
   const stepBack = (): boolean => {
@@ -494,6 +496,10 @@ export function useModelViewController(options: ModelViewOptions) {
     },
     [elementList, storey, className]
   )
+  const boxed = useMemo(() => {
+    const element = elementList.find((candidate) => candidate.expressId === viewport.visibility.boxed)
+    return element ? t('stage.boxed', { name: elementName(element) }) : null
+  }, [elementList, viewport.visibility.boxed, t])
   const isolation = useMemo(() => {
     const shown = isolationOf(elementList, viewport.visibility.isolated, storey)
     if (!shown) return null
@@ -513,6 +519,7 @@ export function useModelViewController(options: ModelViewOptions) {
         edited: visibility.edited,
         isolatedAlone: isolated && isolated.size === 1 ? ([...isolated][0] ?? null) : null,
         section: section !== null,
+        boxed: visibility.boxed ?? null,
         classmates: element ? classmatesOf(element) : null,
       },
       menuTarget,
@@ -535,6 +542,11 @@ export function useModelViewController(options: ModelViewOptions) {
           })
           focusViewport()
         },
+        box: (expressId) => {
+          visibility.box(expressId)
+          if (visibility.boxed !== expressId) focus()
+        },
+        removeBox: visibility.clearBox,
         cutAt: (atMetres) => setSection({ atMetres: Math.round(atMetres * 100) / 100, flipped: section?.flipped ?? false }),
         stopMeasuring: () => measure.setActive(false),
         clearMeasurements: measure.clear,
@@ -581,6 +593,7 @@ export function useModelViewController(options: ModelViewOptions) {
     measures,
     menuEntries,
     isolation,
+    boxed,
     mode,
     showModel,
     showPlan,

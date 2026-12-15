@@ -9,7 +9,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { citationSnippet, type CitationRef } from '../lib/citations'
-import { useHoverPopover, type HoverPopover } from '@/hooks/use-hover-popover'
+import { useHoverPopover } from '@/hooks/use-hover-popover'
 import { useCitationScope } from './CitationScope'
 import { thumbnailDocumentId } from './CitationPageThumbnail'
 import { CitationPeek } from './CitationPeek'
@@ -88,7 +88,9 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; worded?: bo
       {touch ? (
         peek.engaged && (
           <CitationSheet
-            peek={peek}
+            open={peek.open}
+            onOpenChange={peek.onOpenChange}
+            onInteractOutside={peek.contentProps.onInteractOutside}
             title={ref.document.title}
             onReturnFocus={() => {
               returningFocus.current = true
@@ -153,20 +155,22 @@ export const CitationMarkers: FC<{ numbers: readonly number[]; className?: strin
   )
 }
 
-const CitationSheet: FC<{
-  peek: HoverPopover
+export const CitationSheet: FC<{
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onInteractOutside?: (event: Event) => void
   title: string
   onReturnFocus: () => void
   children: ReactNode
-}> = ({ peek, title, onReturnFocus, children }) => {
+}> = ({ open, onOpenChange, onInteractOutside, title, onReturnFocus, children }) => {
   const t = useTranslations(chatCopy)
   const tCommon = useTranslations(commonCopy)
   return (
-    <Sheet open={peek.open} onOpenChange={peek.onOpenChange}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
         closeLabel={tCommon('actions.close')}
-        onInteractOutside={peek.contentProps.onInteractOutside}
+        onInteractOutside={onInteractOutside}
         data-citation-sheet=""
         className="max-h-[82dvh] gap-3 overflow-hidden rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5"
         onCloseAutoFocus={(event) => {

@@ -180,6 +180,10 @@
     "de": "Ein Diagramm, das ARCHOS in ein Word-Dokument einfügt, ist jetzt immer ein echtes Diagramm – mit Achse sowie den Farben und Füllungen der Datenreihen des Büros, auch wenn es nur zwei Werte vergleicht; zuvor konnte ein kurzer Vergleich als einfache dunkle Balken ohne Achse erscheinen."
   },
   {
+    "en": "A chart in a Word file ARCHOS writes now shows in every program that opens the file, in the office's typeface, instead of only in recent versions of Word.",
+    "de": "Ein von ARCHOS erstelltes Diagramm in einer Word-Datei wird jetzt in jedem Programm, das die Datei öffnet, in der Schriftart des Büros angezeigt – nicht mehr nur in aktuellen Word-Versionen."
+  },
+  {
     "en": "A chart in a Word file or PDF no longer cuts a long label short.",
     "de": "Ein Diagramm in einer Word-Datei oder PDF schneidet lange Beschriftungen nicht mehr ab."
   },
@@ -482,6 +486,10 @@
   {
     "en": "A document you may only read no longer shows an empty dot under the plan, and the zoom reads „125 %“ in German.",
     "de": "Ein Dokument, auf das Sie nur Lesezugriff haben, zeigt unter dem Plan keinen leeren Punkt mehr an, und der Zoom wird auf Deutsch als „125 %“ angezeigt."
+  },
+  {
+    "en": "A document {productName} filed now takes a new Fassung the way any other does: upload a file under the same name and choose „Ersetzen“. Before, the upload was refused or left a second document of that name beside the first.",
+    "de": "Ein in {productName} abgelegtes Dokument erhält jetzt wie jedes andere eine neue Fassung: Laden Sie eine Datei mit demselben Namen hoch und wählen Sie „Ersetzen“. Bisher wurde der Upload abgelehnt oder ein zweites Dokument mit demselben Namen neben dem ersten abgelegt."
   },
   {
     "en": "A document's \"…\" menu no longer offers \"Erneut lesen\" for a file that would fail the same way again; it now agrees with the preview, which asks you to upload a new version instead.",
@@ -3928,6 +3936,10 @@
     "de": "In der englischen App nennen die Setup-Fragen das hochzuladende Dokument jetzt nur auf Englisch, zum Beispiel „the permit“, ohne deutschen Begriff in Klammern."
   },
   {
+    "en": "In the Grundriss of an IFC model, \"Ganzes Modell einpassen\" and picking another storey now keep the plan seen from above, the same way round. Before, the button tipped it into a 3D view, and coming back to the plan could turn it a quarter.",
+    "de": "Im Grundriss eines IFC-Modells behalten „Ganzes Modell einpassen“ und die Auswahl eines anderen Geschosses jetzt die Draufsicht und Ausrichtung bei. Bisher wechselte die Schaltfläche in eine 3D-Ansicht, und beim Zurückkehren zum Grundriss konnte dieser um 90 Grad gedreht sein."
+  },
+  {
     "en": "In the Herleitung a passage read by point now shows the point, such as „Pkt. 3.5.2“, before the page.",
     "de": "In der Herleitung steht bei einer punktgenau gelesenen Stelle jetzt der Punkt, etwa „Pkt. 3.5.2“, vor der Seite."
   },
@@ -5312,6 +5324,10 @@
     "de": "Zum Prüfen einer Zeichnung brauchen Sie keine Modi: Klicken Sie auf einen Raum, um dessen Fläche anzuzeigen, auf ein Symbol, um alle gleichen Symbole zu zählen, ziehen Sie zum Messen und vergleichen Sie über eine einzige Leiste am unteren Rand mit einer älteren Revision oder einer Raumliste. Eine Leiste unter dem Titel zeigt, was erfasst wurde, und weist bei einem Scan darauf hin, dass Messungen nur Näherungswerte sind. Offene Anmerkungen aus einer älteren Revision werden zu einer einzigen Zeile zusammengefasst, die Sie übernehmen können."
   },
   {
+    "en": "Right-click a component in a model and choose Box um Auswahl to cut away everything outside a box around it and zoom to it; Escape or the × on Box um … takes the box off again.",
+    "de": "Klicken Sie in einem Modell mit der rechten Maustaste auf eine Komponente und wählen Sie „Box um Auswahl“, um alles außerhalb eines Kastens um die Komponente herum wegzuschneiden und auf sie zu zoomen; drücken Sie Escape oder klicken Sie auf das × bei „Box um …“, um den Kasten wieder zu entfernen."
+  },
+  {
     "en": "Right-click in a project's Files works the way it does in Finder and Explorer: a file, a folder and the empty list each open their own menu. The ⋯ button on a file or folder offers the same actions, so the menu stays available if you never right-click.",
     "de": "Der Rechtsklick im Bereich Dateien eines Projekts funktioniert wie im Finder und im Explorer: Eine Datei, ein Ordner und die leere Liste öffnen jeweils ein eigenes Menü. Die Schaltfläche ⋯ an einer Datei oder einem Ordner bietet dieselben Aktionen, sodass das Menü auch dann erreichbar bleibt, wenn Sie nie mit der rechten Maustaste klicken."
   },
@@ -6632,6 +6648,10 @@
     "de": "Die Vorschau einer zurückgehaltenen Datei zeigt, was die Inhaltsprüfung gefunden hat und auf welcher Seite, und öffnet das Dokument auf dieser Seite mit dem aufgeführten Wort markiert."
   },
   {
+    "en": "The preview of a source in an answer is quieter: the quoted passage stands out, page and version share one line, and link and quote are copied with two small buttons. A quote from an older version or a draft says so beside the kind of source, and a file someone has since replaced says \"Ältere Fassung\" and opens the file that replaced it.",
+    "de": "Die Vorschau einer Quelle in einer Antwort ist ruhiger: Die zitierte Stelle steht im Vordergrund, Seite und Fassung stehen in einer Zeile, und Link und Zitat kopieren Sie über zwei kleine Schaltflächen. Ein Zitat aus einer älteren Fassung oder einem Entwurf sagt das neben der Art der Quelle, und eine inzwischen ersetzte Datei zeigt „Ältere Fassung“ und öffnet die Datei, die sie ersetzt hat."
+  },
+  {
     "en": "The preview of a source names „Projektwissen“ once, and on a phone or tablet offers „An dieser Stelle öffnen“ as the same link as at the desk, with a page picture that uses the sheet's width.",
     "de": "Die Vorschau einer Quelle nennt „Projektwissen“ einmal und bietet auf Smartphone oder Tablet „An dieser Stelle öffnen“ als denselben Link wie auf dem Desktop; die Seitenansicht nutzt die gesamte Blattbreite."
   },
@@ -7256,6 +7276,10 @@
     "de": "Wenn ARCHOS ein längeres Ergebnis oder einen früheren Gesprächsabschnitt erneut aufruft oder eine Frage an Deep Research weiterleitet, benennt die Herleitung diesen Schritt, statt ihn als Dokumentenlektüre zu bezeichnen."
   },
   {
+    "en": "When ARCHOS revises a text draft, the note at the top and the closing block that say who wrote it now appear once. Before, a revision could repeat both in the same document.",
+    "de": "Wenn ARCHOS einen Textentwurf überarbeitet, erscheinen der Hinweis am Anfang und der Schlussblock mit der Angabe, wer ihn verfasst hat, jetzt nur einmal. Bisher konnten beide in demselben Dokument bei einer Überarbeitung doppelt vorkommen."
+  },
+  {
     "en": "When ARCHOS starts an answer over while writing it, the new answer is now shown as it is written. Before, only its heading appeared and the text stayed hidden until the answer was finished.",
     "de": "Wenn ARCHOS eine Antwort während des Schreibens neu startet, wird die neue Antwort jetzt bereits während des Schreibens angezeigt. Bisher war nur die Überschrift sichtbar; der Text blieb verborgen, bis die Antwort fertig war."
   },
@@ -7778,6 +7802,10 @@
   {
     "en": "When you file a mail in the E-Mail-Eingang, the folders where earlier attachments from the same sender went in this project are offered first, each with how many went there. This works for senders whose domain cannot be confirmed too.",
     "de": "Wenn Sie eine E-Mail im E-Mail-Eingang ablegen, werden Ihnen zuerst die Ordner vorgeschlagen, in denen frühere Anhänge desselben Absenders in diesem Projekt abgelegt wurden, jeweils mit der Anzahl der Anhänge. Das funktioniert auch bei Absendern, deren Domain nicht bestätigt werden kann."
+  },
+  {
+    "en": "When you have all documents of a project read again in the project settings, the ones the agent wrote and you filed are now read again too. A source the agent finds in them afterwards opens in the version it was found in.",
+    "de": "Wenn Sie in den Projekteinstellungen alle Dokumente eines Projekts erneut einlesen lassen, werden jetzt auch die vom Agenten verfassten und von Ihnen abgelegten Dokumente erneut eingelesen. Eine Quelle, die der Agent anschließend darin findet, wird in der Version geöffnet, in der er sie gefunden hat."
   },
   {
     "en": "When you have selected several files, dragging one of them now moves all of them into the folder you drop them on, and a right-click on the selection offers to move them all or clear the selection, instead of acting on the one file under the pointer.",

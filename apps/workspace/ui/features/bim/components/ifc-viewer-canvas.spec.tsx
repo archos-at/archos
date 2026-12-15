@@ -7,6 +7,7 @@ import type { Measurement } from '../lib/viewer-measure'
 import { pageInk, SELECTION_INK } from '../lib/viewer-scene'
 
 interface RecordedRender {
+  clipBox?: { min: number[]; max: number[]; enabled: boolean }
   sectionPlane?: {
     axis: string
     position: number
@@ -58,6 +59,7 @@ const renderRequests = { pending: 0 }
 const sceneMeshes: unknown[] = []
 const caps: { uploads: unknown[][]; clears: number } = { uploads: [], clears: 0 }
 
+const entityBoxes = new Map<number, { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }>()
 const raycasts: ({ point: { x: number; y: number; z: number }; snap?: string } | null)[] = []
 
 const camera = {
@@ -70,6 +72,7 @@ const camera = {
   zoomExtent: vi.fn(async () => {}),
   frameBounds: vi.fn(async () => {}),
   setPresetView: vi.fn(),
+  resetPresetTracking: vi.fn(),
   setProjectionMode: vi.fn(),
   fitBoundsAdaptive: vi.fn(),
   setSceneBounds: vi.fn(),
@@ -140,7 +143,7 @@ vi.mock('@ifc-lite/renderer', () => ({
       return {
         setColorOverrides: vi.fn(),
         clearColorOverrides: vi.fn(),
-        getEntityBoundingBox: () => null,
+        getEntityBoundingBox: (expressId: number) => entityBoxes.get(expressId) ?? null,
         forEachMeshData: (visit: (mesh: unknown) => void) => sceneMeshes.forEach(visit),
         setLodBuildsEnabled: () => loadOrder.push('setLodBuildsEnabled'),
         finalizeStreamingAsync: async () => {
@@ -205,6 +208,7 @@ const lastRender = (): RecordedRender => {
 beforeEach(() => {
   renders.length = 0
   raycasts.length = 0
+  entityBoxes.clear()
   sceneMeshes.length = 0
   caps.uploads.length = 0
   caps.clears = 0
@@ -604,6 +608,49 @@ describe('the mouse on the model', () => {
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 120, clientY: 100 })
 
     expect(camera.setOrbitCenter).not.toHaveBeenCalled()
+  })
+})
+
+describe('home', () => {
+  it('frames the model again from the side it is looked at, so a plan stays a plan', async () => {
+    const { rerender } = await mountLoaded({ view: 'top', fitNonce: 0 })
+    camera.setPresetView.mockClear()
+    camera.fitBoundsAdaptive.mockClear()
+
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} view="top" fitNonce={1} />)
+    await waitFor(() => expect(camera.setPresetView).toHaveBeenCalledWith('top', expect.anything()))
+    expect(camera.fitBoundsAdaptive).not.toHaveBeenCalled()
+  })
+
+  it('never turns the plan a quarter when the same side is asked for again', async () => {
+    const { rerender } = await mountLoaded({ view: 'top', fitNonce: 0 })
+    camera.setPresetView.mockClear()
+    camera.resetPresetTracking.mockClear()
+
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} view="top" fitNonce={1} />)
+    await waitFor(() => expect(camera.setPresetView).toHaveBeenCalledTimes(1))
+    const [forgot] = camera.resetPresetTracking.mock.invocationCallOrder
+    const [framed] = camera.setPresetView.mock.invocationCallOrder
+    expect(forgot).toBeLessThan(framed ?? 0)
+  })
+
+  it('frames the whole model from the corner when it is looked at from the corner', async () => {
+    const { rerender } = await mountLoaded({ view: 'iso', fitNonce: 0 })
+    camera.fitBoundsAdaptive.mockClear()
+
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} view="iso" fitNonce={1} />)
+    await waitFor(() => expect(camera.fitBoundsAdaptive).toHaveBeenCalled())
+  })
+})
+
+describe('a box around one element', () => {
+  it('keeps only what lies in a box around the element, and lets the whole model back when it goes', async () => {
+    entityBoxes.set(21, { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 2, z: 0.1 } })
+    const { rerender } = await mountLoaded({ boxedExpressId: 21 })
+    await waitFor(() => expect(lastRender().clipBox).toEqual({ min: [-0.5, -0.5, -0.5], max: [1.5, 2.5, 0.6], enabled: true }))
+
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} boxedExpressId={null} />)
+    await waitFor(() => expect(lastRender().clipBox).toBeUndefined())
   })
 })
 

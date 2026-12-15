@@ -35,6 +35,7 @@ export type CameraLike = Pick<
   | 'frameBounds'
   | 'zoomExtent'
   | 'setPresetView'
+  | 'resetPresetTracking'
   | 'setProjectionMode'
   | 'fitBoundsAdaptive'
   | 'stopInertia'

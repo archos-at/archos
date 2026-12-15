@@ -170,6 +170,7 @@ const camera = {
   zoomExtent: vi.fn(async () => {}),
   frameBounds: vi.fn(async () => {}),
   setPresetView: vi.fn(),
+  resetPresetTracking: vi.fn(),
   setProjectionMode: vi.fn(),
   fitBoundsAdaptive: vi.fn(),
   setSceneBounds: vi.fn(),

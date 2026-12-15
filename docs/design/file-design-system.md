@@ -280,6 +280,9 @@ fallback face, as on any computer without it.
   and `figures` above the table, each figure a formula over it. A Word chart is
   the picture `toSvg` draws, for two bars as for twenty (migration 0339): on dev
   a note drew its bars from shaded table cells, with no axis and no series colour.
+  `charts.js`'s `chartImages` turns every chart into a PNG `ImageRun` in one call
+  (migration 0340), so the agent never drives the browser itself: after 0339 it
+  put the SVG in with an empty fallback image instead.
 - **`execute`** names `/workspace/design/` and the report line.
 
 ## Look once

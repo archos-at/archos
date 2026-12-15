@@ -71,8 +71,8 @@ describe('a citation of a version that is no longer current', () => {
 
     render(<CitationPeek citation={citationWith(PINNED)} />)
 
-    expect(await screen.findByText('Quoted from version v2. There is a newer version now.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Open the current version' })).toBeInTheDocument()
+    expect(await screen.findByText('p. 2 · Version v2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'v3 is current, open this version' })).toHaveTextContent('v3 is current')
     expect(lifecycle.listVersions).toHaveBeenCalledWith(DOCUMENT)
   })
 
@@ -82,7 +82,7 @@ describe('a citation of a version that is no longer current', () => {
     render(<CitationPeek citation={citationWith(PINNED, UNREADABLE_NEWER)} />)
 
     await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalledWith(UNREADABLE_NEWER))
-    expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Version v/)).not.toBeInTheDocument()
   })
 
   test('says nothing while the quoted version is still the current one', async () => {
@@ -92,7 +92,7 @@ describe('a citation of a version that is no longer current', () => {
     render(<CitationPeek citation={citationWith(PINNED, STILL_CURRENT)} />)
 
     await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalledWith(STILL_CURRENT))
-    expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Version v/)).not.toBeInTheDocument()
   })
 })
 
@@ -106,7 +106,7 @@ describe('a citation of an older spreadsheet', () => {
 
     render(<CitationPeek citation={citationWith({ ...PINNED, fileName: 'Kosten.xlsx' }, SPREADSHEET)} />)
 
-    expect(await screen.findByText('Quoted from version v2. There is a newer version now.')).toBeInTheDocument()
+    expect(await screen.findByText('p. 2 · Version v2')).toBeInTheDocument()
   })
 })
 
@@ -119,9 +119,48 @@ describe('a citation of a draft not signed off', () => {
 
     render(<CitationPeek citation={citationWith(PINNED, DRAFTED)} />)
 
-    expect(await screen.findByText('Quoted from version v2 (draft, not signed off)')).toBeInTheDocument()
-    expect(screen.queryByText(/There is a newer version now/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Open the current version' })).not.toBeInTheDocument()
+    expect(await screen.findByText('p. 2 · Version v2')).toBeInTheDocument()
+    expect(document.querySelector('[data-citation-draft-version]')).toHaveTextContent('Draft, not signed off')
+    expect(screen.queryByText(/is current/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /is current, open this version/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('a citation of an older version of a file since replaced', () => {
+  const REPLACED = 'bbbbbbbb-0000-4000-8000-000000000012'
+  const REPLACED_DRAFT = 'bbbbbbbb-0000-4000-8000-000000000013'
+  const replacement = { id: 'dddddddd-0000-4000-8000-000000000001', filename: 'Plan_Index_C.pdf' }
+
+  test('names both, and offers only the file that replaced it', async () => {
+    lifecycle.listVersions.mockResolvedValue(listing(version(V3, 3, 'published'), REPLACED))
+
+    render(<CitationPeek citation={citationWith(PINNED, REPLACED)} supersededBy={replacement} />)
+
+    expect(await screen.findByText('p. 2 · Version v2 · Older revision')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open the current revision: Plan_Index_C.pdf' })).toHaveTextContent(
+      'Current revision'
+    )
+    expect(screen.queryByText(/is current/)).not.toBeInTheDocument()
+  })
+
+  test('keeps the draft in the line though the chip opens the file that replaced it', async () => {
+    lifecycle.listVersions.mockResolvedValue({
+      ...listing(version(V3, 3, 'published'), REPLACED_DRAFT),
+      versions: [version(V3, 3, 'published'), version(V2, 2, 'draft', false)],
+    })
+
+    render(<CitationPeek citation={citationWith(PINNED, REPLACED_DRAFT)} supersededBy={replacement} />)
+
+    expect(await screen.findByText('p. 2 · Version v2 · Draft · Older revision')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open the current revision: Plan_Index_C.pdf' })).toBeInTheDocument()
+  })
+
+  test('names the replacing file in the sheet, where no tooltip opens', async () => {
+    lifecycle.listVersions.mockResolvedValue(listing(version(V3, 3, 'published'), REPLACED))
+
+    render(<CitationPeek citation={citationWith(PINNED, REPLACED)} supersededBy={replacement} presentation="sheet" />)
+
+    expect(await screen.findByText('Plan_Index_C.pdf')).toBeInTheDocument()
   })
 })
 
@@ -144,7 +183,7 @@ describe('a passage found through the search, named by the hash it was read from
 
     render(<CitationPeek citation={citationWith({ line: { version: { content_hash: 'sha256:2' } } }, INDEXED_V2)} />)
 
-    expect(await screen.findByText('Quoted from version v2. There is a newer version now.')).toBeInTheDocument()
+    expect(await screen.findByText('p. 2 · Version v2')).toBeInTheDocument()
   })
 
   test('says nothing when no version has the hash', async () => {
@@ -153,7 +192,7 @@ describe('a passage found through the search, named by the hash it was read from
     render(<CitationPeek citation={citationWith({ line: { version: { content_hash: 'sha256:9' } } }, UNKNOWN_HASH)} />)
 
     await waitFor(() => expect(lifecycle.listVersions).toHaveBeenCalledWith(UNKNOWN_HASH))
-    expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Version v/)).not.toBeInTheDocument()
   })
 })
 
@@ -162,6 +201,6 @@ describe('a citation stored before versions were cited', () => {
     render(<CitationPeek citation={citationWith({})} />)
 
     expect(lifecycle.listVersions).not.toHaveBeenCalled()
-    expect(screen.queryByText(/Quoted from version/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Version v/)).not.toBeInTheDocument()
   })
 })

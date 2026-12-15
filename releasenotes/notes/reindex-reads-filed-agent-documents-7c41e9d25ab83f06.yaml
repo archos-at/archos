@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-15
+fixes:
+  - >
+    When you have all documents of a project read again in the project settings,
+    the ones the agent wrote and you filed are now read again too. A source the
+    agent finds in them afterwards opens in the version it was found in.

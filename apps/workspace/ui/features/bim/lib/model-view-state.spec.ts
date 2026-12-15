@@ -23,10 +23,15 @@ describe('the model view state', () => {
       details: true,
       properties: true,
       marks: { open: true, draft: true, mark: true },
+      boxed: true,
       selected: true,
     })
-    expect(state.layers).toEqual(['tool', 'details', 'properties', 'draft', 'mark', 'marks', 'selection'])
+    expect(state.layers).toEqual(['tool', 'details', 'properties', 'draft', 'mark', 'marks', 'box', 'selection'])
     expect(back(state)).toBe('tool')
+  })
+
+  it('removes the box before letting go of the selection it was drawn around', () => {
+    expect(back(modelViewOf({ ...resting, boxed: true, selected: true }))).toBe('box')
   })
 
   it('waits for the first point, then the second, while measuring', () => {

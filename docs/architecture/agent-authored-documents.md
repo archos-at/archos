@@ -605,6 +605,15 @@ Every agent-written document also opens with the Art. 50(1) disclosure,
 `branding.aiDisclosure` from `answerExport.aiDisclosure.*`, under the header
 line: a letter to a Behörde is one of these documents.
 
+The Markdown stamp is idempotent. A reader gets a draft's whole text, stamp
+included, and `document-version-content-replace` takes a whole text back, so
+`renderAgentDocumentMarkdown` (`apps/workspace/bff/documents/agent-document-markdown.ts`)
+removes every complete stamp it finds before it writes its own. It recognizes a
+stamp by the shape it writes, whatever the language, office name, stage, run or
+earlier product name: the header line with the disclosure under it at the top,
+and the whole footer from its rule to the closing marking. Anything less is the
+author's text and stays.
+
 **A route that was outside every gate.** `POST /api/generate-pdf` — the research
 panel's Download-PDF button — was a **Pages-Router** handler with no session
 check at all: it rendered caller-supplied markdown for anyone who could reach
