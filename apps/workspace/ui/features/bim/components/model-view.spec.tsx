@@ -234,12 +234,12 @@ afterEach(() => {
 })
 
 describe('ModelView — the bar', () => {
-  it('carries Measure and Section as words, and no rail of storeys', async () => {
+  it('carries Measure and Section as square glyphs named for a screen reader, and no rail of storeys', async () => {
     render(<Harness />)
     await screen.findByTestId('ifc-canvas')
     const bar = screen.getByTestId('model-tools')
-    expect(within(bar).getByTestId('model-tool-measure')).toHaveTextContent('Measure')
-    expect(within(bar).getByTestId('model-tool-section')).toHaveTextContent('Section')
+    expect(within(bar).getByRole('button', { name: 'Measure' })).toHaveAttribute('data-testid', 'model-tool-measure')
+    expect(within(bar).getByRole('button', { name: 'Section' })).toHaveTextContent('')
     expect(screen.queryByRole('region', { name: 'Storeys' })).not.toBeInTheDocument()
   })
 

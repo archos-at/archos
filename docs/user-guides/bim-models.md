@@ -47,16 +47,17 @@ zooms; **3D** keeps the cut, so you look into the storey from above, and
 **Grundriss** comes back at the same height above the floor. A link that names
 a view, a storey or a component opens there instead.
 
-The tools stand in a rail at the building's right edge, as on a plan:
+The tools stand in a rail at the building's right edge, square glyphs as in
+the file view, each named with a short hint when you rest the pointer on it:
 
 - **Messen** measures between two points (below). It is not offered on a
   phone, where a finger covers the point it would snap to. With a mouse, what
   it waits for, **Ersten Punkt anklicken** or **Zweiten Punkt anklicken**,
   follows the pointer, with **Esc** beside it; once measurements exist, their
-  count and **Messungen löschen** stand beside the word.
+  count and **Messungen löschen** stand beside it.
 - **Schnitt** cuts the building horizontally (below); a slim upright slider
   for its height, with the arrow for **Blick nach unten / oben** under it,
-  stands beside the word and leaves the building in view. In the Grundriss the cut
+  stands beside it and leaves the building in view. In the Grundriss the cut
   is always on, so **Schnitt** only offers its slider there.
 - **Anmerkung** annotates the view you are looking at (below), when you may
   annotate.
