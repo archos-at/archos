@@ -232,6 +232,10 @@
     "de": "Eine Quellenangabe, die Piloti nicht verifizieren konnte, wird nun an ihrer Stelle als „Beleg nicht verifiziert“ markiert, statt unbemerkt zu verschwinden. Piloti fügt einer Antwort keine Quelle mehr hinzu, die in der Antwort nicht zitiert wurde."
   },
   {
+    "en": "A citation now marks the quoted passage even when it sits far from the cited page, and „Ansehen“ on a regulation opens at the quoted sentence instead of on page 1.",
+    "de": "Eine Quellenangabe markiert nun die zitierte Passage auch dann, wenn sie weit von der zitierten Seite entfernt steht, und „Ansehen“ bei einer Vorschrift öffnet diese an der zitierten Satzstelle statt auf Seite 1."
+  },
+  {
     "en": "A click inside a room while measuring rooms no longer breaks the open document.",
     "de": "Ein Klick innerhalb eines Raums während der Raummessung bringt das geöffnete Dokument nicht mehr zum Absturz."
   },
