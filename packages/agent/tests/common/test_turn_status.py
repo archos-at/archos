@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import json
 import re
-from pathlib import Path
 
 import pytest
+from agent_testing.door_catalog import callable_names
 
 from agent.citations.entries import SourceEntry
 from agent.citations.registry import SourceRegistry
@@ -225,10 +224,7 @@ class TestRetrieval:
         ]
 
     def test_every_operation_with_its_own_line_is_one_the_agent_can_call(self) -> None:
-        catalog = Path(__file__).parents[4] / "apps" / "workspace" / "tests" / "fixtures" / "workspace" / "catalog.json"
-        operations = json.loads(catalog.read_text(encoding="utf-8"))["operations"]
-        callable_names = {operation["name"] for operation in operations}
-        assert set(status_keys.OPERATION_STATUS_KEYS) - callable_names == set()
+        assert set(status_keys.OPERATION_STATUS_KEYS) - callable_names() == set()
 
     def test_each_annotation_tool_says_which_it_is(self, steps) -> None:
         for index, tool in enumerate(("annotation_list", "presence")):
