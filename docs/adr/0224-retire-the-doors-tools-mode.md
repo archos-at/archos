@@ -57,6 +57,9 @@ gave a client.
 
 - The door serves search mode only. A request with `?mode=` (any value,
   `tools` included) is served as search mode; nothing is refused.
+- Both doors, the office door and the platform door, serve search mode only.
+  A platform client that called an operation by its own tool name calls it
+  through `call-operation` instead.
 - `registerOperationTools`, the `McpMode` type, `resolveMode`, the tool-schema
   input guide and the per-tool schema of a merged operation go. `proposal-get`
   stays a tool of its own, because an MCP Apps host links the proposal card to
