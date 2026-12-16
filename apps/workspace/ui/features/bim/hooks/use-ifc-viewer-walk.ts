@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cameraMoveDuration } from '../lib/reduced-motion'
-import { floorAt, lookedAround, standingOn, walked, walkFrame, walkKeys, walksWith, WALK_FOV_RADIANS, type Pose } from '../lib/walk'
+import { EYE_HEIGHT_METRES, floorAt, lookedAround, standingOn, walked, walkFrame, walkKeys, walksWith, WALK_FOV_RADIANS, type Pose } from '../lib/walk'
 import type { Vec3 } from '../lib/viewpoint'
 import { constrained, WalkSpace, type SolidMesh } from '../lib/walk-space'
 import type { CameraLike, RendererLike } from '../components/ifc-viewer-canvas-helpers'
@@ -111,6 +111,21 @@ export function useIfcViewerWalk(viewer: IfcViewerState & IfcViewerFrame) {
     return true
   }, [rendererRef, canvasRef, isolatedRef, hiddenPickOption, stand, runCameraLoop])
 
+  const standAtPlan = useCallback((x: number, z: number): boolean => {
+    const camera = rendererRef.current?.getCamera()
+    const space = spaceRef.current
+    if (!camera || !space || !standingRef.current) return false
+    const from = poseOf(camera)
+    const floor = space.floorBelow(x, z, from.position.y - EYE_HEIGHT_METRES)
+    if (floor === null) return false
+    camera.stopInertia()
+    const shift = { x: x - from.position.x, y: floor + EYE_HEIGHT_METRES - from.position.y, z: z - from.position.z }
+    const at = (point: Vec3) => ({ x: point.x + shift.x, y: point.y + shift.y, z: point.z + shift.z })
+    void camera.animateTo(at(from.position), at(from.target), cameraMoveDuration())
+    runCameraLoop()
+    return true
+  }, [rendererRef, runCameraLoop])
+
   const move = useCallback((next: (pose: Pose) => Pose, ease?: number) => {
     const camera = rendererRef.current?.getCamera()
     if (!camera || !standingRef.current) return
@@ -154,7 +169,7 @@ export function useIfcViewerWalk(viewer: IfcViewerState & IfcViewerFrame) {
     runRef.current = event.shiftKey
   }, [])
 
-  return { walkingRef, standing, standingRef, standAt, lookBy, stepBy, walkKeyDown, handleKeyUp, handleBlur: release }
+  return { walkingRef, standing, standingRef, standAt, standAtPlan, lookBy, stepBy, walkKeyDown, handleKeyUp, handleBlur: release }
 }
 
 export type IfcViewerWalk = ReturnType<typeof useIfcViewerWalk>

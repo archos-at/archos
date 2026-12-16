@@ -42,7 +42,7 @@ knowing what is *there*.
 | grid axes on the Grundriss and in 3D | `GeometryProcessor.parseGridAxes`, `setLineOverlay('grid')`, `raycastScene` | `plan-axes.ts`, `plan-axes.tsx`, `use-ifc-viewer-axes.ts` |
 | axis spacings on the Grundriss | the parsed grid axes, `pixelsPerMetre` of the camera frame | `axisSpacings` in `plan-axes.ts`, `plan-axes.tsx` |
 | storey levels and axes on the elevations | `Camera.projectToScreen`, `getModelBounds` | `elevation-marks.ts`, `elevation-marks.tsx` |
-| walking at eye height | `raycastScene` normal, `setPosition/setTarget`, `animateTo` | `walk.ts`, `use-ifc-viewer-walk.ts` |
+| walking at eye height | `raycastScene` normal, `setPosition/setTarget`, `animateTo` | `walk.ts`, `use-ifc-viewer-walk.ts`, `walk-map.tsx` |
 | view cube | `Camera.getPosition/getTarget/getUp` each frame, faces call `setPresetView` | `camera-frame.ts`, `view-cube.ts`, `view-cube.tsx` |
 | room stamps on the Grundriss | `Scene.getEntityBoundingBox`, `Camera.projectToScreen`, the Raumbuch query | `room-stamps.ts`, `plan-rooms.tsx`, `use-room-stamps.ts` |
 | Grundriss scale bar | `Camera.projectToScreen` of a metre at the target | `camera-frame.ts`, `plan-scale.ts`, `plan-scale-bar.tsx` |
@@ -62,7 +62,9 @@ distance to the target and with the frame rate. Walls stop the walk and
 stairs carry it (`lib/walk-space.ts`): the renderer has no public
 world-space ray, so it casts against the scene's CPU meshes itself, by box
 first. Geometry the renderer has released from the CPU or instanced does not
-stop it.
+stop it. The corner map is the storey drawn with `generateFloorPlan` a metre
+above the feet once the camera settles (`lib/walk-map.ts`,
+`components/walk-map.tsx`); a click on it stands on `WalkSpace.floorBelow` there.
 
 ### 2. Grid axes and level lines
 
