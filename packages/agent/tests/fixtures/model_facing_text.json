@@ -12945,7 +12945,7 @@
         "body": {
           "properties": {
             "projectId": {
-              "description": "The project to read: an id from cross-project-projects, a hit or the reference projects.",
+              "description": "The project to read: an id from project-list `list: other-projects`, a hit or the reference projects.",
               "format": "uuid",
               "type": "string"
             }
