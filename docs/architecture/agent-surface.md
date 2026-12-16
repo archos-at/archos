@@ -1362,15 +1362,25 @@ to send), a `curl` line doing the same, a `stagedFileId` and `then`: `document-u
 with `body.fields.stagedFileId` and `name`, to which the caller adds `projectId` or `scope` and
 whatever else a shelf upload takes. The URL holds an HMAC token over the organization, the person,
 the staged file id, the exact size and the media type, valid fifteen minutes
-(`bff/documents/upload-links.ts`); its route (`PUT /api/documents/upload-links/[id]`, a
-`publicApiRoute` the sign-in middleware lets past) streams exactly that many bytes once into the
-file service, under the person's own upload home. Filing them is the person's upload route, with
-the session: it reads the bytes back only from that home and runs the same shelf write, folder
-access, screening and quota checks as any upload, then forgets the staged copy. Every client gets
+(`bff/documents/upload-links.ts`). It is signed with a key of its own, an HMAC of the internal
+secret under a fixed label (`uploadLinkSigningKey`), never the raw secret. Minting the link writes
+its row in `upload_link_stagings` (`bff/documents/upload-link-stagings.ts`). Its route
+(`PUT /api/documents/upload-links/[id]`, a `publicApiRoute` the sign-in middleware lets past) claims
+that row before it stores a byte, so a link stores once: a second PUT with the same still-valid
+token is `409`, also after its bytes were filed and forgotten, and a token without a row is `403`.
+It streams exactly that many bytes into the file service, under the person's own upload home.
+Filing them is the person's upload route, with the session: it claims the row's filing (a second
+filing of the same staged copy finds nothing), reads the bytes back only from that home and runs
+the same shelf write, folder access, screening and quota checks as any upload, then forgets the
+staged copy; a refused filing releases its claim so the call can be repeated. Every client gets
 the same answer and makes the same calls. Its exposure row states `needs: { turn: 'never' }`:
 a turn has no disk to PUT from, and the URL is a credential a shared conversation must not carry.
-Base64 stays the way for a small file. Staged bytes never filed stay in the file service, counted
-against the office's quota, until a sweep forgets them; that sweep is not built yet.
+The token stays out of logs: the edge's access log writes the path without its query
+(`EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY`, `deploy/pulumi/src/platform/gateway.ts`), the BFF's spans carry
+`token=REDACTED` (`observability/otel-traces.js`), and a failed request logs only its path.
+Base64 stays the way for a small file. Staged bytes never filed are forgotten by the
+`upload-link-sweep` Hatchet task an hour after the link expired, with the link's row, so an
+abandoned upload stops counting against the office's quota.
 
 An Outlook archive is three values of `mail-thread-change`: `act: import-start`, `import-part` (once per
 part), `import-complete`. They are offered to outside agents only: the agent has no archive to
