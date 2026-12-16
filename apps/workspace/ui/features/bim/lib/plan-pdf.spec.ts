@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Drawing2D } from '@ifc-lite/drawing-2d'
 import { PDFDocument } from 'pdf-lib'
-import { onPaper, planPdf, planSheet, winAnsi } from './plan-pdf'
+import { onPaper, planPdf, planSheet, weightOf, winAnsi } from './plan-pdf'
 
 const house = { min: { x: -9.2, y: -5.9 }, max: { x: 7.6, y: 2.7 } }
 
@@ -57,6 +57,19 @@ describe('planPdf hatching', () => {
     const hatched = (await planPdf(wall('IfcWall'), 'Haus')).length
     const plain = (await planPdf(wall('IfcCurtainWall'), 'Haus')).length
     expect(hatched).toBeGreaterThan(plain + 200)
+  })
+})
+
+describe('weightOf', () => {
+  it('draws a cut wall heaviest and furniture finest, whatever case the type is written in', () => {
+    expect(weightOf('IFCWALL', true)).toBe(0.7)
+    expect(weightOf('IfcFurniture', false)).toBe(0.13)
+    expect(weightOf('IfcWall', true)).toBeGreaterThan(weightOf('IfcWall', false))
+  })
+
+  it('falls back to the plain cut and projection weights for a type without its own', () => {
+    expect(weightOf('IfcRailing', true)).toBe(0.5)
+    expect(weightOf(undefined, false)).toBe(0.18)
   })
 })
 
