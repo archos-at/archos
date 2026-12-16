@@ -443,7 +443,9 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   space as a drawing fills a sheet, with a narrow margin for the axis tags and
   level marks; opening the model and switching views frame them the same way.
   In 3D it looks at the building from the south-east, close enough that the
-  whole building fills the free space with a small margin.
+  whole building fills the free space with a small margin. With a horizontal
+  cut it frames what the cut leaves, so a storey cut at +1,00 sits in the
+  middle instead of under the roof it hides.
 - **Letzte Änderung rückgängig machen** steps back through what you changed —
   the element you selected, the level you filtered to, the cut, the open tool, the
   model, and anything you hid or isolated. It sits beside Einpassen because the
