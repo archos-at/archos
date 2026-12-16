@@ -14,6 +14,7 @@ import { PlanScaleBar } from './plan-scale-bar'
 import { PlanNorthArrow } from './plan-north-arrow'
 import { PlanAxes } from './plan-axes'
 import { PlanRooms } from './plan-rooms'
+import { PlanDoors } from './plan-doors'
 import { ElevationMarks } from './elevation-marks'
 import { usePlanExport } from '../hooks/use-plan-export'
 export type { IfcViewerCanvasProps, IfcViewerStatus } from './use-ifc-viewer-canvas-controller'
@@ -40,6 +41,15 @@ export function IfcViewerCanvas({ bridge, onCubeView, levels = [], rooms = [], p
               hidden={props.hiddenExpressIds}
               selectedId={props.selectedExpressId}
               onSelect={props.measuring ? undefined : props.onSelect}
+            />
+            <PlanDoors
+              canvasRef={controller.canvasRef}
+              rendererRef={controller.rendererRef}
+              openingsRef={controller.openingsRef}
+              ready={controller.ready}
+              cutMetres={props.section?.atMetres ?? null}
+              hidden={props.hiddenExpressIds}
+              isolated={props.isolatedExpressIds}
             />
             <PlanAxes canvasRef={controller.canvasRef} axes={controller.axes} />
             <PlanScaleBar canvasRef={controller.canvasRef} />

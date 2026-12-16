@@ -1,20 +1,40 @@
-import type { Drawing2D } from '@ifc-lite/drawing-2d'
+import type { Drawing2D, Line2D } from '@ifc-lite/drawing-2d'
 import type { MeshData } from '@ifc-lite/geometry'
 import type { RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import { isVolume } from './plan-cut'
 import type { PlanOpenings } from './plan-openings'
 
 /** The plan at a cut height of what the viewer shows: cut, projection, door swings, window frames and stair arrows. */
+function drawnMeshes(renderer: RendererLike, hidden: ReadonlySet<number> | null | undefined, keep: (ifcType: string | undefined) => boolean): MeshData[] {
+  const meshes: MeshData[] = []
+  renderer.getScene().forEachMeshData((mesh) => {
+    if (!hidden?.has(mesh.expressId) && keep(mesh.ifcType)) meshes.push(mesh)
+  })
+  return meshes
+}
+
 export async function drawPlan(
   renderer: RendererLike,
   cutMetres: number,
   hidden: ReadonlySet<number> | null | undefined,
   openings: PlanOpenings | null
 ): Promise<Drawing2D> {
-  const meshes: MeshData[] = []
-  renderer.getScene().forEachMeshData((mesh) => {
-    if (!hidden?.has(mesh.expressId) && !isVolume(mesh.ifcType)) meshes.push(mesh)
-  })
   const { generateFloorPlan } = await import('@ifc-lite/drawing-2d')
-  return generateFloorPlan(meshes, cutMetres, { useGPU: false, includeHiddenLines: false, openingSymbols: true, stairArrows: true, openings: openings ?? undefined })
+  return generateFloorPlan(drawnMeshes(renderer, hidden, (ifcType) => !isVolume(ifcType)), cutMetres, { useGPU: false, includeHiddenLines: false, openingSymbols: true, stairArrows: true, openings: openings ?? undefined })
+}
+
+/** The leaf and swing of each door the cut passes through, in plan coordinates (x, render z). */
+export async function drawDoorSwings(
+  renderer: RendererLike,
+  cutMetres: number,
+  shown: { hidden?: ReadonlySet<number> | null; isolated?: ReadonlySet<number> | null },
+  openings: PlanOpenings | null
+): Promise<Line2D[]> {
+  const doors = drawnMeshes(renderer, shown.hidden, (ifcType) => /DOOR/i.test(ifcType ?? '')).filter(
+    (mesh) => !shown.isolated || shown.isolated.has(mesh.expressId)
+  )
+  if (doors.length === 0) return []
+  const { generateFloorPlan } = await import('@ifc-lite/drawing-2d')
+  const drawing = await generateFloorPlan(doors, cutMetres, { useGPU: false, includeHiddenLines: false, openingSymbols: true, openings: openings ?? undefined })
+  return (drawing.planSymbols ?? []).filter((symbol) => symbol.kind === 'door').flatMap((symbol) => symbol.lines)
 }

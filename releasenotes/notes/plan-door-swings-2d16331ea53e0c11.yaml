@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    The Grundriss in the model viewer now draws each door's leaf and swing, as a drawn plan does, wherever the model states how the door opens.
