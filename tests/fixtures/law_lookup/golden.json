@@ -142,7 +142,7 @@
  },
  "as-of": {
   "requested": [
-   "https://data.bka.gv.at/ris/api/v2.6/Landesrecht?Applikation=LrKons&DokumenteProSeite=Twenty&Seitennummer=1&Suchworte=Was+sagt+%C2%A7+50+Wiener+Garagengesetz%3F&Titel=Garagengesetz+Wien&Bundesland.SucheInWien=true"
+   "https://data.bka.gv.at/ris/api/v2.6/Landesrecht?Applikation=LrKons&DokumenteProSeite=Twenty&Seitennummer=1&Suchworte=Was+sagt+%C2%A7+50+Wiener+Garagengesetz%3F&Titel=Garagengesetz+Wien&Bundesland.SucheInWien=true&Fassung.FassungVom=2023-06-01"
   ],
   "output": "No RIS passage answered 'Was sagt § 50 Wiener Garagengesetz?'.\nSearched: 'Was sagt § 50 Wiener Garagengesetz?' in RIS application LrKons.\nAssumed Bundesland: Wien (from instrument argument).\nAsked for the version in force on 2023-06-01: no RIS version document of that day was found (0 hit(s) were versions of other days). Today's text is not given in its place; say the version of that day is not held, or call `knowledge-get` `view: edition-as-of` for the edition.\nRetry once with application='Vwgh' (or 'Vfgh'/'Justiz') if the answer is case law, not statute."
  },
