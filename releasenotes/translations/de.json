@@ -5924,6 +5924,10 @@
     "de": "Grundriss und Ansichten füllen den freien Platz jetzt mit schmalem Rand aus, wie eine Zeichnung ein Blatt ausfüllt, statt dass ein Drittel leer bleibt. Beim Öffnen des Modells und beim Wechsel zu einer Ansicht wird es nun wie mit „Einpassen“ angepasst; zuvor machte der Wechsel zu „parallel“ die Anpassung rückgängig."
   },
   {
+    "en": "The Grundriss in the model viewer now draws each door's leaf and swing, as a drawn plan does, wherever the model states how the door opens.",
+    "de": "Der Grundriss im Modellviewer zeichnet jetzt für jede Tür Türblatt und Öffnungsbogen wie ein gezeichneter Plan, sofern das Modell angibt, wie sich die Tür öffnet."
+  },
+  {
     "en": "The Grundriss now shows a model's grid axes as dash-dot lines tagged at both ends. A tag whose end is off screen waits at the edge, so you always know which axis you are on.",
     "de": "Der Grundriss zeigt die Rasterachsen eines Modells jetzt als Strich-Punkt-Linien mit Markierungen an beiden Enden. Liegt ein Ende außerhalb des Bildschirms, bleibt die Markierung am Rand sichtbar, sodass Sie immer wissen, auf welcher Achse Sie sich befinden."
   },
