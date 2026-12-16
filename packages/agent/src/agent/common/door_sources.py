@@ -8,6 +8,7 @@ from agent.common.grounding_block import GroundingHit
 from agent.common.licensed_text import quotable
 from agent.common.source_kinds import Shelf
 from agent.common.source_records import SourceRevision
+from agent.common.source_records import SourceVersion
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +26,9 @@ def door_source(hit: GroundingHit) -> dict[str, Any]:
         "documentId": hit.document_id,
         "workId": hit.work_id,
         "editionId": hit.edition_id,
+        "versionId": hit.version.id if hit.version else None,
+        "versionNumber": hit.version.number if hit.version else None,
+        "contentHash": hit.version.content_hash if hit.version else None,
         "fileName": hit.file_name,
         "page": hit.page,
         "pageEnd": hit.page_end,
@@ -45,6 +49,15 @@ def door_sources(hits: Iterable[GroundingHit]) -> list[dict[str, Any]]:
 
 def _text(value: Any) -> str | None:
     return value.strip() or None if isinstance(value, str) else None
+
+
+def _version(source: dict[str, Any]) -> SourceVersion | None:
+    version_id, number = _text(source.get("versionId")), source.get("versionNumber")
+    content_hash = _text(source.get("contentHash"))
+    named = version_id is not None and isinstance(number, int)
+    if not named and content_hash is None:
+        return None
+    return SourceVersion(id=version_id if named else None, number=number if named else None, content_hash=content_hash)
 
 
 def _hit(source: dict[str, Any]) -> GroundingHit:
@@ -77,6 +90,7 @@ def _hit(source: dict[str, Any]) -> GroundingHit:
         document_id=_text(source.get("documentId")),
         work_id=_text(source.get("workId")),
         edition_id=_text(source.get("editionId")),
+        version=_version(source),
     )
 
 

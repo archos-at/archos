@@ -104,6 +104,7 @@ from .revisions import _current_revision  # noqa: F401
 from .revisions import _older_revision_notice  # noqa: F401
 from .revisions import _target_notices
 from .revisions import older_revision_line  # noqa: F401
+from .subclauses import with_subclauses
 from .suggestions import _DID_YOU_MEAN_CUTOFF  # noqa: F401
 from .suggestions import _MAX_DID_YOU_MEAN  # noqa: F401
 from .suggestions import _NOT_READABLE_IS_NOT_ABSENT  # noqa: F401
@@ -128,7 +129,8 @@ logger = logging.getLogger(__name__)
 
 _READ_PASSAGE_DESCRIPTION = (
     "Opens a document by name: `document=` alone returns its OUTLINE, the document's opening passage plus a "
-    "Gliederung of its top-level Punkte, and `document=` with `clause=` or `page=` returns exactly that passage. "
+    "Gliederung of its top-level Punkte; `document=` with `page=` returns exactly that passage, and with `clause=` "
+    "that Punkt with its sub-Punkte (3.5 brings 3.5.1, 3.5.2 and the rest) as far as the answer budget reaches. "
     "A lookup, not a search: no ranking, and it cannot find a document from a topic (`knowledge_search` does).\n"
     "Inputs: `document`, the exact name or display title as the inventory or a hit printed it "
     "(e.g. 'OIB-Richtlinie 2, Ausgabe Mai 2023' or 'oib-rl_2_ausgabe_mai_2023.pdf'); when two documents share "
@@ -210,8 +212,7 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
     async def _miss(document: str, targets: list[PassageTarget], message: str, outcome: ActionOutcome) -> str:
         if _nameable(targets) is not None:
             return message
-        outcome.hits = None
-        outcome.target = None
+        outcome.hits = outcome.target = None
         return await _unknown(document)
 
     async def _read(arguments: ReadPassageInput) -> str:
@@ -270,14 +271,15 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
             outcome.hits = 0
             return await _miss(document, targets, _no_passage_message(document, clause, page), outcome)
 
-        chunks.sort(key=_clause_sort_key)
-        merged = _passage_result(chunks[:_MAX_PASSAGE_CHUNKS], query)
+        subtree = await with_subclauses(targets, document, clause, chunks, query)
+        merged = _passage_result(subtree.chunks, query)
         _count(outcome, len(merged.chunks), targets)
         formatted = await asyncio.to_thread(
             format_results,
             merged,
             query,
             notice=_target_notices(targets),
+            trailer=subtree.trailer,
             reading_of=_locus_label(document, clause, page),
         )
         logger.info("read_passage: %s returned %d chunk(s)", query, len(merged.chunks))

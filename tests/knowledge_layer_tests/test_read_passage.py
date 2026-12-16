@@ -131,6 +131,51 @@ class TestResolution:
     def test_a_near_name_does_not(self):
         assert not _matches(_document("oib-rl_2.3_ausgabe_mai_2023.pdf"), "oib-richtlinie 2, ausgabe mai 2023")
 
+    def test_an_edition_title_also_answers_to_the_work_it_is_an_edition_of(self):
+        guideline = _document("oib-rl-3-2023-text-192f7d863f80.pdf", "OIB-Richtlinie 3, Ausgabe Mai 2023")
+
+        assert _matches(guideline, "oib-richtlinie 3")
+
+    def test_an_amendment_or_a_guide_never_answers_to_the_guideline_name(self):
+        amendment = _document(
+            "aenderungen_oib-rl_3_ausgabe_mai_2023.pdf", "Änderungen zu OIB-Richtlinie 3, Ausgabe Mai 2023"
+        )
+        notes = _document(
+            "oib-rl-3-erlaeuterungen-2023-text-12c15a8e3f57.pdf", "OIB-Richtlinie 3 - Erläuterungen, Ausgabe Mai 2023"
+        )
+
+        for document in (amendment, notes):
+            assert not _matches(document, "oib-richtlinie 3")
+        assert _matches(notes, "oib-richtlinie 3 - erläuterungen")
+
+    def test_a_title_without_an_edition_keeps_its_whole_name(self):
+        assert _document_names(_document("Plan.pdf", "Lageplan, Bauteil A")) == ["Plan.pdf", "Lageplan, Bauteil A"]
+
+    async def test_the_guideline_name_opens_the_guideline_not_its_amendment(self, store):
+        guideline = "oib-rl-3-2023-text-192f7d863f80.pdf"
+        store.documents = [
+            _document("aenderungen_oib-rl_3_ausgabe_mai_2023.pdf", "Änderungen zu OIB-Richtlinie 3, Ausgabe Mai 2023"),
+            _document(guideline, "OIB-Richtlinie 3, Ausgabe Mai 2023"),
+        ]
+
+        out = await _read(document="OIB-Richtlinie 3", clause="3.5.2")
+
+        assert "No document in scope is named" not in out
+        assert {"file_name": {"$eq": guideline}} in store.calls[0]["filters"]["$and"]
+
+    async def test_a_work_name_two_editions_share_is_refused_with_each_edition_to_pass_back(self, store):
+        store.documents = [
+            _document("oib-rl-3-2019-text-9039df001347.pdf", "OIB-Richtlinie 3, Ausgabe April 2019"),
+            _document("oib-rl-3-2023-text-192f7d863f80.pdf", "OIB-Richtlinie 3, Ausgabe Mai 2023"),
+        ]
+
+        out = await _read(document="OIB-Richtlinie 3", clause="11.2")
+
+        assert "names 2 different documents" in out
+        assert "- /oib-rl-3-2019-text-9039df001347.pdf · OIB-Richtlinie 3, Ausgabe April 2019" in out
+        assert "- /oib-rl-3-2023-text-192f7d863f80.pdf · OIB-Richtlinie 3, Ausgabe Mai 2023" in out
+        assert store.calls == []
+
     async def test_an_unknown_document_is_refused_and_names_no_substitute(self, store):
         out = await _read(document="Brandschutzkonzept Wien.pdf", clause="3.5.2")
 
@@ -171,14 +216,14 @@ class TestTheFilterIsTheAnswer:
     async def test_a_clause_request_drops_the_page_beside_it(self, store):
         await _read(document="OIB-Richtlinie 2, Ausgabe Mai 2023", clause="3.5.2", page=13)
 
-        (call,) = store.calls
+        call = store.calls[0]
         assert {"clause_id": {"$eq": "3.5.2"}} in call["filters"]["$and"]
         assert not any("page_label" in clause for clause in call["filters"]["$and"])
 
     async def test_the_clause_reaches_the_store_as_a_filter(self, store):
         await _read(document="OIB-Richtlinie 2, Ausgabe Mai 2023", clause="3.5.2")
 
-        (call,) = store.calls
+        call = store.calls[0]
         assert call["collection"] == "base_corpus"
         assert call["top_k"] == _MAX_PASSAGE_CHUNKS
         assert {"clause_id": {"$eq": "3.5.2"}} in call["filters"]["$and"]
@@ -186,7 +231,7 @@ class TestTheFilterIsTheAnswer:
     async def test_the_former_argument_name_still_opens_the_clause(self, store):
         await _read(document="OIB-Richtlinie 2, Ausgabe Mai 2023", punkt="3.5.2")
 
-        (call,) = store.calls
+        call = store.calls[0]
         assert {"clause_id": {"$eq": "3.5.2"}} in call["filters"]["$and"]
 
     async def test_the_schema_names_only_the_new_argument(self):
@@ -364,3 +409,48 @@ class TestTheContract:
 
         assert with_sentence == without
         assert all("conclusion" not in str(call["filters"]) for call in store.calls)
+
+
+class TestSubclauses:
+    async def test_a_clause_comes_with_its_subclauses_in_reading_order(self, store):
+        store.chunks = [
+            _chunk(clause="11.3", page=12, content="Raumhöhe von Nebenräumen", chunk_id="d"),
+            _chunk(clause="11.2.2", page=12, content="Dachgeschoß mindestens 2,30 m", chunk_id="c"),
+            _chunk(clause="11.2", page=11, content="Raumhöhe von Aufenthaltsräumen", chunk_id="a"),
+            _chunk(clause="11.2.1", page=11, content="lichte Raumhöhe mindestens 2,50 m", chunk_id="b"),
+            _chunk(clause="11", page=11, content="Niveau und Höhe der Räume", chunk_id="p"),
+        ]
+
+        out = await _read(document=OIB, clause="11.2")
+
+        assert out.index("Aufenthaltsräumen") < out.index("2,50 m") < out.index("2,30 m")
+        assert "Nebenräumen" not in out and "Niveau und Höhe" not in out
+        assert "past the answer budget" not in out
+        clause_call, subtree_call = store.calls
+        assert {"clause_id": {"$eq": "11.2"}} in clause_call["filters"]["$and"]
+        assert subtree_call["filters"] == {"$and": [{"file_name": {"$eq": OIB}}, {"reading_order": {"$gte": 11}}]}
+
+    async def test_subclauses_past_the_answer_budget_are_named_with_how_to_open_them(self, store):
+        from knowledge_layer.read_passage.ranges import _MAX_READ_CHARS
+
+        long = "x" * (_MAX_READ_CHARS // 4)
+        store.chunks = [
+            _chunk(clause="11.2", page=11, content="Raumhöhe von Aufenthaltsräumen", chunk_id="a"),
+            *(
+                _chunk(clause=f"11.2.{n}", page=11 + n, content=f"Teil {n} {long}", chunk_id=f"s{n}")
+                for n in range(1, 7)
+            ),
+        ]
+
+        out = await _read(document=OIB, clause="11.2")
+
+        assert "Teil 3" in out and "Teil 4" not in out
+        assert "Pkt. 11.2 goes on past the answer budget: Pkt. 11.2.4, 11.2.5, 11.2.6 are not shown." in out
+        assert "clause=..." in out
+
+    async def test_a_clause_that_is_no_number_has_no_subclauses_to_fetch(self, store):
+        store.chunks = [_chunk(clause="Tabelle 3", page=12, content="Tabelle", chunk_id="t")]
+
+        await _read(document=OIB, clause="Tabelle 3")
+
+        assert len(store.calls) == 1
