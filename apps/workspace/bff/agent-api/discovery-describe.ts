@@ -14,8 +14,10 @@ import {
   type VariantRoutes,
   annotationsOf,
   codeValuesOf,
+  destructiveWhen,
   isCodeOperation,
   isCodeTier,
+  isDestructiveVariant,
   isShelfRoutes,
   routesOf,
 } from './operation'
@@ -62,15 +64,19 @@ function codeTierOf(codeOnly: boolean): Partial<typeof CODE_TIER> {
   return codeOnly ? CODE_TIER : {}
 }
 
+function valueLine(op: MergedOperation, value: string, codeOnly: boolean): string {
+  const routes = op.variants[value] as VariantRoutes
+  return `${routes.summary}${isDestructiveVariant(routes) ? ' (destructive)' : ''}${codeOnly ? ' (code mode only)' : ''}`
+}
+
 function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string | undefined, variant: string | undefined): Described {
   const values = visibleVariants(ctx.principal, op)
   if (variant === undefined) {
     const view = schemaView(op.name, outlineSchemaOf(op, values), field)
     if ('refusal' in view) return view
     const code = codeValuesOf(op, values)
-    const variants = Object.fromEntries(
-      values.map((value) => [value, `${(op.variants[value] as VariantRoutes).summary}${code.includes(value) ? ' (code mode only)' : ''}`]),
-    )
+    const variants = Object.fromEntries(values.map((value) => [value, valueLine(op, value, code.includes(value))]))
+    const when = destructiveWhen(op, values)
     const marks = isCodeOperation(op, values)
       ? CODE_TIER
       : code.length > 0
@@ -83,6 +89,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
         summary: op.summary,
         description: op.description,
         annotations: annotationsOf(op),
+        ...(when ? { destructiveWhen: when } : {}),
         sensitivity: null,
         discriminator: op.discriminator,
         variants,
