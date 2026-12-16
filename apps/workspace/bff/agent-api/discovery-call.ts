@@ -83,7 +83,7 @@ export async function runBackendOperation(
       ...(turn ? { turn } : {}),
     })
     record(result.status)
-    return fromBackendResult(op, result)
+    return fromBackendResult(op, result, ctx.codeRun === true)
   } catch (error) {
     console.error('[mcp] backend operation failed', op.name, error)
     record(500)
@@ -207,8 +207,8 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
       found.name,
     )
   }
-  const presented = ctx.principal.credential === 'turn'
-  return fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx), presented)
+  const whole = ctx.principal.credential === 'turn' || ctx.codeRun === true
+  return fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx), whole)
 }
 
 export const CODE_MODE_ONLY = 'CODE_MODE_ONLY'

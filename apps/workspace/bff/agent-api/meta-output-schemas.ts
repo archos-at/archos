@@ -33,6 +33,7 @@ export const DESCRIBE_OUTPUT_SCHEMA = {
     description: { type: 'string' },
     annotations: { type: 'object', description: 'The MCP tool annotations: readOnlyHint, destructiveHint, idempotentHint, openWorldHint.' },
     sensitivity: { type: ['string', 'null'], description: 'Why a call needs the person’s confirmation, or null.' },
+    answer: { type: 'string', description: 'The shape of what call-operation answers for it: where the value is, and what a script receives.' },
     inputSchema: {
       type: 'object',
       description: 'JSON Schema of the `input` call-operation takes; an outline of the large fields when layered, or the subtree at `field`.',
@@ -43,7 +44,7 @@ export const DESCRIBE_OUTPUT_SCHEMA = {
     codeOnly: { type: 'array', items: { type: 'string' }, description: 'The discriminator values that run only from code mode (script-run).' },
     runsFrom: { type: 'string', description: 'Where a code-mode operation or value runs.' },
   },
-  required: ['name', 'domain', 'summary', 'description', 'annotations', 'sensitivity', 'inputSchema'],
+  required: ['name', 'domain', 'summary', 'description', 'annotations', 'sensitivity', 'answer', 'inputSchema'],
 } as const
 
 export const REPORT_OUTPUT_SCHEMA = {

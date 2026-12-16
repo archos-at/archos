@@ -19,7 +19,7 @@ The office's German words for all of this are in `workspace://glossary`.
 
 The catalog lists actions. What a document or the law says is read with:
 
-- `knowledge-search`: quotable passages from the project, the office shelf and the building-law corpus. The documents are mostly German, so query in German.
+- `knowledge-search`: quotable passages from the project, the office shelf and the building-law corpus. The documents are mostly German, so query in German. The first six hits carry their passage, the rest their citation; `excerpts` asks for more.
 - `passage-read`: one passage you already know (document and clause or page), in reading order.
 - `law-lookup`: a provision of Austrian law, from RIS.
 - `agent-ask`: {productName} answers the question itself, with sources, as a colleague would.
@@ -28,7 +28,7 @@ Quote what these return, with its place. The office relies on a citation being r
 
 ## How ids flow
 
-`project-list` gives the project id every project operation takes: in the path where an operation names one project, as `projectId` where a list spans projects. Each description says which operation its ids come from. Lists are pages: pass `limit`, and the previous page's `cursor`, where a list takes them. A project, document, task run or conversation in a result carries `url`, the page in {productName} where the person opens it: give them that link.
+`project-list` gives the project id every project operation takes: in the path where an operation names one project, as `projectId` where a list spans projects. Each description says which operation its ids come from. Lists are pages: pass `limit`, and the previous page's `cursor`, where a list takes them. A result's value is its `structuredContent`: the operation's JSON object, or `{ result }` for a list or a text, and a script receives exactly that. A project, document, task run or conversation in a result carries `url`, the page in {productName} where the person opens it: give them that link.
 
 ## Writing
 
