@@ -39,6 +39,7 @@ knowing what is *there*.
 | section cap: the cut drawn as a filled plan | `uploadSection2DOverlay`, `capStyle` | `use-ifc-viewer-cut.ts`, `plan-cut.ts` |
 | box around the selection | `RenderOptions.clipBox` | `section-box.ts`, `use-ifc-viewer-frame.ts` |
 | grid axes on the Grundriss | `GeometryProcessor.parseGridAxes` | `plan-axes.ts`, `plan-axes.tsx` |
+| storey levels and axes on the elevations | `Camera.projectToScreen`, `getModelBounds` | `elevation-marks.ts`, `elevation-marks.tsx` |
 | walking at eye height | `raycastScene` normal, `setPosition/setTarget`, `animateTo` | `walk.ts`, `use-ifc-viewer-walk.ts` |
 | view cube | `Camera.getPosition/getTarget/getUp` each frame, faces call `setPresetView` | `camera-frame.ts`, `view-cube.ts`, `view-cube.tsx` |
 | Grundriss scale bar | `Camera.projectToScreen` of a metre at the target | `camera-frame.ts`, `plan-scale.ts`, `plan-scale-bar.tsx` |
@@ -65,9 +66,10 @@ Grid axes are wired up on the Grundriss: the load reads them with
 `parseGridAxes` while it still holds the bytes, and only when the file names
 an `IFCGRID(` (`lib/plan-axes.ts`), moves them into the render frame, and
 `components/plan-axes.tsx` draws them as SVG with tag bubbles that wait at
-the edge of the free space. Still open: the grid in 3D, through
-`setLineOverlay('grid', …)`, which does not grow the model bounds; and level
-lines on the elevations.
+the edge of the free space. The elevations add storey level lines and the
+axes seen end on (`lib/elevation-marks.ts`, `components/elevation-marks.tsx`),
+shown whenever a parallel camera looks level. Still open: the grid in 3D,
+through `setLineOverlay('grid', …)`, which does not grow the model bounds.
 
 ### 3. Multi-select
 

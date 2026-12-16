@@ -164,7 +164,7 @@ function ModelCanvasLayer({ model }: { model: ModelViewController }): JSX.Elemen
             source={source}
             viewport={viewport}
             bridge={marks.bridge}
-            canvasOverride={{ ...marks.canvasOverride, onHover: hoverStore.set, onContextTarget: model.setMenuTarget }}
+            canvasOverride={{ ...marks.canvasOverride, onHover: hoverStore.set, onContextTarget: model.setMenuTarget, levels: model.levels }}
           />
         </div>
       </ActionMenu>

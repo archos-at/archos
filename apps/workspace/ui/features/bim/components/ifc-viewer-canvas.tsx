@@ -12,9 +12,10 @@ import { ViewCube } from './view-cube'
 import { PlanScaleBar } from './plan-scale-bar'
 import { PlanNorthArrow } from './plan-north-arrow'
 import { PlanAxes } from './plan-axes'
+import { ElevationMarks } from './elevation-marks'
 export type { IfcViewerCanvasProps, IfcViewerStatus } from './use-ifc-viewer-canvas-controller'
 
-export function IfcViewerCanvas({ bridge, onCubeView, ...props }: IfcViewerCanvasProps): JSX.Element {
+export function IfcViewerCanvas({ bridge, onCubeView, levels = [], ...props }: IfcViewerCanvasProps): JSX.Element {
   const controller = useIfcViewerCanvasController(props)
   const pinLayerRef = useRef<HTMLDivElement | null>(null)
   useViewpointBridge(controller, bridge, pinLayerRef)
@@ -30,9 +31,14 @@ export function IfcViewerCanvas({ bridge, onCubeView, ...props }: IfcViewerCanva
             <PlanScaleBar canvasRef={controller.canvasRef} />
             <PlanNorthArrow canvasRef={controller.canvasRef} trueNorth={controller.trueNorth} />
           </>
-        ) : onCubeView && !props.compact ? (
-          <ViewCube canvasRef={controller.canvasRef} onView={onCubeView} />
-        ) : null
+        ) : (
+          <>
+            {props.orthographic && !props.walking ? (
+              <ElevationMarks canvasRef={controller.canvasRef} rendererRef={controller.rendererRef} levels={levels} axes={controller.axes} />
+            ) : null}
+            {onCubeView && !props.compact ? <ViewCube canvasRef={controller.canvasRef} onView={onCubeView} /> : null}
+          </>
+        )
       }
     />
   )
