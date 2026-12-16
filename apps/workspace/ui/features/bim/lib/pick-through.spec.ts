@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BimViewerElement } from './model-index'
-import { pickHiddenIds, volumeIds, quietUnderfoot } from './pick-through'
+import { drawHiddenIds, pickHiddenIds, volumeIds, quietUnderfoot } from './pick-through'
 
 const element = (expressId: number, ifcType: string): BimViewerElement => ({
   globalId: `g${expressId}`,
@@ -43,5 +43,18 @@ describe('quietUnderfoot', () => {
     expect(quietUnderfoot('IfcSlab', false)).toBe(false)
     expect(quietUnderfoot('IfcWall', true)).toBe(false)
     expect(quietUnderfoot('IfcFurnishingElement', true)).toBe(false)
+  })
+})
+
+describe('drawing rooms and openings', () => {
+  const elements = [element(1, 'IfcSlab'), element(2, 'IfcSpace'), element(3, 'IfcOpeningElement')]
+
+  it('leaves the rooms out of the picture, which would tint the floor and flicker on it, but draws a room selected or picked', () => {
+    expect([...drawHiddenIds(null, volumeIds(elements), null, [])].sort()).toEqual([2, 3])
+    expect([...drawHiddenIds(null, volumeIds(elements), null, [2])]).toEqual([3])
+  })
+
+  it('keeps a hidden room hidden even while it is selected', () => {
+    expect([...drawHiddenIds(new Set([2]), volumeIds(elements), null, [2])].sort()).toEqual([2, 3])
   })
 })

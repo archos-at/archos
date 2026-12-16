@@ -129,6 +129,8 @@ storey when the pane is wide enough. The pointer, a click and the right-click
 look through rooms and openings to the component you see behind them, so
 pointing at a room's floor finds the floor; a room itself is picked once only
 rooms are shown, as after a search for Räume whose first row isolates them all.
+Rooms are not drawn either: a room appears once you select it, from its stamp on
+the Grundriss or from a search, or when only rooms are shown.
 On the Grundriss the floor and its coverings stay quiet under a resting
 pointer, since they lie under every room; a click still selects them, and a
 room's stamp selects the room. A click names it in a small pill above the
