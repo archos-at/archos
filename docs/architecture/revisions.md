@@ -348,7 +348,9 @@ writes them any more. `approved` is gone.
   text write through the door (`document-version-content-replace`): it writes,
   without asking, only into a draft it forked in this conversation. Any other
   draft answers `not-agent-own`, and the door turns that call into a proposal
-  the person accepts, as before the agent wrote drafts directly. An agent call
+  the person accepts, as before the agent wrote drafts directly. Replacing the file of a draft that is not
+  text (`document-upload` `as: draft`) judges the writer the same way
+  (`draftWriteOf`), and the in-product agent always proposes it on a card. An agent call
   with no conversation owns nothing and gets the same answer: ownership is
   decided by the call's door (`kindOf(door, source) === 'external'`), never by a missing
   turn. Versions older than

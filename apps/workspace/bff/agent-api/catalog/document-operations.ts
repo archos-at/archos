@@ -144,13 +144,14 @@ export const documentFind = mergeOperations({
 export const documentUpload = mergeOperations({
   name: 'document-upload',
   domain: 'documents',
-  summary: 'Upload a file to a project or the office shelf, attach one to a conversation, add the next revision of a sheet or base knowledge, or file a drawn diagram',
+  summary: 'Upload a file to a project or the office shelf, attach one to a conversation, add the next revision of a sheet or base knowledge, replace a draft’s file, or file a drawn diagram',
   description:
     'Stores one file, `body.files[0]` as { name, mimeType, contentBase64 }, within the size each value states. `as`: ' +
     '`file` (the default) onto a shelf, `body.fields.projectId` (from project-list) or `scope: office_shelf`, ' +
     'optionally into `folderId` (from folder-list); `conversation` onto one conversation only, outside every shelf ' +
     '(`body.fields.conversationId`); `revision` as the next revision of a sheet, kept under its name (`params.id`, ' +
-    'the older document); `diagram` files an SVG diagram with its mermaid or excalidraw source into a project ' +
+    'the older document); `draft` replaces the file of a draft version that is not text (`params.id`, `params.versionId` ' +
+    'from document-version-get, `body.fields.ifMatch` its `contentHash`; a draft’s text is document-version-change `act: edit`); `diagram` files an SVG diagram with its mermaid or excalidraw source into a project ' +
     '(`params.id`, a project id; a JSON body, no file); `base-knowledge` a standard, commentary or directive into the ' +
     'office’s base knowledge, read once a person confirms it; `edition` a newer edition of a base-knowledge entry ' +
     '(`params.entryId`). An outside agent with the file on its own disk asks for an upload link instead of sending base64, ' +
@@ -162,6 +163,7 @@ export const documentUpload = mergeOperations({
     file: route(UPLOAD_ROUTES.file),
     conversation: route(UPLOAD_ROUTES.conversation),
     revision: route(UPLOAD_ROUTES.revision),
+    draft: route(UPLOAD_ROUTES.draft),
     diagram: route(UPLOAD_ROUTES.diagram),
     'base-knowledge': route(UPLOAD_ROUTES['base-knowledge']),
     edition: route(UPLOAD_ROUTES.edition),

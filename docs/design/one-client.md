@@ -1,6 +1,6 @@
 # Our agent is one client of the door
 
-**Status:** design, 2026-12-16, revised after review. Step 0 is built (#2708); step 1 is built (the credential, the earned grant and the guard); the rest is not.
+**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup` (its golden run before and after is open); the rest is not.
 **Related:** ADR-0225 (decides the rule), ADR-0122 (every capability is an operation), ADR-0124 (agents consult the agent),
 ADR-0221 (the agent gets every capability from the MCP server), ADR-0223 (merged
 operations), [`agent-surface.md`](../architecture/agent-surface.md),
@@ -99,7 +99,7 @@ backend's context kind (rows 8, 22, 34 to 37).
 | 24 | `openapi.ts:205` | the document lists `external` rows | rows without `turn: 'only'` |
 | 25 | `backend-operations.ts:466-469` | inside a turn, a backend read of another project is signed afresh, without the conversation | done (step 3): inside a turn a backend read always rides the turn's own envelope, defaulting to the turn's project; another project is refused with `other_project` |
 | 26 | `discovery-call.ts:67` | the read gate on a backend read sees no `projectId` | done (step 3): `runBackendOperation` hands the read gate the named `projectId` (`backendReadShape`) |
-| 27 | `backend-operations.ts:494` | the `agent` audience gets the raw body; others `withDoorText` | one text for every client |
+| 27 | `backend-operations.ts` `callBackendOperation` | the `agent` audience got the raw body; others `withDoorText` | **done (step 4):** one text for every client, `withDoorText` whoever calls |
 | 28 | `own-shelf.ts:6-16` | door `mcp` reads the own shelf; agent-kind actor only under its signed decision; `a2a` and `platform` never | a `turn` credential reads the personal shelf only under its signed decision; a `person` credential reads its own shelf; `a2a` and `platform` stay closed |
 | 29 | `script-run.ts:40-41` `offersScriptRun` | never an agent-kind actor | offered on the office door to every credential; our agent's client does not register it ([Code mode](#code-mode)) |
 | 30 | `mcp-door-route.ts:49` | agent-kind actor gets `agent-mcp-request`, others `mcp-request` | by `credential`: a turn's budget is the turn's, a token's is the person's |
@@ -201,18 +201,24 @@ Count: 3 + 3 + 1 + 2 + 1 + 3 = 13.
 
 ## Answers
 
-Today the answer row is the reverse of what the draft said. Our agent gets the
-backend's raw body (`backend-operations.ts:494`) and keeps `structuredContent`
-past the text cap (`presented`). An outside agent gets `withDoorText`: tool
-names renamed to operation names, and `knowledge-search` hits fitted: the first
-six with their passage, the rest by header, `excerpts` for more.
+Since step 4 a backend read answers every client with one text: `withDoorText`,
+tool names renamed to operation names and `knowledge-search` hits fitted (the first
+six with their passage, the rest by header, `excerpts` for more), whoever calls
+(row 27). Our agent still keeps a catalog operation's `structuredContent` past the
+text cap (`presented`, row 16).
 
-The shape of a result is already one for every client: `structuredContent` is the
+The shape of a result is one for every client: `structuredContent` is the
 operation's JSON object or `{ result }`, the text block is the same JSON, and a
 `script-run` call receives `structuredContent` (`structuredOf`, `discovery-results.ts`).
 
-Under the rule, every client gets one text. Structured sources (passage id,
-locus) ride in `structuredContent`. The `answer` property is dropped.
+Structured sources ride in `structuredContent`. An operation marked
+`answersWithSources` (today `law-lookup`) answers `{ result, sources }`: each
+passage's `citation`, `title`, `locus`, `versionDate`, `url`, `documentId`,
+`workId`, `editionId`, `collection`, `shelf` and its quotable `text`
+(`packages/agent/src/agent/common/door_sources.py`, built by the backend endpoint
+from the engine's own grounding block). Past the 40,000-character cap the text is
+cut and `sources` stays, so a client still cites what it cannot read whole. The
+`answer` property is dropped.
 
 ## Code mode
 
@@ -257,6 +263,24 @@ for `script-run` and `execute` alike: `execute` sends what is left in
 4. **Backend reads through the door.** `law_lookup` first, with structured
    sources, the hop measured on dev and the golden run before and after. Then
    the other native copies, `knowledge_search` last.
+   **`law_lookup` is built.** The exposure row says `shortcut: 'tool'`, so our
+   agent's client binds `law-lookup` as the pinned tool `ops__law_lookup`, which
+   the model sees as `law_lookup`, the name, step (`ris`) and activity row
+   (`law`) it had. Its presenter (`knowledge/law_lookup/door.py`) reads the
+   answer's `sources` back into the grounding block the citation pipeline
+   reads, so citations, the sources step and code mode work as with the native
+   tool. The native `law_lookup` is only the engine `/v1/internal/tools/law_lookup`
+   runs. What the native tool knew is in the door's description and answer: how
+   to ask, the section limit, where the state comes from, `as_of`, and the miss
+   with its one retry, for every client. A gap the move exposed is closed for every
+   client: the backend endpoint never had the knowledge context a turn reads its
+   law sources from, so an operation marked `readsKnowledgeContext` is now sent
+   the one the BFF resolves (`knowledgeContextForTurn`), and the lookup reads the
+   released source record and the edition ids citations take their role from.
+   Open: the golden run before and after, and whether the engine's `law_lookup`
+   retrieval span, which now runs in the endpoint's `backend-tool-call` trace
+   nested under the door call (#2730), still reaches what reads it in the turn's
+   trace.
 5. **The shortcuts retire** (rows 14, 15, 19), once the golden run shows search
    and descriptions do their job.
 
@@ -267,8 +291,8 @@ Each is measured before the step that causes it.
 | # | Risk | Caused by | Measured how, before |
 |---|---|---|---|
 | 1 | The Python door client reads no image blocks: it keeps text and resource blobs only (`packages/agent/src/agent/tools/workspace/client.py:97-123`), while backend answers carry `image` blocks (`backend-operations.ts:521`) | step 4 (`look`, `document-look`) | a Python test that calls a backend read through the door and gets its image; the workspace set of the answer suite |
-| 2 | The Python client times out at 30 s (`client.py:21`); the backend allows 120 s (`backend-operations.ts:399`) | step 4 | p95 and p99 of each native tool's duration from Langfuse on dev; the client's timeout set above the backend's |
-| 3 | The extra hop adds latency | step 4 | the door hop on dev (trace duration minus backend duration) for `law_lookup`, p50 and p95 |
+| 2 | The Python client timed out at 30 s; the backend allows 120 s (`BACKEND_TOOL_TIMEOUT_MS`) | step 4 | **Fixed:** the client waits 130 s (`BACKEND_READ_TIMEOUT_SECONDS` + 10, `client.py`), and `test_law_lookup_door.py` reads the backend's value. Native `law_lookup` on dev, 150 calls, 2026-12-15 14:10 to 12-16 13:11 UTC: p50 0.10 s, p95 3.25 s, p99 6.4 s, max 6.7 s |
+| 3 | The extra hop adds latency | step 4 | the door hop on dev (trace duration minus backend duration) for `law_lookup`, p50 and p95. **Partly measured:** the door's `law-lookup` end to end (PostHog `agent_operation_called`, 30 days, 11 calls, all outside agents) p50 1.91 s, p95 3.06 s, against the native full lookups (Langfuse, 47 calls over 0.5 s) p50 2.2 s, p95 6.2 s. The hop alone (door trace minus backend span) is readable in Langfuse since #2730, once our agent's calls run through it on dev |
 | 4 | The 40,000-character text cap (`discovery-results.ts:25`) truncates what our agent reads today in full | step 2 (row 16) and step 4 | answers over 40,000 characters per tool, counted from Langfuse over a week |
 | 5 | A fresh envelope checks a second turn budget (`TurnBudgetExhaustedError` on re-signing) | step 4 | closed by step 3: a turn never re-signs, so a backend read charges the turn's own budget (`backend-operations.spec.ts`) |
 | 6 | Answer quality moves | steps 2 and 4 | the golden run on dev before and after each |
@@ -289,6 +313,8 @@ Each is measured before the step that causes it.
   conversation passes the door's gate unjudged (`conversation-audience.ts:46`
   returns null), while the backend reads such a turn as `headless`: a document
   and project facts only (`conversation-context/types.ts:77-80`). Step 2 closes it.
-- Our agent reaches no backend operation through the door today
-  (`visibleBackendOperations` is empty for it: every one is `native:`), so the
-  raw-body branch and the turn forwarding (rows 13, 25, 27) first matter in step 4.
+- Our agent reached no backend operation through the door before step 4
+  (every one was `native:`), so the raw-body branch and the turn forwarding
+  (rows 13, 25, 27) first mattered with `law-lookup`. The design missed that the
+  backend endpoint never had the knowledge context a turn reads its law sources
+  from; step 4 sends it.

@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from pydantic import Field
 
 from agent.common.status_keys import OPERATION_STATUS_KEYS
+from agent.common.tool_calls import LEGAL_DATABASE
 from agent.common.tool_declaration import Member
 from agent.common.tool_declaration import Needs
 from agent.common.tool_declaration import NotASource
@@ -19,6 +20,7 @@ from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
+from agent.knowledge.law_lookup.door import LAW_LOOKUP_OPERATION
 from agent.memory.presenting import bind_memory_judge
 from agent.memory.presenting import build_memory_judge
 from nat.plugin_api import Builder
@@ -112,11 +114,17 @@ _STEPS = {
     "cross-project-search": "otherProjects",
 }
 
+_PHRASED_AS_A_SEARCH = {LAW_LOOKUP_OPERATION: LEGAL_DATABASE}
+
 
 def _member(operation: PinnedOperation) -> Member:
+    status: str | None
     status, step = _WORKSPACE_PHRASING
     if operation.name in _STEPS:
         status, step = OPERATION_STATUS_KEYS[operation.name], _STEPS[operation.name]
+    corpus = _PHRASED_AS_A_SEARCH.get(operation.name)
+    if corpus is not None:
+        status, step = None, corpus
     return Member(
         name=operation.tool,
         status=status,
@@ -124,6 +132,7 @@ def _member(operation: PinnedOperation) -> Member:
         writes_project_state=operation.writes_directly,
         scripts=Scripts.IN_THE_RUN,
         evidence=presenter_for(operation.name).evidence,
+        corpus=corpus,
     )
 
 
