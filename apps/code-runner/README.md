@@ -2,7 +2,8 @@
 
 A stateless HTTP service that runs one agent-written JavaScript (or TypeScript) ES module in a fresh
 V8 isolate with no network, and returns the module's result and the files it wrote. It is the runtime
-behind the agent's `execute` tool ([`docs/design/agent-code-execution.md`](../../docs/design/agent-code-execution.md)).
+behind the agent's `execute` tool ([`docs/design/agent-code-execution.md`](../../docs/design/agent-code-execution.md)) and the
+MCP door's `script-run`, the same for an outside agent (`apps/workspace/bff/agent-api/script-run.ts`).
 
 It runs self-hosted [workerd](https://github.com/cloudflare/workerd) with Cloudflare's
 `@cloudflare/computer` package (MIT) and its `CodemodeBackend`: the backend builds a module graph from

@@ -678,10 +678,19 @@ draft.
 Some native tools have no operation, so the exposure config has no entry for them:
 `execute` runs the agent's own JavaScript in the code runner and keeps the files in
 the conversation's working directory
-([agent-code-execution.md](../design/agent-code-execution.md)). It is how the agent
-works, not a capability of the office's workspace, and a calling agent has its own
-code execution. The files reach the project only through `conversation_draft_file`
-(the catalog operation `conversation-draft-file`, pinned as a tool).
+([agent-code-execution.md](../design/agent-code-execution.md)). The files reach the
+project only through `conversation_draft_file` (the catalog operation
+`conversation-draft-file`, pinned as a tool).
+
+An outside agent has the same code mode as `script-run` (`script-run.ts`), offered on
+the office door, in both modes, whenever `CODE_RUNNER_URL` is set. The module runs in
+the same runner and calls the operations it names in `operations` through
+`callOperationTool`, so each call is the call `call-operation` makes: the person's
+rights, the exposure config, the read gate. Inside a script an operation the
+confirmation gate would put to the person (`needsThePerson` in `confirmation.ts`: a
+destructive write, a decision only the person makes) is refused with the advice to call
+it on its own, because a script cannot stop for the person's yes. The run returns its
+value, output, its calls and the files it wrote, base64 up to 4 MiB in all.
 
 ## Surface parity: canvas and chat
 

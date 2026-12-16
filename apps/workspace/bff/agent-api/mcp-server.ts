@@ -43,6 +43,7 @@ import { DOOR_CACHE_HINTS } from './door/cache-hints'
 import { OFFICE_SERVER_NAME, PLATFORM_SERVER_NAME } from './server-name'
 import { META_TOOL_ICONS, serverIcons } from './icons'
 import { META_OUTPUT_SCHEMAS } from './meta-output-schemas'
+import { SCRIPT_RUN, SCRIPT_RUN_TOOL, offersScriptRun, runScript } from './script-run'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { ASK_CREATE, TASKS_EXTENSION, offersAskTasks, registerAskTasks, runAskCreate } from './ask-calls'
@@ -163,6 +164,21 @@ function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra):
       (args: unknown, req: ServerContext) => handlers[name](args, req),
     )
   }
+  registerScriptRun(server, ctx)
+}
+
+function registerScriptRun(server: McpServer, ctx: McpCallContext): void {
+  if (!offersScriptRun(ctx.principal)) return
+  server.registerTool(
+    SCRIPT_RUN,
+    {
+      title: SCRIPT_RUN_TOOL.title,
+      description: SCRIPT_RUN_TOOL.description,
+      inputSchema: fromJsonSchema(SCRIPT_RUN_TOOL.inputSchema as JsonSchemaInput),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    (args: unknown) => runScript(ctx, args),
+  )
 }
 
 function registerOperationTool(server: McpServer, ctx: McpCallContext, era: McpEra, op: AgentOperation): void {
@@ -212,6 +228,7 @@ function registerOperationTools(server: McpServer, ctx: McpCallContext, era: Mcp
     },
     (args: unknown) => reportMissingOperation(ctx, args),
   )
+  registerScriptRun(server, ctx)
 }
 
 export type McpEra = 'modern' | 'legacy'

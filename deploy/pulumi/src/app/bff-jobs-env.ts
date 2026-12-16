@@ -9,6 +9,7 @@ type EnvVar = k8s.types.input.core.v1.EnvVar;
 const BFF_JOBS_OVERRIDES = new Set(["OTEL_SERVICE_NAME", "SHUTDOWN_DRAIN_MS"]);
 
 const BFF_JOBS_WITHHELD = new Set([
+  "CODE_RUNNER_URL",
   "LANGFUSE_HOST",
   "LANGFUSE_PUBLIC_URL",
   "LANGFUSE_PROJECT_ID",

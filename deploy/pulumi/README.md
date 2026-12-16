@@ -479,7 +479,7 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `websiteSmtpUser` / 🔒 `websiteSmtpPassword` | unset | The Google Workspace user the forms send through `smtp.gmail.com`, and its app password. Set both or neither; on `dev` and `prod` in the stack's ESC environment (`pulumi env set $ESC pulumiConfig.grid-oib:websiteSmtpPassword … --secret`). The user must be allowed to send as the site's contact address (Gmail, "Send mail as"), or Gmail rewrites the confirmation's sender |
 | 🔒 `attioApiKey` | unset | An Attio API key with write access to people and notes: each enquiry upserts the person by email and attaches the enquiry as a note |
 | **The code runner** (`apps/code-runner`): the `code-runner` Deployment, Service, PDB and KEDA ScaledObject behind the agent's `execute` tool, and the `code-runner-agent-only` NetworkPolicy. Image `code-runner`, built by CI from `apps/code-runner`. Off by default | | |
-| `codeRunnerEnabled` | `false` | Deploy the runner and set `CODE_RUNNER_URL` on the chat tier and `agent-worker` |
+| `codeRunnerEnabled` | `false` | Deploy the runner and set `CODE_RUNNER_URL` on the chat tier, `agent-worker` and `frontend` (the MCP door's `script-run`) |
 | `codeRunnerImage` | `<imageRegistry>/code-runner:<imageTag>` | A full image reference instead of the commit's own build; the staging deploy sets it to the ref it resolved |
 | `codeRunnerMinReplicas` / `codeRunnerMaxReplicas` | `2` / `10` | The ScaledObject's bounds |
 | `codeRunnerCpuTargetPercent` | `70` | CPU utilisation the ScaledObject scales on (CPU only: an idle pod already holds more than its memory request would allow a memory trigger) |
