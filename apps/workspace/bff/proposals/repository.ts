@@ -19,6 +19,7 @@ export interface NewProposedChange {
   originMessageId: string | null
   originCardIndex?: number | null
   originTraceId?: string | null
+  ownShelfOf?: string | null
 }
 
 export interface InsertedProposedChange {

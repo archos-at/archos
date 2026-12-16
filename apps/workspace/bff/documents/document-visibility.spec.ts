@@ -128,8 +128,6 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "Which of a sheet's revisions is current, for the status of a sheet `getAccessibleDocument` read first. Ids, numbers and states, no fact.",
   'lib/documents/sheet-revisions-repository.ts#listRevisionItems|documentAnnotations':
     "The items of a sheet the revisions list or one revision read through `getAccessibleDocument` first: ids, numbers and their open or closed times.",
-  'lib/documents/sheet-revisions-repository.ts#countRevisionChanges|documentAnnotations':
-    'How many changes a comparison wrote on each revision of a sheet the revisions list or one revision read through `getAccessibleDocument` first. Counts per version id, no fact.',
   'lib/documents/version-repository/lookup.ts#listDocumentVersions|documentVersions':
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
   'lib/documents/version-repository/lookup.ts#listVersionsToServe|documentVersions':

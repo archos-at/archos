@@ -125,7 +125,8 @@ export const documentRevisionGet = mergeOperations({
     'the text versions of document-version-get. `view`: `list` newest first with number, title-block code and date, ' +
     'uploader and review; `one` (the default) one revision as it stood (`params.versionId` from the list) with its ' +
     'items as of `asOf`; `question` whether this document looks like the next revision of another, to put to the ' +
-    'person once; `changes` what changed since the revision before, page by page, each change in words with its box; ' +
+    'person once; `changes` what changed since the revision before, page by page, each change in words with its box, ' +
+    'or that the revision is still being read or compared; ' +
     '`compare` marks what changed on one page against an older document (`body.older`), or lays a consultant’s plan ' +
     'on ours (openings, moved parts), and stores nothing. Link, answer, align or note with document-revision-change; ' +
     'upload the next revision with document-upload `as: revision`.',

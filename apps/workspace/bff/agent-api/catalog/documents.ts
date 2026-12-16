@@ -365,7 +365,9 @@ export const documentsOperations = [
     summary: 'Read a document’s ingestion status',
     description:
       `Where the document is in reading and indexing: \`status\` is one of ${DOCUMENT_STATUSES.join(', ')}. Poll it after ` +
-      'an upload; on `failed` call document-reingest, on a stuck run document-reingest `act: cancel`.',
+      'an upload; on `failed` call document-reingest, on a stuck run document-reingest `act: cancel`. `comparison` says ' +
+      'where the drawing comparison of the current revision stands (`status` and `changes` as document-revision-get ' +
+      '`view: changes` reads them); once it found changes, `revision.changeSummary` says what it found.',
     method: 'GET',
     path: '/api/documents/[id]/status',
     params: documentParams,
