@@ -48,8 +48,8 @@ const VISIBLE_TAKEOFF_ROWS = 40
 function useNumberFormat(): (value: number | null, digits?: number) => string {
   const { locale } = useLocale()
   return useMemo(() => {
-    const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
-    const integer = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
+    const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2, signDisplay: 'negative' })
+    const integer = new Intl.NumberFormat(locale, { maximumFractionDigits: 0, signDisplay: 'negative' })
     return (value, digits = 2) => (value === null ? '—' : (digits === 0 ? integer : format).format(value))
   }, [locale])
 }

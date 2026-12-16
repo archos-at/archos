@@ -597,7 +597,7 @@ export function IfcPropertyPanel({ element, isLoading, error }: IfcPropertyPanel
               <div key={name} className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">{name}</dt>
                 <dd className="text-right font-medium tabular-nums">
-                  {(Math.round(value * 1000) / 1000).toLocaleString(locale)}
+                  {value.toLocaleString(locale, { maximumFractionDigits: 3, signDisplay: 'negative' })}
                 </dd>
               </div>
             ))}
