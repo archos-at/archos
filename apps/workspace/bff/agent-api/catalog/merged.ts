@@ -22,7 +22,7 @@ export type MergedOperationName = Merged['name']
 
 export const VARIANTS_OF_ROUTES = variantsOfRoutes(MERGED_OPERATIONS)
 
-export { isVariantRoute, variantKeyOfRoute, variantOfRoute } from './merged-routes'
+export { isVariantRoute, routeNamesOf, variantKeyOfRoute, variantOfRoute } from './merged-routes'
 
 const mergedByName = new Map<string, MergedOperation>(MERGED_OPERATIONS.map((op) => [op.name, op]))
 

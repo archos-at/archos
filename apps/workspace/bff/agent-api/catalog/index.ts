@@ -212,6 +212,8 @@ export function findOperation(name: string): AgentOperation | undefined {
 
 export {
   MERGED_OPERATIONS,
+  isVariantRoute,
+  routeNamesOf,
   findMergedOperation,
   variantKeyOfRoute,
   variantOfRoute,
