@@ -1,6 +1,6 @@
 # Our agent is one client of the door
 
-**Status:** design, 2026-12-16, revised after review. Step 0 is built (#2708); the rest is not.
+**Status:** design, 2026-12-16, revised after review. Step 0 is built (#2708); step 1 is built (the credential, the earned grant and the guard); the rest is not.
 **Related:** ADR-0225 (decides the rule), ADR-0122 (every capability is an operation), ADR-0124 (agents consult the agent),
 ADR-0221 (the agent gets every capability from the MCP server), ADR-0223 (merged
 operations), [`agent-surface.md`](../architecture/agent-surface.md),
@@ -122,15 +122,16 @@ backend's context kind (rows 8, 22, 34 to 37).
 
 ### The guard
 
-Step 1 adds `apps/workspace/bff/agent-api/caller-kind.spec.ts`. It reads every
-non-spec `.ts` under `apps/workspace/bff` and `apps/workspace/app` and fails on
-a read of the caller's kind outside its allow-list: `principal.actor`,
-`'external_agent'`, `audienceOf(`, `callDoorOf(`, `actingDoor()`,
-`pinnedForTurn`, `LEGACY_AGENT_KIND` as a door, and `kindOf(` from
-`conversation-context`. `isAgentKind` on a stored `authorKind` is allowed by
-pattern (row 44). Each allow-list entry names its row in the table above. The
-spec also fails on an entry that no longer matches, so the list only shrinks.
-When the plan is done, it holds rows 1, 2, 31, 32, 39, 40 and 41.
+`apps/workspace/bff/agent-api/caller-kind.spec.ts` (step 1) parses every
+production source and fails on a read of a principal's `actor`, and on the
+literal `'external_agent'` outside `principal.ts`, where a credential is
+verified, and the platform door's test script. After step 1 nothing reads the
+actor: rows 7, 9 to 12, 20, 21, 29 and 39 read `credential` instead, with the
+same outcome for every caller. Step 2 extends the guard to `audienceOf(`,
+`callDoorOf(`, `actingDoor()`, `pinnedForTurn`, `LEGACY_AGENT_KIND` as a door,
+and `kindOf(` from `conversation-context`, each allow-list entry naming its row
+in the table above; when the plan is done it holds rows 1, 2, 31, 32, 39, 40
+and 41.
 
 ## The exposure row
 
