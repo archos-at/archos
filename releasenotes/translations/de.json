@@ -1960,6 +1960,10 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, bearbeitet Projekte jetzt mit fünf statt siebenunddreißig Tools: Er findet, liest, ändert und prüft ein Projekt und führt die Projektaufnahme durch. Jede Änderung bestätigen Sie weiterhin einzeln in einem eigenen Schritt. Die bisher verwendeten Tools funktionieren weiterhin."
   },
   {
+    "en": "An agent you connect to ARCHOS now learns, as it connects, what it can work on here, one line per area, so it looks for what you ask instead of assuming it cannot do it.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, erfährt jetzt beim Verbinden für jeden Bereich in einer eigenen Zeile, woran er hier arbeiten kann, und sucht so nach dem, was Sie anfordern, statt anzunehmen, dass er es nicht kann."
+  },
+  {
     "en": "An annotation can now be a finding of a check: a deviation, undecidable, met, or an area that could not be read. Each state has its own line and sign on the sheet, so it reads in a black-and-white print too, and the list shows the evidence under it.",
     "de": "Eine Annotation kann jetzt ein Prüfergebnis sein: Abweichung, nicht entscheidbar, erfüllt oder ein nicht lesbarer Bereich. Jeder Status hat auf dem Plan eine eigene Linie und ein eigenes Zeichen, sodass er auch im Schwarz-Weiß-Ausdruck erkennbar ist. Die Liste zeigt darunter die Belege."
   },
