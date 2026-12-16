@@ -443,18 +443,18 @@ describe('a refusal names the next call the caller has', () => {
   })
 })
 
-type Node = { properties?: Record<string, Node & { enum?: string[] }> }
+type SchemaNode = { properties?: Record<string, SchemaNode & { enum?: string[] }> }
 
 function selectorFieldsOf(op: AgentOperation): ('query' | 'body' | 'fields')[] {
   const found: ('query' | 'body' | 'fields')[] = []
-  const has = (node: Node | undefined) => {
+  const has = (node: SchemaNode | undefined) => {
     const scope = node?.properties?.scope?.enum
     return Boolean(scope?.includes(OFFICE_SHELF) && !scope.includes('session') && node?.properties?.projectId)
   }
   try {
-    if (op.query && has(toJsonSchema(op.query) as Node)) found.push('query')
+    if (op.query && has(toJsonSchema(op.query) as SchemaNode)) found.push('query')
     if (op.body) {
-      const body = toJsonSchema(op.body) as Node
+      const body = toJsonSchema(op.body) as SchemaNode
       if (has(body)) found.push('body')
       if (has(body.properties?.fields)) found.push('fields')
     }
@@ -477,7 +477,7 @@ describe('one word for the shelf: every operation that targets one takes `shelf`
   })
 
   it.each(SELECTOR_ROUTES.map((op) => [op.name, op] as const))('%s shows shelf and no scope or projectId in its input', (_name, op) => {
-    const schema = inputSchemaOf(op) as Node & { required?: string[] }
+    const schema = inputSchemaOf(op) as SchemaNode & { required?: string[] }
     expect(schema.properties?.[SHELF_WORD]).toMatchObject({ type: 'string', description: expect.stringContaining(OFFICE_SHELF) })
     expect(JSON.stringify(schema.properties?.[SHELF_WORD])).toContain(PERSONAL_SHELF)
     expect(JSON.stringify(schema.properties?.[SHELF_WORD])).toContain('project-list')
