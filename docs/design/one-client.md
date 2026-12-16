@@ -308,6 +308,31 @@ for `script-run` and `execute` alike: `execute` sends what is left in
    `agent_operation_called`, 30 days, 35 calls, all outside agents) p50 0.15 s,
    p95 22.7 s; `dxf-measure` and `drawing-measure` none. The hop alone is open
    until our agent's calls run through the door on dev.
+   **`passage_read` stays native.** Our agent's counterpart of `passage-read`
+   is `read_file` over its mounted files, a different engine (the file
+   service's page text, paths, folder cards, versions) and one of its hottest
+   reads. On dev, native `read_file` (Langfuse, about 100 calls, 2026-12-15 to
+   16) p50 0.02 s, p95 0.12 s; the door's `passage-read` (PostHog
+   `agent_operation_called`, 30 days, 57 calls) p50 0.09 s, p95 0.92 s. A hot
+   read that is slower through the door without better answers does not move.
+   **`knowledge_search` waits on a licence decision.** The door is not slower
+   (native p50 1.45 s, p95 6.4 s on dev; the door's `knowledge-search` p50
+   0.86 s, p95 5.8 s), but a licensed passage (ADR-0164) reaches our agent
+   natively as a placeholder its turn holds and expands with the quote cap
+   (`licensed_body`, `licensed_text.py`). The backend endpoint binds no such
+   capture, so through the door every client gets the withheld note, and the
+   shared source record carries only the quotable part (`quotable`). Moving the
+   search would cost our agent the licensed text of an office's standards.
+   Carrying it across the door to a turn whose decision allows it is the
+   owner's decision: it hands licensed text to a credential through the MCP
+   door. The same seam holds `look`'s reading of a licensed copy. Two more
+   things the move needs: the shared source record lacks fields the citations
+   read (`folder_path`, `provenance`, `regions`, `version`, `licence`,
+   `stored_image_index`, `project`), and the engine's `retrieve.knowledge_search`
+   span and literal-search status, which the loop eval reads from the turn,
+   must be replayed into the turn. Our client would send `excerpts` at its
+   maximum: natively the model reads every ranked hit's passage (16 by
+   default), while the door shows 6 and only the headers of the rest.
 5. **The shortcuts retire** (rows 14, 15, 19), once the golden run shows search
    and descriptions do their job.
 
