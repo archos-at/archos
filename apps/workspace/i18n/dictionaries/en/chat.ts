@@ -1159,6 +1159,8 @@ export const chat = {
       more: '+{count} more',
       moreAllFound: '+{count} more, all with a result',
       fewer: 'Show fewer',
+      gist: '{count, plural, one {#\u00A0action} other {#\u00A0actions}}',
+      gistMisses: '{count, plural, one {#\u00A0without a result} other {#\u00A0without a result}}',
       times: '×{count}',
       innerQuote: '‘{text}’',
       readOff: 'read off, not measured',

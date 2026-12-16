@@ -1,13 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
 import type { ChatMessage } from '@/features/chat/types'
 import type { Translator } from '@/i18n'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
-import {
-  FOLD_HOLD_MS,
-  answerGist,
-  turnEnding,
-} from '../components/chat-area/chat-area-helpers'
+import { answerGist, turnEnding } from '../components/chat-area/chat-area-helpers'
 
 export function useTurnStatus({
   displayableMessages,
@@ -15,8 +11,6 @@ export function useTurnStatus({
   currentUserMessageId,
   turns,
   turnLive,
-  hydratedIds,
-  prefersReducedMotion,
   failedTurnIdsRef,
   t,
 }: {
@@ -25,8 +19,6 @@ export function useTurnStatus({
   currentUserMessageId: ChatStoreWithHydration['currentUserMessageId']
   turns: ChatStoreWithHydration['turns']
   turnLive: boolean
-  hydratedIds: Set<string>
-  prefersReducedMotion: boolean
   failedTurnIdsRef: { current: Set<string> }
   t: Translator
 }) {
@@ -48,9 +40,6 @@ export function useTurnStatus({
     return steps
   }
 
-  const currentTurnHasSteps = currentUserMessageId
-    ? getStepsForUserMessage(currentUserMessageId).length > 0
-    : false
   const currentTurn = useMemo(() => {
     if (!currentUserMessageId) return null
     const index = displayableMessages.findIndex((m) => m.id === currentUserMessageId)
@@ -79,31 +68,6 @@ export function useTurnStatus({
     Boolean(currentTurn?.answerBegun) ||
     (currentUserMessageId !== null && answerBegunFor === currentUserMessageId)
 
-  const renderedIdsRef = useRef(new Set<string>())
-  const foldStarts =
-    turnLive &&
-    currentTurnHasSteps &&
-    currentTurn?.answerBegun &&
-    currentTurn.answerId &&
-    !hydratedIds.has(currentTurn.answerId) &&
-    !renderedIdsRef.current.has(currentTurn.answerId)
-      ? currentTurn.answerId
-      : null
-  const [foldHoldId, setFoldHoldId] = useState<string | null>(null)
-  const [releasedHoldId, setReleasedHoldId] = useState<string | null>(null)
-  if (foldStarts && foldStarts !== foldHoldId && foldStarts !== releasedHoldId)
-    setFoldHoldId(foldStarts)
-  useEffect(() => {
-    if (!foldHoldId || releasedHoldId === foldHoldId) return
-    const timer = setTimeout(
-      () => setReleasedHoldId(foldHoldId),
-      prefersReducedMotion ? 0 : FOLD_HOLD_MS
-    )
-    return () => clearTimeout(timer)
-  }, [foldHoldId, releasedHoldId, prefersReducedMotion])
-  const holdId = foldStarts ?? foldHoldId
-  const heldAnswerId = holdId && releasedHoldId !== holdId ? holdId : null
-
   const [turnNote, setTurnNote] = useState({ live: turnLive, text: '' })
   if (turnNote.live !== turnLive) {
     let text = ''
@@ -130,5 +94,5 @@ export function useTurnStatus({
     setTurnNote({ live: turnLive, text })
   }
 
-  return { getStepsForUserMessage, answerHasBegun, heldAnswerId, renderedIdsRef, turnNote }
+  return { getStepsForUserMessage, answerHasBegun, turnNote }
 }

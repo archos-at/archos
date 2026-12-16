@@ -3,12 +3,11 @@ import { type LinkSelection, type WorkRound } from '../../../lib/work-list'
 import { type BasisLine } from '../../../lib/derivation-basis'
 import { type CardLink } from '../SourceCard'
 import { type FanCard } from '../../../lib/retrieval-rounds'
+import { type FileWork } from '../../../lib/file-work'
 
 export const EDGE_STROKE = 'color-mix(in oklch, var(--foreground) 18%, transparent)'
 
-export type HandleSpec = { id: string; left: string }
-
-export type FlowNodeType = 'framing' | 'round' | 'sourceColumn' | 'findings'
+export type FlowNodeType = 'framing' | 'round' | 'files' | 'sourceColumn' | 'findings'
 
 export interface FlowNode {
   id: string
@@ -17,17 +16,10 @@ export interface FlowNode {
   data: Record<string, unknown>
 }
 
-export const CENTRE_BOTTOM: HandleSpec = { id: 'c-bottom', left: '50%' }
-
-export const CENTRE_TOP: HandleSpec = { id: 'c-top', left: '50%' }
-
-export const CENTRE_OUT: HandleSpec = { id: 'out', left: '50%' }
-
 export type FramingData = {
   label: string
   question: string
   escalation?: string
-  sources: HandleSpec[]
 }
 
 export type SourceColumnData = {
@@ -35,7 +27,6 @@ export type SourceColumnData = {
   grouped: boolean
   groupLabel: string
   colW?: number
-  inTop: number
   live: boolean
   onSelect: (selection: LinkSelection | null) => void
   onToggleFold: (key: string) => void
@@ -62,20 +53,25 @@ export type FindingsData = {
   compact: boolean
   truncation?: { before: string; step?: string; after: string; mono: boolean }
   limits?: { label: string; lines: Array<{ text: string; warn: boolean }> }
-  targets: HandleSpec[]
-  source: HandleSpec
+}
+
+export type FilesData = {
+  label: string
+  step: number
+  heading: string
+  works: readonly FileWork[]
 }
 
 export type RoundData = {
   label: string
+  step: number
   sub: string
   text: string
   actions: string[]
   calls?: WorkRound
   compact: boolean
+  live: boolean
   linking: RowLinking
-  targets: HandleSpec[]
-  sources: HandleSpec[]
   foldable: boolean
   folded: boolean
   foldSummary: string

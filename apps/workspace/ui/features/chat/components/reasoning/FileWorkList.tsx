@@ -16,7 +16,6 @@ import { AnimatePresence, motion, motionInstant, motionQuick, motionQuickExit } 
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
-import { SectionLabel } from '@/components/ui/section-label'
 import { PagePlaceDialog, useOpenPlace, type PagePlace } from '@/features/knowledge'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
@@ -28,6 +27,7 @@ import { formatElapsed } from '../../hooks/use-elapsed-seconds'
 import {
   LONG_RUN_MS,
   fileDisplayName,
+  fileWorkHeading,
   resultText,
   type FilePhase,
   type FileRunInput,
@@ -283,17 +283,15 @@ export const FileWorkRow: FC<{ work: FileWork; defaultOpen?: boolean }> = ({ wor
 export const FileWorkList: FC<{ works: readonly FileWork[]; className?: string }> = ({ works, className }) => {
   const t = useTranslations(chatCopy)
   if (works.length === 0) return null
-  const files = works.some((work) => work.file)
-  const calculations = works.some((work) => !work.file)
-  const heading = files && calculations ? 'both' : files ? 'files' : 'calculations'
   return (
-    <section data-testid="file-work" className={cn('flex flex-col gap-1', className)}>
-      <SectionLabel as="h3">{t(`thinking.files.heading.${heading}`)}</SectionLabel>
-      <ul aria-label={t(`thinking.files.heading.${heading}`)} className="flex flex-col">
-        {works.map((work) => (
-          <FileWorkRow key={work.key} work={work} />
-        ))}
-      </ul>
-    </section>
+    <ul
+      data-testid="file-work"
+      aria-label={t(`thinking.files.heading.${fileWorkHeading(works)}`)}
+      className={cn('flex flex-col', className)}
+    >
+      {works.map((work) => (
+        <FileWorkRow key={work.key} work={work} />
+      ))}
+    </ul>
   )
 }

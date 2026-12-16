@@ -219,6 +219,23 @@ export function lookGroupRow(group: LookStepGroup): WorkRow {
 
 export const allRows = (round: WorkRound): WorkRow[] => [...round.rows, ...round.more]
 
+export interface RoundGist {
+  calls: number
+  misses: number
+  verbs: WorkRow['action']['verb'][]
+}
+
+export function roundGist(round: WorkRound): RoundGist {
+  const rows = allRows(round)
+  const verbs: RoundGist['verbs'] = []
+  for (const row of rows) if (!verbs.includes(row.action.verb)) verbs.push(row.action.verb)
+  return {
+    calls: rows.reduce((total, row) => total + (row.fold?.count ?? 1), 0),
+    misses: rows.filter((row) => severity(row) < 2).length,
+    verbs,
+  }
+}
+
 export const placedLookIds = (rounds: readonly WorkRound[]): Set<string> =>
   new Set(
     rounds.flatMap((round) => [

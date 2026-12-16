@@ -4,8 +4,6 @@ import { cn } from '@/lib/utils'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { sourceSignalStyle } from '@/features/layout/components/SourceSignalChip'
-import { SectionLabel } from '@/components/ui/section-label'
 import { AuthorityTag, labelNamesAuthority } from '../AuthorityTag'
 import { KIND_TO_SIGNAL, type SourceSignal } from '@/lib/source-kinds'
 import {
@@ -59,9 +57,6 @@ const RoundLoci: FC<{ loci: RoundLocus[]; marked: boolean; repeatLabel: string }
 export type CardLink = 'selected' | 'linked' | 'receded'
 
 export const RECEDED = 'opacity-60'
-export const FOLDER_TAB_H = 22
-export const FOLDER_TAB =
-  'ml-2.5 inline-flex h-[22px] items-center gap-1 self-start rounded-t-md px-2 leading-[14px]'
 
 export const UNCITED_DIM = 'opacity-75'
 
@@ -75,7 +70,6 @@ export const SourceCard: FC<{
   const t = useTranslations(chatCopy)
   const tabLabel = documentTabLabel(doc, t)
   const Icon = SIGNAL_ICON[KIND_TO_SIGNAL[doc.kind]]
-  const tint = sourceSignalStyle(doc.tint)
   const used = isCited(doc)
   const numbers = citationNumbers(doc)
   const allRepeat = !!loci && loci.length > 0 && loci.every((locus) => locus.repeat)
@@ -99,37 +93,36 @@ export const SourceCard: FC<{
         link === 'receded' && RECEDED
       )}
     >
-      {/* Folder tab — tinted, seated on the card's top-left. */}
-      <SectionLabel
-        className={cn(FOLDER_TAB, 'max-w-[calc(100%-0.625rem)]')}
-        style={{ backgroundColor: tint.backgroundColor, color: tint.color }}
-      >
-        {/* The glyph is dropped when a badge is shown: at column width the tab
-            fits roughly one of icon / badge / full label, and "RIS" carries the
-            provenance in TEXT — which satisfies the same a11y rule the icon
-            exists for (colour is never the only carrier). */}
-        {!showAuthority && (
-          <Icon
-            className="size-2.5 shrink-0"
-            style={{ color: `var(--source-${doc.tint})` }}
-            aria-hidden="true"
-          />
-        )}
-        {showAuthority && <AuthorityTag authority={doc.authority} label={tabLabel} />}
-        <span className="truncate">{tabLabel}</span>
-      </SectionLabel>
-
-      {/* Card body. A document that was read but never cited sits back
-          (dashed hairline, muted ink) so it never reads as grounding the answer
-          did not use; the one the reader tapped wears a full outline. */}
+      {/* The kind is the card's first line: its glyph in the kind's hue,
+          its word in muted ink. A document read but never cited lies flat on
+          the desk with its hairline; the one the reader tapped wears a full
+          outline. */}
       <div
         className={cn(
           'bg-card relative min-w-0 flex-1 rounded-surface px-3 py-2.5 shadow-xs hyphens-auto [overflow-wrap:break-word] [hyphenate-limit-chars:10_4_4]',
-          !used && !live && 'border border-dashed shadow-none',
+          !used && !live && 'border-base border bg-transparent shadow-none',
           !used && !live && link !== 'receded' && UNCITED_DIM,
           link === 'selected' && 'ring-foreground ring-1'
         )}
       >
+        <span
+          data-source-kind=""
+          className="text-muted-foreground mb-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-4 font-medium"
+        >
+          {/* "RIS" carries the provenance in TEXT, so a badge replaces the
+              glyph (colour is never the only carrier). */}
+          {showAuthority ? (
+            <AuthorityTag authority={doc.authority} label={tabLabel} />
+          ) : (
+            <Icon
+              className="size-3 shrink-0"
+              style={{ color: `var(--source-${doc.tint})` }}
+              aria-hidden="true"
+            />
+          )}
+          <span className="truncate">{tabLabel}</span>
+        </span>
+
         {/* The keyboard's way to the card's own toggle: a real button under the
             content, named by the document as the card names it, pressed while the card is the
             selection. The chip and the markers sit above it (`relative z-10`),
@@ -161,7 +154,7 @@ export const SourceCard: FC<{
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] leading-[19px]">
             {location && (
               <span
-                className="bg-muted text-foreground rounded-control px-1.5 tabular-nums"
+                className="text-muted-foreground tabular-nums"
                 title={locationDetail}
               >
                 {loci ? (
@@ -242,7 +235,7 @@ export const BareSourceCard: FC<{
     <div role="listitem" data-source-card className="flex min-w-0 flex-col">
       <div
         className={cn(
-          'bg-card min-w-0 flex-1 rounded-surface border border-dashed px-3 py-2.5',
+          'border-base min-w-0 flex-1 rounded-surface border px-3 py-2.5',
           UNCITED_DIM
         )}
       >

@@ -31,6 +31,7 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
     retrievalLedger,
     live,
     sourceCards,
+    works,
   } = props
   const t = useTranslations(chatCopy)
   const showTechnicalReasoning = useLayoutStore((s) => s.showTechnicalReasoning)
@@ -111,6 +112,7 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
           escalationReason,
           ...(retrievalLedger ? { retrievalLedger } : {}),
           live,
+          ...(works ? { works } : {}),
         },
         t,
         layout,
@@ -127,6 +129,7 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
       escalationReason,
       retrievalLedger,
       live,
+      works,
       t,
       layout,
       cards,

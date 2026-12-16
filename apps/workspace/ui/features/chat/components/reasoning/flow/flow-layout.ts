@@ -8,7 +8,13 @@ export const GROUPED_MAX_W = 420
 
 const COL_GAP = 14
 
-export const ROW_GAP = 40
+export const ROW_GAP = 20
+
+export const GUTTER = 28
+
+export const SPINE_X = 10
+
+export const SPINE_Y = 10
 
 export const PAD = 24
 

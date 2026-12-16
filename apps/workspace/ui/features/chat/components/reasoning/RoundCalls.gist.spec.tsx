@@ -1,0 +1,98 @@
+import type { ReactElement } from 'react'
+import { render as renderPlain, screen } from '@/test-utils'
+import { I18nProvider } from '@/i18n/context'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, test } from 'vitest'
+import { installLayoutObservers } from '@/test-utils/layout-observers'
+import {
+  MOCKUP_QUESTION,
+  foldScene,
+  mockupCitations,
+  mockupLiveScene,
+  mockupScene,
+} from '@/test-utils/work-list-scenes'
+import { useLayoutStore } from '@/features/layout/store'
+import { roundGist, workRounds } from '../../lib/work-list'
+import { ChatThinking } from '../ChatThinking'
+import { RoundCalls } from './WorkList'
+
+const render = (ui: ReactElement) =>
+  renderPlain(
+    <I18nProvider initialLocale="de" fixedLocale>
+      {ui}
+    </I18nProvider>
+  )
+
+afterEach(() => useLayoutStore.setState({ showTechnicalReasoning: false }))
+
+describe('a settled step says its work in one line and opens to every call', () => {
+  const [first] = workRounds(foldScene(mockupScene()))
+
+  test('the gist counts every call, names the kinds once, and counts what came back empty', () => {
+    expect(roundGist(first)).toEqual({ calls: 3, misses: 1, verbs: ['search', 'list'] })
+  })
+
+  test('folded, the step shows its gist and none of its rows; a tap shows them all', async () => {
+    const restore = installLayoutObservers()
+    const user = userEvent.setup()
+    render(<RoundCalls round={first} foldable />)
+    const gist = screen.getByTestId('work-round-gist')
+    expect(gist).toHaveTextContent('3 Aktionen · 1 ohne Ergebnis')
+    expect(gist).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryAllByTestId('work-row')).toHaveLength(0)
+
+    await user.click(gist)
+    expect(gist).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getAllByTestId('work-row')).toHaveLength(3)
+    restore()
+  })
+
+  test('a card the reader picked opens the step whose calls read it', () => {
+    const restore = installLayoutObservers()
+    const callIds = first.rows[0]!.callIds
+    render(
+      <RoundCalls
+        round={first}
+        foldable
+        linking={{ selection: { key: 'card', callIds }, onSelect: () => {} }}
+      />
+    )
+    expect(screen.getByTestId('work-round-gist')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getAllByTestId('work-row')).toHaveLength(3)
+    restore()
+  })
+
+  const herleitung = (live: boolean) =>
+    render(
+      <ChatThinking
+        steps={foldScene(live ? mockupLiveScene() : mockupScene())}
+        {...(live ? {} : { citations: mockupCitations() })}
+        isThinking={live}
+        defaultOpen
+        userQuestion={MOCKUP_QUESTION}
+      />
+    )
+
+  test('in the Herleitung a settled step folds its calls', () => {
+    const restore = installLayoutObservers()
+    herleitung(false)
+    expect(screen.getAllByTestId('work-round-gist').length).toBeGreaterThan(0)
+    restore()
+  })
+
+  test('a live step keeps every row, since people watch the agent work', () => {
+    const restore = installLayoutObservers()
+    herleitung(true)
+    expect(screen.queryByTestId('work-round-gist')).toBeNull()
+    restore()
+  })
+
+  test('with technical steps switched on in the profile, nothing folds', () => {
+    const restore = installLayoutObservers()
+    useLayoutStore.setState({ showTechnicalReasoning: true })
+    herleitung(false)
+    expect(screen.queryByTestId('work-round-gist')).toBeNull()
+    expect(screen.getAllByTestId('work-row').length).toBeGreaterThan(0)
+    restore()
+  })
+})
