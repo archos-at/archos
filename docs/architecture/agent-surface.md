@@ -1285,7 +1285,7 @@ that names two different shelves is refused. `knowledge-search` (a backend
 operation) takes it too: a project id becomes `shelf: project` with that
 `projectId` before the call leaves the BFF (`shelfWordOfSearch`). One refusal text
 (`shelfRefusalText`) answers a missing or wrong shelf everywhere and names the
-three choices and `project-list`. `shelf-word.spec.ts` fails on a route that has a
+three choices and `project-list`. `variants.spec.ts` fails on a route that has a
 `scope` enum with `office_shelf` and a `projectId` and no `shelfSelector`, so a new
 operation cannot drift. One call runs exactly one
 route; `describe-operation` with `variant` shows one branch, and a refusal points
