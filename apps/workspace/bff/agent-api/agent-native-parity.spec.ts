@@ -54,7 +54,7 @@ const OWED_AT_MOST = 0
 function nativeTools(): Set<string> {
   const tools = new Set<string>()
   for (const [name, exposure] of Object.entries(EXPOSURE)) {
-    const agent = (exposure as { agent?: unknown }).agent
+    const agent = (exposure as { shortcut?: unknown }).shortcut
     if (agent === 'tool') for (const route of routeNamesOfRow(name)) tools.add(pinnedToolName(route))
     if (typeof agent === 'string' && agent.startsWith('native:')) {
       tools.add(agent.slice('native:'.length).replace(/^canvas__/, ''))
@@ -71,7 +71,7 @@ describe('nothing for the agent alone', () => {
     )
     expect(
       unexplained,
-      'pin its operation (agent: \'tool\'), bind it (agent: native:<tool>) or list it in AGENT_ONLY'
+      'pin its operation (shortcut: \'tool\'), bind it (shortcut: native:<tool>) or list it in AGENT_ONLY'
     ).toEqual([])
   })
 

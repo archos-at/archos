@@ -1,16 +1,16 @@
 {
- "comment": "Who sees each capability: apps/workspace/bff/agent-api/exposure.config.ts, written by exposure.config.spec.ts (`task generate`). `agent` is true, false, \"tool\" (served to the in-product agent as a named tool, pinned_tools.json) or \"native:<tool>\" (the in-product agent uses that tool; the door hides the operation from it). `agentWrites` is how a write by the in-product agent runs: \"direct\", or null for a proposal. `appTools` are the MCP Apps views’ app-only tools (ADR-0142), each running the operation it names. A `variant` row is one value of a merged operation (`folder-change#create`), keyed `<operation>#<value>`; `routes` are the catalog operations it runs, one per shelf where it has one.",
+ "comment": "Who sees each capability: apps/workspace/bff/agent-api/exposure.config.ts, written by exposure.config.spec.ts (`task generate`). `external` is whether a person’s token is offered it, `agent` whether a turn is (a turn holds no sensitivity grant): true, false, \"tool\" (served to our agent as a named tool, pinned_tools.json) or \"native:<tool>\" (our agent’s client uses that tool; the door hides the operation from a turn). `turn` is the row’s need, where it has one: \"only\" a turn, or \"never\" a turn. Sensitivity and the person’s yes are properties of the operation, read against the call for every client. `agentWrites` is how a turn’s write runs: \"direct\", or null for a proposal. `appTools` are the MCP Apps views’ app-only tools (ADR-0142), each running the operation it names. A `variant` row is one value of a merged operation (`folder-change#create`), keyed `<operation>#<value>`; `routes` are the catalog operations it runs, one per shelf where it has one.",
  "operations": {
   "cross-project-search": {
    "kind": "catalog",
    "domain": "projects",
    "sensitivity": null,
-   "external": false,
+   "external": true,
    "agent": "tool",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
+   "reason": "Every agent looks things up in the office’s other projects: a turn within its conversation’s reach, a person’s token with the person’s reach. The route judges that reach and records the hand-out itself, so the read gate lets it through (selfJudged); our agent’s client serves the search and the brief as named tools that render the hits as citable sources"
   },
   "project-create": {
    "kind": "catalog",
@@ -62,10 +62,11 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "turn": "never",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)"
+   "reason": "how another agent consults the workspace’s agent; no turn asks, in a conversation or without one (ADR-0124, the recursion lock)"
   },
   "bim-model-query": {
    "kind": "catalog",
@@ -1849,12 +1850,12 @@
    "kind": "variant",
    "domain": "review",
    "sensitivity": null,
-   "external": false,
+   "external": true,
    "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided",
+   "reason": null,
    "routes": [
     "drawing-calibration-list"
    ]
@@ -2325,12 +2326,12 @@
    "kind": "variant",
    "domain": "projects",
    "sensitivity": null,
-   "external": false,
+   "external": true,
    "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)",
+   "reason": "Every agent looks things up in the office’s other projects: a turn within its conversation’s reach, a person’s token with the person’s reach. The route judges that reach and records the hand-out itself, so the read gate lets it through (selfJudged); our agent’s client serves the search and the brief as named tools that render the hits as citable sources",
    "routes": [
     "cross-project-projects"
    ]
@@ -2425,10 +2426,11 @@
    "sensitivity": null,
    "external": false,
    "agent": true,
+   "turn": "only",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds",
+   "reason": "the intake reading’s own reads and writes, which no person makes: the job sends a turn envelope with its id, which only that run holds, and the route checks the id; a person’s token has no job to name, and the rows move to a job credential once one exists",
    "routes": [
     "project-intake-reading-needs"
    ]
@@ -2479,12 +2481,12 @@
    "kind": "variant",
    "domain": "projects",
    "sensitivity": null,
-   "external": false,
+   "external": true,
    "agent": "tool",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)",
+   "reason": "Every agent looks things up in the office’s other projects: a turn within its conversation’s reach, a person’s token with the person’s reach. The route judges that reach and records the hand-out itself, so the read gate lets it through (selfJudged); our agent’s client serves the search and the brief as named tools that render the hits as citable sources",
    "routes": [
     "cross-project-brief"
    ]
@@ -2620,11 +2622,11 @@
    "domain": "projects",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "which base a project’s answers rest on is the person’s confirmation; the agent shows the base, the person confirms it",
+   "reason": null,
    "routes": [
     "project-base-confirm"
    ]
@@ -2761,10 +2763,11 @@
    "sensitivity": null,
    "external": false,
    "agent": true,
+   "turn": "only",
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds",
+   "reason": "the intake reading’s own reads and writes, which no person makes: the job sends a turn envelope with its id, which only that run holds, and the route checks the id; a person’s token has no job to name, and the rows move to a job credential once one exists",
    "routes": [
     "project-intake-reading-record"
    ]
@@ -2775,10 +2778,11 @@
    "sensitivity": null,
    "external": false,
    "agent": true,
+   "turn": "only",
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds",
+   "reason": "the intake reading’s own reads and writes, which no person makes: the job sends a turn envelope with its id, which only that run holds, and the route checks the id; a person’s token has no job to name, and the rows move to a job credential once one exists",
    "routes": [
     "project-intake-reading-withdraw"
    ]
@@ -3180,11 +3184,11 @@
    "domain": "conversations",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with its canvas tools while it answers",
+   "reason": null,
    "routes": [
     "answer-annotation-draft"
    ]
@@ -3435,11 +3439,11 @@
    "domain": "conversations",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with its canvas tools while it answers",
+   "reason": null,
    "routes": [
     "answer-annotation-create"
    ]
@@ -3491,11 +3495,11 @@
    "domain": "review",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "a photo comes from a person’s camera or disk into the item they write; the agent marks and replies with its own canvas tools, which carry none",
+   "reason": null,
    "routes": [
     "annotation-photo-upload"
    ]
@@ -3646,10 +3650,11 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "turn": "never",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them",
+   "reason": "the person decides a proposal, or undoes a change, on its own card: a card cannot decide a card, so no turn is offered it, and on a person’s token it runs only on their own yes",
    "routes": [
     "drawing-review-respond"
    ]
@@ -3799,11 +3804,11 @@
    "domain": "review",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "a person corrects a room outline they see on the sheet; the agent reports the rooms it read and never redraws one for them",
+   "reason": null,
    "routes": [
     "document-room-update"
    ]
@@ -3813,11 +3818,11 @@
    "domain": "review",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "a person undoes their own correction of a room outline; the agent never redraws or restores one for them",
+   "reason": null,
    "routes": [
     "document-room-correction-revert"
    ]
@@ -3826,12 +3831,12 @@
    "kind": "variant",
    "domain": "review",
    "sensitivity": null,
-   "external": false,
+   "external": true,
    "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided",
+   "reason": null,
    "routes": [
     "drawing-calibration-set"
    ]
@@ -3840,12 +3845,12 @@
    "kind": "variant",
    "domain": "review",
    "sensitivity": null,
-   "external": false,
+   "external": true,
    "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided",
+   "reason": null,
    "routes": [
     "drawing-calibration-withdraw"
    ]
@@ -4257,10 +4262,11 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "turn": "never",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)",
+   "reason": "how another agent consults the workspace’s agent; no turn asks, in a conversation or without one (ADR-0124, the recursion lock)",
    "routes": [
     "agent-ask-create"
    ]
@@ -4271,10 +4277,11 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "turn": "never",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)",
+   "reason": "how another agent consults the workspace’s agent; no turn asks, in a conversation or without one (ADR-0124, the recursion lock)",
    "routes": [
     "agent-ask-cancel"
    ]
@@ -4383,10 +4390,11 @@
    "sensitivity": null,
    "external": false,
    "agent": true,
+   "turn": "only",
    "agentWrites": "direct",
    "platform": false,
    "withheld": null,
-   "reason": "The agent stores the change it suggests as a proposal the person applies or dismisses on its card; creating one changes nothing in the workspace, so it runs directly. A person decides proposals and makes no proposal to themselves, and an outside agent writes as the person instead",
+   "reason": "The agent stores the change it suggests as a proposal the person applies or dismisses on its card; creating one changes nothing in the workspace, so it runs directly. A person’s token makes no proposal to that person: it writes as them, on their own yes where the operation asks for one, until a client may choose proposed writes",
    "routes": [
     "proposal-create"
    ]
@@ -4397,10 +4405,11 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "turn": "never",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them",
+   "reason": "the person decides a proposal, or undoes a change, on its own card: a card cannot decide a card, so no turn is offered it, and on a person’s token it runs only on their own yes",
    "routes": [
     "proposal-apply"
    ]
@@ -4411,10 +4420,11 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "turn": "never",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them",
+   "reason": "the person decides a proposal, or undoes a change, on its own card: a card cannot decide a card, so no turn is offered it, and on a person’s token it runs only on their own yes",
    "routes": [
     "proposal-dismiss"
    ]
@@ -4425,10 +4435,11 @@
    "sensitivity": null,
    "external": true,
    "agent": false,
+   "turn": "never",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them",
+   "reason": "the person decides a proposal, or undoes a change, on its own card: a card cannot decide a card, so no turn is offered it, and on a person’s token it runs only on their own yes",
    "routes": [
     "agent-change-undo"
    ]
@@ -4807,10 +4818,11 @@
    "sensitivity": null,
    "external": false,
    "agent": "native:memory-note-create",
+   "turn": "only",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three",
+   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-change` `act: create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three. The door offers this route to no client and keeps it only so a card a person accepts from before still applies",
    "routes": [
     "project-memory-create"
    ]
@@ -4863,10 +4875,11 @@
    "sensitivity": null,
    "external": false,
    "agent": "native:memory-note-create",
+   "turn": "only",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three",
+   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-change` `act: create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three. The door offers this route to no client and keeps it only so a card a person accepts from before still applies",
    "routes": [
     "organization-memory-create"
    ]
@@ -4919,10 +4932,11 @@
    "sensitivity": null,
    "external": false,
    "agent": "native:memory-note-create",
+   "turn": "only",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three",
+   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-change` `act: create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three. The door offers this route to no client and keeps it only so a card a person accepts from before still applies",
    "routes": [
     "personal-memory-create"
    ]
@@ -5086,11 +5100,11 @@
    "domain": "tasks",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent hands work over with `task-delegate`, which carries its conversation; this creates a task from a form, without one",
+   "reason": null,
    "routes": [
     "task-create"
    ]
@@ -5226,11 +5240,11 @@
    "domain": "skills",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent is given the office’s skills at turn start and reads one with its own `read_file`, which the turn records; the door offers them to outside agents",
+   "reason": null,
    "routes": [
     "skill-search"
    ]
@@ -5240,11 +5254,11 @@
    "domain": "skills",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent is given the office’s skills at turn start and reads one with its own `read_file`, which the turn records; the door offers them to outside agents",
+   "reason": null,
    "routes": [
     "skill-get"
    ]
@@ -5469,12 +5483,12 @@
    "kind": "variant",
    "domain": "mail",
    "sensitivity": null,
-   "external": true,
+   "external": false,
    "agent": false,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "held mail is unconfirmed third-party content nobody has filed yet; the agent reads it once a person filed it into the project",
+   "reason": "held mail is unconfirmed third-party content nobody has filed yet, and a mail can carry instructions aimed at whoever reads it: no agent reads it on a person’s token or a turn, ours or an outside one; every agent reads it once a person filed it into the project",
    "routes": [
     "inbound-mail-text-get"
    ]
@@ -5483,12 +5497,12 @@
    "kind": "variant",
    "domain": "mail",
    "sensitivity": null,
-   "external": true,
+   "external": false,
    "agent": false,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "held mail is unconfirmed third-party content nobody has filed yet; the agent reads it once a person filed it into the project",
+   "reason": "held mail is unconfirmed third-party content nobody has filed yet, and a mail can carry instructions aimed at whoever reads it: no agent reads it on a person’s token or a turn, ours or an outside one; every agent reads it once a person filed it into the project",
    "routes": [
     "inbound-mail-part-content-get"
    ]
@@ -5714,11 +5728,11 @@
    "domain": "mail",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "a standing decision is the person’s own; the agent neither makes nor ends it",
+   "reason": null,
    "routes": [
     "mail-thread-unfollow"
    ]
@@ -5728,11 +5742,11 @@
    "domain": "mail",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent holds no Outlook archive: the bytes come from the person’s disk, and a part is larger than any proposal a person can read",
+   "reason": null,
    "routes": [
     "mail-import-start"
    ]
@@ -5742,11 +5756,11 @@
    "domain": "mail",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent holds no Outlook archive: the bytes come from the person’s disk, and a part is larger than any proposal a person can read",
+   "reason": null,
    "routes": [
     "mail-import-part-upload"
    ]
@@ -5756,11 +5770,11 @@
    "domain": "mail",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent holds no Outlook archive: the bytes come from the person’s disk, and a part is larger than any proposal a person can read",
+   "reason": null,
    "routes": [
     "mail-import-complete"
    ]
@@ -6084,11 +6098,11 @@
    "domain": "knowledge",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "which documents the office relies on in its answers is the person’s decision; the agent proposes, the person confirms",
+   "reason": null,
    "routes": [
     "base-knowledge-confirm"
    ]
@@ -6098,11 +6112,11 @@
    "domain": "knowledge",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "whether a licensed copy’s text may reach a model is the office’s statement about its own licence; only the person makes it",
+   "reason": null,
    "routes": [
     "base-knowledge-licence-set"
    ]
@@ -6140,11 +6154,11 @@
    "domain": "knowledge",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "which documents the office relies on in its answers is the person’s decision; the agent proposes, the person confirms",
+   "reason": null,
    "routes": [
     "base-knowledge-settle"
    ]
@@ -6168,11 +6182,11 @@
    "domain": "folders",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "whether a file in an ordinary folder becomes a norm the office relies on, or stays an ordinary file for good, is the person’s decision",
+   "reason": null,
    "routes": [
     "office-shelf-folder-norms-decide"
    ]
@@ -7015,7 +7029,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "project-member-add"
    ]
@@ -7029,7 +7043,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "project-member-remove"
    ]
@@ -7043,7 +7057,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "sharing-grant-add"
    ]
@@ -7057,7 +7071,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "sharing-grant-update"
    ]
@@ -7071,7 +7085,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "sharing-grant-revoke"
    ]
@@ -7085,7 +7099,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "sharing-visibility-set"
    ]
@@ -7099,7 +7113,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "project-folder-access-set"
    ]
@@ -7113,7 +7127,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "organization-role-create"
    ]
@@ -7127,7 +7141,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "organization-role-update"
    ]
@@ -7141,7 +7155,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "organization-role-delete"
    ]
@@ -7155,7 +7169,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "review-guest-invite"
    ]
@@ -7169,7 +7183,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "review-guest-link-revoke"
    ]
@@ -7183,7 +7197,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "hold-release"
    ]
@@ -7197,7 +7211,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "document-quarantine-allow"
    ]
@@ -7211,7 +7225,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "quarantine-decide"
    ]
@@ -7225,7 +7239,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "mail-thread-follow"
    ]

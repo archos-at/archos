@@ -35,12 +35,13 @@ describe('the task-delegate operation', () => {
   it('reaches the in-product agent through the door as a direct write, with its reason', () => {
     expect(isPinnedForAgent('task-delegate')).toBe(false)
     expect(agentWritesOf('task-delegate')).toBe('direct')
-    expect(exposure('task-delegate')).toMatchObject({ external: true, agent: true, agentWrites: 'direct' })
+    expect(exposure('task-delegate')).toEqual({ agentWrites: 'direct', reason: expect.any(String) })
     expect(exposure('task-delegate').reason?.length ?? 0).toBeGreaterThan(30)
   })
 
-  it('no longer reaches the agent through its old native tool name', () => {
-    expect(exposure('task-create')).toMatchObject({ external: true, agent: false })
+  it('offers the form’s task creation to every client, a turn’s as a card the person accepts', () => {
+    expect(exposure('task-create')).toEqual({})
+    expect(agentWritesOf('task-create')).toBe('propose')
     expect(isPinnedForAgent('task-create')).toBe(false)
   })
 })

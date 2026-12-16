@@ -13,7 +13,7 @@ vi.mock('../telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperation
 
 import { AGENT_OPERATIONS } from '../catalog'
 import { callOperation } from '../dispatch'
-import { type Audience, isExposedTo, isOnDoor } from '../exposure'
+import { isOfferedTo, isOnDoor } from '../exposure'
 import { EXPOSURE, type Exposure } from '../exposure.config'
 import { createAgentDoorHandler } from '../mcp-server'
 import { documentedOperations } from '../openapi'
@@ -77,7 +77,7 @@ const operatorAgent: AgentPrincipal = {
   door: 'platform',
 }
 const officeAgent: AgentPrincipal = { ...operatorAgent, door: undefined }
-const AUDIENCES: readonly Audience[] = ['external', 'agent', 'platform']
+const CREDENTIALS = ['person', 'turn'] as const
 
 describe('every console operation is classified', () => {
   it('as platform-public, a rated turn, tenant content or retired, and as nothing else', () => {
@@ -119,8 +119,8 @@ describe('a vote opens the turn it rates (ADR-0160, amendment of 2026-12-02)', (
     for (const name of RATED_TURN_READS) {
       expect(isOnDoor(name, 'platform'), name).toBe(true)
       expect(isOnDoor(name, 'office'), name).toBe(false)
-      expect(isExposedTo('agent', name), name).toBe(false)
-      expect(isExposedTo('external', name), name).toBe(false)
+      expect(isOfferedTo('turn', name), name).toBe(false)
+      expect(isOfferedTo('person', name), name).toBe(false)
       expect(findVisibleOperation(operatorAgent, name), name).toBeDefined()
       expect(findVisibleOperation(officeAgent, name), name).toBeUndefined()
     }
@@ -150,7 +150,7 @@ describe('no tenant-content operation is reachable by an agent', () => {
     for (const name of TENANT_CONTENT) {
       expect(isOnDoor(name, 'platform'), name).toBe(false)
       expect(isOnDoor(name, 'office'), name).toBe(false)
-      for (const audience of AUDIENCES) expect(isExposedTo(audience, name), `${name} to ${audience}`).toBe(false)
+      for (const credential of CREDENTIALS) expect(isOfferedTo(credential, name), `${name} to ${credential}`).toBe(false)
     }
   })
 

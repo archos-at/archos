@@ -16,7 +16,7 @@ vi.mock('@/lib/annotations/annotation-views', () => ({ viewOf: vi.fn(), director
 
 import { findOperation } from '@/lib/agent-api/catalog'
 import { callOperation } from '@/lib/agent-api/dispatch'
-import { exposureOf } from '@/lib/agent-api/exposure'
+import { isRouteOfferedTo } from '@/lib/agent-api/exposure'
 import { callDecision } from '@/lib/agent-api/policy'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
 import { AGENT_KIND } from '@/lib/agent-kind'
@@ -92,7 +92,7 @@ describe('one set of operations for everyone', () => {
     const agent: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [] }
     const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes: [] }
     for (const name of ['annotation-set-aside', 'annotation-set-aside-undo'] as const) {
-      expect(exposureOf(name)).toMatchObject({ external: true, agent: true })
+      expect([isRouteOfferedTo('person', name), isRouteOfferedTo('turn', name)]).toEqual([true, true])
       expect(callDecision(agent, op(name))).toBe('propose')
       expect(callDecision(outside, op(name))).toBe('run')
     }

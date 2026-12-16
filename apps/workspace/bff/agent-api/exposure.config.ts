@@ -2,15 +2,13 @@ import type { BackendOperationName } from './backend-operations'
 import type { DoorOperationName, MergedOperationName, VariantKey } from './catalog'
 import type { AppToolName } from './catalog/app-views'
 import {
-  ANSWER_ANNOTATION,
   APP_ONLY,
   ASK,
   CANVAS,
   CROSS_PROJECT,
   DECISION,
-  externalOnly,
-  DRAWING_CALIBRATION,
   INTAKE_READING,
+  TURN_ONLY,
   MEMORY,
   MEMORY_BY_SCOPE,
   MEMORY_NOTE_OPERATION,
@@ -19,9 +17,7 @@ import {
   NATIVE_READ,
   OFFERED,
   SENSITIVE,
-  SKILL_READ,
   TASK,
-  TASK_CREATE,
 } from './exposure-presets'
 import { MAIL_EXPOSURE } from './exposure-mail'
 import { BASE_KNOWLEDGE_EXPOSURE } from './exposure-base-knowledge'
@@ -48,9 +44,16 @@ export type NativeTool = `native:${string}`
 
 export type AgentWrites = 'propose' | 'direct'
 
+export type TurnNeed = 'only' | 'never'
+
+export interface Needs {
+  readonly turn?: TurnNeed
+}
+
 export interface Exposure {
-  readonly external: boolean
-  readonly agent: boolean | NativeTool | 'tool'
+  readonly office?: false
+  readonly needs?: Needs
+  readonly shortcut?: NativeTool | 'tool'
   readonly agentWrites?: AgentWrites
   readonly platform?: true
   readonly app?: true
@@ -59,7 +62,7 @@ export interface Exposure {
 }
 
 const withheld = (category: WithheldCategory, reason: string) =>
-  ({ external: false, agent: false, withheld: { category, reason } }) as const satisfies Exposure
+  ({ withheld: { category, reason } }) as const satisfies Exposure
 
 export const EXPOSURE = {
   'document-update#cleanup': OFFERED,
@@ -74,15 +77,15 @@ export const EXPOSURE = {
   'project-intake-change#decide': OFFERED,
   'project-get#intake-definition': OFFERED,
   'project-get#intake': OFFERED,
-  'project-get#intake-needs': { external: false, agent: true, reason: INTAKE_READING },
-  'project-intake-change#reading-record': { external: false, agent: true, agentWrites: 'direct', reason: INTAKE_READING },
-  'project-intake-change#reading-withdraw': { external: false, agent: true, agentWrites: 'direct', reason: INTAKE_READING },
+  'project-get#intake-needs': { needs: TURN_ONLY, reason: INTAKE_READING },
+  'project-intake-change#reading-record': { needs: TURN_ONLY, agentWrites: 'direct', reason: INTAKE_READING },
+  'project-intake-change#reading-withdraw': { needs: TURN_ONLY, agentWrites: 'direct', reason: INTAKE_READING },
   'project-intake-change#start': OFFERED,
   'project-list#projects': OFFERED,
   'access-change#member-add': SENSITIVE,
   'people-list#project-members': OFFERED,
   'access-change#member-remove': SENSITIVE,
-  'memory-change#project-create': { external: false, agent: MEMORY_NOTE_OPERATION, reason: MEMORY_BY_SCOPE },
+  'memory-change#project-create': { needs: TURN_ONLY, shortcut: MEMORY_NOTE_OPERATION, reason: MEMORY_BY_SCOPE },
   'memory-change#project-delete': OFFERED,
   'memory-get#project': OFFERED,
   'memory-change#project-topic-rename': OFFERED,
@@ -101,9 +104,9 @@ export const EXPOSURE = {
   'project-update#name': OFFERED,
   'project-update#restore': OFFERED,
   'project-list#same-address': OFFERED,
-  'project-get#brief': { external: false, agent: 'tool', reason: CROSS_PROJECT },
-  'project-list#other-projects': { external: false, agent: true, reason: CROSS_PROJECT },
-  'cross-project-search': { external: false, agent: 'tool', reason: CROSS_PROJECT },
+  'project-get#brief': { shortcut: 'tool', reason: CROSS_PROJECT },
+  'project-list#other-projects': { reason: CROSS_PROJECT },
+  'cross-project-search': { shortcut: 'tool', reason: CROSS_PROJECT },
   'project-update#status': OFFERED,
   'project-update#summary': OFFERED,
   'organization-settings-get#project-upload-screening': withheld('product-config', 'a project’s upload screening override; how the agent treats uploads, set by a person'),
@@ -139,8 +142,6 @@ export const EXPOSURE = {
   'document-update#tags': OFFERED,
   'document-read#text': OFFERED,
   'document-get#thumbnail': {
-    external: false,
-    agent: false,
     withheld: {
       category: 'ui-state',
       reason: 'a link to the file grid’s thumbnail image, which an agent cannot look at; document-look shows a page',
@@ -164,9 +165,7 @@ export const EXPOSURE = {
   'preference-change#saved-search-update': OFFERED,
 
   'base-knowledge-get#folder-norms': OFFERED,
-  'norm-sort#decide-folder': externalOnly(
-    'whether a file in an ordinary folder becomes a norm the office relies on, or stays an ordinary file for good, is the person’s decision',
-  ),
+  'norm-sort#decide-folder': OFFERED,
   'folder-list#folders': OFFERED,
   'folder-list#bin': OFFERED,
   'folder-change#create': OFFERED,
@@ -201,41 +200,35 @@ export const EXPOSURE = {
   ...MAIL_EXPOSURE,
   ...BASE_KNOWLEDGE_EXPOSURE,
 
-  'issue-import#list': { external: true, agent: true, agentWrites: 'direct', reason: CANVAS },
-  'annotation-create': { external: true, agent: 'tool', agentWrites: 'direct', reason: CANVAS },
-  'issue-change#delete': { external: true, agent: true, agentWrites: 'direct', reason: CANVAS },
+  'issue-import#list': { agentWrites: 'direct', reason: CANVAS },
+  'annotation-create': { shortcut: 'tool', agentWrites: 'direct', reason: CANVAS },
+  'issue-change#delete': { agentWrites: 'direct', reason: CANVAS },
   'issue-get#one': OFFERED,
   'issue-get#list': OFFERED,
   'issue-get#recheck': OFFERED,
   'issue-change#site-photo-check': OFFERED,
   'issue-get#site-photo-check': OFFERED,
   'issue-change#site-photo-decide': OFFERED,
-  'issue-comment-change#add': { external: true, agent: true, agentWrites: 'direct', reason: CANVAS },
+  'issue-comment-change#add': { agentWrites: 'direct', reason: CANVAS },
   'issue-comment-change#take-back': OFFERED,
   'issue-comment-change#reword': OFFERED,
-  'issue-comment-change#photo-add': externalOnly(
-    'a photo comes from a person’s camera or disk into the item they write; the agent marks and replies with its own canvas tools, which carry none'
-  ),
+  'issue-comment-change#photo-add': OFFERED,
   'issue-file-get#photo': OFFERED,
   'issue-comment-change#photo-remove': OFFERED,
   'issue-change#set-aside': OFFERED,
   'issue-change#set-aside-undo': OFFERED,
-  'issue-change#update': { external: true, agent: true, agentWrites: 'direct', reason: CANVAS },
+  'issue-change#update': { agentWrites: 'direct', reason: CANVAS },
   'issue-file-get#export': OFFERED,
-  'document-read#measure': { external: true, agent: 'native:drawing_measure', reason: NATIVE_READ },
+  'document-read#measure': { shortcut: 'native:drawing_measure', reason: NATIVE_READ },
   'drawing-change#rooms-keep': OFFERED,
   'document-read#rooms-export': OFFERED,
   'document-read#rooms': OFFERED,
   'drawing-change#rooms-read': OFFERED,
-  'drawing-change#room-correct': externalOnly(
-    'a person corrects a room outline they see on the sheet; the agent reports the rooms it read and never redraws one for them'
-  ),
-  'drawing-change#room-revert': externalOnly(
-    'a person undoes their own correction of a room outline; the agent never redraws or restores one for them'
-  ),
-  'document-read#calibrations': { external: false, agent: true, reason: DRAWING_CALIBRATION },
-  'drawing-calibration-change#set': { external: false, agent: true, reason: DRAWING_CALIBRATION },
-  'drawing-calibration-change#withdraw': { external: false, agent: true, reason: DRAWING_CALIBRATION },
+  'drawing-change#room-correct': OFFERED,
+  'drawing-change#room-revert': OFFERED,
+  'document-read#calibrations': OFFERED,
+  'drawing-calibration-change#set': OFFERED,
+  'drawing-calibration-change#withdraw': OFFERED,
   'control-change#quarantine-allow': SENSITIVE,
   'document-update#request-allow': OFFERED,
   'document-get#quarantine': OFFERED,
@@ -274,23 +267,17 @@ export const EXPOSURE = {
   'document-version-decide#approve': OFFERED,
   'document-version-get#content': OFFERED,
   'document-version-change#edit': {
-    external: true,
-    agent: true,
     agentWrites: 'direct',
     reason:
       'A draft is work in progress that only filing or approval makes current; the route lets the agent write only into a draft it made in the same conversation (agent_own), always over the ifMatch it read, and any other draft turns the call into a proposal, so the person decides once, on filing or review',
   },
   'document-version-change#discard': {
-    external: true,
-    agent: true,
     agentWrites: 'direct',
     reason:
       'The transition table lets the agent discard only a draft it made in the same conversation (agent_own); a proposal would ask the person to confirm the agent tidying up its own work',
   },
   'document-version-get#diff': OFFERED,
   'document-version-change#fork': {
-    external: true,
-    agent: true,
     agentWrites: 'direct',
     reason:
       'A fork only opens a draft, which changes nothing current and which the agent may discard again; it is stamped as made by the agent in this conversation and held to its filing confinement, so a proposal would ask the person to confirm a step that decides nothing',
@@ -304,8 +291,6 @@ export const EXPOSURE = {
   'people-list#reviewers': OFFERED,
   'document-version-change#submit': OFFERED,
   'document-version-change#withdraw': {
-    external: true,
-    agent: true,
     agentWrites: 'direct',
     reason:
       'The transition table lets the agent withdraw only a review it opened in the same conversation (agent_own); anything else the route refuses',
@@ -313,8 +298,8 @@ export const EXPOSURE = {
   'issue-get#project-list': OFFERED,
   'issue-file-get#project-export': OFFERED,
 
-  'issue-import#answer': externalOnly(ANSWER_ANNOTATION),
-  'issue-get#answer-draft': externalOnly(ANSWER_ANNOTATION),
+  'issue-import#answer': OFFERED,
+  'issue-get#answer-draft': OFFERED,
   'conversation-get#votes': OFFERED,
   'conversation-message-change#vote-retract': OFFERED,
   'conversation-message-change#vote': OFFERED,
@@ -326,8 +311,7 @@ export const EXPOSURE = {
   'conversation-message-change#draft-delete': OFFERED,
   'conversation-get#draft-bytes': OFFERED,
   'conversation-message-change#draft-file': {
-    external: true,
-    agent: 'tool',
+    shortcut: 'tool',
     agentWrites: 'direct',
     reason:
       'The agent already files a draft straight into the project through its internal route when the person asks, marked as made by it; its filing is not a proposal the person accepts, so the door keeps that behaviour',
@@ -374,7 +358,7 @@ export const EXPOSURE = {
   'conversation-change#release-mention': OFFERED,
   'proposal-change#undo-change': DECISION,
   'proposal-change#apply': DECISION,
-  'proposal-change#create': { external: false, agent: true, agentWrites: 'direct', reason: PROPOSAL_CREATE },
+  'proposal-change#create': { needs: TURN_ONLY, agentWrites: 'direct', reason: PROPOSAL_CREATE },
   'proposal-change#dismiss': DECISION,
   'proposal-get#one': OFFERED,
   'proposal-get#list': OFFERED,
@@ -391,10 +375,10 @@ export const EXPOSURE = {
   'access-change#grant-change': SENSITIVE,
   'access-change#visibility': SENSITIVE,
   'personal-memory-change#clear': OFFERED,
-  'memory-change#create': { external: true, agent: true, agentWrites: 'direct', reason: MEMORY },
-  'personal-memory-change#create': { external: false, agent: MEMORY_NOTE_OPERATION, reason: MEMORY_BY_SCOPE },
+  'memory-change#create': { agentWrites: 'direct', reason: MEMORY },
+  'personal-memory-change#create': { needs: TURN_ONLY, shortcut: MEMORY_NOTE_OPERATION, reason: MEMORY_BY_SCOPE },
   'personal-memory-change#delete': OFFERED,
-  'personal-memory-change#forget': { external: true, agent: true, agentWrites: 'direct', reason: PERSONAL_MEMORY },
+  'personal-memory-change#forget': { agentWrites: 'direct', reason: PERSONAL_MEMORY },
   'memory-get#personal': OFFERED,
   'personal-memory-change#topic-delete': OFFERED,
   'personal-memory-change#topic-rename': OFFERED,
@@ -403,8 +387,8 @@ export const EXPOSURE = {
   'preference-change#user': withheld('ui-state', 'the person’s interface preferences (language, active project); screen state'),
 
   'task-get#runs': OFFERED,
-  'task-change#create': { external: true, agent: false, reason: TASK_CREATE },
-  'task-change#delegate': { external: true, agent: true, agentWrites: 'direct', reason: TASK },
+  'task-change#create': OFFERED,
+  'task-change#delegate': { agentWrites: 'direct', reason: TASK },
   'task-change#delete': OFFERED,
   'task-get#one': OFFERED,
   'task-get#list': OFFERED,
@@ -423,10 +407,10 @@ export const EXPOSURE = {
   'skill-change#create': OFFERED,
   'skill-change#curated-enable': withheld('product-config', 'switches one of the agent’s platform-curated skills on or off; product configuration'),
   'skill-change#delete': OFFERED,
-  'skill-get#one': { external: true, agent: false, reason: SKILL_READ },
+  'skill-get#one': OFFERED,
   'skill-get#invocable': OFFERED,
   'skill-get#list': OFFERED,
-  'skill-get#search': { external: true, agent: false, reason: SKILL_READ },
+  'skill-get#search': OFFERED,
   'skill-get#review': withheld('model-compute', 'a model critiques a skill draft and stores nothing; the calling agent can review its own draft'),
   'skill-change#update': OFFERED,
 
@@ -448,8 +432,7 @@ export const EXPOSURE = {
   'issue-import#bcf': OFFERED,
   'bim-model-get#list': OFFERED,
   'bim-model-query': {
-    external: true,
-    agent: 'tool',
+    shortcut: 'tool',
     reason: 'The agent counts and reads the model as a named tool, so the answer carries its provenance and says what the export cannot answer',
   },
   'bim-model-get#source': OFFERED,
@@ -488,7 +471,7 @@ export const EXPOSURE = {
   'organization-secret-change#verify': withheld('product-config', 'the LLM provider keys the agent runs on; product configuration and a credential'),
   'organization-secret-change#provider-mode': withheld('product-config', 'whether the agent runs on the platform’s or the office’s provider key; product configuration'),
   'people-list#organization': OFFERED,
-  'memory-change#organization-create': { external: false, agent: MEMORY_NOTE_OPERATION, reason: MEMORY_BY_SCOPE },
+  'memory-change#organization-create': { needs: TURN_ONLY, shortcut: MEMORY_NOTE_OPERATION, reason: MEMORY_BY_SCOPE },
   'memory-change#organization-delete': OFFERED,
   'memory-get#organization': OFFERED,
   'memory-change#organization-update': OFFERED,
@@ -520,14 +503,14 @@ export const EXPOSURE = {
   ...PLATFORM_KNOWLEDGE_EXPOSURE,
   ...PLATFORM_SKILL_EXPOSURE,
 
-  'knowledge-search': { external: true, agent: 'native:knowledge_search', reason: NATIVE_READ },
-  'passage-read': { external: true, agent: 'native:read_file', reason: NATIVE_READ },
-  'files-list': { external: true, agent: 'native:list_files', reason: NATIVE_READ },
-  'document-look': { external: true, agent: 'native:look', reason: NATIVE_READ },
-  'ifc-measure': { external: true, agent: 'native:ifc_measure', reason: NATIVE_READ },
-  'dxf-measure': { external: true, agent: 'native:dxf_measure', reason: NATIVE_READ },
-  'drawing-measure': { external: true, agent: 'native:drawing_measure', reason: NATIVE_READ },
-  'law-lookup': { external: true, agent: 'native:law_lookup', reason: NATIVE_READ },
+  'knowledge-search': { shortcut: 'native:knowledge_search', reason: NATIVE_READ },
+  'passage-read': { shortcut: 'native:read_file', reason: NATIVE_READ },
+  'files-list': { shortcut: 'native:list_files', reason: NATIVE_READ },
+  'document-look': { shortcut: 'native:look', reason: NATIVE_READ },
+  'ifc-measure': { shortcut: 'native:ifc_measure', reason: NATIVE_READ },
+  'dxf-measure': { shortcut: 'native:dxf_measure', reason: NATIVE_READ },
+  'drawing-measure': { shortcut: 'native:drawing_measure', reason: NATIVE_READ },
+  'law-lookup': { shortcut: 'native:law_lookup', reason: NATIVE_READ },
 
   'proposal-card-apply': APP_ONLY,
   'proposal-card-dismiss': APP_ONLY,

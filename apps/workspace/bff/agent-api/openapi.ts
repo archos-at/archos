@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import { type JsonSchemaNode, toJsonSchema } from '@/lib/api/zod-json-schema'
-import { isRouteExposedTo } from './exposure'
+import { isRouteOfferedTo, isRouteOnPlatform } from './exposure'
 import { MCP_PATH } from './mcp-config'
 import { type AgentOperation, annotationsOf, pathParams } from './operation'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -202,7 +202,7 @@ export function documentedOperations(
   operations: readonly AgentOperation[],
   { platformStaff }: { platformStaff: boolean },
 ): readonly AgentOperation[] {
-  return operations.filter((op) => isRouteExposedTo('external', op.name) || (platformStaff && isRouteExposedTo('platform', op.name)))
+  return operations.filter((op) => isRouteOfferedTo('person', op.name) || (platformStaff && isRouteOnPlatform(op.name)))
 }
 
 const SESSION_COOKIE = 'wos-session'
