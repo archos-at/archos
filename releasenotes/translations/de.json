@@ -3040,6 +3040,14 @@
     "de": "Wenn Sie eine Upload-Vorschau bestätigen, prüft Piloti vorher noch einmal die Liste Ihres Büros, bevor ein Ordner angelegt wird. Hat sich die Vorschau inzwischen geändert, wird nichts gesendet, und der Dialog zeigt die neue Vorschau zur Bestätigung."
   },
   {
+    "en": "Connected agents can now open a building-law document that a search found, and list the shared building-law files, without naming a project. They ask for the shared building-law shelf by name, the same way they ask for a project or the office shelf.",
+    "de": "Verbundene Agents können jetzt ein von der Suche gefundenes Baurechtsdokument öffnen und gemeinsam genutzte Baurechtsdateien auflisten, ohne ein Projekt anzugeben. Sie fragen die gemeinsam genutzte Baurechtsablage namentlich ab – genauso wie ein Projekt oder die Büroablage."
+  },
+  {
+    "en": "Connected agents can open a passage straight from the citation line of a search hit, and a request that leaves out something required now says what to add.",
+    "de": "Verbundene Agents können eine Passage direkt über die Zitatzeile eines Suchtreffers öffnen, und bei einer Anfrage, der etwas Erforderliches fehlt, wird jetzt angegeben, was ergänzt werden muss."
+  },
+  {
     "en": "Connected agents now name a shelf the same way in every request: a project, the office shelf or their own shelf. A request with a missing or wrong shelf now says which three choices exist and where to look up the projects.",
     "de": "Verbundene Agents geben in jeder Anfrage einheitlich eine Ablage an: eine Projektablage, die Büroablage oder ihre eigene Ablage. Bei einer Anfrage ohne oder mit falscher Ablage wird jetzt angezeigt, welche drei Optionen es gibt und wo Sie die Projekte nachschlagen können."
   },
