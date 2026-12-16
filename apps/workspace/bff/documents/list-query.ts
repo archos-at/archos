@@ -47,7 +47,7 @@ export type DocumentListFilter = z.infer<typeof documentListFilterSchema>
 
 const STATE_DESCRIPTION =
   `Read-state families, comma-separated: ${DOCUMENT_READ_FAMILIES.join(', ')}. ` +
-  'Held files await a reviewer (quarantine-list); review requests are in inbox-list, filter `requests`.'
+  'Held files await a reviewer (document-list `view: quarantine`); review requests are in inbox-get `view: list`, filter `requests`.'
 
 export const documentListQuerySchema = documentListFilterSchema.extend({
   ...shelfSelectorFields,

@@ -99,9 +99,9 @@ describe('completions and the project resource, through the real SDK', () => {
     read.mockRestore()
   })
 
-  it('loads an office skill with skill-get and completes its name from skill-search', async () => {
-    const read = vi.spyOn(discovery, 'readOperationBody').mockImplementation(async (_ctx, name, input) => {
-      if (name === 'skill-search') return { body: { skills: [{ name: 'stair-check' }, { name: 'client-letter' }], total: 2 } }
+  it('loads an office skill with skill-get and completes its name from skill-get `view: search`', async () => {
+    const read = vi.spyOn(discovery, 'readOperationBody').mockImplementation(async (_ctx, _name, input) => {
+      if (input.view === 'search') return { body: { skills: [{ name: 'stair-check' }, { name: 'client-letter' }], total: 2 } }
       const wanted = (input.params as { name: string }).name
       return wanted === 'stair-check'
         ? { body: { skill: { name: 'stair-check', description: 'Checks stairs.', origin: 'org', body: 'Measure every riser.' } } }
@@ -113,6 +113,7 @@ describe('completions and the project resource, through the real SDK', () => {
     expect((loaded.result?.messages as { content: { text: string } }[])[0].content.text).toContain('Measure every riser.')
     const missing = await rpc(outside, 'prompts/get', { name: 'office-skill', arguments: { skill: 'nope' } })
     expect((missing.result?.messages as { content: { text: string } }[])[0].content.text).toContain('stair-check, client-letter')
+    expect(read).toHaveBeenCalledWith(expect.anything(), 'skill-get', { view: 'search', query: { limit: expect.any(Number) } })
     expect(read).toHaveBeenCalledWith(expect.anything(), 'skill-get', { params: { name: 'stair-check' } })
     read.mockRestore()
   })
@@ -127,7 +128,7 @@ describe('completions and the project resource, through the real SDK', () => {
     expect(listed).toContainEqual(expect.objectContaining({ uri: 'workspace://project/p-1', name: 'Haus Josef' }))
     const { result } = await rpc(outside, 'resources/read', { uri: 'workspace://project/p-1' })
     expect(JSON.parse((result?.contents as { text: string }[])[0].text)).toEqual({ project: { id: 'p-1' }, counts: { documents: 1 } })
-    expect(read).toHaveBeenCalledWith(expect.anything(), 'project-overview-get', { params: { id: 'p-1' } })
+    expect(read).toHaveBeenCalledWith(expect.anything(), 'project-get', { view: 'overview', params: { id: 'p-1' } })
     read.mockRestore()
   })
 })

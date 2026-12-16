@@ -114,7 +114,7 @@ export const crossProjectSearchRequestSchema = z
     projectFacts: projectFactsFilter,
   })
   .refine((request) => request.scope !== 'named' || request.projectIds.length > 0, {
-    message: '`scope: named` needs `projectIds` (from cross-project-projects)',
+    message: '`scope: named` needs `projectIds` (from project-list `list: other-projects`)',
     path: ['projectIds'],
   })
 export type CrossProjectSearchRequest = z.infer<typeof crossProjectSearchRequestSchema>
@@ -220,7 +220,7 @@ export const crossProjectListResponseSchema = z.object({
 export type CrossProjectListResponse = z.infer<typeof crossProjectListResponseSchema>
 
 export const crossProjectBriefRequestSchema = z.object({
-  projectId: z.guid().describe('The project to read: an id from cross-project-projects, a hit or the reference projects.'),
+  projectId: z.guid().describe('The project to read: an id from project-list `list: other-projects`, a hit or the reference projects.'),
 })
 export type CrossProjectBriefRequest = z.infer<typeof crossProjectBriefRequestSchema>
 

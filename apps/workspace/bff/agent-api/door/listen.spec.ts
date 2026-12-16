@@ -41,7 +41,7 @@ beforeEach(async () => {
   await __setHubTransportForTests(null)
   vi.spyOn(discovery, 'readOperationBody').mockImplementation(async (_ctx, _name, input) => {
     const id = String((input.params as { id?: string } | undefined)?.id)
-    return READABLE.has(id) ? { body: { project: { id } } } : { refusal: 'project-overview-get was refused (HTTP 403).' }
+    return READABLE.has(id) ? { body: { project: { id } } } : { refusal: 'project-get was refused (HTTP 403).' }
   })
 })
 

@@ -107,7 +107,7 @@ export const aggregateSchema = z
   })
   .strict()
 
-const BASE_MODEL_DESCRIPTION = 'The older revision, by id from bim-model-list.'
+const BASE_MODEL_DESCRIPTION = 'The older revision, by id from bim-model-get `view: list`.'
 
 const bimQueryObjectSchema = z
   .discriminatedUnion('op', [

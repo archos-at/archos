@@ -193,7 +193,7 @@ export async function getDocumentTextPreview(
       415,
       'UNSUPPORTED_MEDIA_TYPE',
       'Not a text document: only plain text, Markdown and CSV files are served as text. Read a PDF or an office ' +
-        'document by its pages with passage-read, or a version’s text with document-version-content-get.',
+        'document by its pages with passage-read, or a version’s text with document-version-get `view: content`.',
       { contentType }
     )
   }

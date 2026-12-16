@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
 import { BACKEND_OPERATIONS } from './backend-operations'
-import { AGENT_OPERATIONS } from './catalog'
+import { AGENT_OPERATIONS, doorCallOf } from './catalog'
 import { agentInputSchemaOf } from './discovery-input-schema'
 import { agentWritesOf, isPinnedForAgent, PINNED_TOOL_GROUP, pinnedToolName } from './exposure'
 import { annotationsOf } from './operation'
@@ -20,6 +20,7 @@ function pinnedTools() {
     return {
       name: op.name,
       tool: pinnedToolName(op.name),
+      call: doorCallOf(op.name),
       title: annotations.title,
       description: op.description,
       inputSchema: agentInputSchemaOf(op),
@@ -31,6 +32,7 @@ function pinnedTools() {
   const backend = BACKEND_OPERATIONS.filter((op) => isPinnedForAgent(op.name)).map((op) => ({
     name: op.name,
     tool: pinnedToolName(op.name),
+    call: { name: op.name, input: {} },
     title: op.annotations.title,
     description: op.description,
     inputSchema: op.inputSchema,
@@ -47,7 +49,7 @@ describe('the operations the in-product agent is served as named tools', () => {
       JSON.stringify(
         {
           comment:
-            'Written by apps/workspace/bff/agent-api/pinned-tools.spec.ts from the exposure config: every operation with `agent: \'tool\'` (ADR-0221). ' +
+            'Written by apps/workspace/bff/agent-api/pinned-tools.spec.ts from the exposure config: every operation with `agent: \'tool\'` (ADR-0221); `call` is what the tool sends the door. ' +
             'Read by tools/workspace. Regenerate with `task generate`.',
           group: PINNED_TOOL_GROUP,
           tools: pinnedTools(),
