@@ -84,6 +84,7 @@ row cannot name another tenant's project or conversation.
 | `decided_by`, `decided_at` | who applied or dismissed it, and when |
 | `results` | one `{ label, ok, reason?, itemId?, scope? }` per item, in order. `itemId` is the id of what the apply created, when it created something addressable (a memory note); `scope` (`project` or `organization`) is the memory that note went into, which is the decider's choice and not always the payload's. A row decided before it was recorded has none |
 | `applying_by`, `applying_since` | the claim of an apply in progress. Not part of the contract |
+| `own_shelf_of` | the proposer, when a turn of their own chat without a project filed the change for their own shelf („Meine Ablage“) with the shelf admitted (0344, `ownShelfOfProposal`). A CHECK holds it to `on_behalf_of`, an `operation` with no project and a conversation. Only that person's acceptance reaches the shelf (`applierOrigin`); NULL everywhere else |
 
 The CHECKs hold the lifecycle, so no code path can break it:
 
