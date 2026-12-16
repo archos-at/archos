@@ -2104,6 +2104,10 @@
     "de": "Eine Antwort zeigt ein Modellelement oder eine hervorgehobene Ansicht nur für Elemente von {productName}, die tatsächlich im Modell gefunden wurden – niemals für erfundene Elemente."
   },
   {
+    "en": "An answer that cites several points of one guideline from the same page now lists each source at its own point. Before, every source from that page showed the first point, for example \"Pkt. 11.2.2\" for the rows on 11.2.3 and 11.2.4.",
+    "de": "Eine Antwort, die mehrere Punkte einer Richtlinie auf derselben Seite zitiert, führt nun jede Quelle beim jeweiligen Punkt an. Bisher wurde bei allen Quellen von dieser Seite der erste Punkt angezeigt, z. B. „Pkt. 11.2.2“ für die Zeilen zu 11.2.3 und 11.2.4."
+  },
+  {
     "en": "An answer that counts symbols on a plan no longer shows an empty „Angesehen“ card: the places it counted are ringed on the plan.",
     "de": "Eine Antwort, die Symbole auf einem Plan zählt, zeigt keine leere „Angesehen“-Karte mehr: Die gezählten Stellen sind im Plan eingekreist."
   },
