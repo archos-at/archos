@@ -3,6 +3,7 @@ import type { BimViewerElement, Rgba } from '../lib/model-index'
 import type { Measurement } from '../lib/viewer-measure'
 import type { LoadFailureCause } from '../lib/load-failure'
 import type { ViewerBridge } from '../lib/viewpoint-bridge'
+import type { StoreyLevel } from '../lib/elevation-marks'
 
 /** The model's vertical extent in the render frame, and where a storey Elevation of 0 sits in it. */
 export interface ModelHeights {
@@ -30,6 +31,7 @@ export interface IfcViewerCanvasProps {
   view?: BimCameraView
   orthographic?: boolean
   planar?: boolean
+  levels?: readonly StoreyLevel[]
   section?: BimSection | null
   onBounds?: (bounds: ModelHeights | null) => void
   viewNonce?: number

@@ -82,6 +82,10 @@ When the model has an IfcGrid, its axes run across the Grundriss as thin
 dash-dot lines, each tagged in a circle at both ends (**1**, **2**, **A**, **B**).
 A tag whose end lies off screen or under a panel waits at the edge of the free
 space, on its line, so you can always tell which axis you are looking at.
+The elevations (**Nord**, **Süd**, **Ost**, **West** under **Ansicht**) mark each
+storey as a dash-dot line across the building, with its height above the line
+(**±0,00**, **+2,50**) and its name below. The grid axes the elevation looks
+along stand as vertical lines through the building, tagged at the top.
 
 While something is isolated, a pill above the bar says what, such as **Nur
 Wände (12)** or **Nur AW 38**, and its × shows the rest again; what you hid stays hidden.
