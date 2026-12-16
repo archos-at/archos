@@ -1992,6 +1992,10 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, kann jetzt projektübergreifend suchen, das Briefing eines Projekts aus einem anderen Projekt lesen und den Maßstab einer Zeichnung anzeigen, festlegen oder entfernen. Beim Festlegen oder Entfernen eines Maßstabs fragt er Sie zuerst."
   },
   {
+    "en": "An agent you connect to ARCHOS no longer offers to start a review round, hold a review meeting or keep minutes where your office does not have them switched on. Asked anyway, it is told the feature is off for your office.",
+    "de": "Ein mit ARCHOS verbundener Agent schlägt nicht mehr vor, eine Review-Runde zu starten, ein Review-Meeting abzuhalten oder Protokoll zu führen, wenn diese Funktionen in Ihrem Büro nicht aktiviert sind. Wird er trotzdem danach gefragt, erhält er den Hinweis, dass die Funktion für Ihr Büro deaktiviert ist."
+  },
+  {
     "en": "An agent you connect to ARCHOS now calls each action by its current name only. When it uses one of the names from before the tools were combined, ARCHOS answers with the name and setting to use instead, so the agent can correct itself on its next step.",
     "de": "Ein mit ARCHOS verbundener Agent bezeichnet jede Aktion jetzt nur noch mit ihrem aktuellen Namen. Verwendet er einen Namen aus der Zeit vor der Zusammenführung der Tools, nennt ARCHOS den Namen und die Einstellung, die stattdessen zu verwenden sind, damit sich der Agent im nächsten Schritt korrigieren kann."
   },
@@ -2750,6 +2754,10 @@
   {
     "en": "Changes Piloti proposes are filed again in every chat, and a proposed action now shows every value it would set in full and names the project or document it changes, so you never apply text you were not shown.",
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
+  },
+  {
+    "en": "Changing a sheet's review when no round is open now says so and what to do next, instead of a bare \"Not found\".",
+    "de": "Wenn Sie die Prüfung eines Blatts ändern, obwohl keine Runde offen ist, wird jetzt angezeigt, dass keine Runde offen ist und was Sie als Nächstes tun können, statt nur „Nicht gefunden“."
   },
   {
     "en": "Changing your office's highlight colour in the chat no longer leaves a pale red ground under it: wherever you change it, the ground becomes the same pale tint of your own colour.",
@@ -5498,6 +5506,10 @@
   {
     "en": "Reacting to an answer's cards no longer fails when an imported document has left invisible characters in the answer. The reaction is saved, and only the offending character is left out.",
     "de": "Eine Reaktion auf die Karten einer Antwort schlägt nicht mehr fehl, wenn ein importiertes Dokument unsichtbare Zeichen in der Antwort hinterlassen hat. Die Reaktion wird gespeichert, und nur das störende Zeichen fällt weg."
+  },
+  {
+    "en": "Reading a clause of a law or guideline now brings its subclauses along, and a title with an edition, such as \"OIB-RL 2, Ausgabe 2023\", finds the work. Every answer from such a read lists its sources.",
+    "de": "Wenn Sie eine Bestimmung aus einem Gesetz oder einer Richtlinie aufrufen, werden jetzt auch die zugehörigen Unterbestimmungen berücksichtigt. Mit einem Titel samt Ausgabe, etwa „OIB-RL 2, Ausgabe 2023“, finden Sie das Werk. Jede Antwort zu einer solchen Abfrage nennt ihre Quellen."
   },
   {
     "en": "Reading an uploaded document now counts toward your office's usage, booked to its project and to whoever uploaded it. Until now the office's spend left out everything an upload cost, and uploads in progress are not stopped by a budget.",

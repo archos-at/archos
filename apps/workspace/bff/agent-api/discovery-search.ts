@@ -14,6 +14,7 @@ import {
   type VariantRoutes,
   annotationsOf,
   codeValuesOf,
+  descriptionOf,
   destructiveWhen,
   isCodeOperation,
   isMerged,
@@ -85,11 +86,12 @@ export function searchableValues(principal: AgentPrincipal, scope: SearchScope =
 
 function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | MergedOperation, scope: SearchScope): SearchableOperation {
   if (!('variants' in op)) return op
-  const variants = rankedValues(principal, op, scope).map((value) => op.variants[value] as VariantRoutes)
+  const values = rankedValues(principal, op, scope)
+  const variants = values.map((value) => op.variants[value] as VariantRoutes)
   return {
     name: [op.name, ...variants.flatMap(routesOf).map((route) => route.name)].join(' '),
     summary: [op.summary, ...variants.map((routes) => routes.summary)].join('. '),
-    description: [op.description, ...variants.map(routeDescription)].join(' '),
+    description: [descriptionOf(op, values), ...variants.map(routeDescription)].join(' '),
   }
 }
 

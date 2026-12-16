@@ -12,6 +12,7 @@ vi.mock('@/lib/agent-api/telemetry', () => ({ recordOperationCalled: vi.fn(), re
 import { describeOperation, SENSITIVE_MATCH_NOTE, searchOperations } from '@/lib/agent-api/discovery'
 import {
   annotationsOf,
+  descriptionOf,
   type DoorOperation,
   isDestructiveVariant,
   isMerged,
@@ -119,7 +120,7 @@ function render(): string {
       name: op.name,
       domain: op.domain,
       summary: op.summary,
-      description: op.description,
+      description: isMerged(op) ? descriptionOf(op, visibleVariants(agent, op)) : op.description,
       readOnly: annotations.readOnlyHint,
       destructive: annotations.destructiveHint,
       describe: describeText(op.name),
