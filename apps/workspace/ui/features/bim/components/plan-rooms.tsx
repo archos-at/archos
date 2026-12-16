@@ -7,6 +7,7 @@ import { stampAt, type RoomStamp } from '../lib/room-stamps'
 import type { BimViewerElement } from '../lib/model-index'
 import { freeSpanAround } from '../hooks/use-ifc-viewer-camera'
 import type { RendererLike } from './ifc-viewer-canvas-helpers'
+import { cn } from '@/lib/utils'
 
 const ROOM_MIN_WIDTH_PX = 56
 const ROOM_MIN_HEIGHT_PX = 30
@@ -18,15 +19,30 @@ interface PlanRoomsProps {
   elements: readonly BimViewerElement[]
   cutMetres: number | null
   hidden?: ReadonlySet<number> | null
+  selectedId?: number | null
+  onSelect?: (element: BimViewerElement) => void
 }
 
 /** Each room the Grundriss cuts through, stamped with its name and area as a drawn plan has it. */
-export function PlanRooms({ canvasRef, rendererRef, rooms, elements, cutMetres, hidden }: PlanRoomsProps): JSX.Element | null {
+export function PlanRooms({ canvasRef, rendererRef, rooms, elements, cutMetres, hidden, selectedId, onSelect }: PlanRoomsProps): JSX.Element | null {
   const layerRef = useRef<HTMLDivElement | null>(null)
-  const expressIds = useMemo(() => {
-    const byGlobalId = new Map(elements.map((element) => [element.globalId, element.expressId]))
+  const roomElements = useMemo(() => {
+    const byGlobalId = new Map(elements.map((element) => [element.globalId, element]))
     return rooms.map((room) => byGlobalId.get(room.globalId) ?? null)
   }, [rooms, elements])
+  const expressIds = useMemo(() => roomElements.map((element) => element?.expressId ?? null), [roomElements])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const layer = layerRef.current
+    if (!canvas || !layer) return
+    const zoomThrough = (event: WheelEvent) => {
+      event.preventDefault()
+      canvas.dispatchEvent(new WheelEvent('wheel', event))
+    }
+    layer.addEventListener('wheel', zoomThrough, { passive: false })
+    return () => layer.removeEventListener('wheel', zoomThrough)
+  }, [canvasRef, rooms.length])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -58,18 +74,33 @@ export function PlanRooms({ canvasRef, rendererRef, rooms, elements, cutMetres, 
 
   if (rooms.length === 0) return null
   return (
-    <div ref={layerRef} data-testid="model-plan-rooms" aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden select-none">
-      {rooms.map((room, index) => (
-        <div
-          key={`${room.globalId}-${index}`}
-          data-room-stamp
-          hidden
-          className="bg-background/85 text-foreground absolute top-0 left-0 max-w-40 rounded-sm px-1.5 py-0.5 text-center text-[11px] leading-tight shadow-xs"
-        >
-          <div className="truncate font-medium">{room.name}</div>
-          {room.area ? <div className="text-muted-foreground text-[10px] tabular-nums">{room.area}</div> : null}
-        </div>
-      ))}
+    <div ref={layerRef} data-testid="model-plan-rooms" className="pointer-events-none absolute inset-0 overflow-hidden select-none">
+      {rooms.map((room, index) => {
+        const element = roomElements[index]
+        const selected = element !== null && element !== undefined && element.expressId === selectedId
+        return (
+          <button
+            key={`${room.globalId}-${index}`}
+            type="button"
+            data-room-stamp
+            data-attr="model-plan-room"
+            aria-pressed={selected}
+            hidden
+            disabled={!element || !onSelect}
+            onClick={() => element && onSelect?.(element)}
+            className={cn(
+              'absolute top-0 left-0 max-w-40 rounded-sm px-1.5 py-0.5 text-center text-[11px] leading-tight shadow-xs transition-colors',
+              'pointer-events-auto cursor-pointer disabled:pointer-events-none focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
+              selected ? 'bg-foreground text-background' : 'bg-background/85 text-foreground hover:bg-background'
+            )}
+          >
+            <span className="block truncate font-medium">{room.name}</span>
+            {room.area ? (
+              <span className={cn('block text-[10px] tabular-nums', selected ? 'text-background/75' : 'text-muted-foreground')}>{room.area}</span>
+            ) : null}
+          </button>
+        )
+      })}
     </div>
   )
 }
