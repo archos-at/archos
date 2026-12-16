@@ -296,8 +296,8 @@ describe('a model deciding a proposal itself', () => {
   it.each([
     ['search', 'call-operation', { name: 'proposal-apply', input: { params: { id: PROPOSAL_ID } } }],
     ['search', 'call-operation', { name: 'proposal-dismiss', input: { params: { id: PROPOSAL_ID } } }],
-    ['tools', 'proposal-apply', { params: { id: PROPOSAL_ID }, body: {} }],
-    ['tools', 'proposal-dismiss', { params: { id: PROPOSAL_ID } }],
+    ['tools', 'proposal-change', { act: 'apply', params: { id: PROPOSAL_ID }, body: {} }],
+    ['tools', 'proposal-change', { act: 'dismiss', params: { id: PROPOSAL_ID } }],
   ] as const)('is put to the person first (%s, %s %j), and nothing runs yet', async (mode, name, args) => {
     vi.stubEnv('INTERNAL_API_TOKEN', 'a-real-internal-token-for-the-mcp-apps-spec')
     const result = await callTool(outside, mode, name, args, ELICITS)
