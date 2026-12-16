@@ -175,6 +175,7 @@ describe('what a client loads up front', () => {
     }
     const listed = (name: string) => listedAnnotations(annotationsOf(findDoorOperation(name)!))
     expect(listed('project-list')).toEqual({ readOnlyHint: true, openWorldHint: false })
-    expect(listed('document-delete')).toEqual({ destructiveHint: true, idempotentHint: true, openWorldHint: false })
+    expect(listed('document-update')).toEqual({ destructiveHint: true, openWorldHint: false })
+    expect(listed('document-reingest')).toEqual({ destructiveHint: false, idempotentHint: true, openWorldHint: false })
   })
 })

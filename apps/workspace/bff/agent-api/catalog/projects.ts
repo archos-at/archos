@@ -535,7 +535,7 @@ export const projectsOperations = [
     summary: 'Have ' + PRODUCT_NAME + ' propose what to clear out',
     description:
       'Before a project closes (clearing out): ' + PRODUCT_NAME + ' proposes which documents the finished project no longer needs, among those the person may read and write. ' +
-      'Starts a paid model call, so call it once. Nothing is removed; show the proposal, then send their choice with project-cleanup-confirm.',
+      'Starts a paid model call, so call it once. Nothing is removed; show the proposal, then send their choice with document-update `act: cleanup`.',
     method: 'POST',
     path: '/api/projects/[id]/cleanup/proposal',
     params: projectParams,

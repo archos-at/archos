@@ -107,7 +107,7 @@ const ENTRIES = [
     name: 'passage-read',
     tool: 'read_passage',
     domain: 'knowledge',
-    summary: 'Open one passage, page or outline of a named document',
+    summary: 'Read the exact text of one passage, page or outline of a named document, such as a building-law clause',
     description:
       'Open a document you can already name. `document` alone returns its outline: the opening passage and a list of its ' +
       'top-level clauses with their pages. `document` with `clause` (a clause number such as `3.5.2`, a table caption, or the ' +
