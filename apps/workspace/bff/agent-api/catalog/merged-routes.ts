@@ -19,6 +19,7 @@ export const MERGED_ROUTES = {
 
 const OF_ROUTE = new Map<string, VariantOfRoute>()
 const ROUTES_OF = new Map<string, string[]>()
+const ROUTES_OF_KEY = new Map<string, string[]>()
 
 for (const [operation, variants] of Object.entries(MERGED_ROUTES)) {
   const routes: string[] = []
@@ -35,6 +36,7 @@ for (const [operation, variants] of Object.entries(MERGED_ROUTES)) {
       OF_ROUTE.set(route, of)
       routes.push(route)
     }
+    ROUTES_OF_KEY.set(variantKey(operation, variant), entries.map(([route]) => route))
   }
   ROUTES_OF.set(operation, routes)
 }
@@ -50,6 +52,10 @@ export function variantKeyOfRoute(name: string): string | undefined {
 
 export function routeNamesOf(merged: string): readonly string[] | undefined {
   return ROUTES_OF.get(merged)
+}
+
+export function routeNamesOfKey(key: string): readonly string[] | undefined {
+  return ROUTES_OF_KEY.get(key)
 }
 
 export function isVariantRoute(name: string): boolean {
