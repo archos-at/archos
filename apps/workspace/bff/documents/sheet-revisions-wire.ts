@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { pageQueryShape } from '@/lib/api/offset-page'
-import { reviewViewSchema } from '@/lib/drawing-reviews/wire'
+import { reviewViewSchema } from '@/lib/drawing-reviews/review-view-wire'
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
