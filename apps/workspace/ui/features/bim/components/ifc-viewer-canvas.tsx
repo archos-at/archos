@@ -35,6 +35,8 @@ export function IfcViewerCanvas({ bridge, onCubeView, levels = [], rooms = [], .
               elements={props.elements}
               cutMetres={props.section?.atMetres ?? null}
               hidden={props.hiddenExpressIds}
+              selectedId={props.selectedExpressId}
+              onSelect={props.measuring ? undefined : props.onSelect}
             />
             <PlanAxes canvasRef={controller.canvasRef} axes={controller.axes} />
             <PlanScaleBar canvasRef={controller.canvasRef} />
