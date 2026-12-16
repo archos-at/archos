@@ -323,7 +323,7 @@ export interface HandedFile {
 
 type FileBlock = NonNullable<CallToolResult['content']>[number]
 
-async function handOver(principal: AgentPrincipal, files: readonly RunnerFile[]): Promise<{ handed: HandedFile[]; blocks: FileBlock[] }> {
+async function handRunFilesBack(principal: AgentPrincipal, files: readonly RunnerFile[]): Promise<{ handed: HandedFile[]; blocks: FileBlock[] }> {
   let budget = SCRIPT_LIMITS.maxInlineFileBytes
   const handed: HandedFile[] = []
   const blocks: FileBlock[] = []
@@ -383,7 +383,7 @@ function skillLines(mounted: MountedSkills): string[] {
 }
 
 export async function scriptResult(principal: AgentPrincipal, body: RunnerBody, calls: ScriptCall[], mounted: MountedSkills): Promise<CallToolResult> {
-  const { handed, blocks } = await handOver(principal, body.files.filter((file) => !file.path.startsWith(RUN_SKILLS_ROOT)))
+  const { handed, blocks } = await handRunFilesBack(principal, body.files.filter((file) => !file.path.startsWith(RUN_SKILLS_ROOT)))
   const skills = { skills: mounted.skills, ...(Object.keys(mounted.leftOut).length > 0 ? { skillsLeftOut: mounted.leftOut } : {}) }
   const structured = { status: body.status, value: body.value, stdout: body.stdout, stderr: body.stderr, files: handed, ...skills, calls, durationMs: body.durationMs }
   const failed = calls.filter((call) => !call.ok).length
