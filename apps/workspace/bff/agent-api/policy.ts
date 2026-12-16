@@ -1,6 +1,6 @@
 import { BACKEND_OPERATIONS, type BackendOperation, findBackendOperation } from './backend-operations'
 import { AGENT_OPERATIONS, DOOR_OPERATIONS, findDoorOperation, findOperation } from './catalog'
-import { type AgentDoor, agentWritesOf, audienceOf, isExposedTo, isOnDoor } from './exposure'
+import { type AgentDoor, agentWritesOf, audienceOf, isOnDoor, isRouteExposedTo } from './exposure'
 import {
   AGENT_DOMAINS,
   type AgentDomain,
@@ -39,7 +39,7 @@ export function canSee(principal: AgentPrincipal, op: Gated | MergedOperation): 
 }
 
 function offeredWithoutFeature(principal: AgentPrincipal, op: Gated): boolean {
-  if (!isExposedTo(audienceOf(principal), op.name)) return false
+  if (!isRouteExposedTo(audienceOf(principal), op.name)) return false
   return !op.sensitivity || maySeeSensitive(principal, op.sensitivity)
 }
 
