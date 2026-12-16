@@ -340,7 +340,7 @@ function brokenOff(text: string, status: number, code: string, calls: readonly S
   const failure = problemFailure(text, status, code)
   if (calls.length === 0) return failure
   const ran = `${text} ${calls.length} call${calls.length === 1 ? '' : 's'} ran first (${callsText(calls)}); a write among them may have happened, so check before running the script again.`
-  return { ...failure, content: [{ type: 'text', text: ran }], structuredContent: { ...failure.structuredContent, calls } }
+  return { ...failure, content: [{ type: 'text', text: ran }], structuredContent: { ...(isRecord(failure.structuredContent) ? failure.structuredContent : {}), calls } }
 }
 
 function personKey(principal: AgentPrincipal): string {
