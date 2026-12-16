@@ -292,8 +292,7 @@ const ENTRIES = [
       'a guideline’s content and the office’s own documents are searched in the knowledge base, not here. ' +
       'One call reads the address out of the question (the section, the named law, the state), finds the law in the verified catalogue or searches the database ' +
       'live, reads at most two documents and cuts out the provisions that answer; no document number is needed. ' +
-      'A question of which edition of a guideline binds in a state is answered first from the base knowledge’s binding data, ' +
-      'the same data as knowledge-get `edition-as-of` and project-get `view: base`, without a search. ' +
+      'A question of which edition of a guideline binds in a state is answered first from the base knowledge’s binding data, without a search. ' +
       '`question`: as the person means it, in the law’s language, not search terms. ' +
       '`instrument`: a law’s name, with a section (`§ 63` and the law’s name; up to six a call, and past six it names those ' +
       'it did not read), a document number or a source URL; a section named is cut out by its number; a route address goes ' +
