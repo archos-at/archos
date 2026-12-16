@@ -303,6 +303,12 @@ class TestWithdrawingOwnSuggestions:
 
 
 class TestTheNeedsAnswer:
+    def test_a_confirmed_input_shows_its_value(self):
+        from agent.agents.intake.needs_rendering import render_need
+
+        need = {**NEEDS_BODY["needs"][0], "state": "confirmed", "display": "14 m", "unit": "m"}
+        assert "· confirmed: 14 m" in render_need(need)
+
     def test_a_confirmed_input_is_shown_as_confirmed_after_the_open_ones(self):
         from agent.agents.intake.needs_rendering import render_needs
 

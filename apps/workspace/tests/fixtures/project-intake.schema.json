@@ -225,6 +225,10 @@
                   ]
                 }
               },
+              "display": {
+                "type": "string",
+                "maxLength": 1000
+              },
               "decisive": {
                 "type": "boolean"
               },
@@ -641,6 +645,10 @@
               "reason"
             ]
           }
+        },
+        "display": {
+          "type": "string",
+          "maxLength": 1000
         },
         "decisive": {
           "type": "boolean"
@@ -1719,6 +1727,10 @@
                   ]
                 }
               },
+              "display": {
+                "type": "string",
+                "maxLength": 1000
+              },
               "decisive": {
                 "type": "boolean"
               },
@@ -1880,6 +1892,10 @@
                     "reason"
                   ]
                 }
+              },
+              "display": {
+                "type": "string",
+                "maxLength": 1000
               },
               "decisive": {
                 "type": "boolean"
@@ -3627,6 +3643,10 @@
                       ]
                     }
                   },
+                  "display": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
                   "decisive": {
                     "type": "boolean"
                   },
@@ -3829,6 +3849,10 @@
                               "reason"
                             ]
                           }
+                        },
+                        "display": {
+                          "type": "string",
+                          "maxLength": 1000
                         },
                         "decisive": {
                           "type": "boolean"

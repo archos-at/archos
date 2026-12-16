@@ -10298,6 +10298,7 @@
                     "storeys_above_ground",
                     "storeys_below_ground",
                     "building_height",
+                    "escape_level",
                     "gross_floor_area",
                     "usable_floor_area",
                     "plot_area",
@@ -14340,7 +14341,7 @@
     }
   },
   "tool:intake:intake_needs": {
-    "description": "What the project's profile still needs, from the intake API, as it stands now: every question the wizard would ask for what is known (key, label, type, option tokens, unit, where the value is usually found, why it is asked), and the files no reading has read yet. `decisive`: filling it could change a Bauwerk's building class. State `open`: nothing on the profile. `suggested`: a document's value is there, unconfirmed; record it again only from another document, which corroborates it or, if different, is kept beside it for a person. `confirmed`: a person confirmed a building-class input; record it only from a document that states it (a newer Stand, say): the same value corroborates it, a different one becomes a contradiction a person decides, and the confirmed value is never overwritten. Answers change as values are recorded: a recorded value can open new questions (Nutzungen open the Wohnungen of a Wohnbau). A key you know from the documents need not be listed yet to be recorded: any key a wizard question writes is taken. Bounded at 60 needs per answer; `start` pages on.",
+    "description": "What the project's profile still needs, from the intake API, as it stands now: every question the wizard would ask for what is known (key, label, type, option tokens, unit, where the value is usually found, why it is asked), and the files no reading has read yet. `decisive`: filling it could change a Bauwerk's building class. State `open`: nothing on the profile. `suggested`: a document's value is there, unconfirmed; record it again only from another document, which corroborates it or, if different, is kept beside it for a person. `confirmed`: a person confirmed a building-class input, shown with its value (`confirmed: 14 m`); record it only from a document that states it (a newer Stand, say): the same value corroborates it, a different one becomes a contradiction a person decides, and the confirmed value is never overwritten. Answers change as values are recorded: a recorded value can open new questions (Nutzungen open the Wohnungen of a Wohnbau). A key you know from the documents need not be listed yet to be recorded: any key a wizard question writes is taken. Bounded at 60 needs per answer; `start` pages on.",
     "schema": {
       "properties": {
         "start": {

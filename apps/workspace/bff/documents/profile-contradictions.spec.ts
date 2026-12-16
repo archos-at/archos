@@ -188,3 +188,23 @@ describe('the profile_contradiction finding', () => {
     expect(deriveDocumentFindings(documents)).toEqual([])
   })
 })
+
+describe('the Fluchtniveau', () => {
+  const typed = profile({ 'escape_level_m@bldg1': 14 })
+
+  it('disagrees when the document states another Fluchtniveau than the profile', () => {
+    const found = profileDisagreements(dossier([fact('escape_level', '16,10', 2, 'm')]), typed)
+    expect(found).toHaveLength(1)
+    expect(found[0]?.profile.key).toBe('escape_level')
+    expect(found[0]?.statements).toEqual([{ value: '16,10', unit: 'm', pages: [2] }])
+  })
+
+  it('does not disagree about the same height written another way', () => {
+    expect(profileDisagreements(dossier([fact('escape_level', '16,10', 2, 'm')]), profile({ 'escape_level_m@bldg1': 16.1 }))).toEqual([])
+  })
+
+  it('never reads a Gebäudehöhe as a Fluchtniveau', () => {
+    const found = profileDisagreements(dossier([fact('building_height', '+17,35', 2, 'm')]), typed)
+    expect(found.some((entry) => entry.profile.key === 'escape_level')).toBe(false)
+  })
+})
