@@ -61,7 +61,7 @@ To record a dev run:
 1. Give each pair a project of its own. The notice compares the newer Fassung with every document in the project
    that carries the same drawing number, and every generator pair is `A-EG-101`, so pairs sharing a project
    answer each other's changes.
-2. Put both Fassungen there: `document-copy-run-start` copies a document already on dev byte for byte, and
+2. Put both Fassungen there: `file-run-start` with `kind: copy` copies a document already on dev byte for byte, and
    `document-upload` adds a new one.
 3. Link them with `document-revision-link-set` on the newer (`older`, `linked: true`). The link queues the
    notice, due 120 s later.

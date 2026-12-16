@@ -56,6 +56,9 @@ const severity = (row: WorkRow): number => {
   return row.action.status === 'empty' || row.action.incomplete || isInterrupted(row) ? 1 : 3
 }
 
+const cameBackEmpty = (row: WorkRow): boolean =>
+  row.action.status === 'error' || row.action.status === 'empty' || isInterrupted(row)
+
 const sum = (values: Array<number | undefined>): number | undefined =>
   values.some((value) => value !== undefined)
     ? values.reduce<number>((a, b) => a + (b ?? 0), 0)
@@ -218,6 +221,23 @@ export function lookGroupRow(group: LookStepGroup): WorkRow {
 }
 
 export const allRows = (round: WorkRound): WorkRow[] => [...round.rows, ...round.more]
+
+export interface RoundGist {
+  calls: number
+  misses: number
+  verbs: WorkRow['action']['verb'][]
+}
+
+export function roundGist(round: WorkRound): RoundGist {
+  const rows = allRows(round)
+  const verbs: RoundGist['verbs'] = []
+  for (const row of rows) if (!verbs.includes(row.action.verb)) verbs.push(row.action.verb)
+  return {
+    calls: rows.reduce((total, row) => total + (row.fold?.count ?? 1), 0),
+    misses: rows.filter(cameBackEmpty).length,
+    verbs,
+  }
+}
 
 export const placedLookIds = (rounds: readonly WorkRound[]): Set<string> =>
   new Set(

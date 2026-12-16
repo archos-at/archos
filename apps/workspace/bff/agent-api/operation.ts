@@ -109,7 +109,6 @@ export interface MergedOperation<
   readonly description: string
   readonly discriminator: string
   readonly defaultValue?: string
-  readonly onShelf?: true
   readonly variants: V
 }
 
@@ -134,6 +133,15 @@ export function variantRoutesOf(op: MergedOperation): readonly AgentOperation[] 
 export function annotationsOf(op: DoorOperation): ToolAnnotations {
   if (isMerged(op)) return mergedAnnotations(op)
   return routeAnnotations(op)
+}
+
+export function isDestructiveVariant(routes: VariantRoutes): boolean {
+  return routesOf(routes).some((route) => routeAnnotations(route).destructiveHint)
+}
+
+export function destructiveWhen(op: MergedOperation, values: readonly string[]): string | undefined {
+  const destructive = values.filter((value) => isDestructiveVariant(op.variants[value] as VariantRoutes))
+  return destructive.length > 0 && destructive.length < values.length ? `${op.discriminator}: ${destructive.join(', ')}` : undefined
 }
 
 function mergedAnnotations(op: MergedOperation): ToolAnnotations {

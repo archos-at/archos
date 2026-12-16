@@ -190,7 +190,6 @@ describe('ChatArea — the live derivation', () => {
   })
   type DerivationProps = {
     isThinking?: boolean
-    autoOpen?: boolean
     answering?: boolean
     since?: Date
     isInterrupted?: boolean
@@ -203,32 +202,34 @@ describe('ChatArea — the live derivation', () => {
     render(<ChatArea isAuthenticated={true} />)
 
     expect(screen.getByTestId('chat-thinking')).toBeInTheDocument()
-    expect(derivation()).toMatchObject({ isThinking: true, autoOpen: false, answering: false })
+    expect(derivation()).toMatchObject({ isThinking: true, answering: false })
+    expect(derivation()).not.toHaveProperty('autoOpen')
     expect(screen.queryByRole('status', { name: 'Thinking …' })).not.toBeInTheDocument()
   })
 
-  test('folds when the answer starts, and its header stays live until the answer settles', () => {
+  test('its line stays live until the answer settles, and nothing opens it but the reader', () => {
     use(turnState([question(), answer('')], true))
     const { rerender } = render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    expect(derivation()).toMatchObject({ isThinking: true, autoOpen: true, answering: false })
+    expect(derivation()).toMatchObject({ isThinking: true, answering: false })
+    expect(derivation()).not.toHaveProperty('autoOpen')
 
     use(turnState([question(), answer('Die')], true))
     rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    expect(derivation()).toMatchObject({ isThinking: true, autoOpen: false, answering: true })
+    expect(derivation()).toMatchObject({ isThinking: true, answering: true })
 
     useAnswerRevealStore.setState({ revealingId: 'answer-1' })
     use(turnState([question(), answer('Die Antwort.')], false))
     rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    expect(derivation()).toMatchObject({ isThinking: true, autoOpen: false })
+    expect(derivation()).toMatchObject({ isThinking: true })
 
     act(() => useAnswerRevealStore.getState().end('answer-1'))
-    expect(derivation()).toMatchObject({ isThinking: false, autoOpen: false })
+    expect(derivation()).toMatchObject({ isThinking: false })
   })
 
-  test('a masthead (or a card) before the first word folds it too', () => {
+  test('a masthead (or a card) before the first word counts as the answer starting', () => {
     use(turnState([question(), answer('', { answerMeta: { v: 1, topic: 'Fluchtwege' } })], true))
     render(<ChatArea isAuthenticated={true} />)
-    expect(derivation()).toMatchObject({ isThinking: true, autoOpen: false, answering: true })
+    expect(derivation()).toMatchObject({ isThinking: true, answering: true })
   })
 
   test('a turn that took no step keeps its bar after the settle, so the answer is not pulled up', () => {
@@ -308,17 +309,12 @@ describe('ChatArea — the live derivation', () => {
     expect(document.getElementById('message-answer-1')).toBe(row)
   })
 
-  test('a Stop inside the fold still waits for the fold, then places the answer', async () => {
+  test('the answer stands at its first word, since no panel folds above it', () => {
     use(turnState([question()], true))
     const { rerender } = render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
     use(turnState([question(), answer('Die')], true))
     rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    expect(screen.queryByTestId('agent-response')).not.toBeInTheDocument()
-
-    use(turnState([question(), answer('Die', { stopped: true })], false))
-    rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    expect(screen.queryByTestId('agent-response')).not.toBeInTheDocument()
-    expect(await screen.findByTestId('agent-response')).toBeInTheDocument()
+    expect(screen.getByTestId('agent-response')).toHaveTextContent('Die')
   })
 
   test.each([

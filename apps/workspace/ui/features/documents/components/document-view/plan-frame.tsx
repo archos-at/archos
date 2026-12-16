@@ -17,6 +17,8 @@ import type { ViewLayout } from './view-layout'
 
 export const MIN_FRAME = 0.012
 
+const WORD = '[data-testid="pdf-text-layer"] span:not([role="img"])'
+
 const PRESSES = 'button, a, input, textarea, select, [role="button"], [role="dialog"], [data-zoom-tap="off"]'
 
 const NEUTRAL_FRAME: CSSProperties = { backgroundColor: 'color-mix(in oklch, var(--paper-ink) 6%, transparent)' }
@@ -208,7 +210,7 @@ const spanOf = ({ x0, y0, x1, y1 }: Drag) => ({
 
 function usePaperDrag(
   layer: RefObject<HTMLDivElement | null>,
-  { page, enabled, overText, onFramed }: { page: number; enabled: boolean; overText: boolean; onFramed: (region: FramedRegion) => void }
+  { page, enabled, onFramed }: { page: number; enabled: boolean; onFramed: (region: FramedRegion) => void }
 ): Drag | null {
   const [drag, setDrag] = useState<Drag | null>(null)
   const framed = useRef(onFramed)
@@ -226,7 +228,7 @@ function usePaperDrag(
       if (!(target instanceof Element)) return
       const pressable = target.closest(PRESSES)
       if (pressable && sheet.contains(pressable) && !pressable.hasAttribute('data-frame-through')) return
-      if (overText && target.closest('[data-testid="pdf-text-layer"] span')) return
+      if (!event.altKey && target.closest(WORD)) return
       const start = pointIn(surface, event)
       if (!start) return
       event.preventDefault()
@@ -260,7 +262,7 @@ function usePaperDrag(
       release?.()
       setDrag(null)
     }
-  }, [layer, enabled, overText, page])
+  }, [layer, enabled, page])
   return drag
 }
 
@@ -277,10 +279,10 @@ function KeptFrame({ region, label, testId }: { region: FramedRegion; label: str
   )
 }
 
-export function PlanFrameLayer({ page, frame, drawing }: { page: number; frame: PlanFrame; drawing: boolean }): JSX.Element {
+export function PlanFrameLayer({ page, frame }: { page: number; frame: PlanFrame }): JSX.Element {
   const t = useTranslations(filesCopy)
   const layer = useRef<HTMLDivElement | null>(null)
-  const drag = usePaperDrag(layer, { page, enabled: frame.enabled, overText: !drawing, onFramed: frame.offer })
+  const drag = usePaperDrag(layer, { page, enabled: frame.enabled, onFramed: frame.offer })
   const sheet = useSheetSize(layer)
   const held = frame.held?.page === page ? frame.held : null
   const asked = frame.asked?.page === page ? frame.asked : null

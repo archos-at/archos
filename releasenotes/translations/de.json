@@ -1932,6 +1932,10 @@
     "de": "Ein Agent, den Sie anbinden und der eine Ihrer Unterhaltungen ausliest, erhält jetzt jede Antwort als Klartext – genauso, wie wenn er die Frage selbst gestellt hätte. Bisher sah er Platzhalter wie [[card:1]], wo der Chat eine Karte anzeigt, und Projektwerte unter ihren internen Namen."
   },
   {
+    "en": "An agent you connect to ARCHOS now finds every folder task in two tools: folder-list shows a project's or the Bürobibliothek's folders or bin, and folder-change creates, renames, moves, deletes, restores or purges a folder. The sixteen folder tools it used before still work.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, kann jetzt alle Ordneraufgaben über zwei Tools erledigen: folder-list zeigt die Ordner oder den Papierkorb eines Projekts oder der Bürobibliothek an, und folder-change erstellt, benennt um, verschiebt, löscht, stellt wieder her oder löscht einen Ordner endgültig. Die sechzehn Ordner-Tools, die er bisher verwendet hat, funktionieren weiterhin."
+  },
+  {
     "en": "An annotation can now be a finding of a check: a deviation, undecidable, met, or an area that could not be read. Each state has its own line and sign on the sheet, so it reads in a black-and-white print too, and the list shows the evidence under it.",
     "de": "Eine Annotation kann jetzt ein Prüfergebnis sein: Abweichung, nicht entscheidbar, erfüllt oder ein nicht lesbarer Bereich. Jeder Status hat auf dem Plan eine eigene Linie und ein eigenes Zeichen, sodass er auch im Schwarz-Weiß-Ausdruck erkennbar ist. Die Liste zeigt darunter die Belege."
   },
@@ -4744,6 +4748,10 @@
     "de": "Ein Klick in einen Raum auf einem PDF-Plan beginnt nun die Auswertung mit dem Raumstempel, z. B. „1.01 Wohnen 1“, und trägt den Namen in das Beschriftungsfeld ein. Wenn Sie ihn beibehalten, wird der Raum ohne weitere Eingabe auf dem Plan beschriftet. Der Umfang wird zentimetergenau angegeben."
   },
   {
+    "en": "One tap on „Alle Schritte aufklappen“ opens every step of the Herleitung at once, so you can read the whole derivation in one view.",
+    "de": "Ein Tipp auf „Alle Schritte aufklappen“ öffnet alle Schritte der Herleitung auf einmal, sodass Sie die gesamte Herleitung in einer Ansicht lesen können."
+  },
+  {
     "en": "Only name, function, company and period are kept for each person, and any person can be removed for good. Piloti does not use them in its answers.",
     "de": "Für jede Person werden nur Name, Funktion, Firma und Zeitraum gespeichert, und jede Person lässt sich endgültig entfernen. Piloti verwendet diese Angaben nicht in seinen Antworten."
   },
@@ -5796,6 +5804,10 @@
     "de": "Text- und CSV-Dateien, die mit Excel oder älteren Windows-Programmen gespeichert werden, behalten ihre Umlaute und ihr ß. Bisher gehen diese Zeichen unbemerkt verloren."
   },
   {
+    "en": "Text in a PDF can be selected again, also on plans and on files whose name contains \"plan\": a drag that starts on a word selects it, one that starts on the paper draws a frame to ask about, and with Alt held a frame starts anywhere.",
+    "de": "Text in einem PDF lässt sich wieder markieren, auch auf Plänen und in Dateien, deren Name „plan“ enthält: Beginnt das Ziehen auf einem Wort, wird es markiert; beginnt es auf dem Blatt, ziehen Sie einen Rahmen auf, zu dem Sie eine Frage stellen können. Mit gedrückter Alt-Taste lässt sich überall ein Rahmen aufziehen."
+  },
+  {
     "en": "Text in a source document can now be selected and copied, and on request a selection becomes a ready citation with document and page, in the same form as citations from answers.",
     "de": "Im Quellendokument lässt sich Text jetzt markieren und kopieren, und auf Wunsch wird eine Markierung zum fertigen Zitat mit Dokument und Seite, in derselben Form wie die Zitate aus der Antwort."
   },
@@ -6014,6 +6026,10 @@
   {
     "en": "The Herleitung stands at its full size the moment it appears, and while the agent works, new steps and sources slide in instead of pushing the panel around.",
     "de": "Die Herleitung wird sofort in voller Größe angezeigt, und während der Agent arbeitet, gleiten neue Schritte und Quellen hinein, anstatt das Panel zu verschieben."
+  },
+  {
+    "en": "The Herleitung under an answer now stays one quiet line until you open it, and opened it reads as a single line of numbered steps from your question to the basis, each step folded to a short summary.",
+    "de": "Die Herleitung unter einer Antwort bleibt jetzt eine unauffällige einzelne Zeile, bis Sie sie öffnen. Geöffnet erscheint sie als einzeilige Folge nummerierter Schritte von Ihrer Frage zur Grundlage, wobei jeder Schritt auf eine kurze Zusammenfassung eingeklappt ist."
   },
   {
     "en": "The Herleitung under an answer stays inside its panel when the chat comes back into view or the page is captured whole. Before, its question, source cards and Grundlagen could run past the right edge and lose their last words.",

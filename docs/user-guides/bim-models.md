@@ -420,7 +420,9 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   view menu of the Grundriss, draw the floor you look at as a plan at the height
   of the cut: walls and columns cut, filled and hatched by type (in the PDF, where each type also
   keeps its own pen width, cut walls heaviest and furniture finest), what lies below in projection,
-  windows and doors as plan symbols, and stair arrows. A door swings the way the
+  windows and doors as plan symbols, and stair arrows. A stair gets its arrow
+  when the file splits it into flights; a stair with several flights saved as
+  one body gets none. A door swings the way the
   file states, on the door or else on its type (an IFC2x3 door style included);
   a door that states no operation stays drawn as it is. Each room the cut passes
   through is named with its net floor area, in its middle or, where a door

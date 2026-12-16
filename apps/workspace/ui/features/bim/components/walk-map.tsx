@@ -97,7 +97,7 @@ export function WalkMap({
       title={t('viewer.walk.map')}
       onMouseDown={(event) => event.preventDefault()}
       onClick={walkTo}
-      className="bg-popover rounded-surface contrast-more:border-foreground/40 absolute top-3 right-3 z-10 cursor-crosshair overflow-hidden border border-transparent shadow-md"
+      className="bg-popover rounded-surface absolute top-3 right-3 z-10 cursor-crosshair overflow-hidden shadow-md"
       style={{ width: map.width, height: map.height }}
     >
       <svg viewBox={`0 0 ${map.width} ${map.height}`} width={map.width} height={map.height} aria-hidden="true" className="block">

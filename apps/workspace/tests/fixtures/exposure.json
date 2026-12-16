@@ -1,39 +1,6 @@
 {
  "comment": "Who sees each capability: apps/workspace/bff/agent-api/exposure.config.ts, written by exposure.config.spec.ts (`task generate`). `agent` is true, false, \"tool\" (served to the in-product agent as a named tool, pinned_tools.json) or \"native:<tool>\" (the in-product agent uses that tool; the door hides the operation from it). `agentWrites` is how a write by the in-product agent runs: \"direct\", or null for a proposal. `appTools` are the MCP Apps views’ app-only tools (ADR-0142), each running the operation it names. A `variant` row is one value of a merged operation (`folder-change#create`), keyed `<operation>#<value>`; `routes` are the catalog operations it runs, one per shelf where it has one.",
  "operations": {
-  "classification-evaluate": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "cross-project-brief": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": false,
-   "agent": "tool",
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
-  },
-  "cross-project-projects": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": false,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
-  },
   "cross-project-search": {
    "kind": "catalog",
    "domain": "projects",
@@ -45,51 +12,7 @@
    "withheld": null,
    "reason": "The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
   },
-  "project-base-confirm": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "which base a project’s answers rest on is the person’s confirmation; the agent shows the base, the person confirms it"
-  },
-  "project-base-get": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "project-cleanup-confirm": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-cleanup-propose": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-consistency-check": {
    "kind": "catalog",
    "domain": "projects",
    "sensitivity": null,
@@ -111,139 +34,7 @@
    "withheld": null,
    "reason": null
   },
-  "project-delete": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "project-experience-extract": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-get": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-intake-building": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-intake-complete": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-intake-decide": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-intake-definition-get": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-intake-get": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-intake-reading-needs": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": false,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds"
-  },
-  "project-intake-reading-record": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": false,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds"
-  },
-  "project-intake-reading-withdraw": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": false,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds"
-  },
-  "project-intake-start": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-list": {
    "kind": "catalog",
    "domain": "projects",
    "sensitivity": null,
@@ -342,83 +133,6 @@
    "withheld": null,
    "reason": null
   },
-  "project-overview-get": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-period-set": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-person-add": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-person-delete": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-person-update": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-profile-get": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-profile-patch": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "project-profile-replace": {
    "kind": "catalog",
    "domain": "projects",
@@ -430,84 +144,7 @@
    "withheld": null,
    "reason": null
   },
-  "project-record-get": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "project-reindex": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-rename": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-restore": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-same-address-list": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-site-set": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-status-set": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-summary-generate": {
    "kind": "catalog",
    "domain": "projects",
    "sensitivity": null,
@@ -579,95 +216,7 @@
    "withheld": null,
    "reason": null
   },
-  "document-bin-run-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-bin-run-restore": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-bin-run-start": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-bin-terms-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "document-by-name-resolve": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-copy-run-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-copy-run-resolve": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-copy-run-start": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-copy-run-undo": {
    "kind": "catalog",
    "domain": "documents",
    "sensitivity": null,
@@ -766,50 +315,6 @@
    "withheld": null,
    "reason": null
   },
-  "document-move-run-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-move-run-resolve": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-move-run-start": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-move-run-undo": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "document-name-match": {
    "kind": "catalog",
    "domain": "documents",
@@ -877,17 +382,6 @@
    "reason": null
   },
   "document-role-declare": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-role-list": {
    "kind": "catalog",
    "domain": "documents",
    "sensitivity": null,
@@ -1021,17 +515,6 @@
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "project-document-findings": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
   },
   "project-sheet-list": {
    "kind": "catalog",
@@ -1187,28 +670,6 @@
    "withheld": null,
    "reason": null
   },
-  "bin-entry-run-get": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "bin-entry-run-start": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "office-shelf-folder-norms-decide": {
    "kind": "catalog",
    "domain": "folders",
@@ -1221,28 +682,6 @@
    "reason": "whether a file in an ordinary folder becomes a norm the office relies on, or stays an ordinary file for good, is the person’s decision"
   },
   "office-shelf-folder-norms-list": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "office-shelf-root-sort-get": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "office-shelf-root-sort-start": {
    "kind": "catalog",
    "domain": "folders",
    "sensitivity": null,
@@ -1274,72 +713,6 @@
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "project-root-sort-get": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-root-sort-start": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "root-sort-run-apply": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "root-sort-run-cancel": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "root-sort-run-get": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "root-sort-run-undo": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
   },
   "inbound-mail-address-create": {
    "kind": "catalog",
@@ -5231,6 +4604,288 @@
    },
    "reason": null
   },
+  "file-run-start#move": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-move-run-start"
+   ]
+  },
+  "file-run-start#copy": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-copy-run-start"
+   ]
+  },
+  "file-run-start#bin": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-bin-run-start"
+   ]
+  },
+  "file-run-start#bin-entries": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "bin-entry-run-start"
+   ]
+  },
+  "file-run-start#root-sort": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-root-sort-start",
+    "office-shelf-root-sort-start"
+   ]
+  },
+  "file-run-get#move": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-move-run-get"
+   ]
+  },
+  "file-run-get#copy": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-copy-run-get"
+   ]
+  },
+  "file-run-get#bin": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-bin-run-get"
+   ]
+  },
+  "file-run-get#bin-entries": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "bin-entry-run-get"
+   ]
+  },
+  "file-run-get#root-sort": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "root-sort-run-get"
+   ]
+  },
+  "file-run-get#shelf-root": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-root-sort-get",
+    "office-shelf-root-sort-get"
+   ]
+  },
+  "file-run-get#bin-terms": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-bin-terms-get"
+   ]
+  },
+  "file-run-change#resolve-move": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-move-run-resolve"
+   ]
+  },
+  "file-run-change#undo-move": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-move-run-undo"
+   ]
+  },
+  "file-run-change#resolve-copy": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-copy-run-resolve"
+   ]
+  },
+  "file-run-change#undo-copy": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-copy-run-undo"
+   ]
+  },
+  "file-run-change#undo-bin": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-bin-run-restore"
+   ]
+  },
+  "file-run-change#apply-root-sort": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "root-sort-run-apply"
+   ]
+  },
+  "file-run-change#cancel-root-sort": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "root-sort-run-cancel"
+   ]
+  },
+  "file-run-change#undo-root-sort": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "root-sort-run-undo"
+   ]
+  },
   "folder-list#folders": {
    "kind": "variant",
    "domain": "folders",
@@ -5349,6 +5004,496 @@
    "routes": [
     "project-folder-bin-purge",
     "office-shelf-folder-bin-purge"
+   ]
+  },
+  "project-list#projects": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-list"
+   ]
+  },
+  "project-list#same-address": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-same-address-list"
+   ]
+  },
+  "project-list#other-projects": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)",
+   "routes": [
+    "cross-project-projects"
+   ]
+  },
+  "project-get#row": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-get"
+   ]
+  },
+  "project-get#overview": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-overview-get"
+   ]
+  },
+  "project-get#profile": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-profile-get"
+   ]
+  },
+  "project-get#record": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-record-get"
+   ]
+  },
+  "project-get#intake": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-intake-get"
+   ]
+  },
+  "project-get#intake-definition": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-intake-definition-get"
+   ]
+  },
+  "project-get#intake-needs": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds",
+   "routes": [
+    "project-intake-reading-needs"
+   ]
+  },
+  "project-get#base": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-base-get"
+   ]
+  },
+  "project-get#findings": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-document-findings"
+   ]
+  },
+  "project-get#document-roles": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-role-list"
+   ]
+  },
+  "project-get#brief": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": "tool",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)",
+   "routes": [
+    "cross-project-brief"
+   ]
+  },
+  "project-update#name": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-rename"
+   ]
+  },
+  "project-update#status": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-status-set"
+   ]
+  },
+  "project-update#start-month": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-period-set"
+   ]
+  },
+  "project-update#site": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-site-set"
+   ]
+  },
+  "project-update#profile-patch": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-profile-patch"
+   ]
+  },
+  "project-update#summary": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-summary-generate"
+   ]
+  },
+  "project-update#person-add": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-person-add"
+   ]
+  },
+  "project-update#person-change": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-person-update"
+   ]
+  },
+  "project-update#person-erase": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-person-delete"
+   ]
+  },
+  "project-update#base-confirm": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "which base a project’s answers rest on is the person’s confirmation; the agent shows the base, the person confirms it",
+   "routes": [
+    "project-base-confirm"
+   ]
+  },
+  "project-update#delete": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-delete"
+   ]
+  },
+  "project-update#restore": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-restore"
+   ]
+  },
+  "project-check#classification": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "classification-evaluate"
+   ]
+  },
+  "project-check#consistency": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-consistency-check"
+   ]
+  },
+  "project-check#cleanup": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-cleanup-propose"
+   ]
+  },
+  "project-intake-change#start": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-intake-start"
+   ]
+  },
+  "project-intake-change#decide": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-intake-decide"
+   ]
+  },
+  "project-intake-change#building": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-intake-building"
+   ]
+  },
+  "project-intake-change#complete": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-intake-complete"
+   ]
+  },
+  "project-intake-change#reading-record": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds",
+   "routes": [
+    "project-intake-reading-record"
+   ]
+  },
+  "project-intake-change#reading-withdraw": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds",
+   "routes": [
+    "project-intake-reading-withdraw"
    ]
   },
   "document-version-get#list": {

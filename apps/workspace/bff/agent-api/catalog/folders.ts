@@ -34,13 +34,13 @@ const officeFolderParams = z.object({
   folderId: z.string().describe('The folder id, from folder-list.'),
 })
 const bindingParams = projectParams.extend({
-  bindingId: z.string().describe('The role binding id, from document-role-list.'),
+  bindingId: z.string().describe('The role binding id, from project-get `view: document-roles`.'),
 })
 const batchParams = z.object({
   id: z.string().describe('The upload batch id, the uuid given to upload-batch-open.'),
 })
 const rootSortRunParams = z.object({
-  runId: z.string().describe('The root-sort run id, from project-root-sort-start, office-shelf-root-sort-start or their -get.'),
+  runId: z.string().describe('The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`.'),
 })
 const holdParams = z.object({ id: z.string().describe('The legal hold id, from hold-list.') })
 
@@ -288,7 +288,7 @@ export const foldersOperations = [
     domain: 'documents',
     summary: 'Clear a document-role binding',
     description:
-      'Removes one role binding; the document itself stays. Binding ids come from document-role-list. ' +
+      'Removes one role binding; the document itself stays. Binding ids come from project-get `view: document-roles`. ' +
       'Declare the role again with document-role-declare.',
     method: 'DELETE',
     path: '/api/projects/[id]/document-roles/[bindingId]',
@@ -461,8 +461,8 @@ export const foldersOperations = [
     description:
       "How many files and folders the project's root holds, how many files ingestion has not read yet " +
       '(`unreadable`, they are left where they are), and the person’s latest root-sort run (`run`, null ' +
-      'when there is none). Call it before project-root-sort-start, and to find a run to follow with ' +
-      'root-sort-run-get.',
+      'when there is none). Call it before file-run-start `kind: root-sort`, and to find a run to follow with ' +
+      'file-run-get `kind: root-sort`.',
     method: 'GET',
     path: '/api/projects/[id]/root-sort',
     params: projectParams,
@@ -474,7 +474,8 @@ export const foldersOperations = [
     summary: 'Sort a project root’s loose files into its folders',
     description:
       "Starts a server run that proposes a folder for every loose file in the project's root (existing folders, or new ones). " +
-      'Nothing moves yet. Follow the run with root-sort-run-get until `ready`, then send what to keep with root-sort-run-apply. ' +
+      'Nothing moves yet. Follow the run with file-run-get `kind: root-sort` until `ready`, then send what to keep with ' +
+      'file-run-change `act: apply-root-sort`. ' +
       'Refused when there is no folder, no loose file, or a sort already running.',
     method: 'POST',
     path: '/api/projects/[id]/root-sort',
@@ -488,7 +489,7 @@ export const foldersOperations = [
     description:
       'How many files and folders the office shelf root holds, how many files ingestion has not read yet, ' +
       'and the person’s latest root-sort run there (`run`, null when there is none). Needs ' +
-      'org:office_shelf:manage. Call it before office-shelf-root-sort-start.',
+      'org:office_shelf:manage. Call it before file-run-start `kind: root-sort`.',
     method: 'GET',
     path: '/api/office-shelf/root-sort',
     load: () => import('@/app/api/office-shelf/root-sort/route'),
@@ -499,8 +500,8 @@ export const foldersOperations = [
     summary: 'Sort the office shelf root’s loose files into its folders',
     description:
       'Starts a server run that proposes a folder for every loose file in the office shelf root, as ' +
-      'project-root-sort-start does for a project. Nothing moves yet. Returns the run; follow it with ' +
-      'root-sort-run-get and apply what the person keeps with root-sort-run-apply. Needs ' +
+      'on a project. Nothing moves yet. Returns the run; follow it with file-run-get `kind: root-sort` ' +
+      'and apply what the person keeps with file-run-change `act: apply-root-sort`. Needs ' +
       'org:office_shelf:manage.',
     method: 'POST',
     path: '/api/office-shelf/root-sort',
@@ -513,7 +514,7 @@ export const foldersOperations = [
     description:
       'The run’s `status` (judging, grouping, ready, applying, applied, undoing, undone, cancelled, failed) and `progress`. ' +
       'Once `ready`, `review` holds one placement per file (`folderId` or `newFolderPath`, with `reason` and `confidence`). ' +
-      'Only its starter reads it. Next: root-sort-run-apply or root-sort-run-cancel.',
+      'Only its starter reads it. Next: file-run-change `act: apply-root-sort` or `act: cancel-root-sort`.',
     method: 'GET',
     path: '/api/root-sort-runs/[runId]',
     params: rootSortRunParams,
@@ -528,7 +529,7 @@ export const foldersOperations = [
       'Takes the placements to keep, each `{ documentId, folderId, newFolderPath }` from the run’s ' +
       'review (both null keeps a file in the root), and moves the files on the server: kept new folders ' +
       'are created first. Only a `ready` run applies. Answers at once with the run in `applying`; follow ' +
-      'it with root-sort-run-get. root-sort-run-undo sends the moved files back.',
+      'it with file-run-get `kind: root-sort`. file-run-change `act: undo-root-sort` sends the moved files back.',
     method: 'POST',
     path: '/api/root-sort-runs/[runId]/apply',
     params: rootSortRunParams,
@@ -557,7 +558,7 @@ export const foldersOperations = [
     description:
       'Cancels a run that is judging, grouping or waiting for review; nothing was moved, so nothing ' +
       'changes on the shelf. A run already applying finishes what it started; undo it afterwards with ' +
-      'root-sort-run-undo. Returns the run.',
+      'file-run-change `act: undo-root-sort`. Returns the run.',
     method: 'POST',
     path: '/api/root-sort-runs/[runId]/cancel',
     params: rootSortRunParams,
@@ -571,7 +572,7 @@ export const foldersOperations = [
     description:
       'Moves every file an applied (or partly applied, then failed) run moved back to the shelf root; ' +
       'folders it created stay. Answers at once with the run in `undoing`; follow it with ' +
-      'root-sort-run-get. Refused when the run moved nothing.',
+      'file-run-get `kind: root-sort`. Refused when the run moved nothing.',
     method: 'POST',
     path: '/api/root-sort-runs/[runId]/undo',
     params: rootSortRunParams,

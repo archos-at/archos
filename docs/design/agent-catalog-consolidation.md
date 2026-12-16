@@ -1,9 +1,11 @@
 # Agent catalog consolidation: 460 office operations into 66
 
-**Status:** PRs 1 and 5 of 9 built (folders, the variant mechanism; review). ADR-0223 decides
-the rule; this is the target and the order of work.
+**Status:** PRs 1, 2, 4 and 5 of 9 built (the variant mechanism, folders, file runs, projects and
+intake, review). ADR-0223 decides the rule; this is the target and the order of work.
 **Related:** `apps/workspace/bff/agent-api/variants.ts`,
 `apps/workspace/bff/agent-api/catalog/folder-operations.ts`,
+`apps/workspace/bff/agent-api/catalog/file-run-operations.ts`,
+`apps/workspace/bff/agent-api/catalog/project-operations.ts`,
 `apps/workspace/bff/agent-api/agent-catalog-ceiling.spec.ts`,
 [`agent-surface.md`](../architecture/agent-surface.md).
 
@@ -32,7 +34,10 @@ and a verb, with the routes below them unchanged.
 - **A shelf pair is one variant.** Where a project route and an office-shelf
   route do the same thing, the variant names both (`ShelfRoutes`) and the
   caller says `shelf`: a project id, which becomes `params.id`, or
-  `office_shelf`, the office shelf's word on the wire and in scopes.
+  `office_shelf`, the office shelf's word on the wire and in scopes. `shelf`
+  belongs to the variants that are a pair, not to the operation: one operation
+  may hold both kinds, and a single-route variant refuses a `shelf`, so a caller
+  never believes it named a shelf the route ignores.
 - **The old names keep working.** A route keeps its name as its identity: the
   OpenAPI `operationId`, a stored proposal's `payload.operation`, MCP Apps and
   operation targets all still name it. A door call by an old name runs that
@@ -44,9 +49,15 @@ and a verb, with the routes below them unchanged.
   `call-operation` and `?mode=tools` take the discriminator at the top of
   `input`; confirmation (`operationToConfirm`) judges the variant the input
   picks, while the MCP tool annotation stays worst case (one destructive
-  variant makes the tool `destructiveHint`); a merged operation is visible if
+  variant makes the tool `destructiveHint`; the value lines say `(destructive)`
+  per value and a search hit names `destructiveWhen`); in tools mode the schema
+  carries each value's route description and examples, since that mode has no
+  `describe-operation`; search matches a domain filter against every value's
+  route; a merged operation is visible if
   any variant is, and a call to a variant the principal may not use is refused
-  as an unknown operation; `agent_operation_called` records `operation` (the
+  exactly as a value that does not exist (`UNKNOWN_OPERATION`); that refusal,
+  the outline's enum and the tools-mode schema name only the values the caller
+  may use; `agent_operation_called` records `operation` (the
   merged name) and `variant`, for an old name too; `script-run` refuses a
   destructive variant as it refuses a destructive operation.
 - **The ratchet.** `agent-catalog-ceiling.spec.ts` fails when the office door
@@ -56,7 +67,7 @@ and a verb, with the routes below them unchanged.
 
 ## The 66 operations
 
-Rows 16 to 27 are built; where a built row's values differ from the plan, the row says what was built. PR 5
+Rows 1 to 6 and 13 to 27 are built; where a built row's values differ from the plan, the row says what was built. PR 5
 split rows 19, 22, 23 and 25 to 27 (rows 19b to 27b) so that every merged tool stays near 7,000 characters in
 tools mode, under the 10,000 a tool may cost a client. The rest is the target; the "Absorbs" column names
 every office operation once. Two owner decisions of 2026-12-16 are in it: the BIM
@@ -67,10 +78,10 @@ from an outside agent except browser plumbing and the intake job's own writes.
 
 | # | Operation | Does | Input (discriminator: values) | R/W | Absorbs | Confirmation / sensitivity rule |
 |---|---|---|---|---|---|---|
-| 1 | `project-list` | List the projects the person can see, by address, or the office's other projects from a conversation | `{ address?, reach?: 'mine'\|'other' }` | read | 3: cross-project-projects, project-list, project-same-address-list | - |
-| 2 | `project-get` | Read one project, in the view the next step needs | `{ id, view?: 'summary'\|'overview'\|'record'\|'profile'\|'base'\|'findings'\|'document-roles'\|'brief'\|'intake'\|'intake-definition'\|'intake-needs' }` | read | 11: cross-project-brief, document-role-list, project-base-get, project-document-findings, project-get, project-intake-definition-get, project-intake-get, project-intake-reading-needs, project-overview-get, project-profile-get, project-record-get | - |
+| 1 | `project-list` | List the projects the person can see, by address, or the office's other projects from a conversation | `{ list?: 'projects'\|'same-address'\|'other-projects' }` (not `view`: the list route's query already has a `view`) | read | 3: cross-project-projects, project-list, project-same-address-list | - |
+| 2 | `project-get` | Read one project, in the view the next step needs | `{ id, view?: 'row'\|'overview'\|'record'\|'profile'\|'base'\|'findings'\|'document-roles'\|'brief'\|'intake'\|'intake-definition'\|'intake-needs' }` | read | 11: cross-project-brief, document-role-list, project-base-get, project-document-findings, project-get, project-intake-definition-get, project-intake-get, project-intake-reading-needs, project-overview-get, project-profile-get, project-record-get | - |
 | 3 | `project-create` | Create a project | `{ name, ... } (unchanged)` | write | 1: project-create | - |
-| 4 | `project-update` | Change one thing about a project, delete or restore it | `{ id, set: 'name'\|'status'\|'start-month'\|'site'\|'profile'(mode: patch\|replace)\|'person-add'\|'person-change'\|'person-erase'\|'base-confirm'\|'summary'\|'delete'\|'restore', ... }` | write | 13: project-base-confirm, project-delete, project-period-set, project-person-add, project-person-delete, project-person-update, project-profile-patch, project-profile-replace, project-rename, project-restore, project-site-set, project-status-set, project-summary-generate | personDecidesWhen(set=base-confirm); destructiveWhen(set in person-erase, delete) |
+| 4 | `project-update` | Change one thing about a project, delete or restore it | `{ id, set: 'name'\|'status'\|'start-month'\|'site'\|'profile-patch'\|'person-add'\|'person-change'\|'person-erase'\|'base-confirm'\|'summary'\|'delete'\|'restore', ... }` | write | 12 (project-profile-replace stays its own operation: its whole-profile body alone is 9.4k of tool text, and with the other twelve it passes the 10k a tool may cost): project-base-confirm, project-delete, project-period-set, project-person-add, project-person-delete, project-person-update, project-profile-patch, project-rename, project-restore, project-site-set, project-status-set, project-summary-generate | personDecidesWhen(set=base-confirm); destructiveWhen(set in person-erase, delete) |
 | 5 | `project-check` | Evaluate a project without changing it: building class, contradictions, what to clear out | `{ id, check: 'classification'\|'consistency'\|'cleanup' }` | read | 3: classification-evaluate, project-cleanup-propose, project-consistency-check | - |
 | 6 | `project-intake-change` | Run the project intake: start, decide suggestions, edit buildings, finish; the intake job records and withdraws | `{ id, act: 'start'\|'decide'\|'building'\|'complete'\|'reading-record'\|'reading-withdraw' }` | write | 6: project-intake-building, project-intake-complete, project-intake-decide, project-intake-reading-record, project-intake-reading-withdraw, project-intake-start | destructiveWhen(act=building, remove); reading-* external:false (the job's id only the run holds) |
 | 7 | `document-list` | List what a shelf holds: documents, counts, uploads, sheets, held, deleted | `{ projectId\|scope, view?: 'documents'\|'summary'\|'uploads'\|'upload-batch'\|'sheets'\|'quarantine'\|'deletions'\|'browse' }` | read | 8: deletion-list, document-list, document-summary-get, files-list, project-sheet-list, project-upload-list, quarantine-list, upload-batch-get | - |
@@ -79,9 +90,9 @@ from an outside agent except browser plumbing and the intake job's own writes.
 | 10 | `document-upload` | Put a file on a shelf, a conversation, the base knowledge, or as the next revision/edition | `{ file, projectId\|scope\|conversationId, as?: 'file'\|'revision'\|'edition'\|'base-knowledge'\|'diagram'\|'batch-open'\|'batch-seal' }` | write | 8: base-knowledge-edition-add, base-knowledge-upload, diagram-file, document-revision-upload, document-upload, session-document-upload, upload-batch-open, upload-batch-seal | - |
 | 11 | `document-update` | Change one document: rename, move, tags, archive, read again, bin, restore, role, ask to allow | `{ id, act: 'rename'\|'move'\|'tags'\|'archive'(archived: bool)\|'reingest'(scope?: document\|failed\|project, cancel?)\|'bin'\|'delete-permanently'\|'restore'\|'role'(role\|null)\|'request-allow' }` | write | 16: document-archive, document-bin, document-delete, document-ingest-cancel, document-move, document-quarantine-allow-request, document-reingest, document-rename, document-restore, document-role-clear, document-role-declare, document-tags-update, document-unarchive, organization-failed-document-reingest, project-cleanup-confirm, project-reindex | destructiveWhen(act=delete-permanently, role:null, bin with cleanup); project-wide reingest and cleanup bin dispatch by input |
 | 12 | `workspace-search` | Search what the person may read: by meaning, by name, by revision, by passage, across other projects; complete a filter or export the hits | `{ mode?: 'text'\|'name'\|'name-match'\|'revision-candidates'\|'similar-passage'\|'other-projects'\|'suggest'\|'export', ... }` | read | 8: cross-project-search, document-by-name-resolve, document-name-match, document-revision-candidates, passage-similar-search, workspace-search, workspace-search-export, workspace-search-suggest | - |
-| 13 | `file-run-start` | Start a server-owned run over many files of one shelf: move, copy, bin, restore or empty a bin, sort the root | `{ kind: 'move'\|'copy'\|'bin'\|'bin-restore'\|'bin-empty'\|'root-sort', shelf, items, target? }` | write | 6: bin-entry-run-start, document-bin-run-start, document-copy-run-start, document-move-run-start, office-shelf-root-sort-start, project-root-sort-start | destructiveWhen(kind in bin, bin-empty) |
-| 14 | `file-run-get` | Read a file run, the latest root sort of a shelf, or until when deleted files stay restorable | `{ kind: 'move'\|'copy'\|'bin'\|'bin-entries'\|'root-sort'\|'bin-terms', runId? , shelf? }` | read | 8: bin-entry-run-get, document-bin-run-get, document-bin-terms-get, document-copy-run-get, document-move-run-get, office-shelf-root-sort-get, project-root-sort-get, root-sort-run-get | - |
-| 15 | `file-run-change` | Answer, apply, stop or undo a file run | `{ runId, kind, act: 'resolve'\|'apply'\|'cancel'\|'undo' }` | write | 8: document-bin-run-restore, document-copy-run-resolve, document-copy-run-undo, document-move-run-resolve, document-move-run-undo, root-sort-run-apply, root-sort-run-cancel, root-sort-run-undo | - |
+| 13 | `file-run-start` | Start a server-owned run over many files of one shelf: move, copy, bin, restore or empty a bin, sort a root | `{ kind: 'move'\|'copy'\|'bin'\|'bin-entries'\|'root-sort', shelf (root-sort only), body }` | write | 6: bin-entry-run-start, document-bin-run-start, document-copy-run-start, document-move-run-start, office-shelf-root-sort-start, project-root-sort-start | destructive per variant (bin, bin-entries) |
+| 14 | `file-run-get` | Follow a file run by its runId, read what a shelf root holds, or until when deleted files stay restorable | `{ kind: 'move'\|'copy'\|'bin'\|'bin-entries'\|'root-sort'\|'shelf-root'\|'bin-terms', params.runId (runs), shelf (shelf-root only) }` | read | 8: bin-entry-run-get, document-bin-run-get, document-bin-terms-get, document-copy-run-get, document-move-run-get, office-shelf-root-sort-get, project-root-sort-get, root-sort-run-get | - |
+| 15 | `file-run-change` | Answer a run's name conflicts, apply or cancel a root sort, undo a run | `{ act: 'resolve-move'\|'undo-move'\|'resolve-copy'\|'undo-copy'\|'undo-bin'\|'apply-root-sort'\|'cancel-root-sort'\|'undo-root-sort', params.runId }`: one value names the act and the run's kind, so the enum holds only pairs that exist | write | 8: document-bin-run-restore, document-copy-run-resolve, document-copy-run-undo, document-move-run-resolve, document-move-run-undo, root-sort-run-apply, root-sort-run-cancel, root-sort-run-undo | - |
 | 16 | `folder-list` | List a shelf's folders, or its bin | `{ shelf: projectId\|'office_shelf', view?: 'folders'\|'bin' }` | read | 4: office-shelf-folder-bin-list, office-shelf-folder-list, project-folder-bin-list, project-folder-list | - |
 | 17 | `folder-change` | Create, ensure, rename/move/describe, bin, restore or purge a folder on a shelf | `{ shelf: projectId\|'office_shelf', act: 'create'\|'ensure'\|'update'\|'bin'\|'restore'\|'purge', folderId?, ... }` | write | 12: office-shelf-folder-bin-purge, office-shelf-folder-create, office-shelf-folder-delete, office-shelf-folder-ensure, office-shelf-folder-restore, office-shelf-folder-update, project-folder-bin-purge, project-folder-create, project-folder-delete, project-folder-ensure, project-folder-restore, project-folder-update | destructive per variant (bin, purge) |
 | 18 | `document-version-get` | Read a document's versions (Freigabe): list, one, its text, a diff | `{ id, view?: 'list'\|'one'\|'content'\|'diff', versionId? }`, default `one`, so an old call by this name still reads one version | read | 4: document-version-content-get, document-version-diff, document-version-state-get (was document-version-get), document-version-list | - |
@@ -144,9 +155,13 @@ from an outside agent except browser plumbing and the intake job's own writes.
 ## Risks
 
 1. **Search quality.** `search-operations` ranks over name, summary and
-   description. A merged description names each act in the domain's words
-   ("bin", "rename", "restore", "Freigabe"), and `search-ranking.spec.ts` holds
-   the requests that must find it. Each slice runs the golden run on dev before
+   description. A merged operation is ranked with its variants' route names in
+   its name and their summaries in its summary, so a request that found an old
+   route finds the operation that now holds it, and typing an old name finds it
+   too. A merged description names each act in the domain's words ("bin",
+   "rename", "restore", "Freigabe"), the German words a person types are in
+   `operation-search-vocabulary.json`, and `search-ranking.spec.ts` holds the
+   requests that must find it. Each slice runs the golden run on dev before
    and after.
 2. **Hot names move.** `agent-ask-create`, `document-download`,
    `document-move`, `conversation-message-list` become variants. The old names
@@ -164,10 +179,11 @@ from an outside agent except browser plumbing and the intake job's own writes.
 5. **Sensitive acts stay in three operations** (`access-change`,
    `control-change`, `organization-secret-change`), one sensitivity class each,
    so the opt-in entitlements still map one to one.
-6. **A withheld variant's name still shows.** The refusal for an unknown value,
-   the outline's enum and the schema cache list every variant, also one the
-   caller may not run. Folders withhold none, so nothing leaks today; the first
-   slice that withholds a variant (PR 2) filters all three by `visibleRoute`.
+6. **A withheld variant's name could show.** Closed in PR 2: the refusal for
+   an unknown value, the outline's enum and the tools-mode schema (cached per
+   set of shown values) list only the variants `visibleVariants` grants the
+   caller, and a withheld value is refused word for word as one that does not
+   exist.
 
 ## Slicing
 
