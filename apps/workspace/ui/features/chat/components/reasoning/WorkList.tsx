@@ -400,7 +400,7 @@ export const RoundCalls: FC<{
             return <Icon key={verb} strokeWidth={1.8} className="size-3.5" />
           })}
         </span>
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0">
           {t('thinking.work.gist', { count: gist.calls })}
           {gist.misses > 0 && (
             <>

@@ -16,7 +16,7 @@ export const SPINE_X = 10
 
 export const SPINE_Y = 10
 
-export const PAD = 24
+export const PAD = 8
 
 export const SHEET_EDGE = 1
 
