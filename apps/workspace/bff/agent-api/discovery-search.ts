@@ -9,6 +9,7 @@ import { describedForSearch } from './discovery-describe'
 import { routeDescription } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
 import { type DoorOperation, type MergedOperation, type VariantRoutes, annotationsOf, destructiveWhen, isMerged, routesOf } from './operation'
+import { variantKey } from './variants'
 import { isPinnedForAgent } from './exposure'
 import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -34,6 +35,14 @@ function searchable(principal: AgentPrincipal) {
     catalog: visibleOperations(principal).filter(unpinned),
     backend: visibleBackendOperations(principal).filter(unpinned),
   }
+}
+
+export function searchableValues(principal: AgentPrincipal): string[] {
+  const { catalog, backend } = searchable(principal)
+  return [
+    ...catalog.flatMap((op) => (isMerged(op) ? visibleVariants(principal, op).map((value) => variantKey(op.name, value)) : [op.name])),
+    ...backend.map((op) => op.name),
+  ]
 }
 
 function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | MergedOperation): SearchableOperation {

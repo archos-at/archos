@@ -296,7 +296,7 @@ export const mailOperations = [
   {
     name: 'mail-thread-follow',
     domain: 'mail',
-    summary: 'Follow an email thread',
+    summary: 'Follow an email thread so its later replies are filed',
     description:
       'A standing decision: a later reply’s text from a verified domain already in the thread is filed as you; attachments wait for review. Again renews; mail-thread-change `act: unfollow` ends.',
     method: 'POST',

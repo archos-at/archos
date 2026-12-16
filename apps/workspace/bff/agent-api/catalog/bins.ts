@@ -42,9 +42,9 @@ export const binOperations = [
   {
     name: 'project-folder-bin-purge',
     domain: 'folders',
-    summary: 'Purge a folder from the bin now',
+    summary: 'Permanently delete a folder from the bin now',
     description:
-      'Deletes a binned folder for good, with its subfolders and documents, instead of waiting for the ' +
+      'Permanently deletes a binned folder, with its subfolders and documents, instead of waiting for the ' +
       'grace period. This cannot be undone. Needs project:manage; a legal hold refuses it with 409 ' +
       'without naming the hold. Folder ids come from folder-list `view: bin`.',
     method: 'DELETE',
@@ -82,9 +82,9 @@ export const binOperations = [
   {
     name: 'office-shelf-folder-bin-purge',
     domain: 'folders',
-    summary: 'Purge an office shelf folder from the bin now',
+    summary: 'Permanently delete an office shelf folder from the bin now',
     description:
-      'Deletes a binned office shelf folder for good, with its subfolders and documents, instead of waiting for the ' +
+      'Permanently deletes a binned office shelf folder, with its subfolders and documents, instead of waiting for the ' +
       'grace period. This cannot be undone. Needs org:office_shelf:manage; a legal hold refuses it with 409 without ' +
       'naming the hold. Folder ids come from folder-list `view: bin`.',
     method: 'DELETE',

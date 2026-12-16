@@ -408,7 +408,7 @@ export const reviewOperations = [
   {
     name: 'document-quarantine-allow',
     domain: 'review',
-    summary: 'Allow a held document through screening',
+    summary: 'Allow a held document out of quarantine through screening',
     description:
       'A reviewer allows a held file through screening so it reads like any other document. Needs the reviewer permission ' +
       '(see document-get `view: quarantine`). No body; the decision cannot be taken back.',
