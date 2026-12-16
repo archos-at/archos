@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from public_sources.access.base import fold
+
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import territory_sentence
 from agent.knowledge.law_lookup.source import LawSource
 from agent.knowledge.law_lookup.trace import LookupTrace
 
 
-def miss_message(question: str, address: Address, trace: LookupTrace, law: LawSource) -> str:
+def miss_message(question: str, address: Address, trace: LookupTrace, law: LawSource, example: str = "") -> str:
     name = law.wording.source
     lines = [
         f"No {name} passage answered {question.strip()!r}.",
@@ -17,7 +19,7 @@ def miss_message(question: str, address: Address, trace: LookupTrace, law: LawSo
     lines.extend(_as_of_lines(trace, law))
     lines.extend(_candidate_lines(trace))
     lines.extend(_headings_lines(trace, law))
-    lines.append(_retry_line(address, trace, law))
+    lines.append(_retry_line(address, trace, law, example))
     return "\n".join(lines)
 
 
@@ -38,14 +40,20 @@ def _as_of_lines(trace: LookupTrace, law: LawSource) -> list[str]:
 
 
 def _candidate_lines(trace: LookupTrace) -> list[str]:
-    unread = [candidate for candidate in trace.candidates if candidate.url not in trace.fetched]
+    unread = [candidate for candidate in trace.candidates if not candidate.read_in(trace.fetched)]
     if not unread:
         return []
     return ["Matched but not read:"] + [
         f"  - {candidate.title or candidate.citation_url}: "
-        f"{candidate.unavailable or candidate.citation_url or candidate.url}"
+        f"{candidate.unavailable or candidate.citation_url or candidate.url}{_failure(candidate, trace)}"
         for candidate in unread
     ]
+
+
+def _failure(candidate, trace: LookupTrace) -> str:
+    urls = (candidate.url, candidate.fallback.url if candidate.fallback is not None else "")
+    reasons = [trace.failed[url] for url in urls if url in trace.failed]
+    return f" (fetch failed: {'; '.join(reasons)})" if reasons else ""
 
 
 def _headings_lines(trace: LookupTrace, law: LawSource) -> list[str]:
@@ -59,15 +67,24 @@ def _headings_lines(trace: LookupTrace, law: LawSource) -> list[str]:
     ]
 
 
-def _retry_line(address: Address, trace: LookupTrace, law: LawSource) -> str:
+def _retry_line(address: Address, trace: LookupTrace, law: LawSource, example: str) -> str:
     wording = law.wording
     if not address.territory:
         return f"Retry once: name the {wording.subdivision}, e.g. jurisdiction='{wording.example_territory}'."
     if not address.law and not trace.candidates:
-        return f"Retry once: name the law, e.g. instrument='{wording.example_work}'."
+        return _name_the_law(address, law, example)
     case_law = law.lookup.case_law()[:3]
     if case_law and (not trace.collection or trace.collection in law.lookup.consolidated()):
         others = "/".join(f"'{collection}'" for collection in case_law[1:])
         alternatives = f" (or {others})" if others else ""
         return f"Retry once with application='{case_law[0]}'{alternatives} if the answer is case law, not statute."
     return f"Retry once with a different statutory term in the question, or name the {law.section_sign} directly."
+
+
+def _name_the_law(address: Address, law: LawSource, example: str) -> str:
+    wording = law.wording
+    if not example and fold(wording.example_territory) == fold(address.territory):
+        example = wording.example_work
+    if example:
+        return f"Retry once: name the law, e.g. instrument='{example}'."
+    return f"Retry once: name the law of {address.territory} in instrument, by its title as {wording.source} states it."
