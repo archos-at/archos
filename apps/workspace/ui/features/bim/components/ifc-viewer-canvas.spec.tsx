@@ -708,6 +708,18 @@ describe('home', () => {
     expect(forgot).toBeLessThan(framed ?? 0)
   })
 
+  it('turns parallel before it frames a plan, so the fit sets the zoom the switch would otherwise derive', async () => {
+    const { rerender } = await mountLoaded({ view: 'iso', orthographic: false })
+    camera.setPresetView.mockClear()
+    camera.setProjectionMode.mockClear()
+
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} view="top" orthographic />)
+    await waitFor(() => expect(camera.setPresetView).toHaveBeenCalledWith('top', expect.anything()))
+    const [parallel] = camera.setProjectionMode.mock.invocationCallOrder
+    const [framed] = camera.setPresetView.mock.invocationCallOrder
+    expect(parallel).toBeLessThan(framed ?? 0)
+  })
+
   it('frames the whole model from the corner when it is looked at from the corner', async () => {
     const { rerender } = await mountLoaded({ view: 'iso', fitNonce: 0 })
     camera.fitBoundsAdaptive.mockClear()

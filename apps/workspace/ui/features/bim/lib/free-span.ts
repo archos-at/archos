@@ -19,6 +19,7 @@ const WHOLE: FreeSpan = { from: 0, to: 1 }
 const GAP_PX = 8
 const NARROWEST = 0.35
 const RENDERER_ZOOM_EXTENT_PADDING = 1.5
+const DRAWING_PADDING = 1.2
 
 export interface ScreenRight {
   axis: 'x' | 'z'
@@ -84,4 +85,16 @@ export function fitInFreeSpan(
   min[axis] -= sign > 0 ? towardLeft : towardRight
   max[axis] += sign > 0 ? towardRight : towardLeft
   return { box: { min, max }, lensShiftX: 0, aspectShare: 1 }
+}
+
+export function snugForDrawing(box: WorldBox): WorldBox {
+  const keep = DRAWING_PADDING / RENDERER_ZOOM_EXTENT_PADDING
+  const toward = (min: number, max: number) => {
+    const centre = (min + max) / 2
+    return [centre - ((max - min) / 2) * keep, centre + ((max - min) / 2) * keep] as const
+  }
+  const [minX, maxX] = toward(box.min.x, box.max.x)
+  const [minY, maxY] = toward(box.min.y, box.max.y)
+  const [minZ, maxZ] = toward(box.min.z, box.max.z)
+  return { min: { x: minX, y: minY, z: minZ }, max: { x: maxX, y: maxY, z: maxZ } }
 }
