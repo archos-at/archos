@@ -1,9 +1,12 @@
 'use client'
 
-import { useEffect, useRef, type JSX, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type JSX, type RefObject } from 'react'
+
+import { useLocale } from '@/i18n'
 
 import { onCameraFrameOf } from '../lib/camera-frame'
-import { hiddenBehind, visibleSegment, type AxisLine } from '../lib/plan-axes'
+import { axisSpacings, hiddenBehind, visibleSegment, type AxisLine } from '../lib/plan-axes'
+import { formatMetresIn } from '../lib/format-value'
 import { looksLevel } from '../lib/elevation-marks'
 import type { Vec3 } from '../lib/viewpoint'
 import type { RendererLike } from './ifc-viewer-canvas-helpers'
@@ -11,6 +14,8 @@ import { freeSpanAround } from '../hooks/use-ifc-viewer-camera'
 
 const BUBBLE_RADIUS = 10
 const SETTLE_MS = 160
+const SPACING_MIN_PX = 44
+const SPACING_INSET_PX = 12
 
 /** The model's grid axes on the Grundriss, each tagged at both ends; a tag whose end is off screen waits at the edge. */
 interface PlanAxesProps {
@@ -22,6 +27,8 @@ interface PlanAxesProps {
 
 export function PlanAxes({ canvasRef, axes, bubblesOnly = false, rendererRef }: PlanAxesProps): JSX.Element | null {
   const svgRef = useRef<SVGSVGElement | null>(null)
+  const { locale } = useLocale()
+  const spacings = useMemo(() => (bubblesOnly ? [] : axisSpacings(axes)), [axes, bubblesOnly])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -29,6 +36,7 @@ export function PlanAxes({ canvasRef, axes, bubblesOnly = false, rendererRef }: 
     if (!canvas || !svg || axes.length === 0) return
     const lines = Array.from(svg.querySelectorAll<SVGLineElement>('[data-axis-line]'))
     const bubbles = Array.from(svg.querySelectorAll<SVGGElement>('[data-axis-bubble]'))
+    const labels = Array.from(svg.querySelectorAll<SVGTextElement>('[data-axis-spacing]'))
     let settle: ReturnType<typeof setTimeout> | undefined
     const stop = onCameraFrameOf(canvas, (frame) => {
       const { project } = frame
@@ -66,6 +74,18 @@ export function PlanAxes({ canvasRef, axes, bubblesOnly = false, rendererRef }: 
           else bubble?.removeAttribute('opacity')
         })
       })
+      spacings.forEach((spacing, index) => {
+        const label = labels[index]
+        const at = project(spacing.at)
+        const toward = project(spacing.inward)
+        const fits = (frame.pixelsPerMetre ?? 0) * spacing.metres >= SPACING_MIN_PX
+        const inside = at && at.x > rect.left && at.x < rect.right && at.y > rect.top && at.y < rect.bottom
+        label?.setAttribute('display', at && toward && fits && inside ? 'inline' : 'none')
+        if (!label || !at || !toward) return
+        const reach = Math.hypot(toward.x - at.x, toward.y - at.y) || 1
+        label.setAttribute('x', String(at.x + ((toward.x - at.x) / reach) * SPACING_INSET_PX))
+        label.setAttribute('y', String(at.y + ((toward.y - at.y) / reach) * SPACING_INSET_PX))
+      })
       clearTimeout(settle)
       const renderer = rendererRef?.current
       if (renderer) settle = setTimeout(() => anchors.forEach(({ bubble, point, at }) => {
@@ -77,7 +97,7 @@ export function PlanAxes({ canvasRef, axes, bubblesOnly = false, rendererRef }: 
       clearTimeout(settle)
       stop()
     }
-  }, [canvasRef, axes, bubblesOnly, rendererRef])
+  }, [canvasRef, axes, bubblesOnly, rendererRef, spacings])
 
   if (axes.length === 0) return null
   return (
@@ -100,6 +120,24 @@ export function PlanAxes({ canvasRef, axes, bubblesOnly = false, rendererRef }: 
           </g>
         ))
       )}
+      {spacings.map((spacing, index) => (
+        <text
+          key={`spacing-${index}`}
+          data-axis-spacing
+          display="none"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={10}
+          fill="currentColor"
+          fillOpacity={0.75}
+          paintOrder="stroke"
+          strokeWidth={3}
+          strokeLinejoin="round"
+          className="stroke-background tabular-nums"
+        >
+          {formatMetresIn(spacing.metres, locale)}
+        </text>
+      ))}
     </svg>
   )
 }

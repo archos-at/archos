@@ -87,6 +87,9 @@ When the model has an IfcGrid, its axes run across the Grundriss as thin
 dash-dot lines, each tagged in a circle at both ends (**1**, **2**, **A**, **B**).
 A tag whose end lies off screen or under a panel waits at the edge of the free
 space, on its line, so you can always tell which axis you are looking at.
+Between neighbouring parallel axes, at the end where their tags stand, the
+Grundriss writes their distance in metres (**5,24**, **4,50**); a gap too
+narrow on screen for the number shows it once you zoom in.
 The elevations (**Nord**, **Süd**, **Ost**, **West** under **Ansicht**) mark each
 storey as a dash-dot line across the building, with its height above the line
 (**±0,00**, **+2,50**) and its name below. The grid axes the elevation looks
