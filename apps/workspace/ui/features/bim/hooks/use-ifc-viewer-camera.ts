@@ -5,7 +5,7 @@ import { boundsCentre, framedBounds, rendererPreset } from '../lib/viewer-camera
 import { captureFrameOptions } from '../lib/viewer-performance'
 import { modelBoundsMetres, type CameraLike } from '../components/ifc-viewer-canvas-helpers'
 import { storeyBaseOf } from '../lib/render-frame'
-import { lookingDownOnto, PICKED_ELEMENT_PADDING } from '../lib/element-framing'
+import { isAlignment, lookingDownOnto, overviewOnto, PICKED_ELEMENT_PADDING } from '../lib/element-framing'
 import {
   fitInFreeSpan,
   freeSpanOf,
@@ -89,7 +89,11 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
       renderer.getCamera().setPresetView(preset, bounds ?? undefined)
     } else if (bounds) {
       const camera = renderer.getCamera()
-      inFreeAspect(camera, fit?.aspectShare ?? 1, () => camera.fitBoundsAdaptive(bounds, { animate: true }))
+      if (isAlignment(bounds)) inFreeAspect(camera, fit?.aspectShare ?? 1, () => camera.fitBoundsAdaptive(bounds, { animate: true }))
+      else {
+        const pose = overviewOnto(bounds, camera.getFOV(), camera.getAspect() * (fit?.aspectShare ?? 1))
+        void camera.animateToWithUp(pose.position, pose.target, { x: 0, y: 1, z: 0 }, cameraMoveDuration())
+      }
     } else {
       renderer.fitToView()
     }

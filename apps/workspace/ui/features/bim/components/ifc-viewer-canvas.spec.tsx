@@ -6,6 +6,8 @@ import type { BimViewerElement } from '../lib/model-index'
 import { isArea, type AreaMeasurement, type Measured, type Measurement } from '../lib/viewer-measure'
 import { pageInk, SELECTION_INK } from '../lib/viewer-scene'
 
+type Point3 = { x: number; y: number; z: number }
+
 interface RecordedRender {
   clipBox?: { min: number[]; max: number[]; enabled: boolean }
   sectionPlane?: {
@@ -78,6 +80,7 @@ const camera = {
   setLensShift: vi.fn(),
   setProjectionMode: vi.fn(),
   fitBoundsAdaptive: vi.fn(),
+  animateToWithUp: vi.fn(async () => {}),
   setSceneBounds: vi.fn(),
   stopInertia: vi.fn(),
   animateTo: vi.fn(async () => {}),
@@ -720,12 +723,16 @@ describe('home', () => {
     expect(parallel).toBeLessThan(framed ?? 0)
   })
 
-  it('frames the whole model from the corner when it is looked at from the corner', async () => {
+  it('frames the whole model from the south-east corner, upright, when it is looked at from the corner', async () => {
     const { rerender } = await mountLoaded({ view: 'iso', fitNonce: 0 })
-    camera.fitBoundsAdaptive.mockClear()
+    camera.animateToWithUp.mockClear()
 
     rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} view="iso" fitNonce={1} />)
-    await waitFor(() => expect(camera.fitBoundsAdaptive).toHaveBeenCalled())
+    await waitFor(() => expect(camera.animateToWithUp).toHaveBeenCalled())
+    const [position, target, up] = camera.animateToWithUp.mock.calls[0] as unknown as [Point3, Point3, Point3]
+    expect(position.x).toBeGreaterThan(target.x)
+    expect(position.z).toBeGreaterThan(target.z)
+    expect(up).toEqual({ x: 0, y: 1, z: 0 })
   })
 })
 
