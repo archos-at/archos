@@ -68,19 +68,22 @@ async def collect_candidates(search: Search, question: str, address: Address, tr
     if listed is not None:
         trace.searched = f"the documents {search.law.wording.source} lists, for {address.law or question!r}"
         return listed[:MAX_CANDIDATES]
-    use_catalog = not trace.collection and not _signals_case_law(question, search.law)
-    catalog = catalog_candidates(question, address, search) if use_catalog else []
+    case_law = signals_case_law(question, search.law)
+    catalog = catalog_candidates(question, address, search) if not (trace.collection or case_law) else []
     if any(candidate.fetchable for candidate in catalog):
         trace.searched = f"the curated norm catalog for {address.law or question!r}"
         return catalog[:MAX_CANDIDATES]
     sections = await addressed_versions(search, address, trace, today().isoformat())
     if sections:
         return sections
+    named = [] if case_law else await named_law_candidates(search, address, trace)
+    if named:
+        return named
     live = await live_candidates(search, question, address, trace)
     return sorted(catalog + live, key=lambda candidate: not candidate.fetchable)[:MAX_CANDIDATES]
 
 
-def _signals_case_law(question: str, law: LawSource) -> bool:
+def signals_case_law(question: str, law: LawSource) -> bool:
     signals = law.lookup.case_law_signals
     if not signals:
         return False
@@ -164,12 +167,36 @@ def catalog_candidates(question: str, address: Address, search: Search) -> list[
     catalog = load_registry(search.catalog_path or None)
     if catalog is None:
         return []
-    needle = " ".join(part for part in (address.law, question) if part)
-    matches = focus_entries(match_entries(catalog, needle), address.territory)
+    if address.law:
+        found = named_entries(catalog.entries, address.law, search.law)
+    else:
+        found = match_entries(catalog, question)
+    matches = focus_entries(found, address.territory)
     return [candidate_from_entry(entry, search.law) for entry in matches[:MAX_CANDIDATES]]
 
 
-def territory_example(search: Search, territory: str) -> str:
+def named_entries(entries, name: str, law: LawSource) -> list:
+    wanted = title_words(name, law)
+    scored = [(score, entry) for entry in entries if (score := _naming_score(entry, wanted, law))]
+    return [entry for _score, entry in sorted(scored, key=lambda pair: -pair[0])]
+
+
+def _naming_score(entry, wanted: tuple[str, ...], law: LawSource) -> int:
+    names = (title_words(name, law) for name in (entry.title, entry.short, *entry.aliases) if name)
+    return max((len(words) for words in names if words and _runs_in(wanted, words)), default=0)
+
+
+def title_words(text: str, law: LawSource) -> tuple[str, ...]:
+    places = {fold(choice) for choice in law.lookup.territory.choices} if law.lookup.territory else set()
+    words = (fold(word) for word in re.findall(r"[^\W_]+", text or ""))
+    return tuple(word for word in words if word and not word.isdigit() and word not in places)
+
+
+def _runs_in(words: tuple[str, ...], run: tuple[str, ...]) -> bool:
+    return any(words[start : start + len(run)] == run for start in range(len(words) - len(run) + 1))
+
+
+def territory_example(search: Search, territory: str, matched: list[str] | tuple[str, ...] = ()) -> str:
     from agent.common.norm_registry import load_registry
 
     catalog = load_registry(search.catalog_path or None) if territory else None
@@ -180,7 +207,10 @@ def territory_example(search: Search, territory: str) -> str:
         for entry in catalog.entries
         if entry.application and entry.document_number and fold(entry.federal_state) == fold(territory)
     ]
-    return own[0].title if own else ""
+    matched_words = {title_words(title, search.law) for title in matched if title}
+    successor = [entry for entry in own if title_words(entry.title, search.law) in matched_words]
+    chosen = successor or own
+    return chosen[0].title if chosen else ""
 
 
 def candidate_from_entry(entry, law: LawSource) -> Candidate:
@@ -266,6 +296,42 @@ async def dated_candidates(
 ) -> list[Candidate]:
     kept = await addressed_versions(search, address, trace, as_of)
     return kept or await live_candidates(search, question, address, trace, as_of)
+
+
+async def named_law_candidates(search: Search, address: Address, trace: LookupTrace) -> list[Candidate]:
+    law = search.law
+    if not (address.law and not address.sections and law.lookup.search):
+        return []
+    if trace.collection and trace.collection not in law.lookup.consolidated():
+        return []
+    for collection, territory in _named_searches(law, address, trace.collection):
+        plan = {"collection": collection, "terms": "", "title": address.law, "territory": territory}
+        args = _search_args(law, plan, today().isoformat(), page_size=VERSIONS_PAGE_SIZE)
+        hits = _closest_titles(await _hits(search, args), address.law, law)
+        if hits:
+            trace.searched = f"the law titled {address.law!r}"
+            trace.collection = collection
+            return ranked_candidates(hits, law)
+    return []
+
+
+def _named_searches(law: LawSource, address: Address, named: str) -> list[tuple[str, str]]:
+    regional, national = law.lookup.statute(subdivision=True).id, law.lookup.statute(subdivision=False).id
+    if named:
+        return [(named, address.territory if named == regional else "")]
+    if address.territory:
+        return list(dict.fromkeys(((regional, address.territory), (national, ""))))
+    return list(dict.fromkeys(((national, ""), (regional, ""))))
+
+
+def _closest_titles(hits, name: str, law: LawSource) -> list:
+    wanted = title_words(name, law)
+
+    def distance(hit) -> int:
+        words = title_words(hit.title, law)
+        return 0 if words == wanted else 1 if _runs_in(words, wanted) else 2
+
+    return sorted(hits, key=distance)
 
 
 async def addressed_versions(search: Search, address: Address, trace: LookupTrace, day: str) -> list[Candidate]:
@@ -370,6 +436,6 @@ async def _planned(planner, effective: dict, address: Address) -> dict:
     return {
         "collection": plan.collection,
         "terms": plan.terms,
-        "title": plan.title,
+        "title": plan.title or address.law,
         "territory": address.territory or getattr(plan, "territory", ""),
     }

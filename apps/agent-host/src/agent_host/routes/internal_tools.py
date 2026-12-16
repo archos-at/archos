@@ -220,8 +220,20 @@ def add_internal_tool_routes(router: APIRouter) -> None:
             except HTTPException as exc:
                 _refused(step, exc)
                 raise
+            if name == "law_lookup":
+                step.recorded(input=call.arguments, output=_law_lookup_outcome(answer))
             step.outcome("answered")
             return answer
+
+
+def _law_lookup_outcome(answer: dict[str, Any]) -> dict[str, Any]:
+    sources = [source for source in answer.get(SOURCES_KEY) or [] if isinstance(source, dict)]
+    laws = list(dict.fromkeys(str(source["title"]) for source in sources if source.get("title")))
+    outcome: dict[str, Any] = {"hits": len(sources), "laws": laws[:10]}
+    text = answer.get("result")
+    if not sources and isinstance(text, str):
+        outcome["miss"] = text.strip().splitlines()[0][:300] if text.strip() else ""
+    return outcome
 
 
 def _refused(step: step_trace.StepRecorder, exc: HTTPException) -> None:
