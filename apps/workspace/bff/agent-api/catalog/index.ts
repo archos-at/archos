@@ -26,6 +26,7 @@ import { designSystemOperations } from './design-systems'
 import { documentRoomOperations } from './document-rooms'
 import { documentsOperations } from './documents'
 import { foldersOperations } from './folders'
+import { personalShelfOperations } from './personal-shelf'
 import { knowledgeOperations } from './knowledge'
 import { mailOperations } from './mail'
 import { organizationOperations } from './organization'
@@ -56,6 +57,7 @@ export type OperationName = (
   | typeof savedSearchOperations
   | typeof foldersOperations
   | typeof binOperations
+  | typeof personalShelfOperations
   | typeof mailOperations
   | typeof reviewOperations
   | typeof versionDraftOperations
@@ -94,6 +96,7 @@ const unordered: readonly AgentOperation[] = [
   ...savedSearchOperations,
   ...foldersOperations,
   ...binOperations,
+  ...personalShelfOperations,
   ...mailOperations,
   ...reviewOperations,
   ...versionDraftOperations,

@@ -10,6 +10,8 @@ from typing import Any
 
 from agent.common import file_service
 from agent.common import files_contract
+from agent.common.source_kinds import BASE_CORPUS_COLLECTION
+from agent.common.source_kinds import current_collection
 from agent.common.stored_file import INDEX_FALLBACK_REASONS
 from agent.common.stored_file import VERSION_REFUSALS
 from agent.common.stored_file import StoredFile
@@ -59,6 +61,11 @@ class PageText:
 
 
 Locator = Callable[..., Awaitable[StoredFile | None]]
+
+
+BASE_CORPUS_EDITIONS = (
+    "'{name}' is a base-corpus file: each edition is its own file and has no versions. Read it without @."
+)
 
 
 class StoredReadRefused(Exception):
@@ -172,7 +179,11 @@ async def read_stored(
     opening: bool = False,
     version: VersionSelector | None = None,
 ) -> PageText | None:
-    """None means "not stored yet, or the store is down": only then may the current version come from the index."""
+    """None means "not stored yet, the store is down, or the base corpus": then the index serves the current version."""
+    if current_collection(collection) == BASE_CORPUS_COLLECTION:
+        if version is not None:
+            raise StoredReadRefused(BASE_CORPUS_EDITIONS.format(name=file_name))
+        return None
     finder = locate or _locate
     lookup = (
         finder(collection, file_name, document_id)

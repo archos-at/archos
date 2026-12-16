@@ -28,6 +28,7 @@ COMPOUND_MIN_LENGTH = 10
 MIN_WORD_LENGTH = 2
 PROPOSED_TEXT = "Proposed — the person decides. Nothing was changed."
 OFFICE_SHELF = "office_shelf"
+SHELF_ROUTE = {OFFICE_SHELF: "office", "personal": "personal"}
 SHELF_REFUSAL = 'needs shelf: "office_shelf" for the office shelf, or a project id from project-list'
 
 _NOT_ALNUM = re.compile(r"[^a-z0-9]+")
@@ -349,7 +350,9 @@ class FixtureWorkspace:
         shelf = call_input.get("shelf") or (call_input.get("params") or {}).get("id")
         if "any" not in routes and not shelf:
             return _failure(f"{op['name']} {SHELF_REFUSAL}.")
-        route = routes.get("any") or (routes["office"] if shelf == OFFICE_SHELF else routes["project"])
+        route = routes.get("any") or routes.get(SHELF_ROUTE.get(shelf, "project"))
+        if route is None:
+            return _failure(f"{op['name']} has no {shelf} shelf.")
         if variant["readOnly"]:
             on_project = {**call_input, "params": {**(call_input.get("params") or {}), "id": shelf}}
             return self._read(op, on_project if route == routes.get("project") else call_input, route)

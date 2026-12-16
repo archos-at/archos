@@ -16,6 +16,7 @@ import { isRouteOfferedTo } from './exposure'
 import {
   type MergedOperation,
   OFFICE_SHELF,
+  PERSONAL_SHELF,
   type VariantRoutes,
   annotationsOf,
   descriptionOf,
@@ -76,6 +77,31 @@ describe('a call to folder-change goes to exactly one route', () => {
     })
   })
 
+  it('takes the caller’s own shelf route for shelf personal, every act and view of it', () => {
+    expect(routed(folderChange, { act: 'update', shelf: PERSONAL_SHELF, params: { folderId: 'f1' }, body: { name: 'Wettbewerb' } })).toEqual({
+      name: 'personal-shelf-folder-update',
+      input: { params: { folderId: 'f1' }, body: { name: 'Wettbewerb' } },
+      variant: 'update',
+    })
+    expect(routed(folderList, { shelf: PERSONAL_SHELF }).name).toBe('personal-shelf-folder-list')
+    expect(routed(folderList, { view: 'bin', shelf: PERSONAL_SHELF }).name).toBe('personal-shelf-folder-bin-list')
+    for (const [act, name] of [
+      ['create', 'personal-shelf-folder-create'],
+      ['ensure', 'personal-shelf-folder-ensure'],
+      ['bin', 'personal-shelf-folder-delete'],
+      ['restore', 'personal-shelf-folder-restore'],
+      ['purge', 'personal-shelf-folder-bin-purge'],
+    ] as const) {
+      expect(routed(folderChange, { act, shelf: PERSONAL_SHELF }).name, act).toBe(name)
+    }
+  })
+
+  it('refuses shelf personal on a variant that has no own-shelf route, naming the shelves it has', () => {
+    expect(routeCall(fileRunStart, asInput({ kind: 'root-sort', shelf: PERSONAL_SHELF }))).toEqual({
+      refusal: expect.stringContaining('has no "personal" shelf'),
+    })
+  })
+
   it('lists the folders when folder-list has no view', () => {
     expect(routed(folderList, { shelf: PROJECT }).name).toBe('project-folder-list')
     expect(routed(folderList, { view: 'bin', shelf: OFFICE_SHELF }).name).toBe('office-shelf-folder-bin-list')
@@ -128,7 +154,9 @@ describe('MERGED_ROUTES, the names-only layout that telemetry and exposure read'
       expect(variantOfRoute(route), route).toMatchObject({ operation: of.operation, variant: of.variant })
     }
     const named = Object.values(MERGED_ROUTES).flatMap((variants) =>
-      Object.values(variants).flatMap((names) => (typeof names === 'string' ? [names] : [names.project, names.office])),
+      Object.values(variants).flatMap((names) =>
+        typeof names === 'string' ? [names] : [names.project, names.office, ...('personal' in names ? [names.personal] : [])],
+      ),
     )
     expect(named.toSorted()).toEqual([...declared.keys()].toSorted())
   })

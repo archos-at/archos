@@ -23,6 +23,7 @@ import {
   isCodeTier,
   isMerged,
   routesOf,
+  shelfArgumentOf,
   variantRoutesOf,
 } from './operation'
 import type { AgentPrincipal } from './principal'
@@ -97,7 +98,8 @@ export function retiredNameRefusal(principal: AgentPrincipal, name: string): str
   const of = isRetiredName(name) ? variantOfRoute(renamedTo(name) ?? name) : undefined
   const op = of && findMergedOperation(of.operation)
   if (!of || !op || !visibleVariants(principal, op).includes(of.variant)) return undefined
-  const shelf = of.shelf === 'office' ? ' and `shelf: office_shelf`' : ''
+  const argument = shelfArgumentOf(of.shelf)
+  const shelf = argument ? ` and \`shelf: ${argument}\`` : ''
   const code = isCodeTier(op.variants[of.variant] as VariantRoutes) ? ` ${CODE_MODE_LINE}` : ''
   return `"${name}" is now \`${op.name}\` with \`${op.discriminator}: ${of.variant}\`${shelf}. Call that.${code}`
 }

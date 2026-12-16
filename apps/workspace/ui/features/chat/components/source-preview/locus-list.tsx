@@ -114,7 +114,7 @@ export const LocusList: FC<{
                 className={cn(
                   'duration-snap flex w-full flex-col gap-1 px-2 py-2.5 text-left transition-colors ease-out',
                   'focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset',
-                  isActive ? 'bg-muted/50' : 'hover:bg-muted/30'
+                  isActive ? 'bg-muted/50' : 'hover:bg-hover'
                 )}
               >
                 <span className="flex items-center gap-1.5">
