@@ -60,7 +60,8 @@ import {
   searchOperations,
 } from './discovery'
 import { outlineSchemaOf } from './discovery-input-schema'
-import type { AgentOperation } from './operation'
+import { CODE_MODE_LINE, type AgentOperation } from './operation'
+import { queryParams } from './catalog/bim'
 import { FAKE_OPERATIONS, LABEL_CHANGE, LABEL_ROUTES } from './test-operations'
 import { proposeOperation } from './operation-proposals'
 import { RUN_PROPOSALS_SPENT } from './proposal-budget'
@@ -194,6 +195,17 @@ const schemaOf = (name: string) =>
   structured(describeOperation(ctx(person), { name })).inputSchema as { properties: Record<string, unknown> }
 
 describe('describe-operation', () => {
+  it('says params.modelId takes an id, a file name or nothing', () => {
+    const said = JSON.stringify(z.toJSONSchema(queryParams))
+    expect(said).toContain('its (revision) id')
+    expect(said).toContain('or a file name')
+    expect(said).toContain('Leave `params` out when the project holds exactly one model')
+  })
+
+  it('tells a code-mode-only value how a search reaches it', () => {
+    expect(CODE_MODE_LINE).toContain('search-operations with `code: true` lists it')
+  })
+
   it('returns the input schema composed from params, query and body', () => {
     const result = describeOperation(ctx(person), { name: 'project-member-add' })
     expect(structured(result)).toMatchObject({

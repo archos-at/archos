@@ -10,12 +10,12 @@ const modelParams = z.object({
   modelId: z.string().describe('The BIM model (revision) id, from bim-model-get `view: list`.'),
 })
 
-const queryParams = z.object({
+export const queryParams = z.object({
   modelId: z
     .string()
     .max(255)
     .describe(
-      'The BIM model (revision) id, from bim-model-get `view: list`. The product’s own agent may give a part of the file name instead, and may leave `params` out for the one model the project holds of its own; a model on the office shelf is read only when named.'
+      'The BIM model: its (revision) id from bim-model-get `view: list`, or a file name (a part of it is enough). Leave `params` out when the project holds exactly one model of its own. A model on the office shelf is read only when named.'
     ),
 })
 

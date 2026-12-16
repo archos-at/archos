@@ -423,6 +423,22 @@ its search must list none of it and say that such a change matched
 German ask that finds nothing needs its word in
 `operation-search-vocabulary.json` or in the value's summary.
 
+Three more rules shape the ranking. A `phrases` entry in the vocabulary stands for
+the words it lists and its own words count for nothing („was ist neu" is the
+latest activity, `project-get`, not „neu" = create). Equal scores are broken by
+how many of the query's words the operation's own name holds (`nameCoverage`), so
+„Grundriss messen" puts `drawing-measure` before `document-read`. A request to
+change what a drawing draws (a move, delete or draw verb, a wall, door, window or
+line, and a drawing or floor plan: `asksToEditADrawing`) lists no operation that
+moves or edits files: `search-operations` says that no operation edits a drawing
+and points at `document-look`, `drawing-measure` and `annotation-create`
+(`NO_DRAWING_EDIT_NOTE`). A plain search whose better match is a code-mode-only
+value says so in `next` and names `code: true` (`hiddenCodeMatchNote`);
+`describe-operation` says the same on every code-mode-only value (`CODE_MODE_LINE`).
+A backend validation error (FastAPI's list of issues) reaches the caller as one
+plain refusal naming each field and what to send (`validationRefusalText`,
+`door-problem.ts`), never the raw list.
+
 No operation makes a PowerPoint, Word, Excel or PDF file: the agent writes it in code mode,
 in the office's look. So `design-system-get` names those formats in its summary, and a
 search that asks to make such a file (`asksToMakeAFile`, `discovery-search.ts`: a format

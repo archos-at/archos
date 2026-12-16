@@ -3,7 +3,7 @@ import 'server-only'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { type SearchableOperation, operationScorer, searchWordGroups, stemSearchWord } from '@/lib/text/operation-search'
+import { type SearchableOperation, nameCoverage, operationScorer, searchWordGroups, stemSearchWord } from '@/lib/text/operation-search'
 import { AGENT_OPERATIONS } from './catalog'
 import { describedForSearch } from './discovery-describe'
 import { routeDescription } from './discovery-input-schema'
@@ -156,7 +156,7 @@ export function rank(ctx: McpCallContext, query: string, domain: string | undefi
     }))
   return [...catalog, ...backend]
     .filter((hit) => hit.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score || nameCoverage(query, b.name) - nameCoverage(query, a.name))
 }
 
 function searchInput(principal: AgentPrincipal) {
@@ -243,11 +243,51 @@ export function makingAFileHint(principal: AgentPrincipal): string {
   return `${LOOK_FIRST} ${SCRIPT_RUN} is not offered on this connection: make it with your own tools in that look, and file it with document-upload.`
 }
 
+const EDIT_WORDS: ReadonlySet<string> = new Set(['move', 'delete', 'remove', 'draw', 'edit', 'resize', 'rotate', 'widen', 'shift', 'add', 'set', 'place', 'change', 'update'])
+
+const GEOMETRY_WORDS: ReadonlySet<string> = new Set(['wall', 'door', 'window', 'column', 'stair', 'line', 'linework', 'geometry', 'opening', 'polyline'])
+
+const DRAWING_WORDS: ReadonlySet<string> = new Set(['drawing', 'floor', 'section', 'cad', 'dxf', 'dwg'])
+
+export function asksToEditADrawing(query: string): boolean {
+  const words = searchWordGroups(query).flat()
+  const names = (set: ReadonlySet<string>) => words.some((word) => set.has(word) || set.has(stemSearchWord(word)))
+  return names(EDIT_WORDS) && names(GEOMETRY_WORDS) && names(DRAWING_WORDS)
+}
+
+const ON_A_DRAWING = ['document-look', 'drawing-measure', 'annotation-create'] as const
+
+export const NO_DRAWING_EDIT_NOTE =
+  'No operation edits what a drawing draws (a wall, an opening, a line): a drawing is read, measured and marked up here, ' +
+  '(drawing-change only corrects the rooms read from one), and the change is made in the person’s CAD tool. What exists: document-look shows a page, drawing-measure measures it ' +
+  '(when listed), annotation-create marks the place for the person, and document-upload files the revised drawing as the next ' +
+  'revision. Call report-missing-operation if the work needs editing the drawing itself.'
+
+function drawingEditMiss(ctx: McpCallContext, startedAt: number, domain: string | undefined): CallToolResult {
+  const found = rank(ctx, 'look measure drawing annotation', domain)
+  const pointed = ON_A_DRAWING.flatMap((name) => found.filter((hit) => hit.name === name)).map(({ score: _score, ...hit }) => hit)
+  recordOperationCalled(ctx, { operation: 'search-operations', domain: domain ?? null, decision: 'run', status: 200, startedAt })
+  return success({ total: pointed.length, operations: pointed, next: NO_DRAWING_EDIT_NOTE })
+}
+
+export function hiddenCodeMatchNote(ctx: McpCallContext, query: string, domain: string | undefined, plain: readonly Hit[]): string | null {
+  if (query.trim() === '') return null
+  const shown = new Map(plain.map((hit) => [hit.name, hit.score]))
+  const best = plain[0]?.score ?? 0
+  const hit = rank(ctx, query, domain, true).find(
+    (found) => (found.codeOnly || found.codeOnlyWhen) && found.score > (shown.get(found.name) ?? 0) && found.score >= best,
+  )
+  if (!hit) return null
+  const what = hit.codeOnlyWhen ? `${hit.name} (${hit.codeOnlyWhen})` : hit.name
+  return `${what} matches better but runs only from code mode: search again with \`code: true\`, or name it in a ${SCRIPT_RUN} script.`
+}
+
 export function searchOperations(ctx: McpCallContext, args: unknown): CallToolResult {
   const startedAt = Date.now()
   const parsed = searchInput(ctx.principal).safeParse(args)
   if (!parsed.success) return failure(`search-operations: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
   const { query, domain, limit = DEFAULT_SEARCH_LIMIT, code = false } = parsed.data
+  if (asksToEditADrawing(query)) return drawingEditMiss(ctx, startedAt, domain)
   const hits = rank(ctx, query, domain, code)
   const shown = hits.slice(0, limit).map(({ score: _score, ...hit }) => hit)
   recordOperationCalled(ctx, { operation: 'search-operations', domain: domain ?? null, decision: 'run', status: 200, startedAt })
@@ -259,9 +299,11 @@ export function searchOperations(ctx: McpCallContext, args: unknown): CallToolRe
       : match
         ? `${clear?.name} clearly matches; its input schema is in match. Call call-operation with it, or describe-operation for another.`
         : 'Call call-operation with the name; call describe-operation first when you do not know its input.'
+  const codeNote = code ? null : hiddenCodeMatchNote(ctx, query, domain, hits)
   const hidden = query.trim() !== '' && sensitiveMatchOutranks(ctx, query, domain, hits[0]?.score ?? 0)
   const said = [
     ...(hidden ? [SENSITIVE_MATCH_NOTE] : []),
+    ...(codeNote ? [codeNote] : []),
     ...(asksToMakeAFile(query) ? [makingAFileHint(ctx.principal)] : []),
     next,
   ]
