@@ -43,6 +43,23 @@ describe('planPdf', () => {
   })
 })
 
+describe('planPdf hatching', () => {
+  const wall = (ifcType: string) =>
+    ({
+      config: { plane: { axis: 'y', position: 1, flipped: false } },
+      bounds: { min: { x: 0, y: 0 }, max: { x: 10, y: 1 } },
+      lines: [],
+      cutPolygons: [{ polygon: { outer: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 1 }, { x: 0, y: 1 }], holes: [] }, entityId: 1, ifcType, modelIndex: 0, isCut: true }],
+      projectionPolygons: [],
+    }) as unknown as Drawing2D
+
+  it('hatches a cut wall the way its type is drawn, and leaves a curtain wall plain', async () => {
+    const hatched = (await planPdf(wall('IfcWall'), 'Haus')).length
+    const plain = (await planPdf(wall('IfcCurtainWall'), 'Haus')).length
+    expect(hatched).toBeGreaterThan(plain + 200)
+  })
+})
+
 describe('onPaper', () => {
   it('leaves a plan as it is: its y already runs south', () => {
     expect(onPaper('y')({ x: 2, y: 3 })).toEqual({ x: 2, y: 3 })

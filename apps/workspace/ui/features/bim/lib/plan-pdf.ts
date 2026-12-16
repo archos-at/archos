@@ -1,4 +1,4 @@
-import type { Bounds2D, Drawing2D, Point2D, SectionAxis } from '@ifc-lite/drawing-2d'
+import { HatchGenerator, type Bounds2D, type Drawing2D, type Point2D, type SectionAxis } from '@ifc-lite/drawing-2d'
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import type { PlanRoomLabel } from './plan-export'
 import { clearSpot, labelObstacles } from './plan-label-spot'
@@ -84,6 +84,9 @@ export async function planPdf(drawing: Drawing2D, title: string, rooms: readonly
       .map((ring) => ring.map((point, i) => { const at = place(point); return `${i ? 'L' : 'M'}${at.x * PT_PER_MM} ${at.y * PT_PER_MM}` }).join(' ') + ' Z')
       .join(' ')
     if (path) page.drawSvgPath(path, { x: 0, y: pageHeight, color: rgb(0.8, 0.8, 0.8), borderWidth: 0 })
+  }
+  for (const hatch of new HatchGenerator().generateHatches(drawing.cutPolygons, sheet.scale)) {
+    for (const { line } of hatch.lines) stroke(page, toPage(line.start), toPage(line.end), hatch.pattern.lineWeight)
   }
   for (const line of drawing.lines) {
     if (line.visibility === 'hidden' || line.category === 'hidden') continue
