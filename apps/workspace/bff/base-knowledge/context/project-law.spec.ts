@@ -9,13 +9,15 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { EditionBindings } from './resolve'
 
 vi.mock('@/lib/project-intake/setup-records', async () => ({
   readSetupRecords: async () => (await import('@/lib/project-intake/at-setup.fixtures')).AT_SETUP_RECORDS,
 }))
-const { findProjectProfileInOrg, loadGraph, officeTimeZone, readOrganizationCountries } = vi.hoisted(() => ({
+const { findProjectProfileInOrg, loadGraph, loadEditionBindings, officeTimeZone, readOrganizationCountries } = vi.hoisted(() => ({
   findProjectProfileInOrg: vi.fn(),
   loadGraph: vi.fn(),
+  loadEditionBindings: vi.fn<(organizationId: string, countries: readonly string[]) => Promise<EditionBindings>>(async () => ({ editions: [], bindings: [], territoryNames: new Map() })),
   officeTimeZone: vi.fn(),
   readOrganizationCountries: vi.fn(),
 }))
@@ -24,7 +26,7 @@ vi.mock('@/lib/projects/repository', () => ({ findProjectProfileInOrg }))
 vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone }))
 vi.mock('@/lib/cache', () => ({ getCached: async (_key: string, _ttl: number, load: () => Promise<unknown>) => load() }))
 vi.mock('@/lib/db/tenant-context', () => ({ withPlatformAccess: async () => [] }))
-vi.mock('../chain/load', () => ({ loadGraph }))
+vi.mock('../chain/load', () => ({ loadGraph, loadEditionBindings }))
 vi.mock('../platform/entitlements', () => ({ readOrganizationCountries }))
 vi.mock('./turn-snapshot', () => ({ rememberTurnContext: vi.fn() }))
 

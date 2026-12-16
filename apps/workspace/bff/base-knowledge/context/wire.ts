@@ -100,6 +100,18 @@ export const contextSourceSchema = z
   })
   .strict()
 
+export const MAX_CONTEXT_EDITIONS = 200
+export const MAX_BINDING_TERRITORIES = 32
+
+export const contextEditionSchema = z
+  .object({
+    editionId: z.string(),
+    label: z.string(),
+    bindingIn: z.array(z.string()).max(MAX_BINDING_TERRITORIES),
+    corpusFiles: z.array(z.string()).max(16),
+  })
+  .strict()
+
 export const knowledgeContextSchema = z
   .object({
     gate: gateSchema,
@@ -121,6 +133,7 @@ export const knowledgeContextSchema = z
       .optional(),
     sources: z.array(contextSourceSchema).max(MAX_CONTEXT_SOURCES).optional(),
     sourcesDropped: z.array(z.string().max(80)).max(MAX_CONTEXT_SOURCES).optional(),
+    editions: z.array(contextEditionSchema).max(MAX_CONTEXT_EDITIONS).optional(),
   })
   .strict()
 
@@ -131,4 +144,5 @@ export type ContextUse = z.infer<typeof contextUseSchema>
 export type ProcedureContext = z.infer<typeof procedureContextSchema>
 export type KnowledgeContext = z.infer<typeof knowledgeContextSchema>
 export type ContextSource = z.infer<typeof contextSourceSchema>
+export type ContextEdition = z.infer<typeof contextEditionSchema>
 export type UseLabel = (typeof USE_LABELS)[number]
