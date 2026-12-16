@@ -48,6 +48,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 export interface BoundEdition {
   id: string
+  workId: string
   label: string
   corpusFiles: readonly string[]
 }
@@ -97,7 +98,7 @@ export function editionBindingsOf(graph: KnowledgeGraph, countries: readonly str
   const boundWorks = new Set(bindings.map((binding) => graph.editions.get(binding.editionId)?.workId))
   const editions = [...graph.editions.values()]
     .filter((edition) => boundWorks.has(edition.workId))
-    .map((edition) => ({ id: edition.id, label: edition.label, corpusFiles: edition.corpusFiles }))
+    .map((edition) => ({ id: edition.id, workId: edition.workId, label: edition.label, corpusFiles: edition.corpusFiles }))
   const territoryNames = new Map(
     bindings.flatMap((binding) => binding.territoryIds).map((id) => [id, graph.territories.get(id)?.name ?? id] as const),
   )

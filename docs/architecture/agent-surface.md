@@ -1734,10 +1734,16 @@ one-client step 3). Every client reads one text:
 renamed to operation names and fitted (`withDoorText`), whoever calls. An operation
 that answers with sources (`answersWithSources`: `law-lookup` and `passage-read`) also returns
 `structuredContent` `{ result, sources }`: each passage's `citation`, `title`,
-`locus`, `page`, `versionDate`, `url`, ids (`documentId`, `workId`, `editionId`), the
+`locus`, `page`, `versionDate` (only when the source states the version's day; the § record of a
+whole consolidated law has none), `url`, ids (`documentId`, `workId`, `editionId`), the
 version read (`versionId` and `versionNumber`, or `contentHash`) and quotable
 `text`, built by `door_sources.py` from the engine's own grounding block; past the
-40,000-character cap the text is cut and `sources` stays. Our agent's client turns
+40,000-character cap the text is cut and `sources` stays. `describe-operation`'s `answer` names the shape per operation: `{ result, sources }` for these, `{ result }` for a text only.
+A question of which edition of a guideline binds in a state is answered by `law-lookup` first from the base
+knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search), by `knowledge-get`
+`view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`), and by
+`project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
+Our agent's client turns
 those sources back into its citations (`knowledge/law_lookup/door.py`). An operation
 that answers with records (`answersWithRecords`, today the measuring reads) returns
 `structuredContent` with what the read did, whoever calls: `reads` (the files or model

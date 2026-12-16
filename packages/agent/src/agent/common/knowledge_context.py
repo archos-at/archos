@@ -459,13 +459,13 @@ def door_editions(editions: tuple[EditionBindings, ...]) -> Iterator[None]:
         _door_editions.reset(token)
 
 
-def _editions_in_reach() -> tuple[EditionBindings, ...]:
+def editions_in_reach() -> tuple[EditionBindings, ...]:
     context = _turn_knowledge_context.get()
     return context.editions if context is not None and context.editions else _door_editions.get()
 
 
 def edition_bindings_note(edition_id: str | None, file_name: str | None) -> str | None:
-    editions = _editions_in_reach()
+    editions = editions_in_reach()
     if edition_id:
         edition = next((item for item in editions if item.edition_id == edition_id), None)
     else:

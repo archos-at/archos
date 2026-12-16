@@ -550,6 +550,13 @@ describe('call-operation', () => {
   it('states the shape of the answer when it describes an operation', () => {
     expect(structured(describeOperation(ctx(person), { name: 'project-list' })).answer).toMatch(/\{ result \} for a list/)
   })
+
+  it('declares sources in the answer of an operation that answers with them, and the versionDate only as stated', () => {
+    const law = structured(describeOperation(ctx(person), { name: 'law-lookup' }))
+    expect(law.answer).toMatch(/structuredContent \{ result, sources \}/)
+    expect(law.description).not.toMatch(/versionDate, url/)
+    expect(law.description).toMatch(/versionDate when the source states/)
+  })
 })
 
 describe('call-operation with a file in the answer', () => {

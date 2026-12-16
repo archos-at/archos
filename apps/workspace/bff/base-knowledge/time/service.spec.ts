@@ -9,6 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./repository', () => ({ readWorkInTime: vi.fn(), readTerritoryChain: vi.fn(), readTerritoryZones: vi.fn() }))
+vi.mock('../chain/load', () => ({ loadEditionBindings: vi.fn() }))
 vi.mock('../store/rulesets', () => ({ readRulesetsInForce: vi.fn() }))
 vi.mock('@/lib/project-profile/profile-service', () => ({ getProjectProfile: vi.fn() }))
 vi.mock('@/lib/authz/feature-flags', async (original) => ({
@@ -24,6 +25,8 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { getProjectProfile } from '@/lib/project-profile/profile-service'
 import { asOfQuerySchema } from '@/lib/base-knowledge/wire/time'
 import { readRulesetsInForce } from '../store/rulesets'
+import { loadEditionBindings } from '../chain/load'
+import { NO_EDITION_BINDINGS } from '../context/resolve'
 import { AS_OF_RULESETS, NOW, WORKS } from './as-of-set.fixture'
 import { readTerritoryChain, readTerritoryZones, readWorkInTime } from './repository'
 import { editionAsOfForSession } from './service'
@@ -48,6 +51,7 @@ const ask = (session: AuthorizedSession, query: Record<string, string>) =>
   )
 
 beforeEach(() => {
+  vi.mocked(loadEditionBindings).mockResolvedValue(NO_EDITION_BINDINGS)
   vi.mocked(readWorkInTime).mockResolvedValue({ work: WORKS.noe, unreadable: [], truncated: false })
   vi.mocked(readTerritoryChain).mockResolvedValue(['AT-3', 'AT'])
   vi.mocked(readTerritoryZones).mockResolvedValue({ AT: 'Europe/Vienna' })
@@ -125,6 +129,27 @@ describe('editionAsOfForSession', () => {
       reason: 'records_unreadable',
       recordIds: ['ruleset:y'],
     })
+  })
+
+  it('names the edition a law makes binding in the Land when the work itself dates none, as project-get base does', async () => {
+    vi.mocked(readTerritoryChain).mockResolvedValue(['AT-9', 'AT'])
+    vi.mocked(readWorkInTime).mockResolvedValue({
+      work: { id: 'work:oib-2', historyAvailableFrom: null, editions: [{ id: 'edition:oib-2-2023', label: 'Ausgabe Mai 2023', inForceFrom: null, inForceTo: null, transition: null }] },
+      unreadable: [],
+      truncated: false,
+    })
+    vi.mocked(loadEditionBindings).mockResolvedValue({
+      editions: [{ id: 'edition:oib-2-2023', workId: 'work:oib-2', label: 'Ausgabe Mai 2023', corpusFiles: [] }],
+      bindings: [{ editionId: 'edition:oib-2-2023', territoryIds: ['AT-9'], validFrom: '2023-07-01', validTo: null }],
+      territoryNames: new Map([['AT-9', 'Wien']]),
+    })
+    const response = await editionAsOfForSession(
+      MEMBER,
+      asOfQuerySchema.parse({ workId: 'work:oib-2', territoryId: 'AT-9', asOf: '2026-12-16' }),
+      NOW
+    )
+    expect(response.answer).toMatchObject({ status: 'determined', edition: { id: 'edition:oib-2-2023', label: 'Ausgabe Mai 2023', inForceFrom: '2023-07-01' } })
+    expect(loadEditionBindings).toHaveBeenCalledWith('org-1', ['AT'])
   })
 
   it('answers 404 for a work the office does not read', async () => {
