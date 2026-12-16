@@ -4012,6 +4012,10 @@
     "de": "Beim Öffnen eines Zitats in Safari wird die zitierte Passage jetzt im Dokument markiert – wie in Chrome und Firefox."
   },
   {
+    "en": "In a chat of yours without a project, ARCHOS's cards for your own shelf (a file it uploads, a folder it creates, renames, moves or bins) now file there once you accept them. Nobody else can accept them onto your shelf.",
+    "de": "In einem Ihrer Chats ohne Projekt werden ARCHOS-Karten für Ihr eigenes Regal (eine Datei, die ARCHOS hochlädt, oder ein Ordner, den ARCHOS erstellt, umbenennt, verschiebt oder in den Papierkorb legt) nun dort abgelegt, sobald Sie sie annehmen. Niemand sonst kann sie in Ihr Regal übernehmen."
+  },
+  {
     "en": "In a chat outside a project, ARCHOS searches the OIB guidelines, the office's archive and your own files again. Since a recent change, a question asked in such a chat could come back with no sources at all.",
     "de": "In einem Chat außerhalb eines Projekts durchsucht ARCHOS erneut die OIB-Richtlinien, das Büroarchiv und Ihre eigenen Dateien. Seit einer kürzlichen Änderung kann es vorkommen, dass eine in einem solchen Chat gestellte Frage ganz ohne Quellen beantwortet wird."
   },
@@ -7678,6 +7682,10 @@
   {
     "en": "When ARCHOS starts an answer over while writing it, the new answer is now shown as it is written. Before, only its heading appeared and the text stayed hidden until the answer was finished.",
     "de": "Wenn ARCHOS eine Antwort während des Schreibens neu startet, wird die neue Antwort jetzt bereits während des Schreibens angezeigt. Bisher war nur die Überschrift sichtbar; der Text blieb verborgen, bis die Antwort fertig war."
+  },
+  {
+    "en": "When ARCHOS tells you what a new revision changed, the document view, the change list and the answer now say the same thing, and say so while the comparison is still running. Work ARCHOS hands off to a background run can read the project's files again.",
+    "de": "Wenn ARCHOS Ihnen mitteilt, was sich in einer neuen Revision geändert hat, zeigen Dokumentansicht, Änderungsliste und Antwort jetzt dasselbe an – schon während der Vergleich noch läuft. Aufgaben, die ARCHOS an einen Hintergrundlauf übergibt, können wieder die Projektdateien lesen."
   },
   {
     "en": "When Piloti compares two Fassungen of a plan in the chat, you now see the same page of both side by side, with the changes boxed on each, and the changes written out beneath. Pressing a page opens that Fassung with every change marked.",
