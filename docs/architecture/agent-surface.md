@@ -256,6 +256,11 @@ read, with the audience read once per MCP request):
   conversation, or lies outside every project. No backend read runs there, and
   no redirect or presigned link is handed on (`LINK_BEARING_OPERATIONS` are
   never listed).
+- **A backend read in a turn** (`knowledge-search`, `passage-read`,
+  `document-look` and the measures) is judged by the `projectId` it names, as
+  any read's target, and always rides the turn's own signed envelope: named
+  none, it reads the turn's project; named another, it is refused with
+  `other_project`. A turn never signs a new envelope.
 - **Unchanged.** A read whose answer can carry any project's content without
   naming one declares `spansProjects` in the catalog (`always`: similar
   passages, the project list, the inbox, the holds, quarantine and deletion

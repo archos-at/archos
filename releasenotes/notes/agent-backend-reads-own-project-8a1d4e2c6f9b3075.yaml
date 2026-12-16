@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-16
+fixes:
+  - >
+    Inside a conversation, the ARCHOS agent searches, reads and measures
+    documents only in that conversation's project. When it names no project,
+    it now reads the conversation's own instead of asking for one.

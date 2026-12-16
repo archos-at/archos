@@ -42,7 +42,7 @@ import {
   withheldFeature,
 } from './policy'
 import type { AgentPrincipal } from './principal'
-import { readGateFor, sharedConversationReadRefusal } from './read-gate'
+import { backendReadShape, readGateFor, sharedConversationReadRefusal } from './read-gate'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { directWriteRefusal } from './write-gate'
 
@@ -65,7 +65,7 @@ export async function runBackendOperation(
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt })
   const projectId = typeof input.projectId === 'string' ? input.projectId : undefined
   try {
-    const refused = await readGateFor(ctx.principal).beforeRead(op)
+    const refused = await readGateFor(ctx.principal).beforeRead(backendReadShape(op), { body: { projectId } })
     if (refused) {
       record(403)
       return failure(refused)
