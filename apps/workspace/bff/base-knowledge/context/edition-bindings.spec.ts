@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editionsOn, type EditionBindings } from './edition-bindings'
+import { editionsOn, type EditionBindings } from './resolve'
 
 const held: EditionBindings = {
   editions: [

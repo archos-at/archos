@@ -21,9 +21,8 @@ import { describe, expect, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
 import { jsonSchemaDocument } from '@/lib/api/zod-json-schema'
 import { graphFromProposals } from '../chain/from-proposals'
-import { editionBindingsOf } from '../chain/edition-bindings'
 import { MAX_PROPOSED_RECORDS, proposeRecordsBodySchema } from '../platform/wire'
-import { resolveKnowledgeContext } from './resolve'
+import { editionBindingsOf, resolveKnowledgeContext } from './resolve'
 import { knowledgeContextSchema } from './wire'
 
 const ROOT = join(process.cwd(), '..', '..')

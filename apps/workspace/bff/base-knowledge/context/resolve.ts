@@ -1,8 +1,8 @@
 import { chainAt, resolveChain, roleRank } from '../chain/resolve'
+import { countryOf, inInterval } from '../chain/territory-chain'
 import { MAX_SOURCE_REFS } from '../chain/source-refs'
 import type { BuildingScope } from '../rulesets/applicability'
 import type { GraphEdition, KnowledgeGraph, ResolvedChain } from '../chain/graph'
-import { editionsOn, type EditionBindings } from '../chain/edition-bindings'
 import { nameOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '../chain/text'
 import { PLATFORM_FRESHNESS_DAYS } from '../platform/freshness'
 import type { ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind } from '../wire/vocab'
@@ -10,7 +10,10 @@ import {
   GATE_STATES,
   MAX_CONTEXT_TEXT_CHARS,
   MAX_CONTEXT_USES,
+  MAX_BINDING_TERRITORIES,
+  MAX_CONTEXT_EDITIONS,
   MAX_ISSUER_CHARS,
+  type ContextEdition,
   type ContextUse,
   type Gate,
   type GateState,
@@ -43,9 +46,65 @@ export interface ContextInputs {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export function countryOf(territoryId: string): string | null {
-  return /^([A-Z]{2})(?:$|[-:])/.exec(territoryId)?.[1] ?? null
+export interface BoundEdition {
+  id: string
+  label: string
+  corpusFiles: readonly string[]
 }
+
+export interface EditionBinding {
+  editionId: string
+  territoryIds: readonly string[]
+  validFrom: string | null
+  validTo: string | null
+}
+
+export interface EditionBindings {
+  editions: readonly BoundEdition[]
+  bindings: readonly EditionBinding[]
+  territoryNames: ReadonlyMap<string, string>
+}
+
+export const NO_EDITION_BINDINGS: EditionBindings = { editions: [], bindings: [], territoryNames: new Map() }
+
+export function editionsOn(held: EditionBindings, date: string): ContextEdition[] {
+  const bindingIn = new Map<string, Set<string>>()
+  for (const binding of held.bindings) {
+    if (!inInterval(date, binding.validFrom, binding.validTo)) continue
+    const names = bindingIn.get(binding.editionId) ?? new Set<string>()
+    for (const id of binding.territoryIds) names.add(nameOf(held.territoryNames.get(id) ?? id))
+    bindingIn.set(binding.editionId, names)
+  }
+  return [...held.editions]
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .slice(0, MAX_CONTEXT_EDITIONS)
+    .map((edition) => ({
+      editionId: edition.id,
+      label: nameOf(edition.label),
+      bindingIn: [...(bindingIn.get(edition.id) ?? [])].sort().slice(0, MAX_BINDING_TERRITORIES),
+      corpusFiles: [...edition.corpusFiles].slice(0, 16),
+    }))
+}
+
+export function editionBindingsOf(graph: KnowledgeGraph, countries: readonly string[]): EditionBindings {
+  const wanted = new Set(countries)
+  const workOf = (id: string, type: 'work' | 'edition') => graph.works.get(type === 'work' ? id : (graph.editions.get(id)?.workId ?? ''))
+  const bindings: EditionBinding[] = graph.relations.flatMap((relation) => {
+    if (relation.relationType !== 'makes_binding' || relation.toType !== 'edition' || !graph.editions.has(relation.toId)) return []
+    const territoryIds = (workOf(relation.fromId, relation.fromType)?.territoryIds ?? []).filter((id) => wanted.has(countryOf(id) ?? ''))
+    return territoryIds.length > 0 ? [{ editionId: relation.toId, territoryIds, validFrom: relation.validFrom, validTo: relation.validTo }] : []
+  })
+  const boundWorks = new Set(bindings.map((binding) => graph.editions.get(binding.editionId)?.workId))
+  const editions = [...graph.editions.values()]
+    .filter((edition) => boundWorks.has(edition.workId))
+    .map((edition) => ({ id: edition.id, label: edition.label, corpusFiles: edition.corpusFiles }))
+  const territoryNames = new Map(
+    bindings.flatMap((binding) => binding.territoryIds).map((id) => [id, graph.territories.get(id)?.name ?? id] as const),
+  )
+  return { editions, bindings, territoryNames }
+}
+
+export { countryOf }
 
 export function weakerGate(a: GateState, b: GateState): GateState {
   return GATE_STATES.indexOf(a) <= GATE_STATES.indexOf(b) ? a : b

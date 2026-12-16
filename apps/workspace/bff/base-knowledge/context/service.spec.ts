@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EditionBindings } from '../chain/edition-bindings'
+import type { EditionBindings } from './resolve'
 
 vi.mock('@/lib/project-intake/setup-records', async () => ({
   readSetupRecords: async () => (await import('@/lib/project-intake/at-setup.fixtures')).AT_SETUP_RECORDS,
@@ -38,15 +38,14 @@ vi.mock('@/lib/projects/repository', () => ({ findProjectProfileInOrg }))
 vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone }))
 vi.mock('@/lib/cache', () => ({ getCached }))
 vi.mock('@/lib/db/tenant-context', () => ({ withPlatformAccess: async () => [] }))
-vi.mock('../chain/load', () => ({ loadGraph }))
-vi.mock('../chain/edition-bindings-load', () => ({ loadEditionBindings }))
+vi.mock('../chain/load', () => ({ loadGraph, loadEditionBindings }))
 vi.mock('../platform/entitlements', () => ({ readOrganizationCountries }))
 const { rememberTurnContext, lastAnswerPackSeqs } = vi.hoisted(() => ({ rememberTurnContext: vi.fn(), lastAnswerPackSeqs: vi.fn() }))
 vi.mock('./turn-snapshot', () => ({ rememberTurnContext }))
 vi.mock('./last-answer', async (original) => ({ ...(await original<typeof import('./last-answer')>()), lastAnswerPackSeqs }))
 
 import { graphFromProposals } from '../chain/from-proposals'
-import { editionBindingsOf } from '../chain/edition-bindings'
+import { editionBindingsOf } from './resolve'
 import { proposedRecordSchema } from '../platform/wire'
 import { contextCacheKey, contextDigest, contextForPage, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf } from './service'
 

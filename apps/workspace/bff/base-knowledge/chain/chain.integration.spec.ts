@@ -120,14 +120,13 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
   })
 
   it('reads where each OIB edition binds across the country, by Land name, and nothing for an office without it', async () => {
-    const { loadEditionBindings } = await import('./edition-bindings-load')
-    const { editionsOn } = await import('./edition-bindings')
-    const editions = editionsOn(await loadEditionBindings(AUSTRIAN, ['AT']), '2026-11-10')
+    const { editionsOn } = await import('../context/resolve')
+    const editions = editionsOn(await load.loadEditionBindings(AUSTRIAN, ['AT']), '2026-11-10')
     const rl6 = Object.fromEntries(editions.filter((edition) => edition.editionId.startsWith('edition:oib-rl-6-')).map((edition) => [edition.editionId, edition.bindingIn]))
     expect(rl6['edition:oib-rl-6-2025']).toEqual(['Burgenland', 'Tirol', 'Wien'])
     expect(rl6['edition:oib-rl-6-2015']).toEqual(['Salzburg'])
     expect(editions.find((edition) => edition.editionId === 'edition:oib-rl-2-2023')?.corpusFiles).toEqual(['oib-rl_2_ausgabe_mai_2023.pdf'])
-    expect(await loadEditionBindings(GERMAN, ['AT'])).toEqual({ editions: [], bindings: [], territoryNames: new Map() })
+    expect(await load.loadEditionBindings(GERMAN, ['AT'])).toEqual({ editions: [], bindings: [], territoryNames: new Map() })
   })
 
   it('walks from the chain to every use the whole pack graph gives, in every Land', async () => {

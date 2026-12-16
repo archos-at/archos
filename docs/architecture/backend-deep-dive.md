@@ -1314,7 +1314,7 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    and where that edition binds on the context's day (`Rechtlicher Hinweis:
    Ausgabe Mai 2023; verbindlich in: Kärnten, Niederösterreich, …`), for every
    client: the context's `editions` (`{editionId, label, bindingIn,
-   corpusFiles}`, `chain/edition-bindings.ts`) are computed from the
+   corpusFiles}`, `editionsOn` in `context/resolve.ts`, read by `loadEditionBindings` in `chain/load.ts`) are computed from the
    `makes_binding` relations valid that day, read for the site's country, or
    for the office's entitled countries when no site is stated (`site_unknown`).
    The MCP door's `knowledge-search` has no turn, so the BFF sends the same
