@@ -43,6 +43,7 @@ const row = (overrides: Partial<RevisionComparisonRow>): RevisionComparisonRow =
     page: 1,
     state: 'aligned',
     answers: [],
+    reasons: [],
     createdAt: new Date('2026-12-15T10:00:00Z'),
     ...overrides,
   }) as RevisionComparisonRow
@@ -117,7 +118,7 @@ describe('readRevisionChanges: whether the answer is still coming', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(listComparisons).mockResolvedValue([])
-    vi.mocked(findDocumentVersion).mockResolvedValue({ id: 'v4', versionNumber: 2 } as never)
+    vi.mocked(findDocumentVersion).mockResolvedValue({ id: 'v4', versionNumber: 2, createdAt: new Date('2026-12-15T09:00:00Z') } as never)
   })
 
   it('says the new revision is being compared, and when to ask again, while its comparison is queued', async () => {
