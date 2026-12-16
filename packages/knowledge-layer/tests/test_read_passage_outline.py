@@ -553,4 +553,4 @@ class TestANumericClause:
         out = await _read(document=OIB, clause=3)
 
         assert "Brandschutz" in out
-        assert {"clause_id": {"$eq": "3"}} in store.calls[-1]["filters"]["$and"]
+        assert {"clause_id": {"$eq": "3"}} in store.calls[0]["filters"]["$and"]
