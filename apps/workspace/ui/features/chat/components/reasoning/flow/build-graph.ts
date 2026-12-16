@@ -3,6 +3,7 @@ import type { Translator } from '@/i18n'
 import { type RowLinking } from '../WorkList'
 import { quoteQuery } from '../../../lib/work-sentence'
 import {
+  allRows,
   callIdsByDocument,
   isLinked,
   operationStep,
@@ -16,13 +17,14 @@ import { basisLines, cardForTarget, cardName, openPoints } from '../../../lib/de
 import { isCited, normalizeFileName, type CitedDocument } from '../../../lib/citations'
 import { documentShortName } from '../../../lib/document-names'
 import { workspaceReadName } from '../../../lib/workspace-operations'
-import { FOLDER_TAB_H, type CardLink } from '../SourceCard'
+import { type CardLink } from '../SourceCard'
 import {
   answerDegradations,
   deepResearchCutoff,
   researchTruncation,
 } from '../../../lib/turn-events'
 import { stepNameLabel } from '../../../lib/executed-steps'
+import { fileWorkHeading } from '../../../lib/file-work'
 import {
   retrievalRounds,
   roundFan,
@@ -30,18 +32,15 @@ import {
   type RetrievalRound,
 } from '../../../lib/retrieval-rounds'
 import {
-  HandleSpec,
-  CENTRE_BOTTOM,
-  CENTRE_TOP,
-  CENTRE_OUT,
   FramingData,
   SourceColumnData,
   ColumnSlot,
   FindingsData,
+  FilesData,
   FlowNode,
   RoundData,
 } from './flow-node-data'
-import { GROUPED_MAX_W, FanLayout, packSlots } from './flow-layout'
+import { GROUPED_MAX_W, GUTTER, FanLayout, packSlots } from './flow-layout'
 import { edge, type FlowEdge } from './flow-edges'
 import { LIMIT, limitations, foldSummary } from './flow-labels'
 import { roundKind, SpineFolding, GraphInteraction, NO_INTERACTION } from './round-kind'
@@ -172,9 +171,6 @@ export function buildGraph(
 
   const convergeId = hasFindings ? 'findings' : null
 
-  const framingSources: HandleSpec[] = [CENTRE_BOTTOM]
-  const convergeTargets: HandleSpec[] = [CENTRE_TOP]
-
   const framingData: FramingData = {
     label: t('thinking.node.framingTab'),
     question: props.userQuestion.trim()
@@ -183,7 +179,6 @@ export function buildGraph(
     escalation: props.escalationReason?.trim()
       ? t('thinking.escalationNarration', { reason: props.escalationReason.trim() })
       : undefined,
-    sources: framingSources,
   }
   const truncationLine = (() => {
     if (!truncation) return undefined
@@ -205,8 +200,6 @@ export function buildGraph(
         truncation: truncationLine,
         limits:
           limitLines.length > 0 ? { label: t(`${LIMIT}label`), lines: limitLines } : undefined,
-        targets: convergeTargets,
-        source: CENTRE_OUT,
       }
     : null
   const nodes: FlowNode[] = []
@@ -233,7 +226,7 @@ export function buildGraph(
         const own = roundFan(round, cards, props.retrievalLedger)
         const roundCards = i === 0 ? mergeFans(prefetchSlots, own) : own
         const slots = columnSlots(`round-${round.index}`, roundCards)
-        const packed = packSlots(layout.contentW, slots)
+        const packed = packSlots(layout.contentW - GUTTER, slots)
         const folded = folding.folded.has(i)
         return {
           roundCards,
@@ -245,19 +238,17 @@ export function buildGraph(
       })
     : []
 
-  const pushColumns = (ids: string[], packed: FanLayout, slots: ColumnSlot[]) => {
+  const pushColumns = (ids: string[], packed: FanLayout, slots: ColumnSlot[], brief = false) => {
     if (ids.length === 0) return
-    const xOf = (i: number) => packed.fanX + i * (packed.colW + packed.gap)
+    const xOf = (i: number) => GUTTER + i * (packed.colW + packed.gap)
     packed.columns.slice(0, ids.length).forEach((indices, i) => {
       const cards = indices.map((idx) => slots[idx]!)
-      const first = cards[0]
-      const tabbed = first?.type === 'fold' ? !first.expanded : Boolean(first?.fan.card)
       const columnData: SourceColumnData = {
         cards,
-        inTop: tabbed && !packed.grouped ? FOLDER_TAB_H : 0,
         grouped: packed.grouped,
         groupLabel: t('thinking.sourcesFanOut'),
         live,
+        brief,
         colW: packed.colW,
         onSelect: interaction.onSelect,
         onToggleFold: interaction.onToggleFold,
@@ -293,7 +284,7 @@ export function buildGraph(
           'turn',
           cards.map((card) => ({ key: card.id, card, name: card.fileName ?? card.title }))
         )
-        return { slots, packed: packSlots(layout.contentW, slots) }
+        return { slots, packed: packSlots(layout.contentW - GUTTER, slots) }
       })()
   const columnIds = turnFan ? turnFan.packed.columns.map((_, i) => `col-${i}`) : []
   if (spine) {
@@ -303,8 +294,13 @@ export function buildGraph(
       const documentCount = fan.roundCards.length
       const accounted = props.retrievalLedger?.some((entry) => entry.index === round.index) ?? false
       const calls = work.find((entry) => entry.round === round.index)
+      const stepOpen =
+        interaction.everyStep ||
+        interaction.openSteps.has(i) ||
+        (calls ? allRows(calls).some((row) => isLinked(selection, row.callIds)) : false)
       const roundData: RoundData = {
         label: t('thinking.node.stepTab', { n: i + 1 }),
+        step: i + 1,
         sub: calls
           ? roundWorkLabel(calls, t)
           : roundKind(text.length > 0, documentCount, round.tools, t, accounted),
@@ -312,9 +308,11 @@ export function buildGraph(
         actions: actionLabels(round.tools),
         ...(calls ? { calls } : {}),
         compact,
+        live,
+        everyStep: interaction.everyStep,
+        stepOpen,
+        onStepOpenChange: (open) => interaction.onStepOpenChange(i, open),
         linking,
-        targets: [CENTRE_TOP],
-        sources: [CENTRE_BOTTOM],
         foldable: !calls && documentCount > 0,
         folded: fan.folded,
         foldSummary: foldSummary(fan.roundCards, t),
@@ -329,7 +327,7 @@ export function buildGraph(
         position: { x: 0, y: 0 },
         data: roundData as unknown as Record<string, unknown>,
       })
-      pushColumns(fan.ids, fan.packed, fan.slots)
+      pushColumns(fan.ids, fan.packed, fan.slots, Boolean(calls) && !live && !stepOpen)
     })
   } else if (turnFan) {
     pushColumns(columnIds, turnFan.packed, turnFan.slots)
@@ -343,31 +341,35 @@ export function buildGraph(
     })
   }
 
-  if (spine) {
-    edges.push(edge('framing', 'c-bottom', roundIds[0]!, 'c-top'))
-    visible.forEach((_, i) => {
-      const roundId = roundIds[i]!
-      const { ids } = fans[i]!
-      const next = i < visible.length - 1 ? roundIds[i + 1]! : convergeId
-      if (ids.length > 0) {
-        ids.forEach((cid) => edges.push(edge(roundId, 'c-bottom', cid, 'in', 'split')))
-        if (next) ids.forEach((cid) => edges.push(edge(cid, 'out', next, 'c-top', 'merge')))
-      } else if (next) {
-        edges.push(edge(roundId, 'c-bottom', next, 'c-top'))
-      }
-    })
-  } else {
-    const fanFrom = 'framing'
-    if (columnIds.length > 0) {
-      columnIds.forEach((cid) => edges.push(edge(fanFrom, 'c-bottom', cid, 'in', 'split')))
-      if (convergeId)
-        columnIds.forEach((cid) => edges.push(edge(cid, 'out', convergeId, 'c-top', 'merge')))
-    } else if (convergeId) {
-      edges.push(edge(fanFrom, 'c-bottom', convergeId, 'c-top'))
+  const works = props.works ?? []
+  const filesId = works.length > 0 ? 'files' : null
+  if (filesId) {
+    const step = roundIds.length + 1
+    const filesData: FilesData = {
+      label: t('thinking.node.stepTab', { n: step }),
+      step,
+      heading: t(`thinking.files.heading.${fileWorkHeading(works)}`),
+      works,
     }
+    nodes.push({
+      id: filesId,
+      type: 'files',
+      position: { x: 0, y: 0 },
+      data: filesData as unknown as Record<string, unknown>,
+    })
   }
+  const framed = !(filesId && visible.length === 0 && cards.length === 0)
+  if (!framed) nodes.splice(nodes.findIndex((node) => node.id === 'framing'), 1)
 
-  const rows: string[][] = [['framing']]
+  const spineIds = [
+    ...(framed ? ['framing'] : []),
+    ...roundIds,
+    ...(filesId ? [filesId] : []),
+    ...(convergeId ? [convergeId] : []),
+  ]
+  spineIds.slice(1).forEach((id, i) => edges.push(edge(spineIds[i]!, id)))
+
+  const rows: string[][] = framed ? [['framing']] : []
   if (spine) {
     fans.forEach((fan, i) => {
       rows.push([roundIds[i]!])
@@ -376,6 +378,7 @@ export function buildGraph(
   } else if (columnIds.length > 0) {
     rows.push(columnIds)
   }
+  if (filesId) rows.push([filesId])
   if (findingsData) rows.push(['findings'])
 
   return { nodes, edges, rows }

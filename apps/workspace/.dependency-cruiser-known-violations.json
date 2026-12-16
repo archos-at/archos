@@ -1269,23 +1269,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/reasoning/SourceCard.tsx",
-    "to": "ui/features/layout/components/SourceSignalChip.tsx",
-    "unresolvedTo": "@/features/layout/components/SourceSignalChip",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/chat/components/source-preview/citation-document-dialog.tsx",
     "to": "ui/features/knowledge/components/pdf-viewer-dialog.tsx",
     "unresolvedTo": "@/features/knowledge/components/pdf-viewer-dialog",

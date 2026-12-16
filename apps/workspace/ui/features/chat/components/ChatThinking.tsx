@@ -36,7 +36,6 @@ import { useElapsedSeconds, formatElapsed, type ElapsedSince } from '../hooks/us
 import { useThrottledText } from '../hooks/use-throttled-text'
 import { ReasoningFlow } from './reasoning/ReasoningFlow'
 import { SubagentGroups } from './reasoning/SubagentGroups'
-import { FileWorkList } from './reasoning/FileWorkList'
 import { derivationOverview, documentLocation } from '../lib/derivation-basis'
 import { hasActions } from '../lib/work-list'
 import { settledHead, workParts } from '../lib/work-sentence'
@@ -54,7 +53,6 @@ import {
   isSettledAnswer,
   worstFinding,
 } from '../lib/derivation-header'
-import { type Disclosure, nextDisclosure } from '../lib/thinking-disclosure'
 import { splitCount } from '../lib/split-count-label'
 import { ROLL_OFFSET, type RollMotion } from './chat-thinking/roll-motion'
 import { contentVariants } from './chat-thinking/disclosure-motion'
@@ -85,7 +83,6 @@ export interface ChatThinkingProps {
   since?: ElapsedSince
   answerDurationMs?: number
   defaultOpen?: boolean
-  autoOpen?: boolean
 }
 
 const JOIN = '\u00A0· '
@@ -134,7 +131,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   since,
   answerDurationMs,
   defaultOpen = false,
-  autoOpen,
 }) => {
   const t = useTranslations(chatCopy)
   const reducedMotion = useReducedMotion()
@@ -143,23 +139,11 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const settleBlocks = useSlideBelow(blocksRef, panelRef)
   const showTechnicalSteps = useLayoutStore((s) => s.showTechnicalReasoning)
 
-  const [disclosure, setDisclosure] = useState<Disclosure>(() => ({
-    open: autoOpen ?? defaultOpen,
-    closeReason: 'toggle',
-    autoOpen,
-    userToggled: false,
-    autoOpened: autoOpen ?? defaultOpen,
-  }))
-  const derived = nextDisclosure(disclosure, autoOpen)
-  if (derived !== disclosure) setDisclosure(derived)
-  const { open, closeReason } = derived
-
+  const [open, setOpen] = useState(defaultOpen)
   const [opening, startOpening] = useTransition()
   const handleOpenChange = (next: boolean) => {
-    const apply = () =>
-      setDisclosure((d) => ({ ...d, open: next, closeReason: 'toggle', userToggled: true }))
-    if (next && !isThinking) startOpening(apply)
-    else apply()
+    if (next && !isThinking) startOpening(() => setOpen(next))
+    else setOpen(next)
   }
 
   const sourceCards = useMemo(
@@ -208,7 +192,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
   const works = useMemo(() => fileWork(steps, isThinking), [steps, isThinking])
   const filesMade = works.filter((work) => work.file && work.outcome === 'made').length
-  const filesOnly = works.length > 0 && overview.steps === 0 && sourceCards.length === 0
 
   const hasSignal =
     steps.length > 0 ||
@@ -368,7 +351,13 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   }
 
   return citationScope(
-    <div ref={panelRef} className="@container w-full rounded-surface bg-muted shadow-xs">
+    <div
+      ref={panelRef}
+      className={cn(
+        '@container w-full rounded-surface transition-colors duration-quick ease-out motion-reduce:transition-none',
+        open ? 'bg-desk' : 'bg-transparent'
+      )}
+    >
       <Collapsible open={open || opening} onOpenChange={handleOpenChange}>
         <CollapsibleTrigger asChild aria-controls={undefined /* no CollapsibleContent to name */}>
           {/* The trigger's name is the PHASE and the panel (`sr-only` below),
@@ -380,7 +369,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
             type="button"
             data-derivation-trigger
             className={cn(
-              'group relative flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-surface px-4 py-3 text-left outline-none transition-colors duration-snap ease-out motion-reduce:transition-none',
+              'group relative flex min-h-10 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-surface px-4 py-2 text-left outline-none transition-colors duration-snap ease-out motion-reduce:transition-none',
               FOCUS_RING_INSET
             )}
           >
@@ -394,7 +383,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                 the reader's eye. The label gives way (ellipsis) instead; the
                 trigger's `sr-only` name above carries it whole. */}
             <span
-              className="relative mr-auto flex min-w-0 flex-nowrap items-center gap-x-2"
+              className="relative flex min-w-0 flex-nowrap items-center gap-x-2"
               aria-hidden="true"
             >
               {/* Fixed icon slot, shared by every state: without it the text
@@ -422,7 +411,9 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     data-derivation-label
                     className={cn(
                       'block truncate text-sm font-medium',
-                      shimmer ? undefined : 'text-foreground'
+                      shimmer
+                        ? undefined
+                        : 'text-muted-foreground group-hover:text-foreground group-data-[state=open]:text-foreground transition-colors duration-quick ease-out motion-reduce:transition-none'
                     )}
                     {...roll}
                   >
@@ -506,26 +497,21 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   </AnimatePresence>
                 </span>
               )}
-              <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-quick ease-out group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
+              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-quick ease-out -rotate-90 group-data-[state=open]:rotate-0 motion-reduce:transition-none" />
             </span>
           </button>
         </CollapsibleTrigger>
 
         {/* Expanded content. It fades in (no height: growing it laid the page
             out on every frame while the graph inside was still mounting, 300–
-            417 ms frame gaps on a phone, Herleitung audit 2026-09).
-
-            How it leaves depends on why (`custom`). The FOLD, when the answer
-            starts: the content fades on the exit easing with its height held,
-            then gives up its height in one frame while invisible, so the reader
-            never watches a box slide. A reader's own close keeps the collapse
-            (height and opacity together), on the exit easing. Reduced motion:
-            both instant. `overflow-hidden` so the collapse clips. */}
-        <AnimatePresence initial={false} custom={{ reason: closeReason, reducedMotion }}>
+            417 ms frame gaps on a phone, Herleitung audit 2026-09). It leaves
+            with height and opacity together on the exit easing; instant under
+            reduced motion. `overflow-hidden` so the collapse clips. */}
+        <AnimatePresence initial={false} custom={reducedMotion}>
           {open && (
             <motion.div
               key="derivation-content"
-              custom={{ reason: closeReason, reducedMotion }}
+              custom={reducedMotion}
               variants={contentVariants}
               initial="hidden"
               animate="shown"
@@ -534,22 +520,19 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
             >
               <SlideBelowScope.Provider value={settleBlocks}>
               <div ref={blocksRef} className="relative">
-                  {(!filesOnly || showTechnicalSteps) && (
-                    <div className="border-base border-t px-2 pb-3 pt-3 sm:px-4">
-                      <ReasoningFlow
-                        steps={steps}
-                        userQuestion={userQuestion}
-                        answerConfidence={answerConfidence}
-                        citations={citations}
-                        escalationReason={escalationReason}
-                        retrievalLedger={retrievalLedger}
-                        live={isThinking}
-                        sourceCards={sourceCards}
-                      />
-                    </div>
-                  )}
-
-                  <FileWorkList works={works} className="border-base border-t px-4 pb-3 pt-3" />
+                  <div className="border-base border-t px-2 pb-3 pt-3 sm:px-4">
+                    <ReasoningFlow
+                      steps={steps}
+                      userQuestion={userQuestion}
+                      answerConfidence={answerConfidence}
+                      citations={citations}
+                      escalationReason={escalationReason}
+                      retrievalLedger={retrievalLedger}
+                      live={isThinking}
+                      sourceCards={sourceCards}
+                      works={works}
+                    />
+                  </div>
 
                   {/* The subagents the turn ran (AG-UI 1.0 SUBAGENT_*), nested; nothing without one. */}
                   <SubagentGroups steps={steps} className="border-base border-t px-4 pb-3 pt-3" />

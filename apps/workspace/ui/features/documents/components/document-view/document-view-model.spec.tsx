@@ -102,7 +102,7 @@ describe('DocumentView — the model bar beside a chat at 280 px', () => {
 
     const words = screen.getByTestId('model-tools')
     await within(words).findByTestId('model-tool-annotate')
-    expect(within(words).getAllByRole('button').map((word) => word.getAttribute('aria-label'))).toEqual(['Measure', 'Section', 'Annotation'])
+    expect(within(words).getAllByRole('button').map((word) => word.getAttribute('aria-label'))).toEqual(['Measure', 'Section', 'Walk', 'Annotation'])
     expect(words).toHaveAttribute('data-orientation', 'vertical')
 
     const place = screen.getByTestId('model-place')
