@@ -1,5 +1,7 @@
 import type { WorldBox } from '@/lib/annotations/view-frame'
 
+import type { Vec3 } from './viewpoint'
+
 export interface FreeSpan {
   from: number
   to: number
@@ -18,7 +20,12 @@ const GAP_PX = 8
 const NARROWEST = 0.35
 const RENDERER_ZOOM_EXTENT_PADDING = 1.5
 
-const SCREEN_RIGHT: Record<Preset, { axis: 'x' | 'z'; sign: 1 | -1 }> = {
+export interface ScreenRight {
+  axis: 'x' | 'z'
+  sign: 1 | -1
+}
+
+const SCREEN_RIGHT: Record<Preset, ScreenRight> = {
   top: { axis: 'x', sign: 1 },
   front: { axis: 'x', sign: 1 },
   back: { axis: 'x', sign: -1 },
@@ -44,15 +51,28 @@ export function freeSpanOf(
   return to - from < NARROWEST ? WHOLE : { from, to }
 }
 
+export function presetScreenRight(preset: Preset): ScreenRight {
+  return SCREEN_RIGHT[preset]
+}
+
+/** The horizontal world axis nearest to screen right for a camera at `position` looking at `target`. */
+export function screenRightOf(position: Vec3, target: Vec3, up: Vec3): ScreenRight {
+  const forward = { x: target.x - position.x, y: target.y - position.y, z: target.z - position.z }
+  const right = { x: forward.y * up.z - forward.z * up.y, z: forward.x * up.y - forward.y * up.x }
+  if (Math.abs(right.x) >= Math.abs(right.z)) return { axis: 'x', sign: right.x >= 0 ? 1 : -1 }
+  return { axis: 'z', sign: right.z >= 0 ? 1 : -1 }
+}
+
 /** What to fit so the box lands in the free span: widened toward the covers in a parallel view, grown and lens-shifted in perspective. */
 export function fitInFreeSpan(
   box: WorldBox,
   span: FreeSpan,
-  preset: Preset | null
+  across: ScreenRight | null,
+  padding = RENDERER_ZOOM_EXTENT_PADDING
 ): { box: WorldBox; lensShiftX: number } {
   const share = span.to - span.from
   if (share >= 0.999) return { box, lensShiftX: 0 }
-  if (preset === null) {
+  if (across === null) {
     const grow = 1 / share
     const centre = {
       x: (box.min.x + box.max.x) / 2,
@@ -69,13 +89,10 @@ export function fitInFreeSpan(
       lensShiftX: span.from + span.to - 1,
     }
   }
-  const { axis, sign } = SCREEN_RIGHT[preset]
+  const { axis, sign } = across
   const width = box.max[axis] - box.min[axis]
   const centre = (span.from + span.to) / 2
-  const startInFit = Math.min(
-    1 - share,
-    Math.max(0, 0.5 + (centre - 0.5) * RENDERER_ZOOM_EXTENT_PADDING - share / 2)
-  )
+  const startInFit = Math.min(1 - share, Math.max(0, 0.5 + (centre - 0.5) * padding - share / 2))
   const towardLeft = (width * startInFit) / share
   const towardRight = (width * (1 - startInFit - share)) / share
   const min = { ...box.min }

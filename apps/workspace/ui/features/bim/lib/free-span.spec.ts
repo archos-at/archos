@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { fitInFreeSpan, freeSpanOf } from './free-span'
+import { fitInFreeSpan, freeSpanOf, presetScreenRight, screenRightOf } from './free-span'
 
 const box = { min: { x: 0, y: 0, z: 0 }, max: { x: 10, y: 3, z: 6 } }
 const stage = { left: 100, width: 1000 }
@@ -30,11 +30,14 @@ describe('fitInFreeSpan', () => {
     0.5 + ((worldX - fitted.min.x) / (fitted.max.x - fitted.min.x) - 0.5) / padding
 
   it('leaves the box alone when nothing covers the stage', () => {
-    expect(fitInFreeSpan(box, { from: 0, to: 1 }, 'top')).toEqual({ box, lensShiftX: 0 })
+    expect(fitInFreeSpan(box, { from: 0, to: 1 }, presetScreenRight('top'))).toEqual({
+      box,
+      lensShiftX: 0,
+    })
   })
 
   it('widens a plan view so the model lands centred in the free span, padded like a fit', () => {
-    const { box: fitted, lensShiftX } = fitInFreeSpan(box, span, 'top')
+    const { box: fitted, lensShiftX } = fitInFreeSpan(box, span, presetScreenRight('top'))
     expect(lensShiftX).toBe(0)
     expect(fitted.min.z).toBe(0)
     expect((onScreen(fitted, 0) + onScreen(fitted, 10)) / 2).toBeCloseTo(0.4)
@@ -42,7 +45,7 @@ describe('fitInFreeSpan', () => {
   })
 
   it('widens the other way when screen right is world -x', () => {
-    const { box: fitted } = fitInFreeSpan(box, span, 'back')
+    const { box: fitted } = fitInFreeSpan(box, span, presetScreenRight('back'))
     const mirrored = 1 - (onScreen(fitted, 0) + onScreen(fitted, 10)) / 2
     expect(mirrored).toBeCloseTo(0.4)
   })
@@ -51,5 +54,28 @@ describe('fitInFreeSpan', () => {
     const { box: fitted, lensShiftX } = fitInFreeSpan(box, span, null)
     expect(fitted.max.x - fitted.min.x).toBeCloseTo(25)
     expect(lensShiftX).toBeCloseTo(-0.2)
+  })
+})
+
+describe('screenRightOf', () => {
+  it('reads the top view with north up as world +x, and a view from the east as world -z', () => {
+    expect(
+      screenRightOf({ x: 0, y: 10, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 })
+    ).toEqual({ axis: 'x', sign: 1 })
+    expect(
+      screenRightOf({ x: 10, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 })
+    ).toEqual({ axis: 'z', sign: -1 })
+  })
+
+  it('agrees with every preset the plan and the elevations use', () => {
+    expect(
+      screenRightOf({ x: 0, y: 0, z: 10 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 })
+    ).toEqual(presetScreenRight('front'))
+    expect(
+      screenRightOf({ x: 0, y: 0, z: -10 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 })
+    ).toEqual(presetScreenRight('back'))
+    expect(
+      screenRightOf({ x: -10, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 })
+    ).toEqual(presetScreenRight('left'))
   })
 })
