@@ -33,6 +33,7 @@ describe('fitInFreeSpan', () => {
     expect(fitInFreeSpan(box, { from: 0, to: 1 }, presetScreenRight('top'))).toEqual({
       box,
       lensShiftX: 0,
+      aspectShare: 1,
     })
   })
 
@@ -50,9 +51,10 @@ describe('fitInFreeSpan', () => {
     expect(mirrored).toBeCloseTo(0.4)
   })
 
-  it('grows the perspective box to the span and shifts the lens to its centre', () => {
-    const { box: fitted, lensShiftX } = fitInFreeSpan(box, span, null)
-    expect(fitted.max.x - fitted.min.x).toBeCloseTo(25)
+  it('fits the perspective view to the aspect of the span and shifts the lens to its centre', () => {
+    const { box: fitted, lensShiftX, aspectShare } = fitInFreeSpan(box, span, null)
+    expect(fitted).toEqual(box)
+    expect(aspectShare).toBeCloseTo(0.4)
     expect(lensShiftX).toBeCloseTo(-0.2)
   })
 })

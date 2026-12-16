@@ -42,6 +42,7 @@ export type CameraLike = Pick<
   | 'setLensShift'
   | 'animateTo'
   | 'getAspect'
+  | 'setAspect'
   | 'stopInertia'
   | 'setSceneBounds'
   | 'projectToScreen'

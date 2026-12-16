@@ -63,32 +63,16 @@ export function screenRightOf(position: Vec3, target: Vec3, up: Vec3): ScreenRig
   return { axis: 'z', sign: right.z >= 0 ? 1 : -1 }
 }
 
-/** What to fit so the box lands in the free span: widened toward the covers in a parallel view, grown and lens-shifted in perspective. */
+/** What to fit so the box lands in the free span: widened toward the covers in a parallel view; in perspective, fitted to the span's aspect and lens-shifted to its centre. */
 export function fitInFreeSpan(
   box: WorldBox,
   span: FreeSpan,
   across: ScreenRight | null,
   padding = RENDERER_ZOOM_EXTENT_PADDING
-): { box: WorldBox; lensShiftX: number } {
+): { box: WorldBox; lensShiftX: number; aspectShare: number } {
   const share = span.to - span.from
-  if (share >= 0.999) return { box, lensShiftX: 0 }
-  if (across === null) {
-    const grow = 1 / share
-    const centre = {
-      x: (box.min.x + box.max.x) / 2,
-      y: (box.min.y + box.max.y) / 2,
-      z: (box.min.z + box.max.z) / 2,
-    }
-    const at = (axis: 'x' | 'y' | 'z', end: 'min' | 'max') =>
-      centre[axis] + (box[end][axis] - centre[axis]) * grow
-    return {
-      box: {
-        min: { x: at('x', 'min'), y: at('y', 'min'), z: at('z', 'min') },
-        max: { x: at('x', 'max'), y: at('y', 'max'), z: at('z', 'max') },
-      },
-      lensShiftX: span.from + span.to - 1,
-    }
-  }
+  if (share >= 0.999) return { box, lensShiftX: 0, aspectShare: 1 }
+  if (across === null) return { box, lensShiftX: span.from + span.to - 1, aspectShare: share }
   const { axis, sign } = across
   const width = box.max[axis] - box.min[axis]
   const centre = (span.from + span.to) / 2
@@ -99,5 +83,5 @@ export function fitInFreeSpan(
   const max = { ...box.max }
   min[axis] -= sign > 0 ? towardLeft : towardRight
   max[axis] += sign > 0 ? towardRight : towardLeft
-  return { box: { min, max }, lensShiftX: 0 }
+  return { box: { min, max }, lensShiftX: 0, aspectShare: 1 }
 }

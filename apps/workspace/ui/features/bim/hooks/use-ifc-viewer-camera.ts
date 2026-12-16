@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { cameraMoveDuration } from '../lib/reduced-motion'
 import { boundsCentre, framedBounds, rendererPreset } from '../lib/viewer-camera'
 import { captureFrameOptions } from '../lib/viewer-performance'
-import { modelBoundsMetres } from '../components/ifc-viewer-canvas-helpers'
+import { modelBoundsMetres, type CameraLike } from '../components/ifc-viewer-canvas-helpers'
 import { storeyBaseOf } from '../lib/render-frame'
 import { lookingDownOnto, PICKED_ELEMENT_PADDING } from '../lib/element-framing'
 import {
@@ -32,6 +32,16 @@ function freeSpanAround(canvas: HTMLCanvasElement | null) {
     }
   )
   return freeSpanOf({ left: stage.left, width: stage.width }, covers)
+}
+
+function inFreeAspect(camera: CameraLike, share: number, fit: () => void): void {
+  const aspect = camera.getAspect()
+  camera.setAspect(aspect * share)
+  try {
+    fit()
+  } finally {
+    camera.setAspect(aspect)
+  }
 }
 
 export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
@@ -76,8 +86,9 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
     if (preset !== null) {
       renderer.getCamera().resetPresetTracking()
       renderer.getCamera().setPresetView(preset, bounds ?? undefined)
-    } else if (bounds && renderer.getCamera().fitBoundsAdaptive) {
-      renderer.getCamera().fitBoundsAdaptive?.(bounds, { animate: true })
+    } else if (bounds) {
+      const camera = renderer.getCamera()
+      inFreeAspect(camera, fit?.aspectShare ?? 1, () => camera.fitBoundsAdaptive(bounds, { animate: true }))
     } else {
       renderer.fitToView()
     }
@@ -140,7 +151,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
       } else {
         const fit = fitInFreeSpan(box, span, null)
         camera.setLensShift(fit.lensShiftX, 0)
-        const pose = lookingDownOnto(fit.box, from, camera.getFOV(), camera.getAspect())
+        const pose = lookingDownOnto(fit.box, from, camera.getFOV(), camera.getAspect() * fit.aspectShare)
         framed = camera.animateTo(pose.position, pose.target, cameraMoveDuration())
       }
       void framed
