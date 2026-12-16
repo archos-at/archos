@@ -24,6 +24,7 @@ from agent.common.data_sources import source_id_for_call
 from agent.common.door_operations import as_handled
 from agent.common.llm_factory import apply_openrouter_structured_defaults
 from agent.common.llm_factory import enforce_chat_request_contract
+from agent.common.merged_routes import as_route_call
 from agent.core.answer_pipeline import this_turn
 from agent.core.deep.build import DeepChat
 from agent.core.deep.build import chat_provider
@@ -107,8 +108,9 @@ Filing = Callable[[dict], Awaitable[str]]
 
 def door(filing: Filing | None = None) -> StructuredTool:
     async def call_operation(name: str, input: dict | None = None) -> str:  # noqa: A002 - the door's own word
-        if name == DRAFT_FILE_OPERATION and filing is not None:
-            return await filing(dict((input or {}).get("body") or {}))
+        routed = as_route_call({"name": name, "input": input or {}})
+        if routed["name"] == DRAFT_FILE_OPERATION and filing is not None:
+            return await filing(dict(routed["input"].get("body") or {}))
         return _DOOR_HITS.get(name, f"Error: {name} is not offered in this eval.")
 
     return stand_in("call_operation", call_operation)
