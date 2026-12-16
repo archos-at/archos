@@ -5800,6 +5800,10 @@
     "de": "Text- und CSV-Dateien, die mit Excel oder älteren Windows-Programmen gespeichert werden, behalten ihre Umlaute und ihr ß. Bisher gehen diese Zeichen unbemerkt verloren."
   },
   {
+    "en": "Text in a PDF can be selected again, also on plans and on files whose name contains \"plan\": a drag that starts on a word selects it, one that starts on the paper draws a frame to ask about, and with Alt held a frame starts anywhere.",
+    "de": "Text in einem PDF lässt sich wieder markieren, auch auf Plänen und in Dateien, deren Name „plan“ enthält: Beginnt das Ziehen auf einem Wort, wird es markiert; beginnt es auf dem Blatt, ziehen Sie einen Rahmen auf, zu dem Sie eine Frage stellen können. Mit gedrückter Alt-Taste lässt sich überall ein Rahmen aufziehen."
+  },
+  {
     "en": "Text in a source document can now be selected and copied, and on request a selection becomes a ready citation with document and page, in the same form as citations from answers.",
     "de": "Im Quellendokument lässt sich Text jetzt markieren und kopieren, und auf Wunsch wird eine Markierung zum fertigen Zitat mit Dokument und Seite, in derselben Form wie die Zitate aus der Antwort."
   },
