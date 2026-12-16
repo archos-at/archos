@@ -134,14 +134,14 @@ describe('the workspace eval catalog', () => {
   })
 
   it('finds for a German request what the English one finds', () => {
-    expect(searchNames('Mitglied zu Projekt hinzufügen')[0]).toBe('project-person-add')
-    expect(searchNames('add member project')[0]).toBe('project-person-add')
+    expect(searchNames('Mitglied zu Projekt hinzufügen')[0]).toBe('project-update')
+    expect(searchNames('add member project')[0]).toBe('project-update')
   })
 
   it('does not let the people list pass for a project role: its hit says so, and the search says what is hidden', () => {
     const result = searchOperations(ctx, { query: 'Mitglied zu Projekt hinzufügen', limit: LIMIT })
     const content = result.structuredContent as { operations: { name: string; summary: string }[]; next: string }
-    expect(content.operations[0]).toMatchObject({ name: 'project-person-add', summary: expect.stringMatching(/grants no access/) })
+    expect(content.operations[0]).toMatchObject({ name: 'project-update', summary: expect.stringMatching(/grants no access/) })
     expect(content.next.startsWith(SENSITIVE_MATCH_NOTE)).toBe(true)
   })
 

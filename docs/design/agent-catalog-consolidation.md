@@ -1,9 +1,12 @@
 # Agent catalog consolidation: 460 office operations into 66
 
-**Status:** PR 1 of 9 built (folders, the variant mechanism). ADR-0223 decides
+**Status:** PR 1 of 9 built (folders, the variant mechanism); PR 4 built on it
+(projects and intake: `project-list`, `project-get`, `project-update`,
+`project-check`, `project-intake-change`). ADR-0223 decides
 the rule; this is the target and the order of work.
 **Related:** `apps/workspace/bff/agent-api/variants.ts`,
 `apps/workspace/bff/agent-api/catalog/folder-operations.ts`,
+`apps/workspace/bff/agent-api/catalog/project-operations.ts`,
 `apps/workspace/bff/agent-api/agent-catalog-ceiling.spec.ts`,
 [`agent-surface.md`](../architecture/agent-surface.md).
 
@@ -65,10 +68,10 @@ from an outside agent except browser plumbing and the intake job's own writes.
 
 | # | Operation | Does | Input (discriminator: values) | R/W | Absorbs | Confirmation / sensitivity rule |
 |---|---|---|---|---|---|---|
-| 1 | `project-list` | List the projects the person can see, by address, or the office's other projects from a conversation | `{ address?, reach?: 'mine'\|'other' }` | read | 3: cross-project-projects, project-list, project-same-address-list | - |
-| 2 | `project-get` | Read one project, in the view the next step needs | `{ id, view?: 'summary'\|'overview'\|'record'\|'profile'\|'base'\|'findings'\|'document-roles'\|'brief'\|'intake'\|'intake-definition'\|'intake-needs' }` | read | 11: cross-project-brief, document-role-list, project-base-get, project-document-findings, project-get, project-intake-definition-get, project-intake-get, project-intake-reading-needs, project-overview-get, project-profile-get, project-record-get | - |
+| 1 | `project-list` | List the projects the person can see, by address, or the office's other projects from a conversation | `{ list?: 'projects'\|'same-address'\|'other-projects' }` (not `view`: the list route's query already has a `view`) | read | 3: cross-project-projects, project-list, project-same-address-list | - |
+| 2 | `project-get` | Read one project, in the view the next step needs | `{ id, view?: 'row'\|'overview'\|'record'\|'profile'\|'base'\|'findings'\|'document-roles'\|'brief'\|'intake'\|'intake-definition'\|'intake-needs' }` | read | 11: cross-project-brief, document-role-list, project-base-get, project-document-findings, project-get, project-intake-definition-get, project-intake-get, project-intake-reading-needs, project-overview-get, project-profile-get, project-record-get | - |
 | 3 | `project-create` | Create a project | `{ name, ... } (unchanged)` | write | 1: project-create | - |
-| 4 | `project-update` | Change one thing about a project, delete or restore it | `{ id, set: 'name'\|'status'\|'start-month'\|'site'\|'profile'(mode: patch\|replace)\|'person-add'\|'person-change'\|'person-erase'\|'base-confirm'\|'summary'\|'delete'\|'restore', ... }` | write | 13: project-base-confirm, project-delete, project-period-set, project-person-add, project-person-delete, project-person-update, project-profile-patch, project-profile-replace, project-rename, project-restore, project-site-set, project-status-set, project-summary-generate | personDecidesWhen(set=base-confirm); destructiveWhen(set in person-erase, delete) |
+| 4 | `project-update` | Change one thing about a project, delete or restore it | `{ id, set: 'name'\|'status'\|'start-month'\|'site'\|'profile-patch'\|'profile-replace'\|'person-add'\|'person-change'\|'person-erase'\|'base-confirm'\|'summary'\|'delete'\|'restore', ... }` | write | 13: project-base-confirm, project-delete, project-period-set, project-person-add, project-person-delete, project-person-update, project-profile-patch, project-profile-replace, project-rename, project-restore, project-site-set, project-status-set, project-summary-generate | personDecidesWhen(set=base-confirm); destructiveWhen(set in person-erase, delete) |
 | 5 | `project-check` | Evaluate a project without changing it: building class, contradictions, what to clear out | `{ id, check: 'classification'\|'consistency'\|'cleanup' }` | read | 3: classification-evaluate, project-cleanup-propose, project-consistency-check | - |
 | 6 | `project-intake-change` | Run the project intake: start, decide suggestions, edit buildings, finish; the intake job records and withdraws | `{ id, act: 'start'\|'decide'\|'building'\|'complete'\|'reading-record'\|'reading-withdraw' }` | write | 6: project-intake-building, project-intake-complete, project-intake-decide, project-intake-reading-record, project-intake-reading-withdraw, project-intake-start | destructiveWhen(act=building, remove); reading-* external:false (the job's id only the run holds) |
 | 7 | `document-list` | List what a shelf holds: documents, counts, uploads, sheets, held, deleted | `{ projectId\|scope, view?: 'documents'\|'summary'\|'uploads'\|'upload-batch'\|'sheets'\|'quarantine'\|'deletions'\|'browse' }` | read | 8: deletion-list, document-list, document-summary-get, files-list, project-sheet-list, project-upload-list, quarantine-list, upload-batch-get | - |
@@ -135,9 +138,13 @@ from an outside agent except browser plumbing and the intake job's own writes.
 ## Risks
 
 1. **Search quality.** `search-operations` ranks over name, summary and
-   description. A merged description names each act in the domain's words
-   ("bin", "rename", "restore", "Freigabe"), and `search-ranking.spec.ts` holds
-   the requests that must find it. Each slice runs the golden run on dev before
+   description. A merged operation is ranked with its variants' route names in
+   its name and their summaries in its summary, so a request that found an old
+   route finds the operation that now holds it, and typing an old name finds it
+   too. A merged description names each act in the domain's words ("bin",
+   "rename", "restore", "Freigabe"), the German words a person types are in
+   `operation-search-vocabulary.json`, and `search-ranking.spec.ts` holds the
+   requests that must find it. Each slice runs the golden run on dev before
    and after.
 2. **Hot names move.** `agent-ask-create`, `document-download`,
    `document-move`, `conversation-message-list` become variants. The old names

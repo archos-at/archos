@@ -112,7 +112,7 @@
     "richtlinie": ["guideline"],
     "punkt": ["passage"],
     "aktenvermerk": ["document"],
-    "gebaeudeklasse": ["profile"],
+    "gebaeudeklasse": ["profile", "class"],
     "bundesland": ["profile"],
     "email": ["mail"],
     "anhang": ["attachment"],
@@ -122,6 +122,23 @@
     "verwerf": ["dismiss"],
     "verworfen": ["dismiss"],
     "absender": ["sender"],
-    "adresse": ["address"]
+    "adresse": ["address"],
+    "gebaeude": ["building"],
+    "projektakte": ["project", "record"],
+    "beteiligt": ["person"],
+    "aufnahme": ["intake"],
+    "projektaufnahme": ["project", "intake"],
+    "fragebogen": ["questionnaire"],
+    "eckdaten": ["key", "facts"],
+    "pausier": ["pause"],
+    "grundlage": ["base"],
+    "rechtsgrundlage": ["base", "law"],
+    "einles": ["read", "reading"],
+    "lesen": ["read"],
+    "bestaetig": ["confirm"],
+    "widerspruch": ["contradiction"],
+    "widersprueche": ["contradiction"],
+    "referenz": ["reference"],
+    "referenzprojekt": ["reference", "project"]
   }
 }

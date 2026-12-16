@@ -3,33 +3,6 @@
  "limit": 10,
  "operations": [
   {
-   "name": "classification-evaluate",
-   "domain": "projects",
-   "summary": "Evaluate a building’s class under its site’s rules",
-   "description": "One building’s class (in Austria the OIB class), planned and, for a Bestand, today: the shift, open inputs and the document settling each. `planned`/`existing` values (by fact key) try a variant; writes nothing. Where the project’s knowledge context withholds law, `undetermined` with its `gate`. Needs project:view.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"classification-evaluate\",\"domain\":\"projects\",\"summary\":\"Evaluate a building’s class under its site’s rules\",\"description\":\"One building’s class (in Austria the OIB class), planned and, for a Bestand, today: the shift, open inputs and the document settling each. `planned`/`existing` values (by fact key) try a variant; writes nothing. Where the project’s knowledge context withholds law, `undetermined` with its `gate`. Needs project:view.\",\"annotations\":{\"title\":\"Evaluate a building’s class under its site’s rules\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"buildingId\":{\"default\":\"bldg1\",\"type\":\"string\",\"maxLength\":12},\"planned\":{\"type\":\"object\",\"propertyNames\":{\"type\":\"string\",\"maxLength\":64},\"additionalProperties\":{}},\"existing\":{\"type\":\"object\",\"propertyNames\":{\"type\":\"string\",\"maxLength\":64},\"additionalProperties\":{}},\"on\":{\"type\":\"string\",\"format\":\"date\",\"pattern\":\"^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$\"}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "cross-project-brief",
-   "domain": "projects",
-   "summary": "Read another project’s key facts",
-   "description": "Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "cross-project-brief is not offered to you: you do this with your own tool cross_project_brief. Call that instead."
-  },
-  {
-   "name": "cross-project-projects",
-   "domain": "projects",
-   "summary": "List the office’s other projects",
-   "description": "Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"cross-project-projects\",\"domain\":\"projects\",\"summary\":\"List the office’s other projects\",\"description\":\"Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.\",\"annotations\":{\"title\":\"List the office’s other projects\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"query\":{\"description\":\"Finds projects by name or address.\",\"type\":\"string\",\"maxLength\":200},\"status\":{\"description\":\"Only projects in this status.\",\"type\":\"string\",\"enum\":[\"active\",\"paused\",\"closed\"]},\"from\":{\"description\":\"Only projects whose period reaches this day or later (YYYY-MM-DD).\",\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"to\":{\"description\":\"Only projects whose period began on or before this day (YYYY-MM-DD).\",\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"limit\":{\"default\":10,\"description\":\"At most this many projects.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":30},\"projectFacts\":{\"description\":\"Only projects with these key facts, e.g. `{ \\\"federal_state\\\": [\\\"<state>\\\"], \\\"building_class\\\": [4] }`: any value of a fact, every fact named; projects without recorded key facts drop out.\",\"type\":\"object\",\"properties\":{\"federal_state\":{\"minItems\":1,\"maxItems\":9,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"vienna\",\"lower_austria\",\"upper_austria\",\"styria\",\"carinthia\",\"salzburg\",\"tyrol\",\"vorarlberg\",\"burgenland\"]}},\"building_class\":{\"minItems\":1,\"maxItems\":5,\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":5}},\"construction_method\":{\"minItems\":1,\"maxItems\":4,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"masonry_solid\",\"reinforced_concrete\",\"timber\",\"steel\"]}},\"uses\":{\"minItems\":1,\"maxItems\":12,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"residential\",\"office\",\"retail\",\"catering\",\"lodging\",\"assembly\",\"education\",\"healthcare\",\"production\",\"garage\",\"agriculture\",\"technical\"]}},\"work_type\":{\"minItems\":1,\"maxItems\":7,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"new_build\",\"extension\",\"conversion\",\"refurbishment\",\"change_of_use\",\"demolition\",\"external_works\"]}}},\"additionalProperties\":false}}}},\"additionalProperties\":false}}"
-  },
-  {
    "name": "cross-project-search",
    "domain": "projects",
    "summary": "Search the office’s other projects",
@@ -39,58 +12,59 @@
    "describe": "cross-project-search is not offered to you: you do this with your own tool cross_project_search. Call that instead."
   },
   {
-   "name": "project-base-get",
+   "name": "project-check",
    "domain": "projects",
-   "summary": "Read a project’s base knowledge: gate, chain, editions and their roles",
-   "description": "What answers about the project’s site rest on: the gate (organization_unplaced, site_unknown, not_entitled, knowledge_unavailable, or coverage none to full), each leaf’s chain, every edition with role, qualifier and freshness, the procedures, the packs with their release sequence, the newest confirmation, and `law` (the editions the context names, empty where the gate refuses). It resolves on the turn’s day (today, or a filing day that has come); `asOf` reads the editions binding at the site on another day, e.g. a submission date. Needs project:view.",
+   "summary": "Check a project without changing it: a building’s class, contradictions in the intake answers, what to clear out",
+   "description": "An evaluation of one project (`params.id` from project-list) that writes nothing; `check` picks it. `classification` evaluates one building’s class under its site’s rules (the class the site’s building code defines), planned and, for a Bestand, today, with the open inputs and the document settling each; `body.planned`/`existing` values try a variant, and where the knowledge context withholds law it answers `undetermined` with its `gate`. `consistency` asks the model whether the intake’s free-text answers contradict the structured ones passed in the body; best effort, an `error` means proceed. `cleanup` proposes which documents a finished project no longer needs: a paid model call, so call it once, show the proposal, and bin the person’s choice with project-cleanup-confirm. describe-operation with { name, variant } shows the input of one.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"project-base-get\",\"domain\":\"projects\",\"summary\":\"Read a project’s base knowledge: gate, chain, editions and their roles\",\"description\":\"What answers about the project’s site rest on: the gate (organization_unplaced, site_unknown, not_entitled, knowledge_unavailable, or coverage none to full), each leaf’s chain, every edition with role, qualifier and freshness, the procedures, the packs with their release sequence, the newest confirmation, and `law` (the editions the context names, empty where the gate refuses). It resolves on the turn’s day (today, or a filing day that has come); `asOf` reads the editions binding at the site on another day, e.g. a submission date. Needs project:view.\",\"annotations\":{\"title\":\"Read a project’s base knowledge: gate, chain, editions and their roles\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"asOf\":{\"description\":\"Resolve on this day instead: which editions bound at the site on a day a question names, e.g. a submission on 2026-10-01.\",\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"project-check\",\"domain\":\"projects\",\"summary\":\"Check a project without changing it: a building’s class, contradictions in the intake answers, what to clear out\",\"description\":\"An evaluation of one project (`params.id` from project-list) that writes nothing; `check` picks it. `classification` evaluates one building’s class under its site’s rules (the class the site’s building code defines), planned and, for a Bestand, today, with the open inputs and the document settling each; `body.planned`/`existing` values try a variant, and where the knowledge context withholds law it answers `undetermined` with its `gate`. `consistency` asks the model whether the intake’s free-text answers contradict the structured ones passed in the body; best effort, an `error` means proceed. `cleanup` proposes which documents a finished project no longer needs: a paid model call, so call it once, show the proposal, and bin the person’s choice with project-cleanup-confirm. describe-operation with { name, variant } shows the input of one.\",\"annotations\":{\"title\":\"Check a project without changing it: a building’s class, contradictions in the intake answers, what to clear out\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"check\",\"variants\":{\"classification\":\"Evaluate a building’s class under its site’s rules\",\"consistency\":\"Check free-text answers for contradictions\",\"cleanup\":\"Have ARCHOS propose what to clear out\"},\"next\":\"describe-operation with { name: \\\"project-check\\\", variant: <check> } shows one check's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"check\":{\"type\":\"string\",\"enum\":[\"classification\",\"consistency\",\"cleanup\"],\"description\":\"classification: Evaluate a building’s class under its site’s rules; consistency: Check free-text answers for contradictions; cleanup: Have ARCHOS propose what to clear out.\"},\"params\":{\"description\":\"The params of the chosen check; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen check; describe-operation with variant shows it.\"}},\"required\":[\"check\"],\"additionalProperties\":false}}",
+   "discriminator": "check",
+   "defaultValue": null,
+   "variants": {
+    "classification": {
+     "summary": "Evaluate a building’s class under its site’s rules",
+     "readOnly": true,
+     "routes": {
+      "any": "classification-evaluate"
+     },
+     "describe": "{\"name\":\"project-check\",\"variant\":\"classification\",\"domain\":\"projects\",\"summary\":\"Evaluate a building’s class under its site’s rules\",\"description\":\"One building’s class (in Austria the OIB class), planned and, for a Bestand, today: the shift, open inputs and the document settling each. `planned`/`existing` values (by fact key) try a variant; writes nothing. Where the project’s knowledge context withholds law, `undetermined` with its `gate`. Needs project:view.\",\"annotations\":{\"title\":\"Evaluate a building’s class under its site’s rules\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"check\":{\"type\":\"string\",\"const\":\"classification\",\"description\":\"Evaluate a building’s class under its site’s rules\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"buildingId\":{\"default\":\"bldg1\",\"type\":\"string\",\"maxLength\":12},\"planned\":{\"type\":\"object\",\"propertyNames\":{\"type\":\"string\",\"maxLength\":64},\"additionalProperties\":{}},\"existing\":{\"type\":\"object\",\"propertyNames\":{\"type\":\"string\",\"maxLength\":64},\"additionalProperties\":{}},\"on\":{\"type\":\"string\",\"format\":\"date\",\"pattern\":\"^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$\"}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"check\",\"params\"]}}"
+    },
+    "consistency": {
+     "summary": "Check free-text answers for contradictions",
+     "readOnly": true,
+     "routes": {
+      "any": "project-consistency-check"
+     },
+     "describe": "{\"name\":\"project-check\",\"variant\":\"consistency\",\"domain\":\"projects\",\"summary\":\"Check free-text answers for contradictions\",\"description\":\"Asks the backend model whether the intake’s free-text answers contradict the structured ones (passed as context). Best effort: always answers `{ findings, error? }`; an error means proceed.\",\"annotations\":{\"title\":\"Check free-text answers for contradictions\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"check\":{\"type\":\"string\",\"const\":\"consistency\",\"description\":\"Check free-text answers for contradictions\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"freeText\":{\"maxItems\":50,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"field\",\"value\"]}},\"structured\":{\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"field\",\"value\"]}},\"locale\":{\"type\":\"string\"}},\"required\":[\"freeText\"]}},\"additionalProperties\":false,\"required\":[\"check\",\"params\",\"body\"]}}"
+    },
+    "cleanup": {
+     "summary": "Have ARCHOS propose what to clear out",
+     "readOnly": true,
+     "routes": {
+      "any": "project-cleanup-propose"
+     },
+     "describe": "{\"name\":\"project-check\",\"variant\":\"cleanup\",\"domain\":\"projects\",\"summary\":\"Have ARCHOS propose what to clear out\",\"description\":\"Before a project closes (clearing out): ARCHOS proposes which documents the finished project no longer needs, among those the person may read and write. Starts a paid model call, so call it once. Nothing is removed; show the proposal, then send their choice with project-cleanup-confirm.\",\"annotations\":{\"title\":\"Have ARCHOS propose what to clear out\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"check\":{\"type\":\"string\",\"const\":\"cleanup\",\"description\":\"Have ARCHOS propose what to clear out\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"locale\":{\"type\":\"string\",\"enum\":[\"de\",\"en\"]}},\"required\":[\"locale\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"check\",\"params\",\"body\"]}}"
+    }
+   }
   },
   {
    "name": "project-cleanup-confirm",
    "domain": "projects",
    "summary": "Move the chosen documents to the bin",
-   "description": "Puts the documents the person chose (`documentIds`) into the bin, all or nothing; restorable for 14 days. `proposedIds` is what project-cleanup-propose suggested, `aiUsed` whether a proposal was used. Never send ids the person did not approve.",
+   "description": "Puts the documents the person chose (`documentIds`) into the bin, all or nothing; restorable for 14 days. `proposedIds` is what project-check `check: cleanup` suggested, `aiUsed` whether a proposal was used. Never send ids the person did not approve.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"project-cleanup-confirm\",\"domain\":\"projects\",\"summary\":\"Move the chosen documents to the bin\",\"description\":\"Puts the documents the person chose (`documentIds`) into the bin, all or nothing; restorable for 14 days. `proposedIds` is what project-cleanup-propose suggested, `aiUsed` whether a proposal was used. Never send ids the person did not approve.\",\"annotations\":{\"title\":\"Move the chosen documents to the bin\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"documentIds\":{\"maxItems\":2000,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}},\"proposedIds\":{\"maxItems\":2000,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}},\"aiUsed\":{\"type\":\"boolean\"}},\"required\":[\"documentIds\",\"proposedIds\",\"aiUsed\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-cleanup-propose",
-   "domain": "projects",
-   "summary": "Have ARCHOS propose what to clear out",
-   "description": "Before a project closes (clearing out): ARCHOS proposes which documents the finished project no longer needs, among those the person may read and write. Starts a paid model call, so call it once. Nothing is removed; show the proposal, then send their choice with project-cleanup-confirm.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"project-cleanup-propose\",\"domain\":\"projects\",\"summary\":\"Have ARCHOS propose what to clear out\",\"description\":\"Before a project closes (clearing out): ARCHOS proposes which documents the finished project no longer needs, among those the person may read and write. Starts a paid model call, so call it once. Nothing is removed; show the proposal, then send their choice with project-cleanup-confirm.\",\"annotations\":{\"title\":\"Have ARCHOS propose what to clear out\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"locale\":{\"type\":\"string\",\"enum\":[\"de\",\"en\"]}},\"required\":[\"locale\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-consistency-check",
-   "domain": "projects",
-   "summary": "Check free-text answers for contradictions",
-   "description": "Asks the backend model whether the intake’s free-text answers contradict the structured ones (passed as context). Best effort: always answers `{ findings, error? }`; an error means proceed.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"project-consistency-check\",\"domain\":\"projects\",\"summary\":\"Check free-text answers for contradictions\",\"description\":\"Asks the backend model whether the intake’s free-text answers contradict the structured ones (passed as context). Best effort: always answers `{ findings, error? }`; an error means proceed.\",\"annotations\":{\"title\":\"Check free-text answers for contradictions\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"freeText\":{\"maxItems\":50,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"field\",\"value\"]}},\"structured\":{\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"field\",\"value\"]}},\"locale\":{\"type\":\"string\"}},\"required\":[\"freeText\"]}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+   "describe": "{\"name\":\"project-cleanup-confirm\",\"domain\":\"projects\",\"summary\":\"Move the chosen documents to the bin\",\"description\":\"Puts the documents the person chose (`documentIds`) into the bin, all or nothing; restorable for 14 days. `proposedIds` is what project-check `check: cleanup` suggested, `aiUsed` whether a proposal was used. Never send ids the person did not approve.\",\"annotations\":{\"title\":\"Move the chosen documents to the bin\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"documentIds\":{\"maxItems\":2000,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}},\"proposedIds\":{\"maxItems\":2000,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}},\"aiUsed\":{\"type\":\"boolean\"}},\"required\":[\"documentIds\",\"proposedIds\",\"aiUsed\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
    "name": "project-create",
    "domain": "projects",
    "summary": "Create a project",
-   "description": "Creates a project in the organization and returns it with its id. Give a name; optionally the address (typed `address`), a description, and `setup`: `agent` (default) has ARCHOS read the documents afterwards, `self` leaves the profile to the intake wizard. State the site with `country` (`at`, `de`, `ch`, `other`) and, in Austria, `federalState`; without them, an Austrian postal code and place in a typed address suggest the Land for the person to confirm. To add a past project as a reference, pass `closing` with the outcome and months. Call project-same-address-list first to avoid a duplicate. Next: upload documents, then project-intake-get to follow the reading.",
+   "description": "Creates a project in the organization and returns it with its id. Give a name; optionally the address (typed `address`), a description, and `setup`: `agent` (default) has ARCHOS read the documents afterwards, `self` leaves the profile to the intake wizard. State the site with `country` (`at`, `de`, `ch`, `other`) and, in Austria, `federalState`; without them, an Austrian postal code and place in a typed address suggest the Land for the person to confirm. To add a past project as a reference, pass `closing` with the outcome and months. Call project-list `list: same-address` first to avoid a duplicate. Next: upload documents, then project-get `view: intake` to follow the reading.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"project-create\",\"domain\":\"projects\",\"summary\":\"Create a project\",\"description\":\"Creates a project in the organization and returns it with its id. Give a name; optionally the address (typed `address`), a description, and `setup`: `agent` (default) has ARCHOS read the documents afterwards, `self` leaves the profile to the intake wizard. State the site with `country` (`at`, `de`, `ch`, `other`) and, in Austria, `federalState`; without them, an Austrian postal code and place in a typed address suggest the Land for the person to confirm. To add a past project as a reference, pass `closing` with the outcome and months. Call project-same-address-list first to avoid a duplicate. Next: upload documents, then project-intake-get to follow the reading.\",\"annotations\":{\"title\":\"Create a project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255},\"closing\":{\"type\":\"object\",\"properties\":{\"outcome\":{\"type\":\"string\",\"enum\":[\"completed\",\"cancelled\"]},\"endedOn\":{\"type\":\"string\"},\"startedOn\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"outcome\",\"endedOn\",\"startedOn\"],\"additionalProperties\":false},\"setup\":{\"default\":\"agent\",\"type\":\"string\",\"enum\":[\"agent\",\"piloti\",\"self\"]},\"description\":{\"type\":\"string\",\"maxLength\":500},\"location\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\",\"minLength\":1},\"lat\":{\"type\":\"number\",\"minimum\":-90,\"maximum\":90},\"lon\":{\"type\":\"number\",\"minimum\":-180,\"maximum\":180},\"country\":{\"const\":\"at\"},\"federalState\":{\"type\":[\"string\",\"null\"]},\"state\":{\"type\":[\"string\",\"null\"]},\"municipality\":{\"type\":[\"string\",\"null\"]},\"postcode\":{\"type\":[\"string\",\"null\"]},\"kind\":{\"type\":\"string\",\"enum\":[\"address\",\"street\",\"place\"]}},\"required\":[\"label\",\"lat\",\"lon\",\"country\",\"federalState\",\"state\",\"municipality\",\"postcode\",\"kind\"]},\"address\":{\"type\":\"string\",\"maxLength\":200},\"federalState\":{\"type\":\"string\"},\"country\":{\"type\":\"string\"}},\"required\":[\"name\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
-  },
-  {
-   "name": "project-delete",
-   "domain": "projects",
-   "summary": "Move a project to the recently deleted list",
-   "description": "Soft-deletes a project; it is purged after the date the response names and can be restored until then (project-restore). Requires `confirmName`, the project’s exact current name, as the dialog does.",
-   "readOnly": false,
-   "destructive": true,
-   "describe": "{\"name\":\"project-delete\",\"domain\":\"projects\",\"summary\":\"Move a project to the recently deleted list\",\"description\":\"Soft-deletes a project; it is purged after the date the response names and can be restored until then (project-restore). Requires `confirmName`, the project’s exact current name, as the dialog does.\",\"annotations\":{\"title\":\"Move a project to the recently deleted list\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"confirmName\":{\"type\":\"string\",\"minLength\":1}},\"required\":[\"confirmName\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+   "describe": "{\"name\":\"project-create\",\"domain\":\"projects\",\"summary\":\"Create a project\",\"description\":\"Creates a project in the organization and returns it with its id. Give a name; optionally the address (typed `address`), a description, and `setup`: `agent` (default) has ARCHOS read the documents afterwards, `self` leaves the profile to the intake wizard. State the site with `country` (`at`, `de`, `ch`, `other`) and, in Austria, `federalState`; without them, an Austrian postal code and place in a typed address suggest the Land for the person to confirm. To add a past project as a reference, pass `closing` with the outcome and months. Call project-list `list: same-address` first to avoid a duplicate. Next: upload documents, then project-get `view: intake` to follow the reading.\",\"annotations\":{\"title\":\"Create a project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255},\"closing\":{\"type\":\"object\",\"properties\":{\"outcome\":{\"type\":\"string\",\"enum\":[\"completed\",\"cancelled\"]},\"endedOn\":{\"type\":\"string\"},\"startedOn\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"outcome\",\"endedOn\",\"startedOn\"],\"additionalProperties\":false},\"setup\":{\"default\":\"agent\",\"type\":\"string\",\"enum\":[\"agent\",\"piloti\",\"self\"]},\"description\":{\"type\":\"string\",\"maxLength\":500},\"location\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\",\"minLength\":1},\"lat\":{\"type\":\"number\",\"minimum\":-90,\"maximum\":90},\"lon\":{\"type\":\"number\",\"minimum\":-180,\"maximum\":180},\"country\":{\"const\":\"at\"},\"federalState\":{\"type\":[\"string\",\"null\"]},\"state\":{\"type\":[\"string\",\"null\"]},\"municipality\":{\"type\":[\"string\",\"null\"]},\"postcode\":{\"type\":[\"string\",\"null\"]},\"kind\":{\"type\":\"string\",\"enum\":[\"address\",\"street\",\"place\"]}},\"required\":[\"label\",\"lat\",\"lon\",\"country\",\"federalState\",\"state\",\"municipality\",\"postcode\",\"kind\"]},\"address\":{\"type\":\"string\",\"maxLength\":200},\"federalState\":{\"type\":\"string\"},\"country\":{\"type\":\"string\"}},\"required\":[\"name\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
   },
   {
    "name": "project-experience-extract",
@@ -104,101 +78,201 @@
   {
    "name": "project-get",
    "domain": "projects",
-   "summary": "Read one project",
-   "description": "One project by id: name, status, dates and the person’s access to it.",
+   "summary": "Read one project: overview, profile, record, intake, base knowledge, document findings or roles",
+   "description": "One project by id (`params.id`, from project-list), in the view the next step needs. `view` picks: `row` (the default) is name, status, dates and the person’s access; `overview` the project’s home page (profile summary, counts, latest activity), a good first read; `profile` the structured profile (facts, goals, unknowns the person marked, assumptions) with its `profileVersion`, read before project-update `set: profile-patch` or `profile-replace`; `record` the period and the people on the record, whose ids feed project-update `set: person-change` and `person-erase`; `intake` the setup from the documents: what the reading found in them, the suggestions waiting for a decision, reading progress and what is still open (decide them with project-intake-change); `intake-definition` the questionnaire with the keys decisions and profile patches use; `intake-needs` what a running intake reading still needs, for that reading’s `jobId` only; `base` the base knowledge answers about the site rest on (gate, chains, editions with their roles, procedures, packs, the newest confirmation, `law`; `query.asOf` reads another day), which the person confirms with project-update `set: base-confirm`; `findings` what the documents say about each other (a contradiction with the profile or between documents, a missing document or plan, pages not fully read), with their sources; `document-roles` which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing; `brief` another project’s confirmed key facts and summary, by `body.projectId` from project-list `list: other-projects`. describe-operation with { name, variant } shows the input of one.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"project-get\",\"domain\":\"projects\",\"summary\":\"Read one project\",\"description\":\"One project by id: name, status, dates and the person’s access to it.\",\"annotations\":{\"title\":\"Read one project\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"project-get\",\"domain\":\"projects\",\"summary\":\"Read one project: overview, profile, record, intake, base knowledge, document findings or roles\",\"description\":\"One project by id (`params.id`, from project-list), in the view the next step needs. `view` picks: `row` (the default) is name, status, dates and the person’s access; `overview` the project’s home page (profile summary, counts, latest activity), a good first read; `profile` the structured profile (facts, goals, unknowns the person marked, assumptions) with its `profileVersion`, read before project-update `set: profile-patch` or `profile-replace`; `record` the period and the people on the record, whose ids feed project-update `set: person-change` and `person-erase`; `intake` the setup from the documents: what the reading found in them, the suggestions waiting for a decision, reading progress and what is still open (decide them with project-intake-change); `intake-definition` the questionnaire with the keys decisions and profile patches use; `intake-needs` what a running intake reading still needs, for that reading’s `jobId` only; `base` the base knowledge answers about the site rest on (gate, chains, editions with their roles, procedures, packs, the newest confirmation, `law`; `query.asOf` reads another day), which the person confirms with project-update `set: base-confirm`; `findings` what the documents say about each other (a contradiction with the profile or between documents, a missing document or plan, pages not fully read), with their sources; `document-roles` which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing; `brief` another project’s confirmed key facts and summary, by `body.projectId` from project-list `list: other-projects`. describe-operation with { name, variant } shows the input of one.\",\"annotations\":{\"title\":\"Read one project: overview, profile, record, intake, base knowledge, document findings or roles\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"view\",\"variants\":{\"row\":\"Read one project\",\"overview\":\"Read a project’s overview\",\"profile\":\"Read a project’s profile\",\"record\":\"Read the project record\",\"intake\":\"Read a project’s intake review\",\"intake-definition\":\"Read the intake questionnaire\",\"intake-needs\":\"Read what an intake reading still needs\",\"base\":\"Read a project’s base knowledge: gate, chain, editions and their roles\",\"findings\":\"List what a project’s documents say about each other\",\"document-roles\":\"List a project’s document roles\",\"brief\":\"Read another project’s key facts\"},\"next\":\"describe-operation with { name: \\\"project-get\\\", variant: <view> } shows one view's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"row\",\"overview\",\"profile\",\"record\",\"intake\",\"intake-definition\",\"intake-needs\",\"base\",\"findings\",\"document-roles\",\"brief\"],\"description\":\"row: Read one project; overview: Read a project’s overview; profile: Read a project’s profile; record: Read the project record; intake: Read a project’s intake review; intake-definition: Read the intake questionnaire; intake-needs: Read what an intake reading still needs; base: Read a project’s base knowledge: gate, chain, editions and their roles; findings: List what a project’s documents say about each other; document-roles: List a project’s document roles; brief: Read another project’s key facts. Default row.\"},\"params\":{\"description\":\"The params of the chosen view; describe-operation with variant shows it.\"},\"query\":{\"description\":\"The query of the chosen view; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen view; describe-operation with variant shows it.\"}},\"additionalProperties\":false}}",
+   "discriminator": "view",
+   "defaultValue": "row",
+   "variants": {
+    "row": {
+     "summary": "Read one project",
+     "readOnly": true,
+     "routes": {
+      "any": "project-get"
+     },
+     "describe": "{\"name\":\"project-get\",\"variant\":\"row\",\"domain\":\"projects\",\"summary\":\"Read one project\",\"description\":\"One project by id: name, status, dates and the person’s access to it.\",\"annotations\":{\"title\":\"Read one project\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"row\",\"description\":\"Read one project\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+    },
+    "overview": {
+     "summary": "Read a project’s overview",
+     "readOnly": true,
+     "routes": {
+      "any": "project-overview-get"
+     },
+     "describe": "{\"name\":\"project-get\",\"variant\":\"overview\",\"domain\":\"projects\",\"summary\":\"Read a project’s overview\",\"description\":\"The project’s overview as its home page shows it: profile summary, counts and the latest activity. A good first read.\",\"annotations\":{\"title\":\"Read a project’s overview\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"overview\",\"description\":\"Read a project’s overview\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"view\",\"params\"]}}"
+    },
+    "profile": {
+     "summary": "Read a project’s profile",
+     "readOnly": true,
+     "routes": {
+      "any": "project-profile-get"
+     },
+     "describe": "{\"name\":\"project-get\",\"variant\":\"profile\",\"domain\":\"projects\",\"summary\":\"Read a project’s profile\",\"description\":\"The structured project profile (facts, goals, unknowns, assumptions) with its `profileVersion` and `profileDisplay`. `unknowns` are what a person marked as not known; what is still open is project-get `view: intake`. Read it before project-update `set: profile-patch` or project-update `set: profile-replace`.\",\"annotations\":{\"title\":\"Read a project’s profile\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"profile\",\"description\":\"Read a project’s profile\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"view\",\"params\"]}}"
+    },
+    "record": {
+     "summary": "Read the project record",
+     "readOnly": true,
+     "routes": {
+      "any": "project-record-get"
+     },
+     "describe": "{\"name\":\"project-get\",\"variant\":\"record\",\"domain\":\"projects\",\"summary\":\"Read the project record\",\"description\":\"The project record: its period (start and completion month) and the people on it, members and former members included, with their function, company and months. people[].id feeds project-update `set: person-change` and project-update `set: person-erase`.\",\"annotations\":{\"title\":\"Read the project record\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"record\",\"description\":\"Read the project record\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"view\",\"params\"]}}"
+    },
+    "intake": {
+     "summary": "Read a project’s intake review",
+     "readOnly": true,
+     "routes": {
+      "any": "project-intake-get"
+     },
+     "describe": "{\"name\":\"project-get\",\"variant\":\"intake\",\"domain\":\"projects\",\"summary\":\"Read a project’s intake review\",\"description\":\"The project setup from the documents as the person sees it: what ARCHOS read from the documents, the suggestions waiting for a decision, reading progress and what is still open. Answers `{ intake }`. Decide on suggestions with project-intake-change `act: decide`; finish with project-intake-change `act: complete`.\",\"annotations\":{\"title\":\"Read a project’s intake review\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"intake\",\"description\":\"Read a project’s intake review\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"view\",\"params\"]}}"
+    },
+    "intake-definition": {
+     "summary": "Read the intake questionnaire",
+     "readOnly": true,
+     "routes": {
+      "any": "project-intake-definition-get"
+     },
+     "describe": "{\"name\":\"project-get\",\"variant\":\"intake-definition\",\"domain\":\"projects\",\"summary\":\"Read the intake questionnaire\",\"description\":\"The static intake questionnaire: the sections and questions, with the keys that project-intake-change `act: decide` and project-update `set: profile-patch` use. Read it to learn which key an answer belongs to.\",\"annotations\":{\"title\":\"Read the intake questionnaire\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"intake-definition\",\"description\":\"Read the intake questionnaire\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"view\",\"params\"]}}"
+    },
+    "intake-needs": {
+     "summary": "Read what an intake reading still needs",
+     "readOnly": true,
+     "routes": {
+      "any": "project-intake-reading-needs"
+     },
+     "describe": "{\"name\":\"project-get\",\"variant\":\"intake-needs\",\"domain\":\"projects\",\"summary\":\"Read what an intake reading still needs\",\"description\":\"The needs the project’s profile still has, the files no reading has opened, and the mode, for the intake reading `jobId` names. Only the reading the project is running answers; any other `jobId` is a 409 with reason `stale-reading`. The intake reading calls it in its own run.\",\"annotations\":{\"title\":\"Read what an intake reading still needs\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"intake-needs\",\"description\":\"Read what an intake reading still needs\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128}},\"required\":[\"jobId\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"view\",\"params\",\"query\"]}}"
+    },
+    "base": {
+     "summary": "Read a project’s base knowledge: gate, chain, editions and their roles",
+     "readOnly": true,
+     "routes": {
+      "any": "project-base-get"
+     },
+     "describe": "{\"name\":\"project-get\",\"variant\":\"base\",\"domain\":\"projects\",\"summary\":\"Read a project’s base knowledge: gate, chain, editions and their roles\",\"description\":\"What answers about the project’s site rest on: the gate (organization_unplaced, site_unknown, not_entitled, knowledge_unavailable, or coverage none to full), each leaf’s chain, every edition with role, qualifier and freshness, the procedures, the packs with their release sequence, the newest confirmation, and `law` (the editions the context names, empty where the gate refuses). It resolves on the turn’s day (today, or a filing day that has come); `asOf` reads the editions binding at the site on another day, e.g. a submission date. Needs project:view.\",\"annotations\":{\"title\":\"Read a project’s base knowledge: gate, chain, editions and their roles\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"base\",\"description\":\"Read a project’s base knowledge: gate, chain, editions and their roles\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"asOf\":{\"description\":\"Resolve on this day instead: which editions bound at the site on a day a question names, e.g. a submission on 2026-10-01.\",\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"view\",\"params\"]}}"
+    },
+    "findings": {
+     "summary": "List what a project’s documents say about each other",
+     "readOnly": true,
+     "routes": {
+      "any": "project-document-findings"
+     },
+     "describe": "{\"name\":\"project-get\",\"variant\":\"findings\",\"domain\":\"projects\",\"summary\":\"List what a project’s documents say about each other\",\"description\":\"Findings read from the project's documents at ingest: `profile_contradiction` (a current document states a fact, e.g. building_class, that differs from the confirmed project profile; `profileValue` is the profile side), `contradiction` (two current documents state one fact, e.g. storeys_above_ground, with different values), `missing_document` (a document points at a document type the project does not hold), `missing_plan` (a drawing number no document matches) and `incomplete_read` (pages ARCHOS could not fully read). Each finding names its documents and pages in `sources`; open them with document-get. Pass `documentId` to also get that document’s references resolved to project documents and the documents that point at it.\",\"annotations\":{\"title\":\"List what a project’s documents say about each other\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"findings\",\"description\":\"List what a project’s documents say about each other\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"description\":\"A document id from document-list. With it, `document` carries that document's references resolved to the project's documents and the documents that point at it.\",\"type\":\"string\",\"format\":\"uuid\"}}}},\"additionalProperties\":false,\"required\":[\"view\",\"params\"]}}"
+    },
+    "document-roles": {
+     "summary": "List a project’s document roles",
+     "readOnly": true,
+     "routes": {
+      "any": "document-role-list"
+     },
+     "describe": "{\"name\":\"project-get\",\"variant\":\"document-roles\",\"domain\":\"projects\",\"summary\":\"List a project’s document roles\",\"description\":\"The role bindings of the project (which document is the Baugenehmigung, the Lageplan and so on) in `roles`, plus `missing`: the roles ARCHOS expects the project to hold and does not. Binding ids feed document-role-clear.\",\"annotations\":{\"title\":\"List a project’s document roles\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"document-roles\",\"description\":\"List a project’s document roles\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"view\",\"params\"]}}"
+    },
+    "brief": {
+     "summary": "Read another project’s key facts",
+     "readOnly": true,
+     "routes": {
+      "any": "cross-project-brief"
+     },
+     "describe": "{\"name\":\"project-get\",\"variant\":\"brief\",\"domain\":\"projects\",\"summary\":\"Read another project’s key facts\",\"description\":\"Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.\",\"annotations\":{\"title\":\"Read another project’s key facts\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"brief\",\"description\":\"Read another project’s key facts\"},\"body\":{\"type\":\"object\",\"properties\":{\"projectId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The project to read: an id from cross-project-projects, a hit or the reference projects.\"}},\"required\":[\"projectId\"]}},\"additionalProperties\":false,\"required\":[\"view\",\"body\"]}}"
+    }
+   }
   },
   {
-   "name": "project-intake-building",
+   "name": "project-intake-change",
    "domain": "projects",
-   "summary": "Add, rename or remove a building of the project",
-   "description": "One change to the project’s buildings, for a site with several: `add` (the server assigns the id), `rename`, or `remove`, which deletes the building with every value recorded for it and is refused for the last one (409). Ids are `buildings` in project-intake-get.",
+   "summary": "Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish",
+   "description": "The intake, where the agent reads a project’s documents (`params.id` from project-list) and the person decides what becomes its profile. `act` says what: `start` reads the documents now (`scope: \"new\"` what is unread, `\"all\"` over again; a running reading queues the next; 409 on a closed project); `decide` applies decisions on suggestions by key (`confirm`, `dismiss`, `answer`, `unknown`, `clear`), keys from project-get `view: intake`; `building` adds, renames or removes one building of a site with several (remove deletes its values and is refused for the last one); `complete` ends the review once nothing is left to decide, and closes a past project created to be closed; `reading-record` and `reading-withdraw` are a running intake reading’s own writes, up to 20 values or keys with that reading’s `jobId` (409 `stale-reading` once it is no longer current). Follow it with project-get `view: intake`. describe-operation with { name, variant } shows the input of one.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"project-intake-building\",\"domain\":\"projects\",\"summary\":\"Add, rename or remove a building of the project\",\"description\":\"One change to the project’s buildings, for a site with several: `add` (the server assigns the id), `rename`, or `remove`, which deletes the building with every value recorded for it and is refused for the last one (409). Ids are `buildings` in project-intake-get.\",\"annotations\":{\"title\":\"Add, rename or remove a building of the project\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"operation\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"action\":{\"const\":\"add\"},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80}},\"required\":[\"action\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"action\":{\"const\":\"rename\"},\"buildingId\":{\"type\":\"string\",\"pattern\":\"^bldg[1-9]\\\\d{0,3}$\"},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80}},\"required\":[\"action\",\"buildingId\",\"name\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"action\":{\"const\":\"remove\"},\"buildingId\":{\"type\":\"string\",\"pattern\":\"^bldg[1-9]\\\\d{0,3}$\"}},\"required\":[\"action\",\"buildingId\"],\"additionalProperties\":false}],\"discriminator\":{\"propertyName\":\"action\"}}},\"required\":[\"operation\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-intake-complete",
-   "domain": "projects",
-   "summary": "Finish the intake review",
-   "description": "Ends the intake review. For a past project created with a closing intent it also closes the project. Call once project-intake-get shows nothing left to decide. Answers `{ intake }`.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-intake-complete\",\"domain\":\"projects\",\"summary\":\"Finish the intake review\",\"description\":\"Ends the intake review. For a past project created with a closing intent it also closes the project. Call once project-intake-get shows nothing left to decide. Answers `{ intake }`.\",\"annotations\":{\"title\":\"Finish the intake review\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-intake-decide",
-   "domain": "projects",
-   "summary": "Decide on intake suggestions",
-   "description": "Applies decisions on what ARCHOS read: `confirm` writes a suggestion (or the alternative at `alternativeIndex`), `dismiss` removes it, `answer` writes the person’s own value, `unknown` records the key as not known, `clear` undoes either. Keys come from project-intake-get. Answers one result per decision, in order, and the intake after them.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-intake-decide\",\"domain\":\"projects\",\"summary\":\"Decide on intake suggestions\",\"description\":\"Applies decisions on what ARCHOS read: `confirm` writes a suggestion (or the alternative at `alternativeIndex`), `dismiss` removes it, `answer` writes the person’s own value, `unknown` records the key as not known, `clear` undoes either. Keys come from project-intake-get. Answers one result per decision, in order, and the intake after them.\",\"annotations\":{\"title\":\"Decide on intake suggestions\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"decisions\":{\"minItems\":1,\"maxItems\":60,\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"action\":{\"const\":\"confirm\"},\"alternativeIndex\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":4}},\"required\":[\"key\",\"action\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"action\":{\"const\":\"dismiss\"},\"alternativeIndex\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":4}},\"required\":[\"key\",\"action\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"action\":{\"const\":\"answer\"},\"value\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"number\"},{\"type\":\"boolean\"},{\"type\":\"array\",\"items\":{\"type\":\"string\"}},{\"type\":\"null\"}]}},\"required\":[\"key\",\"action\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"action\":{\"const\":\"unknown\"}},\"required\":[\"key\",\"action\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"action\":{\"const\":\"clear\"}},\"required\":[\"key\",\"action\"],\"additionalProperties\":false}],\"discriminator\":{\"propertyName\":\"action\"}}}},\"required\":[\"decisions\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-intake-definition-get",
-   "domain": "projects",
-   "summary": "Read the intake questionnaire",
-   "description": "The static intake questionnaire: the sections and questions, with the keys that project-intake-decide and project-profile-patch use. Read it to learn which key an answer belongs to.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"project-intake-definition-get\",\"domain\":\"projects\",\"summary\":\"Read the intake questionnaire\",\"description\":\"The static intake questionnaire: the sections and questions, with the keys that project-intake-decide and project-profile-patch use. Read it to learn which key an answer belongs to.\",\"annotations\":{\"title\":\"Read the intake questionnaire\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-intake-get",
-   "domain": "projects",
-   "summary": "Read a project’s intake review",
-   "description": "The project setup from the documents as the person sees it: what ARCHOS read from the documents, the suggestions waiting for a decision, reading progress and what is still open. Answers `{ intake }`. Decide on suggestions with project-intake-decide; finish with project-intake-complete.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"project-intake-get\",\"domain\":\"projects\",\"summary\":\"Read a project’s intake review\",\"description\":\"The project setup from the documents as the person sees it: what ARCHOS read from the documents, the suggestions waiting for a decision, reading progress and what is still open. Answers `{ intake }`. Decide on suggestions with project-intake-decide; finish with project-intake-complete.\",\"annotations\":{\"title\":\"Read a project’s intake review\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-intake-reading-needs",
-   "domain": "projects",
-   "summary": "Read what an intake reading still needs",
-   "description": "The needs the project’s profile still has, the files no reading has opened, and the mode, for the intake reading `jobId` names. Only the reading the project is running answers; any other `jobId` is a 409 with reason `stale-reading`. The intake reading calls it in its own run.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"project-intake-reading-needs\",\"domain\":\"projects\",\"summary\":\"Read what an intake reading still needs\",\"description\":\"The needs the project’s profile still has, the files no reading has opened, and the mode, for the intake reading `jobId` names. Only the reading the project is running answers; any other `jobId` is a 409 with reason `stale-reading`. The intake reading calls it in its own run.\",\"annotations\":{\"title\":\"Read what an intake reading still needs\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128}},\"required\":[\"jobId\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\",\"query\"]}}"
-  },
-  {
-   "name": "project-intake-reading-record",
-   "domain": "projects",
-   "summary": "Record values an intake reading found in the documents",
-   "description": "One reading records what a document states for the project: up to 20 values per call, each with its key, value and evidence (file name, page, quote). They become suggestions a person confirms. Answers one result per value and the needs they opened. A 409 with reason `stale-reading` means the reading is no longer the project’s current one.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-intake-reading-record\",\"domain\":\"projects\",\"summary\":\"Record values an intake reading found in the documents\",\"description\":\"One reading records what a document states for the project: up to 20 values per call, each with its key, value and evidence (file name, page, quote). They become suggestions a person confirms. Answers one result per value and the needs they opened. A 409 with reason `stale-reading` means the reading is no longer the project’s current one.\",\"annotations\":{\"title\":\"Record values an intake reading found in the documents\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"values\":{\"minItems\":1,\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"value\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"number\"},{\"type\":\"boolean\"},{\"type\":\"array\",\"items\":{\"type\":\"string\"}},{\"type\":\"null\"}]},\"evidence\":{\"type\":\"object\",\"properties\":{\"fileName\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":512},\"page\":{\"anyOf\":[{\"type\":\"integer\",\"minimum\":1},{\"type\":\"null\"}]},\"quote\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":400}},\"required\":[\"fileName\",\"page\",\"quote\"],\"additionalProperties\":false}},\"required\":[\"key\",\"value\",\"evidence\"],\"additionalProperties\":false}}},\"required\":[\"jobId\",\"values\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-intake-reading-withdraw",
-   "domain": "projects",
-   "summary": "Withdraw values an intake reading suggested",
-   "description": "Takes back up to 20 suggestions this reading recorded, by key, when a document does not state them for the project. Refuses values a person gave or confirmed. Answers one result per key. A 409 with reason `stale-reading` means the reading is no longer current.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-intake-reading-withdraw\",\"domain\":\"projects\",\"summary\":\"Withdraw values an intake reading suggested\",\"description\":\"Takes back up to 20 suggestions this reading recorded, by key, when a document does not state them for the project. Refuses values a person gave or confirmed. Answers one result per key. A 409 with reason `stale-reading` means the reading is no longer current.\",\"annotations\":{\"title\":\"Withdraw values an intake reading suggested\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"keys\":{\"minItems\":1,\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200}}},\"required\":[\"jobId\",\"keys\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-intake-start",
-   "domain": "projects",
-   "summary": "Start ARCHOS reading the documents",
-   "description": "Starts a reading of the project’s documents now. `scope: \"new\"` reads what is unread; `\"all\"` starts over. A reading already running queues the next. Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-intake-get.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-intake-start\",\"domain\":\"projects\",\"summary\":\"Start ARCHOS reading the documents\",\"description\":\"Starts a reading of the project’s documents now. `scope: \\\"new\\\"` reads what is unread; `\\\"all\\\"` starts over. A reading already running queues the next. Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-intake-get.\",\"annotations\":{\"title\":\"Start ARCHOS reading the documents\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"scope\":{\"type\":\"string\",\"enum\":[\"new\",\"all\"]}},\"required\":[\"scope\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+   "describe": "{\"name\":\"project-intake-change\",\"domain\":\"projects\",\"summary\":\"Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish\",\"description\":\"The intake, where the agent reads a project’s documents (`params.id` from project-list) and the person decides what becomes its profile. `act` says what: `start` reads the documents now (`scope: \\\"new\\\"` what is unread, `\\\"all\\\"` over again; a running reading queues the next; 409 on a closed project); `decide` applies decisions on suggestions by key (`confirm`, `dismiss`, `answer`, `unknown`, `clear`), keys from project-get `view: intake`; `building` adds, renames or removes one building of a site with several (remove deletes its values and is refused for the last one); `complete` ends the review once nothing is left to decide, and closes a past project created to be closed; `reading-record` and `reading-withdraw` are a running intake reading’s own writes, up to 20 values or keys with that reading’s `jobId` (409 `stale-reading` once it is no longer current). Follow it with project-get `view: intake`. describe-operation with { name, variant } shows the input of one.\",\"annotations\":{\"title\":\"Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"start\":\"Start ARCHOS reading the documents\",\"decide\":\"Decide on intake suggestions\",\"building\":\"Add, rename or remove a building of the project\",\"complete\":\"Finish the intake review\",\"reading-record\":\"Record values an intake reading found in the documents\",\"reading-withdraw\":\"Withdraw values an intake reading suggested\"},\"next\":\"describe-operation with { name: \\\"project-intake-change\\\", variant: <act> } shows one act's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"start\",\"decide\",\"building\",\"complete\",\"reading-record\",\"reading-withdraw\"],\"description\":\"start: Start ARCHOS reading the documents; decide: Decide on intake suggestions; building: Add, rename or remove a building of the project; complete: Finish the intake review; reading-record: Record values an intake reading found in the documents; reading-withdraw: Withdraw values an intake reading suggested.\"},\"params\":{\"description\":\"The params of the chosen act; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen act; describe-operation with variant shows it.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\"],\"additionalProperties\":false}}",
+   "discriminator": "act",
+   "defaultValue": null,
+   "variants": {
+    "start": {
+     "summary": "Start ARCHOS reading the documents",
+     "readOnly": false,
+     "routes": {
+      "any": "project-intake-start"
+     },
+     "describe": "{\"name\":\"project-intake-change\",\"variant\":\"start\",\"domain\":\"projects\",\"summary\":\"Start ARCHOS reading the documents\",\"description\":\"Starts a reading of the project’s documents now. `scope: \\\"new\\\"` reads what is unread; `\\\"all\\\"` starts over. A reading already running queues the next. Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-get `view: intake`.\",\"annotations\":{\"title\":\"Start ARCHOS reading the documents\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"start\",\"description\":\"Start ARCHOS reading the documents\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"scope\":{\"type\":\"string\",\"enum\":[\"new\",\"all\"]}},\"required\":[\"scope\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"params\",\"body\"]}}"
+    },
+    "decide": {
+     "summary": "Decide on intake suggestions",
+     "readOnly": false,
+     "routes": {
+      "any": "project-intake-decide"
+     },
+     "describe": "{\"name\":\"project-intake-change\",\"variant\":\"decide\",\"domain\":\"projects\",\"summary\":\"Decide on intake suggestions\",\"description\":\"Applies decisions on what ARCHOS read: `confirm` writes a suggestion (or the alternative at `alternativeIndex`), `dismiss` removes it, `answer` writes the person’s own value, `unknown` records the key as not known, `clear` undoes either. Keys come from project-get `view: intake`. Answers one result per decision, in order, and the intake after them.\",\"annotations\":{\"title\":\"Decide on intake suggestions\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"decide\",\"description\":\"Decide on intake suggestions\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"decisions\":{\"minItems\":1,\"maxItems\":60,\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"action\":{\"const\":\"confirm\"},\"alternativeIndex\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":4}},\"required\":[\"key\",\"action\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"action\":{\"const\":\"dismiss\"},\"alternativeIndex\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":4}},\"required\":[\"key\",\"action\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"action\":{\"const\":\"answer\"},\"value\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"number\"},{\"type\":\"boolean\"},{\"type\":\"array\",\"items\":{\"type\":\"string\"}},{\"type\":\"null\"}]}},\"required\":[\"key\",\"action\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"action\":{\"const\":\"unknown\"}},\"required\":[\"key\",\"action\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"action\":{\"const\":\"clear\"}},\"required\":[\"key\",\"action\"],\"additionalProperties\":false}],\"discriminator\":{\"propertyName\":\"action\"}}}},\"required\":[\"decisions\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"params\",\"body\"]}}"
+    },
+    "building": {
+     "summary": "Add, rename or remove a building of the project",
+     "readOnly": false,
+     "routes": {
+      "any": "project-intake-building"
+     },
+     "describe": "{\"name\":\"project-intake-change\",\"variant\":\"building\",\"domain\":\"projects\",\"summary\":\"Add, rename or remove a building of the project\",\"description\":\"One change to the project’s buildings, for a site with several: `add` (the server assigns the id), `rename`, or `remove`, which deletes the building with every value recorded for it and is refused for the last one (409). Ids are `buildings` in project-get `view: intake`.\",\"annotations\":{\"title\":\"Add, rename or remove a building of the project\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"building\",\"description\":\"Add, rename or remove a building of the project\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"operation\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"action\":{\"const\":\"add\"},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80}},\"required\":[\"action\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"action\":{\"const\":\"rename\"},\"buildingId\":{\"type\":\"string\",\"pattern\":\"^bldg[1-9]\\\\d{0,3}$\"},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80}},\"required\":[\"action\",\"buildingId\",\"name\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"action\":{\"const\":\"remove\"},\"buildingId\":{\"type\":\"string\",\"pattern\":\"^bldg[1-9]\\\\d{0,3}$\"}},\"required\":[\"action\",\"buildingId\"],\"additionalProperties\":false}],\"discriminator\":{\"propertyName\":\"action\"}}},\"required\":[\"operation\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"params\",\"body\"]}}"
+    },
+    "complete": {
+     "summary": "Finish the intake review",
+     "readOnly": false,
+     "routes": {
+      "any": "project-intake-complete"
+     },
+     "describe": "{\"name\":\"project-intake-change\",\"variant\":\"complete\",\"domain\":\"projects\",\"summary\":\"Finish the intake review\",\"description\":\"Ends the intake review. For a past project created with a closing intent it also closes the project. Call once project-get `view: intake` shows nothing left to decide. Answers `{ intake }`.\",\"annotations\":{\"title\":\"Finish the intake review\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"complete\",\"description\":\"Finish the intake review\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"params\"]}}"
+    },
+    "reading-record": {
+     "summary": "Record values an intake reading found in the documents",
+     "readOnly": false,
+     "routes": {
+      "any": "project-intake-reading-record"
+     },
+     "describe": "{\"name\":\"project-intake-change\",\"variant\":\"reading-record\",\"domain\":\"projects\",\"summary\":\"Record values an intake reading found in the documents\",\"description\":\"One reading records what a document states for the project: up to 20 values per call, each with its key, value and evidence (file name, page, quote). They become suggestions a person confirms. Answers one result per value and the needs they opened. A 409 with reason `stale-reading` means the reading is no longer the project’s current one.\",\"annotations\":{\"title\":\"Record values an intake reading found in the documents\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"reading-record\",\"description\":\"Record values an intake reading found in the documents\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"values\":{\"minItems\":1,\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"value\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"number\"},{\"type\":\"boolean\"},{\"type\":\"array\",\"items\":{\"type\":\"string\"}},{\"type\":\"null\"}]},\"evidence\":{\"type\":\"object\",\"properties\":{\"fileName\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":512},\"page\":{\"anyOf\":[{\"type\":\"integer\",\"minimum\":1},{\"type\":\"null\"}]},\"quote\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":400}},\"required\":[\"fileName\",\"page\",\"quote\"],\"additionalProperties\":false}},\"required\":[\"key\",\"value\",\"evidence\"],\"additionalProperties\":false}}},\"required\":[\"jobId\",\"values\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"params\",\"body\"]}}"
+    },
+    "reading-withdraw": {
+     "summary": "Withdraw values an intake reading suggested",
+     "readOnly": false,
+     "routes": {
+      "any": "project-intake-reading-withdraw"
+     },
+     "describe": "{\"name\":\"project-intake-change\",\"variant\":\"reading-withdraw\",\"domain\":\"projects\",\"summary\":\"Withdraw values an intake reading suggested\",\"description\":\"Takes back up to 20 suggestions this reading recorded, by key, when a document does not state them for the project. Refuses values a person gave or confirmed. Answers one result per key. A 409 with reason `stale-reading` means the reading is no longer current.\",\"annotations\":{\"title\":\"Withdraw values an intake reading suggested\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"reading-withdraw\",\"description\":\"Withdraw values an intake reading suggested\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"keys\":{\"minItems\":1,\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200}}},\"required\":[\"jobId\",\"keys\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"params\",\"body\"]}}"
+    }
+   }
   },
   {
    "name": "project-list",
    "domain": "projects",
-   "summary": "List the projects the person can see",
-   "description": "The projects the person may open, one short row each: `id`, `name`, `status`, `projectName` (the profile’s name for it), `siteAddress` and dates. `nameContains` finds one by either name; `view: \"full\"` adds the profile (large). Start here: most other operations take a project id from this list.",
+   "summary": "List the projects the person can see, those at an address, or the office’s other and reference projects",
+   "description": "Finds projects and their ids; most other operations take a project id from here. `list` picks which: `projects` (the default) is every project the person may open, one short row each (`id`, `name`, `status`, `projectName`, `siteAddress`, dates); `query.nameContains` finds one by either name, `query.view: \"full\"` adds the profile (large). `same-address` answers up to three projects at the address `query.label` (`lat`, `lon` sharpen it): call it before project-create to avoid a duplicate. `other-projects` lists the office’s other projects, closed reference projects above all, with status, period, federal state, rule edition and address; `body.query` finds one by name or address, and the project asked from is marked `current`. Its ids feed project-get `view: brief`. In a conversation it reaches only projects every reader may open and records what it hands out. describe-operation with { name, variant } shows the input of one.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"project-list\",\"domain\":\"projects\",\"summary\":\"List the projects the person can see\",\"description\":\"The projects the person may open, one short row each: `id`, `name`, `status`, `projectName` (the profile’s name for it), `siteAddress` and dates. `nameContains` finds one by either name; `view: \\\"full\\\"` adds the profile (large). Start here: most other operations take a project id from this list.\",\"annotations\":{\"title\":\"List the projects the person can see\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"summary\",\"full\"]},\"nameContains\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200}}}},\"additionalProperties\":false}}"
+   "describe": "{\"name\":\"project-list\",\"domain\":\"projects\",\"summary\":\"List the projects the person can see, those at an address, or the office’s other and reference projects\",\"description\":\"Finds projects and their ids; most other operations take a project id from here. `list` picks which: `projects` (the default) is every project the person may open, one short row each (`id`, `name`, `status`, `projectName`, `siteAddress`, dates); `query.nameContains` finds one by either name, `query.view: \\\"full\\\"` adds the profile (large). `same-address` answers up to three projects at the address `query.label` (`lat`, `lon` sharpen it): call it before project-create to avoid a duplicate. `other-projects` lists the office’s other projects, closed reference projects above all, with status, period, federal state, rule edition and address; `body.query` finds one by name or address, and the project asked from is marked `current`. Its ids feed project-get `view: brief`. In a conversation it reaches only projects every reader may open and records what it hands out. describe-operation with { name, variant } shows the input of one.\",\"annotations\":{\"title\":\"List the projects the person can see, those at an address, or the office’s other and reference projects\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"list\",\"variants\":{\"projects\":\"List the projects the person can see\",\"same-address\":\"Find projects at an address\",\"other-projects\":\"List the office’s other projects\"},\"next\":\"describe-operation with { name: \\\"project-list\\\", variant: <list> } shows one list's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"string\",\"enum\":[\"projects\",\"same-address\",\"other-projects\"],\"description\":\"projects: List the projects the person can see; same-address: Find projects at an address; other-projects: List the office’s other projects. Default projects.\"},\"query\":{\"description\":\"The query of the chosen list; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen list; describe-operation with variant shows it.\"}},\"additionalProperties\":false}}",
+   "discriminator": "list",
+   "defaultValue": "projects",
+   "variants": {
+    "projects": {
+     "summary": "List the projects the person can see",
+     "readOnly": true,
+     "routes": {
+      "any": "project-list"
+     },
+     "describe": "{\"name\":\"project-list\",\"variant\":\"projects\",\"domain\":\"projects\",\"summary\":\"List the projects the person can see\",\"description\":\"The projects the person may open, one short row each: `id`, `name`, `status`, `projectName` (the profile’s name for it), `siteAddress` and dates. `nameContains` finds one by either name; `view: \\\"full\\\"` adds the profile (large). Start here: most other operations take a project id from this list.\",\"annotations\":{\"title\":\"List the projects the person can see\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"string\",\"const\":\"projects\",\"description\":\"List the projects the person can see\"},\"query\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"summary\",\"full\"]},\"nameContains\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200}}}},\"additionalProperties\":false,\"required\":[]}}"
+    },
+    "same-address": {
+     "summary": "Find projects at an address",
+     "readOnly": true,
+     "routes": {
+      "any": "project-same-address-list"
+     },
+     "describe": "{\"name\":\"project-list\",\"variant\":\"same-address\",\"domain\":\"projects\",\"summary\":\"Find projects at an address\",\"description\":\"Up to three projects the person may open that sit at the given address, as `{ projects: [{ id, name, status }] }`. Call before project-create to warn about a duplicate. `label` is the address text; `lat` and `lon` sharpen the match.\",\"annotations\":{\"title\":\"Find projects at an address\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"string\",\"const\":\"same-address\",\"description\":\"Find projects at an address\"},\"query\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":300},\"lat\":{\"type\":\"number\",\"minimum\":-90,\"maximum\":90},\"lon\":{\"type\":\"number\",\"minimum\":-180,\"maximum\":180}},\"required\":[\"label\"]}},\"additionalProperties\":false,\"required\":[\"list\",\"query\"]}}"
+    },
+    "other-projects": {
+     "summary": "List the office’s other projects",
+     "readOnly": true,
+     "routes": {
+      "any": "cross-project-projects"
+     },
+     "describe": "{\"name\":\"project-list\",\"variant\":\"other-projects\",\"domain\":\"projects\",\"summary\":\"List the office’s other projects\",\"description\":\"Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.\",\"annotations\":{\"title\":\"List the office’s other projects\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"string\",\"const\":\"other-projects\",\"description\":\"List the office’s other projects\"},\"body\":{\"type\":\"object\",\"properties\":{\"query\":{\"description\":\"Finds projects by name or address.\",\"type\":\"string\",\"maxLength\":200},\"status\":{\"description\":\"Only projects in this status.\",\"type\":\"string\",\"enum\":[\"active\",\"paused\",\"closed\"]},\"from\":{\"description\":\"Only projects whose period reaches this day or later (YYYY-MM-DD).\",\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"to\":{\"description\":\"Only projects whose period began on or before this day (YYYY-MM-DD).\",\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"limit\":{\"default\":10,\"description\":\"At most this many projects.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":30},\"projectFacts\":{\"description\":\"Only projects with these key facts, e.g. `{ \\\"federal_state\\\": [\\\"<state>\\\"], \\\"building_class\\\": [4] }`: any value of a fact, every fact named; projects without recorded key facts drop out.\",\"type\":\"object\",\"properties\":{\"federal_state\":{\"minItems\":1,\"maxItems\":9,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"vienna\",\"lower_austria\",\"upper_austria\",\"styria\",\"carinthia\",\"salzburg\",\"tyrol\",\"vorarlberg\",\"burgenland\"]}},\"building_class\":{\"minItems\":1,\"maxItems\":5,\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":5}},\"construction_method\":{\"minItems\":1,\"maxItems\":4,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"masonry_solid\",\"reinforced_concrete\",\"timber\",\"steel\"]}},\"uses\":{\"minItems\":1,\"maxItems\":12,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"residential\",\"office\",\"retail\",\"catering\",\"lodging\",\"assembly\",\"education\",\"healthcare\",\"production\",\"garage\",\"agriculture\",\"technical\"]}},\"work_type\":{\"minItems\":1,\"maxItems\":7,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"new_build\",\"extension\",\"conversion\",\"refurbishment\",\"change_of_use\",\"demolition\",\"external_works\"]}}},\"additionalProperties\":false}}}},\"additionalProperties\":false,\"required\":[\"list\"]}}"
+    }
+   }
   },
   {
    "name": "project-member-list",
@@ -246,87 +320,6 @@
    "describe": "{\"name\":\"project-memory-update\",\"domain\":\"projects\",\"summary\":\"Edit a memory item\",\"description\":\"Changes any of a memory item’s kind, content, status, confidence, verification, pinned flag or `topic`; at least one field. Set `status` to `dismissed` or `superseded` rather than deleting when the item was only wrong for now. `itemId` is from project-memory-list. Answers `{ item }`.\",\"annotations\":{\"title\":\"Edit a memory item\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"itemId\":{\"type\":\"string\",\"description\":\"The memory item id, from project-memory-list (items[].id).\"}},\"required\":[\"id\",\"itemId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"decision\",\"constraint\",\"open_question\",\"derived_fact\",\"preference\"]},\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},\"status\":{\"type\":\"string\",\"enum\":[\"active\",\"superseded\",\"dismissed\"]},\"confidence\":{\"type\":\"string\",\"enum\":[\"low\",\"medium\",\"high\"]},\"verification\":{\"type\":\"string\",\"enum\":[\"unverified\",\"source_grounded\",\"user_confirmed\"]},\"pinned\":{\"type\":\"boolean\"},\"topic\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":200},{\"type\":\"null\"}],\"description\":\"1–3 words in the person's language; reuse a topic. null: none.\"}}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
-   "name": "project-overview-get",
-   "domain": "projects",
-   "summary": "Read a project’s overview",
-   "description": "The project’s overview as its home page shows it: profile summary, counts and the latest activity. A good first read.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"project-overview-get\",\"domain\":\"projects\",\"summary\":\"Read a project’s overview\",\"description\":\"The project’s overview as its home page shows it: profile summary, counts and the latest activity. A good first read.\",\"annotations\":{\"title\":\"Read a project’s overview\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-period-set",
-   "domain": "projects",
-   "summary": "Set a project’s start month",
-   "description": "Sets the project’s start month (`startedOn`, YYYY-MM, or null to clear). The end is not set here: closing the project names it (project-status-set). Answers the updated project record.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-period-set\",\"domain\":\"projects\",\"summary\":\"Set a project’s start month\",\"description\":\"Sets the project’s start month (`startedOn`, YYYY-MM, or null to clear). The end is not set here: closing the project names it (project-status-set). Answers the updated project record.\",\"annotations\":{\"title\":\"Set a project’s start month\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"startedOn\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"startedOn\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-person-add",
-   "domain": "projects",
-   "summary": "Add a name to the project record’s people list (grants no access)",
-   "description": "Writes someone into the project record’s list of people, such as an external planner: name, optional function, company, start and end month. It grants no access and adds nobody to the team: who may open the project is a project role, which the person may have to set in ARCHOS themselves. No e-mail or phone is kept. Pass `userId` (project-member-list) to describe a colleague of the office. Send all fields; null for unknown.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-person-add\",\"domain\":\"projects\",\"summary\":\"Add a name to the project record’s people list (grants no access)\",\"description\":\"Writes someone into the project record’s list of people, such as an external planner: name, optional function, company, start and end month. It grants no access and adds nobody to the team: who may open the project is a project role, which the person may have to set in ARCHOS themselves. No e-mail or phone is kept. Pass `userId` (project-member-list) to describe a colleague of the office. Send all fields; null for unknown.\",\"annotations\":{\"title\":\"Add a name to the project record’s people list (grants no access)\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"function\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":200},{\"type\":\"null\"}]},\"company\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":200},{\"type\":\"null\"}]},\"startedOn\":{\"type\":[\"string\",\"null\"]},\"endedOn\":{\"type\":[\"string\",\"null\"]},\"userId\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},{\"type\":\"null\"}]}},\"required\":[\"name\",\"function\",\"company\",\"startedOn\",\"endedOn\",\"userId\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-person-delete",
-   "domain": "projects",
-   "summary": "Erase a person from the project record",
-   "description": "Erases one person’s entry from the project record; this is the data-protection erasure and cannot be undone. Works in a closed project too. `personId` is from project-record-get.",
-   "readOnly": false,
-   "destructive": true,
-   "describe": "{\"name\":\"project-person-delete\",\"domain\":\"projects\",\"summary\":\"Erase a person from the project record\",\"description\":\"Erases one person’s entry from the project record; this is the data-protection erasure and cannot be undone. Works in a closed project too. `personId` is from project-record-get.\",\"annotations\":{\"title\":\"Erase a person from the project record\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"personId\":{\"type\":\"string\",\"description\":\"The stored person id, from project-record-get (people[].id). A member nobody described yet has no id; add them first.\"}},\"required\":[\"id\",\"personId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-person-update",
-   "domain": "projects",
-   "summary": "Change a person on the project record",
-   "description": "Replaces one person’s entry with the body given, so send every field (name, function, company, startedOn, endedOn, userId), not only the changed one. `personId` is from project-record-get.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-person-update\",\"domain\":\"projects\",\"summary\":\"Change a person on the project record\",\"description\":\"Replaces one person’s entry with the body given, so send every field (name, function, company, startedOn, endedOn, userId), not only the changed one. `personId` is from project-record-get.\",\"annotations\":{\"title\":\"Change a person on the project record\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"personId\":{\"type\":\"string\",\"description\":\"The stored person id, from project-record-get (people[].id). A member nobody described yet has no id; add them first.\"}},\"required\":[\"id\",\"personId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"function\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":200},{\"type\":\"null\"}]},\"company\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":200},{\"type\":\"null\"}]},\"startedOn\":{\"type\":[\"string\",\"null\"]},\"endedOn\":{\"type\":[\"string\",\"null\"]},\"userId\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},{\"type\":\"null\"}]}},\"required\":[\"name\",\"function\",\"company\",\"startedOn\",\"endedOn\",\"userId\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-profile-get",
-   "domain": "projects",
-   "summary": "Read a project’s profile",
-   "description": "The structured project profile (facts, goals, unknowns, assumptions) with its `profileVersion` and `profileDisplay`. `unknowns` are what a person marked as not known; what is still open is project-intake-get. Read it before project-profile-patch or project-profile-replace.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"project-profile-get\",\"domain\":\"projects\",\"summary\":\"Read a project’s profile\",\"description\":\"The structured project profile (facts, goals, unknowns, assumptions) with its `profileVersion` and `profileDisplay`. `unknowns` are what a person marked as not known; what is still open is project-intake-get. Read it before project-profile-patch or project-profile-replace.\",\"annotations\":{\"title\":\"Read a project’s profile\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-profile-patch",
-   "domain": "projects",
-   "summary": "Change single profile entries",
-   "description": "Applies JSON-patch style operations (`add`, `replace`, `remove`) under /facts, /goals, /unknowns or /assumptions: the safer way to edit one fact. Pass `conversationId` when the change came out of a conversation. Needs project:edit. Answers the updated profile; read project-profile-get for paths.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-profile-patch\",\"domain\":\"projects\",\"summary\":\"Change single profile entries\",\"description\":\"Applies JSON-patch style operations (`add`, `replace`, `remove`) under /facts, /goals, /unknowns or /assumptions: the safer way to edit one fact. Pass `conversationId` when the change came out of a conversation. Needs project:edit. Answers the updated profile; read project-profile-get for paths.\",\"annotations\":{\"title\":\"Change single profile entries\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"patch\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"op\":{\"type\":\"string\",\"enum\":[\"add\",\"replace\",\"remove\"]},\"path\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"op\",\"path\"]}},\"conversationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128}},\"required\":[\"patch\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"],\"examples\":[{\"params\":{\"id\":\"0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11\"},\"body\":{\"patch\":[{\"op\":\"replace\",\"path\":\"/facts/building_class\",\"value\":\"GK4\"},{\"op\":\"remove\",\"path\":\"/unknowns/0\"}]}}]}}"
-  },
-  {
-   "name": "project-profile-replace",
-   "domain": "projects",
-   "summary": "Replace a project’s whole profile",
-   "description": "Saves the entire profile from project-profile-get, edited. It overwrites everything, so prefer project-profile-patch for a single change. Needs project:edit. Pass `ifMatch`: the `profileVersion` you read, sent as the If-Match header; a 409 means someone saved meanwhile: read again.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-profile-replace\",\"domain\":\"projects\",\"summary\":\"Replace a project’s whole profile\",\"description\":\"Saves the entire profile from project-profile-get, edited. It overwrites everything, so prefer project-profile-patch for a single change. Needs project:edit. Pass `ifMatch`: the `profileVersion` you read, sent as the If-Match header; a 409 means someone saved meanwhile: read again.\",\"annotations\":{\"title\":\"Replace a project’s whole profile\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"layered\":true,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"fields\":[\"facts\",\"goals\",\"unknowns\",\"assumptions\"],\"describe\":\"Large. Call describe-operation again with field: \\\"body\\\" for its full schema.\"},\"ifMatch\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":256,\"description\":\"Sent as If-Match: the version you read. A write over a newer one is refused (409); read again, then retry.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"params\"],\"additionalProperties\":false}}"
-  },
-  {
-   "name": "project-record-get",
-   "domain": "projects",
-   "summary": "Read the project record",
-   "description": "The project record: its period (start and completion month) and the people on it, members and former members included, with their function, company and months. people[].id feeds project-person-update and project-person-delete.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"project-record-get\",\"domain\":\"projects\",\"summary\":\"Read the project record\",\"description\":\"The project record: its period (start and completion month) and the people on it, members and former members included, with their function, company and months. people[].id feeds project-person-update and project-person-delete.\",\"annotations\":{\"title\":\"Read the project record\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
    "name": "project-reindex",
    "domain": "projects",
    "summary": "Rebuild a project’s document index",
@@ -336,58 +329,121 @@
    "describe": "{\"name\":\"project-reindex\",\"domain\":\"projects\",\"summary\":\"Rebuild a project’s document index\",\"description\":\"Queues a job that rebuilds the search chunks of every document in the project; answers 202 with the job id. Use when answers seem to miss documents on the shelf. Safe to repeat.\",\"annotations\":{\"title\":\"Rebuild a project’s document index\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
-   "name": "project-rename",
+   "name": "project-update",
    "domain": "projects",
-   "summary": "Rename a project",
-   "description": "Give a project a new name. Needs project:manage.",
+   "summary": "Rename, pause, close, delete or restore a project; set its start month, site or profile; add, change or erase a person on its record (grants no access)",
+   "description": "One change to one project per call (`params.id` from project-list); `set` says which, so each change is judged and confirmed on its own. `name` renames it; `status` pauses, resumes or closes it (`closed` with `outcome` and `endedOn`; before closing consider project-check `check: cleanup`); `start-month` sets `startedOn` (YYYY-MM, null clears; the end comes from closing); `site` takes an `addressId` from site-resolve, or a typed address; `profile-patch` changes single entries under /facts, /goals, /unknowns or /assumptions, the safe way to edit a fact; `profile-replace` overwrites the whole profile and needs `ifMatch`, the `profileVersion` you read; `summary` writes the AI profile summary again; `person-add`, `person-change` and `person-erase` keep the record’s list of people, such as an external planner, which grants no access: who may open the project is a project role the person sets; `person-erase` is the data-protection erasure and cannot be undone; `base-confirm` stores the base project-get `view: base` shows, on the person’s own yes; `delete` moves the project to the recently deleted list (`confirmName`, its exact name) and `restore` brings it back until it is purged. Read the current state with project-get first. describe-operation with { name, variant } shows the input of one.",
    "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-rename\",\"domain\":\"projects\",\"summary\":\"Rename a project\",\"description\":\"Give a project a new name. Needs project:manage.\",\"annotations\":{\"title\":\"Rename a project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255}},\"required\":[\"name\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-restore",
-   "domain": "projects",
-   "summary": "Restore a deleted project",
-   "description": "Brings a soft-deleted project back during its grace period (see project-delete for the purge date). Needs project:manage. Answers `{ status: \"restored\" }`.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-restore\",\"domain\":\"projects\",\"summary\":\"Restore a deleted project\",\"description\":\"Brings a soft-deleted project back during its grace period (see project-delete for the purge date). Needs project:manage. Answers `{ status: \\\"restored\\\" }`.\",\"annotations\":{\"title\":\"Restore a deleted project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-same-address-list",
-   "domain": "projects",
-   "summary": "Find projects at an address",
-   "description": "Up to three projects the person may open that sit at the given address, as `{ projects: [{ id, name, status }] }`. Call before project-create to warn about a duplicate. `label` is the address text; `lat` and `lon` sharpen the match.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"project-same-address-list\",\"domain\":\"projects\",\"summary\":\"Find projects at an address\",\"description\":\"Up to three projects the person may open that sit at the given address, as `{ projects: [{ id, name, status }] }`. Call before project-create to warn about a duplicate. `label` is the address text; `lat` and `lon` sharpen the match.\",\"annotations\":{\"title\":\"Find projects at an address\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":300},\"lat\":{\"type\":\"number\",\"minimum\":-90,\"maximum\":90},\"lon\":{\"type\":\"number\",\"minimum\":-180,\"maximum\":180}},\"required\":[\"label\"]}},\"additionalProperties\":false,\"required\":[\"query\"]}}"
-  },
-  {
-   "name": "project-site-set",
-   "domain": "projects",
-   "summary": "Set a project’s site",
-   "description": "Pass `addressId` from site-resolve: the address, country, state and municipality become confirmed facts with the register as evidence. Or `typed`: kept unconfirmed unless exactly one register address matches. Replaces the previous site. Needs project:edit. Answers `{ resolution, profileVersion }`.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-site-set\",\"domain\":\"projects\",\"summary\":\"Set a project’s site\",\"description\":\"Pass `addressId` from site-resolve: the address, country, state and municipality become confirmed facts with the register as evidence. Or `typed`: kept unconfirmed unless exactly one register address matches. Replaces the previous site. Needs project:edit. Answers `{ resolution, profileVersion }`.\",\"annotations\":{\"title\":\"Set a project’s site\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"addressId\":{\"description\":\"From site-resolve.\",\"type\":\"string\",\"pattern\":\"^[a-z]{2}-[a-z0-9-]{2,30}:[A-Za-z0-9._-]{1,64}$\"},\"typed\":{\"description\":\"The address as typed.\",\"type\":\"string\",\"minLength\":3,\"maxLength\":200},\"unit\":{\"description\":\"With addressId: the staircase, door or flat to keep after the house number.\",\"type\":\"string\"}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-status-set",
-   "domain": "projects",
-   "summary": "Pause, resume or close a project",
-   "description": "Moves a project through its lifecycle: `{ status: \"active\" }` resumes or reopens, `\"paused\"` pauses, `{ status: \"closed\", outcome, endedOn }` closes it with its outcome and completion month (YYYY-MM). Needs project:manage; works on a closed project too. Answers the new status and dates. Before closing, consider project-cleanup-propose.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-status-set\",\"domain\":\"projects\",\"summary\":\"Pause, resume or close a project\",\"description\":\"Moves a project through its lifecycle: `{ status: \\\"active\\\" }` resumes or reopens, `\\\"paused\\\"` pauses, `{ status: \\\"closed\\\", outcome, endedOn }` closes it with its outcome and completion month (YYYY-MM). Needs project:manage; works on a closed project too. Answers the new status and dates. Before closing, consider project-cleanup-propose.\",\"annotations\":{\"title\":\"Pause, resume or close a project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"status\":{\"const\":\"active\"}},\"required\":[\"status\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"status\":{\"const\":\"paused\"}},\"required\":[\"status\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"status\":{\"const\":\"closed\"},\"outcome\":{\"type\":\"string\",\"enum\":[\"completed\",\"cancelled\"]},\"endedOn\":{\"type\":\"string\"}},\"required\":[\"status\",\"outcome\",\"endedOn\"],\"additionalProperties\":false}],\"discriminator\":{\"propertyName\":\"status\"}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-summary-generate",
-   "domain": "projects",
-   "summary": "Write the project’s AI summary",
-   "description": "Generates the profile summary with the backend model, replacing the earlier one. Needs project:edit. Answers the summary. Optional `locale` (\"de\" or \"en\").",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-summary-generate\",\"domain\":\"projects\",\"summary\":\"Write the project’s AI summary\",\"description\":\"Generates the profile summary with the backend model, replacing the earlier one. Needs project:edit. Answers the summary. Optional `locale` (\\\"de\\\" or \\\"en\\\").\",\"annotations\":{\"title\":\"Write the project’s AI summary\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"locale\":{\"description\":\"The language to write the summary in, \\\"de\\\" or \\\"en\\\". Defaults to the person’s UI language.\",\"type\":\"string\"}}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "destructive": true,
+   "describe": "{\"name\":\"project-update\",\"domain\":\"projects\",\"summary\":\"Rename, pause, close, delete or restore a project; set its start month, site or profile; add, change or erase a person on its record (grants no access)\",\"description\":\"One change to one project per call (`params.id` from project-list); `set` says which, so each change is judged and confirmed on its own. `name` renames it; `status` pauses, resumes or closes it (`closed` with `outcome` and `endedOn`; before closing consider project-check `check: cleanup`); `start-month` sets `startedOn` (YYYY-MM, null clears; the end comes from closing); `site` takes an `addressId` from site-resolve, or a typed address; `profile-patch` changes single entries under /facts, /goals, /unknowns or /assumptions, the safe way to edit a fact; `profile-replace` overwrites the whole profile and needs `ifMatch`, the `profileVersion` you read; `summary` writes the AI profile summary again; `person-add`, `person-change` and `person-erase` keep the record’s list of people, such as an external planner, which grants no access: who may open the project is a project role the person sets; `person-erase` is the data-protection erasure and cannot be undone; `base-confirm` stores the base project-get `view: base` shows, on the person’s own yes; `delete` moves the project to the recently deleted list (`confirmName`, its exact name) and `restore` brings it back until it is purged. Read the current state with project-get first. describe-operation with { name, variant } shows the input of one.\",\"annotations\":{\"title\":\"Rename, pause, close, delete or restore a project; set its start month, site or profile; add, change or erase a person on its record (grants no access)\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"set\",\"variants\":{\"name\":\"Rename a project\",\"status\":\"Pause, resume or close a project\",\"start-month\":\"Set a project’s start month\",\"site\":\"Set a project’s site\",\"profile-patch\":\"Change single profile entries\",\"profile-replace\":\"Replace a project’s whole profile\",\"summary\":\"Write the project’s AI summary\",\"person-add\":\"Add a name to the project record’s people list (grants no access)\",\"person-change\":\"Change a person on the project record\",\"person-erase\":\"Erase a person from the project record\",\"delete\":\"Move a project to the recently deleted list\",\"restore\":\"Restore a deleted project\"},\"next\":\"describe-operation with { name: \\\"project-update\\\", variant: <set> } shows one set's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"enum\":[\"name\",\"status\",\"start-month\",\"site\",\"profile-patch\",\"profile-replace\",\"summary\",\"person-add\",\"person-change\",\"person-erase\",\"base-confirm\",\"delete\",\"restore\"],\"description\":\"name: Rename a project; status: Pause, resume or close a project; start-month: Set a project’s start month; site: Set a project’s site; profile-patch: Change single profile entries; profile-replace: Replace a project’s whole profile; summary: Write the project’s AI summary; person-add: Add a name to the project record’s people list (grants no access); person-change: Change a person on the project record; person-erase: Erase a person from the project record; base-confirm: Confirm a project’s base knowledge as it reads now; delete: Move a project to the recently deleted list; restore: Restore a deleted project.\"},\"params\":{\"description\":\"The params of the chosen set; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen set; describe-operation with variant shows it.\"},\"ifMatch\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":256,\"description\":\"Sent as If-Match: the version you read. A write over a newer one is refused (409); read again, then retry.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"set\"],\"additionalProperties\":false}}",
+   "discriminator": "set",
+   "defaultValue": null,
+   "variants": {
+    "name": {
+     "summary": "Rename a project",
+     "readOnly": false,
+     "routes": {
+      "any": "project-rename"
+     },
+     "describe": "{\"name\":\"project-update\",\"variant\":\"name\",\"domain\":\"projects\",\"summary\":\"Rename a project\",\"description\":\"Give a project a new name. Needs project:manage.\",\"annotations\":{\"title\":\"Rename a project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"name\",\"description\":\"Rename a project\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255}},\"required\":[\"name\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\",\"body\"]}}"
+    },
+    "status": {
+     "summary": "Pause, resume or close a project",
+     "readOnly": false,
+     "routes": {
+      "any": "project-status-set"
+     },
+     "describe": "{\"name\":\"project-update\",\"variant\":\"status\",\"domain\":\"projects\",\"summary\":\"Pause, resume or close a project\",\"description\":\"Moves a project through its lifecycle: `{ status: \\\"active\\\" }` resumes or reopens, `\\\"paused\\\"` pauses, `{ status: \\\"closed\\\", outcome, endedOn }` closes it with its outcome and completion month (YYYY-MM). Needs project:manage; works on a closed project too. Answers the new status and dates. Before closing, consider project-check `check: cleanup`.\",\"annotations\":{\"title\":\"Pause, resume or close a project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"status\",\"description\":\"Pause, resume or close a project\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"status\":{\"const\":\"active\"}},\"required\":[\"status\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"status\":{\"const\":\"paused\"}},\"required\":[\"status\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"status\":{\"const\":\"closed\"},\"outcome\":{\"type\":\"string\",\"enum\":[\"completed\",\"cancelled\"]},\"endedOn\":{\"type\":\"string\"}},\"required\":[\"status\",\"outcome\",\"endedOn\"],\"additionalProperties\":false}],\"discriminator\":{\"propertyName\":\"status\"}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\",\"body\"]}}"
+    },
+    "start-month": {
+     "summary": "Set a project’s start month",
+     "readOnly": false,
+     "routes": {
+      "any": "project-period-set"
+     },
+     "describe": "{\"name\":\"project-update\",\"variant\":\"start-month\",\"domain\":\"projects\",\"summary\":\"Set a project’s start month\",\"description\":\"Sets the project’s start month (`startedOn`, YYYY-MM, or null to clear). The end is not set here: closing the project names it (project-update `set: status`). Answers the updated project record.\",\"annotations\":{\"title\":\"Set a project’s start month\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"start-month\",\"description\":\"Set a project’s start month\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"startedOn\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"startedOn\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\",\"body\"]}}"
+    },
+    "site": {
+     "summary": "Set a project’s site",
+     "readOnly": false,
+     "routes": {
+      "any": "project-site-set"
+     },
+     "describe": "{\"name\":\"project-update\",\"variant\":\"site\",\"domain\":\"projects\",\"summary\":\"Set a project’s site\",\"description\":\"Pass `addressId` from site-resolve: the address, country, state and municipality become confirmed facts with the register as evidence. Or `typed`: kept unconfirmed unless exactly one register address matches. Replaces the previous site. Needs project:edit. Answers `{ resolution, profileVersion }`.\",\"annotations\":{\"title\":\"Set a project’s site\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"site\",\"description\":\"Set a project’s site\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"addressId\":{\"description\":\"From site-resolve.\",\"type\":\"string\",\"pattern\":\"^[a-z]{2}-[a-z0-9-]{2,30}:[A-Za-z0-9._-]{1,64}$\"},\"typed\":{\"description\":\"The address as typed.\",\"type\":\"string\",\"minLength\":3,\"maxLength\":200},\"unit\":{\"description\":\"With addressId: the staircase, door or flat to keep after the house number.\",\"type\":\"string\"}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\"]}}"
+    },
+    "profile-patch": {
+     "summary": "Change single profile entries",
+     "readOnly": false,
+     "routes": {
+      "any": "project-profile-patch"
+     },
+     "describe": "{\"name\":\"project-update\",\"variant\":\"profile-patch\",\"domain\":\"projects\",\"summary\":\"Change single profile entries\",\"description\":\"Applies JSON-patch style operations (`add`, `replace`, `remove`) under /facts, /goals, /unknowns or /assumptions: the safer way to edit one fact. Pass `conversationId` when the change came out of a conversation. Needs project:edit. Answers the updated profile; read project-get `view: profile` for paths.\",\"annotations\":{\"title\":\"Change single profile entries\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"profile-patch\",\"description\":\"Change single profile entries\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"patch\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"op\":{\"type\":\"string\",\"enum\":[\"add\",\"replace\",\"remove\"]},\"path\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"op\",\"path\"]}},\"conversationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128}},\"required\":[\"patch\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\",\"body\"],\"examples\":[{\"params\":{\"id\":\"0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11\"},\"body\":{\"patch\":[{\"op\":\"replace\",\"path\":\"/facts/building_class\",\"value\":\"GK4\"},{\"op\":\"remove\",\"path\":\"/unknowns/0\"}]}}]}}"
+    },
+    "profile-replace": {
+     "summary": "Replace a project’s whole profile",
+     "readOnly": false,
+     "routes": {
+      "any": "project-profile-replace"
+     },
+     "describe": "{\"name\":\"project-update\",\"variant\":\"profile-replace\",\"domain\":\"projects\",\"summary\":\"Replace a project’s whole profile\",\"description\":\"Saves the entire profile from project-get `view: profile`, edited. It overwrites everything, so prefer project-update `set: profile-patch` for a single change. Needs project:edit. Pass `ifMatch`: the `profileVersion` you read, sent as the If-Match header; a 409 means someone saved meanwhile: read again.\",\"annotations\":{\"title\":\"Replace a project’s whole profile\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"layered\":true,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"profile-replace\",\"description\":\"Replace a project’s whole profile\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"fields\":[\"facts\",\"goals\",\"unknowns\",\"assumptions\"],\"describe\":\"Large. Call describe-operation again with field: \\\"body\\\" for its full schema.\"},\"ifMatch\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":256,\"description\":\"Sent as If-Match: the version you read. A write over a newer one is refused (409); read again, then retry.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"set\",\"params\"],\"additionalProperties\":false}}"
+    },
+    "summary": {
+     "summary": "Write the project’s AI summary",
+     "readOnly": false,
+     "routes": {
+      "any": "project-summary-generate"
+     },
+     "describe": "{\"name\":\"project-update\",\"variant\":\"summary\",\"domain\":\"projects\",\"summary\":\"Write the project’s AI summary\",\"description\":\"Generates the profile summary with the backend model, replacing the earlier one. Needs project:edit. Answers the summary. Optional `locale` (\\\"de\\\" or \\\"en\\\").\",\"annotations\":{\"title\":\"Write the project’s AI summary\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"summary\",\"description\":\"Write the project’s AI summary\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"locale\":{\"description\":\"The language to write the summary in, \\\"de\\\" or \\\"en\\\". Defaults to the person’s UI language.\",\"type\":\"string\"}}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\"]}}"
+    },
+    "person-add": {
+     "summary": "Add a name to the project record’s people list (grants no access)",
+     "readOnly": false,
+     "routes": {
+      "any": "project-person-add"
+     },
+     "describe": "{\"name\":\"project-update\",\"variant\":\"person-add\",\"domain\":\"projects\",\"summary\":\"Add a name to the project record’s people list (grants no access)\",\"description\":\"Writes someone into the project record’s list of people, such as an external planner: name, optional function, company, start and end month. It grants no access and adds nobody to the team: who may open the project is a project role, which the person may have to set in ARCHOS themselves. No e-mail or phone is kept. Pass `userId` (project-member-list) to describe a colleague of the office. Send all fields; null for unknown.\",\"annotations\":{\"title\":\"Add a name to the project record’s people list (grants no access)\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"person-add\",\"description\":\"Add a name to the project record’s people list (grants no access)\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"function\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":200},{\"type\":\"null\"}]},\"company\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":200},{\"type\":\"null\"}]},\"startedOn\":{\"type\":[\"string\",\"null\"]},\"endedOn\":{\"type\":[\"string\",\"null\"]},\"userId\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},{\"type\":\"null\"}]}},\"required\":[\"name\",\"function\",\"company\",\"startedOn\",\"endedOn\",\"userId\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\",\"body\"]}}"
+    },
+    "person-change": {
+     "summary": "Change a person on the project record",
+     "readOnly": false,
+     "routes": {
+      "any": "project-person-update"
+     },
+     "describe": "{\"name\":\"project-update\",\"variant\":\"person-change\",\"domain\":\"projects\",\"summary\":\"Change a person on the project record\",\"description\":\"Replaces one person’s entry with the body given, so send every field (name, function, company, startedOn, endedOn, userId), not only the changed one. `personId` is from project-get `view: record`.\",\"annotations\":{\"title\":\"Change a person on the project record\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"person-change\",\"description\":\"Change a person on the project record\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"personId\":{\"type\":\"string\",\"description\":\"The stored person id, from project-get `view: record` (people[].id). A member nobody described yet has no id; add them first.\"}},\"required\":[\"id\",\"personId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"function\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":200},{\"type\":\"null\"}]},\"company\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":200},{\"type\":\"null\"}]},\"startedOn\":{\"type\":[\"string\",\"null\"]},\"endedOn\":{\"type\":[\"string\",\"null\"]},\"userId\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},{\"type\":\"null\"}]}},\"required\":[\"name\",\"function\",\"company\",\"startedOn\",\"endedOn\",\"userId\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\",\"body\"]}}"
+    },
+    "person-erase": {
+     "summary": "Erase a person from the project record",
+     "readOnly": false,
+     "routes": {
+      "any": "project-person-delete"
+     },
+     "describe": "{\"name\":\"project-update\",\"variant\":\"person-erase\",\"domain\":\"projects\",\"summary\":\"Erase a person from the project record\",\"description\":\"Erases one person’s entry from the project record; this is the data-protection erasure and cannot be undone. Works in a closed project too. `personId` is from project-get `view: record`.\",\"annotations\":{\"title\":\"Erase a person from the project record\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"person-erase\",\"description\":\"Erase a person from the project record\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"personId\":{\"type\":\"string\",\"description\":\"The stored person id, from project-get `view: record` (people[].id). A member nobody described yet has no id; add them first.\"}},\"required\":[\"id\",\"personId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\"]}}"
+    },
+    "base-confirm": {
+     "summary": "Confirm a project’s base knowledge as it reads now",
+     "readOnly": false,
+     "routes": {
+      "any": "project-base-confirm"
+     },
+     "describe": "describe-operation project-update: set is one of name, status, start-month, site, profile-patch, profile-replace, summary, person-add, person-change, person-erase, delete, restore, not \"base-confirm\"."
+    },
+    "delete": {
+     "summary": "Move a project to the recently deleted list",
+     "readOnly": false,
+     "routes": {
+      "any": "project-delete"
+     },
+     "describe": "{\"name\":\"project-update\",\"variant\":\"delete\",\"domain\":\"projects\",\"summary\":\"Move a project to the recently deleted list\",\"description\":\"Soft-deletes a project; it is purged after the date the response names and can be restored until then (project-update `set: restore`). Requires `confirmName`, the project’s exact current name, as the dialog does.\",\"annotations\":{\"title\":\"Move a project to the recently deleted list\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"delete\",\"description\":\"Move a project to the recently deleted list\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"confirmName\":{\"type\":\"string\",\"minLength\":1}},\"required\":[\"confirmName\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\",\"body\"]}}"
+    },
+    "restore": {
+     "summary": "Restore a deleted project",
+     "readOnly": false,
+     "routes": {
+      "any": "project-restore"
+     },
+     "describe": "{\"name\":\"project-update\",\"variant\":\"restore\",\"domain\":\"projects\",\"summary\":\"Restore a deleted project\",\"description\":\"Brings a soft-deleted project back during its grace period (see project-update `set: delete` for the purge date). Needs project:manage. Answers `{ status: \\\"restored\\\" }`.\",\"annotations\":{\"title\":\"Restore a deleted project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"restore\",\"description\":\"Restore a deleted project\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\"]}}"
+    }
+   }
   },
   {
    "name": "deletion-list",
@@ -654,10 +710,10 @@
    "name": "document-role-clear",
    "domain": "documents",
    "summary": "Clear a document-role binding",
-   "description": "Removes one role binding; the document itself stays. Binding ids come from document-role-list. Declare the role again with document-role-declare.",
+   "description": "Removes one role binding; the document itself stays. Binding ids come from project-get `view: document-roles`. Declare the role again with document-role-declare.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"document-role-clear\",\"domain\":\"documents\",\"summary\":\"Clear a document-role binding\",\"description\":\"Removes one role binding; the document itself stays. Binding ids come from document-role-list. Declare the role again with document-role-declare.\",\"annotations\":{\"title\":\"Clear a document-role binding\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"bindingId\":{\"type\":\"string\",\"description\":\"The role binding id, from document-role-list.\"}},\"required\":[\"id\",\"bindingId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"document-role-clear\",\"domain\":\"documents\",\"summary\":\"Clear a document-role binding\",\"description\":\"Removes one role binding; the document itself stays. Binding ids come from project-get `view: document-roles`. Declare the role again with document-role-declare.\",\"annotations\":{\"title\":\"Clear a document-role binding\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"bindingId\":{\"type\":\"string\",\"description\":\"The role binding id, from project-get `view: document-roles`.\"}},\"required\":[\"id\",\"bindingId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "document-role-declare",
@@ -667,15 +723,6 @@
    "readOnly": false,
    "destructive": false,
    "describe": "{\"name\":\"document-role-declare\",\"domain\":\"documents\",\"summary\":\"Declare a document’s role in a project\",\"description\":\"Binds `documentId` to a `role` of the project's vocabulary (optionally for one `scopeInstanceId`). Your call counts as a person's confirmation. Returns the binding. Document ids come from document-list.\",\"annotations\":{\"title\":\"Declare a document’s role in a project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"type\":\"string\",\"format\":\"uuid\"},\"role\":{\"type\":\"string\",\"enum\":[\"development_plan\",\"zoning_plan\",\"land_register_extract\",\"site_plan\",\"existing_plans\",\"existing_photos\",\"expert_report_ground\",\"expert_report_noise\",\"expert_report_pollutants\",\"preliminary_design_study\",\"authority_correspondence\",\"preliminary_decision\",\"other_project_basis\"]},\"scopeInstanceId\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":64},{\"type\":\"null\"}]}},\"required\":[\"documentId\",\"role\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "document-role-list",
-   "domain": "documents",
-   "summary": "List a project’s document roles",
-   "description": "The role bindings of the project (which document is the Baugenehmigung, the Lageplan and so on) in `roles`, plus `missing`: the roles ARCHOS expects the project to hold and does not. Binding ids feed document-role-clear.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"document-role-list\",\"domain\":\"documents\",\"summary\":\"List a project’s document roles\",\"description\":\"The role bindings of the project (which document is the Baugenehmigung, the Lageplan and so on) in `roles`, plus `missing`: the roles ARCHOS expects the project to hold and does not. Binding ids feed document-role-clear.\",\"annotations\":{\"title\":\"List a project’s document roles\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "document-status",
@@ -757,15 +804,6 @@
    "readOnly": true,
    "destructive": false,
    "describe": "{\"name\":\"hold-list\",\"domain\":\"documents\",\"summary\":\"List open legal holds\",\"description\":\"The open legal holds of the organization, each with its entity, reason and id. Needs the compliance permission.\",\"annotations\":{\"title\":\"List open legal holds\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}}"
-  },
-  {
-   "name": "project-document-findings",
-   "domain": "documents",
-   "summary": "List what a project’s documents say about each other",
-   "description": "Findings read from the project's documents at ingest: `profile_contradiction` (a current document states a fact, e.g. building_class, that differs from the confirmed project profile; `profileValue` is the profile side), `contradiction` (two current documents state one fact, e.g. storeys_above_ground, with different values), `missing_document` (a document points at a document type the project does not hold), `missing_plan` (a drawing number no document matches) and `incomplete_read` (pages ARCHOS could not fully read). Each finding names its documents and pages in `sources`; open them with document-get. Pass `documentId` to also get that document’s references resolved to project documents and the documents that point at it.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"project-document-findings\",\"domain\":\"documents\",\"summary\":\"List what a project’s documents say about each other\",\"description\":\"Findings read from the project's documents at ingest: `profile_contradiction` (a current document states a fact, e.g. building_class, that differs from the confirmed project profile; `profileValue` is the profile side), `contradiction` (two current documents state one fact, e.g. storeys_above_ground, with different values), `missing_document` (a document points at a document type the project does not hold), `missing_plan` (a drawing number no document matches) and `incomplete_read` (pages ARCHOS could not fully read). Each finding names its documents and pages in `sources`; open them with document-get. Pass `documentId` to also get that document’s references resolved to project documents and the documents that point at it.\",\"annotations\":{\"title\":\"List what a project’s documents say about each other\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"description\":\"A document id from document-list. With it, `document` carries that document's references resolved to the project's documents and the documents that point at it.\",\"type\":\"string\",\"format\":\"uuid\"}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "project-sheet-list",
@@ -2192,10 +2230,10 @@
    "name": "inbox-list",
    "domain": "collaboration",
    "summary": "List the person’s inbox",
-   "description": "The person’s own inbox, newest first. `filter`: `requests` (waits on them), `unread`, `pending` (unread OR open request), `archived`, `all` (default); `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` item of a project upload carries `uploadReport`: documents read by document type, new findings (read them with project-document-findings), references the project cannot resolve and pages not read in full.",
+   "description": "The person’s own inbox, newest first. `filter`: `requests` (waits on them), `unread`, `pending` (unread OR open request), `archived`, `all` (default); `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` item of a project upload carries `uploadReport`: documents read by document type, new findings (read them with project-get `view: findings`), references the project cannot resolve and pages not read in full.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"inbox-list\",\"domain\":\"collaboration\",\"summary\":\"List the person’s inbox\",\"description\":\"The person’s own inbox, newest first. `filter`: `requests` (waits on them), `unread`, `pending` (unread OR open request), `archived`, `all` (default); `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` item of a project upload carries `uploadReport`: documents read by document type, new findings (read them with project-document-findings), references the project cannot resolve and pages not read in full.\",\"annotations\":{\"title\":\"List the person’s inbox\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"filter\":{\"description\":\"The slice; `all` (unarchived) is the default.\",\"type\":\"string\",\"enum\":[\"pending\",\"requests\",\"unread\",\"all\",\"archived\"]},\"type\":{\"description\":\"Only this item type.\",\"type\":\"string\",\"enum\":[\"mention.requested\",\"mention.answered\",\"conversation.shared_with_you\",\"conversation.activity\",\"storage.quota_warning\",\"document.assigned_to_you\",\"resource.ownership_taken\",\"task_run.completed\",\"task_run.failed\",\"task_run.waiting\",\"document.review_requested\",\"feedback.submitted\",\"feedback.replied\",\"upload.completed\",\"document.quarantined\",\"document.release_requested\",\"mail_import.completed\",\"mail_import.failed\",\"document.new_revision\",\"agent.work_done\",\"agent.work_failed\",\"agent.asks_you\",\"agent.proposal_waiting\",\"agent.intake_ready\",\"agent.revision_checked\",\"annotation.assigned_to_you\",\"annotation.activity\",\"annotation.mentioned\",\"root_sort.ready\",\"root_sort.failed\",\"office_shelf.norm_suggested\",\"inbound_mail.waiting\",\"inbound_mail.expiring\",\"inbound_mail.decided\",\"inbound_mail.filing_failed\",\"inbound_mail.cap_reached\",\"inbound_mail.appended\",\"mail_thread.follow_expiring\",\"inbound_mail.held\",\"inbound_mail.held_for_writers\",\"inbound_mail.rejected\",\"inbound_mail.expired\",\"mail_thread.follow_ended\",\"inbound_mail.fraud_reported\",\"base_knowledge.new_edition\",\"document.fire_rating_changed\",\"annotation.looks_done\"]},\"projectId\":{\"description\":\"Only items about this project or its conversations and documents.\",\"type\":\"string\",\"format\":\"uuid\"},\"limit\":{\"default\":50,\"description\":\"Page size (default and most 50).\",\"type\":\"integer\",\"minimum\":1,\"maximum\":50},\"cursor\":{\"description\":\"The previous `nextCursor`.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":200}}}},\"additionalProperties\":false}}"
+   "describe": "{\"name\":\"inbox-list\",\"domain\":\"collaboration\",\"summary\":\"List the person’s inbox\",\"description\":\"The person’s own inbox, newest first. `filter`: `requests` (waits on them), `unread`, `pending` (unread OR open request), `archived`, `all` (default); `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` item of a project upload carries `uploadReport`: documents read by document type, new findings (read them with project-get `view: findings`), references the project cannot resolve and pages not read in full.\",\"annotations\":{\"title\":\"List the person’s inbox\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"filter\":{\"description\":\"The slice; `all` (unarchived) is the default.\",\"type\":\"string\",\"enum\":[\"pending\",\"requests\",\"unread\",\"all\",\"archived\"]},\"type\":{\"description\":\"Only this item type.\",\"type\":\"string\",\"enum\":[\"mention.requested\",\"mention.answered\",\"conversation.shared_with_you\",\"conversation.activity\",\"storage.quota_warning\",\"document.assigned_to_you\",\"resource.ownership_taken\",\"task_run.completed\",\"task_run.failed\",\"task_run.waiting\",\"document.review_requested\",\"feedback.submitted\",\"feedback.replied\",\"upload.completed\",\"document.quarantined\",\"document.release_requested\",\"mail_import.completed\",\"mail_import.failed\",\"document.new_revision\",\"agent.work_done\",\"agent.work_failed\",\"agent.asks_you\",\"agent.proposal_waiting\",\"agent.intake_ready\",\"agent.revision_checked\",\"annotation.assigned_to_you\",\"annotation.activity\",\"annotation.mentioned\",\"root_sort.ready\",\"root_sort.failed\",\"office_shelf.norm_suggested\",\"inbound_mail.waiting\",\"inbound_mail.expiring\",\"inbound_mail.decided\",\"inbound_mail.filing_failed\",\"inbound_mail.cap_reached\",\"inbound_mail.appended\",\"mail_thread.follow_expiring\",\"inbound_mail.held\",\"inbound_mail.held_for_writers\",\"inbound_mail.rejected\",\"inbound_mail.expired\",\"mail_thread.follow_ended\",\"inbound_mail.fraud_reported\",\"base_knowledge.new_edition\",\"document.fire_rating_changed\",\"annotation.looks_done\"]},\"projectId\":{\"description\":\"Only items about this project or its conversations and documents.\",\"type\":\"string\",\"format\":\"uuid\"},\"limit\":{\"default\":50,\"description\":\"Page size (default and most 50).\",\"type\":\"integer\",\"minimum\":1,\"maximum\":50},\"cursor\":{\"description\":\"The previous `nextCursor`.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":200}}}},\"additionalProperties\":false}}"
   },
   {
    "name": "inbox-summary-get",
@@ -2570,10 +2608,10 @@
    "name": "base-knowledge-edition-as-of",
    "domain": "knowledge",
    "summary": "Which edition of a law or norm applied on a date or to a permit procedure",
-   "description": "Which edition applied when something was submitted. Ask by `asOf`, by `projectId` and `procedureId` (profile facts filed_on@p1, decided_on@p1, …), or by the procedure. The reference-date rule and the editions’ transitions decide. `undetermined` says what is missing; an unknown date is never today. `inForceTo` is the first day an edition no longer holds. It reads one work’s own editions; which edition a law made binding at a site on a day (a guideline or standard a law names) is project-base-get with `asOf`.",
+   "description": "Which edition applied when something was submitted. Ask by `asOf`, by `projectId` and `procedureId` (profile facts filed_on@p1, decided_on@p1, …), or by the procedure. The reference-date rule and the editions’ transitions decide. `undetermined` says what is missing; an unknown date is never today. `inForceTo` is the first day an edition no longer holds. It reads one work’s own editions; which edition a law made binding at a site on a day (a guideline or standard a law names) is project-get `view: base` with `asOf`.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"base-knowledge-edition-as-of\",\"domain\":\"knowledge\",\"summary\":\"Which edition of a law or norm applied on a date or to a permit procedure\",\"description\":\"Which edition applied when something was submitted. Ask by `asOf`, by `projectId` and `procedureId` (profile facts filed_on@p1, decided_on@p1, …), or by the procedure. The reference-date rule and the editions’ transitions decide. `undetermined` says what is missing; an unknown date is never today. `inForceTo` is the first day an edition no longer holds. It reads one work’s own editions; which edition a law made binding at a site on a day (a guideline or standard a law names) is project-base-get with `asOf`.\",\"annotations\":{\"title\":\"Which edition of a law or norm applied on a date or to a permit procedure\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"workId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"description\":\"e.g. work:at-wien-bo\"},\"territoryId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"description\":\"The legislating node, e.g. AT-9.\"},\"asOf\":{\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"projectId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120},\"procedureId\":{\"type\":\"string\",\"pattern\":\"^p[0-9]{1,3}$\"},\"procedureType\":{\"type\":\"string\",\"pattern\":\"^[a-z][a-z0-9_]{0,63}$\"},\"filedOn\":{\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"decidedOn\":{\"anyOf\":[{\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},{\"const\":\"pending\"}]},\"worksStartedOn\":{\"anyOf\":[{\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},{\"const\":\"not_started\"}]}},\"required\":[\"workId\",\"territoryId\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"query\"]}}"
+   "describe": "{\"name\":\"base-knowledge-edition-as-of\",\"domain\":\"knowledge\",\"summary\":\"Which edition of a law or norm applied on a date or to a permit procedure\",\"description\":\"Which edition applied when something was submitted. Ask by `asOf`, by `projectId` and `procedureId` (profile facts filed_on@p1, decided_on@p1, …), or by the procedure. The reference-date rule and the editions’ transitions decide. `undetermined` says what is missing; an unknown date is never today. `inForceTo` is the first day an edition no longer holds. It reads one work’s own editions; which edition a law made binding at a site on a day (a guideline or standard a law names) is project-get `view: base` with `asOf`.\",\"annotations\":{\"title\":\"Which edition of a law or norm applied on a date or to a permit procedure\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"workId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"description\":\"e.g. work:at-wien-bo\"},\"territoryId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"description\":\"The legislating node, e.g. AT-9.\"},\"asOf\":{\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"projectId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120},\"procedureId\":{\"type\":\"string\",\"pattern\":\"^p[0-9]{1,3}$\"},\"procedureType\":{\"type\":\"string\",\"pattern\":\"^[a-z][a-z0-9_]{0,63}$\"},\"filedOn\":{\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"decidedOn\":{\"anyOf\":[{\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},{\"const\":\"pending\"}]},\"worksStartedOn\":{\"anyOf\":[{\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},{\"const\":\"not_started\"}]}},\"required\":[\"workId\",\"territoryId\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"query\"]}}"
   },
   {
    "name": "base-knowledge-folder-create",
@@ -2732,10 +2770,10 @@
    "name": "site-resolve",
    "domain": "knowledge",
    "summary": "Resolve a site address against official registers",
-   "description": "Looks a typed address (`q`) up in the official registers hosted here (Austria: BEV); nothing goes to a third party. `verified`: one register address, with `site` (country, `state`, `municipality`, territory `chain`, competent `authority`: `decided`, or `undetermined` with a reason). `unverified`: a `reason` and up to 8 `candidates` to ask the person about; never treat it as placed. Then project-site-set with an `addressId`.",
+   "description": "Looks a typed address (`q`) up in the official registers hosted here (Austria: BEV); nothing goes to a third party. `verified`: one register address, with `site` (country, `state`, `municipality`, territory `chain`, competent `authority`: `decided`, or `undetermined` with a reason). `unverified`: a `reason` and up to 8 `candidates` to ask the person about; never treat it as placed. Then project-update `set: site` with an `addressId`.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"site-resolve\",\"domain\":\"knowledge\",\"summary\":\"Resolve a site address against official registers\",\"description\":\"Looks a typed address (`q`) up in the official registers hosted here (Austria: BEV); nothing goes to a third party. `verified`: one register address, with `site` (country, `state`, `municipality`, territory `chain`, competent `authority`: `decided`, or `undetermined` with a reason). `unverified`: a `reason` and up to 8 `candidates` to ask the person about; never treat it as placed. Then project-site-set with an `addressId`.\",\"annotations\":{\"title\":\"Resolve a site address against official registers\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"q\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":200,\"description\":\"The address as typed.\"}},\"required\":[\"q\"]}},\"additionalProperties\":false,\"required\":[\"query\"]}}"
+   "describe": "{\"name\":\"site-resolve\",\"domain\":\"knowledge\",\"summary\":\"Resolve a site address against official registers\",\"description\":\"Looks a typed address (`q`) up in the official registers hosted here (Austria: BEV); nothing goes to a third party. `verified`: one register address, with `site` (country, `state`, `municipality`, territory `chain`, competent `authority`: `decided`, or `undetermined` with a reason). `unverified`: a `reason` and up to 8 `candidates` to ask the person about; never treat it as placed. Then project-update `set: site` with an `addressId`.\",\"annotations\":{\"title\":\"Resolve a site address against official registers\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"q\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":200,\"description\":\"The address as typed.\"}},\"required\":[\"q\"]}},\"additionalProperties\":false,\"required\":[\"query\"]}}"
   },
   {
    "name": "annotation-viewpoint-get",
@@ -3073,76 +3111,76 @@
  ],
  "search": {
   "add member project": [
-   "project-person-add",
+   "project-update",
    "project-member-list",
-   "project-intake-building",
+   "project-intake-change",
    "project-create",
    "assignment-candidate-list",
-   "project-record-get",
    "base-knowledge-edition-add",
    "task-run-document-add",
    "organization-member-list",
-   "project-profile-patch"
+   "inbound-mail-list",
+   "conversation-message-add"
   ],
   "Mitglied zu Projekt hinzufügen": [
-   "project-person-add",
+   "project-update",
    "project-member-list",
-   "project-intake-building",
+   "project-intake-change",
    "project-create",
    "assignment-candidate-list",
-   "project-record-get",
    "base-knowledge-edition-add",
    "task-run-document-add",
    "organization-member-list",
-   "project-profile-patch"
+   "inbound-mail-list",
+   "conversation-message-add"
   ],
   "list project members": [
    "project-member-list",
    "organization-member-list",
-   "project-person-add",
    "inbound-mail-list",
    "assignment-candidate-list",
    "sharing-candidate-list",
    "skill-invocable-list",
    "office-conventions-list",
    "organization-memory-list",
-   "project-list"
+   "project-list",
+   "folder-list"
   ],
   "Projektmitglieder anzeigen": [
    "project-member-list",
    "organization-member-list",
-   "project-record-get",
-   "project-person-add",
    "inbound-mail-list",
    "assignment-candidate-list",
    "sharing-candidate-list",
    "skill-invocable-list",
    "office-conventions-list",
-   "organization-memory-list"
+   "organization-memory-list",
+   "project-list",
+   "folder-list"
   ],
   "list projects": [
    "project-list",
    "project-member-list",
+   "folder-list",
+   "project-get",
    "project-memory-list",
    "project-sheet-list",
    "project-upload-list",
    "project-annotation-list",
    "project-task-run-list",
-   "cross-project-projects",
-   "document-list",
-   "folder-list"
+   "document-list"
   ],
   "Projekte auflisten": [
    "project-list",
    "project-member-list",
+   "folder-list",
+   "project-get",
    "project-memory-list",
    "project-sheet-list",
    "project-upload-list",
    "project-annotation-list",
    "project-task-run-list",
-   "cross-project-projects",
-   "document-list",
-   "folder-list"
+   "document-list"
   ],
   "create task": [
    "task-delegate",
@@ -3173,7 +3211,7 @@
    "inbox-summary-get",
    "conversation-message-add",
    "mention-request-release",
-   "project-intake-start",
+   "project-intake-change",
    "project-root-sort-get",
    "document-revision-list",
    "document-rooms-list",
@@ -3193,27 +3231,27 @@
   ],
   "rename document": [
    "document-rename",
+   "project-intake-change",
+   "project-update",
    "folder-change",
    "project-memory-topic-rename",
-   "project-rename",
    "personal-memory-topic-rename",
    "saved-search-update",
-   "project-intake-building",
    "conversation-update",
-   "document-archive",
-   "document-bin"
+   "project-get",
+   "document-archive"
   ],
   "Dokument umbenennen": [
    "document-rename",
+   "project-intake-change",
+   "project-update",
    "folder-change",
    "project-memory-topic-rename",
-   "project-rename",
    "personal-memory-topic-rename",
    "saved-search-update",
-   "project-intake-building",
    "conversation-update",
-   "document-archive",
-   "document-bin"
+   "project-get",
+   "document-archive"
   ],
   "move document folder": [
    "document-move-run-start",
@@ -3224,8 +3262,8 @@
    "document-move-run-get",
    "document-move-run-resolve",
    "document-bin-run-restore",
-   "base-knowledge-bulk",
-   "office-shelf-folder-norms-list"
+   "folder-list",
+   "base-knowledge-bulk"
   ],
   "Datei in Ordner verschieben": [
    "document-move-run-start",
@@ -3240,8 +3278,8 @@
    "document-move-run-resolve"
   ],
   "create folder": [
-   "base-knowledge-folder-create",
    "folder-change",
+   "base-knowledge-folder-create",
    "hold-create",
    "project-create",
    "skill-category-create",
@@ -3252,8 +3290,8 @@
    "base-knowledge-folder-list"
   ],
   "Ordner anlegen": [
-   "base-knowledge-folder-create",
    "folder-change",
+   "base-knowledge-folder-create",
    "hold-create",
    "project-create",
    "skill-category-create",
@@ -3309,7 +3347,7 @@
    "review-guest-link-list",
    "review-meeting-change",
    "review-meeting-proposal-get",
-   "project-intake-complete"
+   "project-intake-change"
   ],
   "project memory": [
    "project-memory-list",
@@ -3319,9 +3357,9 @@
    "memory-note-create",
    "personal-memory-clear",
    "organization-memory-list",
-   "cross-project-projects",
    "project-experience-extract",
-   "personal-memory-delete"
+   "personal-memory-delete",
+   "personal-memory-forget"
   ],
   "Projektgedächtnis merken": [
    "project-memory-list",
@@ -3342,10 +3380,10 @@
    "proposal-create",
    "proposal-get",
    "review-meeting-proposal-get",
+   "project-check",
    "project-list",
    "project-member-list",
-   "document-list",
-   "quarantine-list"
+   "document-list"
   ],
   "offene Vorschläge": [
    "site-photo-proposal-decide",
@@ -3353,8 +3391,8 @@
    "proposal-get",
    "proposal-list",
    "review-meeting-proposal-get",
+   "project-check",
    "project-cleanup-confirm",
-   "project-cleanup-propose",
    "annotation-list",
    "document-version-content-replace",
    "review-meeting-start"
@@ -3367,9 +3405,9 @@
    "annotation-list",
    "assignment-remove",
    "project-annotation-list",
+   "project-get",
    "document-archive",
-   "document-bin",
-   "document-bin-run-get"
+   "document-bin"
   ],
   "Verantwortlich zuweisen": [
    "assignment-add",
@@ -3426,28 +3464,28 @@
    "conversation-update"
   ],
   "": [
-   "classification-evaluate",
-   "cross-project-projects",
-   "project-base-get",
+   "project-check",
    "project-cleanup-confirm",
-   "project-cleanup-propose",
-   "project-consistency-check",
    "project-create",
-   "project-delete",
    "project-experience-extract",
-   "project-get"
+   "project-get",
+   "project-intake-change",
+   "project-list",
+   "project-member-list",
+   "project-memory-delete",
+   "project-memory-list"
   ],
   "a project list": [
    "project-list",
    "project-member-list",
+   "folder-list",
+   "project-get",
    "project-memory-list",
    "project-sheet-list",
    "project-upload-list",
    "project-annotation-list",
    "project-task-run-list",
-   "cross-project-projects",
-   "document-list",
-   "folder-list"
+   "document-list"
   ],
   "(a+)+$": []
  }

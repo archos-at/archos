@@ -644,7 +644,7 @@
       "post": {
         "operationId": "project-base-confirm",
         "summary": "Confirm a project’s base knowledge as it reads now",
-        "description": "Stores the base project-base-get shows, resolved again on the server, on the person’s own yes. Send the packs you read; a newer release since refuses it (409) so the person confirms what is current. Needs project:edit.",
+        "description": "Stores the base project-get `view: base` shows, resolved again on the server, on the person’s own yes. Send the packs you read; a newer release since refuses it (409) so the person confirms what is current. Needs project:edit.",
         "tags": [
           "projects"
         ],
@@ -687,7 +687,7 @@
                       ],
                       "additionalProperties": false
                     },
-                    "description": "The packs and sequences of the base the person saw, from project-base-get; a newer release refuses the confirmation (409)."
+                    "description": "The packs and sequences of the base the person saw, from project-get `view: base`; a newer release refuses the confirmation (409)."
                   }
                 },
                 "required": [
@@ -801,7 +801,7 @@
       "post": {
         "operationId": "project-cleanup-confirm",
         "summary": "Move the chosen documents to the bin",
-        "description": "Puts the documents the person chose (`documentIds`) into the bin, all or nothing; restorable for 14 days. `proposedIds` is what project-cleanup-propose suggested, `aiUsed` whether a proposal was used. Never send ids the person did not approve.",
+        "description": "Puts the documents the person chose (`documentIds`) into the bin, all or nothing; restorable for 14 days. `proposedIds` is what project-check `check: cleanup` suggested, `aiUsed` whether a proposal was used. Never send ids the person did not approve.",
         "tags": [
           "projects"
         ],
@@ -1079,7 +1079,7 @@
       "post": {
         "operationId": "project-create",
         "summary": "Create a project",
-        "description": "Creates a project in the organization and returns it with its id. Give a name; optionally the address (typed `address`), a description, and `setup`: `agent` (default) has ARCHOS read the documents afterwards, `self` leaves the profile to the intake wizard. State the site with `country` (`at`, `de`, `ch`, `other`) and, in Austria, `federalState`; without them, an Austrian postal code and place in a typed address suggest the Land for the person to confirm. To add a past project as a reference, pass `closing` with the outcome and months. Call project-same-address-list first to avoid a duplicate. Next: upload documents, then project-intake-get to follow the reading.",
+        "description": "Creates a project in the organization and returns it with its id. Give a name; optionally the address (typed `address`), a description, and `setup`: `agent` (default) has ARCHOS read the documents afterwards, `self` leaves the profile to the intake wizard. State the site with `country` (`at`, `de`, `ch`, `other`) and, in Austria, `federalState`; without them, an Austrian postal code and place in a typed address suggest the Land for the person to confirm. To add a past project as a reference, pass `closing` with the outcome and months. Call project-list `list: same-address` first to avoid a duplicate. Next: upload documents, then project-get `view: intake` to follow the reading.",
         "tags": [
           "projects"
         ],
@@ -1321,7 +1321,7 @@
       "delete": {
         "operationId": "project-delete",
         "summary": "Move a project to the recently deleted list",
-        "description": "Soft-deletes a project; it is purged after the date the response names and can be restored until then (project-restore). Requires `confirmName`, the project’s exact current name, as the dialog does.",
+        "description": "Soft-deletes a project; it is purged after the date the response names and can be restored until then (project-update `set: restore`). Requires `confirmName`, the project’s exact current name, as the dialog does.",
         "tags": [
           "projects"
         ],
@@ -1572,7 +1572,7 @@
       "post": {
         "operationId": "project-intake-building",
         "summary": "Add, rename or remove a building of the project",
-        "description": "One change to the project’s buildings, for a site with several: `add` (the server assigns the id), `rename`, or `remove`, which deletes the building with every value recorded for it and is refused for the last one (409). Ids are `buildings` in project-intake-get.",
+        "description": "One change to the project’s buildings, for a site with several: `add` (the server assigns the id), `rename`, or `remove`, which deletes the building with every value recorded for it and is refused for the last one (409). Ids are `buildings` in project-get `view: intake`.",
         "tags": [
           "projects"
         ],
@@ -1706,7 +1706,7 @@
       "post": {
         "operationId": "project-intake-complete",
         "summary": "Finish the intake review",
-        "description": "Ends the intake review. For a past project created with a closing intent it also closes the project. Call once project-intake-get shows nothing left to decide. Answers `{ intake }`.",
+        "description": "Ends the intake review. For a past project created with a closing intent it also closes the project. Call once project-get `view: intake` shows nothing left to decide. Answers `{ intake }`.",
         "tags": [
           "projects"
         ],
@@ -1760,7 +1760,7 @@
       "post": {
         "operationId": "project-intake-decide",
         "summary": "Decide on intake suggestions",
-        "description": "Applies decisions on what ARCHOS read: `confirm` writes a suggestion (or the alternative at `alternativeIndex`), `dismiss` removes it, `answer` writes the person’s own value, `unknown` records the key as not known, `clear` undoes either. Keys come from project-intake-get. Answers one result per decision, in order, and the intake after them.",
+        "description": "Applies decisions on what ARCHOS read: `confirm` writes a suggestion (or the alternative at `alternativeIndex`), `dismiss` removes it, `answer` writes the person’s own value, `unknown` records the key as not known, `clear` undoes either. Keys come from project-get `view: intake`. Answers one result per decision, in order, and the intake after them.",
         "tags": [
           "projects"
         ],
@@ -1965,7 +1965,7 @@
       "get": {
         "operationId": "project-intake-definition-get",
         "summary": "Read the intake questionnaire",
-        "description": "The static intake questionnaire: the sections and questions, with the keys that project-intake-decide and project-profile-patch use. Read it to learn which key an answer belongs to.",
+        "description": "The static intake questionnaire: the sections and questions, with the keys that project-intake-change `act: decide` and project-update `set: profile-patch` use. Read it to learn which key an answer belongs to.",
         "tags": [
           "projects"
         ],
@@ -2019,7 +2019,7 @@
       "get": {
         "operationId": "project-intake-get",
         "summary": "Read a project’s intake review",
-        "description": "The project setup from the documents as the person sees it: what ARCHOS read from the documents, the suggestions waiting for a decision, reading progress and what is still open. Answers `{ intake }`. Decide on suggestions with project-intake-decide; finish with project-intake-complete.",
+        "description": "The project setup from the documents as the person sees it: what ARCHOS read from the documents, the suggestions waiting for a decision, reading progress and what is still open. Answers `{ intake }`. Decide on suggestions with project-intake-change `act: decide`; finish with project-intake-change `act: complete`.",
         "tags": [
           "projects"
         ],
@@ -2071,7 +2071,7 @@
       "post": {
         "operationId": "project-intake-start",
         "summary": "Start ARCHOS reading the documents",
-        "description": "Starts a reading of the project’s documents now. `scope: \"new\"` reads what is unread; `\"all\"` starts over. A reading already running queues the next. Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-intake-get.",
+        "description": "Starts a reading of the project’s documents now. `scope: \"new\"` reads what is unread; `\"all\"` starts over. A reading already running queues the next. Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-get `view: intake`.",
         "tags": [
           "projects"
         ],
@@ -3239,7 +3239,7 @@
       "put": {
         "operationId": "project-period-set",
         "summary": "Set a project’s start month",
-        "description": "Sets the project’s start month (`startedOn`, YYYY-MM, or null to clear). The end is not set here: closing the project names it (project-status-set). Answers the updated project record.",
+        "description": "Sets the project’s start month (`startedOn`, YYYY-MM, or null to clear). The end is not set here: closing the project names it (project-update `set: status`). Answers the updated project record.",
         "tags": [
           "projects"
         ],
@@ -3313,7 +3313,7 @@
       "get": {
         "operationId": "project-record-get",
         "summary": "Read the project record",
-        "description": "The project record: its period (start and completion month) and the people on it, members and former members included, with their function, company and months. people[].id feeds project-person-update and project-person-delete.",
+        "description": "The project record: its period (start and completion month) and the people on it, members and former members included, with their function, company and months. people[].id feeds project-update `set: person-change` and project-update `set: person-erase`.",
         "tags": [
           "projects"
         ],
@@ -3493,7 +3493,7 @@
       "delete": {
         "operationId": "project-person-delete",
         "summary": "Erase a person from the project record",
-        "description": "Erases one person’s entry from the project record; this is the data-protection erasure and cannot be undone. Works in a closed project too. `personId` is from project-record-get.",
+        "description": "Erases one person’s entry from the project record; this is the data-protection erasure and cannot be undone. Works in a closed project too. `personId` is from project-get `view: record`.",
         "tags": [
           "projects"
         ],
@@ -3514,9 +3514,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The stored person id, from project-record-get (people[].id). A member nobody described yet has no id; add them first."
+              "description": "The stored person id, from project-get `view: record` (people[].id). A member nobody described yet has no id; add them first."
             },
-            "description": "The stored person id, from project-record-get (people[].id). A member nobody described yet has no id; add them first."
+            "description": "The stored person id, from project-get `view: record` (people[].id). A member nobody described yet has no id; add them first."
           }
         ],
         "responses": {
@@ -3555,7 +3555,7 @@
       "patch": {
         "operationId": "project-person-update",
         "summary": "Change a person on the project record",
-        "description": "Replaces one person’s entry with the body given, so send every field (name, function, company, startedOn, endedOn, userId), not only the changed one. `personId` is from project-record-get.",
+        "description": "Replaces one person’s entry with the body given, so send every field (name, function, company, startedOn, endedOn, userId), not only the changed one. `personId` is from project-get `view: record`.",
         "tags": [
           "projects"
         ],
@@ -3576,9 +3576,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The stored person id, from project-record-get (people[].id). A member nobody described yet has no id; add them first."
+              "description": "The stored person id, from project-get `view: record` (people[].id). A member nobody described yet has no id; add them first."
             },
-            "description": "The stored person id, from project-record-get (people[].id). A member nobody described yet has no id; add them first."
+            "description": "The stored person id, from project-get `view: record` (people[].id). A member nobody described yet has no id; add them first."
           }
         ],
         "requestBody": {
@@ -3691,7 +3691,7 @@
       "get": {
         "operationId": "project-profile-get",
         "summary": "Read a project’s profile",
-        "description": "The structured project profile (facts, goals, unknowns, assumptions) with its `profileVersion` and `profileDisplay`. `unknowns` are what a person marked as not known; what is still open is project-intake-get. Read it before project-profile-patch or project-profile-replace.",
+        "description": "The structured project profile (facts, goals, unknowns, assumptions) with its `profileVersion` and `profileDisplay`. `unknowns` are what a person marked as not known; what is still open is project-get `view: intake`. Read it before project-update `set: profile-patch` or project-update `set: profile-replace`.",
         "tags": [
           "projects"
         ],
@@ -3743,7 +3743,7 @@
       "put": {
         "operationId": "project-profile-replace",
         "summary": "Replace a project’s whole profile",
-        "description": "Saves the entire profile from project-profile-get, edited. It overwrites everything, so prefer project-profile-patch for a single change. Needs project:edit. Pass `ifMatch`: the `profileVersion` you read, sent as the If-Match header; a 409 means someone saved meanwhile: read again.",
+        "description": "Saves the entire profile from project-get `view: profile`, edited. It overwrites everything, so prefer project-update `set: profile-patch` for a single change. Needs project:edit. Pass `ifMatch`: the `profileVersion` you read, sent as the If-Match header; a 409 means someone saved meanwhile: read again.",
         "tags": [
           "projects"
         ],
@@ -4820,7 +4820,7 @@
       "post": {
         "operationId": "project-profile-patch",
         "summary": "Change single profile entries",
-        "description": "Applies JSON-patch style operations (`add`, `replace`, `remove`) under /facts, /goals, /unknowns or /assumptions: the safer way to edit one fact. Pass `conversationId` when the change came out of a conversation. Needs project:edit. Answers the updated profile; read project-profile-get for paths.",
+        "description": "Applies JSON-patch style operations (`add`, `replace`, `remove`) under /facts, /goals, /unknowns or /assumptions: the safer way to edit one fact. Pass `conversationId` when the change came out of a conversation. Needs project:edit. Answers the updated profile; read project-get `view: profile` for paths.",
         "tags": [
           "projects"
         ],
@@ -4972,7 +4972,7 @@
       "post": {
         "operationId": "project-restore",
         "summary": "Restore a deleted project",
-        "description": "Brings a soft-deleted project back during its grace period (see project-delete for the purge date). Needs project:manage. Answers `{ status: \"restored\" }`.",
+        "description": "Brings a soft-deleted project back during its grace period (see project-update `set: delete` for the purge date). Needs project:manage. Answers `{ status: \"restored\" }`.",
         "tags": [
           "projects"
         ],
@@ -5182,7 +5182,7 @@
       "put": {
         "operationId": "project-status-set",
         "summary": "Pause, resume or close a project",
-        "description": "Moves a project through its lifecycle: `{ status: \"active\" }` resumes or reopens, `\"paused\"` pauses, `{ status: \"closed\", outcome, endedOn }` closes it with its outcome and completion month (YYYY-MM). Needs project:manage; works on a closed project too. Answers the new status and dates. Before closing, consider project-cleanup-propose.",
+        "description": "Moves a project through its lifecycle: `{ status: \"active\" }` resumes or reopens, `\"paused\"` pauses, `{ status: \"closed\", outcome, endedOn }` closes it with its outcome and completion month (YYYY-MM). Needs project:manage; works on a closed project too. Answers the new status and dates. Before closing, consider project-check `check: cleanup`.",
         "tags": [
           "projects"
         ],
@@ -7573,7 +7573,7 @@
       "delete": {
         "operationId": "document-role-clear",
         "summary": "Clear a document-role binding",
-        "description": "Removes one role binding; the document itself stays. Binding ids come from document-role-list. Declare the role again with document-role-declare.",
+        "description": "Removes one role binding; the document itself stays. Binding ids come from project-get `view: document-roles`. Declare the role again with document-role-declare.",
         "tags": [
           "documents"
         ],
@@ -7594,9 +7594,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The role binding id, from document-role-list."
+              "description": "The role binding id, from project-get `view: document-roles`."
             },
-            "description": "The role binding id, from document-role-list."
+            "description": "The role binding id, from project-get `view: document-roles`."
           }
         ],
         "responses": {
@@ -26334,7 +26334,7 @@
       "get": {
         "operationId": "inbox-list",
         "summary": "List the person’s inbox",
-        "description": "The person’s own inbox, newest first. `filter`: `requests` (waits on them), `unread`, `pending` (unread OR open request), `archived`, `all` (default); `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` item of a project upload carries `uploadReport`: documents read by document type, new findings (read them with project-document-findings), references the project cannot resolve and pages not read in full.",
+        "description": "The person’s own inbox, newest first. `filter`: `requests` (waits on them), `unread`, `pending` (unread OR open request), `archived`, `all` (default); `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` item of a project upload carries `uploadReport`: documents read by document type, new findings (read them with project-get `view: findings`), references the project cannot resolve and pages not read in full.",
         "tags": [
           "collaboration"
         ],
@@ -31631,7 +31631,7 @@
       "get": {
         "operationId": "base-knowledge-edition-as-of",
         "summary": "Which edition of a law or norm applied on a date or to a permit procedure",
-        "description": "Which edition applied when something was submitted. Ask by `asOf`, by `projectId` and `procedureId` (profile facts filed_on@p1, decided_on@p1, …), or by the procedure. The reference-date rule and the editions’ transitions decide. `undetermined` says what is missing; an unknown date is never today. `inForceTo` is the first day an edition no longer holds. It reads one work’s own editions; which edition a law made binding at a site on a day (a guideline or standard a law names) is project-base-get with `asOf`.",
+        "description": "Which edition applied when something was submitted. Ask by `asOf`, by `projectId` and `procedureId` (profile facts filed_on@p1, decided_on@p1, …), or by the procedure. The reference-date rule and the editions’ transitions decide. `undetermined` says what is missing; an unknown date is never today. `inForceTo` is the first day an edition no longer holds. It reads one work’s own editions; which edition a law made binding at a site on a day (a guideline or standard a law names) is project-get `view: base` with `asOf`.",
         "tags": [
           "knowledge"
         ],
@@ -33511,7 +33511,7 @@
       "get": {
         "operationId": "site-resolve",
         "summary": "Resolve a site address against official registers",
-        "description": "Looks a typed address (`q`) up in the official registers hosted here (Austria: BEV); nothing goes to a third party. `verified`: one register address, with `site` (country, `state`, `municipality`, territory `chain`, competent `authority`: `decided`, or `undetermined` with a reason). `unverified`: a `reason` and up to 8 `candidates` to ask the person about; never treat it as placed. Then project-site-set with an `addressId`.",
+        "description": "Looks a typed address (`q`) up in the official registers hosted here (Austria: BEV); nothing goes to a third party. `verified`: one register address, with `site` (country, `state`, `municipality`, territory `chain`, competent `authority`: `decided`, or `undetermined` with a reason). `unverified`: a `reason` and up to 8 `candidates` to ask the person about; never treat it as placed. Then project-update `set: site` with an `addressId`.",
         "tags": [
           "knowledge"
         ],

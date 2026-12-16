@@ -34,7 +34,7 @@ const officeFolderParams = z.object({
   folderId: z.string().describe('The folder id, from folder-list.'),
 })
 const bindingParams = projectParams.extend({
-  bindingId: z.string().describe('The role binding id, from document-role-list.'),
+  bindingId: z.string().describe('The role binding id, from project-get `view: document-roles`.'),
 })
 const batchParams = z.object({
   id: z.string().describe('The upload batch id, the uuid given to upload-batch-open.'),
@@ -288,7 +288,7 @@ export const foldersOperations = [
     domain: 'documents',
     summary: 'Clear a document-role binding',
     description:
-      'Removes one role binding; the document itself stays. Binding ids come from document-role-list. ' +
+      'Removes one role binding; the document itself stays. Binding ids come from project-get `view: document-roles`. ' +
       'Declare the role again with document-role-declare.',
     method: 'DELETE',
     path: '/api/projects/[id]/document-roles/[bindingId]',

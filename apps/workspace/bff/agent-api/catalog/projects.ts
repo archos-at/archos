@@ -48,7 +48,7 @@ const personParams = projectParams.extend({
   personId: z
     .string()
     .describe(
-      'The stored person id, from project-record-get (people[].id). A member nobody described yet has no id; add them first.'
+      'The stored person id, from project-get `view: record` (people[].id). A member nobody described yet has no id; add them first.'
     ),
 })
 
@@ -98,7 +98,7 @@ export const projectsOperations = [
     summary: 'Move a project to the recently deleted list',
     description:
       'Soft-deletes a project; it is purged after the date the response names and can be restored until then ' +
-      '(project-restore). Requires `confirmName`, the project’s exact current name, as the dialog does.',
+      '(project-update `set: restore`). Requires `confirmName`, the project’s exact current name, as the dialog does.',
     method: 'DELETE',
     path: '/api/projects/[id]',
     params: projectParams,
@@ -116,8 +116,8 @@ export const projectsOperations = [
       'a description, and `setup`: `agent` (default) has ' + PRODUCT_NAME + ' read the documents afterwards, `self` leaves the profile to the intake wizard. ' +
       'State the site with `country` (`at`, `de`, `ch`, `other`) and, in Austria, `federalState`; without them, an Austrian postal code ' +
       'and place in a typed address suggest the Land for the person to confirm. ' +
-      'To add a past project as a reference, pass `closing` with the outcome and months. Call project-same-address-list first to avoid a duplicate. ' +
-      'Next: upload documents, then project-intake-get to follow the reading.',
+      'To add a past project as a reference, pass `closing` with the outcome and months. Call project-list `list: same-address` first to avoid a duplicate. ' +
+      'Next: upload documents, then project-get `view: intake` to follow the reading.',
     method: 'POST',
     path: '/api/projects',
     body: createProjectSchema,
@@ -153,7 +153,7 @@ export const projectsOperations = [
     summary: 'Pause, resume or close a project',
     description:
       'Moves a project through its lifecycle: `{ status: "active" }` resumes or reopens, `"paused"` pauses, `{ status: "closed", outcome, endedOn }` closes it with its outcome ' +
-      'and completion month (YYYY-MM). Needs project:manage; works on a closed project too. Answers the new status and dates. Before closing, consider project-cleanup-propose.',
+      'and completion month (YYYY-MM). Needs project:manage; works on a closed project too. Answers the new status and dates. Before closing, consider project-check `check: cleanup`.',
     method: 'PUT',
     path: '/api/projects/[id]/status',
     params: projectParams,
@@ -165,7 +165,7 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Restore a deleted project',
     description:
-      'Brings a soft-deleted project back during its grace period (see project-delete for the purge date). ' +
+      'Brings a soft-deleted project back during its grace period (see project-update `set: delete` for the purge date). ' +
       'Needs project:manage. Answers `{ status: "restored" }`.',
     method: 'POST',
     path: '/api/projects/[id]/restore',
@@ -303,7 +303,7 @@ export const projectsOperations = [
     summary: 'Read a project’s profile',
     description:
       'The structured project profile (facts, goals, unknowns, assumptions) with its `profileVersion` and `profileDisplay`. `unknowns` are what a person marked as not known; ' +
-      'what is still open is project-intake-get. Read it before project-profile-patch or project-profile-replace.',
+      'what is still open is project-get `view: intake`. Read it before project-update `set: profile-patch` or project-update `set: profile-replace`.',
     method: 'GET',
     path: '/api/projects/[id]/profile',
     params: projectParams,
@@ -314,7 +314,7 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Replace a project’s whole profile',
     description:
-      'Saves the entire profile from project-profile-get, edited. It overwrites everything, so prefer project-profile-patch for a single change. ' +
+      'Saves the entire profile from project-get `view: profile`, edited. It overwrites everything, so prefer project-update `set: profile-patch` for a single change. ' +
       'Needs project:edit. Pass `ifMatch`: the `profileVersion` you read, sent as the If-Match header; a 409 means someone saved meanwhile: read again.',
     method: 'PUT',
     path: '/api/projects/[id]/profile',
@@ -344,7 +344,7 @@ export const projectsOperations = [
     summary: 'Change single profile entries',
     description:
       'Applies JSON-patch style operations (`add`, `replace`, `remove`) under /facts, /goals, /unknowns or /assumptions: the safer way to edit one fact. ' +
-      'Pass `conversationId` when the change came out of a conversation. Needs project:edit. Answers the updated profile; read project-profile-get for paths.',
+      'Pass `conversationId` when the change came out of a conversation. Needs project:edit. Answers the updated profile; read project-get `view: profile` for paths.',
     method: 'POST',
     path: '/api/projects/[id]/profile/patches',
     params: projectParams,
@@ -367,7 +367,7 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Read the intake questionnaire',
     description:
-      'The static intake questionnaire: the sections and questions, with the keys that project-intake-decide and project-profile-patch use. ' +
+      'The static intake questionnaire: the sections and questions, with the keys that project-intake-change `act: decide` and project-update `set: profile-patch` use. ' +
       'Read it to learn which key an answer belongs to.',
     method: 'GET',
     path: '/api/projects/[id]/intake-definition',
@@ -380,7 +380,7 @@ export const projectsOperations = [
     summary: 'Read a project’s intake review',
     description:
       'The project setup from the documents as the person sees it: what ' + PRODUCT_NAME + ' read from the documents, the suggestions waiting for a decision, reading progress and what is still open. ' +
-      'Answers `{ intake }`. Decide on suggestions with project-intake-decide; finish with project-intake-complete.',
+      'Answers `{ intake }`. Decide on suggestions with project-intake-change `act: decide`; finish with project-intake-change `act: complete`.',
     method: 'GET',
     path: '/api/projects/[id]/intake',
     params: projectParams,
@@ -392,7 +392,7 @@ export const projectsOperations = [
     summary: 'Start ' + PRODUCT_NAME + ' reading the documents',
     description:
       'Starts a reading of the project’s documents now. `scope: "new"` reads what is unread; `"all"` starts over. A reading already running queues the next. ' +
-      'Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-intake-get.',
+      'Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-get `view: intake`.',
     method: 'POST',
     path: '/api/projects/[id]/intake',
     params: projectParams,
@@ -405,7 +405,7 @@ export const projectsOperations = [
     summary: 'Decide on intake suggestions',
     description:
       'Applies decisions on what ' + PRODUCT_NAME + ' read: `confirm` writes a suggestion (or the alternative at `alternativeIndex`), `dismiss` removes it, `answer` writes the person’s own value, ' +
-      '`unknown` records the key as not known, `clear` undoes either. Keys come from project-intake-get. Answers one result per decision, in order, and the intake after them.',
+      '`unknown` records the key as not known, `clear` undoes either. Keys come from project-get `view: intake`. Answers one result per decision, in order, and the intake after them.',
     method: 'POST',
     path: '/api/projects/[id]/intake/decisions',
     params: projectParams,
@@ -418,7 +418,7 @@ export const projectsOperations = [
     summary: 'Add, rename or remove a building of the project',
     description:
       'One change to the project’s buildings, for a site with several: `add` (the server assigns the id), `rename`, or `remove`, which deletes the building with every value recorded for it and is refused for the last one (409). ' +
-      'Ids are `buildings` in project-intake-get.',
+      'Ids are `buildings` in project-get `view: intake`.',
     method: 'POST',
     path: '/api/projects/[id]/intake/buildings',
     params: projectParams,
@@ -431,7 +431,7 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Finish the intake review',
     description:
-      'Ends the intake review. For a past project created with a closing intent it also closes the project. Call once project-intake-get shows nothing left to decide. Answers `{ intake }`.',
+      'Ends the intake review. For a past project created with a closing intent it also closes the project. Call once project-get `view: intake` shows nothing left to decide. Answers `{ intake }`.',
     method: 'POST',
     path: '/api/projects/[id]/intake/complete',
     params: projectParams,
@@ -443,7 +443,7 @@ export const projectsOperations = [
     summary: 'Read the project record',
     description:
       'The project record: its period (start and completion month) and the people on it, members and former members included, with their function, company and months. ' +
-      'people[].id feeds project-person-update and project-person-delete.',
+      'people[].id feeds project-update `set: person-change` and project-update `set: person-erase`.',
     method: 'GET',
     path: '/api/projects/[id]/project-record',
     params: projectParams,
@@ -454,7 +454,7 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Set a project’s start month',
     description:
-      'Sets the project’s start month (`startedOn`, YYYY-MM, or null to clear). The end is not set here: closing the project names it (project-status-set). ' +
+      'Sets the project’s start month (`startedOn`, YYYY-MM, or null to clear). The end is not set here: closing the project names it (project-update `set: status`). ' +
       'Answers the updated project record.',
     method: 'PUT',
     path: '/api/projects/[id]/project-record',
@@ -482,7 +482,7 @@ export const projectsOperations = [
     summary: 'Change a person on the project record',
     description:
       'Replaces one person’s entry with the body given, so send every field (name, function, company, startedOn, endedOn, userId), not only the changed one. ' +
-      '`personId` is from project-record-get.',
+      '`personId` is from project-get `view: record`.',
     method: 'PATCH',
     path: '/api/projects/[id]/people/[personId]',
     params: personParams,
@@ -496,7 +496,7 @@ export const projectsOperations = [
     summary: 'Erase a person from the project record',
     description:
       'Erases one person’s entry from the project record; this is the data-protection erasure and cannot be undone. ' +
-      'Works in a closed project too. `personId` is from project-record-get.',
+      'Works in a closed project too. `personId` is from project-get `view: record`.',
     method: 'DELETE',
     path: '/api/projects/[id]/people/[personId]',
     params: personParams,
@@ -549,7 +549,7 @@ export const projectsOperations = [
     summary: 'Move the chosen documents to the bin',
     description:
       'Puts the documents the person chose (`documentIds`) into the bin, all or nothing; restorable for 14 days. ' +
-      '`proposedIds` is what project-cleanup-propose suggested, `aiUsed` whether a proposal was used. Never send ids the person did not approve.',
+      '`proposedIds` is what project-check `check: cleanup` suggested, `aiUsed` whether a proposal was used. Never send ids the person did not approve.',
     method: 'POST',
     path: '/api/projects/[id]/cleanup',
     params: projectParams,
