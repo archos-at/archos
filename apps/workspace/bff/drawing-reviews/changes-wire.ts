@@ -113,7 +113,13 @@ export const revisionFactsSchema = z.object({
 })
 export type RevisionFactsView = z.infer<typeof revisionFactsSchema>
 
+export const COMPARISON_STATUSES = ['compared', 'comparing', 'reading', 'none'] as const
+export type ComparisonStatus = (typeof COMPARISON_STATUSES)[number]
+
 export const revisionChangesResponseSchema = z.object({
+  status: z.enum(COMPARISON_STATUSES),
+  askAgainInSeconds: z.number().int().nullable(),
+  unlisted: z.number().int(),
   comparisons: z.array(comparisonViewSchema),
   changes: z.array(changeViewSchema),
   answers: z.array(answerViewSchema),

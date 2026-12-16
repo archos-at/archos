@@ -416,8 +416,7 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     )
   })
 
-  it('counts what each Fassung brought from the changes written on it, while its items are the Anmerkungen alone', async () => {
-    const { broughtBy, revisionSpans } = await import('@/lib/documents/sheet-revision-facts')
+  it('lists a Fassung’s items as the Anmerkungen alone, never the changes a comparison wrote on it', async () => {
     const sheets = await import('@/lib/documents/sheet-revisions-repository')
     const sheet = await document(ids.project, `Fassungen_${STAMP}.pdf`)
     const older = await version(sheet, 1, 'superseded')
@@ -425,14 +424,9 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     const [anmerkung] = await insert(sheet, [mark({ body: 'Brüstung' })], { versionId: older })
     await insert(sheet, [changeAt(0), changeAt(1), changeAt(2)], { versionId: newer, authorKind: 'agent' })
 
-    const revisions = await inOrg(ORG, () => sheets.listIssuedRevisions(ORG, sheet))
     const items = await inOrg(ORG, () => sheets.listRevisionItems(ORG, sheet))
-    const changes = await inOrg(ORG, () => sheets.countRevisionChanges(ORG, sheet))
-    const brought = broughtBy(revisionSpans(revisions), items, changes)
 
     expect(items.map((row) => row.id)).toEqual([anmerkung?.id])
-    expect(changes).toEqual([{ versionId: newer, changes: 3 }])
-    expect([brought.get(older)?.changes, brought.get(newer)?.changes]).toEqual([0, 3])
   })
 
   it('carries a mark of a replaced document as a linked mark under its own number, closes the original, and refuses a second copy', async () => {

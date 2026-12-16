@@ -75,6 +75,7 @@ const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
   'bff/session-documents/service.ts: await answeredStatusOf(session, documentId)':
     'the row read back after the declaration, answered to the uploader, not a write',
   'bff/documents/document-details.ts: reconciled.status': 'a reconciled status, returned to the caller',
+  'bff/documents/document-details.ts: compared.status': 'the state of the revision comparison, answered to the caller; not documents.status',
   'bff/documents/list-projection.ts: row.status': 'a row being serialized, not a write',
   'bff/documents/shelf-listing.ts: row.status': 'a row handed to the retry rule, not a write',
   "bff/documents/announce-settled.ts: row.status as FinishedIngest['status']":
