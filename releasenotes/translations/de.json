@@ -5800,6 +5800,10 @@
     "de": "Das 3D-Modell flackert nicht mehr, wenn ein Panel geöffnet oder das Fenster in der Größe geändert wird. Teile, die früher erst nach dem Verschieben des Modells sichtbar waren, werden jetzt dargestellt, sobald sie bereit sind."
   },
   {
+    "en": "The 3D view no longer draws rooms as tinted boxes, which flickered as dark triangles on the floors and looked like glass where a room had no wall. A room still appears once you select it.",
+    "de": "Die 3D-Ansicht stellt Räume nicht mehr als eingefärbte Boxen dar, die auf den Böden als dunkle Dreiecke flackerten und dort wie Glas wirkten, wo einem Raum eine Wand fehlte. Ein Raum wird weiterhin angezeigt, sobald Sie ihn auswählen."
+  },
+  {
     "en": "The 3D view of an IFC model now shows its grid axes on the ground, tagged at their ends. A tag the building hides fades back once the view comes to rest.",
     "de": "Die 3D-Ansicht eines IFC-Modells zeigt jetzt die Rasterachsen am Boden mit Beschriftungen an ihren Enden. Eine vom Gebäude verdeckte Beschriftung wird wieder eingeblendet, sobald die Ansicht zur Ruhe kommt."
   },
