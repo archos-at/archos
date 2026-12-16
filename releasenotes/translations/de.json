@@ -3540,6 +3540,10 @@
     "de": "Jede Antwort, auch der lange Recherchebericht, folgt jetzt demselben Stil: die Antwort zuerst, Vorbehalte zuletzt und einzeln, Zahlen in der Schreibweise der Richtlinie."
   },
   {
+    "en": "Every assistant you connect can now work through your documents the way the built-in one does: see what a project holds folder by folder, list a plan's revisions and what changed, find files, find an exact word and read a page, each with its source. The built-in assistant reads them the same way, so what it reads and cites looks as before.",
+    "de": "Jeder Assistent, den Sie verbinden, kann jetzt genauso mit Ihren Dokumenten arbeiten wie der integrierte: sehen, was ein Projekt Ordner für Ordner enthält, die Revisionen eines Plans und die Änderungen auflisten, Dateien finden, nach einem exakten Wort suchen und eine Seite lesen – jeweils mit Quellenangabe. Der integrierte Assistent liest die Dokumente auf dieselbe Weise, daher sieht das, was er liest und zitiert, aus wie bisher."
+  },
+  {
     "en": "Every attempt to start a task now appears under Aufgaben, including runs that were skipped or failed before they began, each with its reason.",
     "de": "Jeder Startversuch einer Aufgabe steht jetzt unter „Aufgaben“, auch Läufe, die übersprungen wurden oder schon vor ihrem Start fehlgeschlagen sind, jeweils mit dem Grund."
   },
