@@ -261,6 +261,18 @@ read, with the audience read once per MCP request):
   any read's target, and always rides the turn's own signed envelope: named
   none, it reads the turn's project; named another, it is refused with
   `other_project`. A turn never signs a new envelope.
+- **The person's own shelf** („Meine Ablage“, ADR-0193). A read that names
+  `scope: personal`, a document on that shelf, or a route under
+  `/api/personal-shelf/` (`servesOwnShelf`, `operation.ts`: its folders and its
+  bin, `folder-list` and `folder-change` with `shelf: personal`) runs only once
+  the shelf is admitted for the turn (`admitPersonalShelfRead`): in a
+  conversation without a project that is the person's alone, under the turn's
+  signed decision, recorded on the chat. Anywhere else it is refused with
+  `READ_REFUSALS.personalShelf`; a turn without a conversation is refused it
+  outright. A person's own token reaches their shelf through the `mcp` door and
+  no other door reaches anyone's (`mayReachPersonalShelf`); every route names
+  the caller's own shelf, never another person's (`requireShelfRead`,
+  `requireShelfWrite`).
 - **Unchanged.** A read whose answer can carry any project's content without
   naming one declares `spansProjects` in the catalog (`always`: similar
   passages, the project list, the inbox, the holds, quarantine and deletion
@@ -1180,7 +1192,9 @@ with a discriminator, `view` on a read and `act` on a write, and a variant per v
 operation as it was: it keeps its route, schemas, annotations, `sensitivity`,
 `feature` and confirmation flags, and its exposure row is keyed `op#value` in
 `exposure.config.ts`. A pair of project and office-shelf routes is one variant
-picked by `shelf` (a project id, or `office_shelf`). One call runs exactly one
+picked by `shelf` (a project id, or `office_shelf`); where the person's own shelf
+has the same route, it is the third (`personal`), and a variant without one
+refuses `shelf: personal` naming the shelves it has. One call runs exactly one
 route; `describe-operation` with `variant` shows one branch, and a refusal points
 at it. Confirmation judges the variant the input
 picks, while the MCP annotation stays worst case: the value lines mark the

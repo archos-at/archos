@@ -35,6 +35,7 @@ const BASELINE: readonly string[] = [
   'organization-member-list',
   'organization-model-config-version-list',
   'organization-role-list',
+  'personal-shelf-folder-list',
   'platform-card-list',
   'platform-lesson-list',
   'platform-profiler-conversation-list',

@@ -1,20 +1,20 @@
 import { type VariantOfRoute, variantKey } from '../variants'
 import { SENSITIVE_ROUTES } from './sensitive-routes'
 
-type ShelfRouteNames = { readonly project: string; readonly office: string }
+type ShelfRouteNames = { readonly project: string; readonly office: string; readonly personal?: string }
 
 export const MERGED_ROUTES = {
   'folder-list': {
-    folders: { project: 'project-folder-list', office: 'office-shelf-folder-list' },
-    bin: { project: 'project-folder-bin-list', office: 'office-shelf-folder-bin-list' },
+    folders: { project: 'project-folder-list', office: 'office-shelf-folder-list', personal: 'personal-shelf-folder-list' },
+    bin: { project: 'project-folder-bin-list', office: 'office-shelf-folder-bin-list', personal: 'personal-shelf-folder-bin-list' },
   },
   'folder-change': {
-    create: { project: 'project-folder-create', office: 'office-shelf-folder-create' },
-    ensure: { project: 'project-folder-ensure', office: 'office-shelf-folder-ensure' },
-    update: { project: 'project-folder-update', office: 'office-shelf-folder-update' },
-    bin: { project: 'project-folder-delete', office: 'office-shelf-folder-delete' },
-    restore: { project: 'project-folder-restore', office: 'office-shelf-folder-restore' },
-    purge: { project: 'project-folder-bin-purge', office: 'office-shelf-folder-bin-purge' },
+    create: { project: 'project-folder-create', office: 'office-shelf-folder-create', personal: 'personal-shelf-folder-create' },
+    ensure: { project: 'project-folder-ensure', office: 'office-shelf-folder-ensure', personal: 'personal-shelf-folder-ensure' },
+    update: { project: 'project-folder-update', office: 'office-shelf-folder-update', personal: 'personal-shelf-folder-update' },
+    bin: { project: 'project-folder-delete', office: 'office-shelf-folder-delete', personal: 'personal-shelf-folder-delete' },
+    restore: { project: 'project-folder-restore', office: 'office-shelf-folder-restore', personal: 'personal-shelf-folder-restore' },
+    purge: { project: 'project-folder-bin-purge', office: 'office-shelf-folder-bin-purge', personal: 'personal-shelf-folder-bin-purge' },
   },
   'document-list': {
     documents: 'document-list',
@@ -566,6 +566,7 @@ for (const [operation, variants] of Object.entries(MERGED_ROUTES)) {
         : [
             [names.project, { operation, variant, shelf: 'project' }],
             [names.office, { operation, variant, shelf: 'office' }],
+            ...(names.personal ? [[names.personal, { operation, variant, shelf: 'personal' }] as [string, VariantOfRoute]] : []),
           ]
     for (const [route, of] of entries) {
       if (OF_ROUTE.has(route)) throw new Error(`${route} is a variant of two operations`)

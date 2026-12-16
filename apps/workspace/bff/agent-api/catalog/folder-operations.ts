@@ -1,28 +1,35 @@
 import { mergeOperations } from '../variants'
 import { binOperations } from './bins'
 import { foldersOperations } from './folders'
+import { personalShelfOperations } from './personal-shelf'
 import { MERGED_ROUTES } from './merged-routes'
 import { routeNamed } from './route-named'
 
-type FolderRouteName = (typeof foldersOperations | typeof binOperations)[number]['name']
+type FolderRouteName = (typeof foldersOperations | typeof binOperations | typeof personalShelfOperations)[number]['name']
 
-const route = <const N extends FolderRouteName>(name: N) => routeNamed([...foldersOperations, ...binOperations], name)
+const route = <const N extends FolderRouteName>(name: N) => routeNamed([...foldersOperations, ...binOperations, ...personalShelfOperations], name)
 
-const onShelves = <const P extends FolderRouteName, const O extends FolderRouteName>(names: { project: P; office: O }) => ({
+const onShelves = <const P extends FolderRouteName, const O extends FolderRouteName, const M extends FolderRouteName>(names: {
+  project: P
+  office: O
+  personal: M
+}) => ({
   project: route(names.project),
   office: route(names.office),
+  personal: route(names.personal),
 })
 
 const LIST = MERGED_ROUTES['folder-list']
 const CHANGE = MERGED_ROUTES['folder-change']
 
 const SHELF =
-  '`shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf.'
+  '`shelf` names whose folders: a project id (from project-list), `office_shelf` for the office shelf, or `personal` for ' +
+  'the caller’s own shelf („Meine Ablage“), which only its owner reaches.'
 
 export const folderList = mergeOperations({
   name: 'folder-list',
   domain: 'folders',
-  summary: 'List the folders of a project or the office shelf, or its bin',
+  summary: 'List the folders of a project, the office shelf or the caller’s own shelf, or its bin',
   description:
     `The folder tree of one shelf in one call. ${SHELF} \`view\` picks what: \`folders\` (the default) is every folder the ` +
     'person may read, with its id, name, parent, path and their own access (`query.counts: true` adds document counts on a ' +
