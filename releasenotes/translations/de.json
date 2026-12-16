@@ -8248,6 +8248,10 @@
     "de": "Während die Seitenleiste Ihre letzten Chats lädt, erscheinen graue Platzhalterzeilen, die etwas höher und besser lesbar sind. Die Liste erscheint nicht mehr verspätet oder plötzlich."
   },
   {
+    "en": "While you walk through a model, a small plan of your storey in the corner shows where you stand and where you look. Click a spot on it to go there without turning.",
+    "de": "Während Sie ein Modell begehen, zeigt ein kleiner Grundriss Ihres Geschosses in der Ecke Ihren Standort und Ihre Blickrichtung. Klicken Sie auf eine Stelle darin, um dorthin zu wechseln, ohne sich zu drehen."
+  },
+  {
     "en": "Whoever commissioned a report can now release it. Piloti files a report under the name of the person who asked for it, and that person was treated as its author and so could not release it.",
     "de": "Wer einen Bericht in Auftrag gegeben hat, kann ihn jetzt selbst freigeben. Piloti legt einen Bericht im Namen der Person ab, die ihn angefordert hat, und diese Person galt als Urheber und durfte ihn deshalb nicht freigeben."
   },
