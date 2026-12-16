@@ -29,21 +29,21 @@ type DocumentRouteName = (typeof ROUTES)[number]['name']
 
 const route = <const N extends DocumentRouteName>(name: N) => routeNamed(ROUTES, name)
 
-const LIST = MERGED_ROUTES['document-list']
-const GET = MERGED_ROUTES['document-get']
-const READ = MERGED_ROUTES['document-read']
-const FIND = MERGED_ROUTES['document-find']
-const UPLOAD = MERGED_ROUTES['document-upload']
-const UPLOAD_BATCH = MERGED_ROUTES['document-upload-batch']
-const UPDATE = MERGED_ROUTES['document-update']
-const REINGEST = MERGED_ROUTES['document-reingest']
+const LIST_ROUTES = MERGED_ROUTES['document-list']
+const GET_ROUTES = MERGED_ROUTES['document-get']
+const READ_ROUTES = MERGED_ROUTES['document-read']
+const FIND_ROUTES = MERGED_ROUTES['document-find']
+const UPLOAD_ROUTES = MERGED_ROUTES['document-upload']
+const UPLOAD_BATCH_ROUTES = MERGED_ROUTES['document-upload-batch']
+const UPDATE_ROUTES = MERGED_ROUTES['document-update']
+const REINGEST_ROUTES = MERGED_ROUTES['document-reingest']
 
 const DOCUMENT_ID = '`params.id`, a document id from document-list, workspace-search or document-find'
 
 export const documentList = mergeOperations({
   name: 'document-list',
   domain: 'documents',
-  summary: 'List what a shelf holds: its documents, counts per folder, the sheet index, the upload history, held and deleted files',
+  summary: 'List what a shelf holds: its documents, counts per folder, the sheet index, the upload history, held files and pending deletions',
   description:
     'What a project, the office shelf or the person’s own shelf holds, a page at a time (pass `nextCursor` back as ' +
     '`cursor`). `view`: `documents` (the default) the documents with name, folder, author, state and version, by ' +
@@ -58,13 +58,13 @@ export const documentList = mergeOperations({
   discriminator: 'view',
   defaultValue: 'documents',
   variants: {
-    documents: route(LIST.documents),
-    summary: route(LIST.summary),
-    sheets: route(LIST.sheets),
-    uploads: route(LIST.uploads),
-    'upload-batch': route(LIST['upload-batch']),
-    quarantine: route(LIST.quarantine),
-    deletions: route(LIST.deletions),
+    documents: route(LIST_ROUTES.documents),
+    summary: route(LIST_ROUTES.summary),
+    sheets: route(LIST_ROUTES.sheets),
+    uploads: route(LIST_ROUTES.uploads),
+    'upload-batch': route(LIST_ROUTES['upload-batch']),
+    quarantine: route(LIST_ROUTES.quarantine),
+    deletions: route(LIST_ROUTES.deletions),
   },
 })
 
@@ -83,13 +83,13 @@ export const documentGet = mergeOperations({
   discriminator: 'view',
   defaultValue: 'row',
   variants: {
-    row: route(GET.row),
-    status: route(GET.status),
-    download: route(GET.download),
-    preview: route(GET.preview),
-    file: route(GET.file),
-    thumbnail: route(GET.thumbnail),
-    quarantine: route(GET.quarantine),
+    row: route(GET_ROUTES.row),
+    status: route(GET_ROUTES.status),
+    download: route(GET_ROUTES.download),
+    preview: route(GET_ROUTES.preview),
+    file: route(GET_ROUTES.file),
+    thumbnail: route(GET_ROUTES.thumbnail),
+    quarantine: route(GET_ROUTES.quarantine),
   },
 })
 
@@ -107,20 +107,20 @@ export const documentRead = mergeOperations({
     'knowledge-search; a page as an image: document-look.',
   discriminator: 'how',
   variants: {
-    text: route(READ.text),
-    visual: route(READ.visual),
-    model: route(READ.model),
-    rooms: route(READ.rooms),
-    'rooms-export': route(READ['rooms-export']),
-    calibrations: route(READ.calibrations),
-    measure: route(READ.measure),
+    text: route(READ_ROUTES.text),
+    visual: route(READ_ROUTES.visual),
+    model: route(READ_ROUTES.model),
+    rooms: route(READ_ROUTES.rooms),
+    'rooms-export': route(READ_ROUTES['rooms-export']),
+    calibrations: route(READ_ROUTES.calibrations),
+    measure: route(READ_ROUTES.measure),
   },
 })
 
 export const documentFind = mergeOperations({
   name: 'document-find',
   domain: 'documents',
-  summary: 'Find documents by file name, check names before an upload, find what a new file replaces or passages like one; complete or export a search',
+  summary: 'Find documents by file name, check which file names a shelf already holds before an upload, find what a new file replaces or passages like one; complete or export a search',
   description:
     'Read-only lookups beside workspace-search. With `names` on a project (`projectId`, from project-list) or the ' +
     'office shelf (`scope: office_shelf`), `mode`: `name` resolves exact file names to listing rows (a name without a ' +
@@ -132,19 +132,19 @@ export const documentFind = mergeOperations({
     'register file (`query.format`: csv or xlsx). Search by meaning or content with workspace-search.',
   discriminator: 'mode',
   variants: {
-    name: route(FIND.name),
-    'name-match': route(FIND['name-match']),
-    'revision-candidates': route(FIND['revision-candidates']),
-    'similar-passage': route(FIND['similar-passage']),
-    suggest: route(FIND.suggest),
-    export: route(FIND.export),
+    name: route(FIND_ROUTES.name),
+    'name-match': route(FIND_ROUTES['name-match']),
+    'revision-candidates': route(FIND_ROUTES['revision-candidates']),
+    'similar-passage': route(FIND_ROUTES['similar-passage']),
+    suggest: route(FIND_ROUTES.suggest),
+    export: route(FIND_ROUTES.export),
   },
 })
 
 export const documentUpload = mergeOperations({
   name: 'document-upload',
   domain: 'documents',
-  summary: 'Upload a file to a project, the office shelf or a conversation, as the next revision of a sheet, as base knowledge, or file a drawn diagram',
+  summary: 'Upload a file to a project or the office shelf, attach one to a conversation, add the next revision of a sheet or base knowledge, or file a drawn diagram',
   description:
     'Stores one file, `body.files[0]` as { name, mimeType, contentBase64 }, within the size each value states. `as`: ' +
     '`file` (the default) onto a shelf, `body.fields.projectId` (from project-list) or `scope: office_shelf`, ' +
@@ -158,12 +158,12 @@ export const documentUpload = mergeOperations({
   discriminator: 'as',
   defaultValue: 'file',
   variants: {
-    file: route(UPLOAD.file),
-    conversation: route(UPLOAD.conversation),
-    revision: route(UPLOAD.revision),
-    diagram: route(UPLOAD.diagram),
-    'base-knowledge': route(UPLOAD['base-knowledge']),
-    edition: route(UPLOAD.edition),
+    file: route(UPLOAD_ROUTES.file),
+    conversation: route(UPLOAD_ROUTES.conversation),
+    revision: route(UPLOAD_ROUTES.revision),
+    diagram: route(UPLOAD_ROUTES.diagram),
+    'base-knowledge': route(UPLOAD_ROUTES['base-knowledge']),
+    edition: route(UPLOAD_ROUTES.edition),
   },
 })
 
@@ -179,8 +179,8 @@ export const documentUploadBatch = mergeOperations({
     'row. Only the uploader seals it or reads it back (document-list `view: upload-batch`).',
   discriminator: 'act',
   variants: {
-    open: route(UPLOAD_BATCH.open),
-    seal: route(UPLOAD_BATCH.seal),
+    open: route(UPLOAD_BATCH_ROUTES.open),
+    seal: route(UPLOAD_BATCH_ROUTES.seal),
   },
 })
 
@@ -203,18 +203,18 @@ export const documentUpdate = mergeOperations({
     'many documents at once with file-run-start.',
   discriminator: 'act',
   variants: {
-    rename: route(UPDATE.rename),
-    move: route(UPDATE.move),
-    tags: route(UPDATE.tags),
-    archive: route(UPDATE.archive),
-    unarchive: route(UPDATE.unarchive),
-    bin: route(UPDATE.bin),
-    restore: route(UPDATE.restore),
-    'delete-permanently': route(UPDATE['delete-permanently']),
-    role: route(UPDATE.role),
-    'role-clear': route(UPDATE['role-clear']),
-    'request-allow': route(UPDATE['request-allow']),
-    cleanup: route(UPDATE.cleanup),
+    rename: route(UPDATE_ROUTES.rename),
+    move: route(UPDATE_ROUTES.move),
+    tags: route(UPDATE_ROUTES.tags),
+    archive: route(UPDATE_ROUTES.archive),
+    unarchive: route(UPDATE_ROUTES.unarchive),
+    bin: route(UPDATE_ROUTES.bin),
+    restore: route(UPDATE_ROUTES.restore),
+    'delete-permanently': route(UPDATE_ROUTES['delete-permanently']),
+    role: route(UPDATE_ROUTES.role),
+    'role-clear': route(UPDATE_ROUTES['role-clear']),
+    'request-allow': route(UPDATE_ROUTES['request-allow']),
+    cleanup: route(UPDATE_ROUTES.cleanup),
   },
 })
 
@@ -232,10 +232,10 @@ export const documentReingest = mergeOperations({
   discriminator: 'act',
   defaultValue: 'reingest',
   variants: {
-    reingest: route(REINGEST.reingest),
-    cancel: route(REINGEST.cancel),
-    'reindex-project': route(REINGEST['reindex-project']),
-    'reingest-failed': route(REINGEST['reingest-failed']),
+    reingest: route(REINGEST_ROUTES.reingest),
+    cancel: route(REINGEST_ROUTES.cancel),
+    'reindex-project': route(REINGEST_ROUTES['reindex-project']),
+    'reingest-failed': route(REINGEST_ROUTES['reingest-failed']),
   },
 })
 
