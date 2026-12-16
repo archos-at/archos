@@ -5,7 +5,6 @@ import { ChevronLeft, ChevronRight, TextQuote } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { SectionLabel } from '@/components/ui/section-label'
 import { TOOLBAR_WORD, ToolbarIconButton, ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { sourceSignalStyle } from '@/features/layout/components/SourceSignalChip'
 import { locusNumbers, type CitationLocus, type CitedDocument } from '../../lib/citations'
@@ -99,7 +98,7 @@ export const LocusList: FC<{
         step(event.key === 'ArrowDown' ? 1 : -1)
       }}
     >
-      <ol className="flex flex-col gap-1.5">
+      <ol className="flex flex-col gap-0.5">
         {loci.map((locus) => {
           const isActive = locus.key === activeKey
           return (
@@ -113,39 +112,20 @@ export const LocusList: FC<{
                 onClick={() => onSelect(locus)}
                 aria-current={isActive ? 'true' : undefined}
                 className={cn(
-                  'duration-snap w-full rounded-surface border px-2.5 py-2 text-left transition-colors ease-out',
+                  'duration-snap flex min-h-9 w-full items-center gap-3 rounded-control px-3 text-left text-sm transition-colors ease-out pointer-coarse:min-h-11',
                   'focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-2',
-                  isActive ? 'border-transparent' : 'border-border bg-card hover:bg-sheet-hover'
+                  !isActive && 'hover:bg-sheet-hover'
                 )}
                 style={isActive ? sourceSignalStyle(doc.tint) : undefined}
               >
-                <span className="flex items-center gap-1.5">
-                  {locus.number != null ? (
-                    <span className="shrink-0 text-xs font-semibold tabular-nums opacity-70">
-                      [{locusNumbers(locus).join(', ')}]
-                    </span>
-                  ) : (
-                    <SectionLabel className={cn('shrink-0', isActive && 'text-current opacity-70')}>
-                      {t('citationPeek.retrievedOnly')}
-                    </SectionLabel>
-                  )}
-                  <span className="flex-1" />
-                  <span className="shrink-0 text-xs font-medium tabular-nums">
-                    {locus.clause
-                      ? t('answerSources.clausePage', { clause: locus.clause, page: locus.page! })
-                      : t('answerSources.page', { page: locus.page! })}
-                  </span>
+                <span className={cn('min-w-10 shrink-0 text-xs tabular-nums', isActive ? 'opacity-70' : 'text-muted-foreground')}>
+                  {locus.number != null ? locusNumbers(locus).join(', ') : t('citationPeek.retrievedOnly')}
                 </span>
-                {locus.snippet && (
-                  <span
-                    className={cn(
-                      'mt-1 block text-xs leading-snug',
-                      isActive ? 'opacity-80' : 'text-muted-foreground line-clamp-2'
-                    )}
-                  >
-                    {locus.snippet}
-                  </span>
-                )}
+                <span className="min-w-0 flex-1 truncate tabular-nums">
+                  {locus.clause
+                    ? t('answerSources.clausePage', { clause: locus.clause, page: locus.page! })
+                    : t('answerSources.page', { page: locus.page! })}
+                </span>
               </button>
             </li>
           )
