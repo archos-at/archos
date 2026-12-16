@@ -320,7 +320,9 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   plane passes through in solid ink, windows and doors in white with their
   outline, and the element you selected in grey. Rooms are volumes, not
   solids, so they are never filled. Everything below the cut fades back toward
-  the page, greyer, while the cut is on, so the cut stands out from what you look down on;
+  the page, greyer, while the cut is on, so the cut stands out from what you look down on.
+  Each component fades from the colour that covers most of it, so a blue couch
+  with a white frame stays a faded blue and a wooden door does not turn dark from its handle;
   colours ARCHOS paints on the model itself, such as a check's findings, keep
   their colour.
 - **Messen** measures between two points. Click the first, click the second;

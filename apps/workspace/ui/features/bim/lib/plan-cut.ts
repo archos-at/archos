@@ -123,19 +123,41 @@ function recede(color: readonly number[], theme: ViewerTheme): Rgba {
   return [channel(r, 0), channel(g, 1), channel(b, 2), 1]
 }
 
-/** An element with a see-through piece keeps its colours: an override would draw its glass opaque. */
+function surfaceArea({ positions: p, indices }: Pick<MeshData, 'positions' | 'indices'>): number {
+  let area = 0
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const [i, j, k] = [indices[t] * 3, indices[t + 1] * 3, indices[t + 2] * 3]
+    const [ux, uy, uz] = [p[j] - p[i], p[j + 1] - p[i + 1], p[j + 2] - p[i + 2]]
+    const [vx, vy, vz] = [p[k] - p[i], p[k + 1] - p[i + 1], p[k + 2] - p[i + 2]]
+    area += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2
+  }
+  return area
+}
+
+/** Each element recedes from the colour covering most of its surface, so a blue couch with a white frame stays blue; one with glass keeps its colours, which an override would draw opaque. */
 export function recededColours(meshes: Iterable<MeshData>, theme: ViewerTheme): Map<number, Rgba> {
-  const colours = new Map<number, Rgba>()
+  const areas = new Map<number, Map<string, { color: readonly number[]; area: number }>>()
   const seeThrough = new Set<number>()
   for (const mesh of meshes) {
     const id = mesh.expressId
     if (seeThrough.has(id)) continue
     if (mesh.color[3] < 1 || isVolume(mesh.ifcType)) {
       seeThrough.add(id)
-      colours.delete(id)
+      areas.delete(id)
       continue
     }
-    if (!colours.has(id)) colours.set(id, recede(mesh.color, theme))
+    const byColour = areas.get(id) ?? new Map<string, { color: readonly number[]; area: number }>()
+    areas.set(id, byColour)
+    const key = mesh.color.join()
+    const entry = byColour.get(key) ?? { color: mesh.color, area: 0 }
+    entry.area += surfaceArea(mesh)
+    byColour.set(key, entry)
+  }
+  const colours = new Map<number, Rgba>()
+  for (const [id, byColour] of areas) {
+    const [first, ...rest] = byColour.values()
+    const most = rest.reduce((best, entry) => (entry.area > best.area ? entry : best), first)
+    colours.set(id, recede(most.color, theme))
   }
   return colours
 }
