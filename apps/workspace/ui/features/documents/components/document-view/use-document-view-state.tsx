@@ -14,7 +14,7 @@ import type { RevisionQuestionOutcome } from '../../lib/revision-question-client
 import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
-import { inferDocumentKind, isDrawingKind, namedAsDrawing } from '../../document-kind'
+import { inferDocumentKind, namedAsDrawing } from '../../document-kind'
 import type { OpenMarksAtApproval } from '../document-review-controls'
 import { useDocumentActions } from '../document-actions'
 import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from '../document-status'
@@ -603,7 +603,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     searchRequest,
     canAsk,
     canAskDocument,
-    drawing: isDrawingKind(kind),
     planTools,
     refusedTools,
     fileView,
