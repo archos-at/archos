@@ -357,17 +357,14 @@ export const MERGED_ROUTES = {
   },
   'memory-change': {
     create: 'memory-note-create',
-    'project-create': 'project-memory-create',
     'project-update': 'project-memory-update',
     'project-delete': 'project-memory-delete',
     'project-topic-rename': 'project-memory-topic-rename',
-    'organization-create': 'organization-memory-create',
     'organization-update': 'organization-memory-update',
     'organization-delete': 'organization-memory-delete',
     'extract-experience': 'project-experience-extract',
   },
   'personal-memory-change': {
-    create: 'personal-memory-create',
     update: 'personal-memory-update',
     delete: 'personal-memory-delete',
     forget: 'personal-memory-forget',

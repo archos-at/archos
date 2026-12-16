@@ -15,12 +15,10 @@ import { createProjectSchema } from '@/lib/projects/create-project-schema'
 import { projectSiteSetBodySchema } from '@/lib/site-resolution/wire'
 import { addMemberSchema, listMembersQuerySchema } from '@/lib/projects/project-members-wire'
 import {
-  createMemorySchema,
   listMemoryQuerySchema,
   patchMemorySchema,
 } from '@/lib/projects/project-memory-wire'
 import { memoryTopicRenameSchema } from '@/lib/memory-topics/wire'
-import { agentProjectMemoryBodySchema } from '@/lib/projects/agent-memory-wire'
 import { projectPeriodSchema, projectPersonSchema } from '@/lib/projects/project-record-types'
 import {
   deleteProjectSchema,
@@ -240,22 +238,6 @@ export const projectsOperations = [
     path: '/api/projects/[id]/memory',
     params: projectParams,
     query: listMemoryQuerySchema,
-    load: () => import('@/app/api/projects/[id]/memory/route'),
-  },
-  {
-    name: 'project-memory-create',
-    domain: 'projects',
-    summary: 'Add a memory item',
-    description:
-      'Writes one memory item about the project, which its members read: `kind`, `content` (one self-contained sentence, max 2000 characters), optional `confidence`, `pinned`, `topic`. ' +
-      'Answers `{ item }` with its id. Needs project:memory:write. Check memory-get `scope: project` first so you do not repeat an item. ' +
-      'A note about the person asking goes to personal-memory-change `act: create`, a convention for every project to `act: organization-create`. ' +
-      'Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.',
-    method: 'POST',
-    path: '/api/projects/[id]/memory',
-    params: projectParams,
-    body: createMemorySchema,
-    agentBody: agentProjectMemoryBodySchema,
     load: () => import('@/app/api/projects/[id]/memory/route'),
   },
   {
