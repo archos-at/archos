@@ -410,8 +410,9 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
 - **Grundriss als PDF speichern** and **Grundriss als DXF speichern**, in the
   view menu of the Grundriss, draw the floor you look at as a plan at the height
   of the cut: walls and columns cut and filled, what lies below in projection,
-  windows and doors as plan symbols (a door swings where the file states its
-  operation type), and stair arrows. What you hid stays out.
+  windows and doors as plan symbols, and stair arrows. A door swings the way the
+  file states, on the door or else on its type (an IFC2x3 door style included);
+  a door that states no operation stays drawn as it is. What you hid stays out.
   The PDF is to scale: 1:100 on the smallest landscape sheet from A4 to A0 that
   holds the floor, 1:200 or coarser when none does, with the model, storey and
   scale in the corner and a scale bar. The DXF is in metres on the model's own

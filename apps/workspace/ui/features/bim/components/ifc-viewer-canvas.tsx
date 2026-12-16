@@ -19,7 +19,7 @@ export type { IfcViewerCanvasProps, IfcViewerStatus } from './use-ifc-viewer-can
 
 export function IfcViewerCanvas({ bridge, onCubeView, levels = [], rooms = [], planExport, ...props }: IfcViewerCanvasProps): JSX.Element {
   const controller = useIfcViewerCanvasController(props)
-  usePlanExport(controller.rendererRef, planExport, props.planar ? (props.section?.atMetres ?? null) : null, props.hiddenExpressIds)
+  usePlanExport(controller.rendererRef, controller.openingsRef, planExport, props.planar ? (props.section?.atMetres ?? null) : null, props.hiddenExpressIds)
   const pinLayerRef = useRef<HTMLDivElement | null>(null)
   useViewpointBridge(controller, bridge, pinLayerRef)
   return (
