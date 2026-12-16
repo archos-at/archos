@@ -232,12 +232,12 @@ export function csvCell(value: string | number | null): string {
 
 export function quantityTakeoffToCsv(
   rows: readonly BimQuantityRow[],
-  columns: { group: string; elements: string; quantity: string },
+  columns: { group: string; elements: string; quantity: string; missing: string },
   notes: readonly string[] = []
 ): string {
-  const lines = [[columns.group, columns.elements, columns.quantity].map(csvCell).join(';')]
-  for (const row of rows) lines.push([row.group, row.elements, round(row.value)].map(csvCell).join(';'))
-  for (const note of notes) lines.push(`${csvCell(note)};;`)
+  const lines = [[columns.group, columns.elements, columns.quantity, columns.missing].map(csvCell).join(';')]
+  for (const row of rows) lines.push([row.group, row.elements, round(row.value), row.missing].map(csvCell).join(';'))
+  for (const note of notes) lines.push(`${csvCell(note)};;;`)
   return lines.join('\n')
 }
 

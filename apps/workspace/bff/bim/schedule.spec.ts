@@ -247,14 +247,14 @@ describe('quantityTakeoffToCsv', () => {
         { group: 'AW 38', elements: 12, value: 84.256, missing: 0 },
         { group: '=Formel', elements: 1, value: null, missing: 1 },
       ],
-      { group: 'Typ', elements: 'Bauteile', quantity: 'Nettofläche (m²)' },
+      { group: 'Typ', elements: 'Bauteile', quantity: 'Nettofläche (m²)', missing: 'Ohne Wert' },
       ['Bauteile ohne Wert für diese Menge: 1.']
     )
     expect(csv.split('\n')).toEqual([
-      'Typ;Bauteile;Nettofläche (m²)',
-      'AW 38;12;84,26',
-      "'=Formel;1;",
-      'Bauteile ohne Wert für diese Menge: 1.;;',
+      'Typ;Bauteile;Nettofläche (m²);Ohne Wert',
+      'AW 38;12;84,26;0',
+      "'=Formel;1;;1",
+      'Bauteile ohne Wert für diese Menge: 1.;;;',
     ])
   })
 })

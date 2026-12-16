@@ -328,7 +328,7 @@ export function IfcQuantityTakeoff({
   const download = (): void => {
     if (!rows) return
     const notes = [...(truncated ? [t('takeoff.truncated')] : []), ...(incomplete > 0 ? [t('takeoff.missing', { count: incomplete })] : [])]
-    const columns = { group: t('takeoff.group'), elements: t('takeoff.elements'), quantity: quantityLabel }
+    const columns = { group: t('takeoff.group'), elements: t('takeoff.elements'), quantity: quantityLabel, missing: t('takeoff.withoutValue') }
     saveCsv(quantityTakeoffToCsv(rows, columns, notes), `${baseName(filename)}-massenermittlung.csv`)
     capturePosthog('report_exported', { kind: 'quantity_takeoff', format: 'csv' })
   }

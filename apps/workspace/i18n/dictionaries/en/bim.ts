@@ -281,6 +281,7 @@ export const bim = {
     elements: 'Elements',
     missing: 'Elements with no published value for this quantity: {count}.',
     rowMissing: '({count} without value)',
+    withoutValue: 'Without a value',
     empty: 'No element carries this quantity.',
     failed: 'The take-off could not be computed.',
   },
