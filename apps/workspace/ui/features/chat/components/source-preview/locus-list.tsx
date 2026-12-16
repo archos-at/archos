@@ -6,7 +6,6 @@ import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { TOOLBAR_WORD, ToolbarIconButton, ToolbarTextButton } from '@/components/ui/floating-toolbar'
-import { Quote } from '@/components/ui/quote'
 import { locusNumbers, type CitationLocus, type CitedDocument } from '../../lib/citations'
 import { navigableLoci } from './document-target'
 import { MARKER_PILL, markerTint } from '../marker-pill'
@@ -99,7 +98,7 @@ export const LocusList: FC<{
         step(event.key === 'ArrowDown' ? 1 : -1)
       }}
     >
-      <ol className="flex flex-col gap-1">
+      <ol className="divide-y divide-border/60">
         {loci.map((locus) => {
           const isActive = locus.key === activeKey
           return (
@@ -113,9 +112,9 @@ export const LocusList: FC<{
                 onClick={() => onSelect(locus)}
                 aria-current={isActive ? 'true' : undefined}
                 className={cn(
-                  'duration-snap flex w-full flex-col gap-2 rounded-surface p-3 text-left transition-[background-color,box-shadow] ease-out',
-                  'focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-2',
-                  isActive ? 'bg-popover shadow-md ring-1 ring-border/60' : 'hover:bg-muted/30'
+                  'duration-snap flex w-full flex-col gap-1 px-2 py-2.5 text-left transition-colors ease-out',
+                  'focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset',
+                  isActive ? 'bg-muted/50' : 'hover:bg-muted/30'
                 )}
               >
                 <span className="flex items-center gap-1.5">
@@ -137,11 +136,9 @@ export const LocusList: FC<{
                   </span>
                 </span>
                 {locus.snippet && (
-                  <Quote as="span" variant="excerpt" className="block px-3 py-2 not-italic">
-                    <span className={cn('line-clamp-2 text-sm leading-relaxed', !isActive && 'text-muted-foreground')}>
-                      {locus.snippet}
-                    </span>
-                  </Quote>
+                  <span className={cn('line-clamp-2 text-sm leading-snug', !isActive && 'text-muted-foreground')}>
+                    {locus.snippet}
+                  </span>
                 )}
               </button>
             </li>

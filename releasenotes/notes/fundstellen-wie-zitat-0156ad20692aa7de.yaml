@@ -3,6 +3,6 @@
 # date: 2026-12-16
 improvements:
   - >
-    The list of passages in an opened source now looks like the card a
-    citation number shows on hover: its numbers, its page and its first two
-    lines, with the one you are reading lifted out.
+    The list of passages in an opened source is now a plain list of rows:
+    each passage's citation numbers, its page and its first two lines, with
+    the one you are reading shaded.
