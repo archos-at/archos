@@ -1940,6 +1940,10 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, kann jetzt alle Ordneraufgaben über zwei Tools erledigen: folder-list zeigt die Ordner oder den Papierkorb eines Projekts oder der Bürobibliothek an, und folder-change erstellt, benennt um, verschiebt, löscht, stellt wieder her oder löscht einen Ordner endgültig. Die sechzehn Ordner-Tools, die er bisher verwendet hat, funktionieren weiterhin."
   },
   {
+    "en": "An agent you connect to ARCHOS now finds review work in 16 tools instead of more than seventy: versions and sheet revisions, issues, their files and replies, the review round, meeting and minutes, BIM checks, and the rooms on a PDF drawing. It finds them more often when you ask in German, and the tools it used before still work.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, findet Review-Aufgaben jetzt in 16 Tools statt in mehr als siebzig: Versionen und Planrevisionen, Issues, zugehörige Dateien und Antworten, die Prüfrunde, Besprechung und Protokoll, BIM-Prüfungen sowie Räume auf einer PDF-Zeichnung. Wenn Sie auf Deutsch fragen, findet er diese Aufgaben häufiger. Die bisher verwendeten Tools funktionieren weiterhin."
+  },
+  {
     "en": "An agent you connect to ARCHOS now handles moving, copying, deleting and sorting many files at once in three tools: file-run-start begins the work, file-run-get follows it, and file-run-change settles name clashes, applies a sort or undoes it. The 22 tools it used before still work.",
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, übernimmt jetzt das Verschieben, Kopieren, Löschen und Sortieren vieler Dateien auf einmal über drei Tools: file-run-start startet den Vorgang, file-run-get verfolgt ihn und file-run-change löst Namenskonflikte, wendet eine Sortierung an oder macht sie rückgängig. Die 22 bisher verwendeten Tools funktionieren weiterhin."
   },
