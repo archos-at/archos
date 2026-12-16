@@ -87,6 +87,8 @@ When the model has an IfcGrid, its axes run across the Grundriss as thin
 dash-dot lines, each tagged in a circle at both ends (**1**, **2**, **A**, **B**).
 A tag whose end lies off screen or under a panel waits at the edge of the free
 space, on its line, so you can always tell which axis you are looking at.
+In 3D and on the elevations the axes keep their tags only where they end on
+screen; one cut off by the edge or a panel shows no tag there.
 Between neighbouring parallel axes, at the end where their tags stand, the
 Grundriss writes their distance in metres (**5,24**, **4,50**); a gap too
 narrow on screen for the number shows it once you zoom in.
