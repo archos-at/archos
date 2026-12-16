@@ -58,10 +58,15 @@ const VIEW_DATA_OPERATIONS: ReadonlySet<string> = new Set<string>([
   ...APP_TOOLS.map((tool) => tool.operation),
 ])
 
+export function structuredOf(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : { result: value }
+}
+
 export function success(value: unknown, hint?: string, keepStructured = false): CallToolResult {
-  const { text, truncated } = renderText(value, hint)
+  const structured = structuredOf(value)
+  const { text, truncated } = renderText(typeof value === 'string' ? value : structured, hint)
   const result: CallToolResult = { content: [{ type: 'text', text }] }
-  if (!truncated || keepStructured) result.structuredContent = isRecord(value) ? value : { result: value }
+  if (!truncated || keepStructured) result.structuredContent = structured
   return result
 }
 
@@ -148,7 +153,7 @@ export function sourcesOf(op: BackendOperation, body: unknown): readonly Record<
   return Array.isArray(sources) ? sources.filter(isRecord) : []
 }
 
-export function fromBackendResult(op: BackendOperation, result: OperationResult): CallToolResult {
+export function fromBackendResult(op: BackendOperation, result: OperationResult, keepStructured = false): CallToolResult {
   const hint = narrowingHint(op)
   if (isOversizedBody(result.body)) return oversizedResult(op, result.body)
   if (!result.ok) return refusalResult(result)
@@ -158,12 +163,18 @@ export function fromBackendResult(op: BackendOperation, result: OperationResult)
     const { text, truncated } = renderText(value, hint)
     return {
       content: [{ type: 'text', text }],
-      structuredContent: truncated ? { [SOURCES_KEY]: sources } : { result: value, [SOURCES_KEY]: sources },
+      structuredContent: truncated && !keepStructured ? { [SOURCES_KEY]: sources } : { result: value, [SOURCES_KEY]: sources },
     }
   }
-  if (!Array.isArray(value)) return success(value, hint)
-  const content = toMcpContent(value).map((block) =>
-    block.type === 'text' ? { type: 'text' as const, text: renderText(block.text, hint).text } : block,
-  )
-  return { content }
+  if (!Array.isArray(value)) return success(value, hint, keepStructured)
+  const blocks = toMcpContent(value)
+  const said = blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')
+  let truncated = false
+  const content = blocks.map((block) => {
+    if (block.type !== 'text') return block
+    const rendered = renderText(block.text, hint)
+    truncated ||= rendered.truncated
+    return { type: 'text' as const, text: rendered.text }
+  })
+  return !truncated || keepStructured ? { content, structuredContent: { result: said } } : { content }
 }

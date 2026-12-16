@@ -760,7 +760,11 @@ An outside agent has the same code mode as `script-run` (`script-run.ts`), offer
 the office door whenever `CODE_RUNNER_URL` is set. The module runs in
 the same runner and calls the operations it names in `operations` through
 `callOperationTool`, so each call is the call `call-operation` makes: the person's
-rights, the exposure config, the read gate. Inside a script an operation the
+rights, the exposure config, the read gate. A call resolves to the result's
+`structuredContent`, the same value `call-operation` answers: the operation's JSON
+object, or `{ result }` for a list, a text or any other value. The 40,000-character
+text cap does not cut it (the call is marked `via: 'script'`, a property of the call,
+not of the client); the runner's own 16 MiB per answer is the bound. Inside a script an operation the
 confirmation gate would put to the person (`needsThePerson` in `confirmation.ts`: a
 destructive write, a decision only the person makes) is refused with the advice to call
 it on its own, because a script cannot stop for the person's yes. The run returns its
@@ -914,8 +918,18 @@ reads a body with its own `read_file` (ADR-0135).
 
 `search-operations`, `describe-operation` and `report-missing-operation` declare
 an `outputSchema` (`lib/agent-api/meta-output-schemas.ts`), so a client can
-validate and type what they answer. `call-operation` declares none: its result
-is whatever the operation answers. `success()` drops `structuredContent` when the
+validate and type what they answer. `call-operation` declares none, because no
+operation declares the shape of its answer: the routes' response types are
+TypeScript, not zod, and the catalog holds none of them. What every answer shares
+is stated once, in `describe-operation`'s `answer` (`discovery-describe.ts`):
+`structuredContent` is the operation's JSON object, or `{ result }` for a list,
+a text or any other value (`structuredOf`, `discovery-results.ts`), and the text
+block is the same JSON, so a model that reads the text and a script that reads
+`structuredContent` see one shape. A text answer (the agent read tools) is the text
+itself, with `{ result }` holding it; a file is a resource item without
+`structuredContent`. The next step is an optional zod `output` on the operations
+agents chain most (`project-list` first), surfaced as `outputSchema` in
+`describe-operation`. `success()` drops `structuredContent` when the
 text is cut at `MAX_RESULT_CHARS`, and the SDK turns a result without it into an
 error; `meta-output-schemas.spec.ts` holds that these three never get near the
 cap (every operation's description is run). The schemas are not part of
@@ -1304,10 +1318,16 @@ is read and the agent is told to narrow the call. The backend operations' answer
 same reader (`readResponseBody`), and their refusals are normalised once, in
 `callBackendOperation`, to the routes' error envelope (`{ error, code, details }`), so the agent
 reads a refusal from either the same way. The tool result shows `MAX_RESULT_CHARS` (40k
-characters) of compact JSON: the one cap, which the agent's client does not cut again. A cut answer ends
+characters) of compact JSON: the one cap, which the agent's client does not cut again.
+A call a `script-run` script makes keeps its whole `structuredContent` past it. A cut answer ends
 with a hint built from the operation's own input (`narrowingHint`): the query parameters it takes, or a
 plain statement that it has no filter and a narrower operation is needed. A list route returns lean rows
-by default (`project-list`: `view=summary`, `view=full` opts in) and never an embedding vector. Input that does
+by default (`project-list`: `view=summary`, `view=full` opts in; `bim-model-list`: each model's storeys and
+totals, `detail=full` for the whole extracted summary, paged by `limit` and `cursor`) and never an embedding vector.
+A ranked `knowledge-search` gives its first `DEFAULT_EXCERPTS` (6) hits their passage and the rest their header
+only (source, page, clause, Citation); the door's own argument `excerpts` (0 to 50, never sent to the tool) sets how
+many carry it, and the passages shown share 38,000 characters, each cut inside its fence (`fittedHits`, `door-text.ts`).
+Every hit keeps its citation, so nothing is withheld; a header-only hit is read with `passage-read`. Input that does
 not fit an operation comes back with the reason and, when it is short, the input schema itself.
 
 **In.** An operation says `bodyEncoding`:

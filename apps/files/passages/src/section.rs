@@ -309,13 +309,11 @@ fn section_drafts(section: &Section<'_>, order: u32) -> Vec<Draft> {
     let body = Flow::of(section.lines.get(section.head.as_ref().map_or(0, |(head, _)| head.span)..).unwrap_or_default());
     let opening = section.lines.first().map_or(0, |line| line.page);
     let closing = section.lines.last().map_or(opening, |line| line.page);
-    let draft = |text: String, pages: Pages, part: usize| Draft {
-        text,
-        place: Place::Section { pages, order, part: u32::try_from(part + 1).unwrap_or(u32::MAX), heading: heading.cloned() },
-    };
+    let place = |pages: Pages, part: usize| Place::Section { pages, order, part: u32::try_from(part + 1).unwrap_or(u32::MAX), heading: heading.cloned() };
+    let lead = heading.map_or("", |heading| heading.path.as_str());
     let spans = PART.spans(&body.text);
     if spans.is_empty() {
-        return vec![draft(headed(heading, ""), Pages { first: opening, last: closing }, 0)];
+        return vec![Draft::new(lead.to_owned(), place(Pages { first: opening, last: closing }, 0))];
     }
     let mut drafts = Vec::with_capacity(spans.len());
     let mut seen = 0;
@@ -323,14 +321,7 @@ fn section_drafts(section: &Section<'_>, order: u32) -> Vec<Draft> {
         let first = if nth == 0 { opening } else { body.page_from(span.start.max(seen)).unwrap_or(opening) };
         let last = body.page_from(span.end.saturating_sub(1)).unwrap_or(first);
         seen = span.end;
-        drafts.push(draft(headed(heading, body.text.get(span).unwrap_or_default()), Pages { first, last }, nth));
+        drafts.push(Draft::flowing(lead, &body, span, place(Pages { first, last }, nth)));
     }
     drafts
-}
-
-fn headed(heading: Option<&Heading>, body: &str) -> String {
-    match heading {
-        None => body.to_owned(),
-        Some(heading) => format!("{}\n\n{body}", heading.path).trim_end().to_owned(),
-    }
 }

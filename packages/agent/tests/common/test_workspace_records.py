@@ -35,6 +35,12 @@ def test_a_read_is_the_routes_json():
     assert json.loads(record.text) == json.loads(text)
 
 
+def test_the_doors_result_wrapper_is_read_as_the_answer_it_wraps():
+    assert record_from_result("tasks-list", {}, '{"result": []}') is None
+    record = record_from_result("tasks-list", {}, '{"result": [{"title": "Statik prüfen"}]}')
+    assert json.loads(record.text) == [{"title": "Statik prüfen"}]
+
+
 def test_a_proposal_carries_what_was_proposed_and_a_refusal_is_no_record():
     proposal = record_from_result(
         "member-add",

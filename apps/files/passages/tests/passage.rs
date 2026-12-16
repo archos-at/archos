@@ -1,4 +1,4 @@
-use passages::{Drawn, Label, Passage, Source, cut_named, drawings};
+use passages::{Drawn, Label, MAX_PASSAGE_PAGES, Passage, Source, cut_named, drawings};
 use reader::{Block, Ink, Line, Page, Rect, Table, TextBlock};
 use serde_json::json;
 use std::error::Error;
@@ -336,5 +336,203 @@ fn lines_without_a_sentence_end_are_cut_between_lines() -> Fallible {
     }
     let last = passages.last().ok_or("last passage")?;
     assert!(last.text.ends_with("Raum 1.299 Büro Fläche 299,5 m² Fenster Süd"));
+    Ok(())
+}
+
+fn span(passage: &Passage) -> Result<(u32, u32), Box<dyn Error>> {
+    let place = place(passage)?;
+    let page = |field: &str| place.get(field).and_then(|value| value.as_str()).map(str::parse::<u32>).transpose();
+    let first = page("page_label")?.ok_or("a passage names its page")?;
+    Ok((first, page("page_end")?.unwrap_or(first)))
+}
+
+fn clause_of(passage: &Passage) -> Option<String> {
+    place(passage).ok()?.get("clause_id")?.as_str().map(str::to_owned)
+}
+
+fn law(lines: &[&str]) -> Vec<Passage> {
+    let borrowed: Vec<(&str, bool)> = lines.iter().map(|line| (*line, false)).collect();
+    cut_named(&[page(1, vec![text(20.0, &borrowed)])], Source::Law, Label { file_name: "Richtlinie.pdf", doc_class: None })
+}
+
+#[test]
+fn a_heading_the_clause_chain_skips_is_not_labelled_with_the_clause_before_it() -> Fallible {
+    let passages = law(&[
+        "1 Anwendungsbereich",
+        "Diese Richtlinie gilt für alle Gebäude.",
+        "2 Begriffe",
+        "Es gelten die Begriffe der Richtlinie.",
+        "3 Brandabschnitte",
+        "Brandabschnitte sind zu bilden.",
+        "4 Fluchtwege",
+        "Fluchtwege sind freizuhalten.",
+        "5 Löschwasser",
+        "Löschwasser ist bereitzustellen.",
+        "5.1 Allgemeines",
+        "Die Versorgung ist nachzuweisen.",
+        "5.1.1 Löschwasserbedarf",
+        "Der Bedarf richtet sich nach der Fläche.",
+        "7.8.11 Sonderbauten",
+        "Für Sonderbauten gilt ein eigenes Konzept.",
+        "7.8.12 Garagen",
+        "Garagen brauchen eine Rauchableitung.",
+    ]);
+    let bedarf = passages.iter().find(|passage| passage.text.contains("nach der Fläche")).ok_or("the text of 5.1.1")?;
+    assert_eq!(clause_of(bedarf).as_deref(), Some("5.1.1"));
+    for skipped in ["Für Sonderbauten", "Garagen brauchen"] {
+        let holding: Vec<&Passage> = passages.iter().filter(|passage| passage.text.contains(skipped)).collect();
+        assert!(!holding.is_empty(), "{skipped} stays in a passage");
+        for passage in holding {
+            assert_eq!(clause_of(passage), None, "{skipped} is no text of another clause: {:?}", passage.place);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn another_clauses_explanation_is_not_labelled_with_the_clause_before_it() -> Fallible {
+    let passages = law(&[
+        "1 Anwendungsbereich",
+        "Diese Richtlinie gilt für alle Gebäude.",
+        "2 Begriffe",
+        "Es gelten die Begriffe der Richtlinie.",
+        "3 Brandabschnitte",
+        "Brandabschnitte sind zu bilden.",
+        "4 Fluchtwege",
+        "Fluchtwege sind freizuhalten.",
+        "5 Löschwasser",
+        "Löschwasser ist bereitzustellen.",
+        "5.1 Allgemeines",
+        "Die Versorgung ist nachzuweisen.",
+        "5.1.1 Löschwasserbedarf",
+        "Der Bedarf richtet sich nach der Fläche.",
+        "Zu Punkt 3.1: Brandabschnittsflächen",
+        "Die Flächen wurden angehoben.",
+        "Zu Punkt 7.8.11 bis 7.8.14: Sonderbauten",
+        "Für Sonderbauten gilt ein eigenes Konzept.",
+    ]);
+    for explained in ["Die Flächen wurden angehoben.", "Für Sonderbauten"] {
+        let holding = passages.iter().find(|passage| passage.text.contains(explained)).ok_or(explained)?;
+        assert_eq!(clause_of(holding), None, "{explained} explains another clause: {:?}", holding.place);
+    }
+    Ok(())
+}
+
+#[test]
+fn an_explanatory_note_is_cut_by_its_zu_punkt_headings() -> Fallible {
+    let lines = [
+        "I. Allgemeines",
+        "Die Erläuterungen begleiten die Richtlinie.",
+        "Zu Punkt 2: Allgemeine Anforderungen",
+        "Die Anforderungen gelten für alle Gebäudeklassen.",
+        "Zu Punkt 2.1.1: Brandverhalten",
+        "Die Klassen folgen der Norm.",
+        "Zu Punkt 3.1",
+        "Die Regelung entspricht dem bisherigen Punkt",
+        "5.1.1 Die Anforderungen bleiben unverändert.",
+        "Zu Punkt 5.1.1: Fluchtwege",
+        "Die Fluchtweglänge bleibt bei 40 m.",
+        "Zu Punkt 7.8.11 bis 7.8.14: Sonderbauten",
+        "Für Sonderbauten gilt ein eigenes Konzept.",
+        "Zu Punkt 11: Sondergebäude",
+        "Für Sondergebäude ist ein Brandschutzkonzept auszuarbeiten.",
+    ];
+    let borrowed: Vec<(&str, bool)> = lines.iter().map(|line| (*line, false)).collect();
+    let pages = vec![page(1, vec![text(20.0, &borrowed)])];
+    let passages = cut_named(&pages, Source::Law, Label { file_name: "oib-rl-2-erlaeuterungen-2019.pdf", doc_class: None });
+    let labelled = |wanted: &str| -> Result<(Option<String>, serde_json::Value), Box<dyn Error>> {
+        let holding = passages.iter().find(|passage| passage.text.contains(wanted)).ok_or(wanted.to_owned())?;
+        Ok((clause_of(holding), place(holding)?.get("clause_path").cloned().unwrap_or_default()))
+    };
+    assert_eq!(labelled("Für Sonderbauten gilt")?, (Some("7.8.11".to_owned()), json!("7.8.11 Sonderbauten")));
+    assert_eq!(labelled("bleibt bei 40 m")?, (Some("5.1.1".to_owned()), json!("5.1.1 Fluchtwege")));
+    assert_eq!(labelled("Die Klassen folgen")?, (Some("2.1.1".to_owned()), json!("2 Allgemeine Anforderungen › 2.1.1 Brandverhalten")));
+    assert_eq!(labelled("bleiben unverändert")?, (Some("3.1".to_owned()), json!("3.1")));
+    assert_eq!(labelled("begleiten die Richtlinie")?.0, None);
+    Ok(())
+}
+
+#[test]
+fn a_clause_over_many_pages_is_cited_by_the_pages_each_part_is_on() -> Fallible {
+    let sentence = |on: u32, at: u32| format!("Auf Seite {on} steht Satz {at} über die Brandwand des Bauteils.");
+    let mut pages = vec![page(
+        1,
+        vec![text(
+            20.0,
+            &[
+                ("1 Anwendungsbereich", false),
+                ("Diese Richtlinie gilt für alle Gebäude.", false),
+                ("2 Begriffe", false),
+                ("Es gelten die Begriffe der Richtlinie.", false),
+                ("3 Brandabschnitte", false),
+            ],
+        )],
+    )];
+    for on in 2..=27 {
+        let lines: Vec<String> = (0..6).map(|at| sentence(on, at)).collect();
+        let borrowed: Vec<(&str, bool)> = lines.iter().map(|line| (line.as_str(), false)).collect();
+        pages.push(page(on, vec![text(20.0, &borrowed)]));
+    }
+    pages.push(page(
+        28,
+        vec![text(
+            20.0,
+            &[
+                ("4 Fluchtwege", false),
+                ("Fluchtwege sind freizuhalten.", false),
+                ("5 Löschwasser", false),
+                ("Löschwasser ist bereitzustellen.", false),
+                ("6 Rauchableitung", false),
+                ("Rauch ist abzuleiten.", false),
+            ],
+        )],
+    ));
+    let passages = cut_named(&pages, Source::Law, Label { file_name: "Richtlinie.pdf", doc_class: None });
+    let parts: Vec<&Passage> = passages.iter().filter(|passage| clause_of(passage).as_deref() == Some("3")).collect();
+    assert!(parts.len() > 2, "the clause is cut into parts");
+    for part in &parts {
+        let (first, last) = span(part)?;
+        assert_eq!(part.page, first);
+        assert!(last - first < MAX_PASSAGE_PAGES, "a part spans at most {MAX_PASSAGE_PAGES} pages: {first}–{last}");
+        for on in 2..=27 {
+            let holds = (0..6).any(|at| part.text.contains(&sentence(on, at)));
+            assert_eq!(holds, (first..=last).contains(&on), "page {on} is inside {first}–{last} exactly when the part holds its text");
+        }
+    }
+    for on in 2..=27 {
+        for at in 0..6 {
+            assert!(parts.iter().any(|part| part.text.contains(&sentence(on, at))), "sentence {at} of page {on} stands in a part");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_table_continued_over_pages_cites_each_part_by_its_own_pages() -> Fallible {
+    let row = |on: u32, at: u32| vec![format!("Raum {on}.{at:02}"), format!("Büro mit Fenster nach Süden und einer Fläche von {at},5 m²"), "EI 30".to_owned()];
+    let mut pages = report();
+    for on in 3..=10 {
+        let rows: Vec<Vec<String>> = std::iter::once(vec!["Raum".to_owned(), "Nutzung".to_owned(), "Feuerwiderstand".to_owned()])
+            .filter(|_| on == 3)
+            .chain((0..8).map(|at| row(on, at)))
+            .collect();
+        let borrowed: Vec<Vec<&str>> = rows.iter().map(|row| row.iter().map(String::as_str).collect()).collect();
+        let cells: Vec<&[&str]> = borrowed.iter().map(Vec::as_slice).collect();
+        let blocks = if on == 3 {
+            vec![text(60.0, &[("3 Raumbuch", true), ("Die Räume sind wie folgt genutzt.", false), ("Tabelle 4: Raumbuch", false)]), table(120.0, &cells)]
+        } else {
+            vec![table(60.0, &cells)]
+        };
+        pages.push(page(on, blocks));
+    }
+    let passages = cut_named(&pages, Source::Office, Label::default());
+    let parts: Vec<&Passage> = passages.iter().filter(|passage| passage.text.starts_with("Tabelle 4")).collect();
+    assert!(parts.len() > 1, "the table is cut into parts");
+    for part in &parts {
+        let (first, last) = span(part)?;
+        assert!(last - first < MAX_PASSAGE_PAGES, "a part spans at most {MAX_PASSAGE_PAGES} pages: {first}–{last}");
+        let held: Vec<u32> = (3..=10).filter(|on| (0..8).any(|at| part.text.contains(&format!("| Raum {on}.{at:02} |")))).collect();
+        assert_eq!((held.first().copied(), held.last().copied()), (Some(first), Some(last)), "the part names the pages its rows are on");
+    }
     Ok(())
 }

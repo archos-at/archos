@@ -1,5 +1,6 @@
 use super::leaf::{Leaf, chars};
-use super::{Caption, Draft, Pages, Place};
+use super::{Caption, Draft, MAX_PASSAGE_PAGES, Pages, Place};
+use std::ops::Range;
 
 const MAX_PART_CHARS: usize = 1600;
 
@@ -16,7 +17,7 @@ pub(super) struct Fragment {
 struct Joined {
     caption: Caption,
     rows: Vec<Vec<String>>,
-    pages: Pages,
+    row_pages: Vec<u32>,
     header_rows: usize,
 }
 
@@ -38,13 +39,14 @@ fn joined<'a>(fragments: impl IntoIterator<Item = &'a Fragment>) -> Vec<Joined> 
             Some(table) => {
                 let repeated = table.rows.get(..table.header_rows).is_some_and(|header| fragment.rows.starts_with(header));
                 let skipped = if repeated { table.header_rows } else { 0 };
-                table.rows.extend(fragment.rows.iter().skip(skipped).cloned());
-                table.pages.last = fragment.page;
+                let added = fragment.rows.iter().skip(skipped);
+                table.row_pages.extend(added.clone().map(|_| fragment.page));
+                table.rows.extend(added.cloned());
             }
             None => tables.push(Joined {
                 caption: Caption { id: fragment.label.clone(), title: fragment.title.clone() },
                 rows: fragment.rows.clone(),
-                pages: Pages { first: fragment.page, last: fragment.page },
+                row_pages: vec![fragment.page; fragment.rows.len()],
                 header_rows: header_rows(&fragment.rows),
             }),
         }
@@ -78,24 +80,40 @@ fn head_line(header: &[Vec<String>], width: usize) -> String {
 }
 
 fn parts(rows: &[Vec<String>], header_rows: usize, max_chars: usize) -> Vec<String> {
+    paged_parts(rows, header_rows, max_chars, &[]).into_iter().map(|(markdown, _)| markdown).collect()
+}
+
+fn paged_parts(rows: &[Vec<String>], header_rows: usize, max_chars: usize, row_pages: &[u32]) -> Vec<(String, Range<usize>)> {
     let width = rows.iter().map(Vec::len).max().unwrap_or(0);
     let head = [head_line(rows.get(..header_rows).unwrap_or_default(), width), format!("|{}", "---|".repeat(width))];
     let head_chars: usize = head.iter().map(|line| chars(line) + 1).sum();
-    let mut groups: Vec<Vec<String>> = vec![Vec::new()];
+    let mut groups: Vec<(Vec<String>, Range<usize>)> = vec![(Vec::new(), header_rows..header_rows)];
     let mut size = head_chars;
-    for row in rows.iter().skip(header_rows) {
+    for (at, row) in rows.iter().enumerate().skip(header_rows) {
         let line = row_line(row, width);
         let cost = chars(&line) + 1;
-        if groups.last().is_some_and(|group| !group.is_empty()) && size + cost > max_chars {
-            groups.push(Vec::new());
+        let opened = groups.last().and_then(|(_, taken)| row_pages.get(taken.start));
+        let beyond = opened.zip(row_pages.get(at)).is_some_and(|(first, page)| page.saturating_sub(*first) >= MAX_PASSAGE_PAGES);
+        if groups.last().is_some_and(|(group, _)| !group.is_empty()) && (size + cost > max_chars || beyond) {
+            groups.push((Vec::new(), at..at));
             size = head_chars;
         }
-        if let Some(group) = groups.last_mut() {
+        if let Some((group, taken)) = groups.last_mut() {
             group.push(line);
+            taken.end = at + 1;
         }
         size += cost;
     }
-    groups.into_iter().filter(|group| !group.is_empty()).map(|group| head.iter().cloned().chain(group).collect::<Vec<_>>().join("\n")).collect()
+    groups
+        .into_iter()
+        .filter(|(group, _)| !group.is_empty())
+        .map(|(group, taken)| (head.iter().cloned().chain(group).collect::<Vec<_>>().join("\n"), taken))
+        .collect()
+}
+
+fn pages_of(row_pages: &[u32], taken: Range<usize>) -> Option<Pages> {
+    let pages = row_pages.get(taken)?;
+    Some(Pages { first: *pages.iter().min()?, last: *pages.iter().max()? })
 }
 
 fn part_suffix(part: usize, count: usize) -> String {
@@ -111,13 +129,15 @@ pub(super) fn captioned(leaves: &[&Leaf<'_>], title: Option<&str>) -> Vec<Draft>
     for table in joined(leaves.iter().flat_map(|leaf| &leaf.captioned)) {
         let caption = table.caption.line();
         let lead = title.filter(|title| !title.is_empty()).map_or_else(String::new, |title| format!("{title}\n"));
-        let parts = parts(&table.rows, table.header_rows, MAX_PART_CHARS);
+        let parts = paged_parts(&table.rows, table.header_rows, MAX_PART_CHARS, &table.row_pages);
         let count = parts.len();
-        for (part, markdown) in parts.into_iter().enumerate() {
-            drafts.push(Draft {
-                text: format!("{lead}{caption}{}\n\n{markdown}", part_suffix(part, count)),
-                place: Place::CaptionedTable { pages: table.pages, caption: table.caption.clone(), part: part_number(part) },
-            });
+        let whole = pages_of(&table.row_pages, 0..table.row_pages.len());
+        for (part, (markdown, taken)) in parts.into_iter().enumerate() {
+            let Some(pages) = pages_of(&table.row_pages, taken).or(whole) else { continue };
+            drafts.push(Draft::new(
+                format!("{lead}{caption}{}\n\n{markdown}", part_suffix(part, count)),
+                Place::CaptionedTable { pages, caption: table.caption.clone(), part: part_number(part) },
+            ));
         }
     }
     drafts
@@ -130,14 +150,14 @@ pub(super) fn loose(leaf: &Leaf<'_>) -> Vec<Draft> {
         let marker = format!("[TABLE from page {}]", found.page);
         if rows.len() < 2 {
             let place = Place::Table { page: found.page, index: found.index, part: None };
-            drafts.push(Draft { text: format!("{marker}\n\n{}", found.table.markdown()), place });
+            drafts.push(Draft::new(format!("{marker}\n\n{}", found.table.markdown()), place));
             continue;
         }
         let parts = parts(&rows, 1, MAX_PART_CHARS);
         let count = parts.len();
         for (part, markdown) in parts.into_iter().enumerate() {
             let place = Place::Table { page: found.page, index: found.index, part: Some(part_number(part)) };
-            drafts.push(Draft { text: format!("{marker}{}\n\n{markdown}", part_suffix(part, count)), place });
+            drafts.push(Draft::new(format!("{marker}{}\n\n{markdown}", part_suffix(part, count)), place));
         }
     }
     drafts

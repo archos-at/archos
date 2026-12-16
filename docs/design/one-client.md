@@ -202,9 +202,14 @@ Count: 3 + 3 + 1 + 2 + 1 + 3 = 13.
 ## Answers
 
 Since step 4 a backend read answers every client with one text: `withDoorText`,
-tool names renamed to operation names and `knowledge-search` hits fitted, whoever
-calls (row 27). Our agent still keeps a catalog operation's `structuredContent`
-past the text cap (`presented`, row 16).
+tool names renamed to operation names and `knowledge-search` hits fitted (the first
+six with their passage, the rest by header, `excerpts` for more), whoever calls
+(row 27). Our agent still keeps a catalog operation's `structuredContent` past the
+text cap (`presented`, row 16).
+
+The shape of a result is one for every client: `structuredContent` is the
+operation's JSON object or `{ result }`, the text block is the same JSON, and a
+`script-run` call receives `structuredContent` (`structuredOf`, `discovery-results.ts`).
 
 Structured sources ride in `structuredContent`. An operation marked
 `answersWithSources` (today `law-lookup`) answers `{ result, sources }`: each

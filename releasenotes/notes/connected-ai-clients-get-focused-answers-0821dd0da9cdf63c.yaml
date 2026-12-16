@@ -1,0 +1,16 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    When an AI client you connected, such as Claude or Cursor, searches your
+    documents, it gets the six best passages in full and the others as
+    citations, and asks for more passages only when it needs them.
+  - >
+    When it lists a project's building models, it gets each model's storeys
+    and totals instead of the whole model structure, a page at a time.
+fixes:
+  - >
+    A script your connected AI client runs in the workspace now receives the
+    same answer the client reads, so a list of projects is no longer read as
+    empty.
