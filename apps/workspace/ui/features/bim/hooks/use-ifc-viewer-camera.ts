@@ -5,7 +5,14 @@ import { boundsCentre, framedBounds, rendererPreset } from '../lib/viewer-camera
 import { captureFrameOptions } from '../lib/viewer-performance'
 import { modelBoundsMetres } from '../components/ifc-viewer-canvas-helpers'
 import { storeyBaseOf } from '../lib/render-frame'
-import { fitInFreeSpan, freeSpanOf, type Cover } from '../lib/free-span'
+import { lookingDownOnto, PICKED_ELEMENT_PADDING } from '../lib/element-framing'
+import {
+  fitInFreeSpan,
+  freeSpanOf,
+  presetScreenRight,
+  screenRightOf,
+  type Cover,
+} from '../lib/free-span'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 
@@ -57,7 +64,13 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
       scene.getEntityBoundingBox(id)
     )
     const preset = rendererPreset(view)
-    const fit = whole ? fitInFreeSpan(whole, freeSpanAround(canvasRef.current), preset) : null
+    const fit = whole
+      ? fitInFreeSpan(
+          whole,
+          freeSpanAround(canvasRef.current),
+          preset === null ? null : presetScreenRight(preset)
+        )
+      : null
     const bounds = fit?.box ?? whole
     renderer.getCamera().setLensShift(fit?.lensShiftX ?? 0, 0)
     if (preset !== null) {
@@ -112,16 +125,31 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
       if (!box) return
       const camera = renderer.getCamera()
       runCameraLoop()
-      const framed = camera.frameBounds
-        ? camera.frameBounds(box.min, box.max, cameraMoveDuration())
-        : camera.zoomExtent(box.min, box.max, cameraMoveDuration())
+      const span = freeSpanAround(canvasRef.current)
+      const from = { position: camera.getPosition(), target: camera.getTarget() }
+      let framed: Promise<void>
+      if (camera.getProjectionMode() === 'orthographic') {
+        const across = screenRightOf(from.position, from.target, camera.getUp())
+        const fit = fitInFreeSpan(box, span, across, PICKED_ELEMENT_PADDING)
+        framed = camera.frameBounds(
+          fit.box.min,
+          fit.box.max,
+          cameraMoveDuration(),
+          PICKED_ELEMENT_PADDING
+        )
+      } else {
+        const fit = fitInFreeSpan(box, span, null)
+        camera.setLensShift(fit.lensShiftX, 0)
+        const pose = lookingDownOnto(fit.box, from, camera.getFOV(), camera.getAspect())
+        framed = camera.animateTo(pose.position, pose.target, cameraMoveDuration())
+      }
       void framed
         .then(() => requestFrame())
         .catch((error: unknown) =>
           capturePosthogException(error, { source: 'ifc-viewer-zoom-to-selection' })
         )
     },
-    [requestFrame, runCameraLoop]
+    [requestFrame, runCameraLoop, canvasRef]
   )
 
   useEffect(() => {
