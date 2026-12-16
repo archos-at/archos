@@ -248,7 +248,7 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
 const external = agent
 const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
 
-const EACH = MERGED_OPERATIONS.map((op) => [op.name, op] as const)
+const EACH = MERGED_OPERATIONS.map((op): readonly [string, MergedOperation] => [op.name, op])
 
 type Node = { description?: string; properties?: Record<string, Node> }
 
@@ -343,7 +343,7 @@ describe('a merged operation in search', () => {
 
 describe('a refusal names the next call the caller has', () => {
   it('says what the variant acts on, and points at describe-operation for its input', () => {
-    const refused = routeCall(fileRunGet, { kind: 'move', shelf: 'office_shelf', params: { runId: 'r1' } })
+    const refused = routeCall(fileRunGet, asInput({ kind: 'move', shelf: 'office_shelf', params: { runId: 'r1' } }))
     expect(refused).toEqual({ refusal: expect.stringContaining('file-run-get with kind move takes no shelf: leave it out; it names what it acts on by params.runId.') })
     expect(refused).toEqual({ refusal: expect.stringContaining('describe-operation with { name: "file-run-get", variant: "move" }') })
   })

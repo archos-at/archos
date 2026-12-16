@@ -22,8 +22,7 @@ per operation: about 400,000 characters of tool text that a client loads in
 every conversation, held under a ratchet in `mcp-server.spec.ts` (410,000 in
 all, 10,000 a tool) that every new operation spent from.
 
-In the 90 days to 2026-12-16 tools mode served no production call. What it
-gave a client is covered another way: merged operations (ADR-0223) cut the
+What it gave a client is covered another way: merged operations (ADR-0223) cut the
 catalog an agent chooses among to about 200 names, a search that clearly
 matches one operation carries its schema in the same answer, and code mode
 (`script-run`) runs several operations in one call. Yet every catalog change
