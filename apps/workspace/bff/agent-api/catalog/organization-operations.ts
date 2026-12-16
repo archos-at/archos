@@ -119,11 +119,12 @@ export const organizationChange = mergeOperations({
 export const designSystemGet = mergeOperations({
   name: 'design-system-get',
   domain: 'organization',
-  summary: 'Read design systems, the look of the office’s files: which one a project gets, the list, one with its slots and files; check, preview or import one without saving',
+  summary: 'Read design systems, the look of the office’s files (PowerPoint slides, Word reports, Excel spreadsheets, PDF files): which one a project gets, the list, one with its slots and files; check, preview or import one without saving',
   description:
     'A design system is the look files made for the office take: colour, type and layout slots, rules, fonts, logo, ' +
     'templates. `view`: `resolved` which system a project’s files get (`projectId` from project-list; without it, ' +
-    'the office’s), the first read before making a file; `list` the office’s, each project’s own and the brand ' +
+    'the office’s), the first read before making a file: a presentation or slide deck, a Word report, an Excel ' +
+    'spreadsheet, a PDF; `list` the office’s, each project’s own and the brand ' +
     'default, paged by `nextCursor`; `one` (the default) one system (`params.id` from `resolved` or `list`) with its ' +
     '`design` slots, `readme` rules, fonts with their licence and compiled files, or one file’s bytes by `path`. ' +
     'Saving nothing: `check` compiles a proposed `design` with the files of `from` and answers `accepted` and its ' +

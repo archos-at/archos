@@ -94,10 +94,21 @@ export interface ToolAnnotations {
 
 export const OFFICE_SHELF = 'office_shelf'
 
+export const PERSONAL_SHELF = 'personal'
+
+export type ShelfKind = 'project' | 'office' | 'personal'
+
+const OWN_SHELF_ROUTES = '/api/personal-shelf/'
+
+export function servesOwnShelf(op: Pick<AgentOperation, 'path'>): boolean {
+  return op.path.startsWith(OWN_SHELF_ROUTES)
+}
+
 export interface ShelfRoutes {
   readonly summary: string
   readonly project: AgentOperation
   readonly office: AgentOperation
+  readonly personal?: AgentOperation
 }
 
 export type VariantRoutes = AgentOperation | ShelfRoutes
@@ -125,8 +136,16 @@ export function isShelfRoutes(routes: VariantRoutes): routes is ShelfRoutes {
   return 'project' in routes && 'office' in routes
 }
 
+export function shelvesOf(routes: ShelfRoutes): readonly (readonly [ShelfKind, AgentOperation])[] {
+  return [['project', routes.project], ['office', routes.office], ...(routes.personal ? [['personal', routes.personal] as const] : [])]
+}
+
+export function shelfArgumentOf(shelf: ShelfKind | undefined): string | undefined {
+  return shelf === 'office' ? OFFICE_SHELF : shelf === 'personal' ? PERSONAL_SHELF : undefined
+}
+
 export function routesOf(routes: VariantRoutes): readonly AgentOperation[] {
-  return isShelfRoutes(routes) ? [routes.project, routes.office] : [routes]
+  return isShelfRoutes(routes) ? shelvesOf(routes).map(([, route]) => route) : [routes]
 }
 
 export function variantRoutesOf(op: MergedOperation): readonly AgentOperation[] {

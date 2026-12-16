@@ -261,6 +261,18 @@ read, with the audience read once per MCP request):
   any read's target, and always rides the turn's own signed envelope: named
   none, it reads the turn's project; named another, it is refused with
   `other_project`. A turn never signs a new envelope.
+- **The person's own shelf** („Meine Ablage“, ADR-0193). A read that names
+  `scope: personal`, a document on that shelf, or a route under
+  `/api/personal-shelf/` (`servesOwnShelf`, `operation.ts`: its folders and its
+  bin, `folder-list` and `folder-change` with `shelf: personal`) runs only once
+  the shelf is admitted for the turn (`admitPersonalShelfRead`): in a
+  conversation without a project that is the person's alone, under the turn's
+  signed decision, recorded on the chat. Anywhere else it is refused with
+  `READ_REFUSALS.personalShelf`; a turn without a conversation is refused it
+  outright. A person's own token reaches their shelf through the `mcp` door and
+  no other door reaches anyone's (`mayReachPersonalShelf`); every route names
+  the caller's own shelf, never another person's (`requireShelfRead`,
+  `requireShelfWrite`).
 - **Unchanged.** A read whose answer can carry any project's content without
   naming one declares `spansProjects` in the catalog (`always`: similar
   passages, the project list, the inbox, the holds, quarantine and deletion
@@ -399,6 +411,15 @@ its search must list none of it and say that such a change matched
 (`SENSITIVE_MATCH_NOTE`). A new value fails that spec until it has both asks; a
 German ask that finds nothing needs its word in
 `operation-search-vocabulary.json` or in the value's summary.
+
+No operation makes a PowerPoint, Word, Excel or PDF file: the agent writes it in code mode,
+in the office's look. So `design-system-get` names those formats in its summary, and a
+search that asks to make such a file (`asksToMakeAFile`, `discovery-search.ts`: a format
+word such as PowerPoint, presentation or slides, or Word, Excel, PDF, report with a verb
+of making) puts the way into `next` (`makingAFileHint`): read `design-system-get`
+`view: resolved`, then write the file in a `script-run` script, which answers it; the agent
+in-product makes it with its `execute` tool instead, and an outside agent without
+`script-run` with its own tools.
 
 What a client pays up front, measured with `tools/list` in October 2026 (about
 four characters a token): 4 tools, 3.5k characters for the agent; the same for an
@@ -780,7 +801,26 @@ not of the client); the runner's own 16 MiB per answer is the bound. Inside a sc
 confirmation gate would put to the person (`needsThePerson` in `confirmation.ts`: a
 destructive write, a decision only the person makes) is refused with the advice to call
 it on its own, because a script cannot stop for the person's yes. The run returns its
-value, output, its calls and the files it wrote, base64 up to 4 MiB in all. A run
+value, output and calls, and each file it wrote as an item of `content`, not of
+`structuredContent`: many clients hand the model only `content`, and a file left in
+`structuredContent` reached an outside agent as a name and a size. A file comes back as an
+MCP `resource` item (base64 `blob`, media type from its extension, URI
+`workspace://script-run/<path>`) while the run's files stay within 4 MiB of base64 in all.
+A file past that is staged under the person's upload home, exactly where an upload link
+puts bytes (`script-run-link.ts`), and comes back as a `resource_link` the file service
+signs for an hour, with its `stagedFileId`: `document-upload` `as: file` with
+`body.fields.stagedFileId` files it without sending it again. A file that can be neither
+(the office's storage is full, the file service is down) is named with the reason and the
+way to get it: file it from the script with `document-upload`, then `document-get`
+`view: download`. `structuredContent.files` names each file (`path`, `size`, `mimeType`,
+and `resource`, `link` or `notReturned`) and never repeats its bytes. A run mounts the
+skills its source names by path, read-only under `/workspace/skills/<name>/`, as `execute`
+mounts them for the agent in-product: each named skill in the person's reach
+(`resolveSkillsForAgent` with the person's reach, the always-on platform skills included)
+that carries files, and the skills its scripts import, within the runner's 50 MiB of input
+(`script-run-skills.ts`). So a script imports a format skill's own script
+(`/workspace/skills/pptx/scripts/…`) as the agent's code does. A skill with no files beside
+its `SKILL.md` (an office's own) is named in the answer as left out, with why. A run
 that breaks off after a call is never retried, and its answer names the calls that ran,
 because a write among them may have happened; a script gives each write an
 `idempotencyKey` so a second run repeats none. A person has at most two runs at a time
@@ -1208,7 +1248,9 @@ with a discriminator, `view` on a read and `act` on a write, and a variant per v
 operation as it was: it keeps its route, schemas, annotations, `sensitivity`,
 `feature` and confirmation flags, and its exposure row is keyed `op#value` in
 `exposure.config.ts`. A pair of project and office-shelf routes is one variant
-picked by `shelf` (a project id, or `office_shelf`). One call runs exactly one
+picked by `shelf` (a project id, or `office_shelf`); where the person's own shelf
+has the same route, it is the third (`personal`), and a variant without one
+refuses `shelf: personal` naming the shelves it has. One call runs exactly one
 route; `describe-operation` with `variant` shows one branch, and a refusal points
 at it. Confirmation judges the variant the input
 picks, while the MCP annotation stays worst case: the value lines mark the
@@ -1406,9 +1448,11 @@ a turn has no disk to PUT from, and the URL is a credential a shared conversatio
 The token stays out of logs: the edge's access log writes the path without its query
 (`EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY`, `deploy/pulumi/src/platform/gateway.ts`), the BFF's spans carry
 `token=REDACTED` (`observability/otel-traces.js`), and a failed request logs only its path.
-Base64 stays the way for a small file. Staged bytes never filed are forgotten by the
-`upload-link-sweep` Hatchet task an hour after the link expired, with the link's row, so an
-abandoned upload stops counting against the office's quota.
+Base64 stays the way for a small file. A `script-run` file too large to return inline is staged
+in the same home with its own staging row ([the exposure config](#the-exposure-config) says how).
+Staged bytes never filed are forgotten by the `upload-link-sweep` Hatchet task an hour after the
+link expired, with the link's row, so an abandoned upload or run file stops counting against the
+office's quota.
 
 An Outlook archive is three values of `mail-thread-change`: `act: import-start`, `import-part` (once per
 part), `import-complete`. They are offered to outside agents only: the agent has no archive to
