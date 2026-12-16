@@ -2000,6 +2000,20 @@
     "document-revision-upload"
    ]
   },
+  "document-upload#draft": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-file-replace"
+   ]
+  },
   "document-upload#diagram": {
    "kind": "variant",
    "domain": "bim",

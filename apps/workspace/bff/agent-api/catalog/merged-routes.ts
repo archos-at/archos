@@ -55,6 +55,7 @@ export const MERGED_ROUTES = {
     file: 'document-upload',
     conversation: 'session-document-upload',
     revision: 'document-revision-upload',
+    draft: 'document-version-file-replace',
     diagram: 'diagram-file',
     'base-knowledge': 'base-knowledge-upload',
     edition: 'base-knowledge-edition-add',

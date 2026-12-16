@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest'
 import { calleeName, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
 import { toJsonSchema } from '@/lib/api/zod-json-schema'
 import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, RENAMED_OPERATIONS, findOperation, renamedTo, variantOfRoute } from './catalog'
-import { exposureOf, isOnDoor } from './exposure'
+import { exposureOf, isOnDoor, isRouteOnPlatform, nativeToolOf, rowOfferedTo } from './exposure'
+import { PROXY_ROUTES } from '@/lib/proxy/v1-allowlist'
 import type { Exposure, WithheldCategory } from './exposure.config'
 import { validateOperationInput } from './dispatch'
 import { type AgentOperation, type Sensitivity, isMerged, isShelfRoutes, pathParams, routesOf, withInputDefaults } from './operation'
@@ -44,10 +45,6 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   'GET /api/feedback/images/[mediaId]': {
     category: 'other',
     reason: 'the image bytes an <img> in a feedback message loads; feedback-thread-get names each image by its path in the Markdown, and an agent reads no pixels through the API',
-  },
-  'POST /api/documents/[id]/versions/[versionId]/file': {
-    category: 'other',
-    reason: 'a person uploading a replacement file from disk into their own draft; the agent changes a draft through document-version-content-replace or files its own work as a new draft',
   },
   'POST /api/documents/zip': {
     category: 'other',
@@ -195,7 +192,7 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   },
   '* /api/v1/[...path]': {
     category: 'other',
-    reason: 'transport proxy to the backend; the capabilities behind it are catalogued at their own routes',
+    reason: 'transport proxy to the backend; each path it forwards (PROXY_ROUTES) stands in PROXIED_BACKEND_PATHS with its own reason',
   },
   '* /api/jobs/async/[...path]': {
     category: 'other',
@@ -212,6 +209,13 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   '* /api/openapi': {
     category: 'other',
     reason: 'the machine-readable description of these operations; an agent reads it through describe-operation instead',
+  },
+}
+
+const PROXIED_BACKEND_PATHS: Record<string, Exemption> = {
+  'GET /api/v1/data_sources': {
+    category: 'ui-state',
+    reason: 'the sources the person’s chat composer offers to switch on for their next question, and whether it reads pictures; an agent switches no composer, and reads what those sources hold through workspace-search and law-lookup',
   },
 }
 
@@ -380,6 +384,48 @@ describe('every person-facing route is agent-reachable (ADR-0122)', () => {
       if (path === '/api/mcp') continue
       expect(method === '*' ? paths.has(path) : keys.has(key), `${key} matches no route`).toBe(true)
     }
+  })
+})
+
+describe('every UI action is a door value, or the person’s alone for every agent alike (ADR-0122, ADR-0225)', () => {
+  const operationOf = new Map(AGENT_OPERATIONS.map((op) => [`${op.method} ${op.path}`, op]))
+  const stated = (text: string | undefined): boolean => (text ?? '').length > 30
+  const onTheDoor = (name: string, entry: Exposure): boolean =>
+    rowOfferedTo('person', entry) ||
+    rowOfferedTo('turn', entry) ||
+    (isOnDoor(name, 'office') && nativeToolOf(name) !== undefined) ||
+    isRouteOnPlatform(name)
+  const personsAlone = (entry: Exposure): boolean =>
+    stated(entry.withheld?.reason) || (entry.office === false && entry.platform !== true && stated(entry.reason))
+
+  it('reaches every route a person calls through the door, or says why it is the person’s alone', () => {
+    const neither = ROUTES.filter((route) => !isExempt(route)).flatMap((route) => {
+      const op = operationOf.get(route.key)
+      const entry = op && exposureOf(op.name)
+      if (!op || !entry) return [route.key]
+      return onTheDoor(op.name, entry) || personsAlone(entry) ? [] : [`${route.key} (${op.name})`]
+    })
+    expect(
+      neither,
+      'Offer its operation (or the variant that runs it) in exposure.config.ts, or withhold it with a category and a reason, ' +
+        'or take it off the office door (`office: false`) with the reason only a person decides it.',
+    ).toEqual([])
+  })
+
+  it('refuses a route that is the person’s alone to every agent alike: no token and no turn is offered it', () => {
+    for (const op of AGENT_OPERATIONS) {
+      const entry = exposureOf(op.name) as Exposure
+      if (!personsAlone(entry)) continue
+      expect([rowOfferedTo('person', entry), rowOfferedTo('turn', entry)], op.name).toEqual([false, false])
+    }
+  })
+
+  it('states every backend path the UI reaches through the /api/v1 proxy, with its reason', () => {
+    const forwarded = PROXY_ROUTES.map((route) => `${route.method} /api/v1/${route.shape.join('/')}`).sort()
+    expect(forwarded, 'Give the path its entry in PROXIED_BACKEND_PATHS, or a route and an operation of its own.').toEqual(
+      Object.keys(PROXIED_BACKEND_PATHS).sort(),
+    )
+    for (const [key, { reason }] of Object.entries(PROXIED_BACKEND_PATHS)) expect(stated(reason), key).toBe(true)
   })
 })
 

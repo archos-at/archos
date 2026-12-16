@@ -622,6 +622,12 @@ describe('document operations', () => {
         'document-revision-upload',
       )
       expect(routed(documentUpload, { as: 'base-knowledge', body: { files: [] } }).name).toBe('base-knowledge-upload')
+      const draftFile = { files: [{ name: 'Grundriss.pdf', mimeType: 'application/pdf', contentBase64: 'JVBERi0=' }], fields: { ifMatch: 'h1' } }
+      expect(routed(documentUpload, { as: 'draft', params: { id: DOCUMENT, versionId: 'v2' }, body: draftFile })).toEqual({
+        name: 'document-version-file-replace',
+        input: { params: { id: DOCUMENT, versionId: 'v2' }, body: draftFile },
+        variant: 'draft',
+      })
       expect(routed(documentUploadBatch, { act: 'seal', params: { id: DOCUMENT }, body: { unchanged: 0, failed: 0 } }).name).toBe(
         'upload-batch-seal',
       )

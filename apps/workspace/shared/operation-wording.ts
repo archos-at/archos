@@ -162,6 +162,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'document-version-approve': { step: 'versions', phrase: 'versionApprove', card: 'operation_proposal' },
   'document-version-content-get': { step: 'versions', phrase: 'versionsRead', card: null },
   'document-version-content-replace': { step: 'versions', phrase: 'versionEdit', card: null },
+  'document-version-file-replace': { step: 'versions', phrase: 'versionEdit', card: 'operation_proposal' },
   'document-version-diff': { step: 'versions', phrase: 'versionDiff', card: null },
   'document-version-discard': { step: 'versions', phrase: 'versionDiscard', card: null },
   'document-version-fork': { step: 'versions', phrase: 'versionFork', card: null },
