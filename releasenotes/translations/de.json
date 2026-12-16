@@ -6336,6 +6336,10 @@
     "de": "Der Aufwand-Regler warnt jetzt, wenn er auf Maximum steht, und die Anzeige der Stufe im Nachrichtenfeld wird dabei bernsteinfarben. Maximum denkt deutlich länger und kostet weit mehr als High."
   },
   {
+    "en": "The elevations of an IFC model mark each storey as a level line with its height and name. Grid axes the elevation looks along stand as tagged vertical lines.",
+    "de": "Die Ansichten eines IFC-Modells zeigen jedes Geschoss als Höhenlinie mit Höhe und Namen. Rasterachsen in Blickrichtung der Ansicht werden als beschriftete vertikale Linien dargestellt."
+  },
+  {
     "en": "The empty chat screen is quieter. The badge that labelled every new chat as a private workspace is gone, since every chat starts that way, and the controls above the greeting no longer sit in a panel with nothing opposite it.",
     "de": "Der leere Chat-Bildschirm wirkt ruhiger. Das Badge, das jeden neuen Chat als privaten Arbeitsbereich gekennzeichnet hat, ist verschwunden, da jeder Chat so beginnt. Auch die Bedienelemente über der Begrüßung befinden sich nicht mehr in einem Panel, dem nichts gegenübersteht."
   },
