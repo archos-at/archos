@@ -44,6 +44,7 @@ import {
 } from './policy'
 import type { AgentPrincipal } from './principal'
 import { backendReadShape, readGateFor, sharedConversationReadRefusal } from './read-gate'
+import { type ObservedCall, observedLawLookup } from './law-lookup-trace'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { directWriteRefusal } from './write-gate'
 
@@ -63,13 +64,14 @@ export async function runBackendOperation(
 ): Promise<CallToolResult> {
   const startedAt = Date.now()
   const trace = doorCallTrace()
-  const record = (status: number) =>
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt, trace })
+  const record = (status: number, observed?: ObservedCall) =>
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt, trace, ...observed })
+  const observes = op.name === 'law-lookup'
   const projectId = typeof input.projectId === 'string' ? input.projectId : undefined
   try {
     const refused = await readGateFor(ctx.principal).beforeRead(backendReadShape(op), { body: { projectId } })
     if (refused) {
-      record(403)
+      record(403, observes ? observedLawLookup(input, null) : undefined)
       return failure(refused)
     }
     const { door, sessionSource } = actingDoorOf(ctx)
@@ -81,7 +83,7 @@ export async function runBackendOperation(
       traceparent: traceparentOf(trace),
       ...(turn ? { turn } : {}),
     })
-    record(result.status)
+    record(result.status, observes ? observedLawLookup(input, result) : undefined)
     return fromBackendResult(op, result, ctx.codeRun === true)
   } catch (error) {
     console.error('[mcp] backend operation failed', op.name, error)
