@@ -682,8 +682,8 @@ describe('sensitive operations', () => {
     permissions: [],
     featureFlags: null,
   }
-  const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
-  const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
+  const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
+  const inProduct: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [] }
 
   type Given = OperationInput & { readonly act?: string }
 
