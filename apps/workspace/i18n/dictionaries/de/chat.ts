@@ -1171,6 +1171,8 @@ export const chat: typeof en.chat = {
       fewer: 'Weniger anzeigen',
       gist: '{count, plural, one {#\u00A0Aktion} other {#\u00A0Aktionen}}',
       gistMisses: '{count, plural, one {#\u00A0ohne Ergebnis} other {#\u00A0ohne Ergebnis}}',
+      openEveryStep: 'Alle Schritte aufklappen',
+      foldEveryStep: 'Schritte zusammenfassen',
       times: '×{count}',
       innerQuote: '‚{text}‘',
       readOff: 'abgelesen, nicht gemessen',

@@ -303,6 +303,7 @@ export function buildGraph(
         ...(calls ? { calls } : {}),
         compact,
         live,
+        everyStep: interaction.everyStep,
         linking,
         foldable: !calls && documentCount > 0,
         folded: fan.folded,

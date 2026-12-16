@@ -15,7 +15,10 @@ import {
 import { deriveTraceLanes } from '../../lib/trace-lanes'
 import { buildCitationModel } from '../../lib/citations'
 import { retrievalRounds } from '../../lib/retrieval-rounds'
-import { FALLBACK_W, measuredFanWidth, planFan, sheetRoom } from './flow/flow-layout'
+import { ChevronsUpDown } from 'lucide-react'
+import { FOCUS_RING } from '@/components/ui/focus-ring'
+import { cn } from '@/lib/utils'
+import { FALLBACK_W, GUTTER, SHEET_EDGE, measuredFanWidth, planFan, sheetRoom } from './flow/flow-layout'
 import { defaultFoldedRounds, SpineFolding, GraphInteraction } from './flow/round-kind'
 import { buildGraph } from './flow/build-graph'
 import { FlowInner } from './flow/flow-inner'
@@ -96,9 +99,10 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
       }),
     []
   )
+  const [everyStep, setEveryStep] = useState(false)
   const interaction = useMemo<GraphInteraction>(
-    () => ({ selection, onSelect: setSelection, openFolds, onToggleFold: toggleOpenFold }),
-    [selection, openFolds, toggleOpenFold]
+    () => ({ selection, onSelect: setSelection, openFolds, onToggleFold: toggleOpenFold, everyStep }),
+    [selection, openFolds, toggleOpenFold, everyStep]
   )
 
   const built = useMemo(
@@ -142,6 +146,23 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
   return (
     <div ref={containerRef} className="flex w-full flex-col gap-3">
       <FlowInner built={built} layout={layout} live={live ?? false} />
+
+      {!live && !showTechnicalReasoning && built.nodes.some((node) => node.type === 'round' && node.data.calls) && (
+        <button
+          type="button"
+          data-testid="reasoning-every-step"
+          aria-pressed={everyStep}
+          onClick={() => setEveryStep((on) => !on)}
+          style={{ marginLeft: SHEET_EDGE + GUTTER }}
+          className={cn(
+            'text-muted-foreground hover:text-foreground -mx-1 inline-flex min-h-8 w-fit items-center gap-1.5 rounded-control px-1 text-xs outline-none transition-colors duration-snap ease-out pointer-coarse:min-h-11 motion-reduce:transition-none',
+            FOCUS_RING
+          )}
+        >
+          <ChevronsUpDown aria-hidden className="size-3.5" />
+          {t(everyStep ? 'thinking.work.foldEveryStep' : 'thinking.work.openEveryStep')}
+        </button>
+      )}
 
       {/* Looks the graph's round nodes do not draw (ADR-0128): all of them in a turn
           from before the action step, none in one that has it. */}

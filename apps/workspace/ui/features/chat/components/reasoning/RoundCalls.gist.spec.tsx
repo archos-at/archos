@@ -80,6 +80,31 @@ describe('a settled step says its work in one line and opens to every call', () 
     restore()
   })
 
+  test('one tap opens every step at once, and the same control folds them back', async () => {
+    const restore = installLayoutObservers()
+    herleitung(false)
+    const control = screen.getByTestId('reasoning-every-step')
+    expect(control).toHaveTextContent('Alle Schritte aufklappen')
+    expect(screen.queryAllByTestId('work-row')).toHaveLength(0)
+
+    await userEvent.click(control)
+    expect(screen.queryByTestId('work-round-gist')).toBeNull()
+    expect(screen.getAllByTestId('work-row').length).toBeGreaterThan(3)
+    expect(control).toHaveAttribute('aria-pressed', 'true')
+    expect(control).toHaveTextContent('Schritte zusammenfassen')
+
+    await userEvent.click(control)
+    expect(screen.queryAllByTestId('work-row')).toHaveLength(0)
+    restore()
+  })
+
+  test('a live turn offers no control to open what is already open', () => {
+    const restore = installLayoutObservers()
+    herleitung(true)
+    expect(screen.queryByTestId('reasoning-every-step')).toBeNull()
+    restore()
+  })
+
   test('a live step keeps every row, since people watch the agent work', () => {
     const restore = installLayoutObservers()
     herleitung(true)

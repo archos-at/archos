@@ -71,6 +71,7 @@ export type RoundData = {
   calls?: WorkRound
   compact: boolean
   live: boolean
+  everyStep: boolean
   linking: RowLinking
   foldable: boolean
   folded: boolean

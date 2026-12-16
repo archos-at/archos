@@ -75,6 +75,7 @@ export interface GraphInteraction {
   onSelect: (selection: LinkSelection | null) => void
   openFolds: ReadonlySet<string>
   onToggleFold: (key: string) => void
+  everyStep: boolean
 }
 
 export const NO_INTERACTION: GraphInteraction = {
@@ -82,4 +83,5 @@ export const NO_INTERACTION: GraphInteraction = {
   onSelect: () => {},
   openFolds: new Set<string>(),
   onToggleFold: () => {},
+  everyStep: false,
 }
