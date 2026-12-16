@@ -208,8 +208,8 @@ export const locusKey = (
   clause?: string
 ): string => {
   const place = versionId ? `${placeKey(page, citationKey)}@${versionId}` : placeKey(page, citationKey)
-  const punkt = clauseKey(clause)
-  return punkt ? `${place}~${punkt}` : place
+  const clauseText = clauseKey(clause)
+  return clauseText ? `${place}~${clauseText}` : place
 }
 
 const lineWithoutVersion = (line: CitationLineWire | undefined): CitationLineWire | undefined => {
@@ -457,8 +457,8 @@ export class CitationAccumulator {
     const score =
       typeof locus.score === 'number' && Number.isFinite(locus.score) ? locus.score : undefined
     const clause = locus.clause?.trim() || undefined
-    const at = (punkt: string | undefined): string =>
-      locusKey(page, locus.citationKey, locusVersionKey(locus.version), punkt)
+    const at = (wanted: string | undefined): string =>
+      locusKey(page, locus.citationKey, locusVersionKey(locus.version), wanted)
     const key = at(clause)
     const existing =
       doc.loci.find((candidate) => candidate.key === key) ??
