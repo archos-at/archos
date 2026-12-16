@@ -1,16 +1,82 @@
 'use client'
 
 import type { FC } from 'react'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronLeft, ChevronRight, TextQuote } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { SectionLabel } from '@/components/ui/section-label'
+import { TOOLBAR_WORD, ToolbarIconButton, ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { sourceSignalStyle } from '@/features/layout/components/SourceSignalChip'
 import { locusNumbers, type CitationLocus, type CitedDocument } from '../../lib/citations'
 import { navigableLoci } from './document-target'
 
-export const LocusRail: FC<{
+/** The passage `delta` steps away from the one shown; from none shown, the first or the last. */
+const steppedLocus = (
+  loci: readonly CitationLocus[],
+  activeKey: string | undefined,
+  delta: 1 | -1
+): CitationLocus | undefined => {
+  const at = loci.findIndex((locus) => locus.key === activeKey)
+  if (at < 0) return delta > 0 ? loci[0] : loci[loci.length - 1]
+  return loci[at + delta]
+}
+
+/** The passages at the thumb, in the document's bar: ‹ › step through them, the count opens the list. */
+export const LocusStepper: FC<{
+  document: CitedDocument
+  activeKey: string | undefined
+  onSelect: (locus: CitationLocus) => void
+  listOpen: boolean
+  listId: string
+  onToggleList: () => void
+}> = ({ document: doc, activeKey, onSelect, listOpen, listId, onToggleList }) => {
+  const t = useTranslations(chatCopy)
+  const loci = navigableLoci(doc)
+  const at = loci.findIndex((locus) => locus.key === activeKey)
+  const step = (delta: 1 | -1): void => {
+    const next = steppedLocus(loci, activeKey, delta)
+    if (next) onSelect(next)
+  }
+  return (
+    <>
+      <ToolbarIconButton
+        aria-label={t('citationPeek.previousLocus')}
+        title={t('citationPeek.previousLocus')}
+        disabled={at === 0}
+        onClick={() => step(-1)}
+        data-attr="citation-locus-previous"
+      >
+        <ChevronLeft aria-hidden />
+      </ToolbarIconButton>
+      <ToolbarTextButton
+        aria-expanded={listOpen}
+        aria-controls={listOpen ? listId : undefined}
+        onClick={onToggleList}
+        className={cn('text-foreground', TOOLBAR_WORD, listOpen && 'bg-accent')}
+        data-testid="citation-loci-toggle"
+        data-attr="citation-loci-toggle"
+      >
+        <TextQuote aria-hidden />
+        {at < 0
+          ? t('citationPeek.lociLabel', { count: loci.length })
+          : t('citationPeek.lociStep', { index: at + 1, count: loci.length })}
+      </ToolbarTextButton>
+      <ToolbarIconButton
+        aria-label={t('citationPeek.nextLocus')}
+        title={t('citationPeek.nextLocus')}
+        disabled={at === loci.length - 1}
+        onClick={() => step(1)}
+        data-attr="citation-locus-next"
+      >
+        <ChevronRight aria-hidden />
+      </ToolbarIconButton>
+    </>
+  )
+}
+
+/** Every passage of one document an answer read, in reading order; the arrow keys step through them. */
+export const LocusList: FC<{
   document: CitedDocument
   activeKey: string | undefined
   onSelect: (locus: CitationLocus) => void
@@ -19,69 +85,30 @@ export const LocusRail: FC<{
   const loci = navigableLoci(doc)
   if (!loci.length) return null
 
-  const activeIndex = loci.findIndex((locus) => locus.key === activeKey)
-  const step = (delta: number): void => {
-    const next = loci[Math.min(loci.length - 1, Math.max(0, activeIndex + delta))]
-    if (next && next.key !== activeKey) onSelect(next)
+  const step = (delta: 1 | -1): void => {
+    const next = steppedLocus(loci, activeKey, delta)
+    if (next) onSelect(next)
   }
 
   return (
     <nav
       aria-label={t('citationPeek.lociAria')}
-      className="flex min-h-0 shrink-0 flex-col gap-1.5 md:w-64"
       onKeyDown={(event) => {
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
         event.preventDefault()
         step(event.key === 'ArrowDown' ? 1 : -1)
       }}
     >
-      <div className="flex shrink-0 items-center gap-1.5">
-        <SectionLabel>{t('citationPeek.lociLabel', { count: loci.length })}</SectionLabel>
-        <span className="flex-1" />
-        {/* The stepper is for reading STRAIGHT THROUGH — the reader who wants
-            the next passage rather than a particular one, and who should not
-            have to find it in the list to get there. A single Fundstelle has no
-            through-line, so the controls for one would be three dead affordances
-            over the only entry. */}
-        {loci.length > 1 && (
-          <>
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {t('citationPeek.lociPosition', {
-                index: activeIndex >= 0 ? activeIndex + 1 : 0,
-                count: loci.length,
-              })}
-            </span>
-            <button data-attr="chat-step"
-              type="button"
-              onClick={() => step(-1)}
-              disabled={activeIndex <= 0}
-              aria-label={t('citationPeek.previousLocus')}
-              className={stepperClasses}
-            >
-              <ChevronUp aria-hidden="true" className="size-3.5" />
-            </button>
-            <button data-attr="chat-step"
-              type="button"
-              onClick={() => step(1)}
-              disabled={activeIndex === loci.length - 1}
-              aria-label={t('citationPeek.nextLocus')}
-              className={stepperClasses}
-            >
-              <ChevronDown aria-hidden="true" className="size-3.5" />
-            </button>
-          </>
-        )}
-      </div>
-
-      <ol className="flex min-h-0 gap-1.5 overflow-x-auto pb-1 md:flex-1 md:flex-col md:overflow-y-auto md:overflow-x-hidden md:pb-0">
+      <ol className="flex flex-col gap-1.5">
         {loci.map((locus) => {
           const isActive = locus.key === activeKey
           return (
-            <li key={locus.key} className="w-52 shrink-0 md:w-full">
-              <button data-attr="chat-select"
+            <li key={locus.key}>
+              <button
+                data-attr="chat-select"
                 type="button"
                 ref={(node) => {
-                  if (isActive) node?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+                  if (isActive) node?.scrollIntoView({ block: 'nearest' })
                 }}
                 onClick={() => onSelect(locus)}
                 aria-current={isActive ? 'true' : undefined}
@@ -113,9 +140,7 @@ export const LocusRail: FC<{
                   <span
                     className={cn(
                       'mt-1 block text-xs leading-snug',
-                      isActive
-                        ? 'line-clamp-3 opacity-80 md:line-clamp-none md:max-h-48 md:overflow-y-auto'
-                        : 'text-muted-foreground line-clamp-2'
+                      isActive ? 'opacity-80' : 'text-muted-foreground line-clamp-2'
                     )}
                   >
                     {locus.snippet}
@@ -129,8 +154,3 @@ export const LocusRail: FC<{
     </nav>
   )
 }
-
-const stepperClasses =
-  'inline-flex size-5 items-center justify-center rounded-full border border-border text-muted-foreground ' +
-  'transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-40'

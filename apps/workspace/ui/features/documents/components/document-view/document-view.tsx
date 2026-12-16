@@ -1,6 +1,7 @@
 'use client'
 
 import { useImperativeHandle, useRef, type JSX, type KeyboardEvent, type Ref } from 'react'
+import { DOCUMENT_FRAME_ROOT } from '@/components/ui/document-frame'
 import { documentFileUrl } from '@/lib/documents/urls'
 import { SimilarPassagesDialog } from '@/features/similar-passages'
 import { useShownVersion } from '../../lib/shown-version'
@@ -54,7 +55,7 @@ function VersionView({ placeLabel, ref, ...props }: DocumentViewHostProps): JSX.
       data-placement={layout.placement}
       data-width={layout.width}
       data-device={layout.device}
-      className="@container bg-card relative flex h-full min-h-0 min-w-0 flex-col"
+      className={DOCUMENT_FRAME_ROOT}
     >
       <ViewHeader
         state={state}

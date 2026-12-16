@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import {
   FAKE_FRAME_WIDTH,
@@ -25,7 +26,8 @@ afterEach(() => {
 })
 
 describe('PdfViewerDialog', () => {
-  it('keeps the page fragment on the link out to the browser viewer', () => {
+  it('keeps the page fragment on the link out to the browser viewer, in ⋯ as the file view has it', async () => {
+    const user = userEvent.setup()
     render(
       <PdfViewerDialog
         open
@@ -35,8 +37,29 @@ describe('PdfViewerDialog', () => {
         page={12}
       />,
     )
-    const link = screen.getByRole('link', { name: /Open in new tab/i })
+    await user.click(screen.getByRole('button', { name: 'Actions for “plan.pdf”' }))
+    const link = await screen.findByRole('menuitem', { name: /Open in new tab/i })
     expect(link.getAttribute('href')).toBe('https://example.test/plan.pdf#page=12')
+  })
+
+  it('opens as the file view does: the name, ⋯ and close in one row, nothing else above the document', () => {
+    render(
+      <PdfViewerDialog
+        open
+        onOpenChange={() => {}}
+        fileName="oib-rl-2.pdf"
+        title="OIB-Richtlinie 2 — Ausgabe Mai 2023"
+        src="https://example.test/oib.pdf"
+      />,
+    )
+    const header = screen.getByTestId('pdf-viewer-header')
+    expect(within(header).getByRole('heading', { name: 'OIB-Richtlinie 2 — Ausgabe Mai 2023' })).toBeInTheDocument()
+    expect(within(header).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Actions for “OIB-Richtlinie 2 — Ausgabe Mai 2023”',
+      'Close',
+    ])
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('Original source document.')
+    expect(screen.queryByRole('link')).toBeNull()
   })
 
   it('passes the cited passage through so the viewer can mark it', async () => {
