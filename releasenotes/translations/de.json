@@ -3288,6 +3288,10 @@
     "de": "Jede wartende Mail zeigt in der Detailansicht und in ihrer Zeile, warum sie wartet und was als Nächstes zu tun ist. Mails von außerhalb des Büros warten statt 30 nur 14 Tage, verfallen danach endgültig, und niemand außerhalb des Büros wird informiert."
   },
   {
+    "en": "Eigenschaften lists a component's quantities under Mengen with German names and the unit the model declares, such as Breite 470 mm or Bruttofläche 146,20 m². Before, the numbers stood bare under their IFC names.",
+    "de": "Eigenschaften führt die Mengen einer Komponente unter „Mengen“ mit deutschen Bezeichnungen und der im Modell angegebenen Einheit auf, zum Beispiel Breite 470 mm oder Bruttofläche 146,20 m². Bisher standen die Zahlen allein unter ihren IFC-Namen."
+  },
+  {
     "en": "Einpassen now resets the zoom in the Grundriss and the elevations, which it used to keep. It also frames the model beside the storey list, the tool rail and an open panel instead of underneath them.",
     "de": "Einpassen setzt jetzt den Zoom im Grundriss und in den Ansichten zurück, den es bisher beibehalten hat. Außerdem passt es das Modell im Bereich neben der Geschossliste, der Werkzeugleiste und einem geöffneten Panel ein, statt darunter."
   },
