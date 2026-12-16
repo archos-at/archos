@@ -150,18 +150,57 @@ describe('the operations', () => {
       } else {
         expect(op.needsProject).toBe(true)
         expect(Object.keys(schema.properties ?? {})[0]).toBe('projectId')
-        if (op.name === 'knowledge-search' || op.name === 'document-look') expect(schema.required ?? []).not.toContain('projectId')
+        if (op.projectOptionalForBase || op.name === 'document-look') expect(schema.required ?? []).not.toContain('projectId')
         else expect(schema.required?.[0]).toBe('projectId')
       }
     }
   })
 
-  it('offer every shelf of files-list and the match modes as an enum, so a client sees the allowed values; knowledge-search takes the shelf word', () => {
+  it('offer the match modes as an enum; the reads that take the shelf word describe it in words, not as an enum', () => {
     const properties = (name: string) =>
       BACKEND_OPERATIONS.find((op) => op.name === name)?.inputSchema.properties as Record<string, { enum?: string[] }>
     expect(properties('knowledge-search').shelf?.enum).toBeUndefined()
     expect(properties('knowledge-search').match?.enum).toEqual(['meaning', 'exact', 'regex'])
-    expect(properties('files-list').shelf?.enum).toEqual(['project', 'office_shelf', 'session', 'base', 'personal'])
+    expect(properties('files-list').shelf?.enum).toBeUndefined()
+  })
+})
+
+describe('the reads a base-corpus hit leads to take the shelf word', () => {
+  it.each(['knowledge-search', 'passage-read', 'files-list'])('%s reads the shared corpus with shelf base and no project, and says what it needs without one', async (name) => {
+    backendAnswers(200, { tool: 'x', result: 'x' })
+    const base = await callBackendOperation(name, { query: 'OIB 2', document: 'OIB 2', shelf: 'base' }, session, { kind: 'external' })
+    expect(base.status).not.toBe(400)
+    const none = await callBackendOperation(name, { query: 'OIB 2', document: 'OIB 2' }, session, { kind: 'external' })
+    expect(none).toMatchObject({ status: 400, ok: false })
+    const said = (none.body as { error: string }).error
+    expect(said).toContain('"office_shelf" for the office shelf')
+    expect(said).toContain('project-list')
+  })
+
+  it.each(['knowledge-search', 'passage-read', 'files-list'])('%s describes shelf with the same choices', (name) => {
+    const shelf = (BACKEND_OPERATIONS.find((op) => op.name === name)?.inputSchema.properties as Record<string, { description: string }>).shelf
+    expect(shelf.description).toContain('office_shelf')
+    expect(shelf.description).toContain('personal')
+    expect(shelf.description).toContain('project-list')
+    expect(shelf.description).toContain('base')
+  })
+})
+
+describe('a backend operation named without what it requires', () => {
+  it('is refused by the door in plain words, before the backend is called', async () => {
+    backendAnswers(200, { tool: 'knowledge_search', result: 'x' })
+    const refused = await callBackendOperation('knowledge-search', { projectId: PROJECT }, session, { projectId: PROJECT, kind: 'external' })
+    expect(refused).toMatchObject({ status: 400, ok: false })
+    expect((refused.body as { error: string }).error).toBe(
+      'knowledge-search needs query. describe-operation with { name: "knowledge-search" } shows its input.'
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('does not ask passage-read for a document when it was given a citation', () => {
+    const schema = BACKEND_OPERATIONS.find((op) => op.name === 'passage-read')?.inputSchema
+    expect(schema?.required ?? []).not.toContain('document')
+    expect(Object.keys(schema?.properties ?? {})).toContain('citation')
   })
 })
 
@@ -473,7 +512,7 @@ describe('callBackendOperation', () => {
     const issues = [{ loc: ['top_k'], msg: 'Input should be a valid integer' }]
     backendAnswers(422, { detail: { error: 'invalid_arguments', tool: 'knowledge_search', issues } })
 
-    const result = await callBackendOperation('knowledge-search', { top_k: 'many' }, session, {
+    const result = await callBackendOperation('knowledge-search', { query: 'x', top_k: 'many' }, session, {
       kind: 'external',
       projectId: PROJECT,
     })
@@ -502,20 +541,20 @@ describe('callBackendOperation', () => {
     fetchMock.mockResolvedValue(
       new Response('x', { status: 200, headers: { 'content-type': 'application/json', 'content-length': String(MAX_TEXT_BYTES + 1) } })
     )
-    const result = await callBackendOperation('knowledge-search', {}, session, { projectId: PROJECT, kind: 'external' })
+    const result = await callBackendOperation('knowledge-search', { query: 'x' }, session, { projectId: PROJECT, kind: 'external' })
     expect(result.body).toMatchObject({ oversized: true })
   })
 
   it('does not sign for a backend it cannot safely send the token to, or without the secret', async () => {
     vi.stubEnv('BACKEND_URL', 'http://backend.example.com')
     expect(
-      (await callBackendOperation('knowledge-search', {}, session, { projectId: PROJECT, kind: 'external' })).status
+      (await callBackendOperation('knowledge-search', { query: 'x' }, session, { projectId: PROJECT, kind: 'external' })).status
     ).toBe(503)
 
     vi.stubEnv('BACKEND_URL', 'http://aiq-api:8000')
     vi.stubEnv('INTERNAL_API_TOKEN', '')
     expect(
-      (await callBackendOperation('knowledge-search', {}, session, { projectId: PROJECT, kind: 'external' })).status
+      (await callBackendOperation('knowledge-search', { query: 'x' }, session, { projectId: PROJECT, kind: 'external' })).status
     ).toBe(503)
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -523,12 +562,12 @@ describe('callBackendOperation', () => {
   it('reports a backend that does not answer as 503, and one that is too slow as 504', async () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'))
     expect(
-      (await callBackendOperation('knowledge-search', {}, session, { projectId: PROJECT, kind: 'external' })).status
+      (await callBackendOperation('knowledge-search', { query: 'x' }, session, { projectId: PROJECT, kind: 'external' })).status
     ).toBe(503)
 
     fetchMock.mockRejectedValue(Object.assign(new Error('timed out'), { name: 'TimeoutError' }))
     expect(
-      (await callBackendOperation('knowledge-search', {}, session, { projectId: PROJECT, kind: 'external' })).status
+      (await callBackendOperation('knowledge-search', { query: 'x' }, session, { projectId: PROJECT, kind: 'external' })).status
     ).toBe(504)
   })
 })

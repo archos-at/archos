@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    Connected agents can now open a building-law document that a search found,
+    and list the shared building-law files, without naming a project. They ask
+    for the shared building-law shelf by name, the same way they ask for a
+    project or the office shelf.

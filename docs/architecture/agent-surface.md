@@ -1320,9 +1320,17 @@ required), and `routeCall` (`variants.ts`) rewrites `shelf` into it
 (`applyShelfWord`, `shelf-word.ts`) before the route's own checks run, so the old
 form and `shelf` reach the same route with the same input. The old fields keep
 answering, but `describe-operation` and the descriptions name only `shelf`; a call
-that names two different shelves is refused. `knowledge-search` (a backend
-operation) takes it too: a project id becomes `shelf: project` with that
-`projectId` before the call leaves the BFF (`shelfWordOfSearch`). One refusal text
+that names two different shelves is refused. `knowledge-search`, `passage-read` and `files-list`
+(backend operations flagged `shelfWord`) take it too: a project id becomes
+`shelf: project` with that `projectId` before the call leaves the BFF
+(`shelfWordOfSearch`), and `shelf: base` reads the shared building-law corpus
+without a project (`projectOptionalForBase`), so a document a base hit names can
+be opened with `passage-read`; the reader restricts its scope to the named shelf
+(`restrict_scope_to_shelf`, `read_passage/tool.py`). A read of another document
+operation that a base hit leads to (`document-look`) still needs its project. `passage-read` also takes a hit's `Citation:` line as `citation`
+(read as `document` and `page` by `ReadPassageInput`), and the door refuses a
+backend operation called without an input its schema requires, in plain words and
+before the backend is called (`missingArguments`, `backend-operations.ts`). One refusal text
 (`shelfRefusalText`) answers a missing or wrong shelf everywhere and names the
 three choices and `project-list`. `variants.spec.ts` fails on a route that has a
 `scope` enum with `office_shelf` and a `projectId` and no `shelfSelector`, so a new

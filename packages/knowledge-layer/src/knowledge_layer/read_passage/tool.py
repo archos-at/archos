@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import logging
 from typing import Any
 
@@ -169,6 +170,9 @@ declare(
 )
 
 
+_shelf_var: contextvars.ContextVar[str | None] = contextvars.ContextVar("_read_passage_shelf", default=None)
+
+
 class ReadPassageConfig(FunctionBaseConfig, name="read_passage"):
     knowledge_search: FunctionRef = Field(
         default=FunctionRef("knowledge_search"),
@@ -179,18 +183,22 @@ class ReadPassageConfig(FunctionBaseConfig, name="read_passage"):
     )
 
 
-@register_function(config_type=ReadPassageConfig)
-async def read_passage(config: ReadPassageConfig, _builder: Builder):
+def _scoped_entries(search_config: Any) -> list[Any]:
     from knowledge_layer.search import resolve_base_collection
+    from knowledge_layer.search import restrict_scope_to_shelf
     from knowledge_layer.search import restrict_scope_to_turn
     from knowledge_layer.search import scoped_collections_for_site
 
+    scope = scoped_collections_for_site(search_config, _session_collection(), resolve_base_collection(search_config))
+    return restrict_scope_to_shelf(restrict_scope_to_turn(scope), _shelf_var.get())
+
+
+@register_function(config_type=ReadPassageConfig)
+async def read_passage(config: ReadPassageConfig, _builder: Builder):
     search_config = _builder.get_function_config(config.knowledge_search)
 
     def _entries() -> list[Any]:
-        return restrict_scope_to_turn(
-            scoped_collections_for_site(search_config, _session_collection(), resolve_base_collection(search_config))
-        )
+        return _scoped_entries(search_config)
 
     async def _unknown(document: str) -> str:
         from agent.knowledge.restricted_use import may_name
@@ -218,11 +226,14 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
     async def _read(arguments: ReadPassageInput) -> str:
         outcome = ActionOutcome()
         row = ActionRow("read", **_read_row_fields(arguments))
+        token = _shelf_var.set(arguments.shelf)
         try:
             result = await _read_body(arguments, outcome)
         except BaseException:
             row.finish("error")
             raise
+        finally:
+            _shelf_var.reset(token)
         outcome.settle(row, default="error", target=outcome.target)
         return result
 

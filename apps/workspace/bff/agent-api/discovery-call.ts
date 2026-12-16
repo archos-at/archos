@@ -67,7 +67,7 @@ export async function runBackendOperation(
   given: Record<string, unknown>,
 ): Promise<CallToolResult> {
   const startedAt = Date.now()
-  const shelved = op.shelfWord ? shelfWordOfSearch(given) : { args: given }
+  const shelved = op.shelfWord ? shelfWordOfSearch(op.name, given) : { args: given }
   if ('refusal' in shelved) {
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt })
     return problemFailure(shelved.refusal, 400, 'VALIDATION_ERROR')
