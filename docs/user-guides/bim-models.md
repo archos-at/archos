@@ -371,7 +371,8 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   Each component fades from the colour that covers most of it, so a blue couch
   with a white frame stays a faded blue and a wooden door does not turn dark from its handle;
   colours ARCHOS paints on the model itself, such as a check's findings, keep
-  their colour.
+  their colour. Each door the cut passes through gets its leaf and swing drawn
+  in, as on a drawn plan, where the file states how it opens.
 - **Messen** measures as the drawing view's tape does: click point after point,
   and each click adds a measured line to the chain. A click on the first point
   closes the chain into an area, filled and labelled in square metres (on a
