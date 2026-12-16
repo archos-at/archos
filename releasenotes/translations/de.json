@@ -1932,6 +1932,10 @@
     "de": "Ein Agent, den Sie anbinden und der eine Ihrer Unterhaltungen ausliest, erhält jetzt jede Antwort als Klartext – genauso, wie wenn er die Frage selbst gestellt hätte. Bisher sah er Platzhalter wie [[card:1]], wo der Chat eine Karte anzeigt, und Projektwerte unter ihren internen Namen."
   },
   {
+    "en": "An agent you connect to ARCHOS now finds every folder task in two tools: folder-list shows a project's or the Bürobibliothek's folders or bin, and folder-change creates, renames, moves, deletes, restores or purges a folder. The sixteen folder tools it used before still work.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, kann jetzt alle Ordneraufgaben über zwei Tools erledigen: folder-list zeigt die Ordner oder den Papierkorb eines Projekts oder der Bürobibliothek an, und folder-change erstellt, benennt um, verschiebt, löscht, stellt wieder her oder löscht einen Ordner endgültig. Die sechzehn Ordner-Tools, die er bisher verwendet hat, funktionieren weiterhin."
+  },
+  {
     "en": "An annotation can now be a finding of a check: a deviation, undecidable, met, or an area that could not be read. Each state has its own line and sign on the sheet, so it reads in a black-and-white print too, and the list shows the evidence under it.",
     "de": "Eine Annotation kann jetzt ein Prüfergebnis sein: Abweichung, nicht entscheidbar, erfüllt oder ein nicht lesbarer Bereich. Jeder Status hat auf dem Plan eine eigene Linie und ein eigenes Zeichen, sodass er auch im Schwarz-Weiß-Ausdruck erkennbar ist. Die Liste zeigt darunter die Belege."
   },
@@ -5798,6 +5802,10 @@
   {
     "en": "Text and CSV files saved by Excel or older Windows programs keep their umlauts and ß. Before, those letters were silently dropped.",
     "de": "Text- und CSV-Dateien, die mit Excel oder älteren Windows-Programmen gespeichert werden, behalten ihre Umlaute und ihr ß. Bisher gehen diese Zeichen unbemerkt verloren."
+  },
+  {
+    "en": "Text in a PDF can be selected again, also on plans and on files whose name contains \"plan\": a drag that starts on a word selects it, one that starts on the paper draws a frame to ask about, and with Alt held a frame starts anywhere.",
+    "de": "Text in einem PDF lässt sich wieder markieren, auch auf Plänen und in Dateien, deren Name „plan“ enthält: Beginnt das Ziehen auf einem Wort, wird es markiert; beginnt es auf dem Blatt, ziehen Sie einen Rahmen auf, zu dem Sie eine Frage stellen können. Mit gedrückter Alt-Taste lässt sich überall ein Rahmen aufziehen."
   },
   {
     "en": "Text in a source document can now be selected and copied, and on request a selection becomes a ready citation with document and page, in the same form as citations from answers.",

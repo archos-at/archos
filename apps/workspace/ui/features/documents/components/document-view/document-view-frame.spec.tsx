@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
-import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
+import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, fakeTextRun, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { askFrameOn, dropAskFrame, regionOf } from '@/features/chat/ask-frame'
 import { useChatStore } from '@/features/chat/store'
 import { capturePosthog } from '@/lib/analytics/posthog'
@@ -282,6 +282,45 @@ describe('the header\'s „Ask" (decision 4)', () => {
 })
 
 describe('the frame, as the review found it should behave', () => {
+  const pressWord = async (file: Partial<ComponentProps<typeof DocumentView>['file']>, alt = false) => {
+    serve()
+    pdf.pages = [{ items: [fakeTextRun('Brandabschnitt', 700, 120)] }]
+    render(view({ file: { ...mockFile, ...file } }))
+    const word = await screen.findByText('Brandabschnitt')
+    const press = new PointerEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      pointerId: 1,
+      pointerType: 'mouse',
+      altKey: alt,
+      clientX: 100,
+      clientY: 200,
+    })
+    word.dispatchEvent(press)
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 400, clientY: 300 })
+    return press
+  }
+
+  it.each<[string, Partial<ComponentProps<typeof DocumentView>['file']>]>([
+    ['a PDF whose name says „plan"', { filename: 'Einreichplanung.pdf', contentTypes: null }],
+    ['a drawing', { filename: 'Grundriss EG.pdf', contentTypes: ['drawing'] }],
+  ])('leaves a drag that starts on a word to select the text, on %s', async (_, file) => {
+    const press = await pressWord(file)
+
+    expect(press.defaultPrevented).toBe(false)
+    expect(screen.queryByTestId('plan-frame-drawing')).toBeNull()
+    fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 400, clientY: 300 })
+  })
+
+  it('frames from a word when Alt is held, so a frame can start anywhere on the paper', async () => {
+    const press = await pressWord({ filename: 'Grundriss EG.pdf', contentTypes: ['drawing'] }, true)
+
+    expect(press.defaultPrevented).toBe(true)
+    expect(await screen.findByTestId('plan-frame-drawing')).toBeInTheDocument()
+    fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 400, clientY: 300 })
+  })
+
   it('lets Enter press the word that has the focus, so „Annotation" is reachable from the keyboard', async () => {
     serve()
     useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
