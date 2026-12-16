@@ -4204,6 +4204,10 @@
     "de": "Meldungen im Postfach über Piloti sagen jetzt, was es getan hat, an welcher Anmerkung in welchem Dokument und was Sie als Nächstes tun können. Konnte Piloti eine Anmerkung nicht bearbeiten, nennt die Meldung den Grund, etwa ein aufgebrauchtes Nutzungsbudget, statt nur, dass es nicht fertig wurde."
   },
   {
+    "en": "Inside a conversation, the ARCHOS agent searches, reads and measures documents only in that conversation's project. When it names no project, it now reads the conversation's own instead of asking for one.",
+    "de": "Innerhalb einer Unterhaltung durchsucht, liest und misst der ARCHOS-Agent Dokumente ausschließlich im Projekt dieser Unterhaltung. Wird kein Projekt genannt, liest er jetzt stattdessen im eigenen Projekt der Unterhaltung, statt danach zu fragen."
+  },
+  {
     "en": "Inside a folder the Ablage keeps its header and shows the way there in one line under it, and the search says where it searches and shows its hits in place, Enter included, without opening a window.",
     "de": "In einem Ordner bleibt der Kopf der Ablage stehen, und eine Zeile darunter zeigt den Weg dorthin. Die Suche sagt, wo sie sucht, und zeigt ihre Treffer an Ort und Stelle, auch nach Enter, ohne ein Fenster zu öffnen."
   },
