@@ -2,9 +2,9 @@
  * @vitest-environment node
  */
 import { describe, expect, test } from 'vitest'
+import { findBackendOperation } from '@/lib/agent-api/backend-operations'
 import { findDoorOperation, findOperation } from '@/lib/agent-api/catalog'
 import { annotationsOf } from '@/lib/agent-api/operation'
-import { findBackendOperation } from '@/lib/agent-api/backend-operations'
 import exposure from '../../../../tests/fixtures/exposure.json'
 import { translatorFor } from '@/i18n/namespace'
 import { chatCopy } from '@/i18n/namespaces/chat'

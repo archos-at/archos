@@ -22,6 +22,18 @@ UNDECLARED: dict[str, tuple[str, str]] = {
         "external",
         "a public law source, read through its source record; the chat reads it through law-lookup",
     ),
+    "drawing_measure": (
+        "reports",
+        "packages/agent/tests/tools/drawings/test_drawing_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted",
+    ),
+    "dxf_measure": (
+        "reports",
+        "packages/agent/tests/tools/drawings/test_dxf_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted",
+    ),
+    "ifc_measure": (
+        "no_collection_content",
+        "same model data as bim_model_query; the chat measures through ifc-measure",
+    ),
     "research_agent": ("agent", "the agent; admits every tool round in its tools node"),
     "chat_deepresearcher_agent": ("agent", "the chat workflow around the agent"),
     "project_intake_agent": (

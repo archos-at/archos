@@ -16,6 +16,7 @@ from agent.memory import notes as memory_notes
 from agent.memory import presenting as memory
 from agent.memory import scoped_notes
 
+from .. import door_records
 from ..bim import model_query
 from ..canvas import writes as canvas_writes
 from ..canvas import written as canvas_written
@@ -24,6 +25,9 @@ from ..documents import filing_door
 from ..execute.tool_data import WORKSPACE_ABOUT
 from ..execute.tool_data import ToolData
 from ..execute.tool_data import keep_tool_data
+from ..measuring_rows import drawing_row
+from ..measuring_rows import dxf_row
+from ..measuring_rows import ifc_row
 from .cards import REVISION_COMPARE_OPERATION
 from .cards import emit_operation_proposal_card
 from .cards import emit_revision_compare_card
@@ -186,6 +190,12 @@ async def _delegate_present(result: ToolResult, arguments: dict[str, Any], outco
     return f"Task created: „{title}“. {_QUEUED}"
 
 
+IFC_MEASURE = "ifc-measure"
+
+DXF_MEASURE = "dxf-measure"
+
+DRAWING_MEASURE = "drawing-measure"
+
 DEFAULT = Presenter(prepare=_as_asked, present=_presenting(_no_card))
 
 PRESENTERS: dict[str, Presenter] = {
@@ -233,6 +243,15 @@ PRESENTERS: dict[str, Presenter] = {
         present=cross_project.present_lookup,
         evidence=cross_project.LOOKUP_EVIDENCE,
         description=cross_project.BRIEF_DESCRIPTION,
+    ),
+    IFC_MEASURE: Presenter(
+        prepare=_as_asked, present=door_records.present, row=ifc_row, schema=door_records.in_the_turns_project
+    ),
+    DXF_MEASURE: Presenter(
+        prepare=_as_asked, present=door_records.present, row=dxf_row, schema=door_records.in_the_turns_project
+    ),
+    DRAWING_MEASURE: Presenter(
+        prepare=_as_asked, present=door_records.present, row=drawing_row, schema=door_records.in_the_turns_project
     ),
     law_door.LAW_LOOKUP_OPERATION: Presenter(
         prepare=law_door.without_conclusion,

@@ -55,44 +55,6 @@
     ]
   },
   {
-    "name": "drawing_measure",
-    "nat_type": "drawing_measure",
-    "chat": true,
-    "evidence": {
-      "not_a_source": "reads and measures a page of a PDF drawing from the file; its answers are records the answer check reads, not passages"
-    },
-    "corpus": "documents",
-    "status": null,
-    "step": "measure",
-    "writes_project_state": false,
-    "needs": [],
-    "scripts": "in_the_run",
-    "restricted": {
-      "kind": "reports",
-      "proof": "packages/agent/tests/tools/drawings/test_drawing_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted"
-    },
-    "members": []
-  },
-  {
-    "name": "dxf_measure",
-    "nat_type": "dxf_measure",
-    "chat": true,
-    "evidence": {
-      "not_a_source": "measures a DXF drawing's geometry; its answers are records the answer check reads, not passages"
-    },
-    "corpus": "documents",
-    "status": null,
-    "step": "measure",
-    "writes_project_state": false,
-    "needs": [],
-    "scripts": "in_the_run",
-    "restricted": {
-      "kind": "reports",
-      "proof": "packages/agent/tests/tools/drawings/test_dxf_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted"
-    },
-    "members": []
-  },
-  {
     "name": "edit_file",
     "nat_type": null,
     "chat": true,
@@ -165,25 +127,6 @@
     "restricted": {
       "kind": "lists_nothing_restricted",
       "proof": "tests/knowledge_layer_tests/test_estate_grep.py::test_a_restricted_folder_reads_as_a_folder_that_does_not_exist"
-    },
-    "members": []
-  },
-  {
-    "name": "ifc_measure",
-    "nat_type": "ifc_measure",
-    "chat": true,
-    "evidence": {
-      "not_a_source": "measures in the building model; its numbers arrive through cards"
-    },
-    "corpus": "ifc",
-    "status": null,
-    "step": "measure",
-    "writes_project_state": false,
-    "needs": [],
-    "scripts": "in_the_run",
-    "restricted": {
-      "kind": "no_collection_content",
-      "proof": "same model data as bim_model_query"
     },
     "members": []
   },
@@ -327,6 +270,30 @@
         "step": "model",
         "writes_project_state": false,
         "scripts": "in_the_run"
+      },
+      {
+        "name": "ifc_measure",
+        "status": null,
+        "step": "measure",
+        "writes_project_state": false,
+        "scripts": "in_the_run",
+        "corpus": "ifc"
+      },
+      {
+        "name": "drawing_measure",
+        "status": null,
+        "step": "measure",
+        "writes_project_state": false,
+        "scripts": "in_the_run",
+        "corpus": "documents"
+      },
+      {
+        "name": "dxf_measure",
+        "status": null,
+        "step": "measure",
+        "writes_project_state": false,
+        "scripts": "in_the_run",
+        "corpus": "documents"
       },
       {
         "name": "law_lookup",
