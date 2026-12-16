@@ -11,6 +11,7 @@ import { needsThePerson } from '../confirmation'
 import { metaToolsFor } from '../discovery'
 import { outlineSchemaOf } from '../discovery-input-schema'
 import { agentWritesOf, isExposedTo, isOnDoor, isPinnedForAgent, pinnedToolName } from '../exposure'
+import { type MergedOperation, variantRoutesOf } from '../operation'
 import type { AgentPrincipal } from '../principal'
 import { routeCall } from '../variants'
 import { findDoorOperation, findOperation } from './index'
@@ -34,6 +35,7 @@ import {
   preferenceGet,
 } from './organization-operations'
 import { documentFind, documentGet, documentList, documentRead, documentReingest, documentUpdate, documentUpload, documentUploadBatch } from './document-operations'
+import { accessChange, controlChange, organizationSecretChange } from './sensitive-operations'
 
 describe('project operations', () => {
   const PROJECT = '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
@@ -662,6 +664,128 @@ describe('document operations', () => {
       for (const op of [documentList, documentGet, documentRead, documentFind, documentUpload, documentUploadBatch, documentUpdate, documentReingest]) {
         expect(isOnDoor(op.name), op.name).toBe(true)
       }
+    })
+  })
+})
+
+describe('sensitive operations', () => {
+  const PROJECT = '9c1e3a5b-7d2f-4e6a-8b0c-1d3f5a7b9c2e'
+  const DOCUMENT = '2e4a6c8b-0d1f-4a3c-9e5b-7d9f1b3a5c8e'
+  const session = {
+    userId: 'user_eval',
+    email: 'eval@example.test',
+    name: 'Eval',
+    accessToken: '',
+    organizationId: 'org_eval',
+    organizationMembershipId: 'om_eval',
+    role: 'admin' as const,
+    permissions: [],
+    featureFlags: null,
+  }
+  const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+  const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
+
+  type Given = OperationInput & { readonly act?: string }
+
+  function routed(op: Parameters<typeof routeCall>[0], input: Given) {
+    const call = routeCall(op, input)
+    if ('refusal' in call) throw new Error(call.refusal)
+    return { name: call.op.name, input: call.input, variant: call.variant }
+  }
+
+  function routedFor(principal: AgentPrincipal, op: Parameters<typeof routeCall>[0], input: Given): string {
+    const call = visibleRoute(principal, op, input)
+    return 'refusal' in call ? 'refused' : call.op.name
+  }
+
+  describe('the sensitive operations run one route per call', () => {
+    it('takes each access act to its route, without the act', () => {
+      const body = { organizationMembershipId: 'om_2', roleSlug: 'project-viewer' }
+      expect(routed(accessChange, { act: 'member-add', params: { id: PROJECT }, body })).toEqual({
+        name: 'project-member-add',
+        input: { params: { id: PROJECT }, body },
+        variant: 'member-add',
+      })
+      const resource = { resourceType: 'conversation', resourceId: 'c1' }
+      expect(routed(accessChange, { act: 'grant', params: resource, body: {} }).name).toBe('sharing-grant-add')
+      expect(routed(accessChange, { act: 'grant-change', params: resource, body: {} }).name).toBe('sharing-grant-update')
+      expect(routed(accessChange, { act: 'revoke', params: { ...resource, subjectUserId: 'u2' } }).name).toBe('sharing-grant-revoke')
+      expect(routed(accessChange, { act: 'visibility', params: resource, body: {} }).name).toBe('sharing-visibility-set')
+      expect(routed(accessChange, { act: 'folder-access', params: { id: PROJECT, folderId: 'f1' }, body: {} }).name).toBe(
+        'project-folder-access-set',
+      )
+      expect(routed(accessChange, { act: 'role-delete', params: { slug: 'bauleitung' } }).name).toBe('organization-role-delete')
+      expect(routed(accessChange, { act: 'guest-revoke', params: { id: DOCUMENT, linkId: 'l1' } }).name).toBe('review-guest-link-revoke')
+    })
+
+    it('takes each control and secret act to its route, the two upload screening policies apart', () => {
+      expect(routed(controlChange, { act: 'hold-release', params: { id: 'h1' } })).toEqual({
+        name: 'hold-release',
+        input: { params: { id: 'h1' } },
+        variant: 'hold-release',
+      })
+      expect(routed(controlChange, { act: 'quarantine-allow', params: { id: DOCUMENT } }).name).toBe('document-quarantine-allow')
+      expect(routed(controlChange, { act: 'thread-follow', params: { id: PROJECT, threadId: 't1' }, body: {} }).name).toBe(
+        'mail-thread-follow',
+      )
+      expect(routed(controlChange, { act: 'upload-screening', body: {} }).name).toBe('organization-upload-screening-set')
+      expect(routed(controlChange, { act: 'project-upload-screening', params: { id: PROJECT }, body: {} }).name).toBe(
+        'project-upload-screening-set',
+      )
+      expect(routed(controlChange, { act: 'zdr', body: { enabled: true } }).name).toBe('organization-zdr-set')
+      expect(routed(organizationSecretChange, { act: 'list' }).name).toBe('organization-llm-credential-list')
+      expect(routed(organizationSecretChange, { act: 'audit-portal-link' }).name).toBe('organization-audit-portal-link-create')
+    })
+
+    it('refuses a call without an act, naming the acts', () => {
+      expect(routeCall(accessChange, { params: { id: PROJECT } })).toEqual({
+        refusal: expect.stringContaining('access-change needs act: one of member-add, member-remove, grant'),
+      })
+      expect(routeCall(controlChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of hold-release, quarantine-allow') })
+      expect(routeCall(organizationSecretChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of list, create, verify') })
+    })
+  })
+
+  describe('a sensitive variant keeps the row and the sensitivity of its route', () => {
+    it('keeps each route under its variant row, with one sensitivity class per operation', () => {
+      expect(variantKeyOfRoute('project-member-add')).toBe('access-change#member-add')
+      expect(variantKeyOfRoute('mail-thread-follow')).toBe('control-change#thread-follow')
+      expect(routeNamesOfRow('organization-secret-change#provider-mode')).toEqual(['organization-llm-provider-mode-set'])
+      const classes = (op: MergedOperation) => new Set(variantRoutesOf(op).map((route) => route.sensitivity))
+      expect(classes(accessChange)).toEqual(new Set(['access']))
+      expect(classes(controlChange)).toEqual(new Set(['control']))
+      expect(classes(organizationSecretChange)).toEqual(new Set(['secret']))
+    })
+
+    it('offers outside agents what their rows offered them, and the in-product agent none of it', () => {
+      expect(isExposedTo('external', 'project-member-add')).toBe(true)
+      expect(isExposedTo('agent', 'project-member-add')).toBe(false)
+      expect(isExposedTo('external', 'hold-release')).toBe(true)
+      expect(isExposedTo('external', 'organization-zdr-set')).toBe(false)
+      expect(isExposedTo('external', 'organization-llm-credential-list')).toBe(false)
+    })
+
+    it('refuses every sensitive act to a caller without the office’s opt-in, and a withheld one as if it did not exist', () => {
+      expect(routedFor(outside, accessChange, { act: 'member-add', params: { id: PROJECT }, body: {} })).toBe('refused')
+      expect(routedFor(inProduct, accessChange, { act: 'member-add', params: { id: PROJECT }, body: {} })).toBe('refused')
+      expect(routedFor(outside, controlChange, { act: 'hold-release', params: { id: 'h1' } })).toBe('refused')
+      const zdr: Given = { act: 'zdr', body: {} }
+      expect(visibleRoute(outside, controlChange, zdr)).toEqual({
+        refusal: expect.stringContaining('got "zdr" for act'),
+        code: 'UNKNOWN_OPERATION',
+      })
+    })
+
+    it('keeps access-change and control-change on the door and the office’s secrets off it', () => {
+      expect(isOnDoor('access-change')).toBe(true)
+      expect(isOnDoor('control-change')).toBe(true)
+      expect(isOnDoor('organization-secret-change')).toBe(false)
+    })
+
+    it('answers the merged name at the door and the old route names behind it', () => {
+      expect(findDoorOperation('access-change')).toBe(accessChange)
+      expect(findOperation('sharing-grant-add')?.name).toBe('sharing-grant-add')
+      expect(findOperation('organization-web-search-set')?.sensitivity).toBe('control')
     })
   })
 })

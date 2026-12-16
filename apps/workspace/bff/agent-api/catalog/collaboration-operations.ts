@@ -83,7 +83,7 @@ export const peopleList = mergeOperations({
     'a typed name); `organization` every member of the office (admins only); `roles` the office’s roles and their ' +
     'slugs; `reviewers` the colleagues who can be asked to review a document (`params.id`, a document id); ' +
     '`review-guests` the guest links of people outside the office on a drawing’s review. Assign with ' +
-    'assignment-change.',
+    'assignment-change; change who has access with access-change.',
   discriminator: 'of',
   variants: {
     'project-members': route(PEOPLE_LIST['project-members']),

@@ -108,6 +108,7 @@ describe('the exposure config', () => {
     const inProduct: AgentPrincipal = { actor: IN_PRODUCT_ACTOR, session, clientId: null, scopes: [SENSITIVE_SCOPE], sensitiveOptIns: ['control'] }
     const names = visibleOperations(inProduct).map((op) => op.name)
     expect(names).not.toContain('mail-thread-follow')
+    expect(names).not.toContain('control-change')
     expect(names).not.toContain('mail-thread-unfollow')
     expect(maySeeSensitive(inProduct, 'control', true)).toBe(false)
     const outside = (scopes: string[], sensitiveOptIns: Sensitivity[]): AgentPrincipal => ({

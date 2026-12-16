@@ -35,7 +35,7 @@ const roleParams = z.object({
 })
 
 const credentialParams = z.object({
-  id: z.guid().describe('The credential id (a UUID), from organization-llm-credential-list.'),
+  id: z.guid().describe('The credential id (a UUID), from organization-secret-change `act: list`.'),
 })
 
 const versionParams = z.object({
@@ -133,10 +133,9 @@ export const organizationOperations = [
     summary: 'Update the organization’s settings',
     description:
       'Merges the provided fields into the organization’s settings: displayName, defaultLocale, and keys of the settings bag. ' +
-      'Needs org:settings:manage. Keys that own a dedicated operation are refused: switch zero data retention with ' +
-      'organization-zdr-set, the upload policy with organization-upload-screening-set, download log retention with ' +
-      'organization-download-log-retention-set, web search with organization-web-search-set. Read the current ' +
-      'values first with organization-settings-get.',
+      'Needs org:settings:manage. Keys that own a dedicated operation are refused: zero data retention, the upload ' +
+      'policy, download log retention and web search are each an `act` of control-change (`zdr`, `upload-screening`, ' +
+      '`download-log-retention`, `web-search`). Read the current values first with organization-settings-get.',
     method: 'PUT',
     path: '/api/organization/settings',
     body: orgSettingsPutSchema,
@@ -368,7 +367,7 @@ export const organizationOperations = [
     description:
       'Checks `apiKey` against the provider, stores it encrypted and makes it the active key. `provider` is one of the presets; ' +
       '`baseUrl` only where the provider takes one; `rotatedFrom` names the key it replaces. The key is write-only: no answer carries it ' +
-      'back. Returns `{ credential }` as organization-llm-credential-list shows it. Needs ' +
+      'back. Returns `{ credential }` as organization-secret-change `act: list` shows it. Needs ' +
       'org:models:manage and the byok-llm feature. Sensitive: the organization switches it on for agents, and the person confirms every call. Ask the person for the key; never invent or reuse one.',
     method: 'POST',
     path: '/api/organization/llm-credentials',
@@ -501,7 +500,7 @@ export const organizationOperations = [
     summary: 'Read the upload screening policy',
     description:
       'The policy that screens file names before an upload, whether it is still ' + PRODUCT_NAME + '’s suggested list, and that ' +
-      'suggestion. Any member may read. Change with organization-upload-screening-set.',
+      'suggestion. Any member may read. Change with control-change `act: upload-screening`.',
     method: 'GET',
     path: '/api/organization/upload-screening',
     load: () => import('@/app/api/organization/upload-screening/route'),
@@ -526,7 +525,7 @@ export const organizationOperations = [
     description:
       'Whether the office forbids a member to file a chat draft drawn from restricted folders or other projects into a ' +
       'folder those sources do not restrict, after confirming they checked it. Unset, release is allowed. Any member ' +
-      'may read. Change with organization-confidential-release-set.',
+      'may read. Change with control-change `act: confidential-release`.',
     method: 'GET',
     path: '/api/organization/confidential-release',
     load: () => import('@/app/api/organization/confidential-release/route'),
@@ -551,7 +550,7 @@ export const organizationOperations = [
     summary: 'Read the deleted-folder content policy',
     description:
       'Who may still see conversations, answers and notes drawn from a folder once the folder is purged. Any member may read. ' +
-      'Change with organization-deleted-folder-content-set.',
+      'Change with control-change `act: deleted-folder-content`.',
     method: 'GET',
     path: '/api/organization/deleted-folder-content',
     load: () => import('@/app/api/organization/deleted-folder-content/route'),
