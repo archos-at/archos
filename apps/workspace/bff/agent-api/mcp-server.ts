@@ -33,8 +33,15 @@ import {
   runOperation,
   searchOperations,
 } from './discovery'
-import { type DoorOperation, annotationsOf } from './operation'
-import { type AgentDoor, doorOfPrincipal, findVisibleOperation, visibleBackendOperations, visibleOperations } from './policy'
+import { type DoorOperation, annotationsOf, isMerged } from './operation'
+import {
+  type AgentDoor,
+  doorOfPrincipal,
+  findVisibleOperation,
+  visibleBackendOperations,
+  visibleOperations,
+  visibleVariants,
+} from './policy'
 import type { AgentPrincipal } from './principal'
 import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersProjectResource, readableProjectUris, registerDoorGuide } from './door'
 import { DoorEventBus, listeningAs } from './door/event-bus'
@@ -91,11 +98,13 @@ type JsonSchemaInput = Parameters<typeof fromJsonSchema>[0]
 
 const operationSchemas = new Map<string, StandardSchemaWithJSON>()
 
-function operationSchema(op: DoorOperation): StandardSchemaWithJSON {
-  let schema = operationSchemas.get(op.name)
+function operationSchema(principal: AgentPrincipal, op: DoorOperation): StandardSchemaWithJSON {
+  const shown = isMerged(op) ? visibleVariants(principal, op) : []
+  const key = `${op.name}(${shown.join(',')})`
+  let schema = operationSchemas.get(key)
   if (!schema) {
-    schema = fromJsonSchema(inputSchemaOf(op) as JsonSchemaInput)
-    operationSchemas.set(op.name, schema)
+    schema = fromJsonSchema(inputSchemaOf(op, shown) as JsonSchemaInput)
+    operationSchemas.set(key, schema)
   }
   return schema
 }
@@ -187,7 +196,7 @@ function registerOperationTool(server: McpServer, ctx: McpCallContext, era: McpE
   const config = {
     title: op.summary,
     description: view ? op.description + VIEW_TOOL_NOTE : op.description,
-    inputSchema: operationSchema(op),
+    inputSchema: operationSchema(ctx.principal, op),
     annotations: listedAnnotations(annotationsOf(op)),
     ...(Object.keys(meta).length > 0 ? { _meta: meta } : {}),
   }

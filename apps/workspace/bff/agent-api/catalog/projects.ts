@@ -303,7 +303,7 @@ export const projectsOperations = [
     summary: 'Read a project’s profile',
     description:
       'The structured project profile (facts, goals, unknowns, assumptions) with its `profileVersion` and `profileDisplay`. `unknowns` are what a person marked as not known; ' +
-      'what is still open is project-get `view: intake`. Read it before project-update `set: profile-patch` or project-update `set: profile-replace`.',
+      'what is still open is project-get `view: intake`. Read it before project-update `set: profile-patch` or project-profile-replace.',
     method: 'GET',
     path: '/api/projects/[id]/profile',
     params: projectParams,

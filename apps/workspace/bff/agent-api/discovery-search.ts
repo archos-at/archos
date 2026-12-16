@@ -7,9 +7,9 @@ import { type SearchableOperation, operationScorer } from '@/lib/text/operation-
 import { AGENT_OPERATIONS } from './catalog'
 import { describedForSearch } from './discovery-describe'
 import { failure, success } from './discovery-results'
-import { type MergedOperation, annotationsOf, routesOf } from './operation'
+import { type MergedOperation, type VariantRoutes, annotationsOf, routesOf } from './operation'
 import { audienceOf, isPinnedForAgent } from './exposure'
-import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations } from './policy'
+import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
@@ -34,9 +34,9 @@ function searchable(principal: AgentPrincipal) {
   }
 }
 
-function searchTextOf(op: SearchableOperation | MergedOperation): SearchableOperation {
+function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | MergedOperation): SearchableOperation {
   if (!('variants' in op)) return op
-  const variants = Object.values(op.variants)
+  const variants = visibleVariants(principal, op).map((value) => op.variants[value] as VariantRoutes)
   return {
     name: [op.name, ...variants.flatMap(routesOf).map((route) => route.name)].join(' '),
     summary: [op.summary, ...variants.map((routes) => routes.summary)].join('. '),
@@ -46,8 +46,9 @@ function searchTextOf(op: SearchableOperation | MergedOperation): SearchableOper
 
 function scorerFor(ctx: McpCallContext, query: string): (op: SearchableOperation | MergedOperation) => number {
   const { catalog, backend } = searchable(ctx.principal)
-  const score = operationScorer(query, [...catalog.map(searchTextOf), ...backend])
-  return (op) => score(searchTextOf(op))
+  const textOf = (op: SearchableOperation | MergedOperation) => searchTextOf(ctx.principal, op)
+  const score = operationScorer(query, [...catalog.map(textOf), ...backend])
+  return (op) => score(textOf(op))
 }
 
 export function rank(ctx: McpCallContext, query: string, domain: string | undefined): Hit[] {

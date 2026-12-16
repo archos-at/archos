@@ -3691,7 +3691,7 @@
       "get": {
         "operationId": "project-profile-get",
         "summary": "Read a project’s profile",
-        "description": "The structured project profile (facts, goals, unknowns, assumptions) with its `profileVersion` and `profileDisplay`. `unknowns` are what a person marked as not known; what is still open is project-get `view: intake`. Read it before project-update `set: profile-patch` or project-update `set: profile-replace`.",
+        "description": "The structured project profile (facts, goals, unknowns, assumptions) with its `profileVersion` and `profileDisplay`. `unknowns` are what a person marked as not known; what is still open is project-get `view: intake`. Read it before project-update `set: profile-patch` or project-profile-replace.",
         "tags": [
           "projects"
         ],
@@ -5681,8 +5681,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
-            }
+              "format": "uuid",
+              "description": "The run’s `id`, as file-run-start `kind: bin` answered it."
+            },
+            "description": "The run’s `id`, as file-run-start `kind: bin` answered it."
           }
         ],
         "responses": {
@@ -5723,7 +5725,7 @@
       "post": {
         "operationId": "document-bin-run-restore",
         "summary": "Undo a multi-document delete",
-        "description": "Brings every document a run moved to the bin back to the folder it came from; answers at once with the run in `restoring`, follow it with document-bin-run-get.",
+        "description": "Brings every document a run moved to the bin back to the folder it came from; answers at once with the run in `restoring`, follow it with file-run-get `kind: bin`.",
         "tags": [
           "documents"
         ],
@@ -5734,8 +5736,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
-            }
+              "format": "uuid",
+              "description": "The run’s `id`, as file-run-start `kind: bin` answered it."
+            },
+            "description": "The run’s `id`, as file-run-start `kind: bin` answered it."
           }
         ],
         "responses": {
@@ -5776,7 +5780,7 @@
       "post": {
         "operationId": "document-bin-run-start",
         "summary": "Delete several documents and folders of one shelf at once",
-        "description": "Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one shelf, to that shelf’s bin, one by one on the server; a person’s own shelf has a bin of its own. Answers at once with the run in `binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, never skipped silently. Undo with document-bin-run-restore.",
+        "description": "Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one shelf, to that shelf’s bin, one by one on the server; a person’s own shelf has a bin of its own. Answers at once with the run in `binning`; follow it with file-run-get `kind: bin`. Files the caller may not delete are listed in `refused` with their reason, never skipped silently. Undo with file-run-change `act: undo-bin`.",
         "tags": [
           "documents"
         ],
@@ -5979,8 +5983,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
-            }
+              "format": "uuid",
+              "description": "The run’s `id`, as file-run-start `kind: copy` answered it."
+            },
+            "description": "The run’s `id`, as file-run-start `kind: copy` answered it."
           }
         ],
         "responses": {
@@ -6021,7 +6027,7 @@
       "post": {
         "operationId": "document-copy-run-resolve",
         "summary": "Answer the name conflicts of a copy run",
-        "description": "For each document of the run’s `conflicts`, `replace` (the copy becomes the new version of the document holding the name), `keep_both` (the copy is stored under the free name the conflict suggests) or `skip` (no copy). Answers at once with the run in `copying` while the answered documents are copied; follow it with document-copy-run-get.",
+        "description": "For each document of the run’s `conflicts`, `replace` (the copy becomes the new version of the document holding the name), `keep_both` (the copy is stored under the free name the conflict suggests) or `skip` (no copy). Answers at once with the run in `copying` while the answered documents are copied; follow it with file-run-get `kind: copy`.",
         "tags": [
           "documents"
         ],
@@ -6032,8 +6038,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
-            }
+              "format": "uuid",
+              "description": "The run’s `id`, as file-run-start `kind: copy` answered it."
+            },
+            "description": "The run’s `id`, as file-run-start `kind: copy` answered it."
           }
         ],
         "requestBody": {
@@ -6115,7 +6123,7 @@
       "post": {
         "operationId": "document-copy-run-start",
         "summary": "Copy one or several documents of one shelf into a folder of the same or another shelf",
-        "description": "Starts a run copying `documentIds` and `folderIds` (one shelf) into folder `folderId` (null: top level) of shelf `target`: another project, the office shelf or the caller’s own; without it, the same shelf. Needs read on every item and write on the target; a licensed standard never leaves the office shelf. Each copy is a new document, read again; versions, annotations and review state stay with the original; a copy into its own folder is named „<name> (Kopie)“, numbered when that is taken. Answers at once in `copying`; follow with document-copy-run-get. What the caller may not read or write is in `refused`; name clashes in `conflicts`, for document-copy-run-resolve. Undo: document-copy-run-undo, which deletes the copies.",
+        "description": "Starts a run copying `documentIds` and `folderIds` (one shelf) into folder `folderId` (null: top level) of shelf `target`: another project, the office shelf or the caller’s own; without it, the same shelf. Needs read on every item and write on the target; a licensed standard never leaves the office shelf. Each copy is a new document, read again; versions, annotations and review state stay with the original; a copy into its own folder is named „<name> (Kopie)“, numbered when that is taken. Answers at once in `copying`; follow with file-run-get `kind: copy`. What the caller may not read or write is in `refused`; name clashes in `conflicts`, for file-run-change `act: resolve-copy`. Undo: file-run-change `act: undo-copy`, which deletes the copies.",
         "tags": [
           "documents"
         ],
@@ -6246,7 +6254,7 @@
       "post": {
         "operationId": "document-copy-run-undo",
         "summary": "Undo a copy run",
-        "description": "Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the run in `removing`; follow it with document-copy-run-get. What could not be deleted is in `removeFailed`.",
+        "description": "Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the run in `removing`; follow it with file-run-get `kind: copy`. What could not be deleted is in `removeFailed`.",
         "tags": [
           "documents"
         ],
@@ -6257,8 +6265,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
-            }
+              "format": "uuid",
+              "description": "The run’s `id`, as file-run-start `kind: copy` answered it."
+            },
+            "description": "The run’s `id`, as file-run-start `kind: copy` answered it."
           }
         ],
         "responses": {
@@ -7048,8 +7058,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
-            }
+              "format": "uuid",
+              "description": "The run’s `id`, as file-run-start `kind: move` answered it."
+            },
+            "description": "The run’s `id`, as file-run-start `kind: move` answered it."
           }
         ],
         "responses": {
@@ -7090,7 +7102,7 @@
       "post": {
         "operationId": "document-move-run-resolve",
         "summary": "Answer the name conflicts of a multi-item move",
-        "description": "For each document of the run’s `conflicts`, `replace` (it becomes the new version of the document holding the name), `keep_both` (it moves under the free name the conflict suggests) or `skip` (it stays). Answers at once with the run in `moving` while answered documents move; follow it with document-move-run-get.",
+        "description": "For each document of the run’s `conflicts`, `replace` (it becomes the new version of the document holding the name), `keep_both` (it moves under the free name the conflict suggests) or `skip` (it stays). Answers at once with the run in `moving` while answered documents move; follow it with file-run-get `kind: move`.",
         "tags": [
           "documents"
         ],
@@ -7101,8 +7113,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
-            }
+              "format": "uuid",
+              "description": "The run’s `id`, as file-run-start `kind: move` answered it."
+            },
+            "description": "The run’s `id`, as file-run-start `kind: move` answered it."
           }
         ],
         "requestBody": {
@@ -7184,7 +7198,7 @@
       "post": {
         "operationId": "document-move-run-start",
         "summary": "Move several documents and folders of one shelf at once",
-        "description": "Starts a run moving `items` (`{ kind: document | folder, id }`, one shelf) into folder `folderId` (null: top level), one by one: a folder with everything below it. Answers at once in `moving`; follow with document-move-run-get. A folder into itself or below itself, and what the caller may not move, is in `refused` with the reason; name clashes are in `conflicts`, for document-move-run-resolve. Undo: document-move-run-undo.",
+        "description": "Starts a run moving `items` (`{ kind: document | folder, id }`, one shelf) into folder `folderId` (null: top level), one by one: a folder with everything below it. Answers at once in `moving`; follow with file-run-get `kind: move`. A folder into itself or below itself, and what the caller may not move, is in `refused` with the reason; name clashes are in `conflicts`, for file-run-change `act: resolve-move`. Undo: file-run-change `act: undo-move`.",
         "tags": [
           "documents"
         ],
@@ -7278,7 +7292,7 @@
       "post": {
         "operationId": "document-move-run-undo",
         "summary": "Undo a multi-item move",
-        "description": "Moves every item a run moved back to the folder it came from; a document that replaced another as its new version stays. Answers at once with the run in `returning`; follow it with document-move-run-get. What cannot go back is in `returnFailed`.",
+        "description": "Moves every item a run moved back to the folder it came from; a document that replaced another as its new version stays. Answers at once with the run in `returning`; follow it with file-run-get `kind: move`. What cannot go back is in `returnFailed`.",
         "tags": [
           "documents"
         ],
@@ -7289,8 +7303,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
-            }
+              "format": "uuid",
+              "description": "The run’s `id`, as file-run-start `kind: move` answered it."
+            },
+            "description": "The run’s `id`, as file-run-start `kind: move` answered it."
           }
         ],
         "responses": {
@@ -10243,8 +10259,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
-            }
+              "format": "uuid",
+              "description": "The run’s `id`, as file-run-start `kind: bin-entries` answered it."
+            },
+            "description": "The run’s `id`, as file-run-start `kind: bin-entries` answered it."
           }
         ],
         "responses": {
@@ -10285,7 +10303,7 @@
       "post": {
         "operationId": "bin-entry-run-start",
         "summary": "Restore several bin entries, or empty a bin, at once",
-        "description": "Starts a run over one bin (`scope`: project with `projectId`, office_shelf, or personal: the caller’s own), one entry at a time. `kind: restore` brings back the entries in `folderIds` (ids from the bin listing); `kind: purge` empties the bin of every entry the caller may delete for good, which cannot be undone. Answers at once in `running`; follow with bin-entry-run-get. Entries under a legal hold or out of the caller’s reach are listed in `refused` with the reason.",
+        "description": "Starts a run over one bin (`scope`: project with `projectId`, office_shelf, or personal: the caller’s own), one entry at a time. `kind: restore` brings back the entries in `folderIds` (ids from the bin listing); `kind: purge` empties the bin of every entry the caller may delete for good, which cannot be undone. Answers at once in `running`; follow with file-run-get `kind: bin-entries`. Entries under a legal hold or out of the caller’s reach are listed in `refused` with the reason.",
         "tags": [
           "folders"
         ],
@@ -11032,7 +11050,7 @@
       "get": {
         "operationId": "office-shelf-root-sort-get",
         "summary": "Read what the office shelf root holds, and the latest sort",
-        "description": "How many files and folders the office shelf root holds, how many files ingestion has not read yet, and the person’s latest root-sort run there (`run`, null when there is none). Needs org:office_shelf:manage. Call it before office-shelf-root-sort-start.",
+        "description": "How many files and folders the office shelf root holds, how many files ingestion has not read yet, and the person’s latest root-sort run there (`run`, null when there is none). Needs org:office_shelf:manage. Call it before file-run-start `kind: root-sort`.",
         "tags": [
           "folders"
         ],
@@ -11072,7 +11090,7 @@
       "post": {
         "operationId": "office-shelf-root-sort-start",
         "summary": "Sort the office shelf root’s loose files into its folders",
-        "description": "Starts a server run that proposes a folder for every loose file in the office shelf root, as project-root-sort-start does for a project. Nothing moves yet. Returns the run; follow it with root-sort-run-get and apply what the person keeps with root-sort-run-apply. Needs org:office_shelf:manage.",
+        "description": "Starts a server run that proposes a folder for every loose file in the office shelf root, as on a project. Nothing moves yet. Returns the run; follow it with file-run-get `kind: root-sort` and apply what the person keeps with file-run-change `act: apply-root-sort`. Needs org:office_shelf:manage.",
         "tags": [
           "folders"
         ],
@@ -11912,7 +11930,7 @@
       "get": {
         "operationId": "project-root-sort-get",
         "summary": "Read what a project root holds, and the latest sort",
-        "description": "How many files and folders the project's root holds, how many files ingestion has not read yet (`unreadable`, they are left where they are), and the person’s latest root-sort run (`run`, null when there is none). Call it before project-root-sort-start, and to find a run to follow with root-sort-run-get.",
+        "description": "How many files and folders the project's root holds, how many files ingestion has not read yet (`unreadable`, they are left where they are), and the person’s latest root-sort run (`run`, null when there is none). Call it before file-run-start `kind: root-sort`, and to find a run to follow with file-run-get `kind: root-sort`.",
         "tags": [
           "folders"
         ],
@@ -11964,7 +11982,7 @@
       "post": {
         "operationId": "project-root-sort-start",
         "summary": "Sort a project root’s loose files into its folders",
-        "description": "Starts a server run that proposes a folder for every loose file in the project's root (existing folders, or new ones). Nothing moves yet. Follow the run with root-sort-run-get until `ready`, then send what to keep with root-sort-run-apply. Refused when there is no folder, no loose file, or a sort already running.",
+        "description": "Starts a server run that proposes a folder for every loose file in the project's root (existing folders, or new ones). Nothing moves yet. Follow the run with file-run-get `kind: root-sort` until `ready`, then send what to keep with file-run-change `act: apply-root-sort`. Refused when there is no folder, no loose file, or a sort already running.",
         "tags": [
           "folders"
         ],
@@ -12018,7 +12036,7 @@
       "post": {
         "operationId": "root-sort-run-apply",
         "summary": "Apply the placements kept from a ready root-sort run",
-        "description": "Takes the placements to keep, each `{ documentId, folderId, newFolderPath }` from the run’s review (both null keeps a file in the root), and moves the files on the server: kept new folders are created first. Only a `ready` run applies. Answers at once with the run in `applying`; follow it with root-sort-run-get. root-sort-run-undo sends the moved files back.",
+        "description": "Takes the placements to keep, each `{ documentId, folderId, newFolderPath }` from the run’s review (both null keeps a file in the root), and moves the files on the server: kept new folders are created first. Only a `ready` run applies. Answers at once with the run in `applying`; follow it with file-run-get `kind: root-sort`. file-run-change `act: undo-root-sort` sends the moved files back.",
         "tags": [
           "folders"
         ],
@@ -12029,9 +12047,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The root-sort run id, from project-root-sort-start, office-shelf-root-sort-start or their -get."
+              "description": "The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`."
             },
-            "description": "The root-sort run id, from project-root-sort-start, office-shelf-root-sort-start or their -get."
+            "description": "The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`."
           }
         ],
         "requestBody": {
@@ -12129,7 +12147,7 @@
       "post": {
         "operationId": "root-sort-run-cancel",
         "summary": "Stop a root-sort run before anything moved",
-        "description": "Cancels a run that is judging, grouping or waiting for review; nothing was moved, so nothing changes on the shelf. A run already applying finishes what it started; undo it afterwards with root-sort-run-undo. Returns the run.",
+        "description": "Cancels a run that is judging, grouping or waiting for review; nothing was moved, so nothing changes on the shelf. A run already applying finishes what it started; undo it afterwards with file-run-change `act: undo-root-sort`. Returns the run.",
         "tags": [
           "folders"
         ],
@@ -12140,9 +12158,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The root-sort run id, from project-root-sort-start, office-shelf-root-sort-start or their -get."
+              "description": "The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`."
             },
-            "description": "The root-sort run id, from project-root-sort-start, office-shelf-root-sort-start or their -get."
+            "description": "The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`."
           }
         ],
         "responses": {
@@ -12183,7 +12201,7 @@
       "get": {
         "operationId": "root-sort-run-get",
         "summary": "Read one root-sort run",
-        "description": "The run’s `status` (judging, grouping, ready, applying, applied, undoing, undone, cancelled, failed) and `progress`. Once `ready`, `review` holds one placement per file (`folderId` or `newFolderPath`, with `reason` and `confidence`). Only its starter reads it. Next: root-sort-run-apply or root-sort-run-cancel.",
+        "description": "The run’s `status` (judging, grouping, ready, applying, applied, undoing, undone, cancelled, failed) and `progress`. Once `ready`, `review` holds one placement per file (`folderId` or `newFolderPath`, with `reason` and `confidence`). Only its starter reads it. Next: file-run-change `act: apply-root-sort` or `act: cancel-root-sort`.",
         "tags": [
           "folders"
         ],
@@ -12194,9 +12212,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The root-sort run id, from project-root-sort-start, office-shelf-root-sort-start or their -get."
+              "description": "The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`."
             },
-            "description": "The root-sort run id, from project-root-sort-start, office-shelf-root-sort-start or their -get."
+            "description": "The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`."
           }
         ],
         "responses": {
@@ -12237,7 +12255,7 @@
       "post": {
         "operationId": "root-sort-run-undo",
         "summary": "Send what a root-sort run moved back to the root",
-        "description": "Moves every file an applied (or partly applied, then failed) run moved back to the shelf root; folders it created stay. Answers at once with the run in `undoing`; follow it with root-sort-run-get. Refused when the run moved nothing.",
+        "description": "Moves every file an applied (or partly applied, then failed) run moved back to the shelf root; folders it created stay. Answers at once with the run in `undoing`; follow it with file-run-get `kind: root-sort`. Refused when the run moved nothing.",
         "tags": [
           "folders"
         ],
@@ -12248,9 +12266,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The root-sort run id, from project-root-sort-start, office-shelf-root-sort-start or their -get."
+              "description": "The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`."
             },
-            "description": "The root-sort run id, from project-root-sort-start, office-shelf-root-sort-start or their -get."
+            "description": "The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`."
           }
         ],
         "responses": {

@@ -60,7 +60,7 @@ export const projectGet = mergeOperations({
     'One project by id (`params.id`, from project-list), in the view the next step needs. `view` picks: `row` (the default) ' +
     'is name, status, dates and the person’s access; `overview` the project’s home page (profile summary, counts, latest ' +
     'activity), a good first read; `profile` the structured profile (facts, goals, unknowns the person marked, assumptions) ' +
-    'with its `profileVersion`, read before project-update `set: profile-patch` or `profile-replace`; `record` the period ' +
+    'with its `profileVersion`, read before project-update `set: profile-patch` or project-profile-replace; `record` the period ' +
     'and the people on the record, whose ids feed project-update `set: person-change` and `person-erase`; `intake` the ' +
     'setup from the documents: what the reading found in them, the suggestions waiting for a decision, reading progress ' +
     'and what is still open (decide them with project-intake-change); `intake-definition` the questionnaire with the keys ' +
@@ -100,8 +100,8 @@ export const projectUpdate = mergeOperations({
     'confirmed on its own. `name` renames it; `status` pauses, resumes or closes it (`closed` with `outcome` and ' +
     '`endedOn`; before closing consider project-check `check: cleanup`); `start-month` sets `startedOn` (YYYY-MM, null ' +
     'clears; the end comes from closing); `site` takes an `addressId` from site-resolve, or a typed address; ' +
-    '`profile-patch` changes single entries under /facts, /goals, /unknowns or /assumptions, the safe way to edit a fact; ' +
-    '`profile-replace` overwrites the whole profile and needs `ifMatch`, the `profileVersion` you read; `summary` writes ' +
+    '`profile-patch` changes single entries under /facts, /goals, /unknowns or /assumptions, the safe way to edit a fact ' +
+    '(project-profile-replace overwrites the whole profile, with `ifMatch` the `profileVersion` you read); `summary` writes ' +
     'the AI profile summary again; `person-add`, `person-change` and `person-erase` keep the record’s list of people, such ' +
     'as an external planner, which grants no access: who may open the project is a project role the person sets; ' +
     '`person-erase` is the data-protection erasure and cannot be undone; `base-confirm` stores the base project-get ' +
@@ -115,7 +115,6 @@ export const projectUpdate = mergeOperations({
     'start-month': route(UPDATE['start-month']),
     site: route(UPDATE.site),
     'profile-patch': route(UPDATE['profile-patch']),
-    'profile-replace': route(UPDATE['profile-replace']),
     summary: route(UPDATE.summary),
     'person-add': route(UPDATE['person-add']),
     'person-change': route(UPDATE['person-change']),

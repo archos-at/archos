@@ -48,7 +48,6 @@ describe('the project operations run exactly one route per call', () => {
     expect(routeOf(projectGet, { view: 'document-roles', params: { id: PROJECT } })).toBe('document-role-list')
     expect(routeOf(projectGet, { view: 'brief', body: { projectId: PROJECT } })).toBe('cross-project-brief')
     expect(routeOf(projectUpdate, { set: 'person-erase', params: { id: PROJECT, personId: 'p1' } })).toBe('project-person-delete')
-    expect(routeOf(projectUpdate, { set: 'profile-replace', params: { id: PROJECT }, ifMatch: '3' })).toBe('project-profile-replace')
     expect(routeOf(projectCheck, { check: 'classification', params: { id: PROJECT } })).toBe('classification-evaluate')
     expect(routeOf(projectIntakeChange, { act: 'reading-record', params: { id: PROJECT } })).toBe('project-intake-reading-record')
   })
@@ -57,13 +56,15 @@ describe('the project operations run exactly one route per call', () => {
     const refused = routeCall(projectUpdate, { params: { id: PROJECT }, body: { name: 'Neu' } })
     expect(refused).toEqual({ refusal: expect.stringContaining('project-update needs set: one of name, status, start-month') })
     expect(refused).toEqual({ refusal: expect.stringContaining('describe-operation with { name: "project-update", variant }') })
-    expect(routeCall(projectIntakeChange, { act: 'finish', params: { id: PROJECT } })).toEqual({
+    const finish: Parameters<typeof routeCall>[1] = { params: { id: PROJECT }, ...{ act: 'finish' } }
+    expect(routeCall(projectIntakeChange, finish)).toEqual({
       refusal: expect.stringContaining('got "finish" for act'),
+      unknownValue: true,
     })
   })
 
   it('show the discriminator first in the outline, one line per value', () => {
-    const outline = outlineSchemaOf(projectUpdate) as { properties: Record<string, { description?: string }>; required: string[] }
+    const outline = outlineSchemaOf(projectUpdate, Object.keys(projectUpdate.variants)) as { properties: Record<string, { description?: string }>; required: string[] }
     expect(Object.keys(outline.properties)[0]).toBe('set')
     expect(outline.properties.set?.description).toContain('person-add: Add a name to the project record’s people list (grants no access)')
     expect(outline.required).toEqual(['set'])

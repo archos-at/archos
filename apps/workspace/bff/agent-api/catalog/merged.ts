@@ -1,9 +1,10 @@
 import type { AgentOperation, MergedOperation, ShelfRoutes } from '../operation'
 import { variantsOfRoutes } from '../variants'
+import { fileRunMergedOperations } from './file-run-operations'
 import { folderMergedOperations } from './folder-operations'
 import { projectMergedOperations } from './project-operations'
 
-export const MERGED_OPERATIONS = [...folderMergedOperations, ...projectMergedOperations] as const
+export const MERGED_OPERATIONS = [...fileRunMergedOperations, ...folderMergedOperations, ...projectMergedOperations] as const
 
 type Merged = (typeof MERGED_OPERATIONS)[number]
 
