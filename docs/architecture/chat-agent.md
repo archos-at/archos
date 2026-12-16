@@ -276,7 +276,7 @@ site naming the reader that would break.
 | `shallow_research` | the graph's name and profiler span, and the `AgentGroup` id stored in `platform_models.agent_group` for every org that re-pointed this agent's model | `core/deep/build.py`, `common/model_overrides.py` |
 | `chat_researcher` | `PROFILE_AGENT_NAME`, the profiler span the reasoning view labels by | `turn/admission.py` |
 | `research_llm` | config key | `register.py` |
-| `researcher` (skill scope) | `platform_skills.grid_agents` and every skill's frontmatter; both resolvers IGNORE a name they do not know, so a rename without a migration serves every skill to chat in silence; `deep_researcher` stays known (`RETIRED_AGENTS`) so a skill scoped to it alone is never served to chat | `skills/resolver.py`, `register.py` |
+| `researcher` (skill scope) | `platform_skills.grid_agents` and every skill's frontmatter; stored and carried through an edit, read by nothing: the door answers every agent the same skills | `skills/resolver.py`, `register.py` |
 | `researcher` (job agent type) | `AGENT_REGISTRY`, a schedule's stored `agent_type` | `apps/agent-host/src/agent_host/registry.py` |
 | `researcher_conversation` | `nat.plugins` entry-point name, carried in the installed dist metadata | `pyproject.toml` |
 | `LLMRole.RESEARCHER` | the semantic LLM role the chat model is read by | `common/llm_provider.py` |

@@ -1887,11 +1887,11 @@
    "domain": "review",
    "sensitivity": null,
    "external": true,
-   "agent": "native:drawing_measure",
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent reads with this native tool itself; the door offers it to outside agents",
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat",
    "routes": [
     "document-measure"
    ]
@@ -7476,12 +7476,12 @@
    "domain": "knowledge",
    "sensitivity": null,
    "external": true,
-   "agent": "tool",
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
    "licensedText": "signed-turn",
-   "reason": "Every agent reads this through the door alike; our agent’s client serves it as a named tool that hands the answer’s structured sources and records to its citations and its chat (one-client step 4). A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
   },
   "passage-read": {
    "kind": "backend",
@@ -7510,55 +7510,55 @@
    "domain": "knowledge",
    "sensitivity": null,
    "external": true,
-   "agent": "tool",
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent reads this through the door alike; our agent’s client serves it as a named tool that hands the answer’s structured sources and records to its citations and its chat (one-client step 4)"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "ifc-measure": {
    "kind": "backend",
    "domain": "bim",
    "sensitivity": null,
    "external": true,
-   "agent": "tool",
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent reads this through the door alike; our agent’s client serves it as a named tool that hands the answer’s structured sources and records to its citations and its chat (one-client step 4)"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "drawing-measure": {
    "kind": "backend",
    "domain": "documents",
    "sensitivity": null,
    "external": true,
-   "agent": "tool",
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent reads this through the door alike; our agent’s client serves it as a named tool that hands the answer’s structured sources and records to its citations and its chat (one-client step 4)"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "dxf-measure": {
    "kind": "backend",
    "domain": "documents",
    "sensitivity": null,
    "external": true,
-   "agent": "tool",
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent reads this through the door alike; our agent’s client serves it as a named tool that hands the answer’s structured sources and records to its citations and its chat (one-client step 4)"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "law-lookup": {
    "kind": "backend",
    "domain": "knowledge",
    "sensitivity": null,
    "external": true,
-   "agent": "tool",
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent reads this through the door alike; our agent’s client serves it as a named tool that hands the answer’s structured sources and records to its citations and its chat (one-client step 4)"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   }
  },
  "appTools": {

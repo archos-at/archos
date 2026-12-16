@@ -5,6 +5,8 @@ from pathlib import Path
 import yaml
 
 from agent.common.data_source_registry import with_declared_tools
+from agent.common.door_operations import HANDLES
+from agent.common.door_operations import member_named
 from agent.common.tool_declaration import NotASource
 from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import ThroughMounts
@@ -33,7 +35,14 @@ def _source_tools() -> set[str]:
 
 
 def test_every_tool_that_returns_passages_is_a_data_source():
-    missing = PASSAGE_TOOLS - _source_tools()
+    door_reads = {name: member_named(name) for name in PASSAGE_TOOLS & HANDLES}
+    sources = {source["id"] for source in _sources()}
+    unsourced = {
+        name
+        for name, member in door_reads.items()
+        if not (member and member.evidence and member.evidence.source in sources)
+    }
+    missing = (PASSAGE_TOOLS - HANDLES) - _source_tools() | unsourced
 
     assert not missing, (
         f"These tools return citable passages but are no data source, so nothing they find is cited: {missing}"

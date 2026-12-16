@@ -271,7 +271,7 @@ def test_a_config_the_bff_reads_still_runs_the_disk_readers(mod):
 
 
 def test_a_backend_fixture_runs_the_ui_specs_that_read_it(mod):
-    changed = ["tests/fixtures/skills_resolve/resolve_payload.json"]
+    changed = ["tests/fixtures/skills_door/search_payload.json"]
 
     assert mod.decide_ui(changed, READERS)[:2] == ("select", list(READERS))
 

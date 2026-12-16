@@ -231,61 +231,6 @@
         "step": "model",
         "writes_project_state": false,
         "scripts": "in_the_run"
-      },
-      {
-        "name": "knowledge_search",
-        "status": null,
-        "step": "corpus",
-        "writes_project_state": false,
-        "scripts": "in_the_run",
-        "evidence": {
-          "source": "knowledge_layer",
-          "records": false
-        },
-        "corpus": "knowledge"
-      },
-      {
-        "name": "look",
-        "status": "status.action.look",
-        "step": "drawing",
-        "writes_project_state": false,
-        "scripts": "in_the_run"
-      },
-      {
-        "name": "ifc_measure",
-        "status": null,
-        "step": "measure",
-        "writes_project_state": false,
-        "scripts": "in_the_run",
-        "corpus": "ifc"
-      },
-      {
-        "name": "drawing_measure",
-        "status": null,
-        "step": "measure",
-        "writes_project_state": false,
-        "scripts": "in_the_run",
-        "corpus": "documents"
-      },
-      {
-        "name": "dxf_measure",
-        "status": null,
-        "step": "measure",
-        "writes_project_state": false,
-        "scripts": "in_the_run",
-        "corpus": "documents"
-      },
-      {
-        "name": "law_lookup",
-        "status": null,
-        "step": "ris",
-        "writes_project_state": false,
-        "scripts": "in_the_run",
-        "evidence": {
-          "source": "ris",
-          "records": false
-        },
-        "corpus": "ris"
       }
     ]
   },

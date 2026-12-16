@@ -117,7 +117,7 @@ class CodeTools:
             run_proposals_left.reset(budget)
         if getattr(output, "status", None) == "error":
             return _failed(_text(output))
-        grounded = await nested_calls.ground(name, _text(output), getattr(output, "artifact", None))
+        grounded = await nested_calls.ground(name, _text(output), getattr(output, "artifact", None), args)
         text = grounded.text
         self.sources.extend(key for key in grounded.sources if key and key not in self.sources)
         self._note_proposals(name, text)

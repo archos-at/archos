@@ -94,8 +94,8 @@ const ENTRIES = [
       'Search the project’s, the office’s and the building-law documents for quotable passages',
     description:
       'Search the stored documents for quotable passages: the shared OIB corpus (the Austrian building guidelines), ' +
-      'the project’s documents and the office shelf. The evidence tool: each hit is an excerpt with a citation key to quote verbatim. ' +
-      'Call it for any question that needs a passage from a stored document. Rewrite the question into a search query (topic, ' +
+      'the project’s documents and the office shelf. Each hit is an excerpt with a citation key to quote verbatim. ' +
+      'Call it for any question that needs a passage from a stored document; for a question of building law, ask law-lookup first and search here after it. Rewrite the question into a search query (topic, ' +
       'jurisdiction, year); the documents are mostly German, so query in the documents’ language. Narrow with `file_name` (an ' +
       'exact name as the file listing shows it), `doc_class` (a document type key such as `oib_guideline`), `title_contains` or `folder` (a ' +
       'folder path; it covers everything below it). `match: "exact"` finds every passage that contains the query literally, ' +

@@ -1,6 +1,6 @@
 # Our agent is one client of the door
 
-**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup`, the measuring reads (`ifc_measure`, `dxf_measure`, `drawing_measure`), `look` and `knowledge_search` (their golden runs before and after are open); `passage_read` stays native; the rest is not.
+**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup`, the measuring reads (`ifc_measure`, `dxf_measure`, `drawing_measure`), `look` and `knowledge_search`, and their named tools are retired: our agent runs all six through `call_operation` like every client (no golden run, owner approved); `passage_read` stays native; the rest is not.
 **Related:** ADR-0225 (decides the rule), ADR-0122 (every capability is an operation), ADR-0124 (agents consult the agent),
 ADR-0221 (the agent gets every capability from the MCP server), ADR-0223 (merged
 operations), [`agent-surface.md`](../architecture/agent-surface.md),
@@ -182,7 +182,7 @@ rule. Step 2 implemented every settlement below except where a row says otherwis
 | `issue-comment-change#photo-add` | a photo comes from a person's camera | no needs, as the import rows |
 | `drawing-change#room-correct`, `drawing-change#room-revert` | a person corrects a room outline | no needs. A turn's write is a card the person accepts |
 | `task-change#create` | our agent hands work over with `task-delegate` | no needs |
-| `skill-get#search`, `skill-get#one` | our agent reads skills with `read_file` | no needs. The read gate records the read as it records `read_file`. Both read every skill our agent follows, the always-on platform skills and the files beside each SKILL.md included; an outside client that loads MCP skills gets the same set natively ([the office's skills](../architecture/agent-surface.md#the-offices-skills)) |
+| `skill-get#search`, `skill-get#one` | our agent reads the catalog at turn start and each skill on demand, through the door | no needs. Both read every skill the person may read, the always-on platform skills and the files beside each SKILL.md included, and answer every agent the same: nothing filters by who asks. Our agent presents them as a folder it opens with `read_file` (client-side); an outside client that loads MCP skills gets the same set natively ([the office's skills](../architecture/agent-surface.md#the-offices-skills)) |
 
 Count: 2 + 12 + 4 + 4 + 6 + 3 + 3 + 2 + 1 + 2 + 1 + 2 = 42.
 
@@ -232,7 +232,8 @@ native copies; that ends with step 4.
 A script reads a skill and each file beside it with `skill-get` (`file`). Our agent's
 `execute` also has the skills it was offered mounted under `/workspace/skills/`, so a format
 skill's script imports by path there; `script-run` mounts none yet, which is the one
-place a skill's script still serves our agent alone.
+place a skill's script still serves our agent alone. Those files were read through the
+door too (`skill-get` with `file`).
 
 A script on a turn credential turns each write into a proposal. Since step 2 one
 script run files at most 20 (`RUN_PROPOSAL_CAP`, `bff/agent-api/proposal-budget.ts`),
@@ -331,7 +332,7 @@ for `script-run` and `execute` alike: `execute` sends what is left in
    16) p50 0.02 s, p95 0.12 s; the door's `passage-read` (PostHog
    `agent_operation_called`, 30 days, 57 calls) p50 0.09 s, p95 0.92 s. A hot
    read that is slower through the door without better answers does not move.
-   **`knowledge_search` is built.** `knowledge-search` says `shortcut: 'tool'`,
+   **`knowledge_search` is built, and its named tool is retired.** `knowledge-search` says no shortcut; it was `shortcut: 'tool'`,
    `answersWithSources`, `answersWithRecords` and `licensedText: 'signed-turn'`;
    our agent's `knowledge_search` is the pinned tool of that operation, with its
    step (`corpus`) and activity row (`search_row_fields`, now in

@@ -207,20 +207,25 @@ async def test_a_place_the_question_carries_is_shown_after_it_as_a_look_already_
 
     from agent.tools.look import place_look
 
-    call = {"name": "look", "args": {"page": 1}, "id": "call_place_1", "type": "tool_call"}
+    call = {
+        "name": "call_operation",
+        "args": {"name": "document-look", "input": {"page": 1}},
+        "id": "call_place_1",
+        "type": "tool_call",
+    }
     shown = [AIMessage(content="", tool_calls=[call]), ToolMessage(content="the place", tool_call_id="call_place_1")]
 
     async def static(_messages):
         return "STATIC"
 
     async def place(_turn, tool_names, _model=None):
-        return shown if "look" in tool_names else []
+        return shown if "call_operation" in tool_names else []
 
     monkeypatch.setattr(deep_prompt, "stamp_static_prompt_for_turn", static)
     monkeypatch.setattr(place_look, "place_look", place)
     question = HumanMessage("Was ist hier?")
 
-    opening = await deep_prompt.prepare_turn(_context(), [], question, (*TOOL_NAMES, "look"))
+    opening = await deep_prompt.prepare_turn(_context(), [], question, (*TOOL_NAMES, "call_operation"))
 
     assert opening[-3:] == [question, *shown]
     assert (await deep_prompt.prepare_turn(_context(), [], question, TOOL_NAMES))[-1] is question

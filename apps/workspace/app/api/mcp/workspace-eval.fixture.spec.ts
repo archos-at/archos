@@ -21,7 +21,7 @@ import {
   shelvesOf,
   type VariantRoutes,
 } from '@/lib/agent-api/operation'
-import { visibleOperations, visibleVariants } from '@/lib/agent-api/policy'
+import { visibleBackendOperations, visibleOperations, visibleVariants } from '@/lib/agent-api/policy'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
 import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 
@@ -127,13 +127,22 @@ function render(): string {
       ...variantsOf(op),
     }
   })
+  const backend = visibleBackendOperations(agent).map((op) => ({
+    name: op.name,
+    domain: op.domain,
+    summary: op.summary,
+    description: op.description,
+    readOnly: op.annotations.readOnlyHint,
+    destructive: op.annotations.destructiveHint,
+    describe: describeText(op.name),
+  }))
   const search = Object.fromEntries(SEARCH_QUERIES.map((query) => [query, searchNames(query)]))
   const fixture = {
     comment:
       'Written by app/api/mcp/workspace-eval.fixture.spec.ts from the real catalog; served by ' +
       'scripts/turn_census/fixture_workspace.py. Regenerate with `task generate`.',
     limit: LIMIT,
-    operations,
+    operations: [...operations, ...backend],
     search,
   }
   return `${JSON.stringify(fixture, null, 1)}\n`

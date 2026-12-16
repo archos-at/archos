@@ -4,7 +4,7 @@ import { ApiError } from '@/lib/api/errors'
 import { withTenant } from '@/lib/db/tenant-context'
 import { findSkillNamed } from '@/lib/skills/legacy-names'
 import { readPublishedSkillFiles } from '@/lib/skills/platform-service'
-import { type ResolvedSkill, resolveSkillsForAgent } from '@/lib/skills/service'
+import { type ResolvedSkill, resolveSkills } from '@/lib/skills/service'
 import type { AgentPrincipal } from './principal'
 
 export const RUN_SKILLS_ROOT = '/workspace/skills/'
@@ -53,7 +53,7 @@ async function folderOf(skill: ResolvedSkill): Promise<WireFile[] | string> {
 
 async function inReach(organizationId: string, userId: string): Promise<ResolvedSkill[] | null> {
   try {
-    return (await resolveSkillsForAgent(organizationId, undefined, { userId, projectId: null })).skills
+    return (await resolveSkills(organizationId, { userId, projectId: null })).skills
   } catch (error) {
     console.error('[mcp] script-run could not resolve the skills in reach', error)
     return null

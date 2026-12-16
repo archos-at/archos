@@ -584,8 +584,7 @@ form (keys sorted), so a database's key order does not change it.
 
 ### The route the agent reads
 
-`GET /api/internal/design-system?conversation_id=<uuid>` (an `internalApiRoute`, as
-`/api/internal/skills/files`) answers
+`GET /api/internal/design-system?conversation_id=<uuid>` (an `internalApiRoute`) answers
 `{ "name", "scope", "revision", "files": [{ "path", "base64" }] }` with every path
 under the folder, `build/` and `manifest.json` included. The agent caches it by that
 `revision`, locale included, in its shared cache, as skill files are cached.

@@ -666,10 +666,10 @@ describe('document operations', () => {
       expect(routedFor(inProduct, documentGet, { view: 'status', params: { id: DOCUMENT } })).toBe('document-status')
     })
 
-    it('sends the in-product agent to its own drawing_measure, under the measure value’s row', () => {
+    it('offers the measure value to every caller alike, our agent’s turn included, under its own row', () => {
       expect(variantKeyOfRoute('document-measure')).toBe('document-read#measure')
       expect(routeNamesOfRow('document-read#measure')).toEqual(['document-measure'])
-      expect(isOfferedTo('turn', 'document-measure')).toBe(false)
+      expect(isOfferedTo('turn', 'document-measure')).toBe(true)
       expect(isOfferedTo('person', 'document-measure')).toBe(true)
     })
 

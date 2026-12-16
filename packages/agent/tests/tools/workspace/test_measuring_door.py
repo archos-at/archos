@@ -12,7 +12,9 @@ from agent.cards.registry import set_card_registry
 from agent.common import bff_http
 from agent.common.action_rows import ActionRow
 from agent.common.action_rows import capturing_settled_rows
+from agent.common.door_operations import DOOR_READS
 from agent.common.tool_calls import call_corpus
+from agent.common.tool_calls import is_search_call
 from agent.common.tool_declaration import declared_member
 from agent.common.tool_declaration import declared_tool
 from agent.common.turn_status import begin_lane_capture
@@ -32,7 +34,7 @@ from agent.tools.execute.tool_data import ToolData
 from agent.tools.execute.tool_data import keep_tool_data
 from agent.tools.look.counts import HELD
 from agent.tools.look.counts import RINGED
-from agent.tools.workspace import pinned
+from agent.tools.workspace import register
 
 from .test_workspace_client import SECRET
 from .test_workspace_client import _Response
@@ -83,15 +85,8 @@ def door(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return seen
 
 
-def _tool(name: str):
-    operation = next(operation for operation in pinned.PINNED if operation.name == name)
-    function = pinned.pinned_function(operation)
-    return function, function.__annotations__["value"]
-
-
 async def _call(name: str, **arguments: Any) -> Any:
-    function, model = _tool(name)
-    return await function(model(**arguments))
+    return await register.call_operation(name, arguments)
 
 
 async def test_a_backend_read_through_the_door_hands_its_image_to_the_model(door) -> None:
@@ -209,14 +204,15 @@ async def test_what_the_engine_noted_in_the_backend_is_what_the_client_replays()
 
 
 def test_the_person_sees_the_measuring_steps_and_the_look_as_before() -> None:
-    look = declared_member("look")
-    assert declared_tool("look") is None, "look is the door's document-look now"
-    assert look is not None and (look.status, look.step) == ("status.action.look", "drawing")
-    for tool, corpus in (("ifc_measure", "ifc"), ("dxf_measure", "documents"), ("drawing_measure", "documents")):
-        assert declared_tool(tool) is None, f"{tool} is the door's operation now"
-        member = declared_member(tool)
-        assert member is not None and (member.status, member.step) == (None, "measure"), tool
-        assert call_corpus(tool, {}) == corpus
+    look = DOOR_READS["document-look"]
+    assert declared_tool("look") is None and declared_member("look") is None, "look is the door's document-look now"
+    assert (look.status, look.step) == ("status.action.look", "drawing")
+    for operation, corpus in (("ifc-measure", "ifc"), ("dxf-measure", "documents"), ("drawing-measure", "documents")):
+        member = DOOR_READS[operation]
+        assert declared_tool(member.name) is None and declared_member(member.name) is None, operation
+        assert (member.status, member.step) == (None, "measure"), operation
+        door_call = {"name": "call_operation", "args": {"name": operation, "input": {}}}
+        assert is_search_call(door_call) and call_corpus(member.name, {}) == corpus
 
 
 async def test_a_look_through_the_door_shows_its_image_and_holds_its_look_card(door) -> None:

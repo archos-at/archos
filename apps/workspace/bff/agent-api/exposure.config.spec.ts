@@ -12,7 +12,7 @@ import { AGENT_ASK_OPERATIONS } from '@/lib/agent-asks/ask-wire'
 import { PROPOSAL_DECISION_OPERATIONS } from '@/lib/proposals/operation-applier'
 import { BACKEND_OPERATIONS, AGENT_TOOL_FOR } from './backend-operations'
 import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, variantOfRoute } from './catalog'
-import { agentWritesOf, exposureOf, isRouteOfferedTo, pinnedToolName, rowOfferedTo } from './exposure'
+import { agentWritesOf, exposureOf, isPinnedForAgent, isRouteOfferedTo, rowOfferedTo } from './exposure'
 import { EXPOSURE, type Exposure, WITHHELD_CATEGORIES } from './exposure.config'
 import { variantKey } from './variants'
 import { APP_TOOLS } from './catalog/app-views'
@@ -165,11 +165,12 @@ describe('the exposure config', () => {
     }
   })
 
-  it('serves a backend read that moved through the door (one-client step 4) as a tool our client names after it', () => {
+  it('offers a backend read that moved through the door (one-client step 4) to our agent like any client: found by search, run by call-operation, no named tool', () => {
     for (const name of MOVED_TO_THE_DOOR) {
       const op = BACKEND_OPERATIONS.find((candidate) => candidate.name === name)
-      expect(entry(name).shortcut, name).toBe('tool')
-      expect(op?.tool, name).toBe(pinnedToolName(name))
+      expect(entry(name).shortcut, name).toBeUndefined()
+      expect(isPinnedForAgent(name), name).toBe(false)
+      expect(rowOfferedTo('turn', entry(name)), name).toBe(true)
       expect(Boolean(op?.answersWithSources || op?.answersWithRecords), name).toBe(true)
     }
   })

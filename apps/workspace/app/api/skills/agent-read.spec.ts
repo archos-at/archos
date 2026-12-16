@@ -90,10 +90,10 @@ describe('skill-search', () => {
 describe('skill-get', () => {
   it('reads the skill, or with `file` one file beside its SKILL.md, for the same reach', async () => {
     vi.mocked(readSkill).mockResolvedValue({
-      skill: { name: 'pptx', description: 'd', origin: 'platform', scope: 'platform', metadata: {}, files: [], body: 'b' },
+      skill: { name: 'pptx', description: 'd', origin: 'platform', scope: 'platform', metadata: {}, files: [], body: 'b', preferredCards: [] },
     })
     vi.mocked(readSkillFile).mockResolvedValue({
-      file: { skill: 'pptx', path: 'scripts/deck.mjs', size: 1, sha256: 'a'.repeat(64), text: 'x' },
+      file: { skill: 'pptx', path: 'scripts/deck.mjs', size: 1, sha256: 'a'.repeat(64), isText: true, text: 'x' },
     })
     expect((await callOperation(operation('skill-get'), { params: { name: 'pptx' } }, session)).status).toBe(200)
     expect(readSkill).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }), 'pptx', undefined)

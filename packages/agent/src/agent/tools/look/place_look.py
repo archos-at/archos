@@ -15,7 +15,8 @@ from agent.common.focus_region import Outline
 
 logger = logging.getLogger(__name__)
 
-TOOL = "look"
+DOOR_CALL = "call_operation"
+LOOK_OPERATION = "document-look"
 MARGIN_OF_THE_FRAME = 0.2
 MARGIN_OF_THE_PAGE = 0.03
 SIDE_NOT_GROWN = 0.9
@@ -122,18 +123,21 @@ def image_block(jpeg: bytes) -> dict[str, Any]:
 def look_call(frame: FocusRegion, document: str) -> dict[str, Any]:
     x, y, w, h = frame.box
     return {
-        "name": TOOL,
+        "name": DOOR_CALL,
         "args": {
-            "document": document,
-            "page": frame.page,
-            "region": [round(x, 4), round(y, 4), round(w, 4), round(h, 4)],
+            "name": LOOK_OPERATION,
+            "input": {
+                "document": document,
+                "page": frame.page,
+                "region": [round(x, 4), round(y, 4), round(w, 4), round(h, 4)],
+            },
         },
         "id": f"call_place_{uuid4().hex[:16]}",
         "type": "tool_call",
     }
 
 
-UNSHOWN = "The place could not be shown before the question. Look at it with `look` and the region above."
+UNSHOWN = "The place could not be shown before the question. Look at it with `document-look` and the region above."
 
 
 async def _admitted_place(document: str, frame: FocusRegion, call: dict[str, Any], model_id: str | None) -> list[Any]:
@@ -144,7 +148,7 @@ async def _admitted_place(document: str, frame: FocusRegion, call: dict[str, Any
     from .register import run_place_look
 
     async def shown(_: Any) -> list[ToolMessage]:
-        return [ToolMessage(content=await run_place_look(document, frame), tool_call_id=call["id"], name=TOOL)]
+        return [ToolMessage(content=await run_place_look(document, frame), tool_call_id=call["id"], name=DOOR_CALL)]
 
     with chat_model_scope(model_id):
         read = await report_collections_read(None, shown)
@@ -153,7 +157,7 @@ async def _admitted_place(document: str, frame: FocusRegion, call: dict[str, Any
 
 async def place_look(turn: Any, tool_names: Sequence[str], model_id: str | None = None) -> list[BaseMessage]:
     frame = getattr(turn, "focus_region", None)
-    if frame is None or TOOL not in tool_names:
+    if frame is None or DOOR_CALL not in tool_names:
         return []
     document = getattr(turn, "focus_file_name", None) or ""
     call = look_call(frame, document)
@@ -161,5 +165,5 @@ async def place_look(turn: Any, tool_names: Sequence[str], model_id: str | None 
         shown = await _admitted_place(document, frame, call, model_id)
     except Exception:
         logger.warning("The place of the question could not be shown before the first call", exc_info=True)
-        shown = [ToolMessage(content=UNSHOWN, tool_call_id=call["id"], name=TOOL)]
+        shown = [ToolMessage(content=UNSHOWN, tool_call_id=call["id"], name=DOOR_CALL)]
     return [AIMessage(content="", tool_calls=[call]), *shown]

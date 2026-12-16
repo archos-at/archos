@@ -124,7 +124,7 @@ class TestTheOpening:
         class Turn:
             focus_region = None
 
-        assert await place.place_look(Turn(), ("look",)) == []
+        assert await place.place_look(Turn(), ("call_operation",)) == []
         Turn.focus_region = FRAME
         assert await place.place_look(Turn(), ("read_file",)) == []
 
@@ -141,14 +141,17 @@ class TestTheOpening:
 
         monkeypatch.setattr(register, "run_place_look", shown)
 
-        call, result = await place.place_look(Turn(), ("look", "read_file"))
+        call, result = await place.place_look(Turn(), ("call_operation", "read_file"))
 
         assert asked == [("Grundriss_EG.pdf", FRAME)]
         assert isinstance(call, AIMessage) and isinstance(result, ToolMessage)
         [made] = call.tool_calls
-        assert made["name"] == "look"
-        assert made["args"] == {"document": "Grundriss_EG.pdf", "page": 1, "region": [0.4, 0.4, 0.2, 0.1]}
-        assert result.tool_call_id == made["id"] and result.name == "look"
+        assert made["name"] == "call_operation"
+        assert made["args"] == {
+            "name": "document-look",
+            "input": {"document": "Grundriss_EG.pdf", "page": 1, "region": [0.4, 0.4, 0.2, 0.1]},
+        }
+        assert result.tool_call_id == made["id"] and result.name == "call_operation"
         assert result.content == [{"type": "text", "text": "the place"}]
 
     async def test_a_place_that_fails_to_show_leaves_the_look_to_the_model(self, monkeypatch) -> None:
@@ -161,9 +164,9 @@ class TestTheOpening:
 
         monkeypatch.setattr(register, "run_place_look", broken)
 
-        call, result = await place.place_look(Turn(), ("look",))
+        call, result = await place.place_look(Turn(), ("call_operation",))
 
-        assert call.tool_calls[0]["args"]["document"] == ""
+        assert call.tool_calls[0]["args"]["input"]["document"] == ""
         assert result.content == place.UNSHOWN
 
     async def test_the_place_is_shown_as_the_turns_model_sees_images(self, monkeypatch) -> None:
@@ -178,7 +181,7 @@ class TestTheOpening:
 
         monkeypatch.setattr(register, "run_place_look", shown)
 
-        _, result = await place.place_look(Turn(), ("look",), "vendor/text-only")
+        _, result = await place.place_look(Turn(), ("call_operation",), "vendor/text-only")
 
         assert result.content == "vendor/text-only"
 
@@ -203,7 +206,7 @@ class TestTheOpening:
         monkeypatch.setattr(register, "run_place_look", shown)
         monkeypatch.setattr(restricted_use, "admit_tool_results", refused)
 
-        call, result = await place.place_look(Turn(), ("look",))
+        call, result = await place.place_look(Turn(), ("call_operation",))
 
         assert carried == [{shelf}]
         assert isinstance(call, AIMessage) and result.content == restricted_use.WITHHELD_NOTICE

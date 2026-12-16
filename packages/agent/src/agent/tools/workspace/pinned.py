@@ -11,7 +11,6 @@ from pydantic import BaseModel
 from pydantic import Field
 
 from agent.common.status_keys import OPERATION_STATUS_KEYS
-from agent.common.tool_calls import LEGAL_DATABASE
 from agent.common.tool_declaration import Member
 from agent.common.tool_declaration import Needs
 from agent.common.tool_declaration import NotASource
@@ -20,7 +19,6 @@ from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
-from agent.knowledge.law_lookup.door import LAW_LOOKUP_OPERATION
 from agent.memory.presenting import bind_memory_judge
 from agent.memory.presenting import build_memory_judge
 from nat.plugin_api import Builder
@@ -115,34 +113,11 @@ _STEPS = {
     "cross-project-search": "otherProjects",
 }
 
-_PHRASED_AS_A_SEARCH = {LAW_LOOKUP_OPERATION: LEGAL_DATABASE}
-
-MEASURE_STEP = "measure"
-
-_MEASURED_IN = {"ifc-measure": "ifc", "dxf-measure": "documents", "drawing-measure": "documents"}
-
-_PHRASED_AS_A_LOOK = {"document-look": ("status.action.look", "drawing")}
-
-_SEARCHED_IN = {"knowledge-search": ("knowledge", "corpus")}
-
 
 def _member(operation: PinnedOperation) -> Member:
-    status: str | None
     status, step = _WORKSPACE_PHRASING
-    if operation.name in _PHRASED_AS_A_LOOK:
-        status, step = _PHRASED_AS_A_LOOK[operation.name]
     if operation.name in _STEPS:
         status, step = OPERATION_STATUS_KEYS[operation.name], _STEPS[operation.name]
-    corpus = _PHRASED_AS_A_SEARCH.get(operation.name)
-    if corpus is not None:
-        status, step = None, corpus
-    searched = _SEARCHED_IN.get(operation.name)
-    if searched is not None:
-        corpus, step = searched
-        status = None
-    measured = _MEASURED_IN.get(operation.name)
-    if measured is not None:
-        status, step, corpus = None, MEASURE_STEP, measured
     return Member(
         name=operation.tool,
         status=status,
@@ -150,7 +125,6 @@ def _member(operation: PinnedOperation) -> Member:
         writes_project_state=operation.writes_directly,
         scripts=Scripts.IN_THE_RUN,
         evidence=presenter_for(operation.name).evidence,
-        corpus=corpus,
     )
 
 

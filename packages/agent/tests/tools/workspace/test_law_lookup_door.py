@@ -9,6 +9,8 @@ import pytest
 
 from agent.citations.extraction import extract_sources_from_tool_result
 from agent.common import bff_http
+from agent.common import law_gate
+from agent.common.door_operations import DOOR_READS
 from agent.common.door_sources import door_sources
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import begin_grounding_capture
@@ -17,9 +19,8 @@ from agent.common.grounding_block import get_grounding_block
 from agent.common.source_kinds import Shelf
 from agent.common.source_records import SourceRevision
 from agent.common.tool_calls import call_corpus
-from agent.common.tool_declaration import declared_member
 from agent.tools.workspace import client
-from agent.tools.workspace import pinned
+from agent.tools.workspace import register
 
 from .test_workspace_client import SECRET
 from .test_workspace_client import _Response
@@ -79,23 +80,17 @@ def door(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         return _Response(seen["answer"])
 
     monkeypatch.setattr(bff_http._opener, "open", _open)
+    monkeypatch.setattr(law_gate, "law_sources_withheld", lambda **_: frozenset())
     monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
     monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://bff.test/")
     bind(monkeypatch, turn_of("anna"))
     return seen
 
 
-def _law_lookup():
-    operation = next(operation for operation in pinned.PINNED if operation.name == "law-lookup")
-    function = pinned.pinned_function(operation)
-    return function, function.__annotations__["value"]
-
-
 async def _ask(**arguments: Any) -> tuple[str, Any, list[Any]]:
-    function, model = _law_lookup()
     token = begin_grounding_capture()
     try:
-        text = await function(model(**arguments))
+        text = await register.call_operation("law-lookup", arguments)
         found = get_grounding_block(text)
         return text, found, extract_sources_from_tool_result("law_lookup", text)
     finally:
@@ -128,6 +123,15 @@ async def test_law_lookup_asks_the_door_and_gets_its_text_and_its_sources(door) 
     assert entry.chunk_text == HIT.body
 
 
+async def test_a_law_this_turn_does_not_read_is_refused_before_the_door(door, monkeypatch) -> None:
+    monkeypatch.setattr(law_gate, "law_sources_withheld", lambda **_: frozenset({"ris"}))
+
+    text = await register.call_operation("law-lookup", {"question": "Stellplätze"})
+
+    assert text.startswith("Not executed:")
+    assert "request" not in door
+
+
 async def test_a_miss_is_the_doors_text_with_nothing_to_cite(door) -> None:
     miss = "No RIS passage answered 'Stellplätze'.\nRetry once: name the Bundesland, e.g. jurisdiction='Wien'."
     door["answer"] = _answer(miss, [])
@@ -147,7 +151,7 @@ async def test_the_client_waits_longer_than_the_door_waits_for_the_backend(door)
 
 
 def test_the_person_sees_a_law_search_as_before() -> None:
-    member = declared_member("law_lookup")
+    member = DOOR_READS["law-lookup"]
 
     assert member is not None and member.status is None and member.step == "ris"
     assert call_corpus("law_lookup", {}) == "ris"

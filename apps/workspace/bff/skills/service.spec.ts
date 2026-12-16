@@ -67,7 +67,7 @@ import {
   createSkillCategory,
   deleteSkillCategory,
   resolveSkillSnapshot,
-  resolveSkillsForAgent,
+  resolveSkills,
   resolveSelectableSkills,
   listInvocableSkills,
   setCuratedSkillEnabled,
@@ -249,17 +249,15 @@ describe('listSkills', () => {
     expect(skills.find((s) => s.name === 'org-only')?.id).toBe('skill-2')
   })
 
-  it('starts a deep-research-only offer OFF, and keeps it out of chat', async () => {
+  it('starts an offer OFF, and keeps it out of what the agent resolves', async () => {
     publishPlatformRows([DEEP_ONLY_SKILL])
     const { skills } = await listSkills(session)
     expect(skills.find((s) => s.name === 'forecast-analysis')).toMatchObject({
       enabled: false,
       origin: 'platform',
     })
-    const { skills: chat } = await resolveSkillsForAgent('org_1', 'researcher')
-    expect(chat.map((s) => s.name)).not.toContain('forecast-analysis')
-    const { skills: deep } = await resolveSkillsForAgent('org_1', 'deep_researcher')
-    expect(deep.map((s) => s.name)).not.toContain('forecast-analysis')
+    const { skills: resolved } = await resolveSkills('org_1')
+    expect(resolved.map((s) => s.name)).not.toContain('forecast-analysis')
     const { skills: invocable } = await listInvocableSkills(session)
     expect(invocable.map((s) => s.name)).not.toContain('forecast-analysis')
   })
@@ -287,7 +285,7 @@ describe('listSkills', () => {
 
   it('serves the published row of an offer, with its id, once the org takes it up', async () => {
     vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([activation('oib-fire-check', true)])
-    const { skills: forTheRun } = await resolveSkillsForAgent('org_1')
+    const { skills: forTheRun } = await resolveSkills('org_1')
     expect(forTheRun.find((s) => s.name === 'oib-fire-check')).toMatchObject({ id: 'ps-curated', body: CURATED_SKILL.body })
   })
 
@@ -411,7 +409,7 @@ describe('resolveSkillSnapshot', () => {
   })
 })
 
-describe('resolveSkillsForAgent', () => {
+describe('resolveSkills', () => {
   it('merges platform + enabled org rows, org shadowing an offer, disabled excluded', async () => {
     vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([activation('oib-fire-check', true)])
     vi.mocked(repository.listSkillsInReach).mockResolvedValue([
@@ -422,7 +420,7 @@ describe('resolveSkillsForAgent', () => {
       }),
       makeSkill({ id: 's2', name: 'disabled-skill', enabled: false }),
     ])
-    const { skills } = await resolveSkillsForAgent('org_1')
+    const { skills } = await resolveSkills('org_1')
     const shadowed = skills.find((s) => s.name === 'oib-fire-check')
     expect(shadowed?.description).toBe('org shadow')
     expect(shadowed?.metadata['grid-cards']).toBe('summary')
@@ -430,59 +428,17 @@ describe('resolveSkillsForAgent', () => {
     expect(skills.map((s) => s.name)).toContain('data-table-analysis')
   })
 
-  it('filters by grid-agents when an agent is named, absent meaning all', async () => {
+  it('serves a skill that names agents to every caller, because the door does not branch on who asks', async () => {
     vi.mocked(repository.listSkillsInReach).mockResolvedValue([
-      makeSkill({ name: 'for-researcher', metadata: { 'grid-agents': 'deep_researcher' } }),
+      makeSkill({ name: 'names-an-agent', metadata: { 'grid-agents': 'deep_researcher' } }),
       makeSkill({ id: 's2', name: 'for-everyone' }),
     ])
-    const { skills } = await resolveSkillsForAgent('org_1', 'deep_researcher')
-    expect(skills.map((s) => s.name)).toEqual(['for-researcher', 'for-everyone', 'data-table-analysis'])
-    const { skills: other } = await resolveSkillsForAgent('org_1', 'researcher')
-    expect(other.map((s) => s.name)).toEqual(['for-everyone', 'data-table-analysis'])
-  })
-
-  it('filters by agents the same way for a skill that carries only the new key', async () => {
-    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
-      makeSkill({ name: 'for-researcher', metadata: { agents: 'deep_researcher' } }),
-      makeSkill({ id: 's2', name: 'for-everyone' }),
-    ])
-    const { skills } = await resolveSkillsForAgent('org_1', 'deep_researcher')
-    expect(skills.map((s) => s.name)).toEqual(['for-researcher', 'for-everyone', 'data-table-analysis'])
-    const { skills: other } = await resolveSkillsForAgent('org_1', 'researcher')
-    expect(other.map((s) => s.name)).toEqual(['for-everyone', 'data-table-analysis'])
-  })
-
-  it('ignores an unknown grid-agents name rather than hiding the skill from everyone', async () => {
-    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
-      makeSkill({ name: 'typo', metadata: { 'grid-agents': 'shallow_reseacher' } }),
-    ])
-    const { skills } = await resolveSkillsForAgent('org_1', 'researcher')
-    expect(skills.map((s) => s.name)).toContain('typo')
-  })
-
-  it('reads the retired shallow_researcher name as the researcher, both ways', async () => {
-    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
-      makeSkill({ name: 'chat-only', metadata: { 'grid-agents': 'shallow_researcher' } }),
-    ])
-    const { skills: forChat } = await resolveSkillsForAgent('org_1', 'researcher')
-    expect(forChat.map((s) => s.name)).toContain('chat-only')
-
-    const { skills: forDeep } = await resolveSkillsForAgent('org_1', 'deep_researcher')
-    expect(forDeep.map((s) => s.name)).not.toContain('chat-only')
-  })
-
-  it('answers a caller that still asks as shallow_researcher', async () => {
-    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
-      makeSkill({ name: 'chat-only', metadata: { 'grid-agents': 'researcher' } }),
-      makeSkill({ id: 's2', name: 'deep-only', metadata: { 'grid-agents': 'deep_researcher' } }),
-    ])
-    const { skills } = await resolveSkillsForAgent('org_1', 'shallow_researcher')
-    expect(skills.map((s) => s.name)).toContain('chat-only')
-    expect(skills.map((s) => s.name)).not.toContain('deep-only')
+    const { skills } = await resolveSkills('org_1')
+    expect(skills.map((s) => s.name)).toEqual(['names-an-agent', 'for-everyone', 'data-table-analysis'])
   })
 
   it('runs the always skills for every org, and no offer by default', async () => {
-    const { skills } = await resolveSkillsForAgent('org_1')
+    const { skills } = await resolveSkills('org_1')
     expect(skills.map((s) => s.name)).toEqual(['data-table-analysis'])
   })
 
@@ -490,7 +446,7 @@ describe('resolveSkillsForAgent', () => {
     vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
       activation('oib-fire-check', false),
     ])
-    const { skills } = await resolveSkillsForAgent('org_1')
+    const { skills } = await resolveSkills('org_1')
     expect(skills.map((s) => s.name)).not.toContain('oib-fire-check')
   })
 })
@@ -502,7 +458,7 @@ describe('a published platform row, after the standard tier was retired', () => 
 
   it('does not run until the organization switches it on', async () => {
     expect(await repository.listCuratedSkillActivations('org_1')).toEqual([])
-    const { skills } = await resolveSkillsForAgent('org_1')
+    const { skills } = await resolveSkills('org_1')
     expect(skills.map((s) => s.name)).not.toContain('house-citation-style')
   })
 
@@ -528,7 +484,7 @@ describe('a published platform row, after the standard tier was retired', () => 
     vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
       activation('house-citation-style', true),
     ])
-    const { skills } = await resolveSkillsForAgent('org_1')
+    const { skills } = await resolveSkills('org_1')
     const row = skills.find((s) => s.name === 'house-citation-style')
     expect(row).toMatchObject({
       origin: 'platform',
@@ -544,7 +500,7 @@ describe('a published platform row, after the standard tier was retired', () => 
     vi.mocked(repository.listSkillsInReach).mockResolvedValue([
       makeSkill({ name: 'house-citation-style', body: 'Our own citation rule.' }),
     ])
-    const { skills } = await resolveSkillsForAgent('org_1')
+    const { skills } = await resolveSkills('org_1')
     expect(skills.find((s) => s.name === 'house-citation-style')).toMatchObject({
       origin: 'org',
       body: 'Our own citation rule.',
@@ -575,19 +531,6 @@ describe('a published platform row, after the standard tier was retired', () => 
     ])
     vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([])
     expect((await resolveSkillSnapshot('house-citation-style', 'org_1')).origin).toBe('platform')
-  })
-
-  it('still respects grid-agents', async () => {
-    publishPlatformRows([
-      platformRow({ ...HOUSE_ROW, metadata: { 'grid-agents': 'deep_researcher' } }),
-    ])
-    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
-      activation('house-citation-style', true),
-    ])
-    const { skills: deep } = await resolveSkillsForAgent('org_1', 'deep_researcher')
-    expect(deep.map((s) => s.name)).toContain('house-citation-style')
-    const { skills: chat } = await resolveSkillsForAgent('org_1', 'researcher')
-    expect(chat.map((s) => s.name)).not.toContain('house-citation-style')
   })
 
   it('is in the pickers a person reads, because it is theirs to pick now', async () => {
@@ -637,12 +580,12 @@ describe('listInvocableSkills', () => {
     })
   })
 
-  it('never offers a skill scoped away from the chat agent', async () => {
+  it('offers a skill alike whichever agent asks, whatever agents its stored metadata once named', async () => {
     vi.mocked(repository.listSkillsInReach).mockResolvedValue([
       makeSkill({ name: 'sandbox-writer', metadata: { 'grid-agents': 'deep_researcher' } }),
     ])
     const { skills } = await listInvocableSkills(session)
-    expect(skills.map((s) => s.name)).not.toContain('sandbox-writer')
+    expect(skills.map((s) => s.name)).toContain('sandbox-writer')
   })
 })
 
@@ -752,7 +695,7 @@ describe('searchSkills and readSkill: the skills every agent reads, as ours foll
 
   function skillMdOf(skill: { name: string; description: string; metadata: Record<string, string>; body: string }) {
     const text = serialiseSkillMd({ name: skill.name, description: skill.description, metadata: skill.metadata }, skill.body)
-    return { text, entry: { path: 'SKILL.md', size: Buffer.byteLength(text, 'utf8'), sha256: sha256Hex(text) } }
+    return { text, entry: { path: 'SKILL.md', size: Buffer.byteLength(text, 'utf8'), sha256: sha256Hex(text), isText: true } }
   }
 
   beforeEach(() => {
@@ -767,6 +710,7 @@ describe('searchSkills and readSkill: the skills every agent reads, as ours foll
       description: 'Checks stairs against OIB 4.',
       origin: 'org',
       scope: 'organization',
+      delivery: null,
       metadata: {},
       files: [skillMdOf(STAIRS).entry],
       lines: [
@@ -793,6 +737,22 @@ describe('searchSkills and readSkill: the skills every agent reads, as ours foll
     expect((await searchSkills(session, '', 1)).skills).toHaveLength(1)
   })
 
+  it('hands back the best match in full with the cards it prefers, and none for a list', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
+      makeSkill({ ...STAIRS, metadata: { 'grid-cards': 'calculation' } }),
+      LETTER,
+    ])
+    const { best, skills } = await searchSkills(session, 'riser height', 10)
+    expect(best).toMatchObject({
+      name: 'stair-check',
+      body: STAIRS.body,
+      preferredCards: ['calculation'],
+      files: skills[0]?.files,
+    })
+    expect((await searchSkills(session, '', 10)).best).toBeUndefined()
+    expect((await searchSkills(session, 'nothing matches this at all xyzzy', 10)).best).toBeUndefined()
+  })
+
   it('finds an always skill by the words of its task, as an outside agent asks for it', async () => {
     const { skills } = await searchSkills(session, 'analyze tables', 10)
     expect(skills.map((s) => s.name)).toContain('data-table-analysis')
@@ -808,6 +768,7 @@ describe('searchSkills and readSkill: the skills every agent reads, as ours foll
       metadata: {},
       files: [skillMdOf(STAIRS).entry],
       body: STAIRS.body,
+      preferredCards: [],
     })
   })
 
@@ -827,7 +788,7 @@ describe('searchSkills and readSkill: the skills every agent reads, as ours foll
     expect(skill.origin).toBe('platform')
     expect(skill.files).toEqual([
       skillMdOf({ ...PLATFORM_SKILL, metadata: {} }).entry,
-      { path: 'scripts/table.mjs', size: 12, sha256: 'b'.repeat(64) },
+      { path: 'scripts/table.mjs', size: 12, sha256: 'b'.repeat(64), isText: true },
     ])
   })
 
@@ -851,7 +812,7 @@ describe('searchSkills and readSkill: the skills every agent reads, as ours foll
       isText: true,
     })
     const { file } = await readSkillFile(session, 'data-table-analysis', 'scripts/table.mjs')
-    expect(file).toEqual({ skill: 'data-table-analysis', path: 'scripts/table.mjs', size: script.byteLength, sha256: 'c'.repeat(64), text: 'export default 1' })
+    expect(file).toEqual({ skill: 'data-table-analysis', path: 'scripts/table.mjs', size: script.byteLength, sha256: 'c'.repeat(64), isText: true, text: 'export default 1' })
     expect(platformRepository.findPlatformSkillFile).toHaveBeenCalledWith('ps-machinery', 'scripts/table.mjs')
   })
 
@@ -929,7 +890,7 @@ describe('three scopes: a person, the office, a project (ADR-0203)', () => {
       makeSkill({ id: 'o2', name: 'shared', body: 'office' }),
       makeSkill({ id: 'u2', name: 'shared', body: 'person', scope: 'user', ownerUserId: 'user_1' }),
     ])
-    const { skills } = await resolveSkillsForAgent('org_1', undefined, { userId: 'user_1', projectId: PROJECT })
+    const { skills } = await resolveSkills('org_1', { userId: 'user_1', projectId: PROJECT })
     expect(repository.listSkillsInReach).toHaveBeenCalledWith('org_1', { userId: 'user_1', projectId: PROJECT })
     expect(skills.find((skill) => skill.name === 'site-way')).toMatchObject({ body: 'project', scope: 'project' })
     expect(skills.find((skill) => skill.name === 'shared')).toMatchObject({ body: 'person', scope: 'user' })
@@ -971,7 +932,7 @@ describe('a switched-off skill shadows nothing (ADR-0203)', () => {
 
     const { skills } = await listSkills(session, { projectId: PROJECT })
     expect(skills.find((skill) => skill.id === 'o')).toMatchObject({ shadowedBy: null })
-    expect((await resolveSkillsForAgent('org_1', undefined, reach)).skills.find((s) => s.name === 'shared')?.body).toBe('office')
+    expect((await resolveSkills('org_1', reach)).skills.find((s) => s.name === 'shared')?.body).toBe('office')
     expect((await resolveSkillSnapshot('shared', 'org_1', reach)).body).toBe('office')
   })
 
@@ -997,7 +958,7 @@ describe('a platform skill every office has: delivery always (ADR-0206)', () => 
   })
 
   it('resolves with no activation, with its id, delivery, revision and file manifest', async () => {
-    const { skills } = await resolveSkillsForAgent('org_1')
+    const { skills } = await resolveSkills('org_1')
     expect(skills.find((s) => s.name === 'house-citation-style')).toMatchObject({
       id: 'ps-always',
       delivery: 'always',
@@ -1011,7 +972,7 @@ describe('a platform skill every office has: delivery always (ADR-0206)', () => 
       makeSkill({ name: 'house-citation-style', body: 'Our own rule.' }),
       makeSkill({ id: 'skill-2', name: 'house-citation-style', scope: 'user', ownerUserId: 'user_1', body: 'Mine.' }),
     ])
-    const { skills } = await resolveSkillsForAgent('org_1', undefined, { userId: 'user_1', projectId: null })
+    const { skills } = await resolveSkills('org_1', { userId: 'user_1', projectId: null })
     expect(skills.filter((s) => s.name === 'house-citation-style')).toEqual([
       expect.objectContaining({ origin: 'platform', id: 'ps-always' }),
     ])
@@ -1021,14 +982,14 @@ describe('a platform skill every office has: delivery always (ADR-0206)', () => 
     const [legacy, current] = Object.entries(LEGACY_PLATFORM_SKILL_NAMES)[0]!
     publishPlatformRows([{ ...ALWAYS_ROW, name: current }])
     vi.mocked(repository.listSkillsInReach).mockResolvedValue([makeSkill({ name: legacy })])
-    const { skills } = await resolveSkillsForAgent('org_1')
+    const { skills } = await resolveSkills('org_1')
     expect(skills.map((s) => s.name)).not.toContain(legacy)
     expect(skills.map((s) => s.name)).toContain(current)
   })
 
   it('is answered without an organization, beside the other always skills and nothing else', async () => {
     publishPlatformRows([ALWAYS_ROW, platformRow({ id: 'ps-offer', name: 'energy-check' })])
-    const { skills } = await resolveSkillsForAgent(null)
+    const { skills } = await resolveSkills(null)
     expect(skills.map((s) => s.name).sort()).toEqual(['data-table-analysis', 'house-citation-style'])
     expect(repository.listSkillsInReach).not.toHaveBeenCalled()
   })

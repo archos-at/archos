@@ -15,10 +15,11 @@ from langchain_core.tools import StructuredTool
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
-from agent.common.data_source_registry import get_source_id_for_tool
 from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
 from agent.common.data_source_registry import with_declared_tools
+from agent.common.data_sources import source_id_for_call
+from agent.common.door_operations import as_handled
 from agent.common.llm_factory import apply_openrouter_structured_defaults
 from agent.common.llm_factory import enforce_chat_request_contract
 from agent.core.answer_pipeline import this_turn
@@ -96,20 +97,19 @@ Snippet: Die OIB-Richtlinie 4 regelt Nutzungssicherheit und Barrierefreiheit, da
 """
 
 
-async def _knowledge(**_args) -> str:
-    return _KNOWLEDGE_HIT
+_DOOR_HITS = {"knowledge-search": _KNOWLEDGE_HIT, "law-lookup": _LAW_HIT}
 
 
-async def _law(**_args) -> str:
-    return _LAW_HIT
+async def _door(name: str, input: dict | None = None) -> str:  # noqa: A002 - the door's own argument name
+    return _DOOR_HITS.get(name, f"Error: {name} is not offered in this eval.")
 
 
 async def _web(**_args) -> str:
     return _WEB_HIT
 
 
-_TOOLS = [stand_in("knowledge_search", _knowledge), stand_in("law_lookup", _law), stand_in("web_search", _web)]
-_DATA_SOURCE_TOOL_NAMES = frozenset(tool.name for tool in _TOOLS)
+_TOOLS = [stand_in("call_operation", _door), stand_in("web_search", _web)]
+_DATA_SOURCE_TOOL_NAMES = frozenset({"knowledge_search", "law_lookup", "web_search"})
 
 _TRANSPORT_ERRORS = (openai.APIConnectionError, openai.RateLimitError, openai.InternalServerError)
 
@@ -172,7 +172,9 @@ async def _run_turn(agent: DeepChatHarness, question: str, cards: CardRegistry |
 
 def _trace(result: ConversationState) -> list[str]:
     return [
-        call["name"] for message in this_turn(result.messages) for call in getattr(message, "tool_calls", None) or []
+        as_handled(call)["name"]
+        for message in this_turn(result.messages)
+        for call in getattr(message, "tool_calls", None) or []
     ]
 
 
@@ -206,7 +208,14 @@ def test_the_eval_builds_its_agent_from_the_parts_production_uses():
 
 
 def test_every_evidence_stand_in_counts_as_a_source_lookup_as_in_production():
-    assert {name: get_source_id_for_tool(name) for name in _DATA_SOURCE_TOOL_NAMES} == {
+    calls = {
+        "knowledge_search": ("call_operation", {"name": "knowledge-search", "input": {}}),
+        "law_lookup": ("call_operation", {"name": "law-lookup", "input": {}}),
+        "web_search": ("web_search", {}),
+    }
+
+    assert set(calls) == _DATA_SOURCE_TOOL_NAMES
+    assert {handle: source_id_for_call(*call) for handle, call in calls.items()} == {
         "knowledge_search": "knowledge_layer",
         "law_lookup": "ris",
         "web_search": "web_search",
@@ -214,9 +223,10 @@ def test_every_evidence_stand_in_counts_as_a_source_lookup_as_in_production():
 
 
 async def test_a_stand_in_takes_the_arguments_the_production_tool_takes():
-    law_lookup = next(tool for tool in _TOOLS if tool.name == "law_lookup")
+    door = next(tool for tool in _TOOLS if tool.name == "call_operation")
+    asked = {"name": "law-lookup", "input": {"question": "Welche Fassung gilt?", "jurisdiction": "Wien"}}
 
-    assert await law_lookup.ainvoke({"question": "Welche Fassung gilt?", "jurisdiction": "Wien"}) == _LAW_HIT
+    assert await door.ainvoke(asked) == _LAW_HIT
 
 
 @pytest.fixture(scope="module")

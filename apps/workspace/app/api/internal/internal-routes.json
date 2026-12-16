@@ -52,8 +52,6 @@
     "runs/[runId]/ledger/route.ts": "runtime",
     "runs/by-job/[backendJobId]/report/route.ts": "runtime",
     "signed/inbound-mail/route.ts": "ingress",
-    "skills/files/route.ts": "runtime",
-    "skills/resolve/route.ts": "runtime",
     "stages/route.ts": "runtime",
     "storage/alerts/route.ts": "ops",
     "turn-context/route.ts": "runtime",

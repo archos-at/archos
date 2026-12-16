@@ -10,11 +10,13 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
+from pydantic import Field
 
 from agent import project_context
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
 from agent.common.bff_http import SignedEnvelope
+from agent.common.data_sources import refused_door_call
 from agent.common.merged_routes import as_merged_call
 from agent.common.merged_routes import as_route_call
 from agent.common.merged_routes import route_of
@@ -144,7 +146,23 @@ declare(
 )
 
 
-class WorkspaceConfig(FunctionGroupBaseConfig, name="workspace_tools"): ...
+class WorkspaceConfig(FunctionGroupBaseConfig, name="workspace_tools"):
+    withheld_operations: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Operations this agent does not run through its door, such as a files-eval arm that measures reading "
+            "without the knowledge search. A call to one is refused with a plain notice; nothing reaches the door."
+        ),
+    )
+
+
+_withheld: frozenset[str] = frozenset()
+
+
+def withheld_notice(name: str) -> str | None:
+    if name.strip() not in _withheld:
+        return None
+    return f"Not executed: {name.strip()} is not offered to you here. Answer with the operations you have."
 
 
 def _envelope() -> SignedEnvelope | None:
@@ -231,14 +249,13 @@ async def read_operation(name: str, input: dict[str, Any]) -> dict[str, Any] | N
     return result.structured if result is not None else None
 
 
-async def read_operation_result(name: str, input: dict[str, Any]) -> ToolResult | None:  # noqa: A002 - the server's own argument name
+def read_operation_blocking(name: str, input: dict[str, Any]) -> ToolResult | None:  # noqa: A002 - the server's own argument name
     envelope = _envelope()
     if envelope is None:
         _observe("call", {"tool": SERVER_TOOLS["call"], "operation": name}, {"refused": "no_envelope"})
         return None
     try:
-        result = await asyncio.to_thread(
-            call_tool_result,
+        result = call_tool_result(
             SERVER_TOOLS["call"],
             {"name": name, "input": input},
             envelope,
@@ -258,6 +275,10 @@ async def read_operation_result(name: str, input: dict[str, Any]) -> ToolResult 
         },
     )
     return result
+
+
+async def read_operation_result(name: str, input: dict[str, Any]) -> ToolResult | None:  # noqa: A002 - the server's own argument name
+    return await asyncio.to_thread(read_operation_blocking, name, input)
 
 
 async def run_search(query: str, domain: str = "", limit: int = 10) -> ModelContent:
@@ -292,6 +313,10 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelConte
     step = DOOR_STEPS.get(name.strip())
     if step is not None:
         return await run_workspace(step, door_step_arguments(step, input or {}))
+    refused = withheld_notice(name) or refused_door_call(name, input)
+    if refused is not None:
+        _observe("call", {"tool": SERVER_TOOLS["call"], "operation": name}, {"refused": "source_off"})
+        return refused
     outcome = ActionOutcome()
     own_row = presenter_for(name).row
     row = own_row(input or {}) if own_row else ActionRow("workspace", target=route_of(name, input))
@@ -324,6 +349,8 @@ def model_function(
 
 @register_function_group(config_type=WorkspaceConfig)
 async def workspace_tools(config: WorkspaceConfig, _builder: Builder):
+    global _withheld
+    _withheld = frozenset(name.strip() for name in config.withheld_operations)
     group = FunctionGroup(config=config)
     for step, name, fn in (("search", SEARCH_TOOL, run_search), ("call", CALL_TOOL, call_operation)):
         group.add_function(name, model_function(step, name, fn), description=DESCRIPTIONS[step])

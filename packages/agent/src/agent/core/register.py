@@ -128,7 +128,7 @@ async def _load_tools(config: ResearchAgentConfig, builder: Builder) -> list[Any
 async def _resolve_skill_runtime(config: ResearchAgentConfig) -> SkillRuntime | None:
     if not config.skills_enabled:
         return None
-    resolver = SkillResolver(agent="researcher")
+    resolver = SkillResolver()
     context = RequestContext.from_context()
     resolved = await asyncio.to_thread(
         resolver.resolve, context.organization_id, project_id=context.project_id, user_id=context.user_id
@@ -138,7 +138,7 @@ async def _resolve_skill_runtime(config: ResearchAgentConfig) -> SkillRuntime | 
         resolved = tuple(skill for skill in resolved if skill.name in allow)
     if not resolved:
         return None
-    return SkillRuntime(resolved)
+    return SkillRuntime(resolved, project_id=context.project_id)
 
 
 def _estate_backend(config: ResearchAgentConfig, builder: Builder) -> Any:

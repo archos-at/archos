@@ -39,7 +39,8 @@ export const skillsOperations = [
       'Skills are the office’s ways of working and the platform’s ways of making PowerPoint, Word, Excel and PDF ' +
       'files: search them before office work. Ranks every skill you may read (yours, the office’s and the platform’s, the ' +
       'always-on ones included) by name, description, then body, with each hit’s `files` and up to three matching ' +
-      'body lines. With `projectId`, the project’s too. Read one with skill-get.',
+      'body lines. With words, `best` is the top match in full: its `body` and the `preferredCards` its author chose. With ' +
+      '`projectId`, the project’s too. Read one with skill-get.',
     method: 'GET',
     path: '/api/skills/search',
     query: skillSearchQuerySchema,

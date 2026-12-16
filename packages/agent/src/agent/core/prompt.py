@@ -63,9 +63,9 @@ def focus_region_block(state: Any, tool_names: Sequence[str]) -> str | None:
         f"about {percent(region.w)} of the page width and {percent(region.h)} of the page height (`region={box}`: "
         "x, y, w, h as shares of the page, origin top left). „Hier“, „das“ and „diese Stelle“ mean this "
         "place.",
-        _shown_place(region) if "look" in tool_names else _unseen_place(),
+        _shown_place(region) if DOOR_TOOL in tool_names else _unseen_place(),
     ]
-    if "look" in tool_names:
+    if DOOR_TOOL in tool_names:
         lines.append(answer_places_line(selected=True))
     if canvas:
         lines.append(
@@ -121,7 +121,7 @@ def focus_element_block(state: Any, tool_names: Sequence[str]) -> str | None:
             f'Read it with `{MODEL_QUERY_TOOL}` (`body: {{"op": "element", "globalId": "{element.global_id}"}}`'
             + (f', `params: {{"modelId": "{file_name}"}}`' if file_name else "")
             + ") before you answer about it"
-            + ("; `ifc_measure` takes the same id as `global_id`." if "ifc_measure" in tool_names else ".")
+            + ("; `ifc-measure` takes the same id as `global_id`." if DOOR_TOOL in tool_names else ".")
         )
     else:
         lines.append("You cannot read the model in this conversation: answer from what you have and say so.")
@@ -155,11 +155,11 @@ def focus_passage_block(state: Any) -> str | None:
 
 def _shown_place(region: Any) -> str:
     return (
-        f"The `look` after the question already shows page {region.page} at this place: the place outlined with its "
+        f"The look after the question already shows page {region.page} at this place: the place outlined with its "
         "surroundings and the outside dimmed, the printed text whose centre lies inside it, and the whole page with "
-        "the place marked. Answer about what lies within the outline from that. Call `look` only to see more: a "
-        "sharper detail, something outside the place that the answer needs, or the same place in an "
-        "earlier Fassung."
+        "the place marked. Answer about what lies within the outline from that. Call `document-look` through "
+        "`call_operation` only to see more: a sharper detail, something outside the place that the answer needs, "
+        "or the same place in an earlier Fassung."
     )
 
 

@@ -139,58 +139,6 @@ describe('SkillEditorDialog — create', () => {
     })
   })
 
-  test('both agents is the default, and the default writes no grid-agents key', async () => {
-    createSkillMock.mockResolvedValue(orgSkill)
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'oib-fire-check' } })
-    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Checks stuff.' } })
-    goToStep(2)
-    fireEvent.change(screen.getByLabelText(/^Instruction/), { target: { value: 'Review it.' } })
-
-    openAdvanced()
-    expect(screen.getByRole('checkbox', { name: /Chat agent/ })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: /Deep research agent/ })).toBeChecked()
-
-    await reachTheSave()
-    const saveButton = screen.getByRole('button', { name: 'Save skill' })
-    await waitFor(() => expect(saveButton).toBeEnabled())
-    fireEvent.click(saveButton)
-
-    await waitFor(() => expect(createSkillMock).toHaveBeenCalledTimes(1))
-    expect(createSkillMock.mock.calls[0][0].metadata).not.toHaveProperty('grid-agents')
-  })
-
-  test('narrowing the scope writes grid-agents, and the last agent cannot be removed', async () => {
-    createSkillMock.mockResolvedValue(orgSkill)
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'sandbox-writer' } })
-    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Writes files.' } })
-    goToStep(2)
-    fireEvent.change(screen.getByLabelText(/^Instruction/), { target: { value: 'Use execute.' } })
-
-    openAdvanced()
-    fireEvent.click(screen.getByRole('checkbox', { name: /Chat agent/ }))
-
-    const remaining = screen.getByRole('checkbox', { name: /Deep research agent/ })
-    expect(remaining).toBeDisabled()
-
-    await waitFor(() =>
-      expect(screen.getByText(/grid-agents: deep_researcher/)).toBeInTheDocument(),
-    )
-
-    await reachTheSave()
-    const saveButton = screen.getByRole('button', { name: 'Save skill' })
-    await waitFor(() => expect(saveButton).toBeEnabled())
-    fireEvent.click(saveButton)
-
-    await waitFor(() => expect(createSkillMock).toHaveBeenCalledTimes(1))
-    expect(createSkillMock.mock.calls[0][0].metadata).toEqual({
-      'grid-agents': 'deep_researcher',
-    })
-  })
-
   test('the picker never offers a system card type', () => {
     render(<SkillEditorDialog {...dialogProps} skill={null} />)
 
@@ -240,8 +188,7 @@ describe('SkillEditorDialog — edit', () => {
     expect(screen.getByLabelText(/^Name/)).toHaveValue('acoustic-report')
     expect(screen.getByLabelText(/^Description/)).toHaveValue('Drafts the acoustic compliance report.')
     openAdvanced()
-    expect(screen.getByRole('checkbox', { name: /Chat agent/ })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: /Deep research agent/ })).toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: /agent/i })).not.toBeInTheDocument()
 
     await reachTheSave()
     const saveButton = screen.getByRole('button', { name: 'Save skill' })
@@ -353,8 +300,7 @@ describe('SkillEditorDialog — edit', () => {
       'A pasted description that says when to use it.',
     )
     openAdvanced()
-    expect(screen.getByRole('checkbox', { name: /Chat agent/ })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: /Deep research agent/ })).toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: /agent/i })).not.toBeInTheDocument()
     expect(screen.getByText(/Rechenweg/)).toBeInTheDocument()
 
     await reachTheSave()

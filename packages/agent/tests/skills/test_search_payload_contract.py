@@ -14,9 +14,8 @@ from agent.skills.models import skill_title
 from agent.skills.resolver import SkillResolver
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-FIXTURE = REPO_ROOT / "tests" / "fixtures" / "skills_resolve" / "resolve_payload.json"
+FIXTURE = REPO_ROOT / "tests" / "fixtures" / "skills_door" / "search_payload.json"
 
-AGENT = "researcher"
 ORGANIZATION = "org_1"
 
 STANDARD = "piloti-voice"
@@ -35,7 +34,7 @@ def _reset_cache():
 
 @pytest.fixture
 def resolved() -> dict[str, Skill]:
-    resolver = SkillResolver(agent=AGENT)
+    resolver = SkillResolver()
     with mock.patch.object(resolver, "_fetch_org_skills", return_value=served_rows()):
         return {skill.name: skill for skill in resolver.resolve(ORGANIZATION)}
 
@@ -55,7 +54,7 @@ def test_the_standard_row_resolves_as_an_ordinary_skill(resolved: dict[str, Skil
     assert "standard" not in row, "the BFF stopped serving it; a payload that grew it back retired nothing"
     assert "standard" not in Skill.model_fields
     voice = resolved[STANDARD]
-    assert voice.name == STANDARD and voice.body
+    assert voice.name == STANDARD
 
 
 def test_the_reserved_metadata_survives_the_crossing(resolved: dict[str, Skill]) -> None:
@@ -69,10 +68,20 @@ def test_a_row_the_platform_did_not_hide_stays_on_the_live_line(resolved: dict[s
     assert [name for name, skill in resolved.items() if skill_hidden(skill.metadata)] == [STANDARD]
 
 
-def test_the_body_crosses_too_and_not_just_the_description(resolved: dict[str, Skill]) -> None:
+def test_the_catalog_carries_the_description_and_leaves_the_body_to_the_skill(resolved: dict[str, Skill]) -> None:
     sampled = {row["name"]: row for row in served_rows()}
-    assert resolved[STANDARD].body == sampled[STANDARD]["body"]
     assert resolved[STANDARD].description == sampled[STANDARD]["description"]
+    assert all(skill.body == "" for skill in resolved.values())
+
+
+def test_a_platform_skill_crosses_with_its_delivery_and_manifest(resolved: dict[str, Skill]) -> None:
+    assert resolved["data-table-analysis"].delivery == "always"
+    assert [entry.path for entry in resolved["data-table-analysis"].files] == ["SKILL.md"]
+    assert resolved["buero-detailpruefung"].delivery is None
+
+
+def test_a_skill_that_names_agents_crosses_like_any_other(resolved: dict[str, Skill]) -> None:
+    assert "buero-detailpruefung" in resolved
 
 
 def test_the_served_rows_are_org_origin_whatever_the_payload_calls_them(

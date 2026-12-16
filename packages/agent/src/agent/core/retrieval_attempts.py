@@ -10,6 +10,8 @@ from langchain_core.tools import BaseTool
 
 from agent.common import citation_events
 from agent.common import get_source_id_for_tool
+from agent.common.door_operations import source_of_message
+from agent.common.door_operations import tool_calls_by_id
 from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import declared_tools
 from agent.common.tool_validation import validate_tool_availability
@@ -17,11 +19,14 @@ from agent.common.tool_validation import validate_tool_availability
 logger = logging.getLogger(__name__)
 
 
+def _source_of(message: ToolMessage, calls: dict[str, dict[str, Any]]) -> str | None:
+    door, source_id = source_of_message(message, calls)
+    return source_id if door else get_source_id_for_tool(getattr(message, "name", "") or "")
+
+
 def _source_lookup_attempted(messages: Sequence[Any]) -> bool:
-    return any(
-        isinstance(msg, ToolMessage) and get_source_id_for_tool(getattr(msg, "name", "") or "") is not None
-        for msg in messages
-    )
+    calls = tool_calls_by_id(messages)
+    return any(isinstance(msg, ToolMessage) and _source_of(msg, calls) is not None for msg in messages)
 
 
 @cache
@@ -41,10 +46,11 @@ def record_tools() -> frozenset[str]:
 
 
 def _passage_lookup_attempted(messages: Sequence[Any]) -> bool:
+    calls = tool_calls_by_id(messages)
     return any(
         isinstance(msg, ToolMessage)
-        and (name := getattr(msg, "name", "") or "") not in record_tools()
-        and get_source_id_for_tool(name) is not None
+        and (getattr(msg, "name", "") or "") not in record_tools()
+        and _source_of(msg, calls) is not None
         for msg in messages
     )
 

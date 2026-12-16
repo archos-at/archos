@@ -14,6 +14,7 @@ from langchain_core.messages import ToolMessage
 
 from agent.common import bff_http
 from agent.common import turn_file_kinds
+from agent.common.door_operations import DOOR_READS
 from agent.common.passage_fence import CLOSE_TAG
 from agent.common.passage_fence import OPEN_TAG
 from agent.common.workspace_records import drawing_record
@@ -224,7 +225,6 @@ def test_the_tool_is_bound_by_the_chat_agent_alone() -> None:
 
     from agent.common.tool_declaration import Scripts
     from agent.common.tool_declaration import declared
-    from agent.common.tool_declaration import declared_member
 
     config = yaml.safe_load((Path(__file__).parents[5] / "configs" / "config_oib_openrouter.yml").read_text())
     holders = [
@@ -232,7 +232,7 @@ def test_the_tool_is_bound_by_the_chat_agent_alone() -> None:
         for name, block in config["functions"].items()
         if isinstance(block, dict) and "drawing_measure" in (block.get("tools") or [])
     ]
-    member = declared_member("drawing_measure")
+    member = DOOR_READS["drawing-measure"]
 
     assert holders == []
     assert declared("drawing_measure") is None, "the chat's drawing_measure is the door's drawing-measure"

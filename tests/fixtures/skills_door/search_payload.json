@@ -1,79 +1,78 @@
 [
   {
-    "id": "ps-offer",
     "name": "oib-fire-check",
     "description": "Prüft das Projekt gegen den OIB-Brandschutz.",
-    "body": "Handle als Brandschutzprüfer.",
-    "metadata": {
-      "grid-catalog": "curated"
-    },
     "origin": "platform",
     "scope": "platform",
     "delivery": "offer",
-    "revision": "rev-offer",
+    "metadata": {
+      "grid-catalog": "curated"
+    },
     "files": [
       {
         "path": "SKILL.md",
         "size": 42,
         "sha256": "sha-ps-offer",
-        "is_text": true
+        "isText": true
       }
-    ]
+    ],
+    "lines": []
   },
   {
-    "id": "ps-always",
     "name": "data-table-analysis",
     "description": "Analysiert Tabellen deterministisch.",
-    "body": "# Data Table Analysis\n\nRechne deterministisch.",
-    "metadata": {},
     "origin": "platform",
     "scope": "platform",
     "delivery": "always",
-    "revision": "rev-always",
+    "metadata": {},
     "files": [
       {
         "path": "SKILL.md",
         "size": 42,
         "sha256": "sha-ps-always",
-        "is_text": true
+        "isText": true
       }
-    ]
+    ],
+    "lines": []
   },
   {
-    "id": "skill-1",
     "name": "buero-detailpruefung",
     "description": "Prüft ein Detail gegen die Büroregeln.",
-    "body": "Vergleiche das Detail mit dem Regeldetail.",
-    "metadata": {
-      "grid-agents": "researcher"
-    },
     "origin": "org",
     "scope": "organization",
     "delivery": null,
-    "revision": "",
-    "files": []
+    "metadata": {
+      "grid-agents": "deep_researcher"
+    },
+    "files": [
+      {
+        "path": "SKILL.md",
+        "size": 64,
+        "sha256": "sha-skill-1",
+        "isText": true
+      }
+    ],
+    "lines": []
   },
   {
-    "id": "ps-voice",
     "name": "piloti-voice",
     "description": "Schreibt jede Antwort in der Hausstimme.",
-    "body": "Kein Vorbehalt vor der Aussage.",
+    "origin": "platform",
+    "scope": "platform",
+    "delivery": "offer",
     "metadata": {
       "grid-title": "Piloti-Stimme",
       "grid-hidden": "true",
       "grid-cards": "legal_basis,calculation"
     },
-    "origin": "platform",
-    "scope": "platform",
-    "delivery": "offer",
-    "revision": "rev-voice",
     "files": [
       {
         "path": "SKILL.md",
         "size": 42,
         "sha256": "sha-ps-voice",
-        "is_text": true
+        "isText": true
       }
-    ]
+    ],
+    "lines": []
   }
 ]

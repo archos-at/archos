@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 from agent_testing.exposure import chat_tool_names
 
+from agent.common.door_operations import HANDLES
+
 ROOT = Path(__file__).resolve().parents[4]
 PARITY = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "surface-parity.json"
 STANDALONE_TOOLS = ("look", "show_in_viewer")
@@ -35,7 +37,7 @@ def _pinned_tools() -> set[str]:
 
 
 def test_every_entry_tool_is_one_agent_has(capabilities: dict[str, dict]) -> None:
-    bound = chat_tool_names() | _pinned_tools()
+    bound = chat_tool_names() | _pinned_tools() | HANDLES
     unknown = sorted({e["tool"] for e in capabilities.values() if e["tool"]} - bound)
     assert unknown == [], f"not bound to the chat agent in the config: {unknown}"
 

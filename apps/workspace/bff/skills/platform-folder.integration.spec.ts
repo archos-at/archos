@@ -39,7 +39,7 @@ describe.skipIf(!url)('a platform skill as a folder, against live Postgres (ADR-
 
   it('writes the folder in one transaction, refuses a stale revision, serves it by revision and audits each write', async () => {
     const service = await import('./platform-service')
-    const { resolveSkillsForAgent } = await import('./service')
+    const { resolveSkills } = await import('./service')
     const name = `folder-check-${RUN}`
 
     await asPlatform(async () => {
@@ -69,7 +69,7 @@ describe.skipIf(!url)('a platform skill as a folder, against live Postgres (ADR-
       const served = await service.readPublishedSkillFiles(skill.id, written.revision)
       expect(served.files.map(({ path }) => path)).toEqual(['SKILL.md', 'assets/a.bin', 'references/list.md'])
 
-      const { skills } = await resolveSkillsForAgent(null)
+      const { skills } = await resolveSkills(null)
       expect(skills.find((resolved) => resolved.name === name)).toMatchObject({
         id: skill.id,
         delivery: 'always',

@@ -86,11 +86,11 @@ def preferred_cards_block(skill: Skill) -> str | None:
 
 
 class SkillRuntime:
-    def __init__(self, skills: Sequence[Skill] = ()) -> None:
+    def __init__(self, skills: Sequence[Skill] = (), *, project_id: str | None = None) -> None:
         self._by_name: dict[str, Skill] = {skill.name: skill for skill in skills}
         self._activated: list[str] = []
         self._pinned: list[str] = []
-        self._folders = SkillFolders()
+        self._folders = SkillFolders(project_id)
         self.backend = SkillsBackend(
             tuple(self._by_name.values()),
             folders=self._folders,
