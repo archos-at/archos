@@ -15,6 +15,7 @@ const VARIANTS_PER_OPERATION_CEILING = 13
 
 const AGENT_NOUNS = [
   'agent',
+  'annotation',
   'answer',
   'assignment',
   'base-knowledge',
