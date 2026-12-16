@@ -1372,6 +1372,10 @@
     "de": "Ein Zitat, das im Wortlaut nicht mit seiner Quelle übereinstimmt, wird markiert, sobald die Antwort fertig ist. Ein leicht falsch wiedergegebenes Zitat wird auf den Wortlaut der Quelle korrigiert, aber nur, wenn die im Satz genannte Quelle es enthält."
   },
   {
+    "en": "A quoted building guideline now says whether its edition is the one that binds at your project's site, and through which ordinance, or that the site's law names another edition.",
+    "de": "Eine zitierte Gebäuderichtlinie gibt nun an, ob ihre Ausgabe am Projektstandort verbindlich ist und aufgrund welcher Verordnung – oder ob das dort geltende Recht eine andere Ausgabe nennt."
+  },
+  {
     "en": "A reference now names the point of the Richtlinie, not just the page: „Pkt. 3.5.2 · S. 7“ instead of „S. 7“. That is how building law is cited, and it is kept after a reload and in shared chats.",
     "de": "Eine Fundstelle nennt jetzt den Punkt der Richtlinie, nicht nur die Seite: „Pkt. 3.5.2 · S. 7“ statt „S. 7“. So wird Baurecht zitiert, und die Fundstelle bleibt nach einem Neuladen und in geteilten Chats erhalten."
   },
@@ -8074,6 +8078,10 @@
   {
     "en": "When you ask since when a guideline has been binding at your project's site, the answer now gives the date from the platform's reviewed records, the same date the citation shows. It no longer looks the date up on the web and cites a newsletter for it.",
     "de": "Wenn Sie fragen, seit wann eine Richtlinie am Projektstandort verbindlich ist, nennt die Antwort jetzt das Datum aus den geprüften Datensätzen der Plattform – dasselbe Datum wie in der Quellenangabe. Sie sucht das Datum nicht mehr im Web und belegt es mit einem Newsletter."
+  },
+  {
+    "en": "When you ask the assistant about a law it looks up, it reads the version in force today first and no longer stops at older versions of a law that has since been replaced. When it cannot find an answer, its suggestion names a law of the Land you asked about, not one from Vienna.",
+    "de": "Wenn Sie den Assistenten zu einem Gesetz befragen, das er nachschlägt, liest er zuerst die heute geltende Fassung und bleibt nicht mehr bei älteren Fassungen eines inzwischen ersetzten Gesetzes stehen. Wenn er keine Antwort findet, nennt sein Vorschlag ein Gesetz des angefragten Bundeslands und nicht eines aus Wien."
   },
   {
     "en": "When you ask the assistant to put a draft into the project, it is pointed at the right step again, so the document lands in your folder instead of staying in its working files.",
