@@ -74,12 +74,13 @@ const STEMMED_FIELD: &str = "text_stem";
 const CONTENT_HASH_FIELD: &str = "content_hash";
 const READ_FROM_A_DIGEST: [&str; 1] = ["ifc"];
 const STEMMER_LANGUAGE: &str = "german";
-const KEYWORD_FIELDS: [&str; 51] = [
+const KEYWORD_FIELDS: [&str; 52] = [
     "approved_by",
     "authored_by",
     "chunk_id",
     "chunking",
     "clause_id",
+    "clause_ids",
     "clause_parent_id",
     "clause_path",
     "clause_title",
@@ -851,13 +852,13 @@ mod index_rules {
     #[test]
     fn every_payload_index_is_named_once() {
         let names: BTreeSet<&str> = wanted_fields().into_iter().map(|(field, _, _)| field).collect();
-        assert_eq!(names.len(), 73);
-        assert_eq!(wanted_fields().len(), 73);
+        assert_eq!(names.len(), 74);
+        assert_eq!(wanted_fields().len(), 74);
     }
 
     #[test]
     fn a_kept_vector_is_compared_on_every_field_a_passage_is_embedded_with() {
-        let heading = passages::Heading { id: "3".to_owned(), title: "Löschwasser".to_owned(), path: "3 Löschwasser".to_owned(), depth: 1 };
+        let heading = passages::Heading { id: "3".to_owned(), ids: Vec::new(), title: "Löschwasser".to_owned(), path: "3 Löschwasser".to_owned(), depth: 1 };
         let pages = passages::Pages { first: 2, last: 3 };
         let region = passages::Region { kind: "floor_plan".to_owned(), scale: Some("1:100".to_owned()), data: "{}".to_owned(), index: 0, of: 1 };
         let caption = passages::Caption { id: "T1".to_owned(), title: "Räume".to_owned() };

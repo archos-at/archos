@@ -197,8 +197,18 @@ class TestResolution:
 class TestTheFilterIsTheAnswer:
     def test_a_clause_request_filters_on_file_and_clause(self):
         assert _passage_filters(OIB_TARGET, "3.5.2", None) == {
-            "$and": [{"file_name": {"$eq": OIB}}, {"clause_id": {"$eq": "3.5.2"}}]
+            "$and": [
+                {"file_name": {"$eq": OIB}},
+                {"$or": [{"clause_id": {"$eq": "3.5.2"}}, {"clause_ids": {"$eq": "3.5.2"}}]},
+            ]
         }
+
+    def test_a_combined_heading_is_found_under_each_clause_it_names(self):
+        from knowledge_layer.read_passage.outline import _addresses
+
+        chunk = SimpleNamespace(metadata={"clause_id": "7.8.7", "clause_ids": ["7.8.7", "7.8.8", "7.8.9", "7.8.10"]})
+        assert all(_addresses(chunk, clause, None) for clause in ("7.8.7", "7.8.9", "7.8.10"))
+        assert not _addresses(chunk, "7.8.11", None)
 
     def test_a_page_request_compares_labels_as_STRINGS_and_reaches_every_span_that_holds_the_page(self):
         clauses = _passage_filters(OIB_TARGET, None, 59)["$and"]
@@ -210,7 +220,7 @@ class TestTheFilterIsTheAnswer:
         clauses = _passage_filters(OIB_TARGET, "3.5.2", 12)["$and"]
         assert clauses == [
             {"file_name": {"$eq": OIB}},
-            {"clause_id": {"$eq": "3.5.2"}},
+            {"$or": [{"clause_id": {"$eq": "3.5.2"}}, {"clause_ids": {"$eq": "3.5.2"}}]},
             *_page_clauses(12),
         ]
 
@@ -218,7 +228,7 @@ class TestTheFilterIsTheAnswer:
         await _read(document="OIB-Richtlinie 2, Ausgabe Mai 2023", clause="3.5.2", page=13)
 
         call = store.calls[0]
-        assert {"clause_id": {"$eq": "3.5.2"}} in call["filters"]["$and"]
+        assert {"$or": [{"clause_id": {"$eq": "3.5.2"}}, {"clause_ids": {"$eq": "3.5.2"}}]} in call["filters"]["$and"]
         assert not any("page_label" in clause for clause in call["filters"]["$and"])
 
     async def test_the_clause_reaches_the_store_as_a_filter(self, store):
@@ -227,13 +237,13 @@ class TestTheFilterIsTheAnswer:
         call = store.calls[0]
         assert call["collection"] == "base_corpus"
         assert call["top_k"] == _MAX_PASSAGE_CHUNKS
-        assert {"clause_id": {"$eq": "3.5.2"}} in call["filters"]["$and"]
+        assert {"$or": [{"clause_id": {"$eq": "3.5.2"}}, {"clause_ids": {"$eq": "3.5.2"}}]} in call["filters"]["$and"]
 
     async def test_the_former_argument_name_still_opens_the_clause(self, store):
         await _read(document="OIB-Richtlinie 2, Ausgabe Mai 2023", punkt="3.5.2")
 
         call = store.calls[0]
-        assert {"clause_id": {"$eq": "3.5.2"}} in call["filters"]["$and"]
+        assert {"$or": [{"clause_id": {"$eq": "3.5.2"}}, {"clause_ids": {"$eq": "3.5.2"}}]} in call["filters"]["$and"]
 
     async def test_the_schema_names_only_the_new_argument(self):
         async with read_passage(ReadPassageConfig(), _builder()) as info:
@@ -274,7 +284,9 @@ class TestTheFilterIsTheAnswer:
         assert "Rauchabzug" in out and "Fluchtweglänge" not in out
 
     def test_a_paragraph_locator_asks_for_both_spellings(self):
-        assert _passage_filters(OIB_TARGET, "§3", None)["$and"][1] == {"clause_id": {"$in": ["§ 3", "§3"]}}
+        assert _passage_filters(OIB_TARGET, "§3", None)["$and"][1] == {
+            "$or": [{"clause_id": {"$in": ["§ 3", "§3"]}}, {"clause_ids": {"$in": ["§ 3", "§3"]}}]
+        }
 
     async def test_neither_clause_nor_page_outlines_the_document_instead_of_refusing(self, store):
         store.chunks = [_chunk(page=1, content="Titelblatt …", chunk_id="t1")]
@@ -428,7 +440,9 @@ class TestSubclauses:
         assert "Nebenräumen" not in out and "Niveau und Höhe" not in out
         assert "past the answer budget" not in out
         clause_call, subtree_call = store.calls
-        assert {"clause_id": {"$eq": "11.2"}} in clause_call["filters"]["$and"]
+        assert {"$or": [{"clause_id": {"$eq": "11.2"}}, {"clause_ids": {"$eq": "11.2"}}]} in clause_call["filters"][
+            "$and"
+        ]
         assert subtree_call["filters"] == {"$and": [{"file_name": {"$eq": OIB}}, {"reading_order": {"$gte": 11}}]}
 
     async def test_subclauses_past_the_answer_budget_are_named_with_how_to_open_them(self, store):

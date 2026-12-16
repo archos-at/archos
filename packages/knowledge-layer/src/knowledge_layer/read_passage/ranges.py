@@ -164,7 +164,8 @@ def _passage_filters(target: PassageTarget, clause: str | None, page: int | None
     clauses: list[dict[str, Any]] = [target.selector]
     if clause:
         spellings = _clause_spellings(clause)
-        clauses.append({"clause_id": {"$eq": clause} if len(spellings) == 1 else {"$in": spellings}})
+        named = {"$eq": clause} if len(spellings) == 1 else {"$in": spellings}
+        clauses.append({"$or": [{"clause_id": named}, {"clause_ids": named}]})
     if page is not None:
         clauses.extend(_page_clauses(page))
     if len(clauses) == 1:

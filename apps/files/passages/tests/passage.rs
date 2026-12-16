@@ -536,3 +536,66 @@ fn a_table_continued_over_pages_cites_each_part_by_its_own_pages() -> Fallible {
     }
     Ok(())
 }
+
+fn ids_of(passage: &Passage) -> Vec<String> {
+    let ids = place(passage).ok().and_then(|place| place.get("clause_ids").cloned());
+    ids.and_then(|ids| serde_json::from_value(ids).ok()).unwrap_or_default()
+}
+
+fn found<'a>(passages: &'a [Passage], wanted: &str) -> Result<&'a Passage, String> {
+    passages.iter().find(|passage| passage.text.contains(wanted)).ok_or_else(|| format!("a passage holds {wanted}"))
+}
+
+#[test]
+fn a_heading_naming_several_clauses_is_found_under_every_one() -> Fallible {
+    let passages = law(&[
+        "Zu Punkt 2: Allgemeine Anforderungen",
+        "Text zu zwei.",
+        "Zu den Punkten 7.8.7 bis 7.8.10: Rauchableitung",
+        "Text zur Rauchableitung.",
+        "Zu den Punkten 7.8.12 und 7.8.13: Löschwasser",
+        "Text zum Löschwasser.",
+        "Zu den Punkten 8.1, 8.3 sowie 8.5: Lüftung",
+        "Text zur Lüftung.",
+        "Zu Punkt 9: Schluss",
+        "Text zum Schluss.",
+        "Zu Punkt 10: Anhang",
+        "Text zum Anhang.",
+    ]);
+    assert_eq!(ids_of(found(&passages, "Rauchableitung.")?), ["7.8.7", "7.8.8", "7.8.9", "7.8.10"]);
+    assert_eq!(clause_of(found(&passages, "Rauchableitung.")?).as_deref(), Some("7.8.7"));
+    assert_eq!(ids_of(found(&passages, "zum Löschwasser")?), ["7.8.12", "7.8.13"]);
+    assert_eq!(ids_of(found(&passages, "zur Lüftung")?), ["8.1", "8.3", "8.5"]);
+    assert!(ids_of(found(&passages, "Text zu zwei")?).is_empty());
+    assert!(found(&passages, "Text zum Löschwasser")?.embedded("x.pdf", None).contains("clause_id: 7.8.12, 7.8.13"));
+    Ok(())
+}
+
+#[test]
+fn running_headers_and_footers_are_no_passage_text_and_do_not_move_page_end() -> Fallible {
+    let heads = ["Zu Punkt 1: Eins", "Zu Punkt 2: Zwei", "Zu Punkt 3: Drei", "Zu Punkt 4: Vier", "Zu Punkt 5: Fünf", "Zu Punkt 6: Sechs"];
+    let pages: Vec<Page> = (1..=6u32)
+        .zip(heads)
+        .map(|(number, head)| {
+            let body = format!("Der Inhalt von Seite {number} steht hier.");
+            let foot = format!("Seite {number} von 6");
+            let filler: Vec<String> = (1..=4).map(|at| format!("Satz {at} auf Seite {number} über die Erläuterung des Punktes.")).collect();
+            let mut lines: Vec<(&str, bool)> = vec![("OIB-Richtlinie 2 - Erläuterungen", false), (head, false)];
+            lines.extend(filler.iter().take(2).map(|line| (line.as_str(), false)));
+            lines.push((&body, false));
+            lines.extend(filler.iter().skip(2).map(|line| (line.as_str(), false)));
+            lines.extend([("OIB-330.2-034/23", false), (&foot, false)]);
+            page(number, vec![text(20.0, &lines)])
+        })
+        .collect();
+    let passages = cut_named(&pages, Source::Law, Label { file_name: "oib-rl-2-erlaeuterungen-2023.pdf", doc_class: None });
+    for passage in &passages {
+        for furniture in ["Seite 3 von 6", "OIB-330.2-034/23", "OIB-Richtlinie 2 - Erläuterungen"] {
+            assert!(!passage.text.contains(furniture), "{furniture} stays out of: {}", passage.text);
+        }
+    }
+    let third = found(&passages, "Seite 3 steht")?;
+    assert_eq!(clause_of(third).as_deref(), Some("3"));
+    assert_eq!(span(third)?, (3, 3));
+    Ok(())
+}

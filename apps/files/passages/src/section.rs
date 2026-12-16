@@ -286,7 +286,7 @@ fn sections<'a>(lines: &'a [Line<'a>], headings: Vec<(usize, Head)>) -> Vec<Sect
             locator = format!("{base} ({counter})");
         }
         let path = stack.iter().map(|(_, label, _)| label.as_str()).collect::<Vec<_>>().join(PATH_SEPARATOR);
-        let heading = Heading { id: locator, title: head.title.clone(), path, depth: head.level };
+        let heading = Heading { id: locator, ids: Vec::new(), title: head.title.clone(), path, depth: head.level };
         let end = starts.get(nth + 1).copied().unwrap_or(lines.len());
         sections.push(Section { head: Some((head, heading)), lines: lines.get(at..end).unwrap_or_default() });
     }

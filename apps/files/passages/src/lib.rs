@@ -12,7 +12,7 @@ use std::ops::Range;
 
 const PATH_SEPARATOR: &str = " › ";
 
-pub const CUT_VERSION: u16 = 3;
+pub const CUT_VERSION: u16 = 4;
 
 pub const MAX_PASSAGE_PAGES: u32 = 4;
 
@@ -46,6 +46,7 @@ pub struct Pages {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Heading {
     pub id: String,
+    pub ids: Vec<String>,
     pub title: String,
     pub path: String,
     pub depth: u32,
@@ -174,6 +175,8 @@ struct Fields<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     clause_id: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    clause_ids: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     clause_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     clause_title: Option<&'a str>,
@@ -202,6 +205,7 @@ struct Fields<'a> {
 impl<'a> Fields<'a> {
     fn head(&mut self, heading: &'a Heading) {
         self.clause_id = Some(&heading.id);
+        self.clause_ids = Some(heading.ids.clone()).filter(|ids| ids.len() > 1);
         self.clause_path = Some(heading.path.clone());
         self.clause_title = Some(&heading.title);
         self.clause_depth = Some(heading.depth);
