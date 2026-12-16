@@ -21,9 +21,8 @@ import { useChatStore } from '../store'
 import { PENDING_CITATION_ANCHOR_PREFIX } from '@/features/layout/lib/citation-markers'
 import { useAnswerLive } from './CardSlotArrival'
 import { useCoarsePointer } from '../hooks/use-coarse-pointer'
+import { MARKER_PILL, markerTint } from './marker-pill'
 
-const MARKER_PILL =
-  'mx-0.5 inline-flex h-5 min-w-5 items-center justify-center whitespace-nowrap rounded-control px-1.5 align-[1px] text-xs font-semibold leading-none tabular-nums'
 /** Out of running text a marker takes a whole touch target; in a sentence it keeps to its line. */
 const OUT_OF_TEXT = 'pointer-coarse:h-11 pointer-coarse:min-w-11'
 
@@ -76,10 +75,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: bo
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
           'hover:brightness-95 dark:hover:brightness-125'
         )}
-        style={{
-          backgroundColor: `var(--source-${ref.document.tint}-tint, var(--muted))`,
-          color: `var(--source-${ref.document.tint}-text, var(--muted-foreground))`,
-        }}
+        style={markerTint(ref.document.tint)}
       >
         {number}
       </button>

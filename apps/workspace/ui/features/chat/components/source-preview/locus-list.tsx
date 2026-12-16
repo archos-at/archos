@@ -6,9 +6,10 @@ import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { TOOLBAR_WORD, ToolbarIconButton, ToolbarTextButton } from '@/components/ui/floating-toolbar'
-import { sourceSignalStyle } from '@/features/layout/components/SourceSignalChip'
+import { Quote } from '@/components/ui/quote'
 import { locusNumbers, type CitationLocus, type CitedDocument } from '../../lib/citations'
 import { navigableLoci } from './document-target'
+import { MARKER_PILL, markerTint } from '../marker-pill'
 
 /** The passage `delta` steps away from the one shown; from none shown, the first or the last. */
 const steppedLocus = (
@@ -98,7 +99,7 @@ export const LocusList: FC<{
         step(event.key === 'ArrowDown' ? 1 : -1)
       }}
     >
-      <ol className="flex flex-col gap-0.5">
+      <ol className="flex flex-col gap-1">
         {loci.map((locus) => {
           const isActive = locus.key === activeKey
           return (
@@ -112,20 +113,36 @@ export const LocusList: FC<{
                 onClick={() => onSelect(locus)}
                 aria-current={isActive ? 'true' : undefined}
                 className={cn(
-                  'duration-snap flex min-h-9 w-full items-center gap-3 rounded-control px-3 text-left text-sm transition-colors ease-out pointer-coarse:min-h-11',
+                  'duration-snap flex w-full flex-col gap-2 rounded-surface p-3 text-left transition-[background-color,box-shadow] ease-out',
                   'focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-2',
-                  !isActive && 'hover:bg-sheet-hover'
+                  isActive ? 'bg-popover shadow-md ring-1 ring-border/60' : 'hover:bg-muted/30'
                 )}
-                style={isActive ? sourceSignalStyle(doc.tint) : undefined}
               >
-                <span className={cn('min-w-10 shrink-0 text-xs tabular-nums', isActive ? 'opacity-70' : 'text-muted-foreground')}>
-                  {locus.number != null ? locusNumbers(locus).join(', ') : t('citationPeek.retrievedOnly')}
+                <span className="flex items-center gap-1.5">
+                  {locus.number != null ? (
+                    <span className="-mx-0.5 flex">
+                      {locusNumbers(locus).map((number) => (
+                        <span key={number} className={MARKER_PILL} style={markerTint(doc.tint)}>
+                          {number}
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="text-xs font-medium text-muted-foreground">{t('citationPeek.retrievedOnly')}</span>
+                  )}
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {locus.clause
+                      ? t('answerSources.clausePage', { clause: locus.clause, page: locus.page! })
+                      : t('answerSources.page', { page: locus.page! })}
+                  </span>
                 </span>
-                <span className="min-w-0 flex-1 truncate tabular-nums">
-                  {locus.clause
-                    ? t('answerSources.clausePage', { clause: locus.clause, page: locus.page! })
-                    : t('answerSources.page', { page: locus.page! })}
-                </span>
+                {locus.snippet && (
+                  <Quote as="span" variant="excerpt" className="block px-3 py-2 not-italic">
+                    <span className={cn('line-clamp-2 text-sm leading-relaxed', !isActive && 'text-muted-foreground')}>
+                      {locus.snippet}
+                    </span>
+                  </Quote>
+                )}
               </button>
             </li>
           )

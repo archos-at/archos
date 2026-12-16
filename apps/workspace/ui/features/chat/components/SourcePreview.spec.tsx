@@ -588,7 +588,7 @@ describe('a document read at several pages', () => {
     const list = dialog.getByRole('navigation', { name: /passages in this document/i })
     const entries = within(list).getAllByRole('listitem')
     expect(entries.map((entry) => entry.textContent)).toEqual([
-      '1p. 3',
+      '1p. 3Fluchtwege sind freizuhalten.',
       '2p. 9',
       'Readp. 14',
     ])

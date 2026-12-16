@@ -1371,23 +1371,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/locus-list.tsx",
-    "to": "ui/features/layout/components/SourceSignalChip.tsx",
-    "unresolvedTo": "@/features/layout/components/SourceSignalChip",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/chat/components/source-preview/ris-preview-chip.tsx",
     "to": "ui/features/knowledge/components/ris-document-dialog.tsx",
     "unresolvedTo": "@/features/knowledge/components/ris-document-dialog",
