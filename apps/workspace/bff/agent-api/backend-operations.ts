@@ -1,5 +1,5 @@
 import 'server-only'
-import { shelfChoices, shelfRefusalText } from './shelf-word'
+import { shelfRefusalText, withShelfSchema } from './shelf-word'
 
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ApiError } from '@/lib/api/errors'
@@ -156,7 +156,7 @@ const ENTRIES = [
       'source, citation key (quote it verbatim), document type, clause and page; `structuredContent.sources` holds the same ' +
       'passages as records (citation, title, locus, page, version read). An outline is an index, not evidence. An unknown ' +
       'name is refused with up to three close names to pass back exactly. When you do not know which document holds the answer, ' +
-      'call knowledge-search. `shelf` is the same word as in knowledge-search: `base` reads a document of the shared building-law ' +
+      'call knowledge-search. Pass a hit’s `Citation:` line as `citation` instead of `document` and `page`. `shelf` is the same word as in knowledge-search: `base` reads a document of the shared building-law ' +
       'corpus without a project; a project id, `office_shelf` or `personal` reads that shelf only.',
     needsProject: true,
     projectOptionalForBase: true,
@@ -403,16 +403,6 @@ function withProjectId(schema: JsonSchemaObject, optional: boolean): JsonSchemaO
   }
 }
 
-const SEARCH_SHELF_SCHEMA = {
-  type: 'string',
-  minLength: 1,
-  description: `Which shelf to read: ${shelfChoices()}, or "base" for the shared building-law corpus (no projectId needed). Omitted, every shelf is read.`,
-}
-
-function withShelfSchema(schema: JsonSchemaObject): JsonSchemaObject {
-  return { ...schema, properties: { ...schema.properties, shelf: SEARCH_SHELF_SCHEMA } }
-}
-
 const STATUS_ONLY_ARGUMENTS = ['conclusion']
 
 function withoutArguments(schema: JsonSchemaObject, dropped: ReadonlySet<string>): JsonSchemaObject {
@@ -514,6 +504,10 @@ async function editionsFor(session: AuthorizedSession, projectId: string | null)
   return context.editions ?? []
 }
 
+function missingArguments(op: BackendOperation, args: Record<string, unknown>): string[] {
+  return (op.inputSchema.required ?? []).filter((key) => key !== 'projectId' && (args[key] === undefined || args[key] === null))
+}
+
 export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
@@ -534,6 +528,14 @@ export async function callBackendOperation(
   const turn = options.turn
   if (turn && named && named !== (turn.projectId ?? undefined)) return otherProjectRefusal(op.name, turn.projectId)
   const projectId = named ?? turn?.projectId ?? undefined
+  const missing = missingArguments(op, args)
+  if (missing.length > 0) {
+    return refusal(
+      400,
+      'missing_argument',
+      `${op.name} needs ${missing.join(' and ')}. describe-operation with { name: "${op.name}" } shows its input.`
+    )
+  }
   const baseOnly = op.projectOptionalForBase === true && args.shelf === 'base'
   const ownFile = op.projectOptionalWith !== undefined && typeof args[op.projectOptionalWith] === 'string' && args[op.projectOptionalWith] !== ''
   if (op.needsProject && !projectId && !baseOnly && !ownFile) {

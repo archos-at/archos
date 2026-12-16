@@ -99,3 +99,20 @@ def test_restrict_scope_to_shelf_keeps_every_shelf_when_none_is_named() -> None:
     assert restrict_scope_to_shelf(entries, None) == entries
     assert restrict_scope_to_shelf(entries, "  ") == entries
     assert [entry.collection for entry in restrict_scope_to_shelf(entries, "base")] == [BASE]
+
+
+class TestReadingByCitation:
+    async def test_a_citation_as_a_hit_prints_it_reads_that_document_and_page(self, two_shelves):
+        text = await _read(citation=f"{GUIDELINE}, p.1", shelf="base")
+
+        assert TEXT[BASE] in text
+
+    async def test_a_document_that_is_named_wins_over_a_citation(self, two_shelves):
+        text = await _read(document=GUIDELINE, citation="Anderes.pdf, p.9", page=1, shelf="office_shelf")
+
+        assert TEXT[OFFICE] in text
+
+    async def test_neither_a_document_nor_a_citation_says_what_to_pass(self, two_shelves):
+        text = await _read()
+
+        assert "Provide `document=`" in text

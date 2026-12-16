@@ -186,6 +186,24 @@ describe('the reads a base-corpus hit leads to take the shelf word', () => {
   })
 })
 
+describe('a backend operation named without what it requires', () => {
+  it('is refused by the door in plain words, before the backend is called', async () => {
+    backendAnswers(200, { tool: 'knowledge_search', result: 'x' })
+    const refused = await callBackendOperation('knowledge-search', { projectId: PROJECT }, session, { projectId: PROJECT, kind: 'external' })
+    expect(refused).toMatchObject({ status: 400, ok: false })
+    expect((refused.body as { error: string }).error).toBe(
+      'knowledge-search needs query. describe-operation with { name: "knowledge-search" } shows its input.'
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('does not ask passage-read for a document when it was given a citation', () => {
+    const schema = BACKEND_OPERATIONS.find((op) => op.name === 'passage-read')?.inputSchema
+    expect(schema?.required ?? []).not.toContain('document')
+    expect(Object.keys(schema?.properties ?? {})).toContain('citation')
+  })
+})
+
 describe('callBackendOperation', () => {
   it('searches the shared corpus without a project, and refuses any other search without one', async () => {
     backendAnswers(200, { tool: 'knowledge_search', result: 'x' })
@@ -494,7 +512,7 @@ describe('callBackendOperation', () => {
     const issues = [{ loc: ['top_k'], msg: 'Input should be a valid integer' }]
     backendAnswers(422, { detail: { error: 'invalid_arguments', tool: 'knowledge_search', issues } })
 
-    const result = await callBackendOperation('knowledge-search', { top_k: 'many' }, session, {
+    const result = await callBackendOperation('knowledge-search', { query: 'x', top_k: 'many' }, session, {
       kind: 'external',
       projectId: PROJECT,
     })
@@ -523,20 +541,20 @@ describe('callBackendOperation', () => {
     fetchMock.mockResolvedValue(
       new Response('x', { status: 200, headers: { 'content-type': 'application/json', 'content-length': String(MAX_TEXT_BYTES + 1) } })
     )
-    const result = await callBackendOperation('knowledge-search', {}, session, { projectId: PROJECT, kind: 'external' })
+    const result = await callBackendOperation('knowledge-search', { query: 'x' }, session, { projectId: PROJECT, kind: 'external' })
     expect(result.body).toMatchObject({ oversized: true })
   })
 
   it('does not sign for a backend it cannot safely send the token to, or without the secret', async () => {
     vi.stubEnv('BACKEND_URL', 'http://backend.example.com')
     expect(
-      (await callBackendOperation('knowledge-search', {}, session, { projectId: PROJECT, kind: 'external' })).status
+      (await callBackendOperation('knowledge-search', { query: 'x' }, session, { projectId: PROJECT, kind: 'external' })).status
     ).toBe(503)
 
     vi.stubEnv('BACKEND_URL', 'http://aiq-api:8000')
     vi.stubEnv('INTERNAL_API_TOKEN', '')
     expect(
-      (await callBackendOperation('knowledge-search', {}, session, { projectId: PROJECT, kind: 'external' })).status
+      (await callBackendOperation('knowledge-search', { query: 'x' }, session, { projectId: PROJECT, kind: 'external' })).status
     ).toBe(503)
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -544,12 +562,12 @@ describe('callBackendOperation', () => {
   it('reports a backend that does not answer as 503, and one that is too slow as 504', async () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'))
     expect(
-      (await callBackendOperation('knowledge-search', {}, session, { projectId: PROJECT, kind: 'external' })).status
+      (await callBackendOperation('knowledge-search', { query: 'x' }, session, { projectId: PROJECT, kind: 'external' })).status
     ).toBe(503)
 
     fetchMock.mockRejectedValue(Object.assign(new Error('timed out'), { name: 'TimeoutError' }))
     expect(
-      (await callBackendOperation('knowledge-search', {}, session, { projectId: PROJECT, kind: 'external' })).status
+      (await callBackendOperation('knowledge-search', { query: 'x' }, session, { projectId: PROJECT, kind: 'external' })).status
     ).toBe(504)
   })
 })

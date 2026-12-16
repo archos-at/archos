@@ -82,3 +82,13 @@ export function shelfWordOfSearch(name: string, args: Record<string, unknown>): 
   }
   return { args: { ...args, [SHELF_WORD]: 'project', projectId: shelf } }
 }
+
+const SEARCH_SHELF_SCHEMA = {
+  type: 'string',
+  minLength: 1,
+  description: `Which shelf to read: ${shelfChoices()}, or "base" for the shared building-law corpus (no projectId needed). Omitted, every shelf is read.`,
+}
+
+export function withShelfSchema<T extends { properties?: Record<string, unknown> }>(schema: T): T {
+  return { ...schema, properties: { ...schema.properties, shelf: SEARCH_SHELF_SCHEMA } }
+}
