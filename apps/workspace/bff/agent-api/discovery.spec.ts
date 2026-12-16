@@ -644,7 +644,7 @@ describe('the Python agent’s read tools', () => {
       { projectId: PROJECT, kind: 'external', traceparent: expect.stringMatching(TRACEPARENT) },
     )
     expect(callOperation).not.toHaveBeenCalled()
-    expect(result.structuredContent).toEqual({ result: 'a passage' })
+    expect(result.structuredContent).toEqual({ result: 'a passage', sources: [] })
     expect(text(result)).toBe('a passage')
     expect(recordOperationCalled).toHaveBeenCalledWith(
       expect.anything(),
@@ -668,6 +668,7 @@ describe('the Python agent’s read tools', () => {
       kind: 'chat',
       traceparent: expect.stringMatching(TRACEPARENT),
       turn: { signed: signedTurn, projectId: PROJECT },
+      licensedText: true,
     })
   })
 
@@ -718,6 +719,34 @@ describe('the Python agent’s read tools', () => {
     it('is our agent’s own named tool, so search leaves it out for a turn and a call by name runs', async () => {
       expect(structured(searchOperations(ctx(inProduct), { query: 'law lookup' })).operations.map((op) => op.name)).not.toContain('law-lookup')
       expect(structured(searchOperations(ctx(person), { query: 'law lookup' })).operations.map((op) => op.name)).toContain('law-lookup')
+    })
+  })
+
+  describe('knowledge-search, whose licensed text only a signed turn decision lets through (one-client step 4)', () => {
+    const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
+    const input = { name: 'knowledge-search', input: { projectId: PROJECT, query: 'Durchgangsbreite' } }
+
+    it('asks the backend for licensed text only on a turn credential that carries its signed decision', async () => {
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'x', sources: [] } })
+      const turn: AgentPrincipal = { ...inProduct, projectId: PROJECT, signedTurn }
+
+      await callOperationTool(ctx(turn), input)
+      await callOperationTool(ctx({ ...turn, signedTurn: { envelope: signedTurn.envelope, decision: null } }), input)
+      await callOperationTool(ctx(person), input)
+
+      expect(vi.mocked(callBackendOperation).mock.calls.map((call) => call[3].licensedText)).toEqual([true, undefined, undefined])
+    })
+
+    it('answers its hits as sources with the records of the search, alike for a token and a turn', async () => {
+      const source = { citation: 'OIB 2 3.5', title: 'OIB-Richtlinie 2', text: 'Fluchtwege …' }
+      const spans = [{ name: 'retrieve.knowledge_search', input: { query: 'x' }, output: { picks: 1 } }]
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'hit', sources: [source], spans } })
+
+      const asPerson = await callOperationTool(ctx(person), input)
+      const asTurn = await callOperationTool(ctx({ ...inProduct, projectId: PROJECT, signedTurn }), input)
+
+      expect(asPerson.structuredContent).toEqual({ result: 'hit', sources: [source], spans })
+      expect(asTurn).toEqual(asPerson)
     })
   })
 
@@ -824,13 +853,13 @@ describe('the Python agent’s read tools', () => {
   })
 
   it('are absent for the in-product agent, which has them natively', async () => {
-    expect(structured(searchOperations(ctx(inProduct), { query: 'knowledge search' })).operations.map((op) => op.name)).not.toContain(
-      'knowledge-search',
+    expect(structured(searchOperations(ctx(inProduct), { query: 'files list' })).operations.map((op) => op.name)).not.toContain(
+      'files-list',
     )
-    expect(describeOperation(ctx(inProduct), { name: 'knowledge-search' }).isError).toBe(true)
-    const result = await callOperationTool(ctx(inProduct), { name: 'knowledge-search', input: { query: 'Stellplatz', projectId: PROJECT } })
+    expect(describeOperation(ctx(inProduct), { name: 'files-list' }).isError).toBe(true)
+    const result = await callOperationTool(ctx(inProduct), { name: 'files-list', input: { projectId: PROJECT } })
     expect(result.isError).toBe(true)
-    expect((result.content[0] as { text: string }).text).toBe(nativeToolRefusal('knowledge-search', 'knowledge_search'))
+    expect((result.content[0] as { text: string }).text).toBe(nativeToolRefusal('files-list', 'list_files'))
     expect(callBackendOperation).not.toHaveBeenCalled()
   })
 })

@@ -161,6 +161,9 @@
                 },
                 "tasks": {
                   "type": "boolean"
+                },
+                "licensedText": {
+                  "const": true
                 }
               },
               "required": [
@@ -534,6 +537,9 @@
                     },
                     "tasks": {
                       "type": "boolean"
+                    },
+                    "licensedText": {
+                      "const": true
                     }
                   },
                   "required": [

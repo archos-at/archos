@@ -743,8 +743,8 @@ step-up scope), which no file can know; its entry states the ceiling.
 |---|---|
 | `external: true` | 381 |
 | `agent: true` | 348 |
-| `agent: 'tool'` | 10 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `law-lookup` as `law_lookup`, `ifc-measure` as `ifc_measure`; `document-look` keeps the name `look`, `PINNED_TOOL_NAMES`; `pinned_tools.json`) |
-| `agent: 'native:…'` | 7 |
+| `agent: 'tool'` | 11 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `law-lookup` as `law_lookup`, `ifc-measure` as `ifc_measure`; `document-look` keeps the name `look`, `PINNED_TOOL_NAMES`; `pinned_tools.json`) |
+| `agent: 'native:…'` | 6 |
 | `agent: false` | 180 |
 | `turn: 'never'` / `turn: 'only'` | 7 / 7 |
 | `agentWrites: 'direct'` | 16 |
@@ -752,17 +752,16 @@ step-up scope), which no file can know; its entry states the ceiling.
 | `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
 
-A person's token and a turn see the same office rows except 31, each for a property
+A person's token and a turn see the same office rows except 30, each for a property
 of the call: 16 sensitive rows (the grant), 7 `turn: 'never'`, 4 `turn: 'only'`, and
-4 `native:` shortcuts, which go with one-client step 4. `law-lookup` was the first
+3 `native:` shortcuts, which go with one-client step 4. `law-lookup` was the first
 to move: our agent's `law_lookup` is the door's `law-lookup`, served as a named tool.
 The measuring reads followed: `ifc_measure`, `dxf_measure` and `drawing_measure` are
-the door's `ifc-measure`, `dxf-measure` and `drawing-measure`, and its `look` is the door's
-`document-look`.
+the door's `ifc-measure`, `dxf-measure` and `drawing-measure`, its `look` is the door's
+`document-look`, and its `knowledge_search` the door's `knowledge-search`.
 
 | The agent uses | Instead of |
 |---|---|
-| `knowledge_search` | `knowledge-search` |
 | `memory-note-create` through `call_operation` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
 | `read_file`, `list_files` | `passage-read`, `files-list` |
 | `drawing_measure` (the door's `drawing-measure`) | `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
@@ -1698,7 +1697,12 @@ the look on that budget (12 looks, 4 whole pages, 3 contact sheets) and every
 answer says how many are left. Each look is in `structuredContent.looks`, which our
 client turns back into the look card. An image the engine
 answers with stays an `image` block, and our agent's client hands it to the model
-(`ToolResult.images`, `client.py`). An operation
+(`ToolResult.images`, `client.py`). A licensed passage's text (ADR-0164) reaches only a call whose exposure row
+says `licensedText: 'signed-turn'` (today `knowledge-search`) and whose turn
+credential carries a signed turn decision that allows it
+(`may.features.licensedText`); the source record then carries it in
+`licensedText`, under the same quote cap, and every other call gets the withheld
+note. An operation
 that reads the law sources the office is entitled to (`readsKnowledgeContext`) is sent
 the knowledge context the BFF resolves for the call, so every client's lookup reads
 the released source record and edition ids. A

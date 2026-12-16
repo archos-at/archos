@@ -612,3 +612,91 @@ def test_a_read_the_door_does_not_count_answers_no_look_budget(client: TestClien
     response = _post(client, "knowledge_search", {"arguments": {"query": "x"}}, _headers())
 
     assert "look_budget" not in response.json()
+
+
+def _licensed_hit() -> GroundingHit:
+    from agent.common.licensed_text import LicenceTerms
+
+    return GroundingHit(
+        citation_key="ÖNORM B 1600 4.2",
+        file_name="B1600.pdf",
+        page=12,
+        shelf=Shelf.OFFICE_SHELF,
+        collection="office_norms",
+        doc_class="norm",
+        display_title="ÖNORM B 1600",
+        folder_path="Normen",
+        clause="4.2",
+        score=0.8,
+        content_type="text",
+        provenance=None,
+        stored_image_index=None,
+        status_note=None,
+        body="Die lichte Durchgangsbreite beträgt mindestens 90 cm.",
+        licence=LicenceTerms(licence_class="licensed", ai_processing=True, quote_max_chars=20),
+    )
+
+
+@pytest.fixture
+def licensed_search(fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    from agent.common.licensed_text import licensed_body
+
+    bodies: list[str] = []
+
+    async def search(value: _SearchInput) -> Any:
+        hit = _licensed_hit()
+        bodies.append(licensed_body(hit.body, hit.licence))
+        block = GroundingBlock(preamble="", degraded_banner="", hits=(hit,), lanes=(), tool="knowledge_search")
+        return render_grounding_block(block)
+
+    monkeypatch.setattr(fake_function, "ainvoke", search)
+    return bodies
+
+
+def _licensed_sources(response: Any) -> list[str | None]:
+    return [source.get("licensedText") for source in response.json()["sources"]]
+
+
+def test_licensed_text_reaches_a_turn_whose_signed_decision_allows_it_when_the_door_asks(
+    client: TestClient, licensed_search: list[str]
+):
+    decided = _decided(may={"features": {"deepResearch": False, "tasks": False, "licensedText": True}})
+
+    response = _post(
+        client, "knowledge_search", {"arguments": {"query": "x"}, "licensed_text": True}, {**_headers(), **decided}
+    )
+
+    assert licensed_search[0].startswith("⟦licensed:")
+    assert _licensed_sources(response) == ["Die lichte Durchgangsbreite beträgt mindestens 90 cm."]
+    assert response.json()["sources"][0]["text"] == "Die lichte Durchgang"
+
+
+@pytest.mark.parametrize(
+    ("asked", "features"),
+    [
+        (True, {"deepResearch": False, "tasks": False}),
+        (False, {"deepResearch": False, "tasks": False, "licensedText": True}),
+    ],
+)
+def test_a_turn_without_the_decision_or_without_the_doors_ask_gets_the_withheld_note(
+    client: TestClient, licensed_search: list[str], asked: bool, features: dict[str, bool]
+):
+    from agent.common.licensed_text import WITHHELD_NOTE
+
+    decided = _decided(may={"features": features})
+
+    response = _post(
+        client, "knowledge_search", {"arguments": {"query": "x"}, "licensed_text": asked}, {**_headers(), **decided}
+    )
+
+    assert licensed_search == [WITHHELD_NOTE]
+    assert _licensed_sources(response) == [None]
+
+
+def test_a_persons_token_never_gets_licensed_text(client: TestClient, licensed_search: list[str]):
+    from agent.common.licensed_text import WITHHELD_NOTE
+
+    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}, "licensed_text": True}, _headers())
+
+    assert licensed_search == [WITHHELD_NOTE]
+    assert _licensed_sources(response) == [None]

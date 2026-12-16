@@ -11,6 +11,7 @@ from agent.common.merged_routes import route_of
 from agent.common.steering import hold_for_steer
 from agent.common.tool_declaration import Source
 from agent.common.turn_status import record_lane_hit
+from agent.knowledge import search_door
 from agent.knowledge.law_lookup import door as law_door
 from agent.memory import notes as memory_notes
 from agent.memory import presenting as memory
@@ -29,6 +30,7 @@ from ..measuring_rows import drawing_row
 from ..measuring_rows import dxf_row
 from ..measuring_rows import ifc_row
 from ..measuring_rows import look_row
+from ..measuring_rows import search_row
 from .cards import REVISION_COMPARE_OPERATION
 from .cards import emit_operation_proposal_card
 from .cards import emit_revision_compare_card
@@ -252,6 +254,13 @@ PRESENTERS: dict[str, Presenter] = {
     ),
     DXF_MEASURE: Presenter(
         prepare=_as_asked, present=door_records.present, row=dxf_row, schema=door_records.in_the_turns_project
+    ),
+    search_door.KNOWLEDGE_SEARCH_OPERATION: Presenter(
+        prepare=search_door.with_every_excerpt,
+        present=search_door.present,
+        row=search_row,
+        schema=door_records.in_the_turns_project,
+        evidence=search_door.EVIDENCE,
     ),
     DOCUMENT_LOOK: Presenter(
         prepare=_as_asked, present=door_records.present, row=look_row, schema=door_records.in_the_turns_project

@@ -157,6 +157,7 @@ export async function resolveConversationContext(
       features: {
         deepResearch: false,
         tasks: entitlement.tasks && !confined,
+        ...(entitlement.licensedText ? { licensedText: true } : {}),
       },
     },
     recorded,

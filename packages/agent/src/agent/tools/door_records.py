@@ -11,6 +11,8 @@ from typing import Any
 from pydantic_core import to_jsonable_python
 
 from agent.common.action_rows import capturing_settled_rows
+from agent.common.action_rows import emit_literal_search
+from agent.common.action_rows import recording_literal_searches
 from agent.common.image_view_budget import note_region_viewed
 from agent.common.turn_status import begin_lane_capture
 from agent.common.turn_status import end_lane_capture
@@ -18,6 +20,9 @@ from agent.common.turn_status import get_lane_captures
 from agent.common.turn_status import record_lane_hit
 from agent.knowledge.restricted_use import collecting_collections_read
 from agent.knowledge.restricted_use import note_collections_read
+from agent.observability.retrieval_trace import RETRIEVAL_SPAN_PREFIX
+from agent.observability.retrieval_trace import emit_step_span
+from agent.observability.retrieval_trace import recording_step_spans
 from agent.tools.bim.measurement_sources import MeasurementSource
 from agent.tools.bim.measurement_sources import begin_measurement_capture
 from agent.tools.bim.measurement_sources import end_measurement_capture
@@ -43,8 +48,9 @@ DATA_KEY = "data"
 COUNTS_KEY = "counts"
 COLLECTIONS_KEY = "collections"
 LOOKS_KEY = "looks"
+SPANS_KEY = "spans"
+LITERAL_KEY = "literal"
 
-RECORD_KEYS = (READS_KEY, MEASUREMENTS_KEY, READ_KEY, DATA_KEY, COUNTS_KEY, COLLECTIONS_KEY, LOOKS_KEY)
 
 _LANE_FIELDS = ("name", "title", "detail", "shelf")
 
@@ -65,6 +71,8 @@ class _Recorded:
     counted: list[dict[str, Any]]
     collections: set[str]
     looked: list[dict[str, Any]]
+    spans: list[dict[str, Any]]
+    literal: list[str]
 
     def records(self) -> dict[str, Any]:
         records: dict[str, Any] = {
@@ -75,6 +83,8 @@ class _Recorded:
             READ_KEY: _read_of(self.rows[-1]) if self.rows else None,
             COLLECTIONS_KEY: sorted(self.collections),
             LOOKS_KEY: list(self.looked),
+            SPANS_KEY: list(self.spans),
+            LITERAL_KEY: list(self.literal),
         }
         return to_jsonable_python({key: value for key, value in records.items() if value}, fallback=str)
 
@@ -94,8 +104,18 @@ def recording_door_records() -> Iterator[_Recorded]:
             counting_for_the_door() as counted,
             collecting_collections_read() as collections,
             looking_for_the_door() as looked,
+            recording_step_spans() as spans,
+            recording_literal_searches() as literal,
         ):
-            yield _Recorded(rows=rows, data=data, counted=counted, collections=collections, looked=looked)
+            yield _Recorded(
+                rows=rows,
+                data=data,
+                counted=counted,
+                collections=collections,
+                looked=looked,
+                spans=spans,
+                literal=literal,
+            )
     finally:
         end_measurement_capture(measurements)
         end_lane_capture(lanes)
@@ -166,8 +186,19 @@ def _replay_looks(structured: dict[str, Any]) -> None:
             note_region_viewed()
 
 
+def _replay_spans(structured: dict[str, Any]) -> None:
+    for span in structured.get(SPANS_KEY) or []:
+        name = span.get("name") if isinstance(span, dict) else None
+        if isinstance(name, str) and name.startswith(RETRIEVAL_SPAN_PREFIX):
+            emit_step_span(name, _record(span.get("input")), _record(span.get("output")))
+    for mode in structured.get(LITERAL_KEY) or []:
+        if isinstance(mode, str):
+            emit_literal_search(mode)
+
+
 async def replay(text: str, structured: dict[str, Any] | None) -> Replayed:
     records = structured or {}
+    _replay_spans(records)
     _replay_looks(records)
     _replay_collections(records)
     _replay_reads(records)

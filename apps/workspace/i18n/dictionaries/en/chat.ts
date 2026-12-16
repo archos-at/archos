@@ -1299,6 +1299,7 @@ export const chat = {
         bcfImport: { doing: 'Brings BCF topics onto the model', done: 'BCF topics brought in', name: 'Bring BCF topics onto the model' },
         modelQuery: { doing: 'Queries the building model', done: 'Building model queried', name: 'Query the building model' },
         documentLook: { doing: 'Looks at a page', done: 'Page looked at', name: 'Look at a page' },
+        knowledgeSearch: { doing: 'Searches the documents', done: 'Documents searched', name: 'Search the documents' },
         modelMeasure: { doing: 'Measures the building model', done: 'Building model measured', name: 'Measure the building model' },
         drawingMeasure: { doing: 'Measures a drawing', done: 'Drawing measured', name: 'Measure a drawing' },
         siteMeasure: { doing: 'Measures the site plan', done: 'Site plan measured', name: 'Measure the site plan' },

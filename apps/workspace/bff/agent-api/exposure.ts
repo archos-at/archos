@@ -86,3 +86,7 @@ export function pinnedToolName(name: string): string {
 export function agentWritesOf(name: string): AgentWrites {
   return exposureOf(name)?.agentWrites ?? 'propose'
 }
+
+export function licensedTextFor(principal: Pick<AgentPrincipal, 'credential' | 'signedTurn'>, name: string): boolean {
+  return exposureOf(name)?.licensedText === 'signed-turn' && principal.credential === 'turn' && Boolean(principal.signedTurn?.decision)
+}
