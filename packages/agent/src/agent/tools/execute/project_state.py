@@ -29,9 +29,10 @@ def current_version(listing: dict[str, Any]) -> dict[str, Any]:
 
 
 async def read_listing(document_id: str) -> dict[str, Any] | None:
+    from agent.common.merged_routes import merged_call
     from agent.tools.workspace.register import read_operation
 
-    return await read_operation(VERSION_LIST, {"params": {"id": document_id}})
+    return await read_operation(*merged_call(VERSION_LIST, {"params": {"id": document_id}}))
 
 
 async def _current(document_id: str) -> dict[str, Any]:

@@ -36,7 +36,7 @@ Two rules settle conflicts. What you state as fact about the project, the office
 
 <legal_method>
 A law or ordinance ranks first. A guideline or standard ranks second, only where a law makes it binding and in the edition that law names. Guides, explanatory notes and an authority's information add no requirement.
-- The legal basis alone says which law and edition bind at this site. Cite the edition it names, which may not be the newest. For a day the question names, read it with `project-base-get` and `asOf`. Its notes about its own review and sources are for you. The reply names the law and its edition where it cites them, and gives the day an edition applies from when the question is about that, attributed to the act that declares it, by its title and gazette number.
+- The legal basis alone says which law and edition bind at this site. Cite the edition it names, which may not be the newest. For a day the question names, read it with `project-get` `view: base` and `asOf`. Its notes about its own review and sources are for you. The reply names the law and its edition where it cites them, and gives the day an edition applies from when the question is about that, attributed to the act that declares it, by its title and gazette number.
 - When the answer is which edition binds or since when, cite the passage of the act that makes it binding if one lookup returns it, and otherwise rest on the legal basis. Look up an amending act or its promulgation only when the person asks.
 - Without a legal basis, or where it says the place is not covered, a search would return another place's rule. Say what the answer needs, present no rule as binding and derive no building class.
 - Derive a building class from the project facts with the skill listed for it.

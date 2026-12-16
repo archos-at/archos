@@ -399,6 +399,7 @@ class EstateBackend(BackendProtocol):
             return {}
 
     async def _described(self, mount: Mount | None) -> dict[str, str]:
+        from agent.common.merged_routes import merged_call
         from agent.project_context import get_project_id_from_context
         from agent.tools.workspace.register import read_operation_result
 
@@ -408,7 +409,7 @@ class EstateBackend(BackendProtocol):
             return {}
         named = {"params": {"id": project_id}} if mount == "project" else {}
         try:
-            listed = await read_operation_result(operation, named)
+            listed = await read_operation_result(*merged_call(operation, named))
         except Exception:  # noqa: BLE001 - a description is a line beside the counts, never worth the listing
             logger.info("estate: no folder descriptions", exc_info=True)
             return {}

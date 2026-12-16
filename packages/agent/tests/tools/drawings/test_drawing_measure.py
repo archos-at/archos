@@ -481,7 +481,7 @@ async def test_an_estimated_measurement_names_the_one_call_that_asks_a_person(st
     text = await _run(operation="clearance", **CLEARANCE)
     again = await _run(operation="clearance", **CLEARANCE)
 
-    line = next(line for line in text.splitlines() if "drawing-calibration-set" in line)
+    line = next(line for line in text.splitlines() if "drawing-calibration-change" in line)
     call = json.loads(line[line.index("with input ") + len("with input ") :])
     assert call["params"] == {"id": "doc-1"} and call["body"]["page"] == 1
     assert set(call["body"]) == {"page", "region", "from", "to", "lengthM"}
@@ -495,14 +495,14 @@ async def test_a_calibrated_region_asks_for_no_second_calibration(store: StandIn
 
     text = await _run(operation="clearance", **CLEARANCE)
 
-    assert "vector_verified" in text and "drawing-calibration-set" not in text
+    assert "vector_verified" in text and "drawing-calibration-change" not in text
 
 
 async def test_the_proposed_calibration_once_accepted_verifies_the_same_measurement(store: StandIn) -> None:
     import json
 
     estimated = await _run(operation="clearance", **CLEARANCE)
-    line = next(line for line in estimated.splitlines() if "drawing-calibration-set" in line)
+    line = next(line for line in estimated.splitlines() if "drawing-calibration-change" in line)
     body = json.loads(line[line.index("with input ") + len("with input ") :])["body"]
     store.calibrations = [{"id": "cal-9", **body}]  # type: ignore[attr-defined]  # the person accepted the card
 
@@ -513,13 +513,13 @@ async def test_the_proposed_calibration_once_accepted_verifies_the_same_measurem
 
 
 async def test_a_listing_and_a_sheet_without_a_document_id_propose_nothing(store: StandIn, monkeypatch) -> None:
-    assert "drawing-calibration-set" not in await _run(operation="sheet")
+    assert "drawing-calibration-change" not in await _run(operation="sheet")
 
     def get_json(path: str, **kwargs: Any) -> dict[str, Any]:
         return {"fileId": FILE_ID}
 
     monkeypatch.setattr(sheet_source.bff_http, "get_json", get_json)
-    assert "drawing-calibration-set" not in await _run(operation="clearance", **CLEARANCE)
+    assert "drawing-calibration-change" not in await _run(operation="clearance", **CLEARANCE)
 
 
 async def test_a_measure_row_carries_the_snapped_shape_its_value_and_basis(

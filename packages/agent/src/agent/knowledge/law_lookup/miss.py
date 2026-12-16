@@ -32,7 +32,8 @@ def _as_of_lines(trace: LookupTrace, law: LawSource) -> list[str]:
     return [
         f"Asked for the version in force on {trace.as_of}: no {law.wording.source} version document of that day "
         f"was found ({trace.versions_dropped} hit(s) were versions of other days). Today's text is not given in "
-        "its place; say the version of that day is not held, or call base-knowledge-edition-as-of for the edition."
+        "its place; say the version of that day is not held, or call `knowledge-get` `view: edition-as-of` for the "
+        "edition."
     ]
 
 

@@ -23,11 +23,13 @@ _raw_reply: ContextVar[list[str] | None] = ContextVar("memory_shelves_raw_reply"
 
 
 def _recording_call(_tool: str, arguments: dict[str, Any], *_: Any, **__: Any) -> Any:
+    from agent.common.merged_routes import route_of
     from agent.tools.workspace.client import ToolResult
 
     writes = _writes.get()
     body = (arguments.get("input") or {}).get("body") or {}
-    shelf = str(body.get("scope") or "") if arguments.get("name") == MEMORY_NOTE else "forget"
+    route = route_of(str(arguments.get("name") or ""), arguments.get("input"))
+    shelf = str(body.get("scope") or "") if route == MEMORY_NOTE else "forget"
     if writes is not None:
         writes.append({"shelf": shelf, "kind": body.get("kind"), "content": body.get("content")})
     answer = {"item": {"id": f"eval-{len(writes or [])}"}, "created": True, "removedId": "eval"}
@@ -108,11 +110,25 @@ async def reflect_once(llm: Any, case: dict[str, Any]) -> dict[str, Any]:
 CATALOG = Path(__file__).resolve().parents[2] / "apps/workspace/tests/fixtures/workspace/catalog.json"
 
 
+def _route_described(route: str) -> dict[str, Any]:
+    operations = json.loads(CATALOG.read_text(encoding="utf-8"))["operations"]
+    key, variant = next(
+        (operation["discriminator"], variant)
+        for operation in operations
+        for variant in (operation.get("variants") or {}).values()
+        if route in variant["routes"].values()
+    )
+    described = json.loads(variant["describe"])
+    schema = described["inputSchema"]
+    kept = {name: value for name, value in schema["properties"].items() if name != key}
+    required = [name for name in schema.get("required", []) if name != key]
+    return {**described, "inputSchema": {**schema, "properties": kept, "required": required}}
+
+
 def memory_operation() -> Any:
     from agent.tools.workspace import pinned
 
-    entry = next(o for o in json.loads(CATALOG.read_text(encoding="utf-8"))["operations"] if o["name"] == MEMORY_NOTE)
-    described = json.loads(entry["describe"])
+    described = _route_described(MEMORY_NOTE)
     return pinned.PinnedOperation(
         name=MEMORY_NOTE,
         tool=MEMORY_NOTE.replace("-", "_"),

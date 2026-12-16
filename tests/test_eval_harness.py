@@ -20,6 +20,7 @@ import turn_input  # noqa: E402
 from jsonschema import Draft202012Validator  # noqa: E402
 
 from agent.common.bff_http import SignedEnvelope  # noqa: E402
+from agent.common.merged_routes import as_merged_call  # noqa: E402
 from agent.common.wire_v2 import FocusRegion  # noqa: E402
 from agent.core.prompt import focus_region_block  # noqa: E402
 from agent.tools import proposals_client  # noqa: E402
@@ -117,7 +118,7 @@ def _door(
 ) -> door.ToolResult:
     monkeypatch.setenv("FRONTEND_INTERNAL_URL", bff.url)
     monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
-    arguments = {"name": name, "input": call_input}
+    arguments = as_merged_call({"name": name, "input": call_input})
     return door.call_tool_result(door.CALL_OPERATION, arguments, _envelope(bff, conversation), answer_message_id=answer)
 
 

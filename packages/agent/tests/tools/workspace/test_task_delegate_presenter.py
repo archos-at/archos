@@ -104,9 +104,8 @@ BODY = {"kind": "submission_check", "goal": "Mach den Einreichcheck bis Freitag"
 
 
 async def delegate(arguments: dict[str, Any] | None = None) -> str:
-    return await workspace.run_call(
-        OP, arguments if arguments is not None else {"params": {"id": PROJECT}, "body": BODY}
-    )
+    asked = arguments if arguments is not None else {"params": {"id": PROJECT}, "body": BODY}
+    return await workspace.run_call("task-change", {"act": "delegate", **asked})
 
 
 def test_the_task_delegate_operation_has_its_own_presenter() -> None:
@@ -167,7 +166,8 @@ class TestTheWire:
 
         (request,) = sent
         assert request.full_url == "http://bff.test/api/mcp"
-        assert sent_input(request) == {"params": {"id": PROJECT}, "body": BODY}
+        assert json.loads(request.data)["params"]["arguments"]["name"] == "task-change"
+        assert sent_input(request) == {"act": "delegate", "params": {"id": PROJECT}, "body": BODY}
 
     async def test_it_echoes_the_envelope_of_its_own_turn(self, monkeypatch, sent) -> None:
         in_project(monkeypatch)

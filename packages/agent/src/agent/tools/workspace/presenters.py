@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent import project_context
+from agent.common.merged_routes import route_of
 from agent.common.steering import hold_for_steer
 from agent.common.tool_declaration import Source
 from agent.common.turn_status import record_lane_hit
@@ -81,7 +82,7 @@ def _record_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[st
         return
     operation = str(arguments.get("name") or "").strip()
     if operation:
-        record_lane_hit(operation, shelf=WORKSPACE_SHELF)
+        record_lane_hit(route_of(operation, arguments.get("input")), shelf=WORKSPACE_SHELF)
 
 
 async def _hand_over_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:
@@ -93,7 +94,7 @@ async def _hand_over_read(result: ToolResult, arguments: dict[str, Any], outcome
         ToolData(
             tool="workspace",
             operation=operation,
-            about=WORKSPACE_ABOUT.get(operation, operation),
+            about=WORKSPACE_ABOUT.get(route_of(operation, arguments.get("input")), operation),
             content=structured,
             provenance="As the workspace answered the operation for the signed-in person; nothing was computed.",
         )

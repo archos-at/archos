@@ -51,8 +51,9 @@ class TestProjectNote:
         (call,) = door.calls
         assert (call["tool"], call["envelope"], call["answer_message_id"]) == ("call-operation", _ENVELOPE, _ANSWER)
         assert call["arguments"] == {
-            "name": "memory-note-create",
+            "name": "memory-change",
             "input": {
+                "act": "create",
                 "body": {
                     "scope": "project",
                     "projectId": "p1",
@@ -130,15 +131,16 @@ class TestPersonalNote:
 
         assert self._write(topic=" Rolle ") == notes.PersonalMemoryWrite(id="n-1", created=False)
         assert door.calls[0]["arguments"] == {
-            "name": "memory-note-create",
+            "name": "memory-change",
             "input": {
+                "act": "create",
                 "body": {
                     "scope": "personal",
                     "kind": "profile",
                     "content": "Leads the permit phase.",
                     "provenanceType": "agent",
                     "topic": "Rolle",
-                }
+                },
             },
         }
 
@@ -178,8 +180,8 @@ class TestForget:
 
         assert notes.forget_personal_memory_item(envelope=_ENVELOPE, content=" Maße in m. ") == forgot
         assert door.calls[0]["arguments"] == {
-            "name": "personal-memory-forget",
-            "input": {"body": {"content": "Maße in m."}},
+            "name": "personal-memory-change",
+            "input": {"act": "forget", "body": {"content": "Maße in m."}},
         }
 
     def test_an_answer_naming_neither_is_a_refusal(self, door):

@@ -67,11 +67,11 @@ class TestWhatItSays:
     def test_a_thread_question_asks_the_model_to_answer_there_itself(self):
         block = focus_region_block(_state(focus_region=IN_A_THREAD, reply_in_thread=True), CANVAS_NAMES)
 
-        assert "`call_operation` `annotation-reply-create`" in block and IN_A_THREAD.annotation_id in block
+        assert "`call_operation` `issue-comment-change`" in block and IN_A_THREAD.annotation_id in block
         assert "bottom right" in block
 
     def test_a_box_alone_asks_for_no_reply(self):
-        assert "reply-create" not in focus_region_block(_state(focus_region=IN_A_THREAD), CANVAS_NAMES)
+        assert "issue-comment-change" not in focus_region_block(_state(focus_region=IN_A_THREAD), CANVAS_NAMES)
 
     def test_it_says_how_the_answer_names_the_spots_it_points_to(self):
         block = focus_region_block(_state(focus_file_name="A.pdf", focus_region=REGION), CANVAS_NAMES)

@@ -349,3 +349,15 @@ def test_a_pinned_operation_with_its_own_phrasing_reads_as_what_it_does() -> Non
         "status.action.draftFiled",
         "filing",
     )
+
+
+def test_an_entry_that_names_its_merged_call_is_sent_as_that_call() -> None:
+    merged = pinned._operation({**ENTRIES[0], "call": {"name": "access-change", "input": {"act": "member-add"}}})
+    assert merged.door_call({"params": {"id": "p1"}}) == (
+        "access-change",
+        {"params": {"id": "p1"}, "act": "member-add"},
+    )
+    assert pinned._operation(ENTRIES[1]).door_call({"params": {"id": "p1"}}) == (
+        "project-get",
+        {"params": {"id": "p1"}},
+    )
