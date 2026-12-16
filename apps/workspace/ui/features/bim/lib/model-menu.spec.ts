@@ -17,7 +17,7 @@ function actions(): ModelMenuActions {
     ask: vi.fn(),
     focus: vi.fn(),
     isolate: vi.fn(),
-    isolateMany: vi.fn(),
+    selectMany: vi.fn(),
     hide: vi.fn(),
     box: vi.fn(),
     removeBox: vi.fn(),
@@ -97,13 +97,13 @@ describe('the model context menu', () => {
     expect(calls.removeBox).toHaveBeenCalled()
   })
 
-  it('isolates every element of the clicked class on its floor', () => {
+  it('selects every element of the clicked class on its floor', () => {
     const calls = actions()
     const state = { ...resting, classmates: { label: 'Wände', count: 2, expressIds: [21, 22, 23] } }
     const entries = modelMenuEntries(state, { x: 0, y: 0, element: WALL, atMetres: 2.4 }, calls, t)
-    expect(read(entries).slice(4, 7)).toEqual(['focus', 'isolate', 'isolate-class'])
-    item(entries, 'isolate-class').onSelect?.()
-    expect(calls.isolateMany).toHaveBeenCalledWith([21, 22, 23])
+    expect(read(entries).slice(4, 7)).toEqual(['focus', 'isolate', 'select-class'])
+    item(entries, 'select-class').onSelect?.()
+    expect(calls.selectMany).toHaveBeenCalledWith([21, 22, 23])
   })
 
   it('cuts at the height that was clicked, and acts on the element that was clicked', () => {

@@ -541,7 +541,7 @@ describe('ModelView — an element', () => {
     expect(ask).toHaveBeenCalledWith({ globalId: 'g-w1', name: 'AW 38', ifcClass: 'IfcWall', storey: 'Erdgeschoss' })
   })
 
-  it('isolates every wall from the right-click menu, keeps them across storeys, and clears only the isolation', async () => {
+  it('selects every wall from the right-click menu, isolates them across storeys, and clears only the isolation', async () => {
     const user = userEvent.setup()
     state.elements = [
       WALL,
@@ -554,7 +554,9 @@ describe('ModelView — an element', () => {
     act(() => controller.viewport.visibility.hide(31))
     await user.click(await screen.findByTestId('right-click-wall'))
     await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId('ifc-canvas') })
-    await user.click(await screen.findByRole('menuitem', { name: 'Isolate all walls (2)' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Select all walls (3)' }))
+    expect(screen.getByTestId('model-picks')).toHaveAccessibleName('3 components')
+    await user.click(within(screen.getByTestId('model-picks')).getByRole('button', { name: 'Isolate' }))
 
     expect(screen.getByTestId('model-isolation')).toHaveTextContent('Only walls (2)')
     await user.click(screen.getByRole('button', { name: /Obergeschoss/ }))

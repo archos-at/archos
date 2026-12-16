@@ -23,6 +23,7 @@ describe('model classes', () => {
   it('names the classes a reader knows, and leaves the rest to their type', () => {
     expect(namedClass('IfcDoor')).toBe('Door')
     expect(namedClass('IfcFlowTerminal')).toBeNull()
+    expect(namedClass('IfcFurniture')).toBe('FurnishingElement')
   })
 
   it('finds the classmates on the floor in view, or in the whole model', () => {

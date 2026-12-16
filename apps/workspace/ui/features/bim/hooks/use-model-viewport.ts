@@ -104,6 +104,7 @@ export interface ModelViewport {
 export interface ModelPicks {
   ids: ReadonlySet<number>
   clear: () => void
+  select: (expressIds: readonly number[], primary: number) => void
 }
 
 export function useModelViewport({
@@ -437,7 +438,14 @@ export function useModelViewport({
   ])
 
   const clearPicks = useCallback(() => setPicks(NO_PICKS), [])
-  const pickState = useMemo<ModelPicks>(() => ({ ids: picks, clear: clearPicks }), [picks, clearPicks])
+  const selectPicks = useCallback(
+    (expressIds: readonly number[], primary: number) => applyPicks(gatherPicks(NO_PICKS, primary, expressIds)),
+    [applyPicks]
+  )
+  const pickState = useMemo<ModelPicks>(
+    () => ({ ids: picks, clear: clearPicks, select: selectPicks }),
+    [picks, clearPicks, selectPicks]
+  )
 
   return {
     webGpu,

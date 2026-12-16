@@ -518,7 +518,7 @@ export const bim: typeof en.bim = {
     other: 'Bauteile vom Typ {type}',
   },
   menu: {
-    isolateClass: 'Alle {class} isolieren ({count})',
+    selectClass: 'Alle {class} auswählen ({count})',
     focus: 'Heranzoomen',
     unisolate: 'Rest wieder zeigen',
     cutHere: 'Auf dieser Höhe schneiden',
