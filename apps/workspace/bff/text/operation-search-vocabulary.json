@@ -230,6 +230,27 @@
     "widerspruch": ["contradiction"],
     "widersprueche": ["contradiction"],
     "referenz": ["reference"],
-    "referenzprojekt": ["reference", "project"]
+    "referenzprojekt": ["reference", "project"],
+    "aehnlich": ["similar", "like"],
+    "ankuendig": ["announce"],
+    "aufraeum": ["cleanup"],
+    "ausgabe": ["edition"],
+    "dateiname": ["file", "name"],
+    "diagramm": ["diagram"],
+    "endgueltig": ["permanently"],
+    "erneut": ["again"],
+    "ersetz": ["replace"],
+    "fehlgeschlagen": ["failed"],
+    "finde": ["find"],
+    "hochgeladen": ["upload"],
+    "planliste": ["sheet", "index"],
+    "quarantaene": ["quarantine", "held"],
+    "schlagwort": ["tag"],
+    "stapel": ["batch"],
+    "textstelle": ["passage"],
+    "versiegel": ["seal"],
+    "vorschau": ["preview"],
+    "zeichnung": ["drawing"],
+    "zurueckgehalten": ["held"]
   }
 }

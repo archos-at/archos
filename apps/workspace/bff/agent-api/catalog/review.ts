@@ -45,7 +45,7 @@ const versionParams = documentParams.extend({
 })
 
 const calibrationParams = documentParams.extend({
-  calibrationId: z.string().describe('The calibration id, from drawing-calibration-list.'),
+  calibrationId: z.string().describe('The calibration id, from document-read `how: calibrations`.'),
 })
 
 const annotationParams = documentParams.extend({
@@ -387,7 +387,7 @@ export const reviewOperations = [
     summary: 'Read why a document is held and who may allow it',
     description:
       'For a document held back by upload screening: the reason and what the caller may do (ask for it to be allowed, or allow it as a reviewer). ' +
-      'The uploader’s next call is document-quarantine-allow-request; allowing it is a reviewer’s own decision.',
+      'The uploader’s next call is document-update `act: request-allow`; allowing it is a reviewer’s own decision.',
     method: 'GET',
     path: '/api/documents/[id]/quarantine',
     params: documentParams,
@@ -411,7 +411,7 @@ export const reviewOperations = [
     summary: 'Allow a held document through screening',
     description:
       'A reviewer allows a held file through screening so it reads like any other document. Needs the reviewer permission ' +
-      '(see document-quarantine-get). No body; the decision cannot be taken back.',
+      '(see document-get `view: quarantine`). No body; the decision cannot be taken back.',
     method: 'POST',
     path: '/api/documents/[id]/quarantine/release',
     params: documentParams,
@@ -424,7 +424,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Allow, delete or recheck several held documents at once',
     description:
-      'A reviewer decides about up to 50 held documents from quarantine-list: `allow` reads each like any upload, ' +
+      'A reviewer decides about up to 50 held documents from document-list `view: quarantine`: `allow` reads each like any upload, ' +
       '`delete` removes each for good, `recheck` screens each again with today’s rules (a match holds it again). ' +
       'Each is checked on its own; `results` holds one `{ id, outcome }` each: allowed, rechecking, deleted, ' +
       'changed (someone decided first), not_found, forbidden or failed. It cannot be taken back.',
@@ -442,7 +442,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Compare a document visually with the one it replaces',
     description:
-      'Marks what changed on one page between the older document (`older`, an id) and this one: boxed regions plus short sentences. Both must be readable and screened. Candidates: document-revision-candidates. ' +
+      'Marks what changed on one page between the older document (`older`, an id) and this one: boxed regions plus short sentences. Both must be readable and screened. Candidates: document-find `mode: revision-candidates`. ' +
       "Also lays a consultant's plan (`older`) on ours: `openings` lists each tagged opening of either plan (printed `tag`, `size`, `side`, box on this page) with `counterpart` `wall` when the other plan draws the wall through there, else `opening`. " + '`moves` lists what was taken away at one place and drawn again elsewhere (a door moved along its wall): `before` and `after` on this page, `shift_mm` on the sheet (x right, y down), `shift_m` in metres of the building with its `scale` only where the plan’s scale was confirmed, else null.',
     method: 'POST',
     path: '/api/documents/[id]/revision-compare',
@@ -600,7 +600,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Withdraw a calibration of a PDF drawing',
     description:
-      'Withdraws one active calibration (id from drawing-calibration-list); its region is uncalibrated again, and the calibration it ' +
+      'Withdraws one active calibration (id from document-read `how: calibrations`); its region is uncalibrated again, and the calibration it ' +
       'had superseded is not brought back. One that is not active is refused (409).',
     method: 'POST',
     path: '/api/documents/[id]/calibrations/[calibrationId]/withdraw',

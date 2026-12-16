@@ -348,7 +348,7 @@ export const mailOperations = [
     domain: 'mail',
     summary: 'Cancel a mail import',
     description:
-      'For good: sent parts and the staged archive are discarded. Filed mails stay (document-bin removes them). Only its starter or an org project administrator.',
+      'For good: sent parts and the staged archive are discarded. Filed mails stay (document-update `act: bin` removes them). Only its starter or an org project administrator.',
     method: 'DELETE',
     path: '/api/projects/[id]/mail-imports/[importId]',
     params: mailImportParams,

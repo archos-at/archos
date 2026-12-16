@@ -657,7 +657,7 @@ ceiling.
 | `dxf_measure` | `dxf-measure` |
 | `memory-note-create` through `call_operation` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
 | `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
-| `drawing_measure` | `drawing-measure`, `document-measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
+| `drawing_measure` | `drawing-measure`, `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
 Both paths stay open for the file operations the agent also has `propose_file_change`
 for (move, rename, folders, assignments: the native tool refuses a chat in no
@@ -1260,9 +1260,10 @@ organization does not hold the flag is not offered the operation; naming it in
 (`feature_disabled`, 403, `featureDisabledProblem`), never the route itself
 (`withheldFeature`). The flag is no reason to shut a door: an operation behind
 one is `external: true` like any other. `feature-gate.spec.ts` holds this for the
-drawing operations, `document-measure`, the rooms operations (`document-rooms-list`,
-`document-rooms-read`, `document-rooms-export`, `document-room-update`, `document-room-correction-revert`,
-`document-rooms-keep`) and `drawing-measure` (the `drawing-measure` entitlement, ADR-0190).
+drawing operations, the `document-read` values `measure`, `rooms`, `rooms-export` and `calibrations` (without the
+flag `document-read` is offered with `text`, `visual` and `model` only), the rooms operations
+(`document-rooms-read`, `document-room-update`, `document-room-correction-revert`, `document-rooms-keep`)
+and `drawing-measure` (the `drawing-measure` entitlement, ADR-0190).
 
 A backend operation that needs the turn to state a file kind names it in
 `statedKinds`: `drawing-measure` sends `stated_kinds: ["pdf"]` with the call, and

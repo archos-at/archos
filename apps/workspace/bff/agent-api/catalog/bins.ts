@@ -19,7 +19,7 @@ export const binOperations = [
     summary: 'List a project’s bin: deleted folders and documents',
     description:
       "The project's bin, newest first, paged (`nextCursor`): deleted folders, who deleted each, when it is purged. An entry " +
-      'with `document` is one document: restore it with document-restore; a folder with folder-change `act: restore`.',
+      'with `document` is one document: restore it with document-update `act: restore`; a folder with folder-change `act: restore`.',
     method: 'GET',
     path: '/api/projects/[id]/bin',
     params: projectParams,
@@ -59,7 +59,7 @@ export const binOperations = [
     summary: 'List the office shelf’s bin: deleted folders and documents',
     description:
       "The office shelf's bin, newest first, paged (`nextCursor`): deleted folders, who deleted each, when it is purged. " +
-      'An entry with `document` is one document: restore it with document-restore; a folder with ' +
+      'An entry with `document` is one document: restore it with document-update `act: restore`; a folder with ' +
       'folder-change `act: restore`. Any member may read.',
     method: 'GET',
     path: '/api/office-shelf/bin',

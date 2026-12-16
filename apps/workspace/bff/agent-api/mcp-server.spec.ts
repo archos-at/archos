@@ -190,7 +190,8 @@ describe('what a client loads up front', () => {
     }
     const byName = (name: string) => tools.find((tool) => tool.name === name)?.annotations
     expect(byName('project-list')).toEqual({ readOnlyHint: true, openWorldHint: false })
-    expect(byName('document-delete')).toEqual({ destructiveHint: true, idempotentHint: true, openWorldHint: false })
+    expect(byName('document-update')).toEqual({ destructiveHint: true, openWorldHint: false })
+    expect(byName('document-reingest')).toEqual({ destructiveHint: false, idempotentHint: true, openWorldHint: false })
   })
 })
 
