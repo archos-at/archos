@@ -78,6 +78,9 @@ whole building again; a Grundriss always shows one storey. A scale bar at the
 bottom right of the Grundriss gives a round length, such as **2 m**, and
 grows and shrinks as you zoom. A north arrow above it points to
 true north when the file states it (its TrueNorth), and to the project's north otherwise.
+Each room the Grundriss cuts through carries a stamp in its middle: its name
+and, when the file publishes one, its net floor area, the same number as in
+the Raumbuch. A room too small on screen for its stamp gets one once you zoom in.
 When the model has an IfcGrid, its axes run across the Grundriss as thin
 dash-dot lines, each tagged in a circle at both ends (**1**, **2**, **A**, **B**).
 A tag whose end lies off screen or under a panel waits at the edge of the free

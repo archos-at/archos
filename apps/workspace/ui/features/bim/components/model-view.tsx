@@ -36,6 +36,8 @@ import { ModelHintChip } from './model-hint'
 import { ModelRail } from './model-rail'
 import { ModelStoreys } from './model-storeys'
 import { ModelSearch } from './model-search'
+import { useRoomStamps } from '../hooks/use-room-stamps'
+import { modeOf } from '../lib/plan-mode'
 
 /** `/`, or ⌘F / Ctrl+F, while the stage has the focus and nothing is being typed. */
 function opensSearch(event: KeyboardEvent<HTMLElement>): boolean {
@@ -140,6 +142,7 @@ function ModelModeSwitch({ model }: { model: ModelViewController }): JSX.Element
 function ModelCanvasLayer({ model }: { model: ModelViewController }): JSX.Element {
   const { hoverStore, lookup, marks, measureLabels, models, model: shown, source, stageAnnouncement, viewport } = model
   const newest = viewport.measure.measurements.at(-1)
+  const rooms = useRoomStamps(model.modelId, modeOf(viewport.camera) === 'plan')
   return (
     <>
       <p className="sr-only" role="status" aria-live="polite">
@@ -164,7 +167,7 @@ function ModelCanvasLayer({ model }: { model: ModelViewController }): JSX.Elemen
             source={source}
             viewport={viewport}
             bridge={marks.bridge}
-            canvasOverride={{ ...marks.canvasOverride, onHover: hoverStore.set, onContextTarget: model.setMenuTarget, levels: model.levels }}
+            canvasOverride={{ ...marks.canvasOverride, onHover: hoverStore.set, onContextTarget: model.setMenuTarget, levels: model.levels, rooms }}
           />
         </div>
       </ActionMenu>
