@@ -9,6 +9,7 @@ use crate::read::understanding::document::TypeTag;
 use caseless::default_case_fold_str;
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use passages::Passage;
+use qdrant_client::qdrant::r#match::MatchValue;
 use qdrant_client::qdrant::payload_index_params::IndexParams;
 use qdrant_client::qdrant::vector_output::Vector as StoredVector;
 use qdrant_client::qdrant::vectors_config::Config;
@@ -631,7 +632,7 @@ fn older_than(entry: Entry<'_>, written: Vec<String>) -> Filter {
     let unstamped = Filter {
         must: vec![
             Condition::matches(TENANT_FIELD, vec![CORPUS_SCOPE.to_owned(), LEGACY_CORPUS_SCOPE.to_owned()]),
-            Condition::matches("file_name", entry.name.to_owned()),
+            Condition::matches("file_name", MatchValue::Keyword(entry.name.to_owned())),
             Condition::is_empty("document_id"),
         ],
         ..Filter::default()
