@@ -40,6 +40,7 @@ export type CameraLike = Pick<
   | 'setProjectionMode'
   | 'fitBoundsAdaptive'
   | 'setLensShift'
+  | 'getLensShift'
   | 'animateTo'
   | 'getAspect'
   | 'setAspect'

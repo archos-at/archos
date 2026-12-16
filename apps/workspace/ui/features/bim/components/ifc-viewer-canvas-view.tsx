@@ -24,6 +24,8 @@ export function IfcViewerCanvasView({
     handleContextMenu,
     handleDoubleClick,
     handleKeyDown,
+    handleKeyUp,
+    handleBlur,
     handlePointerCancel,
     handlePointerDown,
     handlePointerMove,
@@ -32,6 +34,8 @@ export function IfcViewerCanvasView({
     keysId,
     marqueeRef,
     measuring,
+    walking,
+    standing,
     overlayLabelsRef,
     overlaySvgRef,
     t,
@@ -43,7 +47,7 @@ export function IfcViewerCanvasView({
         className={cn(
           compact ? 'touch-pan-y' : 'touch-none',
           'focus-visible:ring-ring/60 size-full outline-none select-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset',
-          measuring
+          measuring || (walking && !standing)
             ? 'cursor-crosshair'
             : dragging
               ? 'cursor-grabbing'
@@ -58,6 +62,8 @@ export function IfcViewerCanvasView({
         onPointerLeave={endHover}
         onDoubleClick={(event) => void handleDoubleClick(event)}
         onKeyDown={handleKeyDown}
+        onKeyUp={handleKeyUp}
+        onBlur={handleBlur}
         onContextMenu={handleContextMenu}
         tabIndex={0}
         role="img"

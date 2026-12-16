@@ -59,6 +59,9 @@ the file view, each named with a short hint when you rest the pointer on it:
   for its height, with the arrow for **Blick nach unten / oben** under it,
   stands beside it and leaves the building in view. In the Grundriss the cut
   is always on, so **Schnitt** only offers its slider there.
+- **Begehen** walks through the building at eye height (below), in 3D only;
+  what to do next stands beside it, **Auf einen Boden klicken, um dort zu
+  stehen** and then **Ziehen zum Umsehen · W A S D zum Gehen · Esc beendet**.
 - **Anmerkung** annotates the view you are looking at (below), when you may
   annotate.
 
@@ -341,6 +344,15 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   questions anyone measures a building to answer. Measurements stay on screen
   while you orbit and clear when you say so or when you open another model.
   They do **not** travel in the link: they are working notes, not a view.
+- **Begehen** puts you inside the building. Arm it, then click a floor: the
+  camera glides down to 1.60 m above that spot, looking level the way you were
+  looking, and the cut and the storey filter lift so the rooms have their
+  walls and ceilings. Drag to look around, W A S D or the arrow keys to walk
+  (the left and right arrows turn; Shift walks faster), the wheel to step;
+  click another floor, a landing or the next storey to go there. A click on
+  anything that is not a floor selects it as usual. Walls do not stop you.
+  **Esc** or **Begehen** again glides back to where you started, with the cut
+  as it was; switching to the Grundriss ends the walk too.
 - **Bild speichern** saves what is on screen as a PNG, named for the model and
   stamped to the second. The captured frame is drawn at full detail — the
   shortcuts the viewport takes to stay smooth while you orbit are switched off

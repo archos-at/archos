@@ -38,6 +38,7 @@ knowing what is *there*.
 | view capture | `captureScreenshot` + `restoreEvictedForCapture` | `viewer-performance.ts` |
 | section cap: the cut drawn as a filled plan | `uploadSection2DOverlay`, `capStyle` | `use-ifc-viewer-cut.ts`, `plan-cut.ts` |
 | box around the selection | `RenderOptions.clipBox` | `section-box.ts`, `use-ifc-viewer-frame.ts` |
+| walking at eye height | `raycastScene` normal, `setPosition/setTarget`, `animateTo` | `walk.ts`, `use-ifc-viewer-walk.ts` |
 | view cube | `Camera.getPosition/getTarget/getUp` each frame, faces call `setPresetView` | `camera-frame.ts`, `view-cube.ts`, `view-cube.tsx` |
 | Grundriss scale bar | `Camera.projectToScreen` of a metre at the target | `camera-frame.ts`, `plan-scale.ts`, `plan-scale-bar.tsx` |
 
@@ -47,9 +48,12 @@ Ordered by what a reviewer of an Austrian submission would miss first.
 
 ### 1. Walking the building
 
-`Camera.enableFirstPersonMode` / `moveFirstPerson` exist. For a product
-whose subject is escape routes, clear widths and head heights, walking a
-corridor at eye height is not a demo feature — it is the review.
+Wired up as **Begehen**: a click on a floor stands the eye 1.60 m above it,
+a drag looks around, W A S D walk and the cut and storey filter lift while
+standing (`lib/walk.ts`, `hooks/use-ifc-viewer-walk.ts`). The pose is set
+directly rather than through `moveFirstPerson`, whose speed scales with the
+distance to the target and with the frame rate. Still open: collision with
+walls, and following stairs while walking rather than by a click.
 
 ### 2. Grid axes and level lines
 

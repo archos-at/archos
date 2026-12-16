@@ -421,6 +421,11 @@ export const bim = {
       down: 'Looking down',
       up: 'Looking up',
     },
+    walk: {
+      start: 'Click a floor to stand there',
+      startTouch: 'Tap a floor to stand there',
+      standing: 'Drag to look around · W A S D to walk · Esc ends',
+    },
     measure: {
       toggle: 'Measure',
       horizontal: 'horizontal',
@@ -529,14 +534,16 @@ export const bim = {
     stopMeasuring: 'Stop measuring',
   },
   view: {
-    tools: 'Measure, section and annotate',
+    tools: 'Measure, section, walk and annotate',
     place: 'View of the model',
     measure: 'Measure',
     section: 'Section',
     annotate: 'Annotation',
+    walk: 'Walk',
     hint: {
       measure: 'Distances on the model, point by point',
       section: 'Cut the building horizontally',
+      walk: 'Walk through the building at eye height',
       annotate: 'Put an annotation on the model',
     },
     ask: 'Ask',
