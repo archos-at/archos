@@ -28,9 +28,8 @@ static SUBJECT_STOP: Lazy<Regex> = lazy_regex!(r"^(?:-|O\s?ia\b|Erläuternde\b|B
 static DOT_LEADER: Lazy<Regex> = lazy_regex!(r"\.{4,}");
 static CONTENTS_ENTRY: Lazy<Regex> = lazy_regex!(r"\.{4,}\s*[0-9]+\s*$");
 static CLAUSE: Lazy<Regex> = lazy_regex!(r"^([0-9]+(?:\.[0-9]+){0,3})\s+(\S.*)$");
-static EXPLAINED: Lazy<Regex> = lazy_regex!(
-    r"^Zu\s+(?:den\s+)?Punkt(?:en)?\s+(?P<id>[0-9]+(?:\.[0-9]+){0,3})(?:\s*(?:bis|und|-|–)\s*[0-9]+(?:\.[0-9]+){0,3})?\s*(?::\s*(?P<title>.*))?$"
-);
+static EXPLAINED: Lazy<Regex> =
+    lazy_regex!(r"^Zu\s+(?:den\s+)?Punkt(?:en)?\s+(?P<id>[0-9]+(?:\.[0-9]+){0,3})(?:\s*(?:bis|und|-|–)\s*[0-9]+(?:\.[0-9]+){0,3})?\s*(?::\s*(?P<title>.*))?$");
 static END_OF_BODY: Lazy<Regex> = lazy_regex!(r"^Impressum\s*$");
 
 #[derive(Debug, Clone)]
