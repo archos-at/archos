@@ -85,7 +85,10 @@ leak its person into the next one.
 The binding also says how the call reached the route. `actingReaderIsAgent()`
 is true for a call whose answer a model reads, and `actingProposalId()` names
 the agent's proposal whose acceptance the call applies (set by the proposal
-applier through `callOperation`'s `origin`). `actingTurn()` names the turn an
+applier through `callOperation`'s `origin`). With it the applier sets
+`ownShelfApplier` when the person accepts a card filed for their own shelf;
+`actingAppliesOwnShelfProposal` admits the call to that person's shelf only for
+the same user, a person's call and no door. `actingTurn()` names the turn an
 agent call belongs to: its conversation, the answer it writes and the turn's
 focus (the document, version and region the person has open, signed in the turn
 decision, ADR-0221). A route that records how a person
@@ -272,7 +275,15 @@ read, with the audience read once per MCP request):
   outright. A person's own token reaches their shelf through the `mcp` door and
   no other door reaches anyone's (`mayReachPersonalShelf`); every route names
   the caller's own shelf, never another person's (`requireShelfRead`,
-  `requireShelfWrite`).
+  `requireShelfWrite`). A write there is a card like any other: the turn files
+  it only once the shelf is admitted the same way, and the card records the
+  proposer's own shelf (`ownShelfOfProposal`, `proposed_changes.own_shelf_of`,
+  which a CHECK holds to the proposer, no project and a chat); anywhere else it
+  is refused with `READ_REFUSALS.personalShelf` and no card is filed. Accepted
+  by that person, the applier's call carries `ownShelfApplier`
+  (`applierOrigin`) and files on their own shelf. Accepted by anyone else, or
+  without the record, the call reaches no one's shelf, and a turn never writes
+  there itself.
 - **Unchanged.** A read whose answer can carry any project's content without
   naming one declares `spansProjects` in the catalog (`always`: similar
   passages, the project list, the inbox, the holds, quarantine and deletion
@@ -417,7 +428,9 @@ in the office's look. So `design-system-get` names those formats in its summary,
 search that asks to make such a file (`asksToMakeAFile`, `discovery-search.ts`: a format
 word such as PowerPoint, presentation or slides, or Word, Excel, PDF, report with a verb
 of making) puts the way into `next` (`makingAFileHint`): read `design-system-get`
-`view: resolved`, then write the file in a `script-run` script, which answers it; the agent
+`view: resolved`, which answers the system's `design` slots and `readme` rules beside
+its id (fonts and compiled files stay with `view: one`), then write the file in a
+`script-run` script, which answers it; the agent
 in-product makes it with its `execute` tool instead, and an outside agent without
 `script-run` with its own tools.
 
@@ -485,6 +498,11 @@ review round.
 | Delegate a task | `project-list`, `task-change` `act: delegate`, `task-get` `view: runs`, `task-get` `view: run`, `task-change` `act: run-review` |
 | Draft and file | `project-list`, `design-system-get` `view: resolved`, `document-upload` |
 | BIM model | `project-list`, `bim-model-get` `view: list`, `bim-model-query`, `ifc-measure` |
+
+`act: delegate` takes the four kinds of work that each have an engine of their
+own (`DELEGATABLE_TASK_KINDS`, ADR-0051), the same four the person delegates
+through the chat; any other work is `act: create` with a prompt and an optional
+skill, as the task form in the UI makes it.
 
 A change that removes, renames or withholds an operation or a value in a set
 updates the set in the same commit; the spec fails until it does.
@@ -1257,7 +1275,9 @@ refuses `shelf: personal` naming the shelves it has. One call runs exactly one
 route; `describe-operation` with `variant` shows one branch, and a refusal points
 at it. Confirmation judges the variant the input
 picks, while the MCP annotation stays worst case: the value lines mark the
-destructive values, and a search hit says `destructiveWhen` when only some are.
+destructive values, and a search hit and `describe-operation` without `variant`
+say `destructiveWhen` when only some are, so an agent asks before `task-change`
+`act: delete` and not before a rename (`call-operation` says to run the rest).
 Search finds it under the domain of any value it runs, and by the summaries and
 descriptions of the values the caller may see, code-only values aside
 ([code-mode tier](#the-code-mode-tier)); its own summary and description
@@ -1540,7 +1560,8 @@ the values the reader may run (`descriptionOf`, `operation.ts`).
 or describing such a value answers `feature_disabled` (403) naming the flag,
 that a platform operator switches it on, and the values that run here
 (`featureValueRefusal`, `policy.ts`), never `one of …` as for a value that does
-not exist. `review-change` `act: start` needs `review-invites`, its meeting and
+not exist. This holds while the reader may run at least one value of the operation;
+an operation every value of which is withheld stays `UNKNOWN_OPERATION`. `review-change` `act: start` needs `review-invites`, its meeting and
 minutes values `review-meetings`; with neither, it runs `change` and `respond`
 (`feature-gate.spec.ts`).
 

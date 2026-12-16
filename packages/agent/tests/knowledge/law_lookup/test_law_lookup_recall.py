@@ -138,3 +138,35 @@ async def test_the_records_own_example_serves_its_own_province():
     )
 
     assert _retry_line(output) == "Retry once: name the law, e.g. instrument='Building Code'."
+
+
+async def test_a_statute_question_whose_search_matched_something_is_never_sent_to_case_law():
+    portal = xa.Portal()
+    portal.search = xa.search_answer(
+        xa.hit("XAR60000001", "Southmark Garage Ordinance 2008", collection="Regional", until="2015-12-31")
+    )
+
+    output = await _ask(
+        portal,
+        catalog=[],
+        planner=xa.planner(collection="Regional", terms="window distance"),
+        question=_WINDOWS,
+        jurisdiction="Southmark",
+    )
+
+    assert "Southmark Garage Ordinance 2008: not in force today" in output
+    assert "application=" not in output
+    assert _retry_line(output) == (
+        "Retry once: name the law of Southmark in instrument, by its title as Statutes states it."
+    )
+
+
+async def test_a_case_law_question_is_offered_the_case_law_collection():
+    output = await _ask(
+        catalog=[],
+        planner=xa.planner(collection="Regional", terms="window distance"),
+        question="Which ruling decided how far a window must be from the boundary?",
+        jurisdiction="Southmark",
+    )
+
+    assert _retry_line(output) == "Retry once with application='Courts' if the answer is case law, not statute."

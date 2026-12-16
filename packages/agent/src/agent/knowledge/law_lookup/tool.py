@@ -212,7 +212,8 @@ class _Lookup:
         if not passages and trace.listings:
             return format_listing(trace.listings, address, law, tool, notes)
         if not passages:
-            example = territory_example(bound.search, address.territory)
+            matched = [candidate.title for candidate in trace.candidates]
+            example = territory_example(bound.search, address.territory, matched)
             return "\n".join([*notes, miss_message(question, address, trace, law, example)])
         capture_passages(passages)
         notes += unread_versions(trace, law) + listing_notes(trace.listings, law)

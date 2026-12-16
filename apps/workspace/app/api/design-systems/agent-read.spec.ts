@@ -88,7 +88,7 @@ describe('an outside agent finds the office’s look on its own', () => {
 })
 
 describe('design-system-resolve', () => {
-  it('answers the brand default for the office, with the revision a run is given', async () => {
+  it('answers the brand default for the office, with the revision a run is given and the slots and rules to make a file in', async () => {
     const result = await callOperation(operation('design-system-resolve'), {}, session)
     const internal = await resolveDesignSystem({ organizationId: 'org-1', projectId: null })
     const { name } = JSON.parse(await readFile(join(DEFAULT_DIR, 'manifest.json'), 'utf8')) as { name: string }
@@ -102,9 +102,27 @@ describe('design-system-resolve', () => {
         revision: internal.revision,
         locale: 'de-DE',
         projectId: null,
+        design: JSON.parse(await readFile(join(DEFAULT_DIR, 'design.json'), 'utf8')) as unknown,
+        readme: await readFile(join(DEFAULT_DIR, 'README.md'), 'utf8'),
       },
     })
     expect(authorize).not.toHaveBeenCalled()
+  })
+
+  it('answers the same slots and rules as `view: one` of the system it names, whole within the door’s answer', async () => {
+    const op = operation('design-system-resolve')
+    const result = await callOperation(op, { query: { projectId: PROJECT } }, session)
+    const { designSystem: resolved } = result.body as { designSystem: Detail }
+    const { designSystem: one } = (await callOperation(operation('design-system-get'), { params: { id: resolved.id } }, session)).body as {
+      designSystem: Detail
+    }
+
+    expect(resolved.design.color.accent).toEqual({ value: '#c42b1c', usage: expect.stringMatching(/finding/) })
+    expect({ design: resolved.design, readme: resolved.readme }).toEqual({ design: one.design, readme: one.readme })
+    expect(resolved).not.toHaveProperty('files')
+    const onTheDoor = fromOperationResult(op, result)
+    expect((onTheDoor.content[0] as { text: string }).text.length).toBeLessThanOrEqual(MAX_RESULT_CHARS)
+    expect(JSON.parse((onTheDoor.content[0] as { text: string }).text)).toEqual(result.body)
   })
 
   it('checks the project before it answers for one, and answers nothing for a project the person cannot see', async () => {

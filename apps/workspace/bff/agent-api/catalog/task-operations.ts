@@ -40,12 +40,17 @@ export const taskChange = mergeOperations({
   name: 'task-change',
   domain: 'tasks',
   summary: 'Hand work to a task, create, change, pause, delete or run a task; stop, feed, hurry or review a task run',
-  description: 'Tasks of one project (`params.id`, a project id; `params.taskId` and `params.runId` from task-get), by `act`.',
+  description:
+    'Tasks of one project (`params.id`, a project id; `params.taskId` and `params.runId` from task-get), by `act`. ' +
+    'Any other work is `create`: a task with its own prompt and, if one fits, a skill from skill-get. Only `delete` ' +
+    'and `run-cancel` destroy anything: ask the person before those, not the others. Follow a run with task-get ' +
+    '`view: runs`.',
   valueText: {
     delegate:
-      '`delegate` hands work over as a task that runs on its own with the asker’s rights (a norm check, a submission ' +
-      'check, a document to draft or a draft to revise), once by `due` or on a `cadence`; the work is created, not done.',
-    update: '`update` changes a task (`enabled: false` pauses it).',
+      '`delegate` hands work over as a task that runs on its own with the asker’s rights (a check against building ' +
+      'law, a completeness check of a permit submission, a document to draft or a returned draft to revise), once by ' +
+      '`due` or on a `cadence`; the work is created, not done.',
+    update: '`update` renames, reschedules or re-words a task (`enabled: false` pauses it).',
     delete: '`delete` deletes a task for good, its runs stay.',
     run: '`run` runs a task now.',
     'run-cancel': '`run-cancel` stops a running run.',

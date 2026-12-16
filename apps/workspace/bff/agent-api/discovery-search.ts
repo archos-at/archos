@@ -225,7 +225,9 @@ export function asksToMakeAFile(query: string): boolean {
   return names(FILES_ASKED_FOR_WITH_A_VERB) && words.some((word) => MAKING_VERBS.some((verb) => word.startsWith(verb)))
 }
 
-const LOOK_FIRST = 'To make the file (PowerPoint, Word, Excel, PDF), read the office’s look first: design-system-get `view: resolved`, then `view: one`.'
+const LOOK_FIRST =
+  'To make the file (PowerPoint, Word, Excel, PDF), read the office’s look first: design-system-get `view: resolved` ' +
+  'answers its slots and rules; `view: one` adds its fonts and compiled files.'
 
 export function makingAFileHint(principal: AgentPrincipal): string {
   if (offersScriptRun(principal)) {

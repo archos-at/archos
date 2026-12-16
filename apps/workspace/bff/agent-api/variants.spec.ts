@@ -10,7 +10,7 @@ import { folderChange, folderList } from './catalog/folder-operations'
 import { needsThePerson } from './confirmation'
 import { outlineSchemaOf, variantSchemaOf } from './discovery-input-schema'
 import { AGENT_KIND } from '@/lib/agent-kind'
-import { searchOperations } from './discovery'
+import { describeOperation, searchOperations } from './discovery'
 import { resolvePath, validateOperationInput } from './dispatch'
 import { isRouteOfferedTo } from './exposure'
 import {
@@ -20,6 +20,7 @@ import {
   type VariantRoutes,
   annotationsOf,
   descriptionOf,
+  destructiveWhen,
   isDestructiveVariant,
   routesOf,
 } from './operation'
@@ -398,6 +399,30 @@ describe('a merged operation in search', () => {
   it('lets the in-product agent find a value withheld from external agents by that value’s own words', () => {
     expect(visibleVariants(inProduct, MERGED_OPERATIONS.find((op) => op.name === 'project-list')!)).toContain('other-projects')
     expect(hits(inProduct, 'reference projects').slice(0, 3).map((hit) => hit.name)).toContain('project-list')
+  })
+})
+
+describe('a merged operation in describe-operation', () => {
+  const described = (op: MergedOperation) =>
+    describeOperation({ principal: external }, { name: op.name }).structuredContent as
+      | { variants?: Record<string, string>; destructiveWhen?: string; annotations: { destructiveHint: boolean } }
+      | undefined
+
+  it('says which values are destructive when only some are, as search does', () => {
+    expect(described(fileRunStart)).toMatchObject({ destructiveWhen: 'kind: bin, bin-entries', annotations: { destructiveHint: true } })
+    expect(described(folderList)?.destructiveWhen).toBeUndefined()
+  })
+
+  it.each(EACH)('%s marks exactly its destructive values in its value lines, and names them in destructiveWhen', (_name, op) => {
+    const shown = described(op)
+    if (!shown?.variants) return
+    const values = visibleVariants(external, op)
+    for (const value of values) {
+      expect(shown.variants[value]?.includes('(destructive)'), `${op.discriminator}: ${value}`).toBe(
+        isDestructiveVariant((op.variants as Readonly<Record<string, VariantRoutes>>)[value]!),
+      )
+    }
+    expect(shown.destructiveWhen).toBe(destructiveWhen(op, values))
   })
 })
 

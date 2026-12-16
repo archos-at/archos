@@ -1,11 +1,11 @@
 import 'server-only'
 import { UnprocessableError } from '@/lib/api/errors'
-import type { AuthorizedSession } from '@/lib/auth/types'
 import { callOperation, OperationInputError, validateOperationInput } from '@/lib/agent-api/dispatch'
 import { findOperation } from '@/lib/agent-api/catalog'
 import { annotationsOf, type AgentOperation } from '@/lib/agent-api/operation'
 import { isOnDoor } from '@/lib/agent-api/exposure'
 import { isAgentAskOperation } from '@/lib/agent-asks/ask-wire'
+import { applierOrigin, type AppliedProposal } from './applier-origin'
 import type { OperationPayload, ProposedChangeResult } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -59,16 +59,12 @@ function routeMessage(status: number, body: unknown): string {
 
 const failed = (label: string, reason: string): ProposedChangeResult[] => [{ label, ok: false, reason }]
 
-export async function applyOperation(
-  payload: OperationPayload,
-  context: { session: AuthorizedSession; proposalId?: string }
-): Promise<ProposedChangeResult[]> {
+export async function applyOperation(payload: OperationPayload, context: AppliedProposal): Promise<ProposedChangeResult[]> {
   const label = payload.summary
   const found = usableOperation(payload.operation)
   if ('reason' in found) return failed(label, found.reason)
   try {
-    const origin = context.proposalId ? { proposalId: context.proposalId } : {}
-    const result = await callOperation(found.op, payload.input, context.session, 'person', origin)
+    const result = await callOperation(found.op, payload.input, context.session, 'person', applierOrigin(context))
     return result.ok ? [{ label, ok: true }] : failed(label, routeMessage(result.status, result.body))
   } catch (error) {
     if (error instanceof OperationInputError) return failed(label, error.message)

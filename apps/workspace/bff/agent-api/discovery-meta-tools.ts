@@ -54,7 +54,8 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
       'Two more operations run by name through call-operation: describe-operation with input { name } returns an operation\'s input schema that ' +
       'search did not hand over; report-missing-operation with input { description, category } counts a gap after two ' +
       'phrasings found nothing, or friction with an operation, without names or document contents.'
-    : 'Destructive operations are marked in search and describe results; confirm those with the person first.'
+    : 'Destructive operations are marked in search and describe results; confirm those with the person first. Where one names ' +
+      '`destructiveWhen`, only those values destroy something: run the others without asking.'
   const searchDescription = inProduct
     ? 'Finds workspace operations by plain words: projects and members, folders, document versions and review, the ' +
       'inbox and mail, tasks, conversations, skills, BIM checks and model lists, the office\'s base knowledge, the ' +
