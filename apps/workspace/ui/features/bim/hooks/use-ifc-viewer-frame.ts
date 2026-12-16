@@ -1,4 +1,4 @@
-import { capturePosthogException } from '@/lib/analytics/posthog'
+import { capturePosthog, capturePosthogException } from '@/lib/analytics/posthog'
 import { useCallback, useEffect, useRef } from 'react'
 import type { RenderOptions } from '@ifc-lite/renderer'
 import { rendererSectionPlane } from '../lib/viewer-camera'
@@ -10,6 +10,7 @@ import { notifyCameraFrame, pixelsPerMetre } from '../lib/camera-frame'
 import { pickHiddenIds, volumeIds } from '../lib/pick-through'
 import type { Vec3 } from '../lib/viewpoint'
 import { interactiveFrameOptions } from '../lib/viewer-performance'
+import { FramePace, type FramePaceSummary } from '../lib/frame-pace'
 import {
   observeViewerTheme,
   VIEWER_CLEAR_COLOR,
@@ -23,6 +24,19 @@ import type { IfcViewerState } from './use-ifc-viewer-state'
 
 /** How long after a frame the renderer's own redraw requests are honoured: shaders, LOD builds and restored batches land asynchronously. */
 const RENDER_REQUEST_WATCH_MS = 3000
+
+function reportPace(renderer: RendererLike, pace: FramePaceSummary): void {
+  const stats = renderer.getFrameStats()
+  capturePosthog('ifc_viewer_frame_pace', {
+    frames: pace.frames,
+    p50_ms: pace.p50Ms,
+    p95_ms: pace.p95Ms,
+    slow_share: pace.slowShare,
+    draw_calls: stats?.drawCalls ?? null,
+    batches_drawn: stats?.batchesDrawn ?? null,
+    gpu_mb: Math.round(renderer.getScene().getResidentGpuBytes().total / 1_048_576),
+  })
+}
 
 export function useIfcViewerFrame(viewer: IfcViewerState) {
   const {
@@ -156,6 +170,7 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     watch.frame = requestAnimationFrame(tick)
   }, [])
 
+  const paceRef = useRef(new FramePace())
   const drawFrame = useCallback(
     (interacting: boolean = interactingRef.current) => {
       const renderer = rendererRef.current
@@ -173,6 +188,8 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
           capturePosthogException(error, { source: 'ifc-viewer-render' })
         }
       }
+      const pace = paceRef.current.note(performance.now(), interacting)
+      if (pace) reportPace(renderer, pace)
       drawOverlay(renderer)
       watchRequests()
     },

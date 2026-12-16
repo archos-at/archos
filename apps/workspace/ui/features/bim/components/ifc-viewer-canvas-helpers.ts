@@ -22,6 +22,8 @@ export type RendererLike = Pick<
   | 'uploadSection2DOverlay'
   | 'clearSection2DOverlay'
   | 'setLineOverlay'
+  | 'getFrameStats'
+  | 'onPersistentRenderDegradation'
 > & {
   getCamera(): CameraLike
   getScene(): SceneLike
@@ -72,6 +74,7 @@ export type SceneLike = Pick<
   | 'setLodBuildsEnabled'
   | 'finalizeStreamingAsync'
   | 'forEachMeshData'
+  | 'getResidentGpuBytes'
 >
 
 export const HOVER_BUDGET_MS = 24
