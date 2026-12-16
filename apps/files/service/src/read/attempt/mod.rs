@@ -165,9 +165,7 @@ pub(crate) async fn cut_again(document: &Document, hands: &Hands) -> Option<Outc
 
 async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
     let same_collection = document.shown.as_ref().is_some_and(|shown| Collection::of(shown.as_str()) == Collection::of(document.scope.as_str()));
-    let Some(learned) = document.learned.as_ref().filter(|_| document.read_before() && same_collection) else {
-        return None;
-    };
+    let learned = document.learned.as_ref().filter(|_| document.read_before() && same_collection)?;
     let screened = document.screened.unwrap_or(Screened::Unchecked);
     let needed = [Waiting::StoreUnreachable, Waiting::DatabaseUnreachable, Waiting::IndexUnreachable].map(|waiting| dependency(waiting, None));
     if let Some(waiting) = hands.breakers.first_open(&needed) {
