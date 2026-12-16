@@ -2508,6 +2508,10 @@
     "de": "Antworten mit mehreren Karten sind schneller da, weil Piloti die Karten einer Antwort jetzt zusammen statt nacheinander erzeugt."
   },
   {
+    "en": "Any page of a long passage in the built-in guidelines and laws (for example the OIB guidelines) can now be read, even when its text sits in a section that starts on an earlier page.",
+    "de": "Jede Seite einer längeren Passage in den integrierten Richtlinien und Gesetzen (zum Beispiel den OIB-Richtlinien) ist jetzt lesbar, auch wenn der Text in einem Abschnitt steht, der auf einer vorherigen Seite beginnt."
+  },
+  {
     "en": "Anyone who may file in a project can now file a colleague's mail their domain did not confirm, after checking it is from them. A mail posing as a colleague, which their domain rejected, still only that colleague can file.",
     "de": "Alle, die E-Mails in einem Projekt ablegen dürfen, können jetzt nach Prüfung auch die E-Mail eines Kollegen ablegen, deren Domain die Absenderadresse nicht bestätigt hat. Eine E-Mail, die sich als von einem Kollegen stammend ausgibt und von dessen Domain abgewiesen wurde, kann weiterhin nur dieser Kollege ablegen."
   },
