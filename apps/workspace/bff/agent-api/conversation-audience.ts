@@ -21,7 +21,6 @@ import {
 import type { TargetPlace } from './operation-targets-repository'
 import type { AgentPrincipal } from './principal'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { isAgentKind } from '@/lib/agent-kind'
 
 export interface ConversationAudience extends ContextAudience {
   workspaceRead: WorkspaceRead
@@ -43,7 +42,7 @@ const tenantOf = (principal: AgentPrincipal) => ({
 
 export async function conversationAudienceOf(principal: AgentPrincipal): Promise<ConversationAudience | null> {
   const conversationId = principal.conversationId
-  if (!isAgentKind(principal.actor) || !conversationId) return null
+  if (principal.credential !== 'turn' || !conversationId) return null
   const now = await withTenant(tenantOf(principal), () =>
     readContextAudience(principal.session.organizationId, conversationId, principal.session.userId)
   )

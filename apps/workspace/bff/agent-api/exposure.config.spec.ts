@@ -105,22 +105,22 @@ describe('the exposure config', () => {
     expect(entry('mail-thread-follow')).toMatchObject(SENSITIVE)
     expect(entry('mail-thread-unfollow')).toEqual(externalOnly(entry('mail-thread-unfollow').reason ?? ''))
     const session = { userId: 'user_1', organizationId: 'org_1', role: 'admin', permissions: [] } as unknown as AgentPrincipal['session']
-    const inProduct: AgentPrincipal = { actor: IN_PRODUCT_ACTOR, session, clientId: null, scopes: [SENSITIVE_SCOPE], sensitiveOptIns: ['control'] }
+    const inProduct: AgentPrincipal = { actor: IN_PRODUCT_ACTOR, credential: 'turn', session, clientId: null, scopes: [SENSITIVE_SCOPE] }
     const names = visibleOperations(inProduct).map((op) => op.name)
     expect(names).not.toContain('mail-thread-follow')
     expect(names).not.toContain('control-change')
     expect(names).not.toContain('mail-thread-unfollow')
-    expect(maySeeSensitive(inProduct, 'control', true)).toBe(false)
-    const outside = (scopes: string[], sensitiveOptIns: Sensitivity[]): AgentPrincipal => ({
+    expect(maySeeSensitive(inProduct, 'control')).toBe(false)
+    const outside = (sensitiveGrant: Sensitivity[]): AgentPrincipal => ({
       actor: 'external_agent',
+      credential: 'person',
       session,
       clientId: 'c',
-      scopes,
-      sensitiveOptIns,
+      scopes: [SENSITIVE_SCOPE],
+      sensitiveGrant,
     })
-    expect(maySeeSensitive(outside([SENSITIVE_SCOPE], ['control']), 'control', true)).toBe(true)
-    expect(maySeeSensitive(outside([], ['control']), 'control', true)).toBe(false)
-    expect(maySeeSensitive(outside([SENSITIVE_SCOPE], []), 'control', true)).toBe(false)
+    expect(maySeeSensitive(outside(['control']), 'control')).toBe(true)
+    expect(maySeeSensitive(outside([]), 'control')).toBe(false)
   })
 
   it('lets the person decide held mail: filing and dismissing run for an outside agent only on their yes', () => {

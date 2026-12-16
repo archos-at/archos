@@ -89,8 +89,8 @@ beforeEach(() => {
 
 describe('one set of operations for everyone', () => {
   it('offers setting aside and undoing to the agent and to outside agents; the agent’s call is a proposal the person accepts', () => {
-    const agent: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
-    const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'c', scopes: [] }
+    const agent: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [] }
+    const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes: [] }
     for (const name of ['annotation-set-aside', 'annotation-set-aside-undo'] as const) {
       expect(exposureOf(name)).toMatchObject({ external: true, agent: true })
       expect(callDecision(agent, op(name))).toBe('propose')

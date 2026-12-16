@@ -1948,6 +1948,10 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, kann jetzt alle Ordneraufgaben über zwei Tools erledigen: folder-list zeigt die Ordner oder den Papierkorb eines Projekts oder der Bürobibliothek an, und folder-change erstellt, benennt um, verschiebt, löscht, stellt wieder her oder löscht einen Ordner endgültig. Die sechzehn Ordner-Tools, die er bisher verwendet hat, funktionieren weiterhin."
   },
   {
+    "en": "An agent you connect to ARCHOS now finds project mail, the knowledge, the office's base knowledge, the office's own setup, design systems and saved searches in fourteen tools instead of more than seventy: mail-get reads a project's address, held mail and filed threads in one place. It finds them more often when you ask in German, and the tools it used before still work.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, findet Projekt-E-Mails, Wissen, das Basiswissen des Büros, die Büro-Konfiguration, Designsysteme und gespeicherte Suchen jetzt in vierzehn statt in mehr als siebzig Tools: mail-get liest die Projektadresse, zurückgehaltene E-Mails und archivierte Threads an einem Ort. Er findet sie häufiger, wenn Sie auf Deutsch fragen, und die bisher verwendeten Tools funktionieren weiterhin."
+  },
+  {
     "en": "An agent you connect to ARCHOS now finds review work in 16 tools instead of more than seventy: versions and sheet revisions, issues, their files and replies, the review round, meeting and minutes, BIM checks, and the rooms on a PDF drawing. It finds them more often when you ask in German, and the tools it used before still work.",
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, findet Review-Aufgaben jetzt in 16 Tools statt in mehr als siebzig: Versionen und Planrevisionen, Issues, zugehörige Dateien und Antworten, die Prüfrunde, Besprechung und Protokoll, BIM-Prüfungen sowie Räume auf einer PDF-Zeichnung. Wenn Sie auf Deutsch fragen, findet er diese Aufgaben häufiger. Die bisher verwendeten Tools funktionieren weiterhin."
   },

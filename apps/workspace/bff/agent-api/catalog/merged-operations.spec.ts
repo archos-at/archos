@@ -50,7 +50,7 @@ describe('project operations', () => {
     permissions: [],
     featureFlags: null,
   }
-  const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+  const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
 
   function routeOf(op: Parameters<typeof routeCall>[0], input: Record<string, unknown>): string {
     const call = routeCall(op, input)
@@ -121,7 +121,7 @@ describe('project operations', () => {
     })
 
     it('names the routes of a direct-writing variant in the in-product agent’s call-operation, never an op#variant key', () => {
-      const text = metaToolsFor({ actor: AGENT_KIND })['call-operation'].description
+      const text = metaToolsFor({ credential: 'turn' })['call-operation'].description
       expect(text).toContain('project-intake-reading-record, project-intake-reading-withdraw')
       expect(text).not.toContain('#')
     })
@@ -141,7 +141,7 @@ describe('review operations', () => {
     permissions: [],
     featureFlags: null,
   }
-  const agent: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+  const agent: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
 
   function routed(op: Parameters<typeof routeCall>[0], input: Record<string, unknown>) {
     const call = routeCall(op, input)
@@ -230,7 +230,7 @@ describe('conversation operations', () => {
     permissions: [],
     featureFlags: null,
   }
-  const agent: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+  const agent: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
 
   type Given = OperationInput & { readonly act?: string; readonly view?: string }
 
@@ -317,8 +317,8 @@ describe('collaboration operations', () => {
     permissions: [],
     featureFlags: null,
   }
-  const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
-  const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
+  const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
+  const inProduct: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [] }
 
   type Given = OperationInput & { readonly act?: string; readonly view?: string; readonly of?: string; readonly scope?: string }
 
@@ -473,8 +473,8 @@ describe('office operations', () => {
     permissions: [],
     featureFlags: null,
   }
-  const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
-  const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
+  const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
+  const inProduct: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [] }
 
   type Given = OperationInput & { readonly act?: string; readonly view?: string }
 
@@ -574,8 +574,8 @@ describe('document operations', () => {
     permissions: [],
     featureFlags: null,
   }
-  const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
-  const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
+  const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
+  const inProduct: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [] }
 
   type Given = OperationInput & { readonly act?: string; readonly view?: string; readonly how?: string; readonly as?: string; readonly mode?: string }
 

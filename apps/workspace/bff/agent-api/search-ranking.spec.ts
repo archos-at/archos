@@ -22,9 +22,9 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const agent: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+const agent: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
 const flagged: AgentPrincipal = { ...agent, session: { ...session, featureFlags: [...REGISTRY_FLAG_SLUGS] } }
-const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
+const inProduct: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [] }
 
 function topNames(query: string, limit = 3, principal: AgentPrincipal = agent): string[] {
   const result = searchOperations({ principal }, { query, limit })

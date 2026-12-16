@@ -70,9 +70,9 @@ const session = {
 }
 const operatorAgent: AgentPrincipal = {
   actor: 'external_agent',
+  credential: 'person',
   clientId: 'client_claude',
   scopes: [SENSITIVE_SCOPE],
-  sensitiveOptIns: ['access', 'secret', 'control'],
   session,
   door: 'platform',
 }
