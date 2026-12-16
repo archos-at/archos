@@ -151,10 +151,10 @@ describe('shelf belongs to the variants that are a shelf pair, not to the whole 
   })
 
   it('outlines shelf as optional, saying which values take it', () => {
-    const outline = outlineSchemaOf(mixed) as Schema
+    const outline = outlineSchemaOf(mixed, ['folders', 'run']) as Schema
     expect(outline.required ?? []).not.toContain('shelf')
     expect(outline.properties.shelf?.description).toContain('with view folders only')
-    expect((outlineSchemaOf(folderList) as Schema).required).toContain('shelf')
+    expect((outlineSchemaOf(folderList, ['folders', 'bin']) as Schema).required).toContain('shelf')
   })
 
   it('gives shelf only to the pair’s own schema, and keeps the single route’s params whole', () => {

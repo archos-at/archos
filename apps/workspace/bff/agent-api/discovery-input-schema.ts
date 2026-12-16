@@ -41,16 +41,18 @@ function cachedSchema(key: string, build: () => JsonSchemaNode): JsonSchemaNode 
   return schema
 }
 
-export function inputSchemaOf(op: DoorOperation): JsonSchemaNode {
+export function inputSchemaOf(op: AgentOperation): JsonSchemaNode
+export function inputSchemaOf(op: DoorOperation, shown: readonly string[]): JsonSchemaNode
+export function inputSchemaOf(op: DoorOperation, shown: readonly string[] = []): JsonSchemaNode {
   if (!isMerged(op)) return cachedSchema(op.name, () => schemaOf(op))
-  return cachedSchema(op.name, () => withSlotBranches(op, outlineSchemaOf(op)))
+  return cachedSchema(`${op.name}(${shown.join(',')})`, () => withSlotBranches(op, shown, outlineSchemaOf(op, shown)))
 }
 
-function withSlotBranches(op: MergedOperation, outline: JsonSchemaNode): JsonSchemaNode {
+function withSlotBranches(op: MergedOperation, shown: readonly string[], outline: JsonSchemaNode): JsonSchemaNode {
   const properties = { ...(outline.properties as Record<string, JsonSchemaNode>) }
   for (const slot of ['params', 'query', 'body'] as const) {
     if (!properties[slot]) continue
-    const branches = Object.keys(op.variants).flatMap((value) => {
+    const branches = shown.flatMap((value) => {
       const node = (variantSchemaOf(op, value).properties as Record<string, JsonSchemaNode>)[slot]
       return node ? [{ ...node, description: `With ${op.discriminator} ${value}.${node.description ? ` ${String(node.description)}` : ''}` }] : []
     })
@@ -78,9 +80,11 @@ function discriminatorSchema(op: MergedOperation, values: readonly string[]): Js
   return { type: 'string', enum: [...values], description: `${lines}.${defaulted}` }
 }
 
-export function outlineSchemaOf(op: MergedOperation): JsonSchemaNode {
-  const values = Object.keys(op.variants)
-  const routes = Object.values(op.variants).map((routes) => (isShelfRoutes(routes) ? routes.project : routes))
+export function outlineSchemaOf(op: MergedOperation, values: readonly string[]): JsonSchemaNode {
+  const routes = values.map((value) => {
+    const variant = op.variants[value] as VariantRoutes
+    return isShelfRoutes(variant) ? variant.project : variant
+  })
   const slots = (['params', 'query', 'body'] as const).filter((slot) => routes.some((route) => route[slot]))
   const shelf = shelfSchema(op, values)
   const properties: Record<string, JsonSchemaNode> = {

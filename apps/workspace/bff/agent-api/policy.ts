@@ -10,6 +10,7 @@ import {
   type Sensitivity,
   annotationsOf,
   isMerged,
+  routesOf,
   variantRoutesOf,
 } from './operation'
 import type { AgentPrincipal } from './principal'
@@ -83,14 +84,21 @@ export function findVisibleRouteOperation(principal: AgentPrincipal, name: strin
   return op && !isMerged(op) ? op : undefined
 }
 
+export function visibleVariants(principal: AgentPrincipal, op: MergedOperation): string[] {
+  return Object.entries(op.variants)
+    .filter(([, routes]) => routesOf(routes).some((route) => canSee(principal, route)))
+    .map(([value]) => value)
+}
+
 export interface RouteRefusal {
   readonly refusal: string
   readonly code: 'VALIDATION_ERROR' | 'UNKNOWN_OPERATION'
 }
 
 export function visibleRoute(principal: AgentPrincipal, op: DoorOperation, input: OperationInput): RoutedCall | RouteRefusal {
-  const routed = routeCall(op, input)
-  if ('refusal' in routed) return { refusal: routed.refusal, code: 'VALIDATION_ERROR' }
+  const shown = isMerged(op) ? new Set(visibleVariants(principal, op)) : undefined
+  const routed = routeCall(op, input, shown && ((value) => shown.has(value)))
+  if ('refusal' in routed) return { refusal: routed.refusal, code: routed.unknownValue ? 'UNKNOWN_OPERATION' : 'VALIDATION_ERROR' }
   if (!isMerged(op) || canSee(principal, routed.op)) return routed
   return {
     refusal: `Unknown operation "${op.name}" with ${op.discriminator} "${routed.variant}". Use search-operations to find the right name.`,

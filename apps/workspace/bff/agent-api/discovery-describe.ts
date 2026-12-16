@@ -8,8 +8,7 @@ import { pinnedToolRefusal, refusalStatusOf, unknownOperation } from './discover
 import { inputSchemaOf, outlineSchemaOf, variantSchemaOf } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
 import { type MergedOperation, type VariantRoutes, annotationsOf, isShelfRoutes } from './operation'
-import { canSee, findVisibleBackendOperation, findVisibleOperation } from './policy'
-import type { AgentPrincipal } from './principal'
+import { findVisibleBackendOperation, findVisibleOperation, visibleVariants } from './policy'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
 const describeInput = z.object({
@@ -34,16 +33,10 @@ function routeDescription(routes: VariantRoutes): string {
   return `On a project: ${routes.project.description} On the office shelf: ${routes.office.description}`
 }
 
-function visibleValues(principal: AgentPrincipal, op: MergedOperation): string[] {
-  return Object.entries(op.variants)
-    .filter(([, routes]) => (isShelfRoutes(routes) ? [routes.project, routes.office] : [routes]).some((route) => canSee(principal, route)))
-    .map(([value]) => value)
-}
-
 function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string | undefined, variant: string | undefined): Described {
-  const values = visibleValues(ctx.principal, op)
+  const values = visibleVariants(ctx.principal, op)
   if (variant === undefined) {
-    const view = schemaView(op.name, outlineSchemaOf(op), field)
+    const view = schemaView(op.name, outlineSchemaOf(op, values), field)
     if ('refusal' in view) return view
     const variants = Object.fromEntries(values.map((value) => [value, (op.variants[value] as VariantRoutes).summary]))
     return {

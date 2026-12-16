@@ -49,7 +49,9 @@ and a verb, with the routes below them unchanged.
   picks, while the MCP tool annotation stays worst case (one destructive
   variant makes the tool `destructiveHint`); a merged operation is visible if
   any variant is, and a call to a variant the principal may not use is refused
-  as an unknown operation; `agent_operation_called` records `operation` (the
+  exactly as a value that does not exist (`UNKNOWN_OPERATION`); that refusal,
+  the outline's enum and the tools-mode schema name only the values the caller
+  may use; `agent_operation_called` records `operation` (the
   merged name) and `variant`, for an old name too; `script-run` refuses a
   destructive variant as it refuses a destructive operation.
 - **The ratchet.** `agent-catalog-ceiling.spec.ts` fails when the office door
@@ -158,10 +160,11 @@ from an outside agent except browser plumbing and the intake job's own writes.
 5. **Sensitive acts stay in three operations** (`access-change`,
    `control-change`, `organization-secret-change`), one sensitivity class each,
    so the opt-in entitlements still map one to one.
-6. **A withheld variant's name still shows.** The refusal for an unknown value,
-   the outline's enum and the schema cache list every variant, also one the
-   caller may not run. Folders withhold none, so nothing leaks today; the first
-   slice that withholds a variant (PR 2) filters all three by `visibleRoute`.
+6. **A withheld variant's name could show.** Closed in PR 2: the refusal for
+   an unknown value, the outline's enum and the tools-mode schema (cached per
+   set of shown values) list only the variants `visibleVariants` grants the
+   caller, and a withheld value is refused word for word as one that does not
+   exist.
 
 ## Slicing
 
