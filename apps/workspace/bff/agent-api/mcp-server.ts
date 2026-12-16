@@ -177,7 +177,7 @@ function registerScriptRun(server: McpServer, ctx: McpCallContext): void {
       inputSchema: fromJsonSchema(SCRIPT_RUN_TOOL.inputSchema as JsonSchemaInput),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    (args: unknown) => runScript(ctx, args),
+    (args: unknown, req: ServerContext) => runScript(ctx, args, req.mcpReq.signal),
   )
 }
 

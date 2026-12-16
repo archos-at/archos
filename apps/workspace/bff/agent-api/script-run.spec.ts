@@ -60,7 +60,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const outside = { principal: { actor: 'external_agent', door: 'office' }, mode: 'discovery' } as never
+const outside = {
+  principal: { actor: 'external_agent', door: 'office', session: { organizationId: 'o1', userId: 'u1' } },
+  mode: 'discovery',
+} as never
 
 function callsThen(calls: Array<{ name: string; args: unknown }>, finish: (replies: unknown[]) => unknown) {
   return (socket: WebSocket) => {
@@ -134,21 +137,21 @@ describe('script-run, code mode for an outside agent', () => {
     expect(received).toHaveLength(0)
   })
 
-  it('returns files up to 4 MiB in all and names the rest', async () => {
+  it('returns files up to 4 MiB of base64 in all and names the rest', async () => {
     const big = 4 * 1024 * 1024
     script = callsThen([], () => ({
       status: 'ok',
       value: null,
       files: [
         { path: '/workspace/a.csv', base64: 'YQ==', size: 1 },
-        { path: '/workspace/b.pdf', base64: 'eA==', size: big },
+        { path: '/workspace/b.pdf', base64: 'e'.repeat(big), size: (big / 4) * 3 },
       ],
     }))
     const result = await runScript(outside, { source: 'x' })
     const files = (result.structuredContent as { files: Array<{ path: string; base64?: string }> }).files
 
     expect(files[0].base64).toBe('YQ==')
-    expect(files[1]).toEqual({ path: '/workspace/b.pdf', size: big })
+    expect(files[1]).toEqual({ path: '/workspace/b.pdf', size: (big / 4) * 3 })
     expect((result.content?.[0] as { text: string }).text).toContain('/workspace/b.pdf')
   })
 
@@ -157,5 +160,47 @@ describe('script-run, code mode for an outside agent', () => {
     const result = await runScript(outside, { source: 'x' })
     expect(result.isError).toBe(true)
     expect(result.structuredContent).toMatchObject({ status: 'error', stderr: 'TypeError: x' })
+  })
+
+  it('does not run a script again once it has called an operation, and says which calls ran', async () => {
+    callOperationTool.mockResolvedValue({ content: [{ type: 'text', text: '{}' }], structuredContent: {} })
+    script = (socket) => {
+      socket.on('message', () => socket.send(JSON.stringify({ type: 'result', status: 503, body: { error: 'browser busy' } })))
+      socket.send(JSON.stringify({ type: 'tool_call', id: 0, name: 'project_list', args: {} }))
+    }
+    const result = await runScript(outside, { source: 'x', operations: ['project-list'] })
+
+    expect(received).toHaveLength(1)
+    expect(result.isError).toBe(true)
+    expect(result.structuredContent).toMatchObject({ calls: [{ operation: 'project-list', ok: true }] })
+    expect((result.content?.[0] as { text: string }).text).toContain('project-list ok')
+  })
+
+  it('names the calls that ran when the runner breaks off without a result', async () => {
+    callOperationTool.mockResolvedValue({ content: [{ type: 'text', text: '{}' }], structuredContent: {} })
+    script = (socket) => {
+      socket.on('message', () => socket.close())
+      socket.send(JSON.stringify({ type: 'tool_call', id: 0, name: 'project_list', args: {} }))
+    }
+    const result = await runScript(outside, { source: 'x', operations: ['project-list'] })
+
+    expect(result.isError).toBe(true)
+    expect((result.content?.[0] as { text: string }).text).toContain('may have happened')
+  })
+
+  it('runs two scripts at a time per person and ends a run its caller cancelled', async () => {
+    script = () => {}
+    const first = new AbortController()
+    const second = new AbortController()
+    const running = [runScript(outside, { source: 'x' }, first.signal), runScript(outside, { source: 'x' }, second.signal)]
+    await vi.waitFor(() => expect(received).toHaveLength(2))
+
+    const third = await runScript(outside, { source: 'x' })
+    expect(third.structuredContent).toMatchObject({ problem: { status: 429, code: 'RATE_LIMITED' } })
+
+    first.abort()
+    second.abort()
+    const ended = await Promise.all(running)
+    expect(ended.map((result) => (result.structuredContent as { problem: { code: string } }).problem.code)).toEqual(['CANCELLED', 'CANCELLED'])
   })
 })

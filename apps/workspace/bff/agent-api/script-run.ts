@@ -27,6 +27,10 @@ export const SCRIPT_LIMITS = Object.freeze({
 const OPEN_TIMEOUT_MS = 10_000
 const BUSY_RETRIES = 3
 const BUSY_BACKOFF_MS = 500
+const RUNS_PER_PERSON = 2
+const TEXT_VALUE_CHARS = 64_000
+
+const runningFor = new Map<string, number>()
 
 export function codeRunnerUrl(): string | null {
   const url = process.env.CODE_RUNNER_URL?.trim()
@@ -50,9 +54,10 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     '`value`. It calls only the operations named in `operations`: `import { tools } from "agent-tools"`, then ' +
     '`await tools.project_list({ query: {} })` (the name with _ for -; the argument is what call-operation takes as `input`, ' +
     'for an agent read tool its own arguments). A refused call throws its reason. Destructive operations and decisions ' +
-    'only the person makes are refused inside a script: call them on their own. Files it writes under /workspace come ' +
+    'only the person makes are refused inside a script: call them on their own. Give each write an `idempotencyKey` in ' +
+    'its input, so running the script again repeats none of them. Files it writes under /workspace come ' +
     'back base64 (4 MiB in all); docx, exceljs, pdf-lib, papaparse, mathjs, date-fns, jszip, vega-lite and pptxgenjs ' +
-    'can be imported. At most 50 calls and 180 s.',
+    'can be imported. At most 50 calls and 180 s, and two runs at a time per person.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -119,6 +124,8 @@ type CallAnswer = (operation: string, args: unknown) => Promise<ToolReply>
 
 class RunnerUnavailable extends Error {}
 
+class RunCancelled extends Error {}
+
 function socketUrl(base: string): string {
   const trimmed = base.replace(/\/+$/, '')
   return `${trimmed.replace(/^http/, 'ws')}/run`
@@ -179,23 +186,40 @@ function toolResultMessage(id: unknown, reply: ToolReply): string {
   return JSON.stringify({ type: 'tool_result', id, ok: false, error })
 }
 
-function exchange(url: string, payload: Record<string, unknown>, answer: CallAnswer, deadlineMs: number): Promise<{ status: number; body: unknown }> {
+function exchange(
+  url: string,
+  payload: Record<string, unknown>,
+  answer: CallAnswer,
+  deadlineMs: number,
+  signal: AbortSignal | undefined,
+): Promise<{ status: number; body: unknown }> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url, { handshakeTimeout: OPEN_TIMEOUT_MS, maxPayload: 128 * 1024 * 1024 })
-    const timer = setTimeout(() => {
-      ws.terminate()
-      reject(new RunnerUnavailable('the code runner did not answer in time'))
-    }, deadlineMs)
+    let settled = false
     const settle = (fn: () => void) => {
+      if (settled) return
+      settled = true
       clearTimeout(timer)
+      signal?.removeEventListener('abort', cancel)
       fn()
     }
+    const timer = setTimeout(() => {
+      settle(() => reject(new RunnerUnavailable('the code runner did not answer in time')))
+      ws.terminate()
+    }, deadlineMs)
+    const cancel = () => {
+      settle(() => reject(new RunCancelled('the caller cancelled the run')))
+      ws.terminate()
+    }
+    if (signal?.aborted) return cancel()
+    signal?.addEventListener('abort', cancel, { once: true })
     ws.on('open', () => ws.send(JSON.stringify({ type: 'run', ...payload })))
     ws.on('unexpected-response', (_req, res) => {
       settle(() => resolve({ status: res.statusCode ?? 502, body: {} }))
       ws.terminate()
     })
     ws.on('message', (raw) => {
+      if (settled) return
       let message: unknown
       try {
         message = JSON.parse(String(raw))
@@ -213,7 +237,7 @@ function exchange(url: string, payload: Record<string, unknown>, answer: CallAns
         void answer(String(message.name ?? ''), message.args)
           .catch((): ToolReply => ({ ok: false, error: `the call to ${String(message.name)} failed on the server` }))
           .then((reply) => {
-            if (ws.readyState === WebSocket.OPEN) ws.send(toolResultMessage(id, reply))
+            if (!settled && ws.readyState === WebSocket.OPEN) ws.send(toolResultMessage(id, reply))
           })
       }
     })
@@ -222,11 +246,18 @@ function exchange(url: string, payload: Record<string, unknown>, answer: CallAns
   })
 }
 
-async function runUntilFree(url: string, payload: Record<string, unknown>, answer: CallAnswer, deadlineMs: number) {
-  let answered = await exchange(url, payload, answer, deadlineMs)
-  for (let attempt = 0; attempt < BUSY_RETRIES && answered.status === 503; attempt++) {
+async function runUntilFree(
+  url: string,
+  payload: Record<string, unknown>,
+  answer: CallAnswer,
+  deadlineMs: number,
+  signal: AbortSignal | undefined,
+  calls: readonly ScriptCall[],
+) {
+  let answered = await exchange(url, payload, answer, deadlineMs, signal)
+  for (let attempt = 0; attempt < BUSY_RETRIES && answered.status === 503 && calls.length === 0; attempt++) {
     await new Promise((done) => setTimeout(done, BUSY_BACKOFF_MS * (attempt + 1)))
-    answered = await exchange(url, payload, answer, deadlineMs)
+    answered = await exchange(url, payload, answer, deadlineMs, signal)
   }
   return answered
 }
@@ -253,10 +284,19 @@ function runnerBody(body: unknown): RunnerBody {
 function inlineFiles(files: RunnerFile[]): Array<{ path: string; size: number; base64?: string }> {
   let budget = SCRIPT_LIMITS.maxInlineFileBytes
   return files.map((file) => {
-    if (file.size > budget) return { path: file.path, size: file.size }
-    budget -= file.size
+    if (file.base64.length > budget) return { path: file.path, size: file.size }
+    budget -= file.base64.length
     return file
   })
+}
+
+function valueText(value: unknown): string {
+  const text = JSON.stringify(value) ?? 'null'
+  return text.length <= TEXT_VALUE_CHARS ? text : `${text.slice(0, TEXT_VALUE_CHARS)}… (cut here; structuredContent.value holds all of it)`
+}
+
+function callsText(calls: readonly ScriptCall[]): string {
+  return calls.map((call) => `${call.operation} ${call.ok ? 'ok' : 'refused'}`).join(', ')
 }
 
 export function scriptResult(body: RunnerBody, calls: ScriptCall[]): CallToolResult {
@@ -266,9 +306,17 @@ export function scriptResult(body: RunnerBody, calls: ScriptCall[]): CallToolRes
   const note = left.length > 0 ? `\nOver the 4 MiB returned: ${left.join(', ')}. Write less, or file them from the script.` : ''
   const failed = calls.filter((call) => !call.ok).length
   const head = `Run ${body.status} in ${body.durationMs} ms; ${calls.length} call${calls.length === 1 ? '' : 's'}${failed ? `, ${failed} refused` : ''}.`
+  const lines = [
+    `${head}${note}`,
+    `value: ${valueText(body.value)}`,
+    ...(body.stdout ? [`stdout: ${body.stdout}`] : []),
+    ...(body.stderr ? [`stderr: ${body.stderr}`] : []),
+    ...(files.length > 0 ? [`files: ${files.map((file) => `${file.path} (${file.size} bytes${file.base64 === undefined ? ', not returned' : ''})`).join(', ')}`] : []),
+    ...(calls.length > 0 ? [`calls: ${callsText(calls)}`] : []),
+  ]
   return {
     ...(body.status === 'ok' ? {} : { isError: true }),
-    content: [{ type: 'text', text: `${head}${note}\n${JSON.stringify(structured)}` }],
+    content: [{ type: 'text', text: lines.join('\n') }],
     structuredContent: structured,
   }
 }
@@ -286,7 +334,20 @@ function declaredOperations(principal: AgentPrincipal, names: readonly string[])
   return declared
 }
 
-export async function runScript(ctx: McpCallContext, args: unknown): Promise<CallToolResult> {
+const RUN_STATUS: Readonly<Record<string, number>> = { ok: 200, timeout: 408 }
+
+function brokenOff(text: string, status: number, code: string, calls: readonly ScriptCall[]): CallToolResult {
+  const failure = problemFailure(text, status, code)
+  if (calls.length === 0) return failure
+  const ran = `${text} ${calls.length} call${calls.length === 1 ? '' : 's'} ran first (${callsText(calls)}); a write among them may have happened, so check before running the script again.`
+  return { ...failure, content: [{ type: 'text', text: ran }], structuredContent: { ...failure.structuredContent, calls } }
+}
+
+function personKey(principal: AgentPrincipal): string {
+  return `${principal.session.organizationId}:${principal.session.userId}`
+}
+
+export async function runScript(ctx: McpCallContext, args: unknown, signal?: AbortSignal): Promise<CallToolResult> {
   const startedAt = Date.now()
   const record = (status: number) => recordOperationCalled(ctx, { operation: SCRIPT_RUN, domain: null, decision: 'run', status, startedAt })
   const url = codeRunnerUrl()
@@ -304,28 +365,55 @@ export async function runScript(ctx: McpCallContext, args: unknown): Promise<Cal
     record(400)
     return problemFailure(declared, 400, 'VALIDATION_ERROR')
   }
+  const key = personKey(ctx.principal)
+  const running = runningFor.get(key) ?? 0
+  if (running >= RUNS_PER_PERSON) {
+    record(429)
+    return problemFailure(`${RUNS_PER_PERSON} scripts are already running for this person. Wait for one to finish.`, 429, 'RATE_LIMITED')
+  }
+  runningFor.set(key, running + 1)
   const calls: ScriptCall[] = []
   try {
-    const answered = await run(url, parsed.data, declared, answerer(ctx, declared, calls))
+    const answered = await run(url, parsed.data, declared, answerer(ctx, declared, calls), signal, calls)
     if (answered.status === 400) {
       record(400)
       const error = isRecord(answered.body) && typeof answered.body.error === 'string' ? answered.body.error : 'bad request'
-      return problemFailure(`The runner refused the script: ${error}`, 400, 'VALIDATION_ERROR')
+      return brokenOff(`The runner refused the script: ${error}`, 400, 'VALIDATION_ERROR', calls)
+    }
+    if (answered.status === 503) {
+      record(503)
+      return brokenOff('The code runner is busy. Try again in a minute.', 503, 'UNAVAILABLE', calls)
     }
     if (answered.status !== 200) {
-      record(503)
-      return problemFailure('The code runner is busy. Try again in a minute.', 503, 'UNAVAILABLE')
+      record(answered.status)
+      return brokenOff(`The code runner failed with status ${answered.status}.`, 502, 'UPSTREAM_ERROR', calls)
     }
-    record(200)
-    return scriptResult(runnerBody(answered.body), calls)
+    const body = runnerBody(answered.body)
+    record(RUN_STATUS[body.status] ?? 500)
+    return scriptResult(body, calls)
   } catch (error) {
+    if (error instanceof RunCancelled) {
+      record(499)
+      return brokenOff('The run was cancelled.', 499, 'CANCELLED', calls)
+    }
     if (!(error instanceof RunnerUnavailable)) console.error('[mcp] script-run failed', error)
     record(503)
-    return problemFailure('The code runner could not be reached. Try again in a minute.', 503, 'UNAVAILABLE')
+    return brokenOff('The code runner could not be reached or broke off the run.', 503, 'UNAVAILABLE', calls)
+  } finally {
+    const left = (runningFor.get(key) ?? 1) - 1
+    if (left > 0) runningFor.set(key, left)
+    else runningFor.delete(key)
   }
 }
 
-function run(url: string, input: ScriptInput, declared: ReadonlyMap<string, string>, answer: CallAnswer) {
+function run(
+  url: string,
+  input: ScriptInput,
+  declared: ReadonlyMap<string, string>,
+  answer: CallAnswer,
+  signal: AbortSignal | undefined,
+  calls: readonly ScriptCall[],
+) {
   const timeoutMs = (input.timeoutSeconds ?? SCRIPT_LIMITS.defaultSeconds) * 1000
   const payload = {
     source: input.source,
@@ -335,5 +423,5 @@ function run(url: string, input: ScriptInput, declared: ReadonlyMap<string, stri
     timeoutMs,
     tools: [...declared.keys()],
   }
-  return runUntilFree(socketUrl(url), payload, answer, timeoutMs + 30_000)
+  return runUntilFree(socketUrl(url), payload, answer, timeoutMs + 30_000, signal, calls)
 }

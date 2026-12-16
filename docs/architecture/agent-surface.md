@@ -690,7 +690,11 @@ rights, the exposure config, the read gate. Inside a script an operation the
 confirmation gate would put to the person (`needsThePerson` in `confirmation.ts`: a
 destructive write, a decision only the person makes) is refused with the advice to call
 it on its own, because a script cannot stop for the person's yes. The run returns its
-value, output, its calls and the files it wrote, base64 up to 4 MiB in all.
+value, output, its calls and the files it wrote, base64 up to 4 MiB in all. A run
+that breaks off after a call is never retried, and its answer names the calls that ran,
+because a write among them may have happened; a script gives each write an
+`idempotencyKey` so a second run repeats none. A person has at most two runs at a time
+per pod, and cancelling the MCP request ends the run.
 
 ## Surface parity: canvas and chat
 
