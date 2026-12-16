@@ -1,3 +1,5 @@
+import { installLayoutObservers } from '@/test-utils/layout-observers'
+import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest'
@@ -5,6 +7,9 @@ import { buildCitationModel, type CitationRef } from '../lib/citations'
 import type { CitationSource } from '../types'
 import { SourcePreviewChip } from './SourcePreview'
 import { resetSourcePreviewIndexCache } from './source-preview/source-preview-index'
+
+const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
+vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
 
 const startDocumentDownload = vi.fn(async (_id: string, _filename: string) => true)
 vi.mock('@/lib/documents/download', () => ({
@@ -222,8 +227,7 @@ describe('SourcePreviewChip', () => {
     await user.click(chip)
 
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Brandschutzkonzept')).toBeInTheDocument()
-    expect(within(dialog).getByText('Project document')).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: 'Brandschutzkonzept' })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/documents/doc-1/preview')
     const byNameCall = fetchMock.mock.calls.find(([url]) => String(url) === '/api/documents/by-name')
     expect(JSON.parse(String(byNameCall?.[1]?.body))).toEqual({
@@ -291,8 +295,9 @@ describe('SourcePreviewChip', () => {
 
     const dialog = await screen.findByRole('dialog')
     expect(fetchMock).toHaveBeenCalledWith('/api/documents/doc-word/preview')
-    expect(within(dialog).getByText('PDF preview of the original')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: /Download original/ }))
+    expect(dialog).toHaveAccessibleDescription('PDF preview of the original')
+    await user.click(within(dialog).getByRole('button', { name: 'Actions for “Raumprogramm”' }))
+    await user.click(await screen.findByRole('menuitem', { name: /Download original/ }))
     expect(startDocumentDownload).toHaveBeenCalledWith('doc-word', 'Raumprogramm.docx')
   })
 
@@ -502,13 +507,18 @@ describe('SourcePreviewChip', () => {
 })
 
 describe('a document read at several pages', () => {
+  const restoreObservers = { current: () => {} }
+
   beforeEach(() => {
     resetSourcePreviewIndexCache()
     fetchMock.mockClear()
     vi.stubGlobal('fetch', fetchMock)
+    pdf.pages = Array.from({ length: 14 }, () => ({ items: [] }))
+    restoreObservers.current = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH })
   })
 
   afterEach(() => {
+    restoreObservers.current()
     vi.unstubAllGlobals()
   })
 
@@ -549,59 +559,69 @@ describe('a document read at several pages', () => {
       ],
     })
 
-  const openRail = async (user: ReturnType<typeof userEvent.setup>) => {
+  const openDocument = async (user: ReturnType<typeof userEvent.setup>) => {
     const [document] = readAtSeveralPages()
     render(<SourcePreviewChip citation={{ document: document! }} />)
     await user.click(
       await screen.findByRole('button', { name: 'Preview source: Brandschutzkonzept' })
     )
-    const dialog = await screen.findByRole('dialog')
-    return within(dialog).getByRole('navigation', { name: /passages in this document/i })
+    return within(await screen.findByRole('dialog'))
   }
 
-  test('every passage is reachable from the dialog, not just the first', async () => {
-    const user = userEvent.setup()
-    const rail = await openRail(user)
-    const entries = within(rail).getAllByRole('listitem')
+  const openPassages = async (user: ReturnType<typeof userEvent.setup>) => {
+    const dialog = await openDocument(user)
+    await user.click(await dialog.findByRole('button', { name: 'Passage 1 of 3' }))
+    return dialog.getByRole('navigation', { name: /passages in this document/i })
+  }
 
+  test('the document opens at the first passage, and the next one is one press away', async () => {
+    const user = userEvent.setup()
+    const dialog = await openDocument(user)
+    expect(dialog.queryByRole('navigation', { name: /passages in this document/i })).toBeNull()
+    expect(await dialog.findByRole('button', { name: 'Previous passage' })).toBeDisabled()
+
+    await user.click(dialog.getByRole('button', { name: 'Next passage' }))
+    await user.click(dialog.getByRole('button', { name: 'Next passage' }))
+    expect(dialog.getByRole('button', { name: 'Next passage' })).toBeDisabled()
+    await user.click(dialog.getByRole('button', { name: 'Passage 3 of 3' }))
+
+    const list = dialog.getByRole('navigation', { name: /passages in this document/i })
+    const entries = within(list).getAllByRole('listitem')
     expect(entries.map((entry) => entry.textContent)).toEqual([
       '[1]p. 3Fluchtwege sind freizuhalten.',
       '[2]p. 9',
       'Readp. 14',
     ])
+    expect(within(entries[2]!).getByRole('button')).toHaveAttribute('aria-current', 'true')
 
-    const buttons = entries.map((entry) => within(entry).getByRole('button'))
-    expect(buttons[0]).toHaveAttribute('aria-current', 'true')
-
-    await user.click(buttons[1]!)
-    expect(buttons[1]).toHaveAttribute('aria-current', 'true')
-    expect(buttons[0]).not.toHaveAttribute('aria-current')
+    await user.click(within(entries[1]!).getByRole('button'))
+    expect(within(entries[1]!).getByRole('button')).toHaveAttribute('aria-current', 'true')
+    expect(dialog.getByRole('button', { name: 'Passage 2 of 3' })).toHaveAttribute('aria-expanded', 'true')
   })
 
-  test('the stepper reads straight through, and stops at the ends', async () => {
+  test('the arrow keys read straight through, and stop at the ends', async () => {
     const user = userEvent.setup()
-    const rail = await openRail(user)
-    const next = within(rail).getByRole('button', { name: 'Next passage' })
-    const previous = within(rail).getByRole('button', { name: 'Previous passage' })
+    const list = await openPassages(user)
     const current = () =>
-      within(rail)
+      within(list)
         .getAllByRole('listitem')
         .findIndex((entry) => within(entry).getByRole('button').getAttribute('aria-current'))
 
+    within(list).getAllByRole('button')[0]!.focus()
     expect(current()).toBe(0)
-    expect(previous).toBeDisabled()
+    await user.keyboard('{ArrowUp}')
+    expect(current()).toBe(0)
 
-    await user.click(next)
-    expect(current()).toBe(1)
-    await user.click(next)
+    await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(current()).toBe(2)
-    expect(next).toBeDisabled()
+    await user.keyboard('{ArrowDown}')
+    expect(current()).toBe(2)
 
-    await user.click(previous)
+    await user.keyboard('{ArrowUp}')
     expect(current()).toBe(1)
   })
 
-  test('a document read at ONE page still gets the rail, without a stepper', async () => {
+  test('a document read at ONE page shows that passage alone, with nothing to step through', async () => {
     const user = userEvent.setup()
     const [document] = buildCitationModel({
       citations: [
@@ -623,14 +643,10 @@ describe('a document read at several pages', () => {
       await screen.findByRole('button', { name: 'Preview source: Brandschutzkonzept' })
     )
 
-    const dialog = await screen.findByRole('dialog')
-    const rail = within(dialog).getByRole('navigation', { name: /passages in this document/i })
-    expect(within(rail).getAllByRole('listitem').map((entry) => entry.textContent)).toEqual([
-      '[1]p. 3Fluchtwege sind freizuhalten.',
-    ])
-    expect(within(rail).getByRole('button')).toHaveAttribute('aria-current', 'true')
-    expect(within(rail).queryByRole('button', { name: 'Next passage' })).toBeNull()
-    expect(within(rail).queryByRole('button', { name: 'Previous passage' })).toBeNull()
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.queryByTestId('citation-loci-toggle')).toBeNull()
+    expect(dialog.queryByRole('button', { name: 'Next passage' })).toBeNull()
+    expect(dialog.queryByRole('navigation', { name: /passages in this document/i })).toBeNull()
   })
 })
 

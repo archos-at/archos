@@ -132,23 +132,28 @@ export const CopiedAnnouncement: FC<{ copied: boolean }> = ({ copied }) => {
   )
 }
 
+export const useSourceCitationCopy = (): ((citation: CitationRef, onCopied: () => void) => Promise<void>) => {
+  const t = useTranslations(chatCopy)
+  const styles = useCitationStyles()
+  return (citation, onCopied) =>
+    copyText(
+      citation.locus?.snippet
+        ? toQuoteList([citation], new Date(), styles)
+        : toTechnicalText(citation, new Date(), styles),
+      onCopied,
+      t('answerSources.copyFailed')
+    )
+}
+
 export const CopySourceCitationButton: FC<{ citation: CitationRef; iconOnly?: boolean }> = ({
   citation,
   iconOnly = false,
 }) => {
   const t = useTranslations(chatCopy)
-  const styles = useCitationStyles()
+  const copySource = useSourceCitationCopy()
   const [copied, flashCopied] = useTransientFlag()
 
-  const handleCopy = async (): Promise<void> => {
-    await copyText(
-      citation.locus?.snippet
-        ? toQuoteList([citation], new Date(), styles)
-        : toTechnicalText(citation, new Date(), styles),
-      flashCopied,
-      t('answerSources.copyFailed')
-    )
-  }
+  const handleCopy = (): Promise<void> => copySource(citation, flashCopied)
 
   const name = t('answerSources.copyCitationAria', { label: citation.document.title })
 
