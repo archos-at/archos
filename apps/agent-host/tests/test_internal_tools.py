@@ -297,6 +297,33 @@ def test_it_states_the_file_kinds_the_bff_states_for_the_call(client: TestClient
     assert turn_states("pdf") is False
 
 
+def test_a_door_search_names_each_edition_and_where_it_binds(
+    client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
+):
+    from agent.common.knowledge_context import edition_note
+
+    notes: list[str | None] = []
+
+    async def search(_value: Any) -> str:
+        notes.append(edition_note(None, "code-4-2023.pdf", base=True))
+        return "passage text"
+
+    monkeypatch.setattr(fake_function, "ainvoke", search)
+    editions = [
+        {
+            "editionId": "edition:code-4-2023",
+            "label": "Edition May 2023",
+            "bindingIn": ["North", "South"],
+            "corpusFiles": ["code-4-2023.pdf"],
+        }
+    ]
+
+    _post(client, "knowledge_search", {"arguments": {"query": "Raumhöhe"}, "knowledge_editions": editions}, _headers())
+    _post(client, "knowledge_search", {"arguments": {"query": "Raumhöhe"}}, _headers())
+
+    assert notes == ["Edition May 2023; verbindlich in: North, South", None]
+
+
 def test_a_tool_run_through_the_door_may_not_write(
     client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
 ):

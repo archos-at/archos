@@ -67,6 +67,7 @@ READ_KEYS: dict[str, str] = {
     "undetermined": "undetermined",
     "sources": "sources",
     "sourcesDropped": "sources_dropped",
+    "editions": "editions",
 }
 
 IGNORED_KEYS: dict[str, str] = {}
@@ -115,6 +116,13 @@ def test_every_property_of_a_use_is_read_or_named_as_ignored() -> None:
     read = {DERIVED_USE_FIELDS.get(field.name, _camel(field.name)) for field in dataclasses.fields(EditionUse)}
     sent = set(CONTEXT["properties"]["uses"]["items"]["properties"])
     assert sorted(sent) == sorted(read | set(IGNORED_USE_KEYS))
+
+
+def test_every_property_of_an_edition_is_read() -> None:
+    from agent.common.knowledge_context import EditionBindings
+
+    edition = CONTEXT["properties"]["editions"]["items"]
+    assert sorted(edition["properties"]) == sorted(_camel(field.name) for field in dataclasses.fields(EditionBindings))
 
 
 def test_every_property_of_a_route_is_read() -> None:

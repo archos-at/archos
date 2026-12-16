@@ -21,8 +21,10 @@ import { MAX_TEXT_BYTES } from './dispatch'
 
 const requireProjectAccess = vi.hoisted(() => vi.fn())
 const resolveTurnContext = vi.hoisted(() => vi.fn())
+const knowledgeContextForTurn = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess }))
+vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn }))
 vi.mock('@/lib/turns/turn-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/turns/turn-context')>()),
   resolveTurnContext,
@@ -70,6 +72,7 @@ beforeEach(() => {
     projectId: PROJECT,
     memoryReflectionEnabled: false,
   })
+  knowledgeContextForTurn.mockResolvedValue({ editions: [] })
   backendAnswers(200, { tool: 'knowledge_search', result: 'passage' })
 })
 
@@ -219,6 +222,20 @@ describe('callBackendOperation', () => {
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'OIB 2' }, door_operation: 'passage-read' })
+  })
+
+  it('hands a search the editions of the guidelines and the Länder each binds in, which a door call has no turn to carry', async () => {
+    const editions = [{ editionId: 'edition:code-4-2023', label: 'Edition May 2023', bindingIn: ['North'], corpusFiles: ['code-4-2023.pdf'] }]
+    knowledgeContextForTurn.mockResolvedValue({ editions })
+
+    await callBackendOperation('knowledge-search', { query: 'Fluchtweg', shelf: 'base' }, session, { kind: 'external' })
+    await callBackendOperation('passage-read', { projectId: PROJECT, document: 'OIB 2' }, session, { kind: 'external', projectId: PROJECT })
+
+    const [search, read] = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string))
+    expect(knowledgeContextForTurn).toHaveBeenCalledTimes(1)
+    expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', null, undefined, null, 'operation')
+    expect(search.knowledge_editions).toEqual(editions)
+    expect(read).not.toHaveProperty('knowledge_editions')
   })
 
   it('forwards the door call’s traceparent, so the tool’s span sits in the door call’s Langfuse trace', async () => {

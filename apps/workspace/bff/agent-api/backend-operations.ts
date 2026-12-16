@@ -20,6 +20,8 @@ import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER } from '@/lib/conv
 import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 import type { Credential } from './exposure'
 import type { SignedTurn } from './principal'
+import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
+import type { ContextEdition } from '@/lib/base-knowledge/context/wire'
 
 export type { OperationResult }
 
@@ -44,6 +46,7 @@ export interface BackendOperation {
   readonly projectOptionalForBase?: true
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
+  readonly carriesEditions?: true
 }
 
 interface FixtureTool {
@@ -65,6 +68,7 @@ interface Entry {
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
   readonly chatOnlyArguments?: readonly string[]
+  readonly carriesEditions?: true
 }
 
 const ENTRIES = [
@@ -102,6 +106,7 @@ const ENTRIES = [
       'citation or a file name; an empty result says how to retry.',
     needsProject: true,
     projectOptionalForBase: true,
+    carriesEditions: true,
   },
   {
     name: 'passage-read',
@@ -357,6 +362,7 @@ function build(entry: Entry): BackendOperation {
     ...(entry.projectOptionalForBase ? { projectOptionalForBase: true as const } : {}),
     ...(entry.feature ? { feature: entry.feature } : {}),
     ...(entry.statedKinds ? { statedKinds: entry.statedKinds } : {}),
+    ...(entry.carriesEditions ? { carriesEditions: true as const } : {}),
   }
 }
 
@@ -439,6 +445,11 @@ function otherProjectRefusal(name: string, own: string | null): OperationResult 
   )
 }
 
+async function editionsFor(session: AuthorizedSession, projectId: string | null): Promise<ContextEdition[]> {
+  const context = await knowledgeContextForTurn(session.organizationId, projectId, undefined, null, 'operation')
+  return context.editions ?? []
+}
+
 export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
@@ -491,6 +502,7 @@ export async function callBackendOperation(
   }
 
   const { projectId: _ignored, ...toolArguments } = args
+  const editions = op.carriesEditions ? await editionsFor(session, projectId ?? null) : []
 
   try {
     const response = await fetch(`${base}/v1/internal/tools/${encodeURIComponent(op.tool)}`, {
@@ -505,6 +517,7 @@ export async function callBackendOperation(
         arguments: toolArguments,
         door_operation: op.name,
         ...(op.statedKinds ? { stated_kinds: op.statedKinds } : {}),
+        ...(editions.length > 0 ? { knowledge_editions: editions } : {}),
       }),
       cache: 'no-store',
       redirect: 'error',

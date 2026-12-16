@@ -14,6 +14,7 @@ import { assumedSubdivisionOf, subdivisionTerritories } from '@/lib/project-inta
 import { projectBuildings } from '../chain/building'
 import type { BuildingScope } from '../rulesets/applicability'
 import { loadGraph } from '../chain/load'
+import { loadEditionBindings } from '../chain/edition-bindings-load'
 import { readOrganizationCountries } from '../platform/entitlements'
 import { PROFILE_PROCEDURE_IDS, procedureFromProfile, profileHasProcedure } from '../time/profile-procedure'
 import { countryOf, resolveKnowledgeContext, type SiteLeaf } from './resolve'
@@ -114,6 +115,9 @@ async function resolveFor(organizationId: string, inputs: ContextDigestInputs, t
   const loaded = readsGraph && first ? await time('knowledge-graph', () => loadGraph(organizationId, first.territoryId)) : null
   const graph = loaded?.graph ?? (readsGraph ? null : { territories: new Map(), works: new Map(), editions: new Map(), relations: [] })
   const reference = first ? inputs.procedures[0]?.referenceDates[first.territoryId] : undefined
+  const bindingCountries = !inputs.homeCountry ? [] : !country ? inputs.entitled : readsGraph ? [country] : []
+  const editionBindings =
+    bindingCountries.length > 0 ? await time('knowledge-edition-bindings', () => loadEditionBindings(organizationId, bindingCountries)) : null
   const context = resolveKnowledgeContext({
     homeCountry: inputs.homeCountry,
     entitled: new Set(inputs.entitled),
@@ -126,6 +130,7 @@ async function resolveFor(organizationId: string, inputs: ContextDigestInputs, t
     procedures: inputs.procedures,
     packSeqs: inputs.packSeqs,
     building: inputs.buildings ?? null,
+    editionBindings,
   })
   const { sources, dropped } = await time('knowledge-sources', () => lookupSourcesFor(context.retrieval.countries))
   return {

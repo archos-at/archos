@@ -2,6 +2,7 @@ import { chainAt, resolveChain, roleRank } from '../chain/resolve'
 import { MAX_SOURCE_REFS } from '../chain/source-refs'
 import type { BuildingScope } from '../rulesets/applicability'
 import type { GraphEdition, KnowledgeGraph, ResolvedChain } from '../chain/graph'
+import { editionsOn, type EditionBindings } from '../chain/edition-bindings'
 import { nameOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '../chain/text'
 import { PLATFORM_FRESHNESS_DAYS } from '../platform/freshness'
 import type { ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind } from '../wire/vocab'
@@ -37,6 +38,7 @@ export interface ContextInputs {
   procedures: readonly ProcedureContext[]
   packSeqs: Readonly<Record<string, number>>
   building?: BuildingScope | null
+  editionBindings?: EditionBindings | null
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -75,6 +77,11 @@ function refusal(state: GateState, inputs: ContextInputs, leaves: Leaf[], retrie
     text: null,
     retrieval: { countries: retrieval },
   }
+}
+
+function withEditions(context: KnowledgeContext, inputs: ContextInputs): KnowledgeContext {
+  const editions = inputs.editionBindings ? editionsOn(inputs.editionBindings, inputs.date) : []
+  return editions.length > 0 ? { ...context, editions } : context
 }
 
 type Freshness = Pick<ContextUse, 'freshness' | 'lastCheckedAt'> & { stale: boolean; overdue: boolean }
@@ -195,9 +202,9 @@ function retrievalOf(graph: KnowledgeGraph, chain: readonly string[], country: s
 export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext {
   if (!inputs.homeCountry) return refusal('organization_unplaced', inputs, [], [])
   const first = inputs.sites[0]
-  if (!first) return refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_site')
+  if (!first) return withEditions(refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_site'), inputs)
   const country = countryOf(first.territoryId)
-  if (!country) return refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_territory')
+  if (!country) return withEditions(refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_territory'), inputs)
   const leaf: Leaf = { territoryId: first.territoryId, country, certainty: first.certainty, entitled: inputs.entitled.has(country), coverage: null, municipalLaw: null }
   if (!leaf.entitled) return refusal('not_entitled', inputs, [leaf], [])
   const graph = inputs.graph
@@ -209,7 +216,7 @@ export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext
   leaf.municipalLaw = held.municipalLaw
   const coverage = leaf.coverage ?? 'none'
   const retrieval = retrievalOf(graph, chain, country)
-  const base: KnowledgeContext = {
+  const base: KnowledgeContext = withEditions({
     gate: { state: coverage, reason: null, leaves: [leaf] },
     packs: retrieval.map((packId) => ({ packId, seq: inputs.packSeqs[packId] ?? 0 })),
     chains: { [first.territoryId]: chain.slice(0, 16) },
@@ -218,7 +225,7 @@ export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext
     uses: [],
     text: null,
     retrieval: { countries: retrieval },
-  }
+  }, inputs)
   if (coverage === 'none') return base
   const resolved = resolveChain(graph, first.territoryId, inputs.date, inputs.building ?? null)
   const uses = resolved.uses.map((use) => contextUse(graph, use, coverage, inputs)).filter((use): use is ContextUse => use !== null)

@@ -1310,6 +1310,17 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    `interpretive` in Steiermark); a passage no role reaches is `unknown`. A
    static prompt still served from Langfuse with the old `<building_law>`
    block is not served (`prompt.RETIRED_STATIC_BLOCK`): the bundled file is.
+   Every hit from an edition a Land makes binding also says which edition it is
+   and where that edition binds on the context's day (`Rechtlicher Hinweis:
+   Ausgabe Mai 2023; verbindlich in: Kärnten, Niederösterreich, …`), for every
+   client: the context's `editions` (`{editionId, label, bindingIn,
+   corpusFiles}`, `chain/edition-bindings.ts`) are computed from the
+   `makes_binding` relations valid that day, read for the site's country, or
+   for the office's entitled countries when no site is stated (`site_unknown`).
+   The MCP door's `knowledge-search` has no turn, so the BFF sends the same
+   list as `knowledge_editions` and the agent host binds it for the call
+   (`knowledge_context.door_editions`); `edition_note` puts it before the
+   site's own note.
    The summary per Land is in
    [`country-extensibility.md`](country-extensibility.md#oib-editions-per-land).
 - **Bundesland** — `resolve_federal_state`: the validated envelope token wins
