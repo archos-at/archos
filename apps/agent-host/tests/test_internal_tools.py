@@ -708,13 +708,13 @@ def _law_hit(title: str) -> GroundingHit:
     )
 
 
-def _law_client(monkeypatch: pytest.MonkeyPatch, answer: Any) -> TestClient:
+def _law_client(monkeypatch: pytest.MonkeyPatch, answer: Any, tool: str = "law_lookup") -> TestClient:
     monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
     monkeypatch.setenv("APP_ENV", "production")
     function = _FakeFunction()
     function.input_schema = _LawInput
     function.ainvoke = answer  # type: ignore[method-assign]
-    builder = _FakeBuilder({"law_lookup": function})
+    builder = _FakeBuilder({tool: function})
     monkeypatch.setattr(internal_tools, "get_active_builder", lambda: builder)
     router = APIRouter()
     add_internal_tool_routes(router)
@@ -724,8 +724,10 @@ def _law_client(monkeypatch: pytest.MonkeyPatch, answer: Any) -> TestClient:
 
 
 class _LawInput(BaseModel):
-    question: str
+    question: str = ""
     instrument: str = ""
+    document: str = ""
+    page: int | None = None
 
 
 def test_a_law_lookup_step_carries_the_question_and_the_laws_it_named(monkeypatch: pytest.MonkeyPatch, traced):
@@ -756,3 +758,37 @@ def test_a_law_lookup_miss_names_its_reason_on_the_step(monkeypatch: pytest.Monk
 
     output = json.loads(traced()["tool.law_lookup"].attributes["langfuse.observation.output"])
     assert output == {"hits": 0, "laws": [], "miss": "No RIS passage answered 'x'."}
+
+
+def test_a_read_passage_hit_records_its_input_and_is_answered(monkeypatch: pytest.MonkeyPatch, traced):
+    async def answer(_value: Any) -> str:
+        return render_grounding_block(
+            GroundingBlock(
+                preamble="Found 1 passage:",
+                degraded_banner="",
+                hits=(_law_hit("OIB-RL 2"),),
+                lanes=(),
+                tool="read_passage",
+            )
+        )
+
+    client = _law_client(monkeypatch, answer, "read_passage")
+    body = {"arguments": {"document": "oib.pdf", "page": 59}}
+    assert _post(client, "read_passage", body, _headers()).status_code == 200
+
+    step = traced()["tool.read_passage"]
+    assert json.loads(step.attributes["langfuse.observation.input"]) == body["arguments"]
+    assert step.attributes["langfuse.trace.metadata.outcome"] == "answered"
+
+
+def test_a_read_passage_miss_is_not_recorded_as_answered(monkeypatch: pytest.MonkeyPatch, traced):
+    async def answer(_value: Any) -> str:
+        return "oib.pdf carries no passage at S. 59."
+
+    client = _law_client(monkeypatch, answer, "read_passage")
+    body = {"arguments": {"document": "oib.pdf", "page": 59}}
+    assert _post(client, "read_passage", body, _headers()).status_code == 200
+
+    step = traced()["tool.read_passage"]
+    assert step.attributes["langfuse.trace.metadata.outcome"] == "no_passage"
+    assert json.loads(step.attributes["langfuse.observation.output"])["miss"].startswith("oib.pdf carries no passage")

@@ -568,3 +568,15 @@ class TestNeighboursNeedOrdinals:
         second.metadata.pop("chunk_ordinal")
 
         assert _without_overlap([first, second])[1].content == second.content
+
+
+class TestAPageInsideALongPassage:
+    @pytest.mark.asyncio
+    async def test_a_chunk_spanning_49_to_61_is_found_for_page_59(self, harness):
+        retriever = harness([_chunk(49, 0, "Abschnitt lang. " + SENTENCE, end=61)])
+
+        text = await _read(document=REPORT, page=59, conclusion="x")
+
+        assert "carries no passage" not in text and _sections(text) == ["lang"]
+        asked = retriever.calls[-1]["filters"]["$and"]
+        assert "49" in asked[1]["page_label"]["$in"]

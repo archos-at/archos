@@ -145,19 +145,23 @@ def _served(stored: StoredFile, wanted: set[int] | None, opening: bool) -> PageT
     )
 
 
+def _pages_of(label: Any, metadata: dict[str, Any]) -> range:
+    try:
+        first = max(1, int(str(label).strip()))
+    except TypeError, ValueError:
+        first = 1
+    end = str((metadata or {}).get("page_end") or "").strip()
+    return range(first, max(first, int(end) if end.isdigit() else first) + 1)
+
+
 def pages_from_chunks(rows: list[tuple[Any, str, dict[str, Any]]]) -> list[Page]:
     texts: dict[int, list[str]] = {}
     types: dict[int, set[str]] = {}
     for label, text, metadata in rows:
-        try:
-            number = int(str(label).strip())
-        except TypeError, ValueError:
-            number = 1
-        number = max(1, number)
-        texts.setdefault(number, []).append(text.strip())
         content_type = str((metadata or {}).get("content_type") or "").strip()
-        if content_type:
-            types.setdefault(number, set()).add(content_type)
+        for number in _pages_of(label, metadata):
+            texts.setdefault(number, []).append(text.strip())
+            types.setdefault(number, set()).update([content_type] if content_type else [])
     return [
         Page(
             number=number,
