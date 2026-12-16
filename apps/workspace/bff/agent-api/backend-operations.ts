@@ -20,6 +20,7 @@ import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER } from '@/lib/conv
 import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { KnowledgeContext } from '@/lib/base-knowledge/context/wire'
+import { compacted } from './backend-schema'
 import type { SignedTurn } from './principal'
 
 export type { OperationResult }
@@ -341,26 +342,6 @@ function glossed<T>(schema: T): T {
   ) as T
 }
 
-const NULL_SCHEMA = { type: 'null' }
-
-function isNullSchema(value: unknown): boolean {
-  return typeof value === 'object' && value !== null && JSON.stringify(value) === JSON.stringify(NULL_SCHEMA)
-}
-
-function compacted<T>(schema: T): T {
-  if (Array.isArray(schema)) return schema.map((item) => compacted(item)) as T
-  if (typeof schema !== 'object' || schema === null) return schema
-  const node = Object.fromEntries(
-    Object.entries(schema)
-      .filter(([key, value]) => !(key === 'title' && typeof value === 'string') && !(key === 'default' && (value === null || value === '')))
-      .map(([key, value]) => [key, compacted(value)]),
-  ) as Record<string, unknown>
-  const nullable = 'default' in schema && (schema as { default: unknown }).default === null ? node.anyOf : undefined
-  if (!Array.isArray(nullable) || nullable.length !== 2 || !nullable.some(isNullSchema)) return node as T
-  const { anyOf: _anyOf, ...rest } = node
-  return { ...(nullable.find((branch) => !isNullSchema(branch)) as object), ...rest } as T
-}
-
 function withoutPythonDocstring(schema: JsonSchemaObject): JsonSchemaObject {
   const { description: _description, ...rest } = schema
   return rest as JsonSchemaObject
@@ -601,25 +582,4 @@ export async function callBackendOperation(
   }
 }
 
-export type McpContentBlock =
-  | { readonly type: 'text'; readonly text: string }
-  | { readonly type: 'image'; readonly data: string; readonly mimeType: string }
-
-const DATA_URL = /^data:([^;,]+);base64,([\s\S]*)$/
-
-export function toMcpContent(result: unknown): McpContentBlock[] {
-  if (typeof result === 'string') return [{ type: 'text', text: result }]
-  if (!Array.isArray(result)) return [{ type: 'text', text: JSON.stringify(result) }]
-  return result.map((block): McpContentBlock => {
-    if (block && typeof block === 'object') {
-      const record = block as Record<string, unknown>
-      if (record.type === 'text' && typeof record.text === 'string')
-        return { type: 'text', text: record.text }
-      const url = (record.image_url as { url?: unknown } | undefined)?.url
-      const match =
-        record.type === 'image_url' && typeof url === 'string' ? DATA_URL.exec(url) : null
-      if (match) return { type: 'image', mimeType: match[1] as string, data: match[2] as string }
-    }
-    return { type: 'text', text: JSON.stringify(block) }
-  })
-}
+export { type McpContentBlock, toMcpContent } from './mcp-content'
