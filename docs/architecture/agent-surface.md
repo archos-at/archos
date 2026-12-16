@@ -839,6 +839,13 @@ that carries files, and the skills its scripts import, within the runner's 50 Mi
 (`script-run-skills.ts`). So a script imports a format skill's own script
 (`/workspace/skills/pptx/scripts/…`) as the agent's code does. A skill with no files beside
 its `SKILL.md` (an office's own) is named in the answer as left out, with why. A run
+also mounts the office's design system, fonts included, read-only at `/workspace/design/`
+(`script-run-design.ts`), from `resolveDesignSystem`, the resolver behind
+`/api/internal/design-system` that `execute` mounts from, so a deck made through the door
+looks as one made in-product; one that does not fit or cannot be read is named as left out.
+The answer returns only what the script made or changed: never the mounted skills or
+design system. The runner also writes no directory entries into an Office file it returns
+(`apps/code-runner/src/zip.js`), which cloud services fail to open. A run
 that breaks off after a call is never retried, and its answer names the calls that ran,
 because a write among them may have happened; a script gives each write an
 `idempotencyKey` so a second run repeats none. A person has at most two runs at a time
