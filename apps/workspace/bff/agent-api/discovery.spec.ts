@@ -767,6 +767,27 @@ describe('the Python agent’s read tools', () => {
       expect(asPerson.structuredContent).toEqual({ result: 'hit', sources: [source], spans })
       expect(asTurn).toEqual(asPerson)
     })
+
+    it('hands an outside agent’s base search its passages as source records, even when the text is cut', async () => {
+      const source = {
+        citation: 'oib-rl-2-2023-text-80c174ce27a0.pdf, p.21',
+        title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
+        locus: '7.8.13',
+        page: 21,
+        documentId: 'acce46f6-e1fc-597a-b511-cca04f8500b7',
+        text: 'Die Fluchtweglänge …',
+      }
+      const long = `Found 25 passages:\n${'x'.repeat(MAX_RESULT_CHARS + 10)}`
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'knowledge_search', result: long, sources: [source] } })
+
+      const answer = await callOperationTool(ctx(person), {
+        name: 'knowledge-search',
+        input: { query: '7.8.13 Versammlungsstätten', shelf: 'base', excerpts: 1 },
+      })
+
+      expect(answer.isError).toBeFalsy()
+      expect((answer.structuredContent as { sources: unknown[] }).sources).toEqual([source])
+    })
   })
 
   describe('document-look, whose looks the door counts for every client alike (one-client step 4)', () => {
