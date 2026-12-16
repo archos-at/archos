@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { SENSITIVE_MATCH_NOTE, searchOperations, searchableValues } from './discovery'
-import type { SearchScope } from './discovery-search'
+import { type SearchScope, asksToMakeAFile } from './discovery-search'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { operationScorer } from '@/lib/text/operation-search'
 import { DOOR_OPERATIONS } from './catalog'
@@ -119,6 +119,16 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Gestaltungssystem anlegen', 'design-system-change'],
   ['use a design system for a project', 'design-system-change'],
   ['Gestaltungssystem für ein Projekt verwenden', 'design-system-change'],
+  ['create presentation powerpoint', 'design-system-get'],
+  ['make a slide deck for the client', 'design-system-get'],
+  ['write a report as a Word document', 'design-system-get'],
+  ['create an Excel spreadsheet', 'design-system-get'],
+  ['make a PDF', 'design-system-get'],
+  ['PowerPoint Präsentation erstellen', 'design-system-get'],
+  ['Folien für die Bauherrenbesprechung', 'design-system-get'],
+  ['Bericht als Word erstellen', 'design-system-get'],
+  ['Excel-Tabelle erstellen', 'design-system-get'],
+  ['ein PDF erzeugen', 'design-system-get'],
   ['saved searches', 'preference-get'],
   ['gespeicherte Suchen anzeigen', 'preference-get'],
   ['what changed in the product', 'preference-get'],
@@ -320,6 +330,45 @@ describe('search-operations for the requests agents typed', () => {
     afterAll(() => vi.unstubAllEnvs())
     it.each(FOUND_WITH_DRAWING_MEASURE_ON)('finds %s → %s in the first three', (query, wanted) => {
       expect(topNames(query, 3, flagged)).toContain(wanted)
+    })
+  })
+
+  describe('a request to make a file', () => {
+    const nextFor = (query: string, principal: AgentPrincipal) =>
+      (searchOperations({ principal }, { query, limit: 3 }).structuredContent as { next: string }).next
+
+    afterAll(() => vi.unstubAllEnvs())
+
+    it.each(['create presentation powerpoint', 'PowerPoint Präsentation erstellen', 'write a Word report', 'Excel-Tabelle erstellen'])(
+      'is read as one: %s',
+      (query) => expect(asksToMakeAFile(query)).toBe(true),
+    )
+
+    it.each(['Räume als Excel exportieren', 'Entwurf als PDF ansehen', 'report a missing operation', 'list projects'])('is not read into %s', (query) => {
+      expect(asksToMakeAFile(query)).toBe(false)
+    })
+
+    it('names script-run as the way when the connection offers it', () => {
+      vi.stubEnv('CODE_RUNNER_URL', 'http://code-runner:8080')
+      const next = nextFor('PowerPoint Präsentation erstellen', agent)
+      expect(next).toContain('design-system-get `view: resolved`')
+      expect(next).toContain('script-run script')
+    })
+
+    it('tells an outside agent without script-run to use its own tools', () => {
+      vi.stubEnv('CODE_RUNNER_URL', '')
+      expect(nextFor('create presentation powerpoint', agent)).toContain('script-run is not offered on this connection')
+    })
+
+    it('sends the agent in-product to its execute tool, never to script-run', () => {
+      vi.stubEnv('CODE_RUNNER_URL', 'http://code-runner:8080')
+      const next = nextFor('create presentation powerpoint', inProduct)
+      expect(next).toContain('execute tool')
+      expect(next).not.toContain('script-run')
+    })
+
+    it('adds nothing to a search that makes no file', () => {
+      expect(nextFor('list projects', agent)).not.toContain('design-system-get')
     })
   })
 

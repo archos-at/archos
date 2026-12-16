@@ -412,6 +412,15 @@ its search must list none of it and say that such a change matched
 German ask that finds nothing needs its word in
 `operation-search-vocabulary.json` or in the value's summary.
 
+No operation makes a PowerPoint, Word, Excel or PDF file: the agent writes it in code mode,
+in the office's look. So `design-system-get` names those formats in its summary, and a
+search that asks to make such a file (`asksToMakeAFile`, `discovery-search.ts`: a format
+word such as PowerPoint, presentation or slides, or Word, Excel, PDF, report with a verb
+of making) puts the way into `next` (`makingAFileHint`): read `design-system-get`
+`view: resolved`, then write the file in a `script-run` script, which answers it; the agent
+in-product makes it with its `execute` tool instead, and an outside agent without
+`script-run` with its own tools.
+
 What a client pays up front, measured with `tools/list` in October 2026 (about
 four characters a token): 4 tools, 3.5k characters for the agent; the same for an
 external agent, plus `proposal-get` and the card's two app-only tools since
@@ -792,7 +801,26 @@ not of the client); the runner's own 16 MiB per answer is the bound. Inside a sc
 confirmation gate would put to the person (`needsThePerson` in `confirmation.ts`: a
 destructive write, a decision only the person makes) is refused with the advice to call
 it on its own, because a script cannot stop for the person's yes. The run returns its
-value, output, its calls and the files it wrote, base64 up to 4 MiB in all. A run
+value, output and calls, and each file it wrote as an item of `content`, not of
+`structuredContent`: many clients hand the model only `content`, and a file left in
+`structuredContent` reached an outside agent as a name and a size. A file comes back as an
+MCP `resource` item (base64 `blob`, media type from its extension, URI
+`workspace://script-run/<path>`) while the run's files stay within 4 MiB of base64 in all.
+A file past that is staged under the person's upload home, exactly where an upload link
+puts bytes (`script-run-link.ts`), and comes back as a `resource_link` the file service
+signs for an hour, with its `stagedFileId`: `document-upload` `as: file` with
+`body.fields.stagedFileId` files it without sending it again. A file that can be neither
+(the office's storage is full, the file service is down) is named with the reason and the
+way to get it: file it from the script with `document-upload`, then `document-get`
+`view: download`. `structuredContent.files` names each file (`path`, `size`, `mimeType`,
+and `resource`, `link` or `notReturned`) and never repeats its bytes. A run mounts the
+skills its source names by path, read-only under `/workspace/skills/<name>/`, as `execute`
+mounts them for the agent in-product: each named skill in the person's reach
+(`resolveSkillsForAgent` with the person's reach, the always-on platform skills included)
+that carries files, and the skills its scripts import, within the runner's 50 MiB of input
+(`script-run-skills.ts`). So a script imports a format skill's own script
+(`/workspace/skills/pptx/scripts/…`) as the agent's code does. A skill with no files beside
+its `SKILL.md` (an office's own) is named in the answer as left out, with why. A run
 that breaks off after a call is never retried, and its answer names the calls that ran,
 because a write among them may have happened; a script gives each write an
 `idempotencyKey` so a second run repeats none. A person has at most two runs at a time
@@ -1420,9 +1448,11 @@ a turn has no disk to PUT from, and the URL is a credential a shared conversatio
 The token stays out of logs: the edge's access log writes the path without its query
 (`EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY`, `deploy/pulumi/src/platform/gateway.ts`), the BFF's spans carry
 `token=REDACTED` (`observability/otel-traces.js`), and a failed request logs only its path.
-Base64 stays the way for a small file. Staged bytes never filed are forgotten by the
-`upload-link-sweep` Hatchet task an hour after the link expired, with the link's row, so an
-abandoned upload stops counting against the office's quota.
+Base64 stays the way for a small file. A `script-run` file too large to return inline is staged
+in the same home with its own staging row ([the exposure config](#the-exposure-config) says how).
+Staged bytes never filed are forgotten by the `upload-link-sweep` Hatchet task an hour after the
+link expired, with the link's row, so an abandoned upload or run file stops counting against the
+office's quota.
 
 An Outlook archive is three values of `mail-thread-change`: `act: import-start`, `import-part` (once per
 part), `import-complete`. They are offered to outside agents only: the agent has no archive to
