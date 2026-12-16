@@ -14,11 +14,11 @@ from agent.agents.intake.read_log import bind_read_log
 from agent.agents.intake.read_log import reset_read_log
 from agent.common import bff_http
 from agent.knowledge.schema import AvailableDocument
+from agent_testing.door_catalog import route_input_schema
 from scripts.intake_eval.bff import FakeIntakeRoute as _IntakeRoute
 
 ROOT = next(path for path in Path(__file__).resolve().parents if (path / "Taskfile.yml").is_file())
 INTAKE_SCHEMA = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "project-intake.schema.json"
-CATALOG = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "workspace" / "catalog.json"
 
 HEADER, SIGNATURE = "eyJzaWduZWQiOiJydW4ifQ", "c0ffee"
 TOKEN = "internal-token"
@@ -180,9 +180,7 @@ def validator(schema: dict[str, Any], name: str) -> Draft202012Validator:
 
 
 def operation_input_schema(name: str) -> dict[str, Any]:
-    catalog = json.loads(CATALOG.read_text(encoding="utf-8"))["operations"]
-    entry = next(operation for operation in catalog if operation["name"] == name)
-    return json.loads(entry["describe"])["inputSchema"]
+    return route_input_schema(name)
 
 
 def wire_errors(schema: dict[str, Any], fake: _IntakeRoute) -> list[str]:
