@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import type { RenderOptions } from '@ifc-lite/renderer'
 import { rendererSectionPlane } from '../lib/viewer-camera'
 import { sectionBoxAround } from '../lib/section-box'
+import { axisOf, extentOf } from '../lib/section-axis'
 import { capStyle, selectedCapHighlight } from '../lib/plan-cut'
 import { notifyFrame } from '../lib/viewpoint-pins'
 import { notifyCameraFrame, pixelsPerMetre } from '../lib/camera-frame'
@@ -126,7 +127,7 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
       environment: viewerEnvironment(theme),
       visualEnhancement: compactRef.current ? viewerEnhancementCompact() : viewerEnhancement(),
       sectionPlane: section
-        ? { ...rendererSectionPlane(section, modelBoundsMetres(renderer)), capStyle: capStyle(theme) }
+        ? { ...rendererSectionPlane(section, extentOf(renderer?.getModelBounds(), axisOf(section))), capStyle: capStyle(theme) }
         : undefined,
       capHighlight: section ? capHighlight(selectedRef.current, theme) : null,
       ...(box ? { clipBox: box } : {}),

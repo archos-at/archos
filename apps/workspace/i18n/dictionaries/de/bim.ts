@@ -419,6 +419,7 @@ export const bim: typeof en.bim = {
     section: {
       toggle: 'Schnitt',
       height: 'Schnitthöhe',
+      depth: 'Schnitttiefe',
       metres: '{value} m',
       aboveFloor: 'Schnitt {value}',
       aboveFloorLong: 'Schnitt {value} m über Geschoß',

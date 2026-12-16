@@ -16,6 +16,7 @@ import {
 import { frameBox, unionBox } from '@/lib/annotations/view-frame'
 import type { BimViewerElement, ViewerVisibility } from './model-index'
 import type { BimSection } from './viewer-camera'
+import { axisOf, normalOf } from './section-axis'
 
 export type { Vec3, ViewpointCamera, ViewpointInput }
 
@@ -166,12 +167,12 @@ function captureSection(state: CaptureState): ClippingPlane[] {
   const centre = bounds
     ? { x: (bounds.min.x + bounds.max.x) / 2, y: 0, z: (bounds.min.z + bounds.max.z) / 2 }
     : { x: 0, y: 0, z: 0 }
-  const onPlane = worldPoint(centre, frame)
-  const zOffset = renderFrameWorldOffset(frame).z
+  const axis = axisOf(section)
+  const [nx, ny, nz] = normalOf(axis).map((n) => (section.flipped ? -n : n))
   return [
     {
-      location: cleanVec({ x: onPlane.x, y: onPlane.y, z: section.atMetres + zOffset }),
-      direction: { x: 0, y: 0, z: section.flipped ? -1 : 1 },
+      location: worldPoint({ ...centre, [axis]: section.atMetres }, frame),
+      direction: cleanVec(viewerToIfcAxes({ x: nx ?? 0, y: ny ?? 0, z: nz ?? 0 })),
     },
   ]
 }
@@ -275,14 +276,15 @@ export function restoreViewpoint(
     applyCamera(framed.camera, camera, frame, reach)
   }
 
-  const zOffset = renderFrameWorldOffset(frame).z
   let section: BimSection | null = null
   let ignoredPlanes = 0
   for (const plane of viewpoint.clippingPlanes ?? []) {
-    const d = normalize(plane.direction, { x: 0, y: 0, z: 0 })
-    if (section === null && Math.abs(d.z) > HORIZONTAL)
-      section = { atMetres: clean(plane.location.z - zOffset), flipped: d.z < 0 }
-    else ignoredPlanes += 1
+    const d = ifcToViewerAxes(normalize(plane.direction, { x: 0, y: 0, z: 0 }))
+    const axis = (['y', 'x', 'z'] as const).find((name) => Math.abs(d[name]) > HORIZONTAL)
+    if (section === null && axis) {
+      const atMetres = clean(renderPoint(plane.location, frame)[axis])
+      section = axis === 'y' ? { atMetres, flipped: d.y < 0 } : { atMetres, flipped: d[axis] < 0, axis }
+    } else ignoredPlanes += 1
   }
 
   return {

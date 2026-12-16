@@ -49,18 +49,23 @@ describe('the meshes a plan cut passes through', () => {
   const upstairs = box(4, 'IfcWall', [0, 3, 0], [5, 6, 0.3])
 
   it('are the solids spanning its height, never a room volume', () => {
-    expect(meshesAcross([wall, slab, room, upstairs], 1, visible)).toEqual([wall])
+    expect(meshesAcross([wall, slab, room, upstairs], 'y', 1, visible)).toEqual([wall])
   })
 
   it('leave out what the reader hid, and keep only what they isolated', () => {
-    expect(meshesAcross([wall, upstairs], 4, { hidden: new Set([4]), isolated: null })).toEqual([])
-    expect(meshesAcross([wall, slab], -0.1, { hidden: null, isolated: new Set([1]) })).toEqual([])
+    expect(meshesAcross([wall, upstairs], 'y', 4, { hidden: new Set([4]), isolated: null })).toEqual([])
+    expect(meshesAcross([wall, slab], 'y', -0.1, { hidden: null, isolated: new Set([1]) })).toEqual([])
   })
 
   it('are placed by their own origin', () => {
     const lifted = { ...box(5, 'IfcColumn', [0, 0, 0], [0.3, 3, 0.3]), origin: [0, 10, 0] } as MeshData
-    expect(meshesAcross([lifted], 1, visible)).toEqual([])
-    expect(meshesAcross([lifted], 11, visible)).toEqual([lifted])
+    expect(meshesAcross([lifted], 'y', 1, visible)).toEqual([])
+    expect(meshesAcross([lifted], 'y', 11, visible)).toEqual([lifted])
+  })
+
+  it('of a building section are the solids spanning its depth', () => {
+    expect(meshesAcross([wall, slab, room], 'z', 2, visible)).toEqual([slab])
+    expect(meshesAcross([wall, slab, upstairs], 'x', 2.5, visible)).toEqual([wall, slab, upstairs])
   })
 })
 

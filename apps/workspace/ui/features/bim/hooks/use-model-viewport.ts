@@ -27,6 +27,7 @@ import {
 } from '../lib/viewer-camera'
 import { addMeasurement, type Measurement } from '../lib/viewer-measure'
 import { modeOf } from '../lib/plan-mode'
+import { extentOf, sectionFacing, type Extent } from '../lib/section-axis'
 import { NO_PICKS, gatherPicks, togglePick, type PickStep } from '../lib/model-picks'
 import type { IfcViewerCanvasProps, IfcViewerStatus } from '../components/ifc-viewer-canvas'
 import type { ModelHeights } from '../components/ifc-viewer-canvas-contract'
@@ -101,6 +102,9 @@ export interface ModelViewport {
   fit: () => void
   focus: () => void
   defaultCut: (storeyElevation: number | null) => number
+  /** The cut the Schnitt tool opens: a building section in an elevation, else a horizontal cut at this height. */
+  cutFacing: (height: number) => BimSection
+  cutExtent: Extent | null
   measure: ModelMeasuring
   walk: ModelWalking
   visibility: ModelVisibility
@@ -175,15 +179,19 @@ export function useModelViewport({
 
   const [liveCut, setLiveCut] = useState<number | null>(null)
 
+  const cutExtent = useMemo(
+    () => (cameraState.section?.axis ? extentOf(bounds?.box, cameraState.section.axis) : bounds),
+    [cameraState.section?.axis, bounds]
+  )
   const section = useMemo(() => {
     if (!cameraState.section) return null
     const atMetres = liveCut ?? cameraState.section.atMetres
-    if (!bounds) return { ...cameraState.section, atMetres }
+    if (!cutExtent) return { ...cameraState.section, atMetres }
     return {
       ...cameraState.section,
-      atMetres: clampCut(atMetres, { minY: bounds.minMetres, maxY: bounds.maxMetres }),
+      atMetres: clampCut(atMetres, { minY: cutExtent.minMetres, maxY: cutExtent.maxMetres }),
     }
-  }, [cameraState.section, liveCut, bounds])
+  }, [cameraState.section, liveCut, cutExtent])
 
   useEffect(() => {
     if (liveCut === null) return
@@ -210,11 +218,11 @@ export function useModelViewport({
   const previewCut = useCallback(
     (atMetres: number) =>
       setLiveCut(
-        bounds
-          ? clampCut(atMetres, { minY: bounds.minMetres, maxY: bounds.maxMetres })
+        cutExtent
+          ? clampCut(atMetres, { minY: cutExtent.minMetres, maxY: cutExtent.maxMetres })
           : atMetres
       ),
-    [bounds]
+    [cutExtent]
   )
   const setOrthographic = useCallback(
     (orthographic: boolean) => setCamera({ orthographic }),
@@ -227,6 +235,10 @@ export function useModelViewport({
   const cutFor = useCallback(
     (storeyElevation: number | null): number => defaultCut(storeyElevation, bounds),
     [bounds]
+  )
+  const cutFacing = useCallback(
+    (height: number): BimSection => sectionFacing(cameraState.view, bounds?.box) ?? { atMetres: height, flipped: false },
+    [cameraState.view, bounds]
   )
 
   const [measuring, setMeasuring] = useState(false)
@@ -494,6 +506,8 @@ export function useModelViewport({
     fit,
     focus,
     defaultCut: cutFor,
+    cutFacing,
+    cutExtent,
     measure,
     walk,
     visibility,

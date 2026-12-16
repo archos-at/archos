@@ -1,13 +1,9 @@
 import type { CameraPose } from './camera-frame'
 import type { AxisLine } from './plan-axes'
+import type { ModelBox } from './section-axis'
 import type { Vec3 } from './viewpoint'
 
 type Project = (point: Vec3) => { x: number; y: number } | null
-
-export interface ModelBox {
-  min: Vec3
-  max: Vec3
-}
 
 export interface StoreyLevel {
   name: string

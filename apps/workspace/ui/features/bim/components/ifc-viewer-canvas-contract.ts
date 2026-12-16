@@ -4,12 +4,14 @@ import type { Measurement } from '../lib/viewer-measure'
 import type { LoadFailureCause } from '../lib/load-failure'
 import type { ViewerBridge } from '../lib/viewpoint-bridge'
 import type { StoreyLevel } from '../lib/elevation-marks'
+import type { ModelBox } from '../lib/section-axis'
 
 /** The model's vertical extent in the render frame, and where a storey Elevation of 0 sits in it. */
 export interface ModelHeights {
   minMetres: number
   maxMetres: number
   storeyBaseMetres: number
+  box?: ModelBox
 }
 
 export interface IfcViewerCanvasProps {

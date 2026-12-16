@@ -5,7 +5,8 @@ import { cutPercent } from '../lib/viewer-camera'
 import { capPolygons, meshesAcross, recededColours, type CutVisibility } from '../lib/plan-cut'
 import { observeViewerTheme, readViewerTheme, type ViewerTheme } from '../lib/viewer-scene'
 import type { Rgba } from '../lib/model-index'
-import { modelBoundsMetres, type RendererLike } from '../components/ifc-viewer-canvas-helpers'
+import type { RendererLike } from '../components/ifc-viewer-canvas-helpers'
+import { axisOf, extentOf, rendererAxis, type CutAxis } from '../lib/section-axis'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 
@@ -15,6 +16,7 @@ interface CutRequest {
   renderer: RendererLike
   atMetres: number
   flipped: boolean
+  axis: CutAxis
   theme: ViewerTheme
   visibility: CutVisibility
 }
@@ -37,6 +39,7 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
   const cappedRef = useRef<RendererLike | null>(null)
   const atMetres = section?.atMetres ?? null
   const flipped = section?.flipped ?? false
+  const axis = section ? axisOf(section) : 'y'
 
   const cutNewestHeight = useCallback(async () => {
     if (busyRef.current) return
@@ -46,18 +49,18 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
         const { renderer } = request
         const drawing = (drawingRef.current ??= import('@ifc-lite/drawing-2d'))
         const { cutMeshesStreaming } = await drawing
-        const across = meshesAcross(allMeshes(renderer), request.atMetres, request.visibility)
+        const across = meshesAcross(allMeshes(renderer), request.axis, request.atMetres, request.visibility)
         const cut = await cutMeshesStreaming(
           across,
-          { axis: 'y', position: request.atMetres, flipped: request.flipped },
+          { axis: request.axis, position: request.atMetres, flipped: request.flipped },
           { yieldIntervalMs: 8 }
         )
         if (rendererRef.current === renderer && wantedRef.current !== null) {
-          const bounds = modelBoundsMetres(renderer)
+          const bounds = extentOf(renderer.getModelBounds(), request.axis)
           renderer.uploadSection2DOverlay(
             capPolygons(cut.polygons, request.theme),
             [],
-            'down',
+            rendererAxis(request.axis),
             cutPercent(request.atMetres, bounds),
             bounds ? { min: bounds.minMetres, max: bounds.maxMetres } : undefined,
             request.flipped
@@ -90,11 +93,12 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
       renderer,
       atMetres,
       flipped,
+      axis,
       theme,
       visibility: { hidden: hiddenExpressIds, isolated: isolatedExpressIds },
     }
     void cutNewestHeight()
-  }, [atMetres, flipped, hiddenExpressIds, isolatedExpressIds, cutNewestHeight, ready, requestFrame, theme])
+  }, [atMetres, flipped, axis, hiddenExpressIds, isolatedExpressIds, cutNewestHeight, ready, requestFrame, theme])
 
   const cutting = atMetres !== null
   const receded = useMemo((): Map<number, Rgba> | null => {

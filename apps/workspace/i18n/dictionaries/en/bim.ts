@@ -415,6 +415,7 @@ export const bim = {
     section: {
       toggle: 'Section',
       height: 'Cut at',
+      depth: 'Section depth',
       metres: '{value} m',
       aboveFloor: 'Cut {value}',
       aboveFloorLong: 'Cut {value} m above the floor',

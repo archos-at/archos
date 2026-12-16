@@ -304,7 +304,7 @@ export function useModelViewController(options: ModelViewOptions) {
   const section = viewport.section
   const mode = modeOf(viewport.camera)
   const toggleSection = useCallback(
-    () => viewport.setSection(section ? null : { atMetres: cutDefault, flipped: false }),
+    () => viewport.setSection(section ? null : viewport.cutFacing(cutDefault)),
     [viewport, section, cutDefault]
   )
 
@@ -321,7 +321,7 @@ export function useModelViewController(options: ModelViewOptions) {
   const cutFollowing = useCallback(
     (camera: BimViewerCameraState, from: string | null, to: string | null): BimViewerCameraState => {
       const floor = floorOf(to)
-      if (!camera.section || floor === null) return camera
+      if (!camera.section || camera.section.axis || floor === null) return camera
       const above = heightAboveFloor(camera.section, floorOf(from)) ?? undefined
       return { ...camera, section: { ...camera.section, atMetres: cutOverFloor(floor, above) } }
     },
@@ -549,7 +549,7 @@ export function useModelViewController(options: ModelViewOptions) {
           if (visibility.boxed !== expressId) focus()
         },
         removeBox: visibility.clearBox,
-        cutAt: (atMetres) => setSection({ atMetres: Math.round(atMetres * 100) / 100, flipped: section?.flipped ?? false }),
+        cutAt: (atMetres) => setSection({ atMetres: Math.round(atMetres * 100) / 100, flipped: !section?.axis && section?.flipped === true }),
         stopMeasuring: () => measure.setActive(false),
         clearMeasurements: measure.clear,
         showEverything: visibility.showEverything,

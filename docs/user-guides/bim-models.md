@@ -55,8 +55,8 @@ the file view, each named with a short hint when you rest the pointer on it:
   it waits for, **Ersten Punkt anklicken** or **Zweiten Punkt anklicken**,
   follows the pointer, with **Esc** beside it; once measurements exist, their
   count and **Messungen löschen** stand beside it.
-- **Schnitt** cuts the building horizontally (below); a slim upright slider
-  for its height, with the arrow for **Blick nach unten / oben** under it,
+- **Schnitt** cuts the building horizontally (below), or vertically in an
+  elevation; a slim upright slider for its height, with the arrow for **Blick nach unten / oben** under it,
   stands beside it and leaves the building in view. In the Grundriss the cut
   is always on, so **Schnitt** only offers its slider there.
 - **Begehen** walks through the building at eye height (below), in 3D only;
@@ -329,6 +329,12 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   of the slider is the height the plane is actually at, in metres in the
   model's own coordinates. The arrow under it, **Blick nach unten / oben**,
   flips which half you keep.
+  In an elevation (**Nord**, **Süd**, **Ost**, **West**), **Schnitt** cuts the
+  building upright instead, parallel to what you look at and through its
+  middle: a Gebäudeschnitt, with the half in front of you taken away. The
+  slider then reads **Schnitttiefe**, the distance behind the building's near
+  face, and has no arrow. The section stays when you turn to **Frei**, which
+  gives a section perspective; the Grundriss always cuts horizontally.
 
   The cut face is **filled**, as on a drawn plan: walls, slabs and columns the
   plane passes through in solid ink, windows and doors in white with their

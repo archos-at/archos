@@ -352,12 +352,14 @@ describe('the cut face', () => {
 })
 
 describe('the viewport reports the building it loaded', () => {
-  it('hands the cut slider this model own vertical extent', async () => {
+  it('hands the cut slider this model own extent, upright and across', async () => {
     const onBounds = vi.fn()
     await mountLoaded({ onBounds })
 
     await waitFor(() =>
-      expect(onBounds).toHaveBeenCalledWith({ minMetres: -3, maxMetres: 9, storeyBaseMetres: 0 })
+      expect(onBounds).toHaveBeenCalledWith(
+        expect.objectContaining({ minMetres: -3, maxMetres: 9, storeyBaseMetres: 0, box: expect.objectContaining({ min: expect.objectContaining({ y: -3 }) }) })
+      )
     )
   })
 

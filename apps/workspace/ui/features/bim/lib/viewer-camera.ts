@@ -1,5 +1,6 @@
 import type { SectionPlane } from '@ifc-lite/renderer'
 import { unionBox, type WorldBox } from '@/lib/annotations/view-frame'
+import { axisOf, normalOf, rendererAxis } from './section-axis'
 
 export const BIM_CAMERA_VIEWS = ['iso', 'top', 'north', 'south', 'east', 'west'] as const
 export type BimCameraView = (typeof BIM_CAMERA_VIEWS)[number]
@@ -26,6 +27,7 @@ export function impliesOrthographic(view: BimCameraView): boolean {
 export interface BimSection {
   atMetres: number
   flipped: boolean
+  axis?: 'x' | 'z'
 }
 
 export const FLOOR_PLAN_CUT_ABOVE_FLOOR_M = 1
@@ -76,11 +78,11 @@ export function rendererSectionPlane(
 ): RendererSectionPlane {
   const atMetres = Number.isFinite(section.atMetres) ? section.atMetres : (bounds?.minMetres ?? 0)
   return {
-    axis: 'down',
+    axis: rendererAxis(axisOf(section)),
     position: cutPercent(atMetres, bounds),
     enabled: true,
     flipped: section.flipped,
-    normal: [0, 1, 0],
+    normal: normalOf(axisOf(section)),
     distance: atMetres,
     ...(bounds ? { min: bounds.minMetres, max: bounds.maxMetres } : {}),
     showCap: true,
@@ -103,6 +105,7 @@ export function encodeCameraState(state: BimViewerCameraState, params: URLSearch
   if (state.section) {
     params.set('cut', String(round(state.section.atMetres) || 0))
     params.set('cutup', state.section.flipped ? '1' : '0')
+    if (state.section.axis) params.set('cutaxis', state.section.axis)
   }
   if (state.orthographic !== impliesOrthographic(state.view)) {
     params.set('proj', state.orthographic ? 'ortho' : 'persp')
@@ -124,6 +127,8 @@ export function parseCameraState(params: URLSearchParams): BimViewerCameraState 
           ? // No direction parameter: a link from the encoding that put the
             { atMetres: round(Math.abs(cut)), flipped: cut < 0 }
           : { atMetres: round(cut), flipped: direction === '1' }
+      const axis = params.get('cutaxis')
+      if (axis === 'x' || axis === 'z') section = { ...section, axis }
     }
   }
 
