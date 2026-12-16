@@ -79,6 +79,7 @@ class TurnDecision:
     deep_research: bool
     tasks: bool
     focus: TurnFocus | None = None
+    licensed_text: bool = False
 
     def headers(self) -> dict[str, str]:
         return {DECISION_HEADER: self.header, SIGNATURE_HEADER: self.signature}
@@ -284,6 +285,7 @@ def _build(header: str, signature: str, payload: Any) -> TurnDecision:
         deep_research=_bool(features["deepResearch"]),
         tasks=_bool(features["tasks"]),
         focus=_focus(payload.get("focus")),
+        licensed_text=features.get("licensedText") is True,
     )
 
 

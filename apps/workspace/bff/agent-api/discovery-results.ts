@@ -153,11 +153,13 @@ export function sourcesOf(op: BackendOperation, body: unknown): readonly Record<
   return Array.isArray(sources) ? sources.filter(isRecord) : []
 }
 
-export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'collections', 'looks'] as const
+export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'collections', 'looks', 'spans', 'literal', 'grounding'] as const
 
 export function recordsOf(op: BackendOperation, body: unknown): Record<string, unknown> | undefined {
   if (!op.answersWithRecords || !isRecord(body)) return undefined
-  return Object.fromEntries(RECORD_KEYS.flatMap((key) => (body[key] === undefined ? [] : [[key, body[key]]])))
+  const records = Object.fromEntries(RECORD_KEYS.flatMap((key) => (body[key] === undefined ? [] : [[key, body[key]]])))
+  const sources = sourcesOf(op, body)
+  return sources ? { [SOURCES_KEY]: sources, ...records } : records
 }
 
 function withRecords(op: BackendOperation, value: unknown, records: Record<string, unknown>, keepStructured: boolean): CallToolResult {

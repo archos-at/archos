@@ -72,6 +72,13 @@ def arms_of(arm: str) -> list[str]:
 _TOOLS_KEY = "functions.shallow_research_agent.tools"
 _MODES_KEY = "functions.knowledge_search.match_modes"
 _FILESYSTEM_KEY = "functions.shallow_research_agent.filesystem"
+PINNED_GROUP = "ops"
+_PINNED_EXCLUDE_KEY = f"function_groups.{PINNED_GROUP}.exclude"
+SEARCH = "knowledge_search"
+
+
+def searches(tools: list[str]) -> bool:
+    return SEARCH in tools or PINNED_GROUP in tools
 
 
 def arm_overrides(arm: str, tools: list[str]) -> list[list[str]]:
@@ -83,8 +90,9 @@ def arm_overrides(arm: str, tools: list[str]) -> list[list[str]]:
             [_TOOLS_KEY, ",".join(name for name in tools if name not in LITERAL_TOOLS)],
             [_FILESYSTEM_KEY, "null"],
         ]
-        return [*pairs, [_MODES_KEY, "meaning"]] if "knowledge_search" in tools else pairs
-    return [[_TOOLS_KEY, ",".join(name for name in tools if name != "knowledge_search")]]
+        return [*pairs, [_MODES_KEY, "meaning"]] if searches(tools) else pairs
+    without = [[_TOOLS_KEY, ",".join(name for name in tools if name != SEARCH)]]
+    return [*without, [_PINNED_EXCLUDE_KEY, SEARCH]] if PINNED_GROUP in tools else without
 
 
 def configured_tools(config: Path | None = None) -> list[str]:

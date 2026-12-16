@@ -173,6 +173,7 @@ class FactKey(StrEnum):
     storeys_above_ground = "storeys_above_ground"
     storeys_below_ground = "storeys_below_ground"
     building_height = "building_height"
+    escape_level = "escape_level"
     gross_floor_area = "gross_floor_area"
     usable_floor_area = "usable_floor_area"
     plot_area = "plot_area"

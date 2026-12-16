@@ -261,3 +261,19 @@ class TestFactChanges:
     def test_without_both_readings_there_is_nothing_to_compare(self):
         assert d.fact_changes(None, self._dossier(("units", "12", None, 3))) == []
         assert d.fact_changes(self._dossier(("units", "12", None, 3)), {"facts": []}) == []
+
+
+class TestTheEscapeLevel:
+    def test_the_escape_level_is_its_own_fact_key(self):
+        assert "escape_level" in d.FACT_KEYS
+        assert d._quantity_key({"object": "Gebäude", "property": "Fluchtniveau"}) == "escape_level"
+        assert d._quantity_key({"object": "Gebäude", "property": "Gebäudehöhe"}) == "building_height"
+
+    def test_parse_keeps_an_escape_level(self):
+        facts = [{"key": "escape_level", "value": "16,10", "unit": "m", "page": 2, "quote": "Fluchtniveau 16,10 m"}]
+        record = d.parse_dossier(_reply(facts=facts))
+        assert record["facts"][0]["key"] == "escape_level"
+
+    def test_the_prompt_no_longer_offers_the_escape_level_under_building_height(self):
+        assert "Fluchtniveau" not in d._FACT_GUIDE["building_height"].replace("never the Fluchtniveau", "")
+        assert "Fluchtniveau" in d._FACT_GUIDE["escape_level"]

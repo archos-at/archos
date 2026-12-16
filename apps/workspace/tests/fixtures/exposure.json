@@ -7462,11 +7462,12 @@
    "domain": "knowledge",
    "sensitivity": null,
    "external": true,
-   "agent": "native:knowledge_search",
+   "agent": "tool",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
+   "licensedText": "signed-turn",
+   "reason": "Every agent reads this through the door alike; our agent’s client serves it as a named tool that hands the answer’s structured sources and records to its citations and its chat (one-client step 4). A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
   },
   "passage-read": {
    "kind": "backend",

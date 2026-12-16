@@ -210,6 +210,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'issue-import': { step: 'annotations', phrase: 'annotationsSet', card: 'canvas_activity' },
   'knowledge-base-get': { step: 'corpus', phrase: 'knowledgeRead', card: null },
   'knowledge-document-get': { step: 'corpus', phrase: 'knowledgeRead', card: null },
+  'knowledge-search': { step: TOOL_STEP_KINDS.knowledge_search ?? 'corpus', phrase: 'knowledgeSearch', card: null },
   'law-lookup': { step: TOOL_STEP_KINDS.law_lookup ?? 'corpus', phrase: 'lawLookup', card: null },
   'mail-import-cancel': { step: 'mail', phrase: 'mailImportCancel', card: 'operation_proposal', destructive: true },
   'mail-import-complete': { step: 'mail', phrase: 'mailImportComplete', card: 'operation_proposal' },

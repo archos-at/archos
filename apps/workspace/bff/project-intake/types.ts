@@ -181,6 +181,7 @@ export const needSchema = z.object({
   foundIn: z.array(z.string().min(1).max(100)).max(20),
   sourceDocuments: z.array(z.enum(SOURCE_DOCUMENT_KINDS)).max(20).optional(),
   unreadable: z.array(unreadableSourceSchema).max(MAX_UNREADABLE_SOURCES).optional(),
+  display: z.string().max(1000).optional(),
   decisive: z.boolean(),
   state: z.enum(NEED_STATES),
 })

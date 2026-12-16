@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    Connected agents now name a shelf the same way in every request: a project,
+    the office shelf or their own shelf. A request with a missing or wrong shelf
+    now says which three choices exist and where to look up the projects.

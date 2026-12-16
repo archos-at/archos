@@ -103,7 +103,7 @@ describe('deriveExecutedSteps', () => {
     ])
   })
 
-  test('a read of the agent’s own files is named for them, never as a document read', () => {
+  test('a read of a set-aside result, the history or a skill shows no chip', () => {
     const fileStep = (name: string, mount: string) =>
       storedStep({ id: `tool:${(n += 1)}`, kind: 'tool', tool: name, status: 'ok', mount })
     const chips = deriveExecutedSteps(
@@ -115,11 +115,7 @@ describe('deriveExecutedSteps', () => {
       ],
       t
     )
-    expect(chips.map((chip) => chip.label)).toEqual([
-      'thinking.stepName.results',
-      'thinking.stepName.history',
-      'thinking.stepName.deepResearch',
-    ])
+    expect(chips.map((chip) => chip.label)).toEqual(['thinking.stepName.deepResearch'])
   })
 
   test('the newest step under a chip decides whether it is running', () => {

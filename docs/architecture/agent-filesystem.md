@@ -523,10 +523,19 @@ Empty folders are not listed: the tree is the inventory's.
   means `drafts`, which every stored turn is.
   `results` names a tool result the agent set aside under `/large_tool_results/` and reads
   back in parts, `history` the earlier conversation summarization moved to
-  `/conversation_history/`. Both are the agent's own files, like a draft: no retrieval
-  round, no data source and no repeat guard (`estate_paths.AGENT_FILE_ROOTS`). The field
-  reads an unknown value as none (`x-unknown-as-null`), so the next mount needs no client
-  release first.
+  `/conversation_history/`. Both are the agent's own plumbing, not a source: no retrieval
+  round, no data source, no repeat guard, and no step in the Herleitung at all, whether
+  the read succeeds or fails (`estate_paths.reaches_scratch`, skipped by
+  `ToolStepCallback` and `retrieval_status`). The sources the set-aside result carries
+  stay the sources of the tool that produced them, and the read stays in Langfuse. Stored
+  turns that still hold such a step show no chip for it. The field reads an unknown value
+  as none (`x-unknown-as-null`), so the next mount needs no client release first.
+- **Which reads reach the estate.** With an estate bound, `read_file`, `ls`, `glob` and
+  `grep` hand a path to the stock tool, and so to the routed store, whenever the
+  composite backend routes it (`_off_the_estate` in `tools/documents/filesystem.py`):
+  `/drafts/`, `/skills/`, `/context/`, `/large_tool_results/`, `/conversation_history/`.
+  Every other path is the estate's. So the path Deep Agents' eviction message names,
+  `/large_tool_results/<tool call id>`, reads back with `offset` and `limit`.
 - **Repeat-fetch guard.** Estate `read_file` (path, pages, clause) and `grep` are signed;
   `/drafts/` never is, since a draft read after `edit_file` is not a repeat.
 - **Per-mount source toggles.** `ls` and `read_file` serve both drafts and the estate, so

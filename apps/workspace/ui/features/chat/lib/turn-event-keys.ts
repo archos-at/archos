@@ -33,8 +33,6 @@ export const TURN_EVENT_KEYS: Record<string, string> = {
   'status.action.annotationsDelete': 'thinking.turnStatus.',
   'status.action.annotationsReply': 'thinking.turnStatus.',
   'status.action.deepResearch': 'thinking.turnStatus.',
-  'status.action.resultsRead': 'thinking.turnStatus.',
-  'status.action.historyRead': 'thinking.turnStatus.',
   'status.synthesis': 'thinking.turnStatus.',
   'status.citations': 'thinking.turnStatus.',
   'status.repair': 'thinking.turnStatus.',

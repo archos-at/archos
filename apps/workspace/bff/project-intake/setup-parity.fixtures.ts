@@ -102,7 +102,7 @@ export const NOTHING_RELEASED: readonly StoredRuleset[] = withShippedFallback([]
 export const AUSTRIA_RELEASED: readonly StoredRuleset[] = withShippedFallback(AT_SETUP_RECORDS)
 
 function asDevelopRead(needs: readonly Need[]): Need[] {
-  return needs.map(({ sourceDocuments: _namedFromFoundIn, ...need }) => need)
+  return needs.map(({ sourceDocuments: _namedFromFoundIn, display: _shownOnceConfirmed, ...need }) => need)
 }
 
 export function setupReadings(parityCase: ParityCase, records: readonly StoredRuleset[] = NOTHING_RELEASED) {

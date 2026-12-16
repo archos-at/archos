@@ -123,6 +123,8 @@ _MEASURED_IN = {"ifc-measure": "ifc", "dxf-measure": "documents", "drawing-measu
 
 _PHRASED_AS_A_LOOK = {"document-look": ("status.action.look", "drawing")}
 
+_SEARCHED_IN = {"knowledge-search": ("knowledge", "corpus")}
+
 
 def _member(operation: PinnedOperation) -> Member:
     status: str | None
@@ -134,6 +136,10 @@ def _member(operation: PinnedOperation) -> Member:
     corpus = _PHRASED_AS_A_SEARCH.get(operation.name)
     if corpus is not None:
         status, step = None, corpus
+    searched = _SEARCHED_IN.get(operation.name)
+    if searched is not None:
+        corpus, step = searched
+        status = None
     measured = _MEASURED_IN.get(operation.name)
     if measured is not None:
         status, step, corpus = None, MEASURE_STEP, measured

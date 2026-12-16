@@ -10298,6 +10298,7 @@
                     "storeys_above_ground",
                     "storeys_below_ground",
                     "building_height",
+                    "escape_level",
                     "gross_floor_area",
                     "usable_floor_area",
                     "plot_area",
@@ -13663,80 +13664,40 @@
     "description": "Searches the office's documents and the OIB-Richtlinien by meaning and returns quotable passages as evidence. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, Land, year), not the person's message. `path=` limits it to a mount, folder or document (`/law/oib/`, `/project/Gutachten/`); without it every mount is searched. `doc_class=` (a Dokumentart key, `oib_guideline`), `title_contains=`, `document_type=` (a document kind recognised at upload, `fire_safety_concept`) and `refers_to=` (a norm, law or plan number the document cites) narrow further. Ranked passages are a sample: for exact wording, every occurrence or a term's absence, use `grep`. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\nReturns: passages, each headed by its id `[S…]`, which the answer cites, with Source, Citation (file name and page; the name alone is `document` in look or show_in_viewer), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung, as far as a read opens it; a Punkt in it opens by number with read_file `clause`. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
     "schema": {
       "properties": {
-        "conclusion": {
-          "default": "",
-          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
+        "doc_class": {
+          "default": null,
           "type": "string"
         },
-        "doc_class": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
         "document_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+          "default": null,
+          "type": "string"
+        },
+        "excerpts": {
+          "default": null,
+          "description": "Ranked search only: how many of the ranked hits carry their passage text, from the top (default 6). The others show their header: source, page, clause and Citation. Raise it to read more passages in one answer.",
+          "maximum": 50,
+          "minimum": 0,
+          "type": "integer"
         },
         "group_by": {
-          "anyOf": [
-            {
-              "const": "document",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+          "const": "document",
+          "default": null,
+          "type": "string"
         },
         "path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+          "default": null,
+          "type": "string"
         },
         "query": {
           "type": "string"
         },
         "refers_to": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+          "default": null,
+          "type": "string"
         },
         "title_contains": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+          "default": null,
+          "type": "string"
         }
       },
       "required": [
@@ -14380,7 +14341,7 @@
     }
   },
   "tool:intake:intake_needs": {
-    "description": "What the project's profile still needs, from the intake API, as it stands now: every question the wizard would ask for what is known (key, label, type, option tokens, unit, where the value is usually found, why it is asked), and the files no reading has read yet. `decisive`: filling it could change a Bauwerk's building class. State `open`: nothing on the profile. `suggested`: a document's value is there, unconfirmed; record it again only from another document, which corroborates it or, if different, is kept beside it for a person. `confirmed`: a person confirmed a building-class input; record it only from a document that states it (a newer Stand, say): the same value corroborates it, a different one becomes a contradiction a person decides, and the confirmed value is never overwritten. Answers change as values are recorded: a recorded value can open new questions (Nutzungen open the Wohnungen of a Wohnbau). A key you know from the documents need not be listed yet to be recorded: any key a wizard question writes is taken. Bounded at 60 needs per answer; `start` pages on.",
+    "description": "What the project's profile still needs, from the intake API, as it stands now: every question the wizard would ask for what is known (key, label, type, option tokens, unit, where the value is usually found, why it is asked), and the files no reading has read yet. `decisive`: filling it could change a Bauwerk's building class. State `open`: nothing on the profile. `suggested`: a document's value is there, unconfirmed; record it again only from another document, which corroborates it or, if different, is kept beside it for a person. `confirmed`: a person confirmed a building-class input, shown with its value (`confirmed: 14 m`); record it only from a document that states it (a newer Stand, say): the same value corroborates it, a different one becomes a contradiction a person decides, and the confirmed value is never overwritten. Answers change as values are recorded: a recorded value can open new questions (Nutzungen open the Wohnungen of a Wohnbau). A key you know from the documents need not be listed yet to be recorded: any key a wizard question writes is taken. Bounded at 60 needs per answer; `start` pages on.",
     "schema": {
       "properties": {
         "start": {

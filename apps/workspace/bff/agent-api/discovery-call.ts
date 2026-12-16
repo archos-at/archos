@@ -29,6 +29,7 @@ import { type AgentOperation, annotationsOf } from './operation'
 import { doorNameOf, findMergedOperation, variantOfRoute } from './catalog'
 import { proposeOperation } from './operation-proposals'
 import { RUN_PROPOSALS_SPENT, takeProposal } from './proposal-budget'
+import { shelfWordOfSearch } from './shelf-word'
 import { whereInputIs } from './variants'
 import type { ActingTurn } from './acting-session'
 import {
@@ -40,6 +41,7 @@ import {
   isPinnedForAgent,
   nativeToolOf,
   pinnedToolName,
+  licensedTextFor,
   visibleRoute,
   withheldFeature,
 } from './policy'
@@ -62,9 +64,15 @@ function turnOf(principal: AgentPrincipal): ActingTurn | undefined {
 export async function runBackendOperation(
   ctx: McpCallContext,
   op: BackendOperation,
-  input: Record<string, unknown>,
+  given: Record<string, unknown>,
 ): Promise<CallToolResult> {
   const startedAt = Date.now()
+  const shelved = op.shelfWord ? shelfWordOfSearch(given) : { args: given }
+  if ('refusal' in shelved) {
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt })
+    return problemFailure(shelved.refusal, 400, 'VALIDATION_ERROR')
+  }
+  const input = shelved.args
   const trace = doorCallTrace()
   const record = (status: number, observed?: ObservedCall) =>
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt, trace, ...observed })
@@ -86,6 +94,7 @@ export async function runBackendOperation(
       traceparent: traceparentOf(trace),
       ...(turn ? { turn } : {}),
       ...(op.countsLooks ? { looks: await looksSpent(principal, looksAt) } : {}),
+      ...(licensedTextFor(principal, op.name) ? { licensedText: true as const } : {}),
     })
     if (op.countsLooks && result.ok) await keepLooksSpent(principal, looksAt, result.body)
     record(result.status, observes ? observedLawLookup(input, result) : undefined)

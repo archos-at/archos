@@ -778,8 +778,8 @@ step-up scope), which no file can know; its entry states the ceiling.
 |---|---|
 | `external: true` | 381 |
 | `agent: true` | 348 |
-| `agent: 'tool'` | 10 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `law-lookup` as `law_lookup`, `ifc-measure` as `ifc_measure`; `document-look` keeps the name `look`, `PINNED_TOOL_NAMES`; `pinned_tools.json`) |
-| `agent: 'native:…'` | 7 |
+| `agent: 'tool'` | 11 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `law-lookup` as `law_lookup`, `ifc-measure` as `ifc_measure`; `document-look` keeps the name `look`, `PINNED_TOOL_NAMES`; `pinned_tools.json`) |
+| `agent: 'native:…'` | 6 |
 | `agent: false` | 180 |
 | `turn: 'never'` / `turn: 'only'` | 7 / 7 |
 | `agentWrites: 'direct'` | 16 |
@@ -787,17 +787,16 @@ step-up scope), which no file can know; its entry states the ceiling.
 | `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
 
-A person's token and a turn see the same office rows except 31, each for a property
+A person's token and a turn see the same office rows except 30, each for a property
 of the call: 16 sensitive rows (the grant), 7 `turn: 'never'`, 4 `turn: 'only'`, and
-4 `native:` shortcuts, which go with one-client step 4. `law-lookup` was the first
+3 `native:` shortcuts, which go with one-client step 4. `law-lookup` was the first
 to move: our agent's `law_lookup` is the door's `law-lookup`, served as a named tool.
 The measuring reads followed: `ifc_measure`, `dxf_measure` and `drawing_measure` are
-the door's `ifc-measure`, `dxf-measure` and `drawing-measure`, and its `look` is the door's
-`document-look`.
+the door's `ifc-measure`, `dxf-measure` and `drawing-measure`, its `look` is the door's
+`document-look`, and its `knowledge_search` the door's `knowledge-search`.
 
 | The agent uses | Instead of |
 |---|---|
-| `knowledge_search` | `knowledge-search` |
 | `read_file`, `list_files` | `passage-read`, `files-list` |
 | `drawing_measure` (the door's `drawing-measure`) | `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
@@ -1303,7 +1302,22 @@ operation as it was: it keeps its route, schemas, annotations, `sensitivity`,
 `exposure.config.ts`. A pair of project and office-shelf routes is one variant
 picked by `shelf` (a project id, or `office_shelf`); where the person's own shelf
 has the same route, it is the third (`personal`), and a variant without one
-refuses `shelf: personal` naming the shelves it has. One call runs exactly one
+refuses `shelf: personal` naming the shelves it has. Every operation that targets
+a shelf takes that one word, `shelf`, with the same three values (a project id
+from `project-list`, `office_shelf`, `personal`): the routes with a selector in
+their own input (`query.scope` and `projectId`, `body.fields`, a search's query)
+declare `shelfSelector` (`operation.ts`: where the selector sits and whether it is
+required), and `routeCall` (`variants.ts`) rewrites `shelf` into it
+(`applyShelfWord`, `shelf-word.ts`) before the route's own checks run, so the old
+form and `shelf` reach the same route with the same input. The old fields keep
+answering, but `describe-operation` and the descriptions name only `shelf`; a call
+that names two different shelves is refused. `knowledge-search` (a backend
+operation) takes it too: a project id becomes `shelf: project` with that
+`projectId` before the call leaves the BFF (`shelfWordOfSearch`). One refusal text
+(`shelfRefusalText`) answers a missing or wrong shelf everywhere and names the
+three choices and `project-list`. `variants.spec.ts` fails on a route that has a
+`scope` enum with `office_shelf` and a `projectId` and no `shelfSelector`, so a new
+operation cannot drift. One call runs exactly one
 route; `describe-operation` with `variant` shows one branch, and a refusal points
 at it. Confirmation judges the variant the input
 picks, while the MCP annotation stays worst case: the value lines mark the
@@ -1757,6 +1771,8 @@ A question of which edition of a guideline binds in a state is answered by `law-
 knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search), by `knowledge-get`
 `view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`), and by
 `project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
+The state in the question is read from the source record's `territory`: its `choices` and its `aliases` (English names and
+abbreviations such as Vienna or NÖ), so "Vienna" resolves Wien.
 Our agent's client turns
 those sources back into its citations (`knowledge/law_lookup/door.py`). An operation
 that answers with records (`answersWithRecords`, today the measuring reads) returns
@@ -1775,7 +1791,12 @@ the look on that budget (12 looks, 4 whole pages, 3 contact sheets) and every
 answer says how many are left. Each look is in `structuredContent.looks`, which our
 client turns back into the look card. An image the engine
 answers with stays an `image` block, and our agent's client hands it to the model
-(`ToolResult.images`, `client.py`). An operation
+(`ToolResult.images`, `client.py`). A licensed passage's text (ADR-0164) reaches only a call whose exposure row
+says `licensedText: 'signed-turn'` (today `knowledge-search`) and whose turn
+credential carries a signed turn decision that allows it
+(`may.features.licensedText`); the source record then carries it in
+`licensedText`, under the same quote cap, and every other call gets the withheld
+note. An operation
 that reads the law sources the office is entitled to (`readsKnowledgeContext`) is sent
 the knowledge context the BFF resolves for the call, so every client's lookup reads
 the released source record and edition ids. A

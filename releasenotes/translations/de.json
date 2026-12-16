@@ -1784,6 +1784,10 @@
     "de": "ARCHOS öffnet jetzt einen neuen Chat in dem Bereich, in dem Sie zuletzt gearbeitet haben – in einem Projekt oder Ihrem eigenen Bereich. Jedes Projekt finden Sie in der „Projektübersicht“, einem Fenster über der aktuellen Seite, das Sie über „Übersicht“ in der Projektauswahl öffnen."
   },
   {
+    "en": "ARCHOS now understands English names and common abbreviations of the Austrian federal states in legal questions, such as Vienna, Lower Austria, Styria, NÖ or Stmk, and reads the law of that state.",
+    "de": "ARCHOS versteht jetzt englische Namen und gängige Abkürzungen der österreichischen Bundesländer in Rechtsfragen, etwa Vienna, Lower Austria, Styria, NÖ oder Stmk, und liest die Gesetze des jeweiligen Bundeslands."
+  },
+  {
     "en": "ARCHOS now works a plan check from start to finish: plans against the room schedule, a new revision with the old one's open marks, a consultant's plan on yours, counting doors, a site photo against open marks, and which revision of a drawing is current. It asks before it marks or resolves anything, and says what it could not read.",
     "de": "ARCHOS führt eine Planprüfung von Anfang bis Ende durch: Pläne mit der Raumliste abgleichen, eine neue Revision mit den offenen Markierungen der alten versehen, den Plan eines Fachplaners mit Ihrem überlagern, Türen zählen, ein Baustellenfoto mit offenen Markierungen abgleichen und feststellen, welche Revision eines Plans aktuell ist. ARCHOS fragt nach, bevor es etwas markiert oder als erledigt kennzeichnet, und sagt, was es nicht lesen konnte."
   },

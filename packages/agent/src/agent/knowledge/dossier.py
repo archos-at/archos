@@ -15,7 +15,7 @@ from pydantic import ValidationError
 
 logger = logging.getLogger(__name__)
 
-DOSSIER_VERSION = 1
+DOSSIER_VERSION = 2
 
 GENERATION_NAME = "document-dossier"
 
@@ -52,6 +52,7 @@ FACT_KEYS = (
     "storeys_above_ground",
     "storeys_below_ground",
     "building_height",
+    "escape_level",
     "gross_floor_area",
     "usable_floor_area",
     "plot_area",
@@ -114,7 +115,11 @@ _FACT_GUIDE = {
     "building_class": "Gebäudeklasse as stated (GK 4, Gebäudeklasse 3)",
     "storeys_above_ground": "number of storeys above ground (oberirdische Geschosse)",
     "storeys_below_ground": "number of storeys below ground (unterirdische Geschosse)",
-    "building_height": "building height or Fluchtniveau, with its unit",
+    "building_height": "Gebäudehöhe, First, Traufe or OK Dach (never the Fluchtniveau), with its unit",
+    "escape_level": (
+        "Fluchtniveau as stated: floor of the topmost storey with Aufenthaltsräume above the adjacent ground, "
+        "with its unit"
+    ),
     "gross_floor_area": "Bruttogrundfläche (BGF) with its unit",
     "usable_floor_area": "Nutzfläche or Wohnnutzfläche with its unit",
     "plot_area": "Grundstücksfläche or Bauplatzfläche with its unit",
@@ -397,7 +402,8 @@ def _segments_of(analysis: dict[str, Any] | None) -> list[dict[str, Any]]:
 
 _QUANTITY_KEYS = (
     (("raumhöhe", "lichte höhe", "room height", "clear height"), "room_height"),
-    (("gebäudehöhe", "building height", "fluchtniveau"), "building_height"),
+    (("fluchtniveau", "escape level"), "escape_level"),
+    (("gebäudehöhe", "building height"), "building_height"),
     (("geschosse", "geschoße", "storeys", "stories", "floors above"), "storeys_above_ground"),
 )
 

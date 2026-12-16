@@ -62,7 +62,9 @@ def test_the_intake_agent_does_not_look(functions: dict):
 
 def test_the_chat_agent_reaches_knowledge_and_the_law(config: dict):
     shallow = set(_tools(config, "shallow_research_agent"))
-    assert "knowledge_search" in shallow
+    assert "knowledge_search" not in shallow, "the chat's knowledge_search is the door's knowledge-search"
+    assert {"knowledge_search", "look", "law_lookup"} <= {operation.tool for operation in PINNED}
+    assert is_backend_read_tool("knowledge_search")
 
 
 def test_the_chat_agent_reads_the_law_through_the_door_and_the_door_runs_the_native_lookup(config: dict):

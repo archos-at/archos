@@ -238,12 +238,12 @@ for that form.
   system prompt and every earlier message keep their bytes
   (`test_cross_turn_prefix_deep.py`).
 - **It is more than a route in `chat_backend`.** With an estate bound,
-  `read_file`, `ls` and `glob` choose between the estate and the routed backend
-  by `common/estate_paths.py` (`_off_the_estate` in
-  `tools/documents/filesystem.py`). A new mount needs an entry there, in the
-  estate's root listing in `knowledge_layer/estate/listing.py`, and in the
-  Herleitung's step names (`common/status_keys.py`, `common/tool_calls.py`),
-  because the person sees every read as a step.
+  `read_file`, `ls` and `glob` send a path the backend routes to the routed
+  store (`_off_the_estate` in `tools/documents/filesystem.py`), so the route
+  alone reaches it. A new mount still needs an entry in the estate's root
+  listing in `knowledge_layer/estate/listing.py`, and a decision on the
+  Herleitung: a document mount's reads are steps the person sees, the agent's
+  own files (`common/estate_paths.py`, `reaches_scratch`) are none.
 - **What a read costs.** An inline example of about 110 tokens would cost 110 cached input
   tokens on every call. A file of 200 tokens costs a tool call, 200 uncached
   tokens once, and one more model round when the read is not sent with the

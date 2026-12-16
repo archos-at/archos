@@ -8,8 +8,6 @@ from typing import Any
 
 from agent.common.merged_routes import route_of
 from agent.common.status_keys import KEY_ACTION_CARD
-from agent.common.status_keys import KEY_ACTION_HISTORY_READ
-from agent.common.status_keys import KEY_ACTION_RESULTS_READ
 from agent.common.status_keys import KEY_RETRIEVAL_CLAUSE
 from agent.common.status_keys import KEY_RETRIEVAL_PAGE
 from agent.common.status_keys import KEY_RETRIEVAL_READ
@@ -47,19 +45,16 @@ def _search_prefixes() -> tuple[tuple[str, str], ...]:
     declared = tuple(
         (declaration.name, declaration.corpus) for declaration in declared_tools() if declaration.corpus is not None
     )
-    return (*declared, *_UNBOUND_SEARCH_CORPORA)
-
-
-_AGENT_FILE_READ_KEYS = {"results": KEY_ACTION_RESULTS_READ, "history": KEY_ACTION_HISTORY_READ}
+    members = tuple(
+        (member.name, member.corpus)
+        for declaration in declared_tools()
+        for member in declaration.members
+        if member.corpus is not None
+    )
+    return (*declared, *members, *_UNBOUND_SEARCH_CORPORA)
 
 
 def action_status_key(base: str, args: Any, name: str = "") -> str | None:
-    if base in FILESYSTEM_READ_TOOLS:
-        from agent.common.estate_paths import call_mount
-
-        key = _AGENT_FILE_READ_KEYS.get(str(call_mount(base, args)))
-        if key is not None:
-            return key
     if base == WORKSPACE_CALL and isinstance(args, dict):
         key = OPERATION_STATUS_KEYS.get(route_of(str(args.get("name") or "").strip(), args.get("input")))
         if key is not None:

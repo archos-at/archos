@@ -156,10 +156,10 @@ describe('the operations', () => {
     }
   })
 
-  it('offer every shelf and match mode as an enum, so a client sees the allowed values', () => {
+  it('offer every shelf of files-list and the match modes as an enum, so a client sees the allowed values; knowledge-search takes the shelf word', () => {
     const properties = (name: string) =>
       BACKEND_OPERATIONS.find((op) => op.name === name)?.inputSchema.properties as Record<string, { enum?: string[] }>
-    expect(properties('knowledge-search').shelf?.enum).toEqual(['project', 'office', 'office_shelf', 'session', 'base', 'personal'])
+    expect(properties('knowledge-search').shelf?.enum).toBeUndefined()
     expect(properties('knowledge-search').match?.enum).toEqual(['meaning', 'exact', 'regex'])
     expect(properties('files-list').shelf?.enum).toEqual(['project', 'office_shelf', 'session', 'base', 'personal'])
   })
