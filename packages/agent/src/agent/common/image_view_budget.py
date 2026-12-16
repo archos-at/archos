@@ -1,14 +1,24 @@
 from __future__ import annotations
 
 import contextvars
+from dataclasses import dataclass
 from typing import Literal
 
-MAX_IMAGE_VIEWS_PER_TURN = 6
-MAX_OVERVIEW_VIEWS_PER_TURN = 2
+MAX_IMAGE_VIEWS_PER_TURN = 12
+MAX_OVERVIEW_VIEWS_PER_TURN = 4
 MAX_CONTACT_SHEETS_PER_TURN = 3
 PAGES_PER_CONTACT_SHEET = 16
 
 ViewKind = Literal["overview", "region", "contact_sheet"]
+LookPeriod = Literal["turn", "hour"]
+
+
+@dataclass(frozen=True)
+class LooksSpent:
+    looks: int = 0
+    pages: int = 0
+    sheets: int = 0
+    regions: int = 0
 
 
 class ImageViewBudget:
@@ -19,8 +29,10 @@ class ImageViewBudget:
         sheet_limit: int = MAX_CONTACT_SHEETS_PER_TURN,
         *,
         of_a_turn: bool = True,
+        period: LookPeriod = "turn",
     ) -> None:
         self.of_a_turn = of_a_turn
+        self.period = period
         self.limit = limit
         self.overview_limit = overview_limit
         self.sheet_limit = sheet_limit
@@ -61,7 +73,7 @@ class ImageViewBudget:
         looks = "look" if self.remaining == 1 else "looks"
         sheets = "contact sheet" if self.sheets_remaining == 1 else "contact sheets"
         return (
-            f"{self.remaining} {looks} left this turn ({self.overviews_remaining} of them whole pages, "
+            f"{self.remaining} {looks} left this {self.period} ({self.overviews_remaining} of them whole pages, "
             f"{self.sheets_remaining} {sheets})."
         )
 
@@ -69,8 +81,27 @@ class ImageViewBudget:
 _budget_var: contextvars.ContextVar[ImageViewBudget | None] = contextvars.ContextVar("_image_view_budget", default=None)
 
 
-def begin_image_view_budget(limit: int = MAX_IMAGE_VIEWS_PER_TURN, *, of_a_turn: bool = True) -> contextvars.Token:
-    return _budget_var.set(ImageViewBudget(limit, of_a_turn=of_a_turn))
+def begin_image_view_budget(
+    limit: int = MAX_IMAGE_VIEWS_PER_TURN,
+    *,
+    of_a_turn: bool = True,
+    spent: LooksSpent | None = None,
+    period: LookPeriod = "turn",
+) -> contextvars.Token:
+    budget = ImageViewBudget(limit, of_a_turn=of_a_turn, period=period)
+    if spent is not None:
+        budget.used, budget.overviews_used, budget.sheets_used = spent.looks, spent.pages, spent.sheets
+        budget.regions_viewed = spent.regions
+    return _budget_var.set(budget)
+
+
+def looks_spent() -> LooksSpent | None:
+    budget = _budget_var.get()
+    if budget is None:
+        return None
+    return LooksSpent(
+        looks=budget.used, pages=budget.overviews_used, sheets=budget.sheets_used, regions=budget.regions_viewed
+    )
 
 
 def end_image_view_budget(token: contextvars.Token) -> None:

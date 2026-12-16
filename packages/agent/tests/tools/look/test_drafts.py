@@ -241,7 +241,7 @@ class TestContactSheet:
             )
             assert max(_shown(sheet).size) <= register._default_max_dim()
         assert all(isinstance(look, list) for look in closer)
-        assert after[0]["text"].endswith("1 look left this turn (1 of them whole pages, 1 contact sheet).")
+        assert after[0]["text"].endswith("7 looks left this turn (4 of them whole pages, 1 contact sheet).")
 
     async def test_the_sheet_tiles_the_pages_large_enough_to_judge_a_slide(self, drafts) -> None:
         _keep(drafts, "/drafts/Deck.pdf", _pdf(15, SLIDE))

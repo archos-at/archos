@@ -5,7 +5,9 @@ import os
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import asdict
 from typing import Any
+from typing import Literal
 
 from fastapi import APIRouter
 from fastapi import HTTPException
@@ -53,9 +55,19 @@ logger = logging.getLogger(__name__)
 
 DOOR_LOOKS_PER_CALL = 1
 
+LOOK_BUDGET_KEY = "look_budget"
+
 INTERNAL_TOOL_PATH = "/v1/internal/tools/{name}"
 
 TOOL_TRACE_NAME = "backend-tool-call"
+
+
+class LooksSpentIn(BaseModel):
+    looks: int = Field(default=0, ge=0, le=100)
+    pages: int = Field(default=0, ge=0, le=100)
+    sheets: int = Field(default=0, ge=0, le=100)
+    regions: int = Field(default=0, ge=0, le=100)
+    period: Literal["turn", "hour"] = "turn"
 
 
 class ToolCall(BaseModel):
@@ -64,6 +76,7 @@ class ToolCall(BaseModel):
     door_operation: str | None = Field(default=None, max_length=80)
     knowledge_editions: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_EDITIONS)
     knowledge_context: dict[str, Any] | None = None
+    look_budget: LooksSpentIn | None = None
 
 
 def _verified_context(request: Request) -> RequestContext:
@@ -146,17 +159,28 @@ def _turn_decision(decision: TurnDecision | None, context: RequestContext) -> It
 
 
 @contextmanager
-def _metered_call() -> Iterator[None]:
+def _metered_call(spent: LooksSpentIn | None) -> Iterator[None]:
     from agent.common.cost_tracking import track_llm_costs
+    from agent.common.image_view_budget import LooksSpent
     from agent.common.image_view_budget import begin_image_view_budget
     from agent.common.image_view_budget import end_image_view_budget
 
-    token = begin_image_view_budget(limit=DOOR_LOOKS_PER_CALL, of_a_turn=False)
+    if spent is None:
+        token = begin_image_view_budget(limit=DOOR_LOOKS_PER_CALL, of_a_turn=False)
+    else:
+        token = begin_image_view_budget(spent=LooksSpent(**spent.model_dump(exclude={"period"})), period=spent.period)
     try:
         with track_llm_costs():
             yield
     finally:
         end_image_view_budget(token)
+
+
+def _looks_spent(spent: LooksSpentIn | None) -> dict[str, Any]:
+    from agent.common.image_view_budget import looks_spent
+
+    now = looks_spent() if spent is not None else None
+    return {LOOK_BUDGET_KEY: asdict(now)} if now is not None else {}
 
 
 @contextmanager
@@ -269,7 +293,7 @@ async def _run_tool(name: str, call: ToolCall, request: Request) -> dict[str, An
         _turn_decision(decision, context),
         _stated(call.stated_kinds),
         _knowing(call.knowledge_context),
-        _metered_call(),
+        _metered_call(call.look_budget),
         reading_only(),
         door_editions(parse_editions(call.knowledge_editions)),
         capturing_grounding_blocks(),
@@ -282,4 +306,5 @@ async def _run_tool(name: str, call: ToolCall, request: Request) -> dict[str, An
             raise HTTPException(status_code=502, detail={"error": "tool_failed", "tool": name}) from exc
         sources = _sources(result)
         records = recorded.records()
-    return {"tool": name, "result": _wire(result), SOURCES_KEY: sources, **records}
+        spent = _looks_spent(call.look_budget)
+    return {"tool": name, "result": _wire(result), SOURCES_KEY: sources, **records, **spent}

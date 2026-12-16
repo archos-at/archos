@@ -154,31 +154,37 @@ class TestTheRenderersChecks:
 
 
 class TestTheBudget:
-    async def test_two_whole_pages_then_only_regions_and_every_look_says_what_is_left(self, stored) -> None:
+    async def test_the_whole_pages_then_only_regions_and_every_look_says_what_is_left(self, stored) -> None:
+        looks, pages = image_view_budget.MAX_IMAGE_VIEWS_PER_TURN, image_view_budget.MAX_OVERVIEW_VIEWS_PER_TURN
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
         token = image_view_budget.begin_image_view_budget()
         try:
-            first = await run_look(page=1)
-            second = await run_look(page=1)
-            third = await run_look(page=1)
+            whole = [await run_look(page=1) for _ in range(pages)]
+            refused = await run_look(page=1)
             region = await run_look(page=1, region=[0.1, 0.1, 0.2, 0.2])
         finally:
             image_view_budget.end_image_view_budget(token)
 
-        assert isinstance(first, list) and first[0]["text"].endswith(
-            "5 looks left this turn (1 of them whole pages, 3 contact sheets)."
+        assert all(isinstance(look, list) for look in whole)
+        assert whole[0][0]["text"].endswith(
+            f"{looks - 1} looks left this turn ({pages - 1} of them whole pages, 3 contact sheets)."
         )
-        assert isinstance(second, list) and second[0]["text"].endswith("(0 of them whole pages, 3 contact sheets).")
-        assert isinstance(third, str) and third.startswith("[look] Whole-page cap reached")
-        assert "region=[x, y, w, h]" in third and "4 looks left this turn" in third
+        assert whole[-1][0]["text"].endswith("(0 of them whole pages, 3 contact sheets).")
+        assert isinstance(refused, str) and refused.startswith("[look] Whole-page cap reached")
+        assert "region=[x, y, w, h]" in refused and f"{looks - pages} looks left this turn" in refused
         assert isinstance(region, list)
-        assert region[0]["text"].endswith("3 looks left this turn (0 of them whole pages, 3 contact sheets).")
+        assert region[0]["text"].endswith(
+            f"{looks - pages - 1} looks left this turn (0 of them whole pages, 3 contact sheets)."
+        )
 
-    async def test_the_sixth_look_is_the_last(self, stored) -> None:
+    async def test_the_last_look_of_the_budget_is_the_last(self, stored) -> None:
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
         token = image_view_budget.begin_image_view_budget()
         try:
-            looks = [await run_look(page=1, region=[0.1, 0.1, 0.2, 0.2]) for _ in range(6)]
+            looks = [
+                await run_look(page=1, region=[0.1, 0.1, 0.2, 0.2])
+                for _ in range(image_view_budget.MAX_IMAGE_VIEWS_PER_TURN)
+            ]
             capped = await run_look(page=1, region=[0.1, 0.1, 0.2, 0.2])
         finally:
             image_view_budget.end_image_view_budget(token)

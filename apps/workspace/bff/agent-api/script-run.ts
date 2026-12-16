@@ -16,6 +16,7 @@ import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { RUN_PROPOSAL_CAP } from './proposal-budget'
 import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
 import { SCRIPT_RUN, codeRunnerUrl, offersScriptRun } from './script-run-offer'
+import { type MountedDesign, NO_DESIGN, RUN_DESIGN_ROOT, designForRun } from './script-run-design'
 import { type MountedSkills, RUN_SKILLS_ROOT, skillsForRun } from './script-run-skills'
 
 export { SCRIPT_RUN, codeRunnerUrl, offersScriptRun }
@@ -382,10 +383,34 @@ function skillLines(mounted: MountedSkills): string[] {
   ]
 }
 
-export async function scriptResult(principal: AgentPrincipal, body: RunnerBody, calls: ScriptCall[], mounted: MountedSkills): Promise<CallToolResult> {
-  const { handed, blocks } = await handOver(principal, body.files.filter((file) => !file.path.startsWith(RUN_SKILLS_ROOT)))
+function designLines(design: MountedDesign): string[] {
+  if (design.name !== null) return [`design system in the run: ${design.name} (r ${design.revision?.slice(0, 8)}) at ${RUN_DESIGN_ROOT}`]
+  if (design.leftOut !== null) return [`design system not in the run: ${design.leftOut}; the files take no look from it`]
+  return []
+}
+
+const MOUNTED_ROOTS = [RUN_SKILLS_ROOT, RUN_DESIGN_ROOT]
+
+export async function scriptResult(
+  principal: AgentPrincipal,
+  body: RunnerBody,
+  calls: ScriptCall[],
+  mounted: MountedSkills,
+  design: MountedDesign = NO_DESIGN,
+): Promise<CallToolResult> {
+  const { handed, blocks } = await handOver(principal, body.files.filter((file) => !MOUNTED_ROOTS.some((root) => file.path.startsWith(root))))
   const skills = { skills: mounted.skills, ...(Object.keys(mounted.leftOut).length > 0 ? { skillsLeftOut: mounted.leftOut } : {}) }
-  const structured = { status: body.status, value: body.value, stdout: body.stdout, stderr: body.stderr, files: handed, ...skills, calls, durationMs: body.durationMs }
+  const structured = {
+    status: body.status,
+    value: body.value,
+    stdout: body.stdout,
+    stderr: body.stderr,
+    files: handed,
+    ...skills,
+    ...(design.leftOut !== null ? { designLeftOut: design.leftOut } : {}),
+    calls,
+    durationMs: body.durationMs,
+  }
   const failed = calls.filter((call) => !call.ok).length
   const head = `Run ${body.status} in ${body.durationMs} ms; ${calls.length} call${calls.length === 1 ? '' : 's'}${failed ? `, ${failed} refused` : ''}.`
   const lines = [
@@ -393,6 +418,7 @@ export async function scriptResult(principal: AgentPrincipal, body: RunnerBody, 
     `value: ${valueText(body.value)}`,
     ...(body.stdout ? [`stdout: ${body.stdout}`] : []),
     ...(body.stderr ? [`stderr: ${body.stderr}`] : []),
+    ...designLines(design),
     ...skillLines(mounted),
     ...(handed.length > 0 ? [`files: ${handed.map(fileLine).join('; ')}`] : []),
     ...(handed.some((file) => file.notReturned !== undefined) ? [NOT_RETURNED_NOTE] : []),
@@ -458,9 +484,10 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
   runningFor.set(key, running + 1)
   const calls: ScriptCall[] = []
   try {
-    const mounted = await skillsForRun(ctx.principal, parsed.data.source, skillBudget(parsed.data))
+    const design = await designForRun(ctx.principal, runInputBudget(parsed.data))
+    const mounted = await skillsForRun(ctx.principal, parsed.data.source, runInputBudget(parsed.data) - bytesOfWire(design.files))
     const answer = answerer({ ...ctx, proposals: { left: RUN_PROPOSAL_CAP } }, declared, calls)
-    const answered = await run(url, parsed.data, mounted, declared, answer, signal, calls)
+    const answered = await run(url, parsed.data, [...design.files, ...mounted.files], declared, answer, signal, calls)
     if (answered.status === 400) {
       record(400)
       const error = isRecord(answered.body) && typeof answered.body.error === 'string' ? answered.body.error : 'bad request'
@@ -476,7 +503,7 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
     }
     const body = runnerBody(answered.body)
     record(RUN_STATUS[body.status] ?? 500)
-    return await scriptResult(ctx.principal, body, calls, mounted)
+    return await scriptResult(ctx.principal, body, calls, mounted, design)
   } catch (error) {
     if (error instanceof RunCancelled) {
       record(499)
@@ -492,7 +519,11 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
   }
 }
 
-function skillBudget(input: ScriptInput): number {
+function bytesOfWire(files: readonly { base64: string }[]): number {
+  return files.reduce((sum, { base64 }) => sum + Buffer.byteLength(base64, 'base64'), 0)
+}
+
+function runInputBudget(input: ScriptInput): number {
   const carried = Buffer.byteLength(input.source) + Buffer.byteLength(JSON.stringify(input.input ?? null))
   return Math.max(0, SCRIPT_LIMITS.maxRunInputBytes - carried)
 }
@@ -500,7 +531,7 @@ function skillBudget(input: ScriptInput): number {
 function run(
   url: string,
   input: ScriptInput,
-  mounted: MountedSkills,
+  files: readonly { path: string; base64: string }[],
   declared: ReadonlyMap<string, string>,
   answer: CallAnswer,
   signal: AbortSignal | undefined,
@@ -511,7 +542,7 @@ function run(
     source: input.source,
     language: input.language ?? 'ts',
     input: input.input ?? null,
-    files: mounted.files,
+    files,
     timeoutMs,
     tools: [...declared.keys()],
   }

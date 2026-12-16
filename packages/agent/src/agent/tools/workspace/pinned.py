@@ -121,10 +121,14 @@ MEASURE_STEP = "measure"
 
 _MEASURED_IN = {"ifc-measure": "ifc", "dxf-measure": "documents", "drawing-measure": "documents"}
 
+_PHRASED_AS_A_LOOK = {"document-look": ("status.action.look", "drawing")}
+
 
 def _member(operation: PinnedOperation) -> Member:
     status: str | None
     status, step = _WORKSPACE_PHRASING
+    if operation.name in _PHRASED_AS_A_LOOK:
+        status, step = _PHRASED_AS_A_LOOK[operation.name]
     if operation.name in _STEPS:
         status, step = OPERATION_STATUS_KEYS[operation.name], _STEPS[operation.name]
     corpus = _PHRASED_AS_A_SEARCH.get(operation.name)

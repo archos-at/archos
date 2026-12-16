@@ -73,7 +73,8 @@ class _Row:
 
     def shown(self) -> str:
         where = f" in „{self.folder_path}“" if self.folder_path else " at the top level"
-        return f"`{self.file_name}`{where}" + (f" (document id {self.document_id})" if self.document_id else "")
+        shelf = " on the office shelf" if self.shelf == Shelf.OFFICE_SHELF else " in this project"
+        return f"`{self.file_name}`{shelf}{where}" + (f" (document id {self.document_id})" if self.document_id else "")
 
 
 def _rows() -> list[_Row]:

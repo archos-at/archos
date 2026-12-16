@@ -79,7 +79,7 @@ def test_a_contact_sheet_spends_neither_whole_page_and_has_its_own_cap():
         sheets = [try_consume_image_view("contact_sheet") for _ in range(MAX_CONTACT_SHEETS_PER_TURN + 1)]
         assert sheets == [True] * MAX_CONTACT_SHEETS_PER_TURN + [False]
         assert get_image_view_budget().overviews_remaining == MAX_OVERVIEW_VIEWS_PER_TURN
-        assert remaining_views_text() == "3 looks left this turn (2 of them whole pages, 0 contact sheets)."
+        assert remaining_views_text() == "9 looks left this turn (4 of them whole pages, 0 contact sheets)."
     finally:
         end_image_view_budget(token)
 

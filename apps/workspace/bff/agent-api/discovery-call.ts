@@ -43,6 +43,7 @@ import {
   visibleRoute,
   withheldFeature,
 } from './policy'
+import { keepLooksSpent, looksSpent } from './look-budget'
 import type { AgentPrincipal } from './principal'
 import { backendReadShape, readGateFor, sharedConversationReadRefusal } from './read-gate'
 import { type ObservedCall, observedLawLookup } from './law-lookup-trace'
@@ -78,12 +79,15 @@ export async function runBackendOperation(
     const { door, sessionSource } = actingDoorOf(ctx)
     const { principal } = ctx
     const turn = principal.credential === 'turn' && principal.signedTurn ? { signed: principal.signedTurn, projectId: principal.projectId ?? null } : undefined
+    const looksAt = Date.now()
     const result = await callBackendOperation(op.name, input, principal.session, {
       projectId,
       kind: kindOf(door, sessionSource),
       traceparent: traceparentOf(trace),
       ...(turn ? { turn } : {}),
+      ...(op.countsLooks ? { looks: await looksSpent(principal, looksAt) } : {}),
     })
+    if (op.countsLooks && result.ok) await keepLooksSpent(principal, looksAt, result.body)
     record(result.status, observes ? observedLawLookup(input, result) : undefined)
     return fromBackendResult(op, result, ctx.codeRun === true)
   } catch (error) {

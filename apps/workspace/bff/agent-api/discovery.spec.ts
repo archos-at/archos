@@ -721,6 +721,65 @@ describe('the Python agent’s read tools', () => {
     })
   })
 
+  describe('document-look, whose looks the door counts for every client alike (one-client step 4)', () => {
+    const looked = (looks: number) => ({
+      status: 200,
+      ok: true,
+      body: { result: [{ type: 'text', text: 'page' }], looks: [], look_budget: { looks, pages: 1, sheets: 0, regions: 0 } },
+    })
+
+    it('carries the looks this caller has spent to the next look, and keeps what the backend answers', async () => {
+      const caller: AgentPrincipal = { ...person, clientId: 'looks-client' }
+      vi.mocked(callBackendOperation).mockResolvedValueOnce(looked(1)).mockResolvedValueOnce(looked(2))
+      const input = { name: 'document-look', input: { projectId: PROJECT, document: 'EG.pdf' } }
+
+      await callOperationTool(ctx(caller), input)
+      await callOperationTool(ctx(caller), input)
+
+      const sent = vi.mocked(callBackendOperation).mock.calls.map((call) => call[3].looks)
+      expect(sent).toEqual([
+        { looks: 0, pages: 0, sheets: 0, regions: 0, period: 'hour' },
+        { looks: 1, pages: 1, sheets: 0, regions: 0, period: 'hour' },
+      ])
+    })
+
+    it('counts a turn’s looks apart from a person’s own client', async () => {
+      vi.mocked(callBackendOperation).mockResolvedValue(looked(3))
+      const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
+      const turnOne: AgentPrincipal = { ...inProduct, projectId: PROJECT, signedTurn, answerMessageId: 'm_look_1' }
+
+      await callOperationTool(ctx(turnOne), { name: 'document-look', input: { document: 'EG.pdf' } })
+      await callOperationTool(ctx({ ...turnOne, answerMessageId: 'm_look_2' }), { name: 'document-look', input: { document: 'EG.pdf' } })
+
+      const sent = vi.mocked(callBackendOperation).mock.calls.map((call) => [call[3].looks?.looks, call[3].looks?.period])
+      expect(sent).toEqual([
+        [0, 'turn'],
+        [0, 'turn'],
+      ])
+    })
+
+    it('hands every client each look as a record beside the image', async () => {
+      const look = { document: { id: 'doc_1', name: 'EG.pdf', shelf: 'stored' }, item: { origin: 'look', page: 1 }, read: '', shown: true }
+      vi.mocked(callBackendOperation).mockResolvedValue({
+        status: 200,
+        ok: true,
+        body: { result: [{ type: 'text', text: 'page' }], looks: [look], look_budget: { looks: 1, pages: 1, sheets: 0, regions: 0 } },
+      })
+
+      const answer = await callOperationTool(ctx(person), { name: 'document-look', input: { projectId: PROJECT, document: 'EG.pdf' } })
+
+      expect(answer.structuredContent).toEqual({ result: 'page', looks: [look] })
+    })
+
+    it('sends no look budget with a read that shows no page', async () => {
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'x' } })
+
+      await callOperationTool(ctx(person), { name: 'files-list', input: { projectId: PROJECT } })
+
+      expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3].looks).toBeUndefined()
+    })
+  })
+
   describe('passage-read, which quotes a document and answers its sources as law-lookup does', () => {
     const SOURCE = {
       citation: 'OIB-RL-3.pdf, p.12',

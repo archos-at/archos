@@ -27,7 +27,7 @@ const IN_PRODUCT_ACTOR = 'piloti' as const
 const FIXTURE = join(process.cwd(), 'tests/fixtures/exposure.json')
 const NATIVE = /^native:(?:[a-z][a-z0-9_]*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)$/
 
-const MOVED_TO_THE_DOOR: ReadonlySet<string> = new Set(['law-lookup', 'ifc-measure', 'dxf-measure', 'drawing-measure'])
+const MOVED_TO_THE_DOOR: ReadonlySet<string> = new Set(['law-lookup', 'ifc-measure', 'dxf-measure', 'drawing-measure', 'document-look'])
 
 const entries = EXPOSURE as Readonly<Record<string, Exposure>>
 const entry = (name: string): Exposure => exposureOf(name) as Exposure

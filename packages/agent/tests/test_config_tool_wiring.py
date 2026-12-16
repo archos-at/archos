@@ -44,7 +44,10 @@ def test_the_chat_works_the_review_canvas_as_one_function_group(config: dict):
 
 @pytest.mark.parametrize("agent", ["shallow_research_agent"])
 def test_the_agent_can_see_a_plan_and_not_only_its_caption(config: dict, agent: str):
-    assert "look" in _tools(config, agent)
+    assert "look" not in _tools(config, agent), "the chat's look is the door's document-look (one-client step 4)"
+    assert GROUP_NAME in _tools(config, agent)
+    assert "look" in {operation.tool for operation in PINNED}
+    assert is_backend_read_tool("look")
 
 
 def test_the_look_tool_is_declared_with_its_own_type(functions: dict):
@@ -59,7 +62,7 @@ def test_the_intake_agent_does_not_look(functions: dict):
 
 def test_the_chat_agent_reaches_knowledge_and_the_law(config: dict):
     shallow = set(_tools(config, "shallow_research_agent"))
-    assert {"knowledge_search", "look"} <= shallow
+    assert "knowledge_search" in shallow
 
 
 def test_the_chat_agent_reads_the_law_through_the_door_and_the_door_runs_the_native_lookup(config: dict):
