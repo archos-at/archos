@@ -263,6 +263,18 @@
             ],
             "default": null,
             "title": "Pages"
+          },
+          "shelf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Shelf"
           }
         },
         "required": [

@@ -1,5 +1,5 @@
 import 'server-only'
-import { shelfChoices } from './shelf-word'
+import { shelfChoices, shelfRefusalText } from './shelf-word'
 
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ApiError } from '@/lib/api/errors'
@@ -156,8 +156,11 @@ const ENTRIES = [
       'source, citation key (quote it verbatim), document type, clause and page; `structuredContent.sources` holds the same ' +
       'passages as records (citation, title, locus, page, version read). An outline is an index, not evidence. An unknown ' +
       'name is refused with up to three close names to pass back exactly. When you do not know which document holds the answer, ' +
-      'call knowledge-search.',
+      'call knowledge-search. `shelf` is the same word as in knowledge-search: `base` reads a document of the shared building-law ' +
+      'corpus without a project; a project id, `office_shelf` or `personal` reads that shelf only.',
     needsProject: true,
+    projectOptionalForBase: true,
+    shelfWord: true,
     answersWithSources: true,
   },
   {
@@ -171,7 +174,7 @@ const ENTRIES = [
       'first when you need an exact file name for passage-read or knowledge-search. No arguments: every file on the project, the ' +
       'office shelf and the conversation’s own files, by folder, after an overview of the top-level folders. Narrow with `folder`, ' +
       '`name_contains` (words that must all appear in the name or title), `doc_class`, `added_since` (YYYY-MM-DD), `sort: newest`, ' +
-      '`topic`, or `shelf` (project, office_shelf, session, or base for the shared OIB corpus); page with `offset`. ' +
+      '`topic`, or `shelf` (a project id, `office_shelf`, `personal`, `session`, or `base` for the shared OIB corpus, which needs no project); page with `offset`. ' +
       '`view: tree` (with `depth` 1 to 4, default 2) returns a card per folder instead of file lines: counts, document-type mix, pages, ' +
       'dates and the current revision, under one heading per shelf when several are listed; use it for what is in a project or ' +
       'folder and which revision is current. ' +
@@ -180,6 +183,8 @@ const ENTRIES = [
       'file: exact name, title, its shelf when several are listed, folder, document type, topics, revision mark, upload date and a one-line summary. An index, not a ' +
       'source: never cite it or answer what a file says from its summary. Copy file names exactly.',
     needsProject: true,
+    projectOptionalForBase: true,
+    shelfWord: true,
   },
   {
     name: 'document-look',
@@ -535,8 +540,9 @@ export async function callBackendOperation(
     return refusal(
       400,
       'project_required',
-      `${op.name} reads one project: pass projectId (from project-list)` +
-        (op.projectOptionalForBase ? ', or shelf "base" for the shared building-law corpus' : '')
+      op.projectOptionalForBase
+        ? `${shelfRefusalText(op.name, args.shelf, true)} "base" reads the shared building-law corpus without a project.`
+        : `${op.name} reads one project: pass projectId (from project-list)`
     )
   }
 

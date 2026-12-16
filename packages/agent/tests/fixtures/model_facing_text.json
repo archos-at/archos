@@ -1146,6 +1146,18 @@
           ],
           "default": null,
           "title": "Pages"
+        },
+        "shelf": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shelf"
         }
       },
       "required": [
@@ -14791,6 +14803,17 @@
             },
             {
               "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "shelf": {
+          "anyOf": [
+            {
+              "type": "string"
             },
             {
               "type": "null"

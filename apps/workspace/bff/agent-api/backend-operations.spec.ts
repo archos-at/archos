@@ -150,18 +150,39 @@ describe('the operations', () => {
       } else {
         expect(op.needsProject).toBe(true)
         expect(Object.keys(schema.properties ?? {})[0]).toBe('projectId')
-        if (op.name === 'knowledge-search' || op.name === 'document-look') expect(schema.required ?? []).not.toContain('projectId')
+        if (op.projectOptionalForBase || op.name === 'document-look') expect(schema.required ?? []).not.toContain('projectId')
         else expect(schema.required?.[0]).toBe('projectId')
       }
     }
   })
 
-  it('offer every shelf of files-list and the match modes as an enum, so a client sees the allowed values; knowledge-search takes the shelf word', () => {
+  it('offer the match modes as an enum; the reads that take the shelf word describe it in words, not as an enum', () => {
     const properties = (name: string) =>
       BACKEND_OPERATIONS.find((op) => op.name === name)?.inputSchema.properties as Record<string, { enum?: string[] }>
     expect(properties('knowledge-search').shelf?.enum).toBeUndefined()
     expect(properties('knowledge-search').match?.enum).toEqual(['meaning', 'exact', 'regex'])
-    expect(properties('files-list').shelf?.enum).toEqual(['project', 'office_shelf', 'session', 'base', 'personal'])
+    expect(properties('files-list').shelf?.enum).toBeUndefined()
+  })
+})
+
+describe('the reads a base-corpus hit leads to take the shelf word', () => {
+  it.each(['knowledge-search', 'passage-read', 'files-list'])('%s reads the shared corpus with shelf base and no project, and says what it needs without one', async (name) => {
+    backendAnswers(200, { tool: 'x', result: 'x' })
+    const base = await callBackendOperation(name, { query: 'OIB 2', document: 'OIB 2', shelf: 'base' }, session, { kind: 'external' })
+    expect(base.status).not.toBe(400)
+    const none = await callBackendOperation(name, { query: 'OIB 2', document: 'OIB 2' }, session, { kind: 'external' })
+    expect(none).toMatchObject({ status: 400, ok: false })
+    const said = (none.body as { error: string }).error
+    expect(said).toContain('"office_shelf" for the office shelf')
+    expect(said).toContain('project-list')
+  })
+
+  it.each(['knowledge-search', 'passage-read', 'files-list'])('%s describes shelf with the same choices', (name) => {
+    const shelf = (BACKEND_OPERATIONS.find((op) => op.name === name)?.inputSchema.properties as Record<string, { description: string }>).shelf
+    expect(shelf.description).toContain('office_shelf')
+    expect(shelf.description).toContain('personal')
+    expect(shelf.description).toContain('project-list')
+    expect(shelf.description).toContain('base')
   })
 })
 

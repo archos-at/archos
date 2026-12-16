@@ -92,6 +92,16 @@ def _shelf_name(entry) -> str | None:
     return getattr(shelf, "value", None) or str(shelf)
 
 
+SHELF_WORDS = {"office": "office_shelf"}
+
+
+def restrict_scope_to_shelf(entries, shelf: str | None):
+    named = SHELF_WORDS.get((shelf or "").strip(), (shelf or "").strip())
+    if not named:
+        return entries
+    return [entry for entry in entries if _shelf_name(entry) == named]
+
+
 def restrict_scope_to_turn(entries):
     try:
         from agent.common.focus_file import get_turn_shelves

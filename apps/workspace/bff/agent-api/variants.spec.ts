@@ -565,15 +565,15 @@ describe('a missing or wrong shelf gets one refusal text everywhere', () => {
 
 describe('knowledge-search takes the same shelf word', () => {
   it('turns a project id into the project shelf with that project', () => {
-    expect(shelfWordOfSearch({ query: 'q', shelf: PROJECT })).toEqual({ args: { query: 'q', shelf: 'project', projectId: PROJECT } })
+    expect(shelfWordOfSearch('knowledge-search', { query: 'q', shelf: PROJECT })).toEqual({ args: { query: 'q', shelf: 'project', projectId: PROJECT } })
   })
 
   it.each([OFFICE_SHELF, PERSONAL_SHELF, 'base', 'office', 'project'])('leaves %s as it is', (shelf) => {
-    expect(shelfWordOfSearch({ query: 'q', shelf })).toEqual({ args: { query: 'q', shelf } })
+    expect(shelfWordOfSearch('knowledge-search', { query: 'q', shelf })).toEqual({ args: { query: 'q', shelf } })
   })
 
   it('refuses a project id and a different projectId in one call', () => {
-    expect(shelfWordOfSearch({ shelf: PROJECT, projectId: 'other' })).toEqual({ refusal: expect.stringContaining('name the shelf once') })
+    expect(shelfWordOfSearch('passage-read', { shelf: PROJECT, projectId: 'other' })).toEqual({ refusal: expect.stringContaining('name the shelf once') })
   })
 
 })

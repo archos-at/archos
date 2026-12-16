@@ -73,12 +73,12 @@ export function applyShelfWord<T extends Slotted>(
 
 const SHELF_VALUES_OF_SEARCH: readonly string[] = [OFFICE_SHELF, PERSONAL_SHELF, 'base', 'session', 'project', 'office']
 
-export function shelfWordOfSearch(args: Record<string, unknown>): { args: Record<string, unknown> } | { refusal: string } {
+export function shelfWordOfSearch(name: string, args: Record<string, unknown>): { args: Record<string, unknown> } | { refusal: string } {
   const given = args[SHELF_WORD]
   if (typeof given !== 'string' || given.trim() === '' || SHELF_VALUES_OF_SEARCH.includes(given.trim())) return { args }
   const shelf = given.trim()
   if (typeof args.projectId === 'string' && args.projectId !== '' && args.projectId !== shelf) {
-    return { refusal: `knowledge-search got ${SHELF_WORD} ${JSON.stringify(shelf)} and another projectId: name the shelf once, with ${SHELF_WORD}.` }
+    return { refusal: `${name} got ${SHELF_WORD} ${JSON.stringify(shelf)} and another projectId: name the shelf once, with ${SHELF_WORD}.` }
   }
   return { args: { ...args, [SHELF_WORD]: 'project', projectId: shelf } }
 }

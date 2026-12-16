@@ -19,6 +19,7 @@ class ReadPassageInput(BaseModel):
     page: int | str | None = None
     pages: str | int | None = None
     cursor: str | None = None
+    shelf: str | None = None
     conclusion: str = ""
 
 
