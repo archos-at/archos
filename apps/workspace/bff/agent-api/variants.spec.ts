@@ -12,7 +12,7 @@ import { inputSchemaOf, outlineSchemaOf, variantSchemaOf } from './discovery-inp
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { searchOperations } from './discovery'
 import { resolvePath, validateOperationInput } from './dispatch'
-import { isExposedTo } from './exposure'
+import { isRouteExposedTo } from './exposure'
 import { type MergedOperation, OFFICE_SHELF, type VariantRoutes, isDestructiveVariant, routesOf } from './operation'
 import { visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -299,7 +299,7 @@ describe('every merged operation’s examples', () => {
 
 describe('what a merged operation says to a caller who may not see every value', () => {
   const seen = (op: MergedOperation, value: string, caller: 'external' | 'agent') =>
-    routesOfValue(op, value).every((route) => isExposedTo(caller, route.name))
+    routesOfValue(op, value).every((route) => isRouteExposedTo(caller, route.name))
 
   it.each(EACH)('%s names no value withheld from a caller who reads its text', (_name, op) => {
     const values = Object.keys(op.variants)
@@ -309,6 +309,16 @@ describe('what a merged operation says to a caller who may not see every value',
         expect(op.summary).not.toContain(`\`${value}\``)
         expect(op.description).not.toContain(`\`${value}\``)
       }
+    }
+  })
+
+  it.each(EACH)('%s asks for its value when the default is withheld from the caller', (_name, op) => {
+    for (const caller of ['external', 'agent'] as const) {
+      const values = Object.keys(op.variants).filter((value) => seen(op, value, caller))
+      if (values.length === 0 || !op.defaultValue || values.includes(op.defaultValue)) continue
+      const outline = outlineSchemaOf(op, values) as { properties: Record<string, { description: string }>; required?: string[] }
+      expect(outline.properties[op.discriminator]?.description).not.toContain(`Default ${op.defaultValue}`)
+      expect(outline.required).toContain(op.discriminator)
     }
   })
 })

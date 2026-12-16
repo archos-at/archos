@@ -27,7 +27,7 @@ function anyVariant(name: string, test: (route: string) => boolean): boolean {
   return routeNamesOf(name)?.some(test) ?? test(name)
 }
 
-function routeExposedTo(audience: Audience, name: string): boolean {
+export function isRouteExposedTo(audience: Audience, name: string): boolean {
   const entry = exposureOf(name)
   if (!entry || entry.withheld) return false
   if (audience === 'external') return entry.external
@@ -36,7 +36,7 @@ function routeExposedTo(audience: Audience, name: string): boolean {
 }
 
 export function isExposedTo(audience: Audience, name: string): boolean {
-  return anyVariant(name, (route) => routeExposedTo(audience, route))
+  return anyVariant(name, (route) => isRouteExposedTo(audience, route))
 }
 
 function routeOnDoor(name: string, door: AgentDoor): boolean {

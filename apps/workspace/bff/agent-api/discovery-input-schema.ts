@@ -111,9 +111,13 @@ function valueLine(op: MergedOperation, value: string, reader: Reader): string {
   return `${value}${isDestructiveVariant(routes) ? ' (destructive)' : ''}: ${reader === 'tool' ? routeDescription(routes) : routes.summary}`
 }
 
+function defaultShown(op: MergedOperation, values: readonly string[]): boolean {
+  return op.defaultValue !== null && op.defaultValue !== undefined && values.includes(op.defaultValue)
+}
+
 function discriminatorSchema(op: MergedOperation, values: readonly string[], reader: Reader): JsonSchemaNode {
   const lines = values.map((value) => valueLine(op, value, reader))
-  const defaulted = op.defaultValue ? ` Default ${op.defaultValue}.` : ''
+  const defaulted = defaultShown(op, values) ? ` Default ${op.defaultValue}.` : ''
   const description = reader === 'tool' ? `${lines.map((line) => `- ${line}`).join('\n')}\n${defaulted.trim()}` : `${lines.join('; ')}.${defaulted}`
   return { type: 'string', enum: [...values], description: description.trim() }
 }
@@ -141,7 +145,7 @@ function mergedSchema(op: MergedOperation, values: readonly string[], reader: Re
   }
   if (routes.some((route) => route.ifMatchHeader)) properties.ifMatch = IF_MATCH_SCHEMA
   if (!annotationsOf(op).readOnlyHint) properties.idempotencyKey = IDEMPOTENCY_KEY_SCHEMA
-  const required = [...(op.defaultValue ? [] : [op.discriminator]), ...(shelf === SHELF_SCHEMA ? ['shelf'] : [])]
+  const required = [...(defaultShown(op, values) ? [] : [op.discriminator]), ...(shelf === SHELF_SCHEMA ? ['shelf'] : [])]
   return { type: 'object', properties, ...(required.length > 0 ? { required } : {}), additionalProperties: false }
 }
 
