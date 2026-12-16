@@ -11,6 +11,7 @@ import {
   freeSpanOf,
   presetScreenRight,
   screenRightOf,
+  snugForDrawing,
   type Cover,
 } from '../lib/free-span'
 import type { IfcViewerState } from './use-ifc-viewer-state'
@@ -76,7 +77,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
     const preset = rendererPreset(view)
     const fit = whole
       ? fitInFreeSpan(
-          whole,
+          preset === null ? whole : snugForDrawing(whole),
           freeSpanAround(canvasRef.current),
           preset === null ? null : presetScreenRight(preset)
         )
@@ -209,18 +210,18 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
 
   useEffect(() => {
     if (!ready) return
-    const keepLoadFit = rendererPreset(view) === null && fittedOnLoadRef.current
-    fittedOnLoadRef.current = false
-    if (!keepLoadFit) fitModel()
-  }, [view, viewNonce, ready, fitModel])
-
-  useEffect(() => {
-    if (!ready) return
     rendererRef.current
       ?.getCamera()
       .setProjectionMode(orthographic ? 'orthographic' : 'perspective')
     requestFrame()
   }, [orthographic, ready, requestFrame])
+
+  useEffect(() => {
+    if (!ready) return
+    const keepLoadFit = rendererPreset(view) === null && fittedOnLoadRef.current
+    fittedOnLoadRef.current = false
+    if (!keepLoadFit) fitModel()
+  }, [view, viewNonce, ready, fitModel])
 
   useEffect(() => {
     if (ready) requestFrame()

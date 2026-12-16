@@ -439,7 +439,9 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
 - **Einpassen** re-frames the whole building without reloading it, or only what
   is isolated while something is. It resets the zoom in the Grundriss and the
   elevations too, and frames the model in the space the storey list, the tool
-  rail and an open panel leave free.
+  rail and an open panel leave free. The Grundriss and the elevations fill that
+  space as a drawing fills a sheet, with a narrow margin for the axis tags and
+  level marks; opening the model and switching views frame them the same way.
 - **Letzte Änderung rückgängig machen** steps back through what you changed —
   the element you selected, the level you filtered to, the cut, the open tool, the
   model, and anything you hid or isolated. It sits beside Einpassen because the

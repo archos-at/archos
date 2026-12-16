@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { fitInFreeSpan, freeSpanOf, presetScreenRight, screenRightOf } from './free-span'
+import { fitInFreeSpan, freeSpanOf, presetScreenRight, screenRightOf, snugForDrawing } from './free-span'
 
 const box = { min: { x: 0, y: 0, z: 0 }, max: { x: 10, y: 3, z: 6 } }
 const stage = { left: 100, width: 1000 }
@@ -79,5 +79,15 @@ describe('screenRightOf', () => {
     expect(
       screenRightOf({ x: -10, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 })
     ).toEqual(presetScreenRight('left'))
+  })
+})
+
+describe('snugForDrawing', () => {
+  it('shrinks the box about its centre so the renderer pads it 1.2, not 1.5', () => {
+    const snug = snugForDrawing({ min: { x: 0, y: 0, z: -10 }, max: { x: 20, y: 5, z: 10 } })
+    expect(snug.min.x).toBeCloseTo(2)
+    expect(snug.max.x).toBeCloseTo(18)
+    expect(snug.min.z).toBeCloseTo(-8)
+    expect((snug.min.y + snug.max.y) / 2).toBeCloseTo(2.5)
   })
 })
