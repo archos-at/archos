@@ -52,8 +52,11 @@ Wired up as **Begehen**: a click on a floor stands the eye 1.60 m above it,
 a drag looks around, W A S D walk and the cut and storey filter lift while
 standing (`lib/walk.ts`, `hooks/use-ifc-viewer-walk.ts`). The pose is set
 directly rather than through `moveFirstPerson`, whose speed scales with the
-distance to the target and with the frame rate. Still open: collision with
-walls, and following stairs while walking rather than by a click.
+distance to the target and with the frame rate. Walls stop the walk and
+stairs carry it (`lib/walk-space.ts`): the renderer has no public
+world-space ray, so it casts against the scene's CPU meshes itself, by box
+first. Geometry the renderer has released from the CPU or instanced does not
+stop it.
 
 ### 2. Grid axes and level lines
 
