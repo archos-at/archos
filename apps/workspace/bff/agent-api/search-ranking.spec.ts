@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { SENSITIVE_MATCH_NOTE, searchOperations, searchableValues } from './discovery'
-import { type SearchScope, asksToMakeAFile } from './discovery-search'
+import { NO_DRAWING_EDIT_NOTE, type SearchScope, asksToEditADrawing, asksToMakeAFile } from './discovery-search'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { operationScorer } from '@/lib/text/operation-search'
 import { DOOR_OPERATIONS } from './catalog'
@@ -239,6 +239,26 @@ const FOUND_WITH_DRAWING_MEASURE_ON: ReadonlyArray<readonly [string, string]> = 
   ['Räume als Excel exportieren', 'document-read'],
 ]
 
+const FOUND_FIRST_WITH_DRAWING_MEASURE_ON: ReadonlyArray<readonly [string, string]> = [
+  ['Grundriss messen', 'drawing-measure'],
+  ['measure the floor plan', 'drawing-measure'],
+]
+
+const FOUND_FIRST_THE_PLAIN_WAY: ReadonlyArray<readonly [string, string]> = [
+  ['Schnitt anschauen', 'document-look'],
+  ['look at a section', 'document-look'],
+  ['Was ist neu im Projekt', 'project-get'],
+  ['what is new in the project', 'project-get'],
+  ['What’s new in the project', 'project-get'],
+]
+
+const EDITS_A_DRAWING: readonly string[] = [
+  'Wand im Grundriss verschieben',
+  'Tür im Schnitt löschen',
+  'move a wall in the floor plan',
+  'delete a window from the section drawing',
+]
+
 const FOUND_BY_THE_IN_PRODUCT_AGENT: ReadonlyArray<readonly [string, string]> = [
   ['andere Projekte des Büros', 'project-list'],
 ]
@@ -318,6 +338,17 @@ describe('search-operations for the requests agents typed', () => {
     expect(((result.structuredContent as { operations: { name: string }[] }).operations ?? []).map((op) => op.name)).toContain(wanted)
   })
 
+  it.each(FOUND_WHEN_ASKED_FOR_CODE_MODE)('a plain search for %s hints that code: true reaches %s', (query, wanted) => {
+    const next = (searchOperations({ principal: agent }, { query, limit: 3 }).structuredContent as { next: string }).next
+    expect(next).toContain(wanted)
+    expect(next).toContain('`code: true`')
+  })
+
+  it('adds no code-mode hint to a search that hides nothing', () => {
+    const next = (searchOperations({ principal: agent }, { query: 'list projects', limit: 3 }).structuredContent as { next: string }).next
+    expect(next).not.toContain('code: true')
+  })
+
   it.each(TYPED_AS_THE_PERSONS)('says %s matches %s, which is the person’s to change, and lists none of it', (query, hidden) => {
     const result = searchOperations({ principal: agent }, { query, limit: 3 })
     const content = result.structuredContent as { operations: { name: string }[]; next: string }
@@ -325,9 +356,40 @@ describe('search-operations for the requests agents typed', () => {
     expect(content.next.startsWith(SENSITIVE_MATCH_NOTE)).toBe(true)
   })
 
+  it.each(FOUND_FIRST_THE_PLAIN_WAY)('finds %s → %s first', (query, wanted) => {
+    expect(topNames(query, 3, flagged)[0]).toBe(wanted)
+  })
+
+  describe('a request to change what a drawing draws', () => {
+    const answer = (query: string) =>
+      searchOperations({ principal: flagged }, { query, limit: 3 }).structuredContent as { operations: { name: string }[]; next: string }
+
+    it.each(EDITS_A_DRAWING)('says plainly that no operation does it, and points at what exists: %s', (query) => {
+      const { operations, next } = answer(query)
+      expect(next).toBe(NO_DRAWING_EDIT_NOTE)
+      expect(operations.map((op) => op.name)).toEqual(['document-look', 'annotation-create'])
+    })
+
+    it.each(['Dokument verschieben', 'move a document to another folder', 'list the windows of the building model', 'Plan ansehen', 'delete the plan'])(
+      'does not read it into %s',
+      (query) => expect(asksToEditADrawing(query)).toBe(false),
+    )
+  })
+
   describe('with the drawing-measure flag on', () => {
     beforeAll(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
     afterAll(() => vi.unstubAllEnvs())
+    it.each(FOUND_FIRST_WITH_DRAWING_MEASURE_ON)('finds %s → %s first', (query, wanted) => {
+      expect(topNames(query, 3, flagged)[0]).toBe(wanted)
+    })
+    it('points a request to change a drawing at look, measure and annotate', () => {
+      const result = searchOperations({ principal: flagged }, { query: 'Wand im Grundriss verschieben', limit: 3 })
+      expect((result.structuredContent as { operations: { name: string }[] }).operations.map((op) => op.name)).toEqual([
+        'document-look',
+        'drawing-measure',
+        'annotation-create',
+      ])
+    })
     it.each(FOUND_WITH_DRAWING_MEASURE_ON)('finds %s → %s in the first three', (query, wanted) => {
       expect(topNames(query, 3, flagged)).toContain(wanted)
     })

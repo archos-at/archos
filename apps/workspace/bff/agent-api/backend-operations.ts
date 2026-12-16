@@ -19,6 +19,7 @@ import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import { compacted } from './backend-schema'
+import { validationRefusalText } from './door-problem'
 import { LOOK_BUDGET_KEY, type LookPeriod, type LooksSpent } from './look-budget'
 import { type ForwardedTurn, forwardedHeaders } from './backend-turn'
 
@@ -479,6 +480,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function backendRefusal(status: number, body: unknown): OperationResult {
   const detail = isRecord(body) ? body.detail : undefined
   if (typeof detail === 'string' && detail.trim()) return refusal(status, `http_${status}`, detail)
+  const invalid = validationRefusalText(detail)
+  if (invalid) return refusal(status, 'invalid_input', invalid)
   if (isRecord(detail) && typeof detail.error === 'string') {
     const said = typeof detail.detail === 'string' ? `: ${detail.detail}` : ''
     return refusal(status, detail.error, `The backend refused the call (${detail.error}${said})`, detail.issues)
