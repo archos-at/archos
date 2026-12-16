@@ -29,7 +29,9 @@ export const designSystemOperations = [
     description:
       'Call before making a file for the office so it takes the office’s look. With `projectId` (project-list), the ' +
       'system that project’s files get; without, the office’s. Returns `designSystem`: `id`, `name`, `scope` ' +
-      '(`project`, `organization`, `platform`), `revision`, `locale`. Then design-system-get `view: one` by `id`.',
+      '(`project`, `organization`, `platform`), `revision`, `locale`, `design` (colour, type and layout slots, each ' +
+      'with `usage`) and `readme` (the rules): enough to set a file in it. Fonts, logo and compiled files: ' +
+      'design-system-get `view: one` by `id`.',
     method: 'GET',
     path: '/api/design-systems/resolved',
     query: designSystemResolveQuerySchema,
