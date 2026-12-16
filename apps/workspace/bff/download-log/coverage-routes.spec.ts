@@ -81,10 +81,6 @@ const ROUTES: Record<string, RouteDisposition> = {
     exempt:
       'the MCP server hands file bytes only by running the person-facing route that serves them (lib/agent-api/dispatch.ts calls its exported handler in-process), so the bytes pass through that route and its logged function, which records the hand-over as the person.',
   },
-  'platform/mcp/route.ts': {
-    exempt:
-      'the platform console’s MCP server; a script there signs back only the file it made itself (linkRunFile), and no tenant document is reachable through it.',
-  },
   'a2a/route.ts': {
     exempt:
       'the A2A server answers with JSON-RPC text: an ask, its answer text and the names of documents the agent filed, read through the ask routes as the person (lib/a2a/request-handler.ts); it never hands a file’s bytes.',
