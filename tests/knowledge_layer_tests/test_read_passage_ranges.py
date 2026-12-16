@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -71,15 +72,47 @@ def _at(page: int, ordinal: int, file_name: str = REPORT) -> tuple:
 
 SENTENCE = "Der Fluchtweg darf an keiner Stelle länger als vierzig Meter sein und muss ins Freie führen."
 
+CUTTER = Path(__file__).resolve().parents[2] / "apps" / "files" / "passages" / "src" / "lib.rs"
+
+
+def _cutter_bound() -> int:
+    found = re.search(r"pub const MAX_PASSAGE_PAGES: u32 = (\d+);", CUTTER.read_text(encoding="utf-8"))
+    assert found, f"{CUTTER} names MAX_PASSAGE_PAGES"
+    return int(found.group(1))
+
+
+MAX_PASSAGE_PAGES = _cutter_bound()
+
+_OPERATORS = {
+    "$eq": lambda value, bound: value == bound,
+    "$in": lambda value, bound: value in bound,
+    "$gte": lambda value, bound: value >= bound,
+    "$lte": lambda value, bound: value <= bound,
+}
+
+
+def _honours(chunk: Chunk, condition: dict) -> bool:
+    if "$and" in condition:
+        return all(_honours(chunk, part) for part in condition["$and"])
+    label = str(chunk.metadata["page_label"])
+    known = {"file_name": chunk.file_name, "page_label": label, "reading_order": int(label)}
+    return all(
+        _OPERATORS[operator](known[field], bound)
+        for field, test in condition.items()
+        if field in known
+        for operator, bound in test.items()
+    )
+
 
 class _Retriever:
-    def __init__(self, chunks: list[Chunk]):
+    def __init__(self, chunks: list[Chunk], honour_filters: bool = False):
         self.chunks = chunks
+        self.honour_filters = honour_filters
         self.calls: list[dict] = []
 
     async def fetch(self, collection_name, filters, limit, order_by=None, start_from=None):
         self.calls.append({"collection": collection_name, "filters": filters, "limit": limit, "start_from": start_from})
-        ordered = _range_order(self.chunks)
+        ordered = _range_order([chunk for chunk in self.chunks if not self.honour_filters or _honours(chunk, filters)])
         if start_from is not None:
             ordered = [chunk for chunk in ordered if _chunk_position(chunk) > tuple(start_from)]
         return [chunk.model_copy(deep=True) for chunk in ordered[:limit]]
@@ -87,8 +120,8 @@ class _Retriever:
 
 @pytest.fixture
 def harness(monkeypatch):
-    def build(chunks: list[Chunk], documents: tuple[str, ...] = (REPORT,)) -> _Retriever:
-        retriever = _Retriever(chunks)
+    def build(chunks: list[Chunk], documents: tuple[str, ...] = (REPORT,), honour_filters: bool = False) -> _Retriever:
+        retriever = _Retriever(chunks, honour_filters)
 
         async def _documents(collection: str):
             return [_document(name) for name in documents]
@@ -199,6 +232,23 @@ class TestWithoutOverlap:
 
         assert _without_overlap([first, gap])[1].content == gap.content
         assert _without_overlap([first, table])[1].content == table.content
+
+
+class TestEveryPageOfAPassageIsRead:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("page", range(23, 23 + MAX_PASSAGE_PAGES))
+    async def test_every_page_of_the_longest_passage_the_cutter_makes_reads_it(self, harness, page):
+        harness([_chunk(23, 0, SENTENCE, end=23 + MAX_PASSAGE_PAGES - 1)], honour_filters=True)
+
+        assert SENTENCE in await _read(document=REPORT, pages=str(page), conclusion="x")
+        assert SENTENCE in await _read(document=REPORT, pages=f"{page}-{page + 4}", conclusion="x")
+        assert SENTENCE in await _read(document=REPORT, page=page)
+
+    @pytest.mark.asyncio
+    async def test_a_passage_spanning_more_pages_than_the_cutter_allows_is_lost_past_its_start(self, harness):
+        harness([_chunk(23, 0, SENTENCE, end=48)], honour_filters=True)
+
+        assert SENTENCE not in await _read(document=REPORT, pages="32-36", conclusion="x")
 
 
 class TestRangedRead:

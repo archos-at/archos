@@ -1,4 +1,4 @@
-use super::leaf::{Leaf, Line, chars, joined, matches};
+use super::leaf::{Flow, Leaf, Line, chars, joined, matches};
 use super::{Draft, Heading, PATH_SEPARATOR, Pages, Place, table};
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use std::collections::HashMap;
@@ -28,6 +28,8 @@ static SUBJECT_STOP: Lazy<Regex> = lazy_regex!(r"^(?:-|O\s?ia\b|Erläuternde\b|B
 static DOT_LEADER: Lazy<Regex> = lazy_regex!(r"\.{4,}");
 static CONTENTS_ENTRY: Lazy<Regex> = lazy_regex!(r"\.{4,}\s*[0-9]+\s*$");
 static CLAUSE: Lazy<Regex> = lazy_regex!(r"^([0-9]+(?:\.[0-9]+){0,3})\s+(\S.*)$");
+static EXPLAINED: Lazy<Regex> =
+    lazy_regex!(r"^Zu\s+(?:den\s+)?Punkt(?:en)?\s+(?P<id>[0-9]+(?:\.[0-9]+){0,3})(?:\s*(?:bis|und|-|–)\s*[0-9]+(?:\.[0-9]+){0,3})?\s*(?::\s*(?P<title>.*))?$");
 static END_OF_BODY: Lazy<Regex> = lazy_regex!(r"^Impressum\s*$");
 
 #[derive(Debug, Clone)]
@@ -42,8 +44,14 @@ struct Opening<'a> {
 struct Segment<'a> {
     id: &'a str,
     title: &'a str,
-    depth: usize,
+    number: Vec<u32>,
     lines: Vec<Line<'a>>,
+}
+
+impl Segment<'_> {
+    fn label(&self) -> String {
+        format!("{} {}", self.id, self.title).trim_end().to_owned()
+    }
 }
 
 pub(super) fn is_guideline(file_name: &str) -> bool {
@@ -57,6 +65,7 @@ pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Vec<Draft>> {
     let listed = listed(&contents);
     let (preamble, mut segments, mut postamble) = segments(&lines, &listed);
     cut_back_matter(&mut segments, &mut postamble, &back_matter(&contents));
+    let strays = cut_strays(&mut segments);
     let all: usize = lines.iter().map(|line| chars(line.text)).sum();
     let after: usize = postamble.iter().map(|line| chars(line.text)).sum();
     let claused: usize = segments.iter().flat_map(|segment| &segment.lines).map(|line| chars(line.text)).sum();
@@ -68,18 +77,22 @@ pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Vec<Draft>> {
     }
     let title = document_title(leaves, file_name);
     let mut drafts = Vec::new();
-    for group in preamble.iter().chain(&postamble).collect::<Vec<_>>().chunk_by(|a, b| a.page == b.page) {
-        let page = group.first().map_or(0, |line| line.page);
-        drafts.push(Draft { text: joined(group.iter().map(|line| line.text)), place: Place::OutsideClauses { page } });
+    for run in std::iter::once(&preamble).chain(&strays).chain([&postamble]) {
+        for group in run.chunk_by(|a, b| a.page == b.page) {
+            let page = group.first().map_or(0, |line| line.page);
+            drafts.push(Draft::new(joined(group.iter().map(|line| line.text)), Place::OutsideClauses { page }));
+        }
     }
     for (nth, segment) in segments.iter().enumerate() {
         let ancestors = ancestors(&segments, nth);
         let lead = [title.as_str(), ancestors.join(PATH_SEPARATOR).as_str()].into_iter().filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n");
-        let own = format!("{} {}", segment.id, segment.title);
+        let own = segment.label();
         let path = ancestors.iter().map(String::as_str).chain([own.as_str()]).collect::<Vec<_>>().join(PATH_SEPARATOR);
         let pages = Pages { first: segment.lines.first().map_or(0, |line| line.page), last: segment.lines.last().map_or(0, |line| line.page) };
-        let heading = Heading { id: segment.id.to_owned(), title: segment.title.to_owned(), path, depth: u32::try_from(segment.depth).unwrap_or(u32::MAX) };
-        drafts.push(Draft { text: format!("{lead}\n\n{}", joined(segment.lines.iter().map(|line| line.text))), place: Place::Clause { pages, heading } });
+        let depth = u32::try_from(segment.number.len()).unwrap_or(u32::MAX);
+        let heading = Heading { id: segment.id.to_owned(), title: segment.title.to_owned(), path, depth };
+        let flow = Flow::of(&segment.lines);
+        drafts.push(Draft::flowing(&lead, &flow, 0..flow.text.len(), Place::Clause { pages, heading }));
     }
     drafts.extend(table::captioned(leaves, Some(&title)));
     Some(drafts)
@@ -89,12 +102,29 @@ fn is_contents(leaf: &Leaf<'_>) -> bool {
     leaf.lines.iter().filter(|line| matches(&CONTENTS_ENTRY, line.text)).count() >= MIN_CONTENTS_ENTRIES
 }
 
+fn number_of(id: &str) -> Option<Vec<u32>> {
+    let plain = |part: &str| part.len() <= MAX_ID_PART_DIGITS && (part.len() == 1 || !part.starts_with('0'));
+    id.split('.').map(|part| if plain(part) { part.parse().ok() } else { None }).collect()
+}
+
 fn numbered(text: &str) -> Option<(Vec<u32>, &str, &str)> {
     let found = CLAUSE.captures(text)?;
     let (id, title) = (found.get(1)?.as_str(), found.get(2)?.as_str());
-    let plain = |part: &str| part.len() <= MAX_ID_PART_DIGITS && (part.len() == 1 || !part.starts_with('0'));
-    let number = id.split('.').map(|part| if plain(part) { part.parse().ok() } else { None }).collect::<Option<Vec<u32>>>()?;
-    Some((number, id, title))
+    Some((number_of(id)?, id, title))
+}
+
+fn explained(text: &str) -> Option<(Vec<u32>, &str, &str)> {
+    let found = EXPLAINED.captures(text)?;
+    let id = found.name("id")?.as_str();
+    Some((number_of(id)?, id, found.name("title").map_or("", |title| title.as_str().trim())))
+}
+
+fn opens_a_clause(text: &str) -> Option<(Vec<u32>, bool)> {
+    if let Some((number, _, _)) = explained(text) {
+        return Some((number, true));
+    }
+    let (number, _, title) = numbered(text).filter(|_| !matches(&DOT_LEADER, text))?;
+    title.starts_with(char::is_uppercase).then_some((number, false))
 }
 
 fn title_key(title: &str) -> String {
@@ -185,15 +215,21 @@ fn openings<'a>(body: &[Line<'a>], listed: &HashMap<&str, String>) -> Vec<Openin
     chain
 }
 
+fn explanations<'a>(body: &[Line<'a>]) -> Vec<Opening<'a>> {
+    body.iter().enumerate().filter_map(|(at, line)| explained(line.text).map(|(number, id, title)| Opening { at, number, id, title })).collect()
+}
+
 fn segments<'a>(lines: &[Line<'a>], listed: &HashMap<&str, String>) -> (Vec<Line<'a>>, Vec<Segment<'a>>, Vec<Line<'a>>) {
     let body_end = lines.iter().position(|line| matches(&END_OF_BODY, line.text)).unwrap_or(lines.len());
     let (body, after) = lines.split_at(body_end);
-    let mut openings = openings(body, listed).into_iter().peekable();
+    let explaining = explanations(body);
+    let found = if explaining.len() >= MIN_CLAUSES { explaining } else { openings(body, listed) };
+    let mut openings = found.into_iter().peekable();
     let mut preamble = Vec::new();
     let mut segments: Vec<Segment<'a>> = Vec::new();
     for (at, line) in body.iter().enumerate() {
         if let Some(opening) = openings.next_if(|opening| opening.at == at) {
-            segments.push(Segment { id: opening.id, title: opening.title.trim(), depth: opening.number.len(), lines: Vec::new() });
+            segments.push(Segment { id: opening.id, title: opening.title.trim(), number: opening.number, lines: Vec::new() });
         }
         match segments.last_mut() {
             Some(segment) => segment.lines.push(*line),
@@ -216,13 +252,33 @@ fn cut_back_matter<'a>(segments: &mut [Segment<'a>], postamble: &mut Vec<Line<'a
     }
 }
 
+fn cut_strays<'a>(segments: &mut [Segment<'a>]) -> Vec<Vec<Line<'a>>> {
+    let nexts: Vec<Option<Vec<u32>>> = segments.iter().skip(1).map(|next| Some(next.number.clone())).chain([None]).collect();
+    let mut strays = Vec::new();
+    for (segment, next) in segments.iter_mut().zip(nexts) {
+        let own = segment.number.as_slice();
+        let foreign = |line: &Line<'_>| {
+            opens_a_clause(line.text).is_some_and(|(number, explicit)| {
+                let skipped = number.as_slice() > own && next.as_ref().is_none_or(|next| number < *next);
+                !number.starts_with(own) && (explicit || skipped)
+            })
+        };
+        let found = segment.lines.iter().skip(1).position(foreign);
+        if let Some(at) = found {
+            strays.push(segment.lines.split_off(at + 1));
+        }
+    }
+    strays
+}
+
 fn ancestors(segments: &[Segment<'_>], nth: usize) -> Vec<String> {
+    let Some(own) = segments.get(nth) else { return Vec::new() };
     let mut path = Vec::new();
-    let mut depth = segments.get(nth).map_or(0, |segment| segment.depth);
+    let mut depth = own.number.len();
     for candidate in segments.iter().take(nth).rev() {
-        if candidate.depth < depth {
-            path.push(format!("{} {}", candidate.id, candidate.title));
-            depth = candidate.depth;
+        if candidate.number.len() < depth && own.number.starts_with(&candidate.number) {
+            path.push(candidate.label());
+            depth = candidate.number.len();
             if depth == 1 {
                 break;
             }

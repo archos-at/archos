@@ -87,6 +87,7 @@ backend:
   - '.github/filters.yml'
   - 'apps/code-runner/README.md'
   - 'apps/files/openapi.json'
+  - 'apps/files/passages/src/lib.rs'
   - 'apps/files/service/src/observe/meters.rs'
   - 'apps/website/package.json'
   - 'apps/website/public/favicon.svg'
