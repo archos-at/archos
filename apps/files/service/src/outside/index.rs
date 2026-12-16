@@ -858,7 +858,7 @@ mod index_rules {
 
     #[test]
     fn a_kept_vector_is_compared_on_every_field_a_passage_is_embedded_with() {
-        let heading = passages::Heading { id: "3".to_owned(), title: "Löschwasser".to_owned(), path: "3 Löschwasser".to_owned(), depth: 1 };
+        let heading = passages::Heading { id: "3".to_owned(), ids: Vec::new(), title: "Löschwasser".to_owned(), path: "3 Löschwasser".to_owned(), depth: 1 };
         let pages = passages::Pages { first: 2, last: 3 };
         let region = passages::Region { kind: "floor_plan".to_owned(), scale: Some("1:100".to_owned()), data: "{}".to_owned(), index: 0, of: 1 };
         let caption = passages::Caption { id: "T1".to_owned(), title: "Räume".to_owned() };
