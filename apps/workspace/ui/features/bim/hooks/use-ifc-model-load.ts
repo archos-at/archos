@@ -10,6 +10,7 @@ import { guardedKernel, type RendererLike } from '../components/ifc-viewer-canva
 import type { IfcViewerStatus } from '../components/ifc-viewer-canvas-contract'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
+import { trueNorthOf } from '../lib/true-north'
 
 type LoadPhase = 'downloading' | 'waiting' | 'building' | 'finalizing'
 
@@ -23,6 +24,7 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
     requestFrame,
     setHovering,
     setReady,
+    setTrueNorth,
     sourceUrl,
     stopFrames,
     streamingRef,
@@ -72,6 +74,7 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
         downloadedBytes = downloaded.byteLength
         const buffer = await unwrapModelSource(downloaded)
         if (cancelled) return
+        setTrueNorth(trueNorthOf(buffer))
 
         enter('waiting')
         report({ phase: 'parsing', percent: null, meshCount: 0 })
