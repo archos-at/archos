@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock
 
 import pytest
@@ -155,7 +156,7 @@ def test_an_empty_selection_says_so():
 
 def test_a_file_row_shows_its_page_count():
     text = render_listing(select_files(file_rows([_doc("a.pdf", page_count=3), _doc("b.pdf", page_count=1)])))
-    assert "3 pages" in text and "1 page " in text.replace("1 page ·", "1 page ")
+    assert "3 pages" in text and re.search(r"\b1 page\b(?!s)", text)
 
 
 def test_the_description_teaches_the_tree_view():
@@ -194,6 +195,49 @@ class TestTheTool:
         assert "E/  1 document" in text and "E/P/  1 document" in text
         assert "2 documents" not in text and "Gehalt" not in text
         assert "Gehalt" not in await self._call(view="tree")
+
+
+@pytest.fixture
+def two_shelves(monkeypatch):
+    monkeypatch.setattr(
+        "agent.knowledge.scoping.get_scoped_collections_from_context",
+        lambda: [ScopedCollection("proj_1", Shelf.PROJECT), ScopedCollection("office_1", Shelf.OFFICE_SHELF)],
+    )
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
+    office = {"collection": "office_1", "shelf": "office_shelf"}
+    set_turn_documents(
+        [
+            _doc("Einreichplan.pdf", "Pläne"),
+            AvailableDocument(file_name="Vorlage.pdf", folder_path="Pläne", **office),
+            AvailableDocument(file_name="Leitfaden.pdf", folder_path="Normen", **office),
+        ]
+    )
+    yield
+    set_turn_documents(None)
+
+
+class TestEveryEntrySaysItsShelf:
+    async def _call(self, **kwargs) -> str:
+        return await TestTheTool()._call(**kwargs)
+
+    async def test_the_tree_groups_its_cards_under_one_heading_per_shelf(self, two_shelves):
+        text = await self._call(view="tree")
+        project, office = (
+            text.index('Shelf Projektwissen (`shelf="project"`): 1 document'),
+            text.index('Shelf Bürobibliothek (`shelf="office_shelf"`): 2 documents'),
+        )
+        assert "grouped by shelf" in text
+        assert "Einreichplan.pdf" in text[project:office] and "Vorlage.pdf" not in text[project:office]
+        assert "Vorlage.pdf" in text[office:] and "Leitfaden.pdf" in text[office:]
+
+    async def test_one_shelf_asked_for_has_no_shelf_headings(self, two_shelves):
+        text = await self._call(view="tree", shelf="office_shelf")
+        assert "Shelf " not in text and "Vorlage.pdf" in text and "Einreichplan.pdf" not in text
+
+    async def test_every_file_line_names_its_shelf(self, two_shelves):
+        text = await self._call()
+        assert "- Einreichplan.pdf · Shelf: Projektwissen · Folder: Pläne" in text
+        assert "- Vorlage.pdf · Shelf: Bürobibliothek · Folder: Pläne" in text
 
 
 @pytest.mark.parametrize("raw", [7, "7", " 7 ", 7.0, 0, -3, "", None, "sieben", True, False])

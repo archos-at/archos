@@ -37,15 +37,16 @@ describe('the card of a workspace read', () => {
     expect(screen.queryByText('annotation-list')).not.toBeInTheDocument()
   })
 
-  test('the catalog title stands in for the operation name when the read carries it', () => {
+  test('a stored read keeps the title it carries beside what it did', () => {
     render(<BareSourceCard name="project-member-list" title="List a project’s members" workspace />)
-    expect(screen.getByText(copy.node.workspaceRead)).toBeInTheDocument()
+    expect(screen.getByText(copy.work.operation.membersRead.done)).toBeInTheDocument()
     expect(screen.getByText('List a project’s members')).toBeInTheDocument()
     expect(screen.queryByText('project-member-list')).not.toBeInTheDocument()
   })
 
-  test('a stored read with neither keeps the operation name', () => {
-    render(<BareSourceCard name="project-member-list" workspace />)
-    expect(screen.getByText('project-member-list')).toBeInTheDocument()
+  test('a route the chat has no words for reads as a workspace read, never its name', () => {
+    render(<BareSourceCard name="no-such-route" workspace />)
+    expect(screen.getByText(copy.node.workspaceRead)).toBeInTheDocument()
+    expect(screen.queryByText('no-such-route')).not.toBeInTheDocument()
   })
 })

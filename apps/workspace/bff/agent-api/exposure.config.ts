@@ -8,6 +8,7 @@ import {
   CROSS_PROJECT,
   DECISION,
   INTAKE_READING,
+  NO_TURN,
   TURN_ONLY,
   MEMORY,
   MEMORY_BY_SCOPE,
@@ -157,6 +158,11 @@ export const EXPOSURE = {
   'document-list#uploads': OFFERED,
   'document-list#quarantine': OFFERED,
   'document-upload#conversation': OFFERED,
+  'document-upload#link': {
+    needs: NO_TURN,
+    reason:
+      'a URL the caller PUTs a file to from its own disk, too large for base64: a turn has no disk to PUT from, and the URL is a credential a shared conversation must not carry',
+  },
   'document-list#upload-batch': OFFERED,
   'document-upload-batch#open': OFFERED,
   'document-upload-batch#seal': OFFERED,

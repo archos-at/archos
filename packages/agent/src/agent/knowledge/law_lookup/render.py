@@ -87,7 +87,7 @@ def listing_notes(listings: dict[str, str], law: LawSource) -> list[str]:
 def unread_versions(trace, law: LawSource) -> list[str]:
     if not trace.as_of:
         return []
-    unread = [c for c in trace.candidates if c.fetchable and c.url not in trace.fetched]
+    unread = [c for c in trace.candidates if c.fetchable and not c.read_in(trace.fetched)]
     if not unread:
         return []
     labels = ", ".join(c.provision or c.citation_url for c in unread)

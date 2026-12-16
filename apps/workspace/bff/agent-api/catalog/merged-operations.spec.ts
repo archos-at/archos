@@ -641,9 +641,10 @@ describe('document operations', () => {
   })
 
   describe('a document variant keeps the rules and the row of its route', () => {
-    it('asks the person before deleting a document for good, not before binning or renaming one', () => {
+    it('asks the person before deleting a document, for good or to the bin as a folder is, not before renaming one', () => {
       const update = (input: Given) => needsThePerson(outside, { operation: 'document-update', input })
       expect(update({ act: 'delete-permanently', params: { id: DOCUMENT } })).toBe(true)
+      expect(update({ act: 'bin', params: { id: DOCUMENT } })).toBe(true)
       expect(update({ act: 'rename', params: { id: DOCUMENT }, body: { displayName: 'Plan EG' } })).toBe(false)
     })
 

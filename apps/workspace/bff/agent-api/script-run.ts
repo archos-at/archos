@@ -173,7 +173,7 @@ function answerer(ctx: McpCallContext, declared: ReadonlyMap<string, string>, ca
       calls.push({ operation, ok: false })
       return { ok: false, error: refused }
     }
-    const result = await callOperationTool(ctx, { name: operation, input: isRecord(args) ? args : {} })
+    const result = await callOperationTool({ ...ctx, codeRun: true }, { name: operation, input: isRecord(args) ? args : {} })
     calls.push({ operation, ok: !result.isError })
     return result.isError ? { ok: false, error: refusalText(result) } : { ok: true, value: valueOf(result) }
   }

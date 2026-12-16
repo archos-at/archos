@@ -35,6 +35,10 @@ export function sharedConversationReadRefusal(): string {
   return READ_REFUSALS.shared
 }
 
+export function backendReadShape(op: { readonly name: string; readonly domain: AgentOperation['domain'] }) {
+  return { name: op.name, domain: op.domain, path: '/api/mcp' as const }
+}
+
 export interface ReadGate {
   beforeRead(
     op: {

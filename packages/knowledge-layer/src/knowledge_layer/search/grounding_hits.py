@@ -124,8 +124,10 @@ def grounding_hit(
     shared_names: frozenset[tuple[str, object]] = frozenset(),
 ):
     from agent.common.grounding_block import GroundingHit
+    from agent.common.knowledge_context import edition_note
     from agent.common.licensed_text import EDITION_KEY
     from agent.common.licensed_text import licence_from_metadata
+    from agent.common.source_kinds import Shelf
     from agent.common.source_records import SourceVersion
 
     metadata = chunk.metadata or {}
@@ -135,6 +137,7 @@ def grounding_hit(
     truncated = len(content) > _CHUNK_TRUNCATE_CHARS
     folder_path = hit_folder_path(chunk, resolved_folders)
     shared = ((chunk.file_name or "").strip().lower(), shelf) in shared_names
+    edition_id = _metadata_text(metadata.get(EDITION_KEY))
     return GroundingHit(
         citation_key=_citation_key_for(chunk.file_name, shelf, page, ambiguous, folder_path if shared else None),
         file_name=chunk.file_name,
@@ -149,7 +152,7 @@ def grounding_hit(
         content_type=chunk.content_type.value,
         provenance=_hit_provenance(chunk),
         stored_image_index=_stored_image_index(metadata),
-        status_note=None,
+        status_note=edition_note(edition_id, chunk.file_name, base=shelf == Shelf.BASE),
         body=content[:_CHUNK_TRUNCATE_CHARS] if truncated else content,
         body_truncated=truncated,
         regions=_hit_regions(chunk),
@@ -158,7 +161,7 @@ def grounding_hit(
         path=estate_path(shelf, folder_path, chunk.file_name) if chunk.file_name else None,
         licence=licence_from_metadata(metadata),
         revision=_hit_revision(chunk.file_name, shelf),
-        edition_id=_metadata_text(metadata.get(EDITION_KEY)),
+        edition_id=edition_id,
         document_id=_metadata_text(metadata.get(DOCUMENT_ID_FIELD)),
         version=SourceVersion.indexed(metadata, shelf),
     )

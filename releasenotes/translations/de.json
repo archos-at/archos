@@ -2160,6 +2160,10 @@
     "de": "Ein Assistent, den Sie mit dem Workspace verbinden, etwa Claude, kann jetzt ein kurzes Skript ausführen, das viele Projekte oder Dokumente in einem Schritt mit Ihren Berechtigungen bearbeitet und Ihnen eine Tabelle oder Datei zurückgibt. Löschvorgänge und andere Entscheidungen, die Ihnen vorbehalten sind, werden Ihnen weiterhin einzeln vorgelegt."
   },
   {
+    "en": "An assistant you connect to {productName}, such as Claude Code or Cursor, can now upload a large file from your computer, a plan or a model of many megabytes, straight into a project. It asks for a short-lived upload link, sends the file to it, and files it with the same checks as your own upload: your rights on the folder, the office's screening and its storage limit.",
+    "de": "Ein Assistent, den Sie mit {productName} verbinden, etwa Claude Code oder Cursor, kann jetzt eine große Datei von Ihrem Computer – einen Plan oder ein Modell mit mehreren Megabyte – direkt in ein Projekt hochladen. Er fordert einen kurzlebigen Upload-Link an, überträgt die Datei darüber und legt sie unter denselben Prüfungen wie bei Ihrem eigenen Upload ab: Ihren Berechtigungen für den Ordner, der Prüfung durch das Büro und dessen Speicherlimit."
+  },
+  {
     "en": "An automatic reply that carries an attachment now waits in the E-Mail-Eingang, marked as automatic, instead of being discarded unseen.",
     "de": "Eine automatische Antwort mit Anhang bleibt nun im E-Mail-Eingang und wird als automatisch gekennzeichnet, statt unbemerkt verworfen zu werden."
   },
@@ -3472,6 +3476,10 @@
     "de": "Jeder Schritt hinter dieser Zahl wird mitveröffentlicht: welche Zahlen auf unseren Annahmen beruhen und welche auf Ihren, wie die Arbeitswoche eines Planers angenommen wird und was die Berechnung bewusst nicht berücksichtigt."
   },
   {
+    "en": "Every step {productName} takes in your workspace now says what it does in your language: \"Liest die Projektmitglieder\", \"Benennt ein Dokument um\", \"Legt einen Ordner an\", instead of a general \"Arbeitet im Arbeitsbereich\" or an internal operation name. A change {productName} proposes is titled the same way on its card, and a change that removes or replaces something says so before you apply it.",
+    "de": "Jeder Schritt, den {productName} in Ihrem Arbeitsbereich ausführt, sagt jetzt in Ihrer Sprache, was er tut: „Liest die Projektmitglieder“, „Benennt ein Dokument um“, „Legt einen Ordner an“ statt eines allgemeinen „Arbeitet im Arbeitsbereich“ oder eines internen Vorgangsnamens. Eine von {productName} vorgeschlagene Änderung trägt auf ihrer Karte denselben Titel, und bei Änderungen, die etwas entfernen oder ersetzen, steht das dabei, bevor Sie sie anwenden."
+  },
+  {
     "en": "Every white button now has one look and darkens when you point at it. Cards and folders darken too instead of lifting, and a file tile answers with the edge of its preview, with no grey laid behind it.",
     "de": "Alle weißen Buttons haben jetzt ein einheitliches Erscheinungsbild und werden dunkler, wenn Sie mit dem Mauszeiger darauf zeigen. Auch Karten und Ordner werden dunkler statt angehoben; bei Dateikacheln wird der Rand der Vorschau hervorgehoben, ohne grauen Hintergrund."
   },
@@ -4202,6 +4210,10 @@
   {
     "en": "Inbox notices about Piloti now say what it did, on which annotation in which document, and what you can do next. When Piloti could not work on an annotation, the notice says why, such as a used-up usage budget, instead of only that it did not finish.",
     "de": "Meldungen im Postfach über Piloti sagen jetzt, was es getan hat, an welcher Anmerkung in welchem Dokument und was Sie als Nächstes tun können. Konnte Piloti eine Anmerkung nicht bearbeiten, nennt die Meldung den Grund, etwa ein aufgebrauchtes Nutzungsbudget, statt nur, dass es nicht fertig wurde."
+  },
+  {
+    "en": "Inside a conversation, the ARCHOS agent searches, reads and measures documents only in that conversation's project. When it names no project, it now reads the conversation's own instead of asking for one.",
+    "de": "Innerhalb einer Unterhaltung durchsucht, liest und misst der ARCHOS-Agent Dokumente ausschließlich im Projekt dieser Unterhaltung. Wird kein Projekt genannt, liest er jetzt stattdessen im eigenen Projekt der Unterhaltung, statt danach zu fragen."
   },
   {
     "en": "Inside a folder the Ablage keeps its header and shows the way there in one line under it, and the search says where it searches and shows its hits in place, Enter included, without opening a window.",
@@ -7364,6 +7376,10 @@
     "de": "Drei leere Bereiche der App zeigen jetzt einen kleinen Druck aus der Piloti-Bildreihe statt eines Symbols: die Projektübersicht vor dem ersten Projekt, die Dokumente eines Projekts vor dem ersten Upload und die Seite für eine Adresse, die es nicht gibt."
   },
   {
+    "en": "Three rare upkeep actions (searching a project's files anew, reading every failed document again, listing pending deletions) now run only when an agent works in code mode. Ordinary searches by an agent, ARCHOS included, show the everyday actions first, and the rare ones are still found by name.",
+    "de": "Drei seltene Wartungsaktionen (Projektdateien erneut durchsuchen, alle fehlgeschlagenen Dokumente erneut lesen, ausstehende Löschungen auflisten) werden jetzt nur ausgeführt, wenn ein Agent im Code-Modus arbeitet. Bei gewöhnlichen Suchen durch einen Agenten, einschließlich ARCHOS, werden zuerst die alltäglichen Aktionen angezeigt; die seltenen finden Sie weiterhin über ihren Namen."
+  },
+  {
     "en": "Thumbnails in Dateien keep loading in a tab that has been open for days.",
     "de": "Vorschaubilder in den Dateien laden auch in einem Tab, der seit Tagen offen ist."
   },
@@ -8234,6 +8250,14 @@
   {
     "en": "When your connected assistant finds a project, a document, a task run or a conversation in Piloti, it can now give you a link that opens it right there.",
     "de": "Wenn Ihr verbundener Assistent in Piloti ein Projekt, ein Dokument, eine Task-Ausführung oder eine Unterhaltung findet, kann er Ihnen jetzt einen Link bereitstellen, über den Sie den jeweiligen Eintrag direkt öffnen können."
+  },
+  {
+    "en": "When your connected assistant lists a project's files, each file and folder overview now says whether it lies in the project or in the Bürobibliothek. Moving a single file to the Papierkorb now asks you first, as moving a folder there already did.",
+    "de": "Wenn Ihr verbundener Assistent die Dateien eines Projekts auflistet, zeigt die Übersicht zu jeder Datei und jedem Ordner nun an, ob sie sich im Projekt oder in der Bürobibliothek befinden. Wenn Sie eine einzelne Datei in den Papierkorb verschieben, werden Sie nun vorher gefragt – wie bereits beim Verschieben eines Ordners."
+  },
+  {
+    "en": "When your connected assistant searches with a place or a kind of search that does not exist, it is now told the allowed choices instead of getting what looked like an empty result.",
+    "de": "Wenn Ihr verbundener Assistent nach einem nicht vorhandenen Ort oder mit einer nicht verfügbaren Suchart sucht, werden ihm jetzt die zulässigen Optionen angezeigt, statt ein scheinbar leeres Ergebnis zu liefern."
   },
   {
     "en": "When your follow of an E-Mail-Verlauf ends without you ending it, a notice now tells you why, so you know replies wait in the E-Mail-Eingang again. If the first follower has lost access, the reply is appended for the next.",

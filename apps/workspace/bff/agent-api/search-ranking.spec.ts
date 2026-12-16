@@ -31,6 +31,12 @@ function topNames(query: string, limit = 3, principal: AgentPrincipal = agent): 
   return ((result.structuredContent as { operations: { name: string }[] }).operations ?? []).map((op) => op.name)
 }
 
+const FOUND_WHEN_ASKED_FOR_CODE_MODE: ReadonlyArray<readonly [string, string]> = [
+  ['Löschungen auflisten', 'document-list'],
+  ['rebuild the document index of a project', 'document-reingest'],
+  ['re-read every document that failed', 'document-reingest'],
+]
+
 const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['which OIB guidelines apply to project', 'knowledge-search'],
   ['what does the project require under building law', 'knowledge-search'],
@@ -596,7 +602,6 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['list the quarantine queue', 'document-list'],
   ['Dateien in Quarantäne auflisten', 'document-list'],
   ['pending and failed deletions', 'document-list'],
-  ['Löschungen auflisten', 'document-list'],
   ['read one document', 'document-get'],
   ['ein Dokument anzeigen', 'document-get'],
   ['ingestion status of a document', 'document-get'],
@@ -660,8 +665,6 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Dokument erneut einlesen', 'document-reingest'],
   ['cancel the ingestion of a document', 'document-reingest'],
   ['Einlesen eines Dokuments abbrechen', 'document-reingest'],
-  ['rebuild the document index of a project', 'document-reingest'],
-  ['re-read every document that failed', 'document-reingest'],
   ['fehlgeschlagene Dokumente erneut einlesen', 'document-reingest'],
 ]
 
@@ -704,6 +707,12 @@ describe('search-operations for the requests agents typed', () => {
 
   it.each(FOUND_IN_THE_FIRST_THREE)('finds %s → %s in the first three', (query, wanted) => {
     expect(topNames(query)).toContain(wanted)
+  })
+
+  it.each(FOUND_WHEN_ASKED_FOR_CODE_MODE)('finds the code-mode value %s → %s in the first three only when asked for code mode', (query, wanted) => {
+    expect(topNames(query)).not.toContain(wanted)
+    const result = searchOperations({ principal: agent }, { query, limit: 3, code: true })
+    expect(((result.structuredContent as { operations: { name: string }[] }).operations ?? []).map((op) => op.name)).toContain(wanted)
   })
 
   it.each(SAID_TO_BE_THE_PERSONS)('says %s matches %s, which is the person’s to change, and lists none of it', (query, hidden) => {

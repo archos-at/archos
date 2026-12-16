@@ -156,6 +156,14 @@ describe('the operations', () => {
       }
     }
   })
+
+  it('offer every shelf and match mode as an enum, so a client sees the allowed values', () => {
+    const properties = (name: string) =>
+      BACKEND_OPERATIONS.find((op) => op.name === name)?.inputSchema.properties as Record<string, { enum?: string[] }>
+    expect(properties('knowledge-search').shelf?.enum).toEqual(['project', 'office', 'office_shelf', 'session', 'base', 'personal'])
+    expect(properties('knowledge-search').match?.enum).toEqual(['meaning', 'exact', 'regex'])
+    expect(properties('files-list').shelf?.enum).toEqual(['project', 'office_shelf', 'session', 'base', 'personal'])
+  })
 })
 
 describe('callBackendOperation', () => {
@@ -214,7 +222,19 @@ describe('callBackendOperation', () => {
     })
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'OIB 2' } })
+    expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'OIB 2' }, door_operation: 'passage-read' })
+  })
+
+  it('forwards the door call’s traceparent, so the tool’s span sits in the door call’s Langfuse trace', async () => {
+    const traceparent = `00-${'a'.repeat(32)}-${'b'.repeat(16)}-01`
+    await callBackendOperation('passage-read', { projectId: PROJECT, document: 'OIB 2' }, session, {
+      kind: 'external',
+      projectId: PROJECT,
+      traceparent,
+    })
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect((init.headers as Record<string, string>).traceparent).toBe(traceparent)
   })
 
   it('states a PDF for the drawing tool, whose entitlement the door checked before the call', async () => {
@@ -224,7 +244,11 @@ describe('callBackendOperation', () => {
     })
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'EG.pdf', operation: 'sheet' }, stated_kinds: ['pdf'] })
+    expect(JSON.parse(init.body as string)).toEqual({
+      arguments: { document: 'EG.pdf', operation: 'sheet' },
+      door_operation: 'drawing-measure',
+      stated_kinds: ['pdf'],
+    })
   })
 
   it('puts the operations’ names in the tool’s hints and says what a ranked order means', async () => {
@@ -273,16 +297,41 @@ describe('callBackendOperation', () => {
       })
     })
 
-    it('is not carried to another project: that read is signed for its own project, without the turn decision', async () => {
-      await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
+    it('never signs afresh: a read of another project inside the turn is refused before anything is sent', async () => {
+      const result = await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
         turn: { signed, projectId: 'proj_turn' },
       })
 
-      expect(resolveTurnContext).toHaveBeenCalledWith(session, { projectId: PROJECT, kind: 'chat' })
-      expect(sentHeaders()['x-request-context']).not.toBe('turn-env')
-      expect(sentHeaders()).not.toHaveProperty('x-turn-decision')
+      expect(result).toMatchObject({ status: 403, ok: false })
+      expect(JSON.stringify(result.body)).toContain('proj_turn')
+      expect(resolveTurnContext).not.toHaveBeenCalled()
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('refuses a named project inside a turn that belongs to none', async () => {
+      const result = await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
+        projectId: PROJECT,
+        kind: 'chat',
+        credential: 'turn',
+        turn: { signed, projectId: null },
+      })
+
+      expect(result.status).toBe(403)
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('reads the turn’s own project when the call names none, on the turn’s envelope', async () => {
+      await callBackendOperation('passage-read', { document: 'OIB 2' }, session, {
+        kind: 'chat',
+        credential: 'turn',
+        turn: { signed, projectId: PROJECT },
+      })
+
+      expect(requireProjectAccess).toHaveBeenCalledWith(session, PROJECT, expect.arrayContaining(['project:chat']))
+      expect(resolveTurnContext).not.toHaveBeenCalled()
+      expect(sentHeaders()['x-request-context']).toBe('turn-env')
     })
 
     it('gets the one text every client reads, with operation names (one-client step 4)', async () => {

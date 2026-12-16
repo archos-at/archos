@@ -114,8 +114,9 @@ describe('in a shared conversation', () => {
     expect(unlisted.length).toBeGreaterThan(50)
   })
 
-  it.each(unlisted.map((op) => [op.name]))('%s never reaches callOperation', async (name) => {
-    const result = await runOperation(ctx(inProduct()), ...doorCall(name, { params: { id: 'proj_1' } }))
+  it.each(unlisted.map((op) => [op.name, op.tier === 'code'] as const))('%s never reaches callOperation', async (name, codeOnly) => {
+    const caller = codeOnly ? { ...ctx(inProduct()), codeRun: true as const } : ctx(inProduct())
+    const result = await runOperation(caller, ...doorCall(name, { params: { id: 'proj_1' } }))
     expect(callOperation).not.toHaveBeenCalled()
     expect(recordWorkspaceHandOut).not.toHaveBeenCalled()
     expect(result.isError).toBe(true)
@@ -349,6 +350,16 @@ describe('in a conversation that is the requester’s alone', () => {
     })
   })
 
+  it('judges the project a backend read names, as any read’s target', async () => {
+    vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_1', conversationId: null }])
+    const op = BACKEND_OPERATIONS.find((candidate) => candidate.name === 'passage-read')!
+
+    await runBackendOperation(ctx(inProduct()), op, { projectId: 'proj_1', document: 'OIB 2' })
+
+    expect(vi.mocked(placesOf).mock.calls[0]?.[2]).toEqual([{ type: 'project', id: 'proj_1' }])
+    expect(callBackendOperation).toHaveBeenCalledTimes(1)
+  })
+
   it('runs nothing when the record cannot be written', async () => {
     vi.mocked(recordWorkspaceHandOut).mockRejectedValue(new Error('lock timeout'))
     const result = await runOperation(ctx(inProduct()), ...doorCall('inbox-summary-get', {}))
@@ -465,6 +476,16 @@ describe('outside a conversation', () => {
       const result = await runOperation(ctx(headless()), ...doorCall('project-get', { params: { id: 'proj_b' } }))
       expect(text(result)).toBe(READ_REFUSALS.ownProjectOnly)
       expect(callOperation).not.toHaveBeenCalled()
+    })
+
+    it('judges a backend read by the project it names: its own runs, another is refused', async () => {
+      const op = BACKEND_OPERATIONS.find((candidate) => candidate.name === 'passage-read')!
+      vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_1', conversationId: null }])
+      expect((await runBackendOperation(ctx(headless()), op, { projectId: 'proj_1', document: 'OIB 2' })).isError).toBeUndefined()
+      vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_b', conversationId: null }])
+      const other = await runBackendOperation(ctx(headless()), op, { projectId: 'proj_b', document: 'OIB 2' })
+      expect(text(other)).toBe(READ_REFUSALS.ownProjectOnly)
+      expect(callBackendOperation).toHaveBeenCalledTimes(1)
     })
 
     it('refuses a read that spans projects, and every read when the turn names no project', async () => {

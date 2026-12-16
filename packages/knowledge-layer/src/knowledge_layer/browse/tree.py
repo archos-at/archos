@@ -9,6 +9,7 @@ from knowledge_layer.revision_series import parse_revision_name
 from knowledge_layer.revision_series import revision_label
 
 from .render import _in_flight_line
+from .rows import _SHELF_LABELS
 from .rows import MAX_TYPE_COUNTS
 from .rows import FileRow
 from .rows import RowIndex
@@ -37,7 +38,8 @@ MAX_CARD_FILES = 8
 
 TREE_PARAGRAPH = (
     '`view="tree"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, '
-    "Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n"
+    "Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging. Over several shelves the "
+    "cards are grouped under one heading per shelf.\n"
 )
 
 
@@ -59,6 +61,14 @@ class FolderCard:
     superseded: int
     newest_document: str = ""
     files: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ShelfCards:
+    shelf: str | None
+    cards: tuple[FolderCard, ...]
+    total: int
+    abstracts: Mapping[str, Sequence[str]] | None = None
 
 
 @dataclass(frozen=True)
@@ -266,19 +276,63 @@ def render_tree(
     in_flight: Sequence[str] = (),
     abstracts: Mapping[str, Sequence[str]] | None = None,
 ) -> str:
-    abstracts = abstracts or {}
+    return render_shelf_trees(
+        [ShelfCards(None, tuple(cards), total_rows, abstracts)],
+        total_rows=total_rows,
+        notes=notes,
+        scope=scope,
+        in_flight=in_flight,
+    )
+
+
+def _shelf_heading(group: ShelfCards) -> str:
+    if not group.shelf:
+        return f"Shelf not stated: {_count(group.total, 'document')}"
+    label = _SHELF_LABELS.get(group.shelf, group.shelf)
+    return f'Shelf {label} (`shelf="{group.shelf}"`): {_count(group.total, "document")}'
+
+
+def _group_lines(group: ShelfCards, shown: set[int]) -> list[str]:
+    if not group.cards:
+        return []
+    indent = "  " if group.shelf is not None else ""
+    abstracts = group.abstracts or {}
+    lines = [_shelf_heading(group)] if group.shelf is not None else []
+    for position, card in enumerate(group.cards):
+        if position in shown:
+            lines.extend(indent + line for line in _card_lines(card, abstracts.get(card.path, ())))
+    return lines
+
+
+def render_shelf_trees(
+    groups: Sequence[ShelfCards],
+    *,
+    total_rows: int,
+    notes: Sequence[str] = (),
+    scope: str = "",
+    in_flight: Sequence[str] = (),
+) -> str:
     lines: list[str] = [*notes]
-    if not cards:
+    if not any(group.cards for group in groups):
         if not notes:
             lines.append(f"No file{f' on {scope}' if scope else ''} matches these filters.")
         return "\n".join(lines)
-    lines.append(f"{_count(total_rows, 'document')}{f' on {scope}' if scope else ''}, as folder cards:")
-    shown = sorted(
-        sorted(cards, key=lambda card: (card.depth, -card.total, _card_order(card)))[:MAX_TREE_CARDS], key=_card_order
+    by_shelf = any(group.shelf is not None for group in groups)
+    grouped = ", as folder cards grouped by shelf:" if by_shelf else ", as folder cards:"
+    lines.append(f"{_count(total_rows, 'document')}{f' on {scope}' if scope else ''}{grouped}")
+    ranked = sorted(
+        ((index, position) for index, group in enumerate(groups) for position in range(len(group.cards))),
+        key=lambda key: (
+            groups[key[0]].cards[key[1]].depth,
+            -groups[key[0]].cards[key[1]].total,
+            key[0],
+            _card_order(groups[key[0]].cards[key[1]]),
+        ),
     )
-    for card in shown:
-        lines.extend(_card_lines(card, abstracts.get(card.path, ())))
-    hidden = len(cards) - len(shown)
+    shown = set(ranked[:MAX_TREE_CARDS])
+    for index, group in enumerate(groups):
+        lines.extend(_group_lines(group, {position for kept, position in shown if kept == index}))
+    hidden = len(ranked) - len(shown)
     if hidden:
         lines.append(
             f"… {_count(hidden, 'folder')} not shown (the {MAX_TREE_CARDS} largest of the shallowest levels are). "
@@ -287,7 +341,7 @@ def render_tree(
     if in_flight:
         lines.append(_in_flight_line(in_flight))
     lines.append(
-        'The files of a folder: `list_files(folder="…")`. An index, not a source: never cite it; '
-        "open a document with read_passage."
+        f'The files of a folder: `list_files(folder="…"{", shelf=…" if by_shelf else ""})`. '
+        "An index, not a source: never cite it; open a document with read_passage."
     )
     return "\n".join(lines)

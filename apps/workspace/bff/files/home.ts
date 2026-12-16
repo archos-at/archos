@@ -26,3 +26,7 @@ export function homeOf(housed: Housed): string {
       return 'office'
   }
 }
+
+export function uploadLinkHome(userId: string): string {
+  return named('upload', userId)
+}

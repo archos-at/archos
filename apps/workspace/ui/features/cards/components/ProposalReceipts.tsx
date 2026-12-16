@@ -7,6 +7,9 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useMemoryKindLabels } from '@/components/memory/memory-kinds'
+import { FactLine } from '@/components/ui/fact-line'
+import { OPERATION_WORDING } from '@/shared/operation-wording'
+import { AlertTriangle } from 'lucide-react'
 import { invalidateProjectFacts } from '@/features/chat/hooks/use-project-facts'
 import { buildPatchPreviewRows } from '@/lib/project-profile/patch-preview'
 import type { ProjectProfilePatchOperation } from '@/lib/project-profile/types'
@@ -180,7 +183,7 @@ export function OperationReceipt({
   const t = useTranslations(chatCopy)
   const server = useServerProposal(proposalId, 'operation')
   const { proposal } = server
-  const shownOperation = proposal?.payload.operation ?? operation
+  const wording = OPERATION_WORDING[proposal?.payload.operation ?? operation]
   const shownInput = proposal?.payload.input ?? input
   const targets = proposal?.targets
   const rows = useMemo(() => {
@@ -215,12 +218,14 @@ export function OperationReceipt({
     <ProposalReceipt
       server={server}
       eyebrow={<SectionLabel>{t('cards.operationProposal.eyebrow')}</SectionLabel>}
-      title={proposal?.payload.summary ?? title}
+      title={wording ? t(`thinking.work.operation.${wording.phrase}.name`) : (proposal?.payload.summary ?? title)}
       open={
         <>
-          <p className="card-caption text-muted-foreground" data-testid="operation-name">
-            {t('cards.operationProposal.operation', { operation: shownOperation })}
-          </p>
+          {wording?.destructive && (
+            <FactLine icon={AlertTriangle} tone="warning" className="card-caption" testId="operation-destructive">
+              {t('cards.operationProposal.destructive')}
+            </FactLine>
+          )}
           <OperationTargets targets={targets ?? []} />
           <OperationInput rows={rows} targets={targets ?? []} unfolded={unfolded} onToggle={toggle} />
         </>

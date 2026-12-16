@@ -475,3 +475,65 @@ def test_it_refuses_a_decision_for_another_conversation(client: TestClient, seen
     assert _post(client, "knowledge_search", {"arguments": {"query": "x"}}, other).status_code == 403
     assert _post(client, "knowledge_search", {"arguments": {"query": "x"}}, same).status_code == 200
     assert len(seen_decisions) == 1
+
+
+@pytest.fixture
+def traced():
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from agent.observability import direct_trace
+
+    memory = InMemorySpanExporter()
+    direct_trace.reset_tracer_provider()
+    direct_trace.install_tracer_provider(None, env={}, exporter=memory)
+
+    def finished() -> dict[str, Any]:
+        direct_trace.tracer_provider().force_flush()
+        return {span.name: span for span in memory.get_finished_spans()}
+
+    yield finished
+    direct_trace.reset_tracer_provider()
+
+
+TRACE_ID = "daf12afab6900789c3ab89274a2a360f"
+DOOR_SPAN = "f1ac1027947a45e6"
+
+
+def test_a_door_call_is_one_step_inside_the_door_calls_trace(client: TestClient, traced):
+    headers = {**_headers(), "traceparent": f"00-{TRACE_ID}-{DOOR_SPAN}-01"}
+    body = {"arguments": {"query": "Fluchtweg"}, "door_operation": "knowledge-search"}
+
+    assert _post(client, "knowledge_search", body, headers).status_code == 200
+
+    step = traced()["tool.knowledge_search"]
+    assert format(step.context.trace_id, "032x") == TRACE_ID
+    assert format(step.parent.span_id, "016x") == DOOR_SPAN
+    assert step.attributes["langfuse.observation.metadata.tool"] == "knowledge_search"
+    assert step.attributes["langfuse.observation.metadata.operation"] == "knowledge-search"
+    assert step.attributes["langfuse.observation.metadata.outcome"] == "answered"
+    assert "langfuse.observation.metadata.duration_ms" in step.attributes
+    assert "langfuse.trace.name" not in step.attributes
+
+
+def test_a_refused_door_call_is_a_warning_step_with_its_code(client: TestClient, traced):
+    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}}, {"x-internal-token": TOKEN})
+
+    assert response.status_code == 403
+    step = traced()["tool.knowledge_search"]
+    assert step.parent is None
+    assert step.attributes["langfuse.trace.name"] == internal_tools.TOOL_TRACE_NAME
+    assert step.attributes["langfuse.trace.metadata.outcome"] == "refused"
+    assert step.attributes["langfuse.observation.level"] == "WARNING"
+    assert step.attributes["langfuse.observation.status_message"] == "HTTP 403 context_envelope_required"
+
+
+def test_a_failed_tool_is_an_error_step(client: TestClient, fake_function: _FakeFunction, traced):
+    async def boom(value: Any) -> Any:
+        raise RuntimeError("boom")
+
+    fake_function.ainvoke = boom  # type: ignore[method-assign]
+    assert _post(client, "knowledge_search", {"arguments": {"query": "x"}}, _headers()).status_code == 502
+
+    step = traced()["tool.knowledge_search"]
+    assert step.attributes["langfuse.trace.metadata.outcome"] == "failed"
+    assert step.attributes["langfuse.observation.level"] == "ERROR"

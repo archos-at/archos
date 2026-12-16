@@ -45,6 +45,33 @@ DEPARTURES = {
 }
 
 
+def _read_once(output: str) -> str:
+    lines = output.split("\n")
+    start = next(index for index, line in enumerate(lines) if line.endswith("(INDEX, not evidence):")) + 1
+    end = next(index for index, line in enumerate(lines) if line.startswith("Retry once"))
+    block = lines[start:end]
+    half = len(block) // 2
+    assert block[:half] == block[half:], "the RIS tool read the one law twice"
+    return "\n".join([*lines[:start], *block[:half], *lines[end:]])
+
+
+def _names_the_asked_land(output: str) -> str:
+    return output.replace("instrument='Bauordnung für Wien'", "instrument='Bauordnung 2022, Tiroler'")
+
+
+IMPROVED = {
+    "live-planned": (lambda requested: list(dict.fromkeys(requested)), _read_once),
+    "jurisdiction-only": (list, _names_the_asked_land),
+}
+
+
+def _expected(case_id: str, runner: str, requested, output: str) -> tuple[list[str], str]:
+    if runner == "ris_lookup" or case_id not in IMPROVED:
+        return list(requested), output
+    requested_of, output_of = IMPROVED[case_id]
+    return requested_of(requested), output_of(output)
+
+
 def test_every_case_has_its_recording():
     assert sorted(_GOLDEN) == sorted(case.id for case in CASES)
 
@@ -55,9 +82,10 @@ async def test_the_lookup_sends_and_returns_what_the_ris_tool_did(case, runner):
     result = await _RUNNERS[runner](case, Upstream.load())
 
     departed = DEPARTURES.get(case.id, []) if runner != "ris_lookup" else []
+    requested, output = _expected(case.id, runner, _GOLDEN[case.id]["requested"], _GOLDEN[case.id]["output"])
     assert list(result.requested[: len(departed)]) == departed
-    assert sorted(result.requested[len(departed) :]) == sorted(_GOLDEN[case.id]["requested"])
-    assert result.output == _GOLDEN[case.id]["output"]
+    assert sorted(result.requested[len(departed) :]) == sorted(requested)
+    assert result.output == output
 
 
 def _records_turn():
@@ -86,7 +114,7 @@ async def test_every_hit_states_the_record_the_ris_tool_stated(case):
     finally:
         set_turn_knowledge_context(None)
 
-    assert new.output == old.output
+    assert new.output == _expected(case.id, "law_lookup", old.requested, old.output)[1]
     assert new.records == old.records
 
 

@@ -2042,6 +2042,21 @@
     "base-knowledge-edition-add"
    ]
   },
+  "document-upload#link": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "turn": "never",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "a URL the caller PUTs a file to from its own disk, too large for base64: a turn has no disk to PUT from, and the URL is a credential a shared conversation must not carry",
+   "routes": [
+    "document-upload-link"
+   ]
+  },
   "document-upload-batch#open": {
    "kind": "variant",
    "domain": "documents",

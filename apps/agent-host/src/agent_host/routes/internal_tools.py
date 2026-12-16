@@ -32,6 +32,8 @@ from agent.common.turn_file_kinds import stating
 from agent.knowledge.restricted_use import bind_restricted_use
 from agent.knowledge.restricted_use import reset_restricted_use
 from agent.knowledge.restricted_use import restricted_use_from_decision
+from agent.observability import direct_trace
+from agent.observability import step_trace
 from agent.project_context import ORGANIZATION_ID_HEADER
 from agent.project_context import PROJECT_ID_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
@@ -49,10 +51,13 @@ DOOR_LOOKS_PER_CALL = 1
 
 INTERNAL_TOOL_PATH = "/v1/internal/tools/{name}"
 
+TOOL_TRACE_NAME = "backend-tool-call"
+
 
 class ToolCall(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
     stated_kinds: list[str] = Field(default_factory=list, max_length=8)
+    door_operation: str | None = Field(default=None, max_length=80)
     knowledge_context: dict[str, Any] | None = None
 
 
@@ -197,37 +202,64 @@ def add_internal_tool_routes(router: APIRouter) -> None:
         _require_internal_token(request)
         if not is_backend_read_tool(name):
             raise HTTPException(status_code=404, detail={"error": "unknown_tool", "tool": name})
-        context = _verified_context(request)
-        decision = _forwarded_decision(request, context)
-
-        builder = get_active_builder()
-        if builder is None:
-            raise HTTPException(status_code=503, detail={"error": "workflow_not_ready"})
-        try:
-            function = await builder.get_function(name)
-        except ValueError as exc:
-            raise HTTPException(status_code=404, detail={"error": "tool_not_configured", "tool": name}) from exc
-        try:
-            arguments = function.input_schema.model_validate(call.arguments)
-        except ValidationError as exc:
-            raise HTTPException(
-                status_code=422,
-                detail={"error": "invalid_arguments", "tool": name, "issues": exc.errors(include_input=False)},
-            ) from exc
-
         with (
-            _turn_headers(request, context),
-            _turn_decision(decision, context),
-            _stated(call.stated_kinds),
-            _knowing(call.knowledge_context),
-            _metered_call(),
-            reading_only(),
-            capturing_grounding_blocks(),
+            direct_trace.continued_from(request.headers.get("traceparent")),
+            step_trace.observed_step(
+                f"tool.{name}",
+                trace_name=TOOL_TRACE_NAME,
+                metadata={"tool": name, "operation": call.door_operation or "unknown"},
+            ) as step,
         ):
             try:
-                result = await function.ainvoke(arguments)
-            except Exception as exc:
-                logger.exception("Read tool %s failed for user %s", name, context.user_id)
-                raise HTTPException(status_code=502, detail={"error": "tool_failed", "tool": name}) from exc
-            sources = _sources(result)
-        return {"tool": name, "result": _wire(result), SOURCES_KEY: sources}
+                answer = await _run_tool(name, call, request)
+            except HTTPException as exc:
+                _refused(step, exc)
+                raise
+            step.outcome("answered")
+            return answer
+
+
+def _refused(step: step_trace.StepRecorder, exc: HTTPException) -> None:
+    code = exc.detail.get("error") if isinstance(exc.detail, dict) else None
+    message = f"HTTP {exc.status_code}" + (f" {code}" if isinstance(code, str) else "")
+    if exc.status_code >= 500:
+        step.outcome("failed", level="ERROR", message=message)
+    else:
+        step.outcome("refused", level="WARNING", message=message)
+
+
+async def _run_tool(name: str, call: ToolCall, request: Request) -> dict[str, Any]:
+    context = _verified_context(request)
+    decision = _forwarded_decision(request, context)
+
+    builder = get_active_builder()
+    if builder is None:
+        raise HTTPException(status_code=503, detail={"error": "workflow_not_ready"})
+    try:
+        function = await builder.get_function(name)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail={"error": "tool_not_configured", "tool": name}) from exc
+    try:
+        arguments = function.input_schema.model_validate(call.arguments)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"error": "invalid_arguments", "tool": name, "issues": exc.errors(include_input=False)},
+        ) from exc
+
+    with (
+        _turn_headers(request, context),
+        _turn_decision(decision, context),
+        _stated(call.stated_kinds),
+        _knowing(call.knowledge_context),
+        _metered_call(),
+        reading_only(),
+        capturing_grounding_blocks(),
+    ):
+        try:
+            result = await function.ainvoke(arguments)
+        except Exception as exc:
+            logger.exception("Read tool %s failed for user %s", name, context.user_id)
+            raise HTTPException(status_code=502, detail={"error": "tool_failed", "tool": name}) from exc
+        sources = _sources(result)
+    return {"tool": name, "result": _wire(result), SOURCES_KEY: sources}

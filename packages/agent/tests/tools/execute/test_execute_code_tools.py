@@ -18,8 +18,10 @@ from agent.tools.execute.description import execute_description
 from agent.tools.execute.turn_scope import bind_to_code
 from agent.tools.execute.turn_scope import bound_to_code
 from agent.tools.execute.turn_scope import in_turn_scope
+from agent.tools.workspace.client import CODE_RUN_META_KEY
 from agent.tools.workspace.client import RUN_PROPOSALS_LEFT_HEADER
 from agent.tools.workspace.client import request_headers
+from agent.tools.workspace.client import tools_call_body
 
 CONVERSATION = "conv-code-tools"
 
@@ -65,6 +67,17 @@ class TestCodeTools:
             "ok": True,
             "value": {"text": "2.41 m", "data": None},
         }
+
+    async def test_a_door_call_made_by_a_run_is_marked_as_code_mode(self) -> None:
+        tools = CodeTools(
+            {"call_operation": _tool("call_operation", lambda _: json.dumps(tools_call_body("call-operation", {})))},
+            CONVERSATION,
+        )
+
+        answer = await tools.call("call_operation", {"operation": "document-reingest"})
+
+        assert json.loads(answer["value"]["text"])["params"]["_meta"] == {CODE_RUN_META_KEY: True}
+        assert "_meta" not in tools_call_body("call-operation", {})["params"]
 
     async def test_a_skill_written_with_a_retired_name_still_reaches_the_tool(self) -> None:
         tools = CodeTools({"presence": _tool("presence", "2 here")}, CONVERSATION)
